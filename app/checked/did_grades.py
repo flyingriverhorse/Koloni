@@ -25,7 +25,7 @@ from app.db.models import Command
 from app.shell.commands import OutputMask, secret_values
 
 # A passing run said plainly, so that its opener spends no steps running it again (`AGAIN`, to
-# the opener alone: the candidates' Judge is shown the grade without it, `candidates_judged`).
+# the opener alone).
 # The grade comes before the command: a long command cut in a brief (`_evidence`) keeps it.
 AGAIN = " (checked already - no need to run it again)"
 PASSED = "last test run passed, exit 0: {command}" + AGAIN

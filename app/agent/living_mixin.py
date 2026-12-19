@@ -389,7 +389,7 @@ class LivingMixin:
 
         def ended(_done: asyncio.Future) -> None:
             # (its report never came: its work is still being stopped - or one it opened and did
-            # not wait for still works in its place: a recipe's lead's CLI, `_line_at_work`)
+            # not wait for still works in its place: a CLI sub-agent's helper, `_line_at_work`)
             if (left := work if not work.done() else self._line_left(child_id)) is not None:
                 left.add_done_callback(lambda _w: ended(_done))
                 return
@@ -664,8 +664,7 @@ class LivingMixin:
     async def stop_living(self: "AgentRunner", cid: str | None = None) -> None:
         """Stop everything's part: every agent that outlived its answer - of the chat `cid`, or of
         all - stops as the turn's Stop stops an agent (its copy's work saved), and is waited for;
-        so does one below it its CLI did not wait for (a recipe lead's helper, its lead over or
-        not)."""
+        so does one below it its CLI did not wait for (its opener over or not)."""
         ending = []
         for run_id in list(self._living):
             kept = []
@@ -708,7 +707,7 @@ class LivingMixin:
 
     def _over_living(self: "AgentRunner", run_id: str, why: str | int) -> None:
         """`_over_budget`'s part: the turn's limit or its canary stops its agents that outlived
-        its answer too - KOLONİ's stop, failed with why - and those below them (a recipe lead's)."""
+        its answer too - KOLONİ's stop, failed with why - and those below them."""
         said = why if isinstance(why, str) else self._why_over(run_id)
         for agent_id in [a for a, one in self._ctxs.items() if one.run_id == run_id]:
             if not self._lives_on(agent_id):

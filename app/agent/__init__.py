@@ -1031,7 +1031,7 @@ class AgentRunner(
         # Orchestrator's `on_branch`) - or the whole name of the one it stopped on, `koloni/x`, to
         # go on there (`_branch_again`), with what its record holds of that branch ("branch",
         # "start", "tip"; "at": its last message, where it is told if not); project folder -> its
-        # merges, one at a time (two teams finish at once).
+        # merges, one at a time (two agents finish at once).
         self._on_branch: dict[str, str] = {}
         self._left_on: dict[str, dict] = {}
         self._merging_in: dict[str, asyncio.Lock] = {}
@@ -1393,7 +1393,7 @@ class AgentRunner(
             # shortcut: the Lead's own move onto a provider paid per token is not asked
             # (PAID_SWITCH), only shown on the turn by this line; ask before the turn if felt.
             moved = would.moved if would.source == "tier" else None
-            # A plan is written by the team's strongest model where there is one (one a
+            # A plan is written by the team guide's strongest model where there is one (one a
             # pick could open with the plan's tools), else the conversation's own.
             t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
             if t.strongest:
@@ -1546,7 +1546,7 @@ class AgentRunner(
     def _ws(self, ctx: Ctx) -> Workspace:
         """Where this agent's file tools and commands work right now: the working copy
         of its line once there is one (`_works_in`), the project until then - and, answering a
-        message, the copy its line's work was kept in, set aside: what its team did is there."""
+        message, the copy its line's work was kept in, set aside: what its line did is there."""
         copy = self._copies.get(self._works_in(ctx) or "")
         if copy is not None:
             return copy.workspace()
@@ -1605,7 +1605,7 @@ class AgentRunner(
     def _no_branch_here(self, ctx: Ctx) -> str | None:
         """Why this agent may not name the git branch one works on (spawn_agent's `on_branch`);
         None where it may - the Orchestrator of a turn not on a branch already, where git holds one
-        (`_git_holds`) - a recipe's lead too: its branch is the one named."""
+        (`_git_holds`)."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
         seen = self._git_at.get(ctx.run_id)
@@ -1694,7 +1694,7 @@ class AgentRunner(
         # began (`_git_start`); an agent's own switch earlier in it is not seen.
         if made is not None and (seen := self._git_at.get(ctx.run_id)):
             where["branch"] = seen["branch"] or None
-        if made is not None and made.branch:  # (the git map names its team)
+        if made is not None and made.branch:  # (the git map names its agent)
             # (And where it was made from, and - opened again - where it stopped: `_branch_again`.)
             where["on_branch"], where["start"] = made.branch, made.start
             # (The snapshot of the user's folder it began from, or why from a commit.)
@@ -1719,7 +1719,7 @@ class AgentRunner(
             made.push_at = await asyncio.to_thread(push_judge.at_start, made.root)
         elif left:
             # Its branch not opened again, and still there: a later go-on tries it again
-            # (not `on_branch`: the git map would name this copy's agent its team).
+            # (not `on_branch`: the git map would name this copy's agent its owner).
             where.update(
                 left_on=left["branch"],
                 start=left["start"],
@@ -1735,7 +1735,7 @@ class AgentRunner(
         """The working copy an agent is about to change a file or run a command in, made now if
         this is the first of its line. None where there is none - a project too big to copy or
         one that could not be copied (its record says which): the agent works in the project as
-        before, but a side, a job while the user is away, a recipe and a candidate do not start."""
+        before, but a side, a job while the user is away and a candidate do not start."""
         async with self._copying.setdefault(owner, asyncio.Lock()):
             if owner not in self._copies:
                 started = now()
@@ -3740,7 +3740,7 @@ class AgentRunner(
         """The agents this one opened whose work waits in a copy of its own, not in the
         project yet - changed there (the copy is made at its first change), its call not
         returned: at work, or its Take in to come. Only the Orchestrator's helpers each have
-        one; where the Orchestrator works in a copy (`_works_in`: a recipe's, a side's, a branch's,
+        one; where the Orchestrator works in a copy (`_works_in`: a side's, a branch's,
         a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
         (Opened together in one reply, none has changed anything yet: they work at once.)
         A check opened meanwhile is told them, and where a finished one's work is read
@@ -3803,7 +3803,8 @@ class AgentRunner(
 
     @staticmethod
     async def _changed_nothing(made: copies.Copy) -> bool:
-        """Whether a recipe's copy holds no change; False where it cannot be read (a card asks)."""
+        """Whether a candidate's copy holds no change; False where it cannot be read (a card
+        asks)."""
         try:
             return not await asyncio.to_thread(made.changes, dict(made.base), dict(made.names))
         except OSError:
@@ -4083,7 +4084,7 @@ class AgentRunner(
         waited = await self._claim(ctx, planned.path)
         # A sub-agent changes files in a working copy, made at the first change of its
         # line (`app.workspace.copies`): there no change is asked about - the user is asked once,
-        # for all of it, when the copy is taken into the project. (So does a recipe's Orchestrator.)
+        # for all of it, when the copy is taken into the project.
         owner = self._works_in(ctx)
         copy = await self._working_copy(ctx, owner) if owner and not outside else None
         if copy is not None:

@@ -1242,7 +1242,7 @@ def secret_in_branch(rel: str) -> bool:
 
 
 def secret_in_push(rel: str) -> bool:
-    """Whether a file of a team's branch is asked about before its pull request takes it to
+    """Whether a file of an agent's branch is asked about before its pull request takes it to
     GitHub (`PR_NAMED_SECRET`): a secret's name in any part of its path (`is_secret` - a
     credentials.py too: a click, not a refusal) or one a branch's commit leaves out
     (`secret_in_branch`: token.json, secrets/db.txt)."""
@@ -1301,7 +1301,7 @@ SCRATCH = ".koloni/tmp"
 # The folders of `.koloni/` that are no settings, by their names there - named in a
 # command with no card of `.koloni`'s, at every level (`commands._path_parts`): the agents'
 # scratch, and where KOLONİ keeps its worktrees and a project's copies where it has no git
-# (`copies.in_project`). Not the teams' shared folder: who writes there is `shared.may`'s to say.
+# (`copies.in_project`).
 FREE = ("tmp", "worktrees", "copies")
 # ... and of those, the ones that hold whole checkouts, each its own agent's: no look of the
 # project walks, copies, lists or searches them (as Claude Code's own `.claude/worktrees/`), and

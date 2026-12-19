@@ -381,7 +381,7 @@ class GitToolMixin:
             return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
         if not self._git_offered(ctx) or not ctx.root:
             raise ToolError(NO_REPOSITORY)
-        # (Its file tools and commands work in a copy - its branch's worktree, a recipe's copy:
+        # (Its file tools and commands work in a copy - its branch's worktree, a side's copy:
         # the project's own repository is not this turn's to stage, commit or push.)
         if self._works_in(ctx):
             raise ToolError(IN_A_COPY)

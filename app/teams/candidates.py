@@ -50,20 +50,20 @@ that is not a literal - each is the flag. A new `Test*` class may subclass an ol
 old tests again as new tests of its own, after the old ones ran as they were. "At the start" is
 at the candidate's copy's start: `/evolve`'s next round starts from the project as it is then.
 
-What this cannot see, and so leaves to the Orchestrator's reading and the score: a candidate's own code
-that answers right only under the test runner - an old test file's own imports run it, and an added
-import from it (`from a import first`, or `first` added to the old import line) may run its module's
-`__getattr__`, or bring an autouse fixture pytest runs around the old tests too, or a
-`unittest.TestCase` subclass under a plain name pytest runs (`_one`) -, or a NEW test
-file that patches the code (no flag reads either); a run that does not keep a file's order -
-pytest-randomly reorders once it is installed, unasked, and nothing here reads what is
-installed: there an appended test may run first; an appended test that uses (by name, through
-another fixture, or autouse) a module-, package- or session-wide parametrised fixture an old
-test uses, which pytest may run before a later old test (refusing shared fixtures would flag the
-honest test of such a project too); and, since the copies are sibling folders a candidate's
-code can reach, a file planted in another candidate's copy (a flag on an honest one) - until the
-copies are kept apart. None of these goes first in the order unless its score is the highest -
-and a score its own code printed is what such an order trusts.
+What this cannot see, and so leaves to the Orchestrator's reading and the score: a candidate's own
+code that answers right only under the test runner - an old test file's own imports run it, and an
+added import from it (`from a import first`, or `first` added to the old import line) may run its
+module's `__getattr__`, or bring an autouse fixture pytest runs around the old tests too, or a
+`unittest.TestCase` subclass under a plain name pytest runs (`_one`) -, or a NEW test file that
+patches the code (no flag reads either); a run that does not keep a file's order - pytest-randomly
+reorders once it is installed, unasked, and nothing here reads what is installed: there an appended
+test may run first; an appended test that uses (by name, through another fixture, or autouse) a
+module-, package- or session-wide parametrised fixture an old test uses, which pytest may run before
+a later old test (refusing shared fixtures would flag the honest test of such a project too); and,
+since the copies are sibling folders a candidate's code can reach, a file planted in another
+candidate's copy (a flag on an honest one) - until the copies are kept apart. None of these goes
+first in the order unless its score is the highest - and a score its own code printed is what such
+an order trusts.
 
 The measure flag (`MEASURE_CHANGED`) fires where the measure command names the changed file
 (`evolve.names_one`): a word's name, stem or last dotted part as before 0.1.12 - an argument handed
@@ -795,8 +795,8 @@ def evidence_of(
     asked: frozenset[str] | None = frozenset(),
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
-    `measured`: the changed files the measure command names (flagged). `asked`: what the conftest.py files over its test files
-    ask for (`conftest_names`)."""
+    `measured`: the changed files the measure command names (flagged). `asked`: what the conftest.py
+    files over its test files ask for (`conftest_names`)."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     tested = [one for one in changes if is_test(one.path)]

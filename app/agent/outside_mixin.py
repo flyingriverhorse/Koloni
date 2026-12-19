@@ -1,7 +1,7 @@
 """Outside the project: the web tools (`app.toolbox.web`) and their rules, and the tools of the
 MCP servers the user added (`app.extensions.mcp_client`). `OutsideMixin` also holds the folders
-and files outside a working copy or the project and the cards that ask for them, a plain chat's
-reads, and which teams a turn picks.
+and files outside a working copy or the project and the cards that ask for them, and a plain
+chat's reads.
 """
 
 import asyncio

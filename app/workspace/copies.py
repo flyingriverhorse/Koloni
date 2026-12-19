@@ -59,8 +59,8 @@ NOT_COPIED = frozenset(
 )
 # Not copied but linked to the project's own, at any depth: installed dependencies.
 LINKED = frozenset({"node_modules", ".venv", "venv"})
-# The teams' shared folder (`shared`): left out by its path, not its name - the project's
-# own `shared/` folders are copied as any other. It is written and read in the project alone.
+# An old project's shared folder of its teams (gone in 0.2.1): left out by its path, not its
+# name - the project's own `shared/` folders are copied as any other.
 SHARED = ".koloni/shared"
 # The agents' scratch (`workspace.SCRATCH`) is left out the same way, so what
 # an agent puts there is never offered at Take in - and so are KOLONİ's worktrees and copies in
@@ -777,7 +777,7 @@ class Copy:
         `base` and `names` are the copy's own as they were when the caller looked: a scan made in
         a thread is not made against records that another agent's taking in changes meanwhile
         (`refresh`). A new file the project's git ignores (`ignored`: a generated data/clean.csv
-        two teams each made) is "left_out": not offered, never a conflict, not kept with the
+        two agents each made) is "left_out": not offered, never a conflict, not kept with the
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
         other, with its cards - a conflict where the copy did not hold it (`git`).
         shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the

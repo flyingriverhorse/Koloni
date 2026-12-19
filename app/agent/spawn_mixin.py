@@ -387,8 +387,8 @@ class SpawnMixin:
 
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
-        """The roles the user's own message of a turn names, which are opened though they are off or
-        out of the chat's teams: only where it came from the app's own page (`Run.by_user`) - not a
+        """The roles the user's own message of a turn names, which are opened though they are off:
+        only where it came from the app's own page (`Run.by_user`) - not a
         plan's or a task's, nor an agent's; a role an agent made after it is not one it names. A
         woken answer reads the message of its chain (`chain_of`): it has none of its own."""
         head = chain_of(session, run_id)[0]
@@ -1355,8 +1355,8 @@ class SpawnMixin:
         """PAID_SWITCH's words where an agent of `role` opened on `provider` is KOLONİ's move
         off the role's first model: of its list where no `tier` (its opener's) is given, else of
         the tier's ladder. None: it is no such move.
-        shortcut: not a move off the conversation's provider (a recipe step's to the next
-        provider, a role with no list and no tier); add it if a paid one is seen landing so."""
+        shortcut: not a move off the conversation's provider (a role with no list and no tier);
+        add it if a paid one is seen landing so."""
         first = (
             session.get(Provider, role.models[0]["provider_id"])
             if (tier is None and role.models)

@@ -1,7 +1,7 @@
 """The answers an agent did not wait for (`_answers_out`: a sub-agent opened in the background, a
 message left, a question's answer): once its own steps are done it waits for those still out, and
 takes a step to read them; what it never read goes to the Orchestrator as a note (`LATE`).
-Kept from `app.teams.team_requests` when the requests between teams went (0.2.1).
+Kept from the requests between teams when they went (0.2.1).
 
 Functions of the runner's: `runner` is the `AgentRunner`."""
 

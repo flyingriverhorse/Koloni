@@ -1,6 +1,5 @@
 """Roles' categories: labels the Agents page finds roles by - a name, a colour and
-a place. Changed only from the app's own page; one goes only while no role is in it. They change
-no team's stages."""
+a place. Changed only from the app's own page; one goes only while no role is in it."""
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select

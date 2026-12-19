@@ -521,7 +521,7 @@ class MemoryMixin:
         first where one is kept for it."""
         if kind == "continue":
             self._set_agent(ctx.cid, target.agent_id, status="running", error=None, ended_at=None)
-            # (Only its own: a recipe's agent leaves its Orchestrator's be.)
+            # (Only its own: a sub-agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id
             if owner == target.agent_id and owner not in self._copies:
                 if back := self._give_back(owner):

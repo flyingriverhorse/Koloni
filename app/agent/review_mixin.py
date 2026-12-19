@@ -2,7 +2,7 @@
 (`_looks_in_place`: its role has no tool that writes a file) looks at the work where it is: it gets
 no copy or branch of its own (`_copy_owner`), and its commands are any agent's there - its role's
 run_command tile, asked about as the place's rules say; what one writes in another's working copy
-(a team lead's worktree) stays there, as any agent's write."""
+(its opener's worktree) stays there, as any agent's write."""
 
 import logging
 from typing import TYPE_CHECKING

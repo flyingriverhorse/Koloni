@@ -979,7 +979,7 @@ def _users_own_message(
         conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
     # The user writes in it again, from the app's own page: it is back.
     conversation.archived_at = None
-    # A role named here is the user's word for it, though off or out of the team.
+    # A role named here is the user's word for it, though off.
     run.by_user = True
 
 

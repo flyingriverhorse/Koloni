@@ -1417,7 +1417,7 @@ class LoopMixin:
                 await self._call_or_later(ctx, *group[0])
             else:
                 # None of them starts work before all are opened or refused - one done at
-                # once would end its recipe step with the others still to come. Nothing before
+                # once would be reported with the others still to come. Nothing before
                 # an agent is opened takes or waits for a place (`_take`, in `_see_through`):
                 # the wait is for its siblings' checks alone, and a Stop cancels it.
                 # (By call: another turn of the same agent - an answer - has groups of its own.)

@@ -12,8 +12,8 @@ with `read_file`: each part names its source on its first line and is framed as 
 A site is read from the address given and only under its path, in this order: its own list
 (`llms-full.txt`, the documents in one file, then `llms.txt`), its `sitemap.xml`, else the links
 of its pages; `robots.txt` is obeyed. What is fetched goes through `web.fetch` (public addresses
-only, no redirect to another site); the user's source and their Learn - a click, a recipe's Learn
-step they started, the card of `create_role` they approved - is the leave for these plain GETs. A
+only, no redirect to another site); the user's source and their Learn - a click, the card of
+`create_role` they approved - is the leave for these plain GETs. A
 topic to research ("research: <topic>") is searched for as the agents' web_search does, and each
 page found is read as a site is from that page, under the same leave.
 This folder is written by KOLONİ here, for an expert, as `koloni.write` writes the folder's own

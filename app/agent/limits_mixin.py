@@ -297,17 +297,16 @@ class LimitsMixin:
             raise asyncio.CancelledError
 
     def _hold_to_role(self: "AgentRunner", ctx: Ctx) -> None:
-        """Before a model step, or a CLI, is started: an agent that has spent what its role
-        lets one agent use stops here - that agent, not the turn (OwnStop: a rule of KOLONİ's
-        own, so no class of failure and no advice about other providers). Tokens: all the agent
-        has reported, as the turn's token limit counts them - a model that reports nothing is
-        not held. A CLI session is held at each message it writes (`_Transcript`); one at work
-        with its own tools reports what it spent when it ends: it is held before it starts, a
-        first or a later time. An agent `_halt` marked (one the user
-        or the Orchestrator stopped, and its helpers) stops here too, with its why. An agent KOLONİ stopped that
-        takes a step again - a reply turn on a message - is no longer marked as stopped by it: a
-        stop of it after this is a new one, counted (`_koloni_stop`). Its last step after the
-        loop guard's stop does not come here."""
+        """Before a model step, or a CLI, is started: an agent that has spent what its role lets one
+        agent use stops here - that agent, not the turn (OwnStop: a rule of KOLONİ's own, so no
+        class of failure and no advice about other providers). Tokens: all the agent has reported,
+        as the turn's token limit counts them - a model that reports nothing is not held. A CLI
+        session is held at each message it writes (`_Transcript`); one at work with its own tools
+        reports what it spent when it ends: it is held before it starts, a first or a later time. An
+        agent `_halt` marked (one the user or the Orchestrator stopped, and its helpers) stops here
+        too, with its why. An agent KOLONİ stopped that takes a step again - a reply turn on a
+        message - is no longer marked as stopped by it: a stop of it after this is a new one,
+        counted (`_koloni_stop`). Its last step after the loop guard's stop does not come here."""
         self._koloni_stopped.pop(ctx.agent_id, None)
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
@@ -506,7 +505,7 @@ class LimitsMixin:
     def _try_another_way(self: "AgentRunner", child: Ctx, error: str | None) -> str:
         """`_see_through_failed`'s last words of an agent KOLONİ stopped (`_koloni_stop`) whose
         end on record is that stop itself: the rule, TRY_ANOTHER_WAY. "" for any other end - its
-        result stays as it is - and for an agent `_halt` marked (its team stopped, say): no
+        result stays as it is - and for an agent `_halt` marked (one the user stopped, say): no
         try-again advice after a halt."""
         if child.agent_id in self._halted or self._koloni_stopped.get(child.agent_id) != error:
             return ""
@@ -560,8 +559,8 @@ class LimitsMixin:
         just stopped (`_koloni_stop`'s mark, with this why), working in KOLONİ's loop or a CLI
         session - not where its role's tokens or the turn's are spent already (the step would go
         past them). Never after the user's Stop or the Orchestrator's, a limit, its provider's
-        failure (none of them comes here), a Stop of its team (`_halt`: it stops at its next
-        step), nor for the Orchestrator (its end is the turn's)."""
+        failure (none of them comes here), a Stop of the agent it works for (`_halt`: it stops at
+        its next step), nor for the Orchestrator (its end is the turn's)."""
         if not (
             ctx.depth
             and end[0] == "failed"

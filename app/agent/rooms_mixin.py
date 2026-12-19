@@ -194,7 +194,7 @@ class RoomsMixin:
         its name, description, instructions and tools - and, for an expert, what it knows and its
         sources. ToolError where the arguments are wrong, the name or the expert's folder is taken,
         a tool is one the creating agent's role lacks, or an expert's sources need web tools the
-        creating agent's role does not make. The new role is in no team."""
+        creating agent's role does not make."""
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
@@ -448,8 +448,8 @@ class RoomsMixin:
                 finally:  # (what it spent is this agent's, under the model asked)
                     self._own_request(ctx, cast(Ctx, asking), mode, answer)
 
-            # shortcut: written in the project, and its brief read there; in a recipe's working
-            # copy made before it, `search` reads the parts as they were - read the copy's own
+            # shortcut: written in the project, and its brief read there; in a working copy made
+            # before it, `search` reads the parts as they were - read the copy's own
             # if that is met.
             record = await knowledge.learn(
                 ctx.folder,

@@ -193,7 +193,7 @@ WOKEN_FACT = (
     f"their message that began this work is marked{HEAD} - only that message can ask, anything of "
     "theirs after it can take it back."
 )
-# A push in an answer KOLONİ started (`push.started`: a To-do task's, a recipe's, a job's...): no
+# A push in an answer KOLONİ started (`push.started`: a To-do task's, a job's...): no
 # message of theirs is being answered - only a standing word can ask (0.2.1, the owner).
 STARTED_FACT = (
     "This answer was started by KOLONİ ({what}), not by a message of theirs: their words below are "

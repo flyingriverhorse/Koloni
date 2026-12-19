@@ -277,7 +277,7 @@ class TakeInMixin(TakeInWaysMixin):
         message_agent going on with an earlier turn's agent: its facts go to the Orchestrator,
         which can take its work in. Not an agent KOLONİ opens by
         itself (`PROOF_CALL`: its fix ladder, a reviewer's fixer - the Orchestrator's answer is
-        over by then), nor one a sub-agent opened (a team's lead hears its facts): no branch at
+        over by then), nor one a sub-agent opened (its opener hears its facts): no branch at
         their spawn - their line's first write makes one (`_line_on_branch`)."""
         from app.checked.proof import PROOF_CALL
 
@@ -354,8 +354,9 @@ class TakeInMixin(TakeInWaysMixin):
         """`_waits_aside`'s step for a finished branch: committed, looked at, and - a secret given
         this turn on it - dropped (`_branch_ready`, one step a Stop does not split); then kept on a
         card (`_kept_for_lead`), its branch on it - no test runs first (0.2.0): where the user
-        stopped its agent or its team, its card says so (`by_user`, in its facts) - and, its agent
-        stopped otherwise before it finished, that (`unfinished`). Nothing waits on that card: the
+        stopped its agent or the one it worked for, its card says so (`by_user`, in its facts) -
+        and, its agent stopped otherwise before it finished, that (`unfinished`). Nothing waits on
+        that card: the
         turn ends. A Stop that came during the finish lands once it is done, on every way out
         (`_landed`). Git refused the commit, or no start is on record: a waiting
         branch card all the same
@@ -382,9 +383,10 @@ class TakeInMixin(TakeInWaysMixin):
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
-        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, or
-        # the one of an agent it works for, or Stop everything said as theirs; any other - the answer's Stop, an error, a
-        # limit, KOLONİ's - as its agent's stop. Neither where it finished its work.)
+        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, or the
+        # one of an agent it works for, or Stop everything said as theirs; any other - the answer's
+        # Stop, an error, a limit, KOLONİ's - as its agent's stop. Neither where it finished its
+        # work.)
         users = STOPPED_BY.format(who="the user")
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
         if not finished:
@@ -1033,7 +1035,7 @@ class TakeInMixin(TakeInWaysMixin):
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
         ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked - any
         other argument (an `although` of before 0.2.0) is not read. ToolError where it is not
-        offered - not in a recipe's turn either -, no `agent`, or a `way` that is none."""
+        offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")

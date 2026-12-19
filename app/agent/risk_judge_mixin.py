@@ -126,8 +126,8 @@ NOT_ASKED_LINE = (
     "asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
-# A check's command that asks where no card can be put up (the Lead's own copy - a recipe's at
-# Ready for you, its branch, Close the story): not run, and the way to have it run said.
+# A check's command that asks where no card can be put up (the Lead's own copy - its branch,
+# Close the story): not run, and the way to have it run said.
 NO_CARD_HERE = "no card can be shown here"
 MAKE_IT_YOURS = (
     "make it your own test command on the project map (Project page › Tests and git) to have it run"
@@ -541,7 +541,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     def _card_on(self: "AgentRunner", call_id: str | None, why: str) -> str:
         """The message a card of KOLONİ's own run goes under (`_run_in_copy`): its agent's spawn
-        call's. The Lead has none - its own copy, a recipe's at Ready for you - nor has a call
+        call's. The Lead has none - its own copy - nor has a call
         whose row is gone: the command is not run, never unasked (`_GateRefused`)."""
         with self._factory() as session:
             call = session.get(ToolCall, call_id) if call_id else None
@@ -1347,13 +1347,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked: str,
         room: dict | None = None,
     ) -> tuple[str | None, str]:
-        """One request of a judge of KOLONİ's - Full auto's, the Judge at a pick
-        (`candidates_judged`) -, with no tools, in the turn's usage (`_own_request`), bounded
-        (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking taken off, or None and
-        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop. Into `room`: where
-        its provider refused this very request for want of room (`no_room.refused_for_room`: the
-        client's own class of that answer), "refused" - the reset it named (None: none); where it
-        said to ask again in a moment (`ModelUnavailable.retry_in`), "retry_in" - its seconds."""
+        """One request of a judge of KOLONİ's - Full auto's -, with no tools, in the turn's usage
+        (`_own_request`), bounded (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking
+        taken off, or None and why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as
+        Stop. Into `room`: where its provider refused this very request for want of room
+        (`no_room.refused_for_room`: the client's own class of that answer), "refused" - the reset
+        it named (None: none); where it said to ask again in a moment (`ModelUnavailable.retry_in`),
+        "retry_in" - its seconds."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS

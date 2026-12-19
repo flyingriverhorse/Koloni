@@ -915,20 +915,17 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
     )
     runner = client.app.state.runner
-    late, end_runs = [], runner._end_runs
+    late, roles_not_opened = [], runner._roles_not_opened
 
-    def ending(ctx, status):
+    def ending(run_id, cid, ctx):
         # (Once its last answer is in: a spawn now - Reviewer 4's, live - is refused.)
         try:
             runner._propose(ctx, "late", None, "task", None, None, None, False, None)
         except ToolError as exc:
             late.append(str(exc))
-        end_runs(ctx, status)
+        roles_not_opened(run_id, cid, ctx)
 
-    runner._end_runs = ending
-    # (Its answer after the hold is still held to B-83's "work left" check.)
-    looked, left_to_do = [], runner._left_to_do
-    runner._left_to_do = lambda ctx: looked.append(ctx.name) or left_to_do(ctx)
+    runner._roles_not_opened = ending
     cid, run_id = start(client, project_dir, provider)
     a.wait_partial()
     results(session_app, 1)  # (answered at once: "started")
@@ -943,9 +940,8 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
     assert statuses(snap)["Coder"] == "completed"
     assert snap["messages"][-1]["content"] == "Read it: A done."
     told = session_app.record()["stdin"]
-    assert "teams were still at work as you answered (Coder running)" in told
+    assert "agents were still at work as you answered (Coder running)" in told
     assert late == [TURN_ANSWERED]
-    assert "Lead" in looked  # (after the hold: before it, the hold came first)
 
 
 def test_a_blocked_agent_whose_waits_lead_back_to_the_lead_does_not_hold_its_answer(

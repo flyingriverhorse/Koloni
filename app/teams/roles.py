@@ -104,7 +104,7 @@ MEMORY = ("remember", "recall")
 LEAD = "Lead"
 # An expert advises and reads only (`expert_tools`); `learn` is offered to it on top of its
 # role's tools, as `show` is to every agent (`app.agent`), not one a role lists. What it may hold:
-# reading, and talking with the team - no web of its own, no agent or role it opens.
+# reading, and talking with the other agents - no web of its own, no agent or role it opens.
 LEARN = "learn"
 # Offered so too, to any role that uses a knowledge (`knows`) - it reads only
 # that knowledge's pages. Not in `EXPERT_MAY`, as no role lists it.
@@ -161,7 +161,7 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
 
 # A lead may open several agents of one role for a big job - and is not pushed to
 # do so. Role instructions are the user's, in the record: migration 0105 adds it where they
-# are still KOLONİ's words; a recipe's step says it too (`AgentRunner._where`).
+# are still KOLONİ's words.
 SPLITS = (
     "When a job is big and splits into independent parts (separate files or modules), "
     "you may give each part its own agent{within}, asked for in one reply, never the same "

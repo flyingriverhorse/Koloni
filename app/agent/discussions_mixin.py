@@ -316,8 +316,8 @@ class DiscussionsMixin:
         is waiting; else ToolError, and the caller is told once it waits (`_discuss_later`)."""
         state = self._answering.get(known.agent_id, states.get(known.agent_id))
         if state not in ("completed", "failed", "waiting"):
-            # The caller is told once it waits (`_set_agent`): a coordinator at work
-            # waits for its team's agents before long.
+            # The caller is told once it waits (`_set_agent`): one at work waits for its
+            # sub-agents before long.
             self._discuss_later.setdefault(known.agent_id, set()).add(ctx.agent_id)
             raise ToolError(
                 f"{known.name} cannot join now: only an agent that has finished "

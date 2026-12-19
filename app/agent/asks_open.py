@@ -1,9 +1,9 @@
 """A question an agent put to the user from its CLI - `ask_user`, `ask_folder`, `ask_secret` over
 its MCP bridge - stays the user's when the CLI lets go of the call: its turn over (live, Codex as
 the Orchestrator ended its turn 179 s after asking, KOLONİ closed the question, and its end check
-went on with the recipe's rounds the user had been asked about), or the call given up
+went on with the work the user had been asked about), or the call given up
 (`model_session._given_up`). Its wait goes on apart from the call (`held`); the agent's turn waits
-for it before any end check (`team_requests.woken`), and the agent is started again with the
+for it before any end check (`answers_out.woken`), and the agent is started again with the
 answer, as a note. Meanwhile it opens no more work (`refused`). A Stop, the agent's work ending, or
 a restart closes it unanswered, and the chat says so (`closed`, `said_on_restart`).
 `ask_secret`'s value never travels this way: the note carries the call's result, which names the
@@ -204,7 +204,7 @@ async def _later(
     runner: "AgentRunner", ctx: "Ctx", call_id: str, request: ToolCallRequest, work: asyncio.Future
 ) -> tuple[str, str, str]:
     """The answer to a question its CLI let go of, left for the agent as a note: (who, what it is
-    told, the note's id), as `team_requests.woken` reads it. Cancelled - its agent's work over,
+    told, the note's id), as `answers_out.woken` reads it. Cancelled - its agent's work over,
     Stop - the question is closed unanswered."""
     try:
         _status, said = await work

@@ -375,7 +375,7 @@ class SlotsMixin:
         # shortcut: a message to it meanwhile is routed as to one waiting on sub-agents
         # (`_reachable`: an answer turn; a CLI Lead's door is not used) - the step's calls run
         # one after another, so a sub-agent of its own is not at work while it asks; look here
-        # if a team member is seen unable to reach a Lead that asks.
+        # if a sub-agent is seen unable to reach a Lead that asks.
         with self._factory() as session:
             stood = back and session.get_one(Agent, ctx.agent_id).status == "running"
         if stood:

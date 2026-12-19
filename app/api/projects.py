@@ -786,8 +786,7 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 
 
 # On the event loop, as everything that reaches the runner is. A project's settings - the command
-# that scores an agent's work, how a team's branch reaches the user's, its secret variables, its
-# folders and teams - are the user's to say,
+# that scores an agent's work, its secret variables, its folders - are the user's to say,
 # from the app's own page: not a command's that an agent runs against the app's address (the
 # whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
@@ -797,8 +796,8 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a project's settings - the command that scores an agent's work, how a team's branch
-    reaches the user's, its secret variables, its folders and teams. Every field is the user's to
+    """Change a project's settings - the command that scores an agent's work, its secret
+    variables, its folders. Every field is the user's to
     say, from the app's own page: not a command's that an agent runs against the app's address. On
     the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)

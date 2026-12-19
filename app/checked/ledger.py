@@ -1091,7 +1091,7 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
 def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, str]:
     """`did`'s parts by what each says - "read", "wrote", "ran", "test" (its last test run and how
     it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
-    to say. The candidates' Judge is shown them as items (`candidates_judged`). "wrote": each file
+    to say. "wrote": each file
     it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
     "wrote 0" of work let go after. `seen`: its reads and web calls are on record
     (`handoff.counted_on`); where not, only what it is known to have done is said (no zero).

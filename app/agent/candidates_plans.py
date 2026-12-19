@@ -144,7 +144,7 @@ def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
 def refuses(runner: "AgentRunner", ctx: "Ctx", tool: str) -> str | None:
     """Why an agent of a turn of plans' candidates may not call `tool` - any not on its
     allow-list (`allowed`), whatever it was offered or its role holds: checked first thing in
-    `_refuse_call`, before anything is asked, run or dispatched (git, a team's shared notes, MCP).
+    `_refuse_call`, before anything is asked, run or dispatched (git, the notebook, MCP).
     None: it may, or it is no such turn."""
     tools = allowed(runner, ctx)
     if tools is None or tool in tools:

@@ -355,7 +355,7 @@ class NativeMixin:
             )
         )
         # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
-        # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's). One with no
+        # held to KOLONİ's rules where they run (`_ws`: its line's copy). One with no
         # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`).
         bridged = (
             COLLABORATION_TOOLS

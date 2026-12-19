@@ -907,8 +907,8 @@ class CommandRunner:
         lead: bool = False,
     ) -> None:
         """Why a command may not keep running here, as a ToolError: said before anything of
-        it is on record. `lead`: the agent is the turn's Lead, in a copy only in a recipe's
-        turn (or a side's, a night job's) - there is nobody above it to start it."""
+        it is on record. `lead`: the agent is the turn's Lead, in a copy only in a side's or a
+        night job's turn - there is nobody above it to start it."""
         # shortcut: never in a working copy (it goes with its agent's work, and a server in it
         # would too); upgrade when a sub-agent has to serve what it made.
         if (where is not None or ws.root != Path(project.root_path).resolve()) and lead:

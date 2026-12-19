@@ -57,8 +57,8 @@ ROOT_LOCKS = frozenset(
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
-# In the facts, where the user stopped the work's agent or its team (G38, live: the Orchestrator
-# took the half-done branch in, in the same answer): a fact, not a lock - its card's
+# In the facts, where the user stopped the work's agent or the one it worked for (G38, live: the
+# Orchestrator took the half-done branch in, in the same answer): a fact, not a lock - its card's
 # `branch["by_user"]` (`take_in_mixin._branch_waits`).
 BY_USER_FACT = "the user stopped it before it finished"
 # ...and where its agent stopped otherwise before it finished (the answer's Stop, an error, a limit,
@@ -306,8 +306,8 @@ def clashes_of(files: list[dict]) -> str:
 
 def stopped(state: dict) -> str:
     """The facts' {stopped}, from a card's branch state: `BY_USER_FACT` where the user stopped the
-    work's agent or its team (`by_user`), `UNFINISHED_FACT` where it stopped otherwise before it
-    finished (`unfinished`); "" where it finished."""
+    work's agent or the one it worked for (`by_user`), `UNFINISHED_FACT` where it stopped otherwise
+    before it finished (`unfinished`); "" where it finished."""
     if state.get("by_user"):
         return f"; {BY_USER_FACT}"
     return f"; {UNFINISHED_FACT}" if state.get("unfinished") else ""

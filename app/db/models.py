@@ -224,8 +224,8 @@ class Run(Base):
     # What the user's message asked of the lead's answer to be said aloud:
     # {"language": ..., "style"?: ...}. None: nothing is said aloud.
     spoken: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # The user's own message, from the app's own page: a role it names opens though off or out of
-    # the team. Never a trigger's, a plan's, a task's, nor one an agent posted with a command.
+    # The user's own message, from the app's own page: a role it names opens though off. Never a
+    # trigger's, a plan's, a task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The user's click started it, with no words of theirs (an approved plan's work, Change and
     # redo): it takes work in as a plain chat's turn (`_takes_in`) - never the user's word.
@@ -311,7 +311,7 @@ class Message(Base):
     # opener that went on (`_comes_later`), by KOLONİ alone - never an agent's words. None else.
     record: Mapped[str | None] = mapped_column(Text, default=None)
     # True where KOLONİ wrote it, though in an agent's name - a request or an answer it hands on
-    # as data (`team_requests` TO_LEAD, LATE): the page draws KOLONİ's frame of it only so. Set by
+    # as data (`answers_out`): the page draws KOLONİ's frame of it only so. Set by
     # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
     by_koloni: Mapped[bool | None] = mapped_column(default=None)
     # What the user typed of a user message KOLONİ or the page wrote around it (Fix it, an
@@ -720,7 +720,7 @@ class OwnRequest(Base):
     record apart from the agent it was made for, under the provider and model that were
     asked: what it spent is counted and priced there (`app.api.usage`), wherever the
     agent then ran. Its conversation is its run's, as an agent's is. One made with no turn
-    (the day's words, a recipe's draft, a role's guide: `app.llm.providers.ask_own`) has no run
+    (the day's words, a role's guide: `app.llm.providers.ask_own`) has no run
     and no agent: Usage's "KOLONİ itself"."""
 
     __tablename__ = "own_requests"
@@ -728,7 +728,7 @@ class OwnRequest(Base):
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True, default=None)
     # Whom it was made for.
     agent_id: Mapped[str | None] = mapped_column(ForeignKey("agents.id"), default=None)
-    # The project one with no turn was made for, where it was for one (a recipe's draft is
+    # The project one with no turn was made for, where it was for one (the day's words are
     # no project's); None for one with a turn: its run's conversation says it.
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), default=None)
     # Where it went, as on an agent: the provider's name, how that ran (a CLI's mode;
@@ -1142,7 +1142,7 @@ class Provider(Base):
 
 class Category(Base):
     """A label the Agents page finds roles by: a role's `kind` is its key. It
-    changes no team's stages; it goes only while no role is in it."""
+    goes only while no role is in it."""
 
     __tablename__ = "categories"
     key: Mapped[str] = mapped_column(String(40), primary_key=True, default=new_id)
@@ -1517,7 +1517,8 @@ class AwayRun(Base):
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
     run_id: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(10), default="planned")
-    # In order: [{"title", "line", "team", "recipe"}], and "task_id" once started.
+    # In order: [{"title", "line"}], and "task_id" once started (a row before 0.2.1 may keep a
+    # "team" and a "recipe": not read).
     jobs: Mapped[list] = mapped_column(JSON, default=list)
     kept_out: Mapped[list] = mapped_column(JSON, default=list)
     # Stop at this time, or once this much is spent on its jobs; None: no such limit.
