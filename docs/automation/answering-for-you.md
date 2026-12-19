@@ -10,8 +10,11 @@ the rest for you (0.2.1). Since 0.2.1 no other model answers anything "for you".
 
 When a sub-agent - a Coder, a team's lead, a helper a lead opened - asks with `ask_user`, the question goes into the
 Orchestrator's own conversation, quoted as the agent's words, and the agent shows **waiting**. The chat shows it as a
-row between the two, "Coder → Orchestrator: …", and `agents_at_work` says the agent waits for the Orchestrator's
-answer. The Orchestrator answers with a message to it, "Orchestrator → Coder: …": the agent reads it as the
+row between the two, "Coder → Orchestrator: …" with its options, in place of KOLONİ's note to the Orchestrator's
+model, and `agents_at_work` says the agent waits for the Orchestrator's answer. In **Talk** the question's row
+says **delivered** once the Orchestrator has read it, then how it ended: **answered**, **got no answer** or **told to
+ask in its reply**. The answer's row says **delivered** once the agent has it. Both show the words exactly as written,
+with no markdown. The Orchestrator answers with a message to it, "Orchestrator → Coder: …": the agent reads it as the
 Orchestrator's own words, never as yours. It is no answer of yours on record - no card, no row under **Decided for
 you**, and nothing KOLONİ reads as your words takes it so, the push judge included: not the answer, and not KOLONİ's
 note of the question either. What the Orchestrator does not know, or what you said you want to be asked about, it asks

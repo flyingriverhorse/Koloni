@@ -55,6 +55,7 @@ import { InjectionWarning } from './InjectionWarning'
 import { NotSent } from './NotSent'
 import { PlanCard } from './PlanCard'
 import { RequestRow } from './RequestRow'
+import { questionPiece } from './questionNote'
 import { TalkRow, talkOf } from './TalkRow'
 import { requestsOf } from '../agents/teamRequests'
 import { ToolRow } from './ToolRow'
@@ -1273,6 +1274,8 @@ export function MessageList({
       case 'trigger':
         return { folds: false, node: <TriggerMessage message={message} run={run} onShow={onShowTurn} /> }
       case 'agent':
+        // KOLONİ's note of a sub-agent's question is the model's to read: the chat draws who asked what in its place.
+        if (message.question) return questionPiece(message, state)
         // Another agent wrote to the lead; the lead's answer follows as its own message.
         return {
           folds: true,

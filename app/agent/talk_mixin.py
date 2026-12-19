@@ -838,13 +838,15 @@ class TalkMixin:
         koloni: bool = False,
         record: str | None = None,
         by_koloni: bool = False,
+        blocks: dict | None = None,
     ) -> str:
         """Put a message from one agent into another's conversation and return its id. It goes
         into the receiver's turn: the two are of one turn, except where KOLONİ tells of a file
         held by an agent of another conversation. With `koloni` it is KOLONİ's own word (from
         nobody), read as it is. `record`: `ledger.did`'s line where KOLONİ appended it to `body`
         (`Message.record`), never an agent's. `by_koloni`: KOLONİ wrote `body` itself, sent in
-        `ctx`'s name (`Message.by_koloni`) - never where an agent's words are the body."""
+        `ctx`'s name (`Message.by_koloni`) - never where an agent's words are the body.
+        `blocks`: what the page alone reads of it (`Message.question`)."""
         with self._factory() as session:
             inbound = Message(
                 conversation_id=target.cid,
@@ -857,6 +859,7 @@ class TalkMixin:
                 delivered_at=now() if delivered else None,
                 record=record,
                 by_koloni=by_koloni or None,
+                blocks=blocks,
             )
             session.add(inbound)
             session.commit()

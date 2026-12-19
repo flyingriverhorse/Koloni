@@ -147,6 +147,9 @@ class _Asked:
     reminded: bool = False
     options: tuple[str, ...] = ()
     ended: bool = False  # (`_ended` said it)
+    row: str = ""  # its Talk row (`_channel`)
+    first: str = ""  # its first note: where the page reads how it ended (`_mark`)
+    answer_row: str | None = None  # the answer's Talk row (`answered`)
 
 
 def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
@@ -263,10 +266,12 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
     `no_answer`)."""
     lead, name = runner._lead_for(ctx), ctx.name or ctx.role
     why = NO_ANSWER if lead is None or ctx.agent_id in runner._to_lead else hears(runner, ctx)
-    if why or lead is None:
-        _said_unanswered(runner, ctx, name, text, why == IN_REPLY)
-        return "succeeded", why or NO_ANSWER, ""
     offered = tuple(one for one in options if one != "Stop")
+    if why or lead is None:
+        # (Talk has it too, with how it ended: on KOLONİ's line - `_said_unanswered`)
+        row = runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text) if lead else None
+        _said_unanswered(runner, ctx, name, text, why == IN_REPLY, row, offered)
+        return "succeeded", why or NO_ANSWER, ""
     asked = _Asked(ctx, name, text, asyncio.get_running_loop().create_future(), options=offered)
     runner._to_lead[ctx.agent_id] = asked
     try:
@@ -274,8 +279,11 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
         # (an agent's words upward, scanned as its message to the Orchestrator is - `_deliver`)
         runner._orders(lead, "agent", f"a question from {name}", _scanned(asked))
         said = QUESTION_FOR_YOU.format(name=name, question=_question(asked), options=shown)
-        asked.note = runner._send(ctx, lead, said, delivered=False, koloni=True)
-        runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text)
+        asked.row = runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text)
+        mark = _mark("asked", ctx, text, offered, asked.row)
+        asked.note = asked.first = runner._send(
+            ctx, lead, said, delivered=False, koloni=True, blocks=mark
+        )
         if runner._lead_of(ctx.run_id) is lead:  # (its answer at work: its waits wake for it)
             runner._word.setdefault(lead.run_id, asyncio.Event()).set()
         elif why := runner._wake(ctx.cid, lead.run_id):  # ("": an answer at work takes it)
@@ -290,7 +298,9 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
         with contextlib.suppress(Exception):
             _close(runner, [asked.note])
             done = asked.future.done() and not asked.future.cancelled()
-            if not (done and asked.future.result()[2]):
+            if done and asked.future.result()[2]:
+                _outcome(runner, asked, "answered")  # (its ask_user returns with the answer)
+            else:
                 _ended(runner, asked)
     word: tuple[str, str, str] = asked.future.result()
     if await runner._settle(ctx) and not runner._waits(ctx.agent_id):
@@ -349,14 +359,49 @@ def no_answer(runner: AgentRunner, asked: _Asked) -> None:
 
 
 def _said_unanswered(
-    runner: AgentRunner, ctx: Ctx, name: str, text: str, in_reply: bool = False
+    runner: AgentRunner,
+    ctx: Ctx,
+    name: str,
+    text: str,
+    in_reply: bool = False,
+    row: str | None = None,
+    options: tuple[str, ...] = (),
 ) -> None:
     """KOLONİ's line in the chat for a question that got no answer (`in_reply`: told to ask in its
-    reply) - the user may answer it in a message."""
+    reply) - the user may answer it in a message. `row`: its Talk row, where it was never put to
+    the Orchestrator: the line says Talk how it ended (`_mark`).
+    shortcut: a line of the same words already in the turn is not written again (`_koloni_line`),
+    so a second such row of one question says nothing of its end; mark that row too if seen."""
     line = IN_REPLY_LINE if in_reply else NO_ANSWER_LINE
+    ended = "in_reply" if in_reply else "unanswered"
+    blocks = _mark("line", ctx, text, options, row, outcome=ended) if row else None
     runner._koloni_line(
-        ctx.cid, ctx.run_id, line.format(name=name, question=shown(runner, ctx, text))
+        ctx.cid, ctx.run_id, line.format(name=name, question=shown(runner, ctx, text)), blocks
     )
+
+
+def _mark(
+    part: str, ctx: Ctx, text: str, options: tuple[str, ...], row: str | None, **more
+) -> dict:
+    """What the page reads of KOLONİ's note or line of `ctx`'s question (`Message.question`): it
+    draws "Coder → Orchestrator: …" in place of the note's words, and Talk says how it went. In
+    the note's blocks, which no model is sent."""
+    question = {"asker_id": ctx.agent_id, "text": text, "options": list(options), "row": row}
+    return {"question": {"part": part, **question, **more}}
+
+
+def _outcome(runner: AgentRunner, asked: _Asked, outcome: str) -> None:
+    """How `asked` ended - "answered", "unanswered" -, on its first note for the page (`_mark`),
+    with the answer's Talk row."""
+    with runner._factory() as session:
+        note = session.get(Message, asked.first) if asked.first else None
+        if note is None or note.question is None:
+            return
+        said = {**note.question, "outcome": outcome, "answer_row": asked.answer_row}
+        note.blocks = {**(note.blocks or {}), "question": said}
+        session.commit()
+        cid, run_id, payload = note.conversation_id, note.run_id, message_out(note)
+    runner.bus.emit(cid, run_id, "message.completed", payload)
 
 
 def shown(runner: AgentRunner, ctx: Ctx, text: str) -> str:
@@ -374,7 +419,9 @@ def _ended(runner: AgentRunner, asked: _Asked) -> None:
     if asked.ended:
         return
     asked.ended = True
+    _outcome(runner, asked, "unanswered")
     words = ENDED.format(name=asked.name, question=_question(asked))
+    mark = _mark("ended", asked.ctx, asked.text, asked.options, asked.row)
     with runner._factory() as session:
         note = session.get(Message, asked.note)
         if note is None:
@@ -388,6 +435,7 @@ def _ended(runner: AgentRunner, asked: _Asked) -> None:
             content=words,
             status="complete",
             delivered_at=now(),
+            blocks=mark,
         )
         session.add(ended)
         session.commit()
@@ -425,6 +473,13 @@ def closed_on_restart(factory) -> None:
         at = now()
         for note in notes:
             note.delivered_at = at
+            # (the page: it got no answer - `_mark`; on its reminder, where that is the one open)
+            question = note.question
+            if question is not None:
+                note.blocks = {
+                    **(note.blocks or {}),
+                    "question": {**question, "outcome": "unanswered"},
+                }
             session.add(
                 Message(
                     conversation_id=note.conversation_id,
@@ -434,6 +489,7 @@ def closed_on_restart(factory) -> None:
                     content=RESTART_ENDED,
                     status="complete",
                     delivered_at=at,
+                    blocks={"question": {**question, "part": "ended"}} if question else None,
                 )
             )
         session.commit()
@@ -463,7 +519,7 @@ def answered(
     if asked is None:
         return None
     runner._hand_files(ctx, files or [], asked.ctx.agent_id)
-    runner._channel(ctx, ctx.agent_id, asked.ctx.agent_id, "note", body)
+    asked.answer_row = runner._channel(ctx, ctx.agent_id, asked.ctx.agent_id, "note", body)
     asked.future.set_result(("succeeded", LEAD_ANSWER.format(answer=quoted(body)), body))
     return ANSWER_GIVEN.format(name=asked.name)
 
@@ -503,7 +559,9 @@ def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
             no_answer(runner, one)
             continue
         said = REMINDER.format(name=one.name, question=_question(one))
-        one.note, one.reminded = runner._send(ctx, ctx, said, delivered=False, koloni=True), True
+        mark = _mark("reminder", one.ctx, one.text, one.options, one.row)
+        one.note = runner._send(ctx, ctx, said, delivered=False, koloni=True, blocks=mark)
+        one.reminded = True
 
 
 def turn_over(runner: AgentRunner, run_id: str, cid: str | None) -> None:

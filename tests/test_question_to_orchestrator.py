@@ -117,6 +117,20 @@ def test_the_orchestrator_answers_at_its_steps_in_its_own_words(make_client, wai
     # (on the page: the question to it and its answer, as two channel rows)
     rows = [(c["content"], c["kind"]) for c in snap["channel_messages"]]
     assert ("Strict or lenient?", "note") in rows and ("Strict.", "note") in rows, rows
+    # (the page's own mark of KOLONİ's note - drawn "Coder → Orchestrator: …", never its words -:
+    # its Talk row, and the answer's once the Coder's ask_user returned with it)
+    row = {c["content"]: c["id"] for c in snap["channel_messages"]}
+    (mark,) = [m["question"] for m in snap["messages"] if m["question"]]
+    coder = next(a["id"] for a in snap["agents"] if a["name"] == "Coder")
+    assert mark == {
+        "part": "asked",
+        "asker_id": coder,
+        "text": "Strict or lenient?",
+        "options": ["strict", "lenient"],
+        "row": row["Strict or lenient?"],
+        "outcome": "answered",
+        "answer_row": row["Strict."],
+    }, mark
     # (the note it was handed: fixed words first, the question quoted as data, how to answer)
     note = next(
         m["content"]
@@ -753,10 +767,14 @@ def test_a_question_stopped_unread_leaves_no_note_that_waits(make_client, wait_r
         assert note.delivered_at is not None
         # (beside it, read: it ended - a later answer does not read it as one that waits)
         assert ended.content == ENDED_NOTE and ended.delivered_at is not None, ended.content
+        # (the page: it got no answer, on the question's note; the ended note is one of it)
+        assert (note.question["outcome"], ended.question["part"]) == ("unanswered", "ended")
+        assert ended.question["row"] == note.question["row"] is not None
         # (a restart: what a crash left unread is closed by its head - and nothing else)
         lead = next(a for a in snap["agents"] if a["depth"] == 0)
         kept = dict(conversation_id=cid, run_id=run_id, agent_id=lead["id"], role="agent")
-        left = Message(**kept, content=note.content, status="complete")
+        open_mark = {"question": {**note.question, "outcome": None}}
+        left = Message(**kept, content=note.content, status="complete", blocks=open_mark)
         other = Message(**kept, content="KOLONİ: something else", status="complete")
         session.add_all([left, other])
         session.commit()
@@ -765,10 +783,12 @@ def test_a_question_stopped_unread_leaves_no_note_that_waits(make_client, wait_r
     with factory() as session:
         assert session.get_one(Message, ids[0]).delivered_at is not None
         assert session.get_one(Message, ids[1]).delivered_at is None
+        assert session.get_one(Message, ids[0]).question["outcome"] == "unanswered"
         # (beside the note it closed, read: the question ended with the restart - once, there)
         (ended,) = session.scalars(
             select(Message).where(Message.content == lead_questions.RESTART_ENDED)
         ).all()
+        assert ended.question["part"] == "ended", ended.blocks
         assert (ended.agent_id, ended.run_id, ended.delivered_at is not None) == (
             lead["id"],
             run_id,
@@ -922,6 +942,10 @@ def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_o
         name="Coder", question=quoted("Strict or lenient?")
     )
     assert lines(snap) == [in_reply], lines(snap)
+    # (Talk has the question too, and the line says how it ended: for the page alone)
+    (row,) = [c for c in snap["channel_messages"] if c["content"] == "Strict or lenient?"]
+    (mark,) = [m["question"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert (mark["part"], mark["row"], mark["outcome"]) == ("line", row["id"], "in_reply"), mark
     no_card(client, cid)
     assert not holder["runner"]._to_lead and not holder["runner"]._waited_on
 

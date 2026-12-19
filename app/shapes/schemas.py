@@ -675,6 +675,22 @@ class AttachmentTextOut(BaseModel):
     text: str | None
 
 
+class QuestionNoteOut(BaseModel):
+    """What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
+    "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat
+    line where it was never put to the Orchestrator. `row`: its Talk row; `outcome` once it ended -
+    on any of its notes -, and `answer_row` the answer's Talk row, once the asker's ask_user
+    returned with it."""
+
+    part: Literal["asked", "reminder", "ended", "line"]
+    asker_id: str
+    text: str
+    options: list[str] = []
+    row: str | None = None
+    outcome: Literal["answered", "unanswered", "in_reply"] | None = None
+    answer_row: str | None = None
+
+
 class MessageOut(Out):
     """One message of a chat as the API gives it; `role` says whose it is."""
 
@@ -725,6 +741,8 @@ class MessageOut(Out):
     checked: list[CheckedRow] | None = None
     # ...and the passes of KOLONİ's checks; None for every other message, and an older one.
     passes: list[CheckedPass] | None = None
+    # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
+    question: QuestionNoteOut | None = None
 
 
 class ToolCallOut(Out):
