@@ -212,11 +212,14 @@ def nothing_named(
 def paths_said(paths: list[str]) -> str:
     """Paths as a model is told them in KOLONİ's own sentence: each on one line, masked, no
     control character, cut at `NAME_MOST` - the first of them (`_few`)."""
-    shown = []
-    for path in paths:
-        one = "".join(ch for ch in masking.masked(" ".join(path.split())) if ch.isprintable())
-        shown.append(one if len(one) <= NAME_MOST else one[: NAME_MOST - 1] + "…")
-    return _few(shown)
+    return _few([cleaned(path, NAME_MOST) for path in paths])
+
+
+def cleaned(said: str, most: int) -> str:
+    """Words of anyone's (a path, a commit's subject) in KOLONİ's own sentence: on one line,
+    masked, nothing that does not print (a control, a bidi mark), cut at `most`."""
+    one = "".join(ch for ch in masking.masked(" ".join(said.split())) if ch.isprintable())
+    return one if len(one) <= most else one[: most - 1] + "…"
 
 
 Writes = dict[str, list[tuple[str, str | None, str | None]]]
@@ -253,7 +256,8 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     writes = own_writes(factory, cid)
     by = {path: whose(root, path, writes.get(path_key(path))) for path in dirty}
     yours, mixed, theirs = ([path for path in dirty if by[path] == one] for one in WHOSE)
-    said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed))] if mixed else []
+    holds = "holds" if len(mixed) == 1 else "hold"
+    said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []
     if yours and theirs:
         said.insert(0, IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs)))
     elif yours or theirs:
@@ -368,7 +372,7 @@ def commits_not_yours(
     writes = own_writes(factory, cid)
     lines = []
     for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
-        subject = masking.masked(" ".join(made[sha].split()))[:72]
+        subject = cleaned(made[sha], 72)
         if files_said := (unseen or {}).get(sha[:12]):
             lines.append(COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said))
         files = [
@@ -395,9 +399,14 @@ def held_as(root: Path, at: str, path: str) -> set[str | None] | None:
     """The digests of `path` as commit `at` holds it - as checked out and as stored ({None}: not
     there). G107: a write's `before_sha` is of the bytes on disk, where an agent or an editor may
     have left LF while git checks the file out CRLF (`core.autocrlf`): either is what the commit
-    holds, and two exact digests never make two contents alike. None where git refuses."""
+    holds, and two exact digests never make two contents alike. None where it is not known: git
+    refuses, or it is there and was not read (over 2 MiB) - never "yours" then."""
     try:  # (over a write's 1 MiB: never equal)
         blobs = [git.blob_at(root, at, path, 2**21, filters=way) for way in (True, False)]
+        if blobs == [None, None]:  # (not there - or there, not read: over 2 MiB, git did not say)
+            exe, _folder = git.repository(root)
+            if git._in(root, exe, *git.UNASKED, "cat-file", "-e", f"{at}:{path}")[0] == 0:
+                return None
     except git.Refused:
         return None
     return {hashlib.sha256(blob).hexdigest() if blob is not None else None for blob in blobs}

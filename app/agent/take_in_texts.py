@@ -259,15 +259,12 @@ IN_THE_WAY_BOTH = (
 # G109 (live, 3 of 3 with a cheap model): a file that holds both its own lines and others' was told
 # as "the user's: the user commits those first" - which could not be done; the model then committed
 # the user's unfinished block with its own. Said as it is (`waiting.whose`: "mixed").
-ONLY_YOURS = (
-    "the git tool stages whole files: to commit only your own lines, stage a patch of them with a "
-    "command (git apply --cached - the user is asked about a patch), or ask the user"
-)
+# {holds}: "holds" for one file, "hold" for more (`waiting.in_the_way`).
 IN_THE_WAY_MIXED = (
-    "{files} holds both changes you made in this chat and uncommitted changes KOLONİ has no "
-    "record of you making: commit only your own lines (look at its diff first; "
-    + ONLY_YOURS
-    + "), or ask the user what to do with theirs"
+    "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
+    "record of you making: commit only your own lines - look at the diff first; the git tool "
+    "stages whole files, so stage a patch of your lines with a command (git apply --cached - the "
+    "user is asked about a patch) - or ask the user what to do with theirs"
 )
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
 # what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
@@ -303,7 +300,7 @@ COMMIT_UNSEEN = (
 COMMIT_NOT_YOURS = (
     "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
     "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
-    "git reset --soft {sha}~1 takes the commit back with nothing lost."
+    "git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
 )
 # G108 (live): a branch begun from the folder with the Orchestrator's own uncommitted edits in it
 # was told to take_in in the card's words ("where you had changes ...: commit yours, then Merge") -

@@ -47,9 +47,9 @@ def committed(repo, data: bytes, autocrlf: str = "false"):
     run(repo, "commit", "-qm", "notes")
 
 
-def wrote(repo, before: bytes, after: bytes):
+def wrote(repo, before: bytes, after: bytes, name: str = "notes.txt"):
     """The Orchestrator's write as KOLONİ keeps it, done on disk."""
-    (repo / "notes.txt").write_bytes(after)
+    (repo / name).write_bytes(after)
     return ("modify", sha(before), sha(after))
 
 
@@ -371,3 +371,39 @@ def test_the_users_own_staged_work_under_its_edit_is_said_at_the_tools_commit(
     assert tool_result(model.calls_of["Lead"][-1], "g1") == f"Committed {sha}: Mine" + said
     line = COMMIT_UNSEEN.format(sha=sha, subject="Mine", files="lib.txt")
     assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+
+
+def test_in_the_way_says_its_own_both_and_the_users_files_each_once(repo, monkeypatch):  # noqa: F811
+    from app.agent.take_in_texts import IN_THE_WAY_BOTH, IN_THE_WAY_MIXED
+
+    for name in ("y.txt", "m.txt", "m2.txt", "t.txt"):
+        (repo / name).write_bytes(LF)
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "four")
+    writes = {"y.txt": [wrote(repo, LF, LF + b"lead\n", "y.txt")]}
+    for name in ("m.txt", "m2.txt"):  # (its own line, then the user's on top)
+        writes[name] = [wrote(repo, LF, LF + b"lead\n", name)]
+        (repo / name).write_bytes(LF + b"lead\nuser\n")
+    (repo / "t.txt").write_bytes(LF + b"user\n")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
+    said = waiting.in_the_way(None, "c", ["y.txt", "m.txt", "m2.txt", "t.txt"], repo)
+    mixed = IN_THE_WAY_MIXED.format(files="m.txt, m2.txt", holds="hold")
+    assert said == IN_THE_WAY_BOTH.format(yours="y.txt", theirs="t.txt") + "; " + mixed, said
+    alone = waiting.in_the_way(None, "c", ["m.txt"], repo)
+    assert alone == IN_THE_WAY_MIXED.format(files="m.txt", holds="holds"), alone
+
+
+def test_a_file_too_big_to_read_at_the_commit_is_never_its_own(repo):  # noqa: F811
+    # (review: over 2 MiB at HEAD read as "not there", so a "create" row of a smaller file in its
+    # place came out "yours")
+    (repo / "big.txt").write_bytes(b"x" * (2**21 + 10))
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "big")
+    assert waiting.held_as(repo, "HEAD", "big.txt") is None
+    assert waiting.held_as(repo, "HEAD", "nope.txt") == {None}
+    (repo / "big.txt").write_bytes(b"small now\n")
+    assert waiting.whose(repo, "big.txt", [("create", None, sha(b"small now\n"))]) == "theirs"
+
+
+def test_anyones_words_in_kolonis_sentence_lose_what_does_not_print():
+    assert waiting.cleaned("Add\u202e evil\u200b\nline", 72) == "Add evil line"

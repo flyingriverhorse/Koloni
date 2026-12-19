@@ -238,8 +238,8 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
         "theirs": IN_THE_WAY.format(files="notes.txt"),
         "both": IN_THE_WAY_BOTH.format(yours="lines.txt", theirs="notes.txt"),
         # (G109: its own lines and the user's in one file - said as they are, not "the user's")
-        "changed_again": IN_THE_WAY_MIXED.format(files="lines.txt"),
-        "users_before": IN_THE_WAY_MIXED.format(files="lines.txt"),
+        "changed_again": IN_THE_WAY_MIXED.format(files="lines.txt", holds="holds"),
+        "users_before": IN_THE_WAY_MIXED.format(files="lines.txt", holds="holds"),
         "sub_agent_later": IN_THE_WAY_YOURS.format(files="lines.txt"),
     }[shape]
     assert answer.startswith("WAITS: ") and said in answer, answer

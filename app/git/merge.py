@@ -594,7 +594,8 @@ def _from_snapshot(
     of what clashes, what the user had not committed when it began and still has not
     (`uncommitted`) - theirs to commit first, not a conflict an agent resolves, "since": what the
     work is measured from (`_share`), "over": what the share changes of what the user had not
-    committed when it began - never merged unasked}."""
+    committed when it began - never merged unasked, but by take_in where KOLONİ's record says it
+    was the chat Orchestrator's own (`waiting.lead_look`)}."""
     share, clash, since, links = core._share(project, git, folder, snapshot, ref, "HEAD", branch)
     theirs = core._names_between(project, git, snapshot)
     yours = [path for path in clash if path in theirs and path in uncommitted]
