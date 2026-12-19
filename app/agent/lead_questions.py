@@ -27,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 
 from app.agent.ctx import TERMINAL, Ctx
 from app.db.models import Message, Run, now
@@ -470,23 +470,31 @@ def _close(runner: AgentRunner, notes: list[str]) -> None:
 
 
 def closed_on_restart(factory) -> None:
-    """A restart: no asker waits any more, so each question note still unread is closed (`_close`)
-    - by its fixed head and its sender, nobody (KOLONİ) -, KOLONİ's read note that it ended
-    (`RESTART_ENDED`) put beside it, as `_ended` puts one.
-    shortcut: a note read before the restart, its question still open, gets no such line - read,
-    it cannot be told from an answered one; keep the open questions on record if that is missed."""
+    """A restart: no asker waits any more, so each question still open ends - its note unread, by
+    its fixed head and its sender, nobody (KOLONİ), or read, its question's mark with no end
+    (`_mark`) -: closed (`_close`), marked as one that got no answer, and KOLONİ's read note that
+    it ended (`RESTART_ENDED`) put beside it once a question, as `_ended` puts one."""
+    question_of = Message.blocks["question"]
     with factory() as session:
         notes = session.scalars(
-            select(Message).where(
+            select(Message)
+            .where(
                 Message.role == "agent",
                 Message.from_agent_id.is_(None),
-                Message.delivered_at.is_(None),
                 Message.content.startswith(QUESTION_HEAD),
+                or_(
+                    Message.delivered_at.is_(None),
+                    and_(
+                        question_of["part"].as_string() == "asked",
+                        question_of["outcome"].as_string().is_(None),
+                    ),
+                ),
             )
+            .order_by(Message.created_at)
         ).all()
-        at = now()
+        at, ended = now(), set()
         for note in notes:
-            note.delivered_at = at
+            note.delivered_at = note.delivered_at or at
             # (the page: it got no answer - `_mark`; on its reminder, where that is the one open)
             question = note.question
             if question is not None:
@@ -494,6 +502,10 @@ def closed_on_restart(factory) -> None:
                     **(note.blocks or {}),
                     "question": {**question, "outcome": "unanswered"},
                 }
+            # (its read note and its unread reminder: one question, one end)
+            if (one := (question or {}).get("row") or note.id) in ended:
+                continue
+            ended.add(one)
             session.add(
                 Message(
                     conversation_id=note.conversation_id,

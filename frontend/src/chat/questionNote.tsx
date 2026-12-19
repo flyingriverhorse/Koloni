@@ -31,20 +31,33 @@ export function questionDelivery(messages: Message[], row: ChannelMessage): stri
   return endOf(messages, row.id) ?? (asked?.delivered_at ? 'delivered' : 'not delivered')
 }
 
-/** A sub-agent's question in the chat, in place of KOLONİ's note of it to the Orchestrator: who asked whom, its words as
- *  they are - data, no markdown - and how it ended. */
-function QuestionSaid({ message, state }: { message: Message; state: ConvState }) {
+/** An agent as the page names it: its name, else its role's. */
+export function nameIn(conv: ConvState, id: string | null | undefined): string {
+  const one = conv.agents.find(agent => agent.id === id)
+  return titleOf(one?.name || one?.role_name || 'an agent')
+}
+
+/** Who asked whom ("Coder → Orchestrator"), and the question on one line - as KOLONİ's own line quotes it (`shown`) -
+ *  with its options: the chat's row, and its closed line where that row is the latest. */
+export function questionLine(conv: ConvState, message: Message): { who: string; said: string } {
   const question = message.question as Question
-  const name = (id: string | null) => titleOf(state.agents.find(a => a.id === id)?.name || 'Agent')
-  const end = endOf(state.messages, question.row)
+  const options = question.options.length ? ` (options: ${question.options.join(', ')})` : ''
+  return {
+    who: `${nameIn(conv, question.asker_id)} → ${nameIn(conv, message.agent_id)}`,
+    said: `${question.text}${options}`.split(/\s+/).join(' ').trim(),
+  }
+}
+
+/** A sub-agent's question in the chat, in place of KOLONİ's note of it to the Orchestrator: who asked whom and how it
+ *  ended in the head - where the agent's words cannot imitate it -, then its words as they are (data, no markdown). */
+function QuestionSaid({ message, state }: { message: Message; state: ConvState }) {
+  const { who, said } = questionLine(state, message)
+  const end = endOf(state.messages, (message.question as Question).row)
   return (
     <p className="msg msg-from said-plain" role="note">
-      <strong>
-        {name(question.asker_id)} → {name(message.agent_id)}:
-      </strong>{' '}
-      {question.text}
-      {question.options.length > 0 && ` (options: ${question.options.join(', ')})`}
+      <strong>{who}</strong>
       {end && <span className="muted"> · {end}</span>}
+      <strong>:</strong> {said}
     </p>
   )
 }

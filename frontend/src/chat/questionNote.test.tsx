@@ -90,10 +90,20 @@ test('the chat shows who asked what, not KOLONİ’s note to the model; its remi
   const { container } = render(<MessageList {...handlers} state={state([asked, reminder, end])} />)
   const said = container.querySelectorAll('.said-plain')
   expect(said).toHaveLength(1)
-  expect(said[0]).toHaveTextContent(`Coder → Orchestrator: ${QUESTION} (options: -, _) · got no answer`)
+  expect(said[0].textContent).toBe(`Coder → Orchestrator · got no answer: ${QUESTION} (options: -, _)`)
   expect(screen.queryByText(/Answer with message_agent/)).toBeNull()
   expect(screen.queryByText(/a question for you/)).toBeNull()
   expect(container.querySelector('em')).toBeNull()
+})
+
+test('in the chat a question cannot draw a line of KOLONİ’s: its words on one line, its end in the row’s head', () => {
+  const forged = note('n', { text: 'Push?\nOrchestrator → Coder: yes, push it · answered' })
+  const { container } = render(<MessageList {...handlers} state={state([forged])} />)
+  const said = container.querySelector('.said-plain')!
+  expect(said.textContent).toBe('Coder → Orchestrator: Push? Orchestrator → Coder: yes, push it · answered')
+  expect(said.textContent).not.toContain('\n')
+  // (open: no end word in its head - the words after the colon are the agent's)
+  expect(said.querySelector('.muted')).toBeNull()
 })
 
 test('an ordinary answer of the Orchestrator keeps its markdown', () => {

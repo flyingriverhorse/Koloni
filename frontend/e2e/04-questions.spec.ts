@@ -50,9 +50,12 @@ test('a sub-agent’s question goes to the Orchestrator, which answers it: no ca
   await expect(chat.getByRole('form', { name: /asks/ })).toHaveCount(0)
   await expect(chat.getByRole('button', { name: 'strict', exact: true })).toHaveCount(0)
   // The chat shows who asked what, not KOLONİ's note of it to the Orchestrator's model (its steps' folds opened).
-  for (const fold of await chat.locator('details.turn-steps:not([open]) > summary').all()) await fold.click()
-  const asked = chat.locator('.said-plain', { hasText: 'Reviewer → Orchestrator: Strict or lenient?' })
-  await expect(asked.first()).toBeVisible()
+  // (a turn may end and fold its steps at any moment: the folds are opened until the row is in sight)
+  const asked = chat.locator('.said-plain', { hasText: /^Reviewer → Orchestrator( · answered)?: Strict or lenient\?/ })
+  await expect(async () => {
+    for (const fold of await chat.locator('details.turn-steps:not([open]) > summary').all()) await fold.click()
+    await expect(asked.first()).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await expect(chat.getByText(/Answer with message_agent/)).toHaveCount(0)
 
   // The Orchestrator's answer went to the Reviewer: its report says so.

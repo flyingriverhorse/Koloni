@@ -1,6 +1,6 @@
 import type { Run } from '../api/types'
-import { titleOf } from '../agents/agentStatus'
 import type { ConvState } from '../state/applyEvent'
+import { nameIn } from './questionNote'
 
 const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
@@ -9,10 +9,7 @@ const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cance
  *  (`question`) - and the others of that kind, by name, in the order they came. */
 export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
   if (!run?.woken) return null
-  const named = (id: string) => {
-    const one = conv.agents.find(agent => agent.id === id)
-    return titleOf(one?.name || one?.role_name || 'an agent')
-  }
+  const named = (id: string) => nameIn(conv, id)
   const read = conv.messages.filter(m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question))
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]

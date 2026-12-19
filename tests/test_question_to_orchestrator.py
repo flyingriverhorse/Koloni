@@ -782,24 +782,42 @@ def test_a_question_stopped_unread_leaves_no_note_that_waits(make_client, wait_r
         open_mark = {"question": {**note.question, "outcome": None}}
         left = Message(**kept, content=note.content, status="complete", blocks=open_mark)
         other = Message(**kept, content="KOLONİ: something else", status="complete")
-        session.add_all([left, other])
+        # (one the Orchestrator read and left, its reminder unread - its mark has no end -, and
+        # one it answered: only the first is open)
+        read = dict(**kept, content=note.content, status="complete", delivered_at=note.delivered_at)
+        mark = {**note.question, "row": "r2", "outcome": None}
+        read_open = Message(**read, blocks={"question": mark})
+        reminder = Message(
+            **kept,
+            content=note.content,
+            status="complete",
+            blocks={"question": {**mark, "part": "reminder"}},
+        )
+        done = {**mark, "row": "r3", "outcome": "answered"}
+        read_answered = Message(**read, blocks={"question": done})
+        first_row = note.question["row"]
+        session.add_all([left, other, read_open, reminder, read_answered])
         session.commit()
-        ids = left.id, other.id
+        ids = left.id, other.id, read_open.id, read_answered.id
     lead_questions.closed_on_restart(factory)
     with factory() as session:
         assert session.get_one(Message, ids[0]).delivered_at is not None
         assert session.get_one(Message, ids[1]).delivered_at is None
         assert session.get_one(Message, ids[0]).question["outcome"] == "unanswered"
-        # (beside the note it closed, read: the question ended with the restart - once, there)
-        (ended,) = session.scalars(
+        assert session.get_one(Message, ids[2]).question["outcome"] == "unanswered"
+        assert session.get_one(Message, ids[3]).question["outcome"] == "answered"
+        # (beside the question it closed, read: it ended with the restart - once a question, there)
+        said = session.scalars(
             select(Message).where(Message.content == lead_questions.RESTART_ENDED)
         ).all()
-        assert ended.question["part"] == "ended", ended.blocks
-        assert (ended.agent_id, ended.run_id, ended.delivered_at is not None) == (
-            lead["id"],
-            run_id,
-            True,
-        )
+        assert sorted(one.question["row"] for one in said) == sorted([first_row, "r2"])
+        for ended in said:
+            assert ended.question["part"] == "ended", ended.blocks
+            assert (ended.agent_id, ended.run_id, ended.delivered_at is not None) == (
+                lead["id"],
+                run_id,
+                True,
+            )
 
 
 def finished(holder, *names):
