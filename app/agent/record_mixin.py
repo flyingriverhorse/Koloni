@@ -520,18 +520,23 @@ class RecordMixin:
                 }
                 # (the git tool's commits that said so as they were made: written down whatever
                 # the file holds since)
+                # (the git tool's own rows alone: any other command may print these words)
                 outputs = [
                     (found[1], said)
                     for said in session.scalars(
-                        select(Command.output).where(
-                            Command.run_id == run_id, Command.origin == "koloni"
+                        select(Command.output)
+                        .join(ToolCall, ToolCall.id == Command.tool_call_id)
+                        .where(
+                            Command.run_id == run_id,
+                            Command.origin == "koloni",
+                            ToolCall.name == "git",
                         )
                     )
                     if (found := re.match(r"Committed ([0-9a-f]{12}):", said or ""))
                 ]
             told = {sha for sha, said in outputs if COMMITTED_SAID in said}
-            unseen = {
-                sha: said.split(UNSEEN_SAID, 1)[1].split(UNSEEN_END, 1)[0]
+            unseen = {  # (as the tool said them - cleaned and cut again, as any names KOLONİ says)
+                sha: waiting.cleaned(said.split(UNSEEN_SAID, 1)[1].split(UNSEEN_END, 1)[0], 300)
                 for sha, said in outputs
                 if UNSEEN_SAID in said and UNSEEN_END in said
             }
