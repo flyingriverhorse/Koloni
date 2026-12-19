@@ -76,7 +76,6 @@ def asked_one_place(native_app, project_dir, answer, lead_script, orchestrator_d
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
             "spawn_approval": "never",
             "teams_mode": "manual",
             "teams": [{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
