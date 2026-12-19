@@ -280,19 +280,30 @@ def keys_in(command: list[str]) -> list[str]:
     return [value for at in range(1, len(command)) for value in _part_shown(command, at)[1]]
 
 
+# Unicode's Default_Ignorable_Code_Point, by code point (`visible`): a category says nothing of an
+# unassigned one (U+2065, U+FFF0-FFF8, most of U+E0000-E0FFF), which a page shows as nothing too.
+_IGNORABLE = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+    "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3"
+    "\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+)
+
+
 def visible(text: str) -> str:
     """Text as the user is shown it where they give leave.
     A character that does not show is written out as its escape, so that what is seen is what is
     sent: a control or format character, a line or paragraph separator (`UNSEEN`), a letter that
-    shows as nothing (`BLANK_LETTERS`) and a mark that shows as nothing (`IGNORED_MARKS`).
-    shortcut: not other blanks (U+FFFC, U+1D159, U+16FE4), unassigned default-ignorables, private
-    use, nor any space but U+0020 (U+00A0, U+3000 and the like: a look-alike, not an invisible);
-    add them when a card must show those too."""
+    shows as nothing (`BLANK_LETTERS`), a mark that shows as nothing (`IGNORED_MARKS`) and every
+    default-ignorable code point, assigned or not (`_IGNORABLE`: a page shows none of them).
+    shortcut: not other blanks (U+FFFC, U+1D159, U+16FE4), private use, nor any space but U+0020
+    (U+00A0, U+3000 and the like: a look-alike, not an invisible); add them when a card must show
+    those too."""
     return "".join(
         ch
         if unicodedata.category(ch) not in UNSEEN
         and ch not in BLANK_LETTERS
         and ch not in IGNORED_MARKS
+        and not _IGNORABLE.match(ch)
         else f"\\u{ord(ch):04x}"
         if ord(ch) < 0x10000
         else f"\\U{ord(ch):08x}"

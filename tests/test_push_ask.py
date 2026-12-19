@@ -838,6 +838,47 @@ def test_a_joiner_outside_an_emoji_and_every_other_format_character_is_written_o
     assert "\\u" in visible("\U0001f44d\ufe0f\u200d\t")
 
 
+# Unicode 16's Default_Ignorable_Code_Point (DerivedCoreProperties.txt), written out here apart from
+# the code's own list.
+IGNORABLE = [
+    *(0x00AD, 0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFEFF, 0xFFA0),
+    *range(0x180B, 0x1810),
+    *range(0x200B, 0x2010),
+    *range(0x202A, 0x202F),
+    *range(0x2060, 0x2070),
+    *range(0xFE00, 0xFE10),
+    *range(0xFFF0, 0xFFF9),
+    *range(0x1BCA0, 0x1BCA4),
+    *range(0x1D173, 0x1D17B),
+    *range(0xE0000, 0xE1000),
+]
+
+
+def test_every_control_format_separator_and_default_ignorable_between_letters_is_written_out():
+    # (re-check nit: 3,769 unassigned default-ignorables - U+E0000, U+2065, U+FFF0... - passed raw:
+    # nothing on the page, yet in the record and the judge's question)
+    import unicodedata
+
+    from app.extensions.mcp_client import visible, visible_lines
+
+    unseen = {"Cc", "Cf", "Zl", "Zp"}
+    swept = {*IGNORABLE, *(n for n in range(0x110000) if unicodedata.category(chr(n)) in unseen)}
+    breaks = set("\r\n\x0b\x0c\x85\u2028\u2029")
+    wrong = []
+    for n in sorted(swept):
+        ch = chr(n)
+        out = f"\\u{n:04x}" if n < 0x10000 else f"\\U{n:08x}"
+        if visible("a" + ch + "b") != f"a{out}b":
+            wrong.append(("visible", hex(n)))
+        # (`visible_lines` keeps a line break as LF and makes a TAB spaces, on purpose; an emoji's
+        # U+FE0F / U+200D it keeps only inside an emoji - never between two letters)
+        want = "a\nb" if ch in breaks else "a    b" if ch == "\t" else f"a{out}b"
+        if visible_lines("a" + ch + "b") != want:
+            wrong.append(("visible_lines", hex(n)))
+    assert wrong == [], wrong[:20]
+    assert len(swept) > 3769
+
+
 def test_an_mcp_servers_own_words_on_its_card_stay_written_out_whole():
     # (the card's question keeps an emoji's joiners now; a watched server's description does not
     # rely on that: its U+FE0F and U+200D are written out as before)
