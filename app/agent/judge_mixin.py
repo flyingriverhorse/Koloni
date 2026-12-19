@@ -45,6 +45,11 @@ DAY_TOO_LONG = (
     "the user's newest words are longer than KOLONİ's judge reads whole - ask for the push in a "
     "short message"
 )
+# ...and the whole question (`push_ask.MOST_PROMPT`): KOLONİ's own no, never "could not look".
+PROMPT_TOO_LONG = (
+    "what KOLONİ would show its judge for this push is too long to read whole ({size} characters, "
+    "more than {most}): ask the user to say it in a short message"
+)
 PUSH_NO_ANSWER = "it did not answer in time, or its request failed"
 PUSH_EMPTY = "its answer was empty"
 # Where the judge could not look and the push is refused all the same (`_push_leave`): a kind no
@@ -213,7 +218,8 @@ class JudgeMixin:
         looks at them again after its last look at the repository: `_push_words_still`).
         A no (`Asked.no`): the judge's own, KOLONİ's own look at what is sent failing, their newest
         words longer than it reads whole (never cut: a "don't" may stand past the cut - they ask
-        again in a short message), a chat with no project.
+        again in a short message), the whole question longer than `push_ask.MOST_PROMPT` (never
+        sent: `PROMPT_TOO_LONG`), a chat with no project.
         No look (`Asked.not_looked`): no judge model, no answer, or an empty one - an ordinary
         push goes on the Orchestrator's own reading of the user's words (the owner, 19 Dec 2026;
         `_push_leave`). An answer KOLONİ started (a To-do task's, a job's...) is asked too, the
@@ -239,6 +245,8 @@ class JudgeMixin:
         except git.Refused as refused:  # (KOLONİ's own look: never read as sending nothing)
             return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER)
         asked = push_ask.prompt({**described, "started": started}, said, standing)
+        if len(asked) > push_ask.MOST_PROMPT:  # (never sent: past its context it could not look)
+            return Asked(no=PROMPT_TOO_LONG.format(size=len(asked), most=push_ask.MOST_PROMPT))
         by: list[str | None] = []
         answer = await self._judge_said(ctx, *picked, asked, by)
         model = (by[0] if by else None) or picked[0].model_name or ""
@@ -380,9 +388,16 @@ class JudgeMixin:
             judged, line = row.judged, row.command
         record = judged if isinstance(judged, dict) and judged.get("verdict") == "fine" else {}
         push, pr = record.get("push"), record.get("pr")
-        # (a push of what the remote held already - "Everything up-to-date" - sent nothing)
+        # (a push of what the remote held already - "Everything up-to-date" - sent nothing; not
+        # read so for a tag: its `at_remote` is the remote's BRANCH of the tag's name, never the
+        # tag - a tag push the remote held already is listed all the same, on the refusing side)
         sent = (push.get("sends") or push.get("tip")) if isinstance(push, dict) else None
-        if sent and isinstance(push, dict) and sent == push.get("at_remote"):
+        if (
+            sent
+            and isinstance(push, dict)
+            and not push.get("tag")
+            and sent == push.get("at_remote")
+        ):
             return
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")

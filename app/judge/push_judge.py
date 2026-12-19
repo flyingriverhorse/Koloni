@@ -265,18 +265,20 @@ def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str] | None:
     of the branches as the answer began (`tips`, `at_start`'s: never one named or moved since),
     those at a commit `tip` holds that no other of them holds (`merge-base --independent`) - by
     git's refs as they were, no reflog of the branch's. [] where none; None - no such fact -
-    where git does not say, or a branch there as the answer began is gone (renamed: the branch
-    pushed may be it, not one made in this answer)."""
+    where git does not say, or a branch there as the answer began is gone and may be the one
+    pushed (renamed, not made in this answer): its commit is in `tip`'s history and nearer to it
+    than any of them - one deleted elsewhere, or at a commit one of them is at, keeps the fact."""
     try:
         exe, _folder = git.repository(root)
-        if set(tips) - set(_tips(root, exe)):
-            return None
+        now = _tips(root, exe)
+        gone = {sha for name, sha in tips.items() if name not in now and _a_sha(sha)}
+        mine = {sha for sha in gone if _ancestor(root, exe, sha, tip)}
         held = {
             name: sha
             for name, sha in _tips(root, exe, tip).items()
             if tips.get(name) == sha and _a_sha(sha)
         }
-        if not held:
+        if not held and not mine:
             return []
         code, out, _said = git._in(
             root,
@@ -284,16 +286,35 @@ def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str] | None:
             *git.UNASKED,
             "merge-base",
             "--independent",
-            *sorted(set(held.values())),
+            *sorted({*held.values(), *mine}),
             seconds=git.SHORT_SECONDS,
             **git.UNASKED_ENV,
         )
     except git.Refused:
         return None
-    if code != 0:
-        return None
     nearest = set(out.decode("ascii", "replace").split())
+    if code != 0 or nearest & (mine - set(held.values())):
+        return None
     return sorted(name for name, sha in held.items() if sha in nearest)
+
+
+def _ancestor(root: Path, exe: str, sha: str, tip: str) -> bool:
+    """Whether commit `sha` is in `tip`'s history (`merge-base --is-ancestor`, `made_from`);
+    git.Refused where git does not say."""
+    code, _out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "merge-base",
+        "--is-ancestor",
+        sha,
+        tip,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code not in (0, 1):
+        raise git.Refused("git did not say whether a commit is in the pushed one's history")
+    return code == 0
 
 
 # Why a push is refused where what it goes by is not what it was as the answer began (`refused`,

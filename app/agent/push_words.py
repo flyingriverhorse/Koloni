@@ -108,7 +108,9 @@ def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push
             short = not kept
             break
         kept.append(item)
-        size += chars
+        # (a newest word that cannot ask - a card's answer, a word to an agent - is shown cut and
+        # counts nothing: it never pushes the message that asks out of the window)
+        size += chars if len(kept) > 1 or _typed_chars(item[2]) else 0
     said = [
         part._replace(
             text=raw.hidden(part.text), head=woken and row is not None and row[1] == run_id

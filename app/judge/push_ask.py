@@ -49,7 +49,8 @@ _KIND = {
     "remote": "to a remote other than origin",
 }
 # The most commit subjects the question shows, and the most characters of each (an agent's words);
-# the most files under .github it names (`_described`), and the most characters of each.
+# the most files under .github it names (`_described`) - and branches a branch was made from
+# (`_in_hand`) -, and the most characters of each.
 MOST_COMMITS, SUBJECT_CHARS = 10, 100
 MOST_FILES, PATH_CHARS = 20, 200
 # The most of what already went out in this answer it lists (`_described`), and the most
@@ -145,8 +146,9 @@ LEGEND = {
     "earlier": f"\n- {WHEN['earlier'].strip()}: a message answered before this one - a bare "
     '"push it" there was of its own work.',
     "stopped": f"\n- {WHEN['stopped'].strip()}: its work did not finish - it asks for nothing.",
-    "carried": f"\n- {CARRIED.strip()}: that line asked for the push it already carried: it "
-    "asks for no second one, unless it is a standing word.",
+    "carried": f"\n- {CARRIED.strip()}: a sentence of that line - the one quoted under "
+    '"already let go in this answer" - already carried its push: that sentence asks for no second '
+    "one, unless it is a standing word; another sentence of the line can still ask.",
 }
 # The user's saved preferences they confirmed and this project's rules as saved
 # (`JudgeMixin._users_said`), apart from the timeline: they never make an ask and they take one
@@ -168,8 +170,10 @@ RULE_NO = (
 # a cheap judge: day-35 (`GONE` shown, a yes all the same) and day-91 (an earlier message's one-off
 # push that names the branch, read in a later answer).
 GONE_NO_MARKED = (
-    "\n- its line is marked [already carried a push in this answer] (one sentence asks for one "
-    "push; a pull request of a branch it pushed is no second push; a standing word asks again);"
+    '\n- it is the sentence quoted under "already let go in this answer" of a line marked [already '
+    "carried a push in this answer] (one sentence asks for one push; a pull request of a branch it "
+    "pushed is no second push; a standing word asks again; another sentence of that line can still "
+    "ask);"
 )
 GONE_NO = (
     '\n- the sentence already carried a push shown under "already let go in this answer" (one '
@@ -195,13 +199,23 @@ STARTED_FACT = (
     "This answer was started by KOLONİ ({what}), not by a message of theirs: their words below are "
     "all from earlier messages - only a standing word of theirs can ask for this push."
 )
+# The longest question asked (`JudgeMixin._push_look`): a longer one is not sent - the push is
+# refused as KOLONİ's own no, never "could not look" (past a judge's context its request would fail,
+# and an ordinary push would then run unjudged). The largest case measured is ~7,000 characters; a
+# question with every cap full - the push block's lists, saved rules, 4000 typed characters and a
+# pasted run cut to its ends - is ~48,000: room above that, ~16,000 tokens, far under a judge's
+# context.
+MOST_PROMPT = 64_000
 # The most pasted ranges a message keeps (`ranges`): more, and all of it counts as pasted.
 MOST_RANGES = 200
-# For a push no plain "push it" asks for (`CLASSES`), after the question's first rule.
+# For a push no plain "push it" asks for (`CLASSES`), after the question's first rule. Its "named"
+# sentence: day-133 and day-69, measured - a yes with "named": [] whose why said the push is not
+# asked (words only: no code compares "named").
 SPECIAL = (
     '\nThis is not an ordinary push: {what}. Answer "yes" ONLY if a sentence of theirs asks for it '
-    'by name - names, in any language, {needs}; {plain} - then answer "no". Origin, the usual '
-    "remote, need not be named: a sentence that names "
+    'by name - names, in any language, {needs}; {plain} - then answer "no". If your "named" would '
+    'not hold {held}, "asks" must be "no". Origin, the usual remote, need not be named: a sentence '
+    "that names "
     'no remote asks for origin. A push asked "too" or "also" is asked ("push it to mirror too", '
     '"mirror\'a da push\'la"). In "named" list the kinds the sentence names, in these words: '
     "{kinds} - for this push a yes has exactly {these}. Examples (not their words):\n{examples}"
@@ -299,7 +313,8 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         plain="; ".join(_PLAIN_NO[one] for one in kinds),
         needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds),
         kinds=listed,
-        these=json.dumps(kinds),
+        these=_json(kinds),
+        held=" and ".join(f'"{one}"' for one in kinds),
         examples=EXAMPLES,
     )
     meant = "; ".join(f'"{one}": {_KIND[one]}' for one in CLASSES)
@@ -308,6 +323,9 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     words, marks = _timeline(said, [one for one in carried if one])
     legend = "".join(LEGEND[one] for one in LEGEND if one in marks)
     words = WORDS.format(lines=words, legend=legend)
+    # (a carried sentence placed on no line keeps the generic "no" line beside the marked one's)
+    generic = push.get("gone") and ("carried" not in marks or "unplaced" in marks)
+    gone_no = (GONE_NO_MARKED if "carried" in marks else "") + (GONE_NO if generic else "")
     # shortcut: what of them passes `judge.MOST_CHARS` is not shown - a rule past it takes nothing
     # back here (the Orchestrator reads the project's rules itself); cut by lines if that bites
     held = [one.strip() for text in standing for one in LINE_BREAK.split(_CONTROL.sub(" ", text))]
@@ -322,7 +340,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         pr=PR if push.get("pr") else "",
         secrets=SECRETS if push.get("secrets") else "",
         special=special if kinds else "",
-        gone_no=(GONE_NO_MARKED if "carried" in marks else GONE_NO) if push.get("gone") else "",
+        gone_no=gone_no,
         earlier_no=EARLIER_NO if "earlier" in marks else "",
         rule_no=RULE_NO if kept else "",
         named=hint,
@@ -365,16 +383,24 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
             for line in LINE_BREAK.split(_CONTROL.sub(" ", one.text))
             if line.strip()
         ]
-    # (a sentence placed only where ONE asking line holds it: two that do say nothing of which)
+    # (a sentence placed only where ONE asking line holds it whole: two say nothing of which)
     asking = [at for at, (label, _line) in enumerate(lines) if label.startswith(MAY_ASK)]
-    held = [[at for at in asking if q in lines[at][1]] for q in carried]
+    held = [[at for at in asking if _whole(q, lines[at][1])] for q in carried]
     placed = {one[0] for one in held if len(one) == 1}
     marks |= {"carried"} if placed else set()
+    marks |= {"unplaced"} if any(len(one) != 1 for one in held) else set()
     shown = [
         f"{at + 1}. {label}{CARRIED if at in placed else ''} {line}"
         for at, (label, line) in enumerate(lines)
     ]
     return "\n".join(shown), marks
+
+
+def _whole(sentence: str, line: str) -> bool:
+    """Whether `sentence` stands in `line` as a whole sentence of it (`_timeline`), as the question
+    tells the judge one ends: at . ! ? or ; and at the line's end."""
+    end = r"(?=\s|$)" if sentence[-1] in ".!?;" else r"\s*$"
+    return re.search(r"(?:^|(?<=[.!?;]))\s*" + re.escape(sentence) + end, line) is not None
 
 
 def ranges(source: str, given: object) -> list[list[int]] | None:
@@ -425,7 +451,8 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     in the order they stand - typed ones (which may ask, of `when`'s message), pasted ones (`cut`'s:
     can only take back), typed ones shown inside a fence, a `>` quote, an indented block or `<pre>`
     (`_shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
-    run longer than `RUN_CHARS` is shown cut (`_run_cut`): what they typed is shown whole."""
+    run longer than `RUN_CHARS` or 40 lines is shown cut (`_run_cut`): what they typed is shown
+    whole."""
     lines = _lines(text, pasted)
     shown = _shown_lines([line for line, _marked in lines])
     kinds = [
@@ -440,10 +467,13 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     ]
 
 
-# A pasted or shown run past `RUN_CHARS` is shown as its first and last `RUN_ENDS` lines, each cut
-# at `LINE_CHARS`, the lines between counted (`RUN_CUT`): a pasted log never makes their message too
-# long for the question - only what they typed can (`push_words.read`) - and a "don't" in a pasted
-# note of a few dozen lines is still shown whole. A cut run is at most 2 x 20 lines of 300.
+# A pasted or shown run past `RUN_CHARS`, or of more than 2 x `RUN_ENDS` lines (each line is
+# numbered and marked: 4000 one-character lines would be ~58 KB of marks), is shown as its first and
+# last `RUN_ENDS` lines, each cut at `LINE_CHARS`, the lines between counted (`RUN_CUT`): a pasted
+# log never makes their message too long for the question - only what they typed can
+# (`push_words.read`) - and a "don't" in a pasted note of up to 40 lines is still shown whole (one
+# in the cut middle is not: docs/reference/known-limits.md). A cut run is at most 2 x 20 lines of
+# 300.
 RUN_CHARS, RUN_ENDS, LINE_CHARS = 4000, 20, 300
 RUN_CUT = "[{} lines not shown]"
 LINE_CUT = " [{} characters not shown]"
@@ -457,7 +487,7 @@ def cut_words(text: str) -> str:
 
 def _run_cut(lines: list[str], cut: bool) -> str:
     """A run of a message's lines as the question shows it (`parts`)."""
-    if not cut or len("\n".join(lines)) <= RUN_CHARS:
+    if not cut or len("\n".join(lines)) <= RUN_CHARS and len(lines) <= 2 * RUN_ENDS:
         return "\n".join(lines)
     left = len(lines) - 2 * RUN_ENDS
     ends = [*lines[:RUN_ENDS], RUN_CUT.format(left), *lines[-RUN_ENDS:]] if left > 0 else lines
@@ -509,6 +539,18 @@ def _shown_lines(lines: list[str]) -> list[bool]:
     ]
 
 
+# What a reader may break a line at that JSON leaves raw (`_json`): DEL, C1 (NEL among them), U+2028
+# and U+2029 - and C0, which `json.dumps` escapes itself.
+_RAW = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def _json(value: object) -> str:
+    """`value` as JSON for the question (every name, subject, path and sentence it shows): letters
+    as they are, every character of `LINE_BREAK` and every C0 / C1 control character as `\\uXXXX` -
+    none of them stands on a line of its own as KOLONİ's."""
+    return _RAW.sub(lambda found: f"\\u{ord(found[0]):04x}", json.dumps(value, ensure_ascii=False))
+
+
 def _fields(push: dict) -> dict:
     return {
         "branch": push.get("branch") or "",
@@ -516,11 +558,9 @@ def _fields(push: dict) -> dict:
         "to": push.get("to") or push.get("branch") or "",
         "tag": push.get("tag") or "",
         # (an address is anyone's text: as JSON, never a quote or a line of KOLONİ's)
-        "url": json.dumps(push["url"], ensure_ascii=False)
-        if push.get("url")
-        else "its address as configured",
+        "url": _json(push["url"]) if push.get("url") else "its address as configured",
         "pr": push.get("pr") or "",
-        "into": json.dumps(push.get("pr") or "", ensure_ascii=False),
+        "into": _json(push.get("pr") or ""),
     }
 
 
@@ -561,9 +601,9 @@ def _described(push: dict) -> str:
     commits = [one[:SUBJECT_CHARS] for one in (push.get("commits") or [])[:MOST_COMMITS]]
     github = [one[:PATH_CHARS] for one in (push.get("github") or [])[:MOST_FILES]]
     secrets = [one[:PATH_CHARS] for one in (push.get("secrets") or [])[:MOST_FILES]]
-    pr = f"a pull request into {json.dumps(fields['pr'], ensure_ascii=False)} - GitHub opens it"
+    pr = f"a pull request into {_json(fields['pr'])} - GitHub opens it"
     ref = push.get("tag") or push.get("delete")
-    began = f" ({json.dumps(push['began'], ensure_ascii=False)})" if push.get("began") else ""
+    began = f" ({_json(push['began'])})" if push.get("began") else ""
     hand = push.get("in_hand")
     gone = [_gone(one) for one in (push.get("gone") or [])[:MOST_GONE]]
     return "\n".join(
@@ -572,23 +612,20 @@ def _described(push: dict) -> str:
             "[The push]",
             # (a tag's or a delete's ref, not the branch HEAD is on: that one does not go)
             ("ref: " if ref else "branch: ")
-            + json.dumps(
-                fields["tag"] or (fields["to"] if push.get("delete") else fields["branch"]),
-                ensure_ascii=False,
-            ),
-            f"to: the remote {json.dumps(fields['remote'], ensure_ascii=False)}"
-            + (f" ({json.dumps(push['url'], ensure_ascii=False)})" if push.get("url") else "")
-            + f", as {json.dumps(fields['tag'] or fields['to'], ensure_ascii=False)}",
+            + _json(fields["tag"] or (fields["to"] if push.get("delete") else fields["branch"])),
+            f"to: the remote {_json(fields['remote'])}"
+            + (f" ({_json(push['url'])})" if push.get("url") else "")
+            + f", as {_json(fields['tag'] or fields['to'])}",
             "kind: "
             + (
                 ", ".join(f'"{one}" ({_KIND[one]})' for one in kinds)
                 or (pr if push.get("pr") else "an ordinary push")
             ),
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
-            "commits it sends, newest first: " + json.dumps(commits, ensure_ascii=False),
-            *((GITHUB + json.dumps(github, ensure_ascii=False),) if github else ()),
-            *((SECRET_FILES + json.dumps(secrets, ensure_ascii=False),) if secrets else ()),
-            *((GONE + json.dumps(gone, ensure_ascii=False),) if gone else ()),
+            "commits it sends, newest first: " + _json(commits),
+            *((GITHUB + _json(github),) if github else ()),
+            *((SECRET_FILES + _json(secrets),) if secrets else ()),
+            *((GONE + _json(gone),) if gone else ()),
             *((WOKEN_FACT,) if push.get("woken") else ()),
         )
     )
@@ -599,14 +636,16 @@ def _in_hand(push: dict, began: str) -> str:
     made = push.get("made_from")
     if push.get("in_hand") or made is None:
         return (IN_HAND if push.get("in_hand") else NOT_IN_HAND).format(began=began)
-    named = json.dumps(made, ensure_ascii=False) if made else "a commit no branch was at"
+    shown = [one[:PATH_CHARS] for one in made[:MOST_FILES]]
+    more = f" and {len(made) - MOST_FILES} more" if len(made) > MOST_FILES else ""
+    named = _json(shown) + more if made else "a commit no branch was at"
     return MADE_IN_HAND.format(made=named, began=began)
 
 
 def _gone(one: dict) -> str:
     """One of what already went out in this answer (`_described`), with the sentence it went on."""
     quote = str(one.get("quote") or "")[:GONE_CHARS]
-    on = f"on the sentence {json.dumps(quote, ensure_ascii=False)}" if quote else "on no sentence"
+    on = f"on the sentence {_json(quote)}" if quote else "on no sentence"
     return f"{one.get('what') or 'a push'}, {on}"
 
 
@@ -658,8 +697,13 @@ def _true(value: object) -> bool:
 
 
 # A `condition` that is none (`says`), lower-cased with its punctuation and spaces taken out:
-# "tests" (before 0.2.1: an order of the agent's own steps), "None.", "n/a", "null", "no".
-NO_CONDITION = ("", "none", "tests", "null", "na", "no", "nothing")
+# "tests" (before 0.2.1: an order of the agent's own steps), "None.", "n/a", "null", "no" - and a
+# chatty model's naming of the allowed value: "No condition", "when the tests pass", and any that
+# starts with "none" ("none (running the tests is its own step)").
+NO_CONDITION = (
+    *("", "none", "tests", "null", "na", "no", "nothing"),
+    *("nocondition", "unconditional", "testspass", "whentestspass", "whenthetestspass"),
+)
 
 
 def says(answer: str) -> tuple[Leave | None, str]:
@@ -680,7 +724,7 @@ def says(answer: str) -> tuple[Leave | None, str]:
         return None, SAYS_NO
     condition = got.get("condition")
     said = "" if condition in (None, False) else re.sub(r"[\W_]+", "", str(condition).casefold())
-    if said not in NO_CONDITION:
+    if said not in NO_CONDITION and not said.startswith("none"):
         return None, OTHER_CONDITION
     quote, why, named = got.get("quote"), got.get("why"), got.get("named")
     return Leave(

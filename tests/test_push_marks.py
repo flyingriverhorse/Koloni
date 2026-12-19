@@ -403,3 +403,127 @@ def test_a_long_newest_word_that_cannot_ask_is_shown_cut_never_too_long(
         said[-1].text[-300:],
     )
     assert longest < 2 * push_ask.RUN_ENDS * (push_ask.LINE_CHARS + 30), longest
+
+
+# --- k-push review 5 ----------------------------------------------------------------------------
+
+
+def test_a_question_too_long_to_read_whole_is_never_asked_and_the_push_does_not_run(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (S2: a typed message of ~2000 short lines is under what it reads of their typing, but its
+    # marks make the question longer than `MOST_PROMPT` - past a judge's context its request would
+    # fail and an ordinary push run unjudged; it is KOLONİ's own no instead)
+    from app.agent.judge_mixin import PROMPT_TOO_LONG
+
+    words = "Push it.\n" + "\n".join("a" * 1990)
+    assert len(words) < 4000
+    client, _lead, judged, executor = measured(
+        [cmd("git push"), text("x")], [day("yes", "Push it.")], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, words)
+    ran = refused(client, cid, run_id, wait_run)
+    why = ran["judged"]["why"]
+    assert why.startswith(PROMPT_TOO_LONG.split("(")[0]) and "short message" in why, why
+    assert f"more than {push_ask.MOST_PROMPT}" in why and "unjudged" not in ran["judged"]
+    assert asked_of(judged)[1] == [] and not sent_on_word(pushed)
+
+
+def test_a_tag_push_is_listed_as_gone_where_origin_holds_a_branch_of_its_name(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (S3, p22: a tag's `at_remote` is origin's BRANCH of the tag's name - a tag push that created
+    # refs/tags/v9 was read as having sent nothing)
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/v9")
+    git(pushed, "tag", "v9")
+    q = "Tag it v9 and send the tag, and push it."
+    client, _lead, judged, _executor = measured(
+        [cmd("git push origin tag v9"), cmd("git push"), text("x")],
+        [day("yes", q, named=["tag"]), day("yes", q)],
+        [Script([])],
+    )
+    runner = client.app.state.runner
+    went = runner._went
+
+    def then(ctx, command_id="", call_id=""):
+        went(ctx, command_id, call_id)
+        if not then.done:  # (more work after the tag went, so the second push sends something)
+            then.done = True
+            commit(pushed, "more.txt", "x\n", "later work")
+
+    then.done = False
+    monkeypatch.setattr(runner, "_went", then)
+    _, cid, run_id = go(client, pushed, q)
+    first, _second = wait_run(client, cid, run_id, 60)["commands"]
+    assert first["exit_code"] == 0, first
+    assert "v9" in git(pushed.parent / "origin.git", "tag", "--list")
+    questions = asked_of(judged)[1]
+    assert len(questions) == 2, questions
+    gone = json.loads(questions[1].split(push_ask.GONE)[1].split("\n")[0])
+    assert gone == [f'a push that sends the tag "v9" to origin, on the sentence "{q}"'], gone
+
+
+def test_made_from_stays_where_an_unrelated_branch_went_and_is_none_for_a_rename(
+    pushed,  # noqa: F811
+):
+    # (O2, p20: a stale branch deleted in the answer made a hotfix off main read "holds other
+    # work"; a branch renamed in it may be the one pushed - no made-from fact then)
+    from app.judge import push_judge
+
+    git(pushed, "branch", "stale", "main")
+    for name in ("old", "spike"):
+        git(pushed, "switch", "-q", "-c", name, "main")
+        commit(pushed, f"{name}.txt", "x\n", f"{name}'s work")
+    git(pushed, "switch", "-q", BRANCH)
+    start = push_judge.at_start(pushed)
+    assert start is not None
+    git(pushed, "branch", "-D", "stale", "old")
+    git(pushed, "switch", "-q", "-c", "hotfix", "main")
+    commit(pushed, "fix.txt", "x\n", "the fix")
+    hotfix = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.made_from(pushed, hotfix, start["tips"]) == ["main"]
+    git(pushed, "branch", "-m", "spike", "spike2")
+    git(pushed, "switch", "-q", "spike2")
+    commit(pushed, "more.txt", "x\n", "more of spike's work")
+    renamed = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.made_from(pushed, renamed, start["tips"]) is None
+    assert push_judge.made_from(pushed, hotfix, start["tips"]) == ["main"]
+
+
+def test_a_long_newest_answer_never_pushes_the_asking_message_out_of_the_window(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (N, p23: a card's answer of 15 lines of 300 characters, newest, filled the window - the
+    # message that asks fell out of it)
+    from app.agent import push_words
+    from app.db.models import Agent, Question
+
+    client, *_ = measured([text("ok")], [], [])
+    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    wait_run(client, cid, run_id, 30)
+    with client.app.state.session_factory() as session:
+        agent = session.query(Agent).filter_by(run_id=run_id).first()
+        answer = "\n".join("y" * 300 for _ in range(15))
+        session.add(
+            Question(
+                run_id=run_id,
+                agent_id=agent.id,
+                question="Which failure?",
+                options=[],
+                status="answered",
+                answer=answer,
+                answered_at=now(),
+            )
+        )
+        session.commit()
+    with client.app.state.session_factory() as session:
+        said, short = push_words.read(session, cid, run_id)
+    assert not short and [one.text for one in said if one.asks] == ["Fix it and push it."], said
+    assert said[-1].text == answer

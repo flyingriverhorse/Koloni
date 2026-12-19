@@ -1427,8 +1427,12 @@ def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
 
 def test_made_from_is_no_fact_after_a_rename_and_reads_branch_names_by_lf_alone(pushed):
     # (k-push review 4, p17: a branch there as the answer began and renamed in it is no branch
-    # made in this answer; a name holding U+2028 / U+0085 / U+2029 is one name, never "main")
-    git(pushed, "branch", "old-work", "main")
+    # made in this answer; a name holding U+2028 / U+0085 / U+2029 is one name, never "main".
+    # Review 5, O2: one renamed at main's own commit is git's state of one made from main - that
+    # one keeps the made-from fact, so this one holds work of its own)
+    git(pushed, "switch", "-q", "-c", "old-work", "main")
+    commit(pushed, "old.txt", "x\n", "old work")
+    git(pushed, "switch", "-q", BRANCH)
     start = at_start(pushed)
     git(pushed, "branch", "-m", "old-work", "hotfix")
     tip = git(pushed, "rev-parse", "refs/heads/hotfix")
