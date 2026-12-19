@@ -250,7 +250,7 @@ ONE_PART_TEST = ONE_PART_HEAD + " {command}"
 
 def parts_told(told: str | None) -> bool:
     """Whether a brief (`brief`) names the project's parts - not a one-part project's sentence."""
-    return bool(told) and not str(told).startswith(ONE_PART_HEAD)
+    return bool(told) and not (told or "").startswith(ONE_PART_HEAD)
 
 
 def brief(found: dict) -> str | None:
