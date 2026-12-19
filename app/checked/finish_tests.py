@@ -1,5 +1,5 @@
-"""Whether a test run that ended says its program was not there (read by the end check,
-`app.checked.proof`)."""
+"""Whether a test run that ended says its program was not there (read by the record of what an
+agent ran, `app.checked.ledger`)."""
 
 import re
 

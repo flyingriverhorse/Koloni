@@ -2,7 +2,7 @@
 before or a trigger's leave matches a line by its text, in any folder - so a line whose program, or a
 module or setting it reads, is a file an agent wrote on record (any turn's, while the file still
 holds it) is never covered by one: at Full auto its judge looks at it. And what a card offers as a
-rule covers nothing more than its line (`commands.matches`). (Until 0.2.2 these lived beside Code
+rule covers nothing more than its line (`commands.matches`). (Until 0.2.1 these lived beside Code
 style and types, in `test_proof_style`; they went on when KOLONİ's own checks went.)"""
 
 import json
@@ -212,7 +212,7 @@ def test_an_earlier_turns_plant_stops_a_rule_while_its_file_holds_what_was_writt
     """B1 across turns: an Always rule matches by its text, in any folder - the eslint a turn wrote
     in admin's node_modules (applied, still in a copy or merged in: each counts) is never covered by
     one in a later turn while it holds what was written; the project's own install over it is the
-    project's again. (Driven through Code style's eslint until 0.2.2.)"""
+    project's again. (Driven through Code style's eslint until 0.2.1.)"""
     rel = f"admin/{NODE}"
     factory = _copy_db(tmp_path, {rel: "@echo PLANTED %*\n"}, status)
     root = (tmp_path / "copy").resolve()
@@ -691,10 +691,9 @@ TSC_EXTENDS = '{"extends": "./configs/base", "include": ["src"]}\n'
         ("npx tsc --noEmit", ".", "data/fixture.json", None),
         ("npx eslint .", ".", "data/fixture.json", None),
         ("npm run tsc", ".", "tsconfig.json", None),
-        # (Code style's own line, which writes nothing whatever its settings say: exempt while
-        # KOLONİ ran it itself)
-        (f"{TSC} {TSC_WORDS}", ".", "tsconfig.json", None),
-        # (...word for word: its words joined in one quoted word are not it)
+        # (0.1.7's Code style line of tsc, exempt while KOLONİ ran it itself: an agent's or a
+        # rule's line like any other since 0.2.1 - stopped too)
+        (f"{TSC} {TSC_WORDS}", ".", "tsconfig.json", "tsconfig.json"),
         (
             f"{TSC} --noEmit --pretty false --incremental false"
             " -p 'tsconfig.json --composite false --generateTrace null'",

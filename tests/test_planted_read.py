@@ -47,4 +47,4 @@ def test_a_card_names_a_setting_an_agent_wrote_as_one_the_line_may_read(
     root = (tmp_path / "copy").resolve()
     (root / cwd).mkdir(parents=True, exist_ok=True)
     assert _planted(factory, "c", root, line, cwd) == said
-    # (its card offers no rule: `test_proof_style`'s `other096/evil096.npmrc`, on the page)
+    # (its card offers no rule)

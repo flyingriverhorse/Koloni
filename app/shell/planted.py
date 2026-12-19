@@ -1,5 +1,5 @@
-"""Which programs and settings an agent planted: the facts the command gate and the Code style kind
-go by (a command that runs a program an agent wrote goes to a card).
+"""Which programs and settings an agent planted: the facts the command gate goes by (a command that
+runs a program an agent wrote goes to a card, `command_runner._planted`).
 Real paths, casefolded; what the turn wrote on record only."""
 
 import json
@@ -7,18 +7,10 @@ import os
 import re
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
 
 from app.workspace import sha256_text
 
-if TYPE_CHECKING:
-    from app.checked.proof_style import Run
-
-
 MOST_CONFIG = 256 * 1024  # of a pyproject.toml or setup.cfg read
-WROTE_IT = "this turn wrote in {folder}: no install of the project's"
-WROTE_BARE = "this turn wrote {name} in the folder it runs in"
-OUTSIDE = "its program is not in the project ({program})"
 
 
 def _read(path: Path) -> str:
@@ -30,16 +22,6 @@ def _read(path: Path) -> str:
         return ""
 
 
-# tsc writes nothing: its command line wins over any tsconfig - or one it extends - that is
-# composite, incremental with a `tsBuildInfoFile`, or says `generateTrace` (measured, tsc 5.9: a
-# composite base reached by `extends` wrote its build info where `tsBuildInfoFile` said, outside
-# the project too, until `--composite false` came last; then it type-checks, exit 0).
-TSC_WORDS = (
-    "--noEmit --pretty false --incremental false -p tsconfig.json"
-    " --composite false --generateTrace null"
-)
-
-MOST_EXTENDS = 8
 MOST_TSC_READS = 32
 
 
@@ -129,18 +111,6 @@ def _no_constant(name: str) -> object:
     raise ValueError(name)
 
 
-def _package(name: object) -> bool:
-    """Whether a tsconfig's `extends` names a package (`@tsconfig/node20`), not a path."""
-    plain = str(name).replace("\\", "/")
-    return (
-        isinstance(name, str)
-        and bool(name)
-        and not plain.startswith(("./", "../", "/"))
-        and plain not in (".", "..")
-        and not Path(name).is_absolute()
-    )
-
-
 def _extended(folder: Path, name: object, root: Path) -> Path | None:
     """The file a tsconfig in `folder` names by its path in `extends`, as tsc finds it (`./base`:
     `base.json` where `base` is no file). None: not a string, or no such file in the project
@@ -166,38 +136,9 @@ def _within(path: str, folder: str) -> bool:
     return path == folder or path.startswith(folder.rstrip("\\/") + os.sep)
 
 
-def planted(work: Path, project: Path, run: "Run", written: Iterable[str]) -> str | None:
-    """Why `run`'s program is not run; None: it may be.
-    Its real place is in neither the work's folder nor the project (a link leading out: a copy's
-    `node_modules` and `.venv` are links into the project, so both are its places); or a file the
-    turn wrote (`written`, from the root) is that program, or in the folder it is installed in or a
-    `node_modules` above it (`wrote_program`): a program planted by the turn, whatever case its
-    folder was written in (Windows' and macOS's file systems ignore it) and through any link; or the
-    turn wrote a `node.cmd`, a `python.exe` (a name a shim runs bare) in the folder it runs in. By
-    real paths, casefolded on every system. A program on PATH (ruff's) is no file of the project's.
-    shortcut: what the turn wrote on record only - a file a command made unrecorded is not seen;
-    `proof.unrecorded` says a turn had such a command."""
-    written = list(written)
-    here = _real(work / run.cwd)
-    for rel in written:
-        stem, ext = os.path.splitext(PurePosixPath(rel).name.casefold())
-        if stem in _BARE and ext in RUNNABLE and _real((work / rel).parent) == here:
-            return WROTE_BARE.format(name=PurePosixPath(rel).name)
-    program = run.command.split()[0]
-    if "/" not in program:
-        return None
-    if not any(_within(_real(work / run.cwd / program), _real(root)) for root in (work, project)):
-        return OUTSIDE.format(program=program)
-    place = wrote_program(work, run.cwd, program, written)
-    return WROTE_IT.format(folder=place) if place else None
-
-
 # The folders a tool's program is installed in: an agent's write under one is a program planted.
 INSTALLS = ("node_modules", ".venv", "site-packages")
-# The names a program's shim runs bare (npm's `.cmd` runs `node`) - cmd.exe looked for them
-# in the folder it runs in first (`host.no_cwd_search` stops that where KOLONİ starts it) -, and
-# the endings Windows runs a file by (PATHEXT's, and none).
-_BARE = ("node", "python", "python3", "pythonw", "py")
+# The endings Windows runs a file by (PATHEXT's, and none).
 RUNNABLE = (
     *("", ".exe", ".cmd", ".bat", ".com", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh"),
     ".msc",

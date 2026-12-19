@@ -19,7 +19,7 @@ MOST_CHARS = 2000  # of the fenced lines
 MOST_ITEM = 300  # of one test's line
 MOST_SAID = 4  # assertion lines of one test
 MOST_LINE = 500  # of an output line, before any pattern reads it
-READ_CHARS = 20_000  # of the output's end (as `proof_before.failed_ids`)
+READ_CHARS = 20_000  # of the output's end
 # The runners read: pytest, Playwright, and a package's test script or a line KOLONİ knows no
 # runner of, by their forms. shortcut: another runner's own line (vitest, go test, make test that
 # runs pytest) gets nothing; read its form here when one is met.

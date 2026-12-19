@@ -23,9 +23,7 @@ from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_candidates import CandidatesCanvas
-from app.shapes.schemas_checked import CheckedPass, CheckedRow
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_tests import RunsNowOut
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
 from app.workspace import copies
@@ -61,8 +59,6 @@ TeamsMode = Literal["lead", "manual", "none"]
 WhenAway = Literal["waits", "lead"]
 # Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
 JudgeRisky = Literal["refuse", "ask"]
-# The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`, and the pages "ui").
-CheckKind = Literal["docs", "ui", "config", "scripts", "style"]
 # How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
 FinishWay = Literal["merge", "pull_request"]
@@ -172,7 +168,7 @@ class ChatTeamOut(Out):
     state: ChatTeamState | None = None
 
 
-class ProjectOut(RunsNowOut, Out):
+class ProjectOut(Out):
     id: str
     name: str
     root_path: str
@@ -192,8 +188,9 @@ class ProjectOut(RunsNowOut, Out):
     teams: list[ChatTeamIn]
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None
-    # The test command(s) the Orchestrator named, by folder - {"command", "from", "at"}.
-    tests_found: dict[str, dict]
+    # The user's own test command by part of the project map ("./" the root part, "sub/" another;
+    # "" their "no test" there).
+    test_commands: dict[str, str]
 
     @computed_field
     @property
@@ -238,8 +235,6 @@ class ProjectPatch(BaseModel):
     teams: list[ChatTeamIn] | None = Field(default=None, max_length=MAX_CHAT_TEAMS)
     # Left out: kept as it is. Empty: none.
     pass_env: str | None = Field(default=None, max_length=2000)
-    # True forgets what KOLONİ found and saved as the project's test command, and its look.
-    forget_tests_found: bool | None = None
 
 
 class NeverOut(BaseModel):
@@ -703,7 +698,8 @@ class MessageOut(Out):
     # "koloni": KOLONİ's own line - under a Lead's answer that named a role it never opened;
     # at Take in, a .venv or the like an agent made in its copy, which stays out.
     # "landed": KOLONİ's line under a turn's answer on where its work is, from the records.
-    # "checked": what KOLONİ checked at the turn's end (`checked`), drawn in the turn's foot.
+    # "checked": what KOLONİ checked at an answer's end before 0.2.1 - an old chat's rows, kept on
+    # record and served (the page hides them), never written now.
     role: Literal[
         "user",
         "assistant",
@@ -734,10 +730,6 @@ class MessageOut(Out):
     by_koloni: bool | None = None
     status: Literal["streaming", "complete"]
     created_at: datetime
-    # A "checked" message's rows; None for every other message.
-    checked: list[CheckedRow] | None = None
-    # ...and the passes of KOLONİ's checks; None for every other message, and an older one.
-    passes: list[CheckedPass] | None = None
     # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
     question: QuestionNoteOut | None = None
 
@@ -981,8 +973,6 @@ class CommandOut(BaseModel):
     # again here") - not where the judge did not look, nor where KOLONİ does not know all the line
     # runs: its folder, a wrapper, a shell's code, a file not found (`risk_judge.kept`).
     keeps_line: bool = False
-    # The card of a test command the Orchestrator named asks "Use it?" (`cards.USE_IT`).
-    use_it: bool = False
     # What of it is disposable; None: nothing. Not `judged`'s: no Decided for you.
     disposable: DisposableOut | None = None
     created_at: datetime
@@ -1592,17 +1582,6 @@ class Unattended(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stuck_minutes: int | None = Field(None, ge=5, le=1440, strict=True)
     turn_hours: int | None = Field(None, ge=1, le=72, strict=True)
-
-
-class TestLoad(BaseModel):
-    """How many of KOLONİ's own test runs go at once, and how many test
-    processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
-    `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
-    Sent one at a time - the one not sent stays as it is."""
-
-    model_config = ConfigDict(extra="forbid")
-    runs_at_once: int | None = Field(None, ge=1, le=4, strict=True)
-    workers: int | None = Field(None, ge=1, le=16, strict=True)
 
 
 class TreeLimits(BaseModel):

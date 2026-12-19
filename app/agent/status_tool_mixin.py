@@ -1,9 +1,9 @@
 """The read_status tool: the Orchestrator reads where its project stands from KOLONİ's records.
 It reads what waits for the user, the work kept, the branches, the spend and the newest
 decisions taken for the user (`app.toolbox.status_now`) instead of guessing, in a night's job
-too. Read only. It is offered as run_checks is (`ChecksToolMixin`, which takes this one in): to the
-Orchestrator at its own work in a project, and to a CLI over KOLONİ's bridge as any of its
-tools - never to a sub-agent. `StatusToolMixin` holds the offer, the schema and the reading."""
+too. Read only. It is offered to the Orchestrator at its own work in a project, and to a CLI over
+KOLONİ's bridge as any of its tools - never to a sub-agent. `StatusToolMixin` holds the offer, the
+schema and the reading."""
 
 import asyncio
 from typing import TYPE_CHECKING
@@ -38,7 +38,7 @@ class StatusToolMixin:
         """Whether this agent is offered read_status.
         Only the Orchestrator at its own work in a project (depth 0, a project root) whose role
         has the To-do list (what it reads is of that list's). Not a sub-agent, an answer, a
-        discussion (as run_checks), nor a CLI that cannot be handed KOLONİ's tools. The answer is
+        discussion, nor a CLI that cannot be handed KOLONİ's tools. The answer is
         the same all through a turn (the prompt cache's prefix)."""
         return bool(
             ctx.depth == 0

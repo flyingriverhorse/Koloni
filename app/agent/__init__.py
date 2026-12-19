@@ -32,11 +32,9 @@ What is here, by module (what other code takes from them is importable from `app
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
   - `candidates_mixin`: a step of Candidates - the ones opened beside, models, measure, pick.
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
-  - run_checks' pass: `proof_mixin`, `check_runs_mixin`, `found_mixin`, `before_mixin`,
-    `coverage_mixin`, `test_ask_mixin`, `kinds_mixin`; a Reviewer's commands: `review_mixin`;
-    at Full auto, `judge_mixin` and `risk_judge_mixin`.
-  - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
-    `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
+  - a Reviewer's commands: `review_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
+  - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`), `status_tool_mixin`;
+    `at_work_mixin`: while its agents are at work;
     `story_branch_mixin`: a branch kept or dropped.
 
 A test that patches a module-level name patches the module whose code reads it.
@@ -80,7 +78,6 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.before_mixin import BeforeMixin
 from app.agent.browser_mixin import BrowserMixin
 from app.agent.candidates_mixin import CANDIDATE_KEPT as CANDIDATE_KEPT
 from app.agent.candidates_mixin import CANDIDATE_STOPPED as CANDIDATE_STOPPED
@@ -106,8 +103,6 @@ from app.agent.cards import folders_of as folders_of
 from app.agent.cards import sandbox_denied as sandbox_denied
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
-from app.agent.check_runs_mixin import Check, CheckRunsMixin, Slots
-from app.agent.checks_tool_mixin import ChecksToolMixin
 from app.agent.claims_mixin import ClaimsMixin
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
 from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
@@ -129,7 +124,6 @@ from app.agent.context_mixin import ContextMixin
 from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
-from app.agent.coverage_mixin import CoverageMixin
 from app.agent.ctx import (
     NO_FOLDER,
     Ctx,
@@ -143,9 +137,7 @@ from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
 from app.agent.ctx import announce_memory as announce_memory
 from app.agent.discussions_mixin import DiscussionsMixin
-from app.agent.found_mixin import FoundMixin
 from app.agent.judge_mixin import JudgeMixin
-from app.agent.kinds_mixin import KindsMixin
 from app.agent.lead_tools_mixin import LeadToolsMixin
 from app.agent.limits_mixin import BUDGET_NEAR as BUDGET_NEAR
 from app.agent.limits_mixin import OVER_LIMIT as OVER_LIMIT
@@ -197,7 +189,6 @@ from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.proof_mixin import Proof, ProofMixin
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
@@ -212,6 +203,7 @@ from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
 from app.agent.spawn_mixin import _said_from_here as _said_from_here
+from app.agent.status_tool_mixin import StatusToolMixin
 from app.agent.story_branch_mixin import StoryBranchMixin
 from app.agent.summary import COMPACT_FLAG as COMPACT_FLAG
 from app.agent.summary import STATE as STATE
@@ -245,7 +237,6 @@ from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
 from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
 from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
 from app.agent.talk_mixin import TalkMixin
-from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.tiers_mixin import TiersMixin
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -422,7 +413,7 @@ ASK_ME_LAST = (
 NEW_CONVERSATION = "New conversation"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
-CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "run_checks"))
+CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
 # An agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
     "The user has written to you; read their message first - their own word: {words} "
@@ -876,16 +867,9 @@ class AgentRunner(
     BrowserMixin,
     JudgeMixin,
     RiskJudgeMixin,
-    ProofMixin,
-    FoundMixin,
-    CheckRunsMixin,
     ReviewMixin,
-    TestAskMixin,
-    KindsMixin,
-    BeforeMixin,
-    CoverageMixin,
     StoryBranchMixin,
-    ChecksToolMixin,
+    StatusToolMixin,
     AtWorkMixin,
     LeadToolsMixin,
     CandidatesMixin,
@@ -1072,7 +1056,7 @@ class AgentRunner(
         self._touched: dict[str, float] = {}
         # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
-        # What a turn's agents are told KOLONİ checks (`_checks_told`): the turn's checks on.
+        # Whether a turn's agents are told whose tests are whose (`_checks_told`): once a turn.
         self._checks_said: dict[str, frozenset[str]] = {}
         # (run id, whose work: None for the whole turn) -> what a turn that is over did
         # (`ledger.of_turn`): made once, so every later step is given the same words; the
@@ -1172,7 +1156,7 @@ class AgentRunner(
         self._mcp_asking: dict[str, dict[str, asyncio.Lock]] = {}
         self._mcp_said: dict[str, dict[str, tuple[dict, bool]]] = {}
         # The turns on a task's words (`Run.task_id`) - its chat's in all but two things: it ends
-        # where nothing moves (`_arm_todo_deadline`), and it waits for its checks before its end
+        # where nothing moves (`_arm_todo_deadline`), and nobody waits for its answer
         # (`_answer_waits`).
         self._todo_turns: set[str] = set()
         # run -> (agent, question, options) -> how often it was asked, and its answer.
@@ -1214,18 +1198,6 @@ class AgentRunner(
         # ... and each candidate's copy and the recipe's, as they were once it was seeded: what
         # the winner changed, and what the recipe's copy changed meanwhile (`_pick`).
         self._seeded: dict[str, tuple[dict, dict]] = {}
-        # By run, what run_checks' passes found (`_run_checks`); and KOLONİ's own test
-        # runs, held app-wide (this machine once failed under test load).
-        self._proofs: dict[str, Proof] = {}
-        self._test_slot = Slots()  # (as many at once as Settings say)
-        # Each of KOLONİ's test runs while it runs.
-        self._checks: dict[asyncio.Future, Check] = {}
-        # (one snapshot - run - put back at a time in a copy, by root: `_copy_lock`)
-        self._copy_locks: dict[str, asyncio.Lock] = {}
-        # Where the coverage flags failed a whole suite - (project, folder, command) -> its
-        # coverage settings then (`coverage.config_mark`): not tried again till they change, or
-        # KOLONİ starts again (it was run twice each turn).
-        self._coverage_off: dict[tuple[str, str, str], str] = {}
         # A spawn call of a reply's several -> the reply's calls not opened yet, and
         # the event their agents start on (`_run_tools`, `_arrive`). (Not `_opening`, below.)
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
@@ -1258,8 +1230,6 @@ class AgentRunner(
         self._branch_tasks: dict[str, tuple[str, str, str]] = {}
         # An agent whose step waits for its limit's reset -> what ends the wait early.
         self._at_reset: dict[str, asyncio.Event] = {}
-        # The turns whose run_checks (or try_changes_together) runs: one at a time.
-        self._readying: set[str] = set()
         # An agent that ended with a recipe's step or a picked team not run is
         # told so - how often, by what it was told of - and the words, after its message.
         self._told_left: dict[str, Counter] = {}
@@ -1688,8 +1658,6 @@ class AgentRunner(
                 log.warning("agent %s: no summary after its turn: %r", ctx.agent_id, exc)
             if full and t.idle is not None:
                 error = f"{error}{SUMMARISED_FOR_NEXT}"
-        # What was checked at its end, under the answer.
-        self._say_checked(cid, run_id, bool(t.root) and not t.planning, status)
         # Where its work is, under the answer - before the turn is over, its copies kept.
         # (Not of a plan: its work waits aside.)
         self._say_landed(cid, run_id, bool(t.root) and not t.planning)
@@ -2892,7 +2860,7 @@ class AgentRunner(
         `_GateRefused` - as where that card has no call to go under (`call_id` None: the Lead's
         own copy), never run unasked so (`_card_on`); the caller says why. What it changes is
         changed, a file that steers agents as any other.
-        `cwd`: the folder it runs in, from the root (a part's tests, `ProofMixin`); `seconds`: its
+        `cwd`: the folder it runs in, from the root; `seconds`: its
         time limit, held to the app's Longest command (None: that setting alone - no limit unless it
         is set); `where`: as `commands.run`'s, given the run's arguments, which it may change (its
         time limit) - awaited once it may start; `env`: what its environment gets besides (KOLONİ's
@@ -2920,9 +2888,11 @@ class AgentRunner(
             self._set_call(ctx.cid, own, status="running", started_at=now())
         if asks:  # (on its card: why it is asked at every level)
             self._set_call(ctx.cid, own, why_asked=why)
+        # (a wait of its own held to the app's Longest command: `plan_command` would refuse more)
+        seconds = min(seconds, self.commands.longest(ctx.cid) or seconds) if seconds else seconds
         args = {
             "command": command,
-            **({"timeout_seconds": self._own_limit(ctx, seconds)} if seconds else {}),
+            **({"timeout_seconds": seconds} if seconds else {}),
             "cwd": cwd,
             **({"keep_running": True} if keep_running else {}),
         }  # (keep_running: a dev server)
@@ -3737,8 +3707,8 @@ class AgentRunner(
         """`_tool_call`, its part 4."""
         if request.name == "recall_output":
             status, output = "succeeded", self._recall_output(ctx, args)
-        elif request.name in ("run_checks", "read_status"):  # (the Orchestrator's own)
-            status, output = "succeeded", await self._own_tool(ctx, call_id, request.name, args)
+        elif request.name == "read_status":  # (the Orchestrator's own)
+            status, output = "succeeded", await self._read_status(ctx)
         elif request.name in SERVING_TOOLS:
             status, output = "succeeded", await self._serving_call(ctx, request.name, args)
         elif request.name in AT_WORK_TOOLS:  # (beside the turn's agents)
@@ -3780,7 +3750,7 @@ class AgentRunner(
         self._review_refuses(ctx, request.name)  # (a plan's candidate only reads)
         # The turn's canary, looked for before anything is asked or run. (Its output is not
         # looked at: reading the environment is no sending out, and the key is hidden there as any
-        # secret is.) The test lines run_checks is told are commands KOLONİ will run - read as one.
+        # secret is.)
         if (
             (canary := self._canaries.get(run_id))
             and (request.name in CANARY_WATCHED | CANARY_COMMANDS or "__" in request.name)

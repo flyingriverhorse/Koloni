@@ -2,10 +2,8 @@
 (`_looks_in_place`: its role has no tool that writes a file) looks at the work where it is: it gets
 no copy or branch of its own (`_copy_owner`), and its commands are any agent's there - its role's
 run_command tile, asked about as the place's rules say; what one writes in another's working copy
-(a team lead's worktree) stays there, as any agent's write. Also the snapshot and put back of a run
-of KOLONİ's own in a copy (`_look_trace`, `_look_untrace`: Code style's)."""
+(a team lead's worktree) stays there, as any agent's write."""
 
-import asyncio
 import logging
 from typing import TYPE_CHECKING
 
@@ -20,50 +18,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 REVIEWERS = ("Reviewer", "Security reviewer")
-# What a run of KOLONİ's own in a copy (Code style's) wrote there that could not be put back
-# (`_look_untrace`).
-LEFT_IN_COPY = "\n\nKOLONİ could not put back what this command wrote in the copy: {paths}"
-# (a copy whose window another run holds past the wait: `KindsMixin._copy_window`)
-COPY_BUSY = (
-    "not run: the copy is busy with KOLONİ's own test run - read the files, or run it again "
-    "in a while"
-)
 
 
 class ReviewMixin:
-    """Where a Reviewer looks; a copy's snapshot and put back around a run of KOLONİ's own."""
-
-    @staticmethod
-    async def _look_trace(copy) -> tuple:
-        """The copy as it is before a run of KOLONİ's own in it, for `_look_untrace`. A copy that
-        cannot be read first: the command is not run (ToolError) - never one whose writes could
-        not be put back."""
-        try:
-            was, kept = await asyncio.to_thread(
-                lambda: copy.snapshot([path for path, _kind, _state in copy.changes()])
-            )
-        except OSError as exc:
-            raise ToolError(
-                f"not run: KOLONİ could not read the copy it runs in first ({exc})"
-            ) from None
-        return copy, was, kept
-
-    async def _look_untrace(self: "AgentRunner", ctx: Ctx, trace: tuple) -> str:
-        """Put back what one run of KOLONİ's own wrote in the copy (a report, a cache): it is not
-        the work, and is never taken in. Returns a sentence naming at most five paths that
-        could not be put back, "" where all were."""
-        copy, was, kept = trace
-        try:
-            touched = await asyncio.to_thread(copy.moved_since, was)
-            failed = copy.put_back(touched, was, kept)
-            if touched:
-                copy.save()
-        except OSError as exc:
-            failed = [str(exc)]
-        if not failed:
-            return ""
-        log.warning("run %s: a run of KOLONİ's left in the copy: %s", ctx.run_id, failed)
-        return LEFT_IN_COPY.format(paths=", ".join(failed[:5]))
+    """Where a Reviewer looks."""
 
     @staticmethod
     def _looks_in_place(role) -> bool:

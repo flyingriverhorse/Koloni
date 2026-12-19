@@ -1,6 +1,5 @@
 """A project's Longest command (0.1.8; 0.1.11: none by default, 1 to 1440 minutes where the user
-sets one) - the most an agent's command may ask for, what one that asks for none gets, and how
-long KOLONİ's own test run is given. No limit is truly none: no command is waited on with one."""
+sets one) - the most an agent's command may ask for and what one that asks for none gets. No limit is truly none: no command is waited on with one."""
 
 import json
 
@@ -9,10 +8,7 @@ import pytest
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell.command_runner import CommandRunner
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_writes import write
-from tests.test_chat_flow import text
-from tests.test_proof_background_scenarios import held, until
-from tests.test_proof_end_scenarios import asked, begin
+from tests.test_chat_flow import begin, text
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -93,41 +89,3 @@ def test_a_set_limit_is_a_commands_most_and_its_default(make_client, wait_run, p
     assert timeout_said(model.tool_args[0]) == (
         "Optional: stop the command after this many seconds (1 to 1800); 1800 without it."
     )
-
-
-@pytest.mark.parametrize(("minutes", "seconds"), [(45, 45 * 60), (0, 0)])
-def test_kolonis_own_test_run_is_given_the_apps_longest(
-    make_client, wait_run, project_dir, gate, minutes, seconds
-):
-    executor = ScriptedExecutor([held(gate, "....\n")])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", longest_command=minutes
-    )
-    (ran,) = until(
-        lambda: [
-            c
-            for c in client.get(f"/api/conversations/{cid}").json()["commands"]
-            if c["status"] == "running"
-        ]
-    )
-    assert ran["timeout_seconds"] == seconds, ran
-    gate.release()
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-
-
-def test_kolonis_own_wait_is_held_to_a_set_limit_never_refused_for_it():
-    """A check's own wait (2 minutes for a style tool, what is left of a watched turn's) asked of
-    a command where the user set a shorter Longest command: the limit, not a refusal."""
-    from types import SimpleNamespace
-
-    from app.agent.proof_mixin import ProofMixin
-
-    runner = SimpleNamespace(commands=SimpleNamespace(longest=lambda _cid: 60))
-    ctx = SimpleNamespace(cid="c1")
-    assert ProofMixin._own_limit(runner, ctx, 120) == 60
-    assert ProofMixin._own_limit(runner, ctx, 30) == 30
-    runner.commands.longest = lambda _cid: None  # (no limit: its own wait stands)
-    assert ProofMixin._own_limit(runner, ctx, 120) == 120

@@ -149,8 +149,7 @@ class CandidatesMixin:
 
     def _picked_rows(self: "AgentRunner", run_id: str, drop: bool = False) -> list:
         """What a turn's picks kept, let go with the turn (`drop`), with its Evolve bases
-        (`candidates_judged.remember`). A pick's line is no Checked row (it is told its opener):
-        none."""
+        (`candidates_judged.remember`). A pick's line is told its opener: none."""
         if drop:
             candidates_judged.forget(self, run_id)
             candidates_pick.forget(self, run_id)

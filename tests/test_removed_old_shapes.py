@@ -8,8 +8,7 @@ import json
 
 import pytest
 
-from app.checked import proof
-from app.db.models import Command, Conversation, Message, Project, Run
+from app.db.models import Command, Message, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.db.settings_models import app_settings
 from app.shapes.schemas import RecipeGraph
@@ -20,8 +19,16 @@ from tests.test_chat_flow import text
 from tests.test_decisions import chat, seed
 from tests.test_judge_scenarios import RULE, begin, carded, judging  # noqa: F401  (a fixture)
 
-# Check by kind of work as 0.1.13 saved it: the three kinds and the test ask switched.
+# Check by kind of work as 0.1.13 saved it: the three kinds and the test ask switched (the whole
+# setting went in 0.2.1: a column read by nothing).
 OLD_KINDS = {"slides": False, "diagram": True, "data": False, "ui": True, "test": True}
+
+
+def row(kind, state, text, command=None):
+    """A Checked row as the code before 0.2.1 wrote it (`proof.row`)."""
+    return {"kind": kind, "state": state, "text": text, **({"command": command} if command else {})}
+
+
 # A recipe's Checks step as 0.1.13 saved it (`RecipeChecks`): Slides, Diagrams and Data ticked.
 OLD_CHECKS = {
     "tests": True,
@@ -40,16 +47,16 @@ OLD_CHECKS = {
 # fix round, a diagram and a notebook, a page's accessibility, the live try and its Tester, the
 # test ask's two rows, and the closing row of a kind's check that still failed.
 OLD_ROWS = [
-    proof.row("slides", "failed", "deck.pptx: slide 2 is empty"),
-    proof.row("diagram", "passed", "flow.drawio: 3 edges, 4 shapes, all connected"),
-    proof.row("data", "note", "a.ipynb: not re-run: KOLONİ does not run notebooks"),
-    proof.row("ui", "failed", "index.html: 1 images without alt text at 375, 768, 1280 px - a.png"),
-    proof.row("try", "passed", "Tried python 'bin/tool.py' --help: exit 0, 12 lines"),
-    proof.row("try", "failed", "Tried: Tester (Local · m) on http://127.0.0.1:5173 - HOLD, x"),
-    proof.row("finding", "note", "Blocking: the button does nothing"),
-    proof.row("test", "note", "No new test: the Orchestrator said “a settings change”"),
-    proof.row("test", "note", "Not checked: a test for the change switched off in Settings"),
-    {**proof.row("rounds", "failed", "Still failing after 2 fix rounds"), "reason": "kinds"},
+    row("slides", "failed", "deck.pptx: slide 2 is empty"),
+    row("diagram", "passed", "flow.drawio: 3 edges, 4 shapes, all connected"),
+    row("data", "note", "a.ipynb: not re-run: KOLONİ does not run notebooks"),
+    row("ui", "failed", "index.html: 1 images without alt text at 375, 768, 1280 px - a.png"),
+    row("try", "passed", "Tried python 'bin/tool.py' --help: exit 0, 12 lines"),
+    row("try", "failed", "Tried: Tester (Local · m) on http://127.0.0.1:5173 - HOLD, x"),
+    row("finding", "note", "Blocking: the button does nothing"),
+    row("test", "note", "No new test: the Orchestrator said “a settings change”"),
+    row("test", "note", "Not checked: a test for the change switched off in Settings"),
+    {**row("rounds", "failed", "Still failing after 2 fix rounds"), "reason": "kinds"},
 ]
 
 
@@ -62,29 +69,14 @@ def db(tmp_path):
     engine.dispose()
 
 
-def test_old_check_kinds_are_read_the_removed_ones_ignored(db):
-    with db() as session:
-        own = app_settings(session)
-        own.after_change, own.check_kinds = "check", {**OLD_KINDS, "docs": False}
-        session.add(Project(id="p", name="p", root_path="C:/p"))
-        session.flush()
-        session.add(Conversation(id="c", project_id="p", title="c"))
-        session.commit()
-        found = proof.checks_of(session)
-    assert "ui" in found and "docs" not in found
-    assert not {"slides", "diagram", "data", "test"} & found
-
-
-def test_old_check_kinds_saved_still_take_a_change(client):
+def test_old_check_kinds_saved_still_load_and_are_no_setting_now(client):
     with client.app.state.session_factory() as session:
         app_settings(session).check_kinds = OLD_KINDS
         session.commit()
-    assert client.get("/api/settings").status_code == 200
-    done = client.patch("/api/settings", json={"check_kinds": {"config": False}}, headers=OWN)
-    assert done.status_code == 200 and done.json()["check_kinds"]["config"] is False
-    for gone in ("slides", "diagram", "data", "test"):  # (a removed kind is no switch to send)
-        sent = client.patch("/api/settings", json={"check_kinds": {gone: True}}, headers=OWN)
-        assert sent.status_code == 422
+    shown = client.get("/api/settings")
+    assert shown.status_code == 200 and "check_kinds" not in shown.json(), shown.text
+    sent = client.patch("/api/settings", json={"check_kinds": {"config": False}}, headers=OWN)
+    assert sent.status_code == 422  # (no switch to send)
 
 
 def test_an_old_recipes_checks_are_read_the_removed_ones_ignored(tmp_path):
@@ -118,7 +110,7 @@ def test_an_old_checked_section_still_shows(client, tmp_path):
     shown = client.get(f"/api/conversations/{cid}")
     assert shown.status_code == 200
     (checked,) = [one for one in shown.json()["messages"] if one["role"] == "checked"]
-    assert [one["text"] for one in checked["checked"]] == [one["text"] for one in OLD_ROWS]
+    assert "checked" not in checked  # (0.2.1: served as a message of its role, its rows not)
 
 
 # --- 0.2.0, step 5 (S3): the fix ladder is gone -------------------------------------------------
@@ -126,18 +118,18 @@ def test_an_old_checked_section_still_shows(client, tmp_path):
 # A Checked section the ladder wrote: its rows with their reason codes (a code it alone set is
 # unknown now) and a pass of a stronger tier, with its diagnosis and tier.
 LADDER_ROWS = [
-    proof.row("tests", "failed", "Tests failed: pytest -q - 1 failed, 3 passed", "pytest -q"),
-    proof.row("stronger", "note", "Handed to big-model (Strongest) after 2 rounds by quick"),
+    row("tests", "failed", "Tests failed: pytest -q - 1 failed, 3 passed", "pytest -q"),
+    row("stronger", "note", "Handed to big-model (Strongest) after 2 rounds by quick"),
     {
-        **proof.row("stronger", "failed", "Not a pass: big-model changed a test without leave"),
+        **row("stronger", "failed", "Not a pass: big-model changed a test without leave"),
         "command": "pytest -q",
         "reason": "touched",
     },
     {
-        **proof.row("rounds", "failed", "Still failing after rounds by quick and big-model"),
+        **row("rounds", "failed", "Still failing after rounds by quick and big-model"),
         "reason": "still",
     },
-    {**proof.row("not_taken", "failed", "Not taken in: on hold"), "reason": "on_hold"},
+    {**row("not_taken", "failed", "Not taken in: on hold"), "reason": "on_hold"},
 ]
 LADDER_PASSES = [
     {
@@ -249,10 +241,4 @@ def test_an_old_checked_row_with_a_ladder_reason_reads(client, tmp_path):
     shown = client.get(f"/api/conversations/{cid}")
     assert shown.status_code == 200, shown.text
     (checked,) = [one for one in shown.json()["messages"] if one["role"] == "checked"]
-    rows = checked["checked"]
-    assert [one["text"] for one in rows] == [one["text"] for one in LADDER_ROWS]
-    # (a code the ladder alone set reads as no code - the row as its text; one that stays, kept)
-    assert [one.get("reason") for one in rows] == [None, None, None, None, "on_hold"]
-    # (a stronger tier's pass reads as a pass of the checks, its diagnosis and tier gone)
-    assert [one["kind"] for one in checked["passes"]] == ["check", "check"]
-    assert not {"diagnosis", "tier"} & set(checked["passes"][1]), checked["passes"]
+    assert "checked" not in checked and "passes" not in checked  # (0.2.1: its rows not served)

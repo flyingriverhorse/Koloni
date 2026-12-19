@@ -11,9 +11,18 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from app.toolbox import status_now
 from tests.test_chat_flow import begin, text
 from tests.test_decisions import ORDERS, chat
-from tests.test_run_checks_scenarios import tools_of
 from tests.test_spawn import call, step
 from tests.test_team import SECRET
+
+
+def tools_of(model, name):
+    """The tools each step of the agent `name` was offered (a model scripted by agent)."""
+    return [
+        [tool["function"]["name"] for tool in tools or []]
+        for messages, tools in zip(model.calls, model.tool_args, strict=True)
+        if f"Your name here is {name}." in str(messages[0]["content"])
+        or (name == "Lead" and "Your name here is " not in str(messages[0]["content"]))
+    ]
 
 
 def seed(client, pid, cid, tag, why="the tests need it"):

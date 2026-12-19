@@ -838,8 +838,7 @@ class LimitsMixin:
         user (`_waits_for_user`), a command of it runs that does not keep running (a server's
         does not count) or a model step is under way (a command has no time limit unless the
         app's Longest command is set - the turn's ceiling of hours, where one is set, ends one
-        that hangs), a test run of its end check is at work or waits
-        for the machine or for a copy another of KOLONİ's runs holds (`checking`), an agent below
+        that hangs), an agent below
         the Orchestrator moved within those minutes - a call of its work brought something new,
         or its work moved (`_worked_below`, `_agent_moved`; not an answer to a message: an
         exchange of messages alone does not keep it going) - or within those minutes a file of it
@@ -852,7 +851,6 @@ class LimitsMixin:
             since = now() - timedelta(minutes=minutes)
             busy = (
                 self._waits_for_user(session, run_id)
-                or self.checking(run_id)
                 or (self._worked_below.get(run_id, since) > since)
                 or any(
                     session.scalar(query.limit(1)) is not None

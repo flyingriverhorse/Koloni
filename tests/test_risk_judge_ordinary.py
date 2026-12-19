@@ -12,7 +12,6 @@ import sys
 import pytest
 
 from app.agent.ctx import Ctx
-from app.agent.risk_judge_mixin import planted_program
 from app.judge import risk_judge
 from app.judge.risk_judge import ordinary, own_python
 from app.shell.command_runner import _planted
@@ -24,7 +23,10 @@ from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, link, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_planted_program import project  # noqa: F401  (a fixture)
+from tests.test_planted_program import (
+    planted_program,
+    project,  # noqa: F401  (a fixture)
+)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 WINDOWS = sys.platform == "win32"
@@ -292,32 +294,6 @@ def test_in_a_working_copy_the_projects_venv_is_unjudged_and_a_copys_own_is_judg
     assert record and record["verdict"] == "fine" and len(judge.calls) == 1, record
 
 
-def test_koloni_judges_its_own_venv_line_by_the_line_named_not_its_coverage_flags(
-    client, monkeypatch, tmp_path
-):
-    # (as `python -m pytest -q` - test_full_auto_judge_asks: the coverage flags are KOLONİ's own)
-    from types import SimpleNamespace
-
-    from app.agent.risk_judge_mixin import RiskJudgeMixin
-    from app.checked.proof import TestRun
-
-    runner, seen = client.app.state.runner, []
-
-    async def judged(_self, _ctx, command, *_args, **_more):
-        seen.append(command)
-        return "", None
-
-    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judged)
-    monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
-    made(tmp_path, ".venv/bin/python", "tools/python")
-    ctx, flags = SimpleNamespace(cid="c", run_id="r", root=str(tmp_path), depth=1), " --cov=."
-    for line in (".venv/bin/python -m pytest -q", "tools/python -m pytest -q"):
-        client.portal.call(
-            runner._tests_judged, ctx, TestRun(line, ".", False), line + flags, tmp_path
-        )
-    assert seen == [".venv/bin/python -m pytest -q", f"tools/python -m pytest -q{flags}"]
-
-
 def test_nothing_else_moved():
     # (the table of before, as it was: `cargo test`, `npm test`, `pytest` and git's)
     assert set(risk_judge._ORDINARY) == {
@@ -325,22 +301,3 @@ def test_nothing_else_moved():
     }
     assert ordinary("cargo test") and ordinary("npm test") and ordinary("pytest -q")
     assert not ordinary("npm test --script-shell=./x") and not ordinary("./pytest -q")
-
-
-def test_a_style_tools_plant_checked_out_again_in_an_older_version_is_still_its(project):  # noqa: F811
-    # (Code style's planted check, `KindsMixin._installs_written`; here, not in test_proof_style,
-    # which is at its allowed size: the eslint an earlier turn wrote in an install folder, E then E2,
-    # E checked out again - still the agent's; the project's own install over it - the project's)
-    from types import SimpleNamespace
-
-    from app.agent.kinds_mixin import KindsMixin
-
-    factory, root, wrote = project
-    planted = "admin/node_modules/.bin/eslint"
-    path = wrote(planted, "@echo E\n")
-    wrote(planted, "@echo E2\n")
-    path.write_text("@echo E\n", encoding="utf-8")
-    runner, ctx = SimpleNamespace(_factory=factory), SimpleNamespace(cid="c")
-    assert still_written(root, KindsMixin._installs_written(runner, ctx)) == [planted]
-    path.write_text("@echo the project's\n", encoding="utf-8")
-    assert still_written(root, KindsMixin._installs_written(runner, ctx)) == []

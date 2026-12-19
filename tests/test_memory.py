@@ -26,7 +26,7 @@ from app.agent import (
     shell_note,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
-from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
+from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Memory, Project
 from app.llm.model_native import CodexNativeClient
@@ -158,8 +158,7 @@ def plain(value, root: str):
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            *("\n\n" + CHECKS_YOURS, "\n\n" + CHECKS_NO_TOOL, " " + REVIEW_YOURS),  # (0.2.0)
-            " " + RUN_CHECKS_LEAD,
+            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS),  # (0.2.0; 0.2.1: one text)
             "\n\n" + OWN_TESTS,
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
@@ -204,7 +203,7 @@ def without_memory(tools):
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,
-        *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
+        *("read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
         "take_in",  # (0.2.0)
     )
     if tools and isinstance(tools[0], str):

@@ -113,7 +113,7 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
     snap = wait_run(client, cid, run_id)
 
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (Not what KOLONİ checked at the turn's end: in the turn's foot, `test_proof_end_scenarios`.)
+    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
     assert [
         m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
     ] == [
@@ -250,7 +250,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "add_task",
         "change_task",
         "assess_task",
-        *("run_checks", "read_status"),  # (0.1.9; notify only where the project notifies, 0.1.8)
+        "read_status",  # (0.1.9; notify only where the project notifies, 0.1.8)
         "post_note",
         "read_notes",
         "remember",

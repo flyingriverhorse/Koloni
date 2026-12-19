@@ -12,7 +12,7 @@ import re
 import shlex
 import sys
 from collections.abc import Collection, Iterator, Mapping
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from sqlalchemy import literal_column, or_, select, true
 from sqlalchemy.orm import Session
@@ -37,16 +37,10 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# A Checked row's code (`proof.Row`): Fix it's words go by it. "on_hold": a look still holds the
-# work; "kinds": a kind's check still fails; "undone": a fix round undid the request;
-# "left_alone": the user asked that the tests be left alone (no round ran). (The fix ladder's
-# codes went with it in 0.2.0, and "removed" - fewer tests ran - when a drop became a fact, 16 Dec
-# 2026: an old row's reads as none.)
-Reason = Literal["on_hold", "kinds", "undone", "left_alone"]
-# A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn, or of
-# agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
-# call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
-# was run on that work takes it (`on_the_work`).
+# A test run of KOLONİ's made aside before 0.2.1 - in a throwaway copy of the code before the
+# turn, or of agents' work not taken in - is on record under its own kind of KOLONİ's call
+# (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what was
+# run on that work takes it (`on_the_work`). An old chat's rows are read so still.
 ASIDE_CALL = "koloni_proof_aside_"
 # KOLONİ's measure of a candidate (`_measure`), on record under it: no run of its (`on_the_work`).
 MEASURE_CALL = "koloni_measure_"
@@ -127,8 +121,7 @@ def on_the_work():
 
 def agents_own():
     """A query's condition: a command none of KOLONİ's own checks ran (`proof.PROOF_CALL`, aside
-    or not) - what those write is no agent's work: put back in a copy (`_tests_put_back`), said in
-    the project in Checked's "Changed while" row, with Put back (`Proof.changed_row`)."""
+    or not; an old chat's, before 0.2.1) - what those wrote was no agent's work."""
     koloni = calls_named(ASIDE_CALL.removesuffix("aside_"))
     return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 
@@ -389,30 +382,6 @@ def written_to(line: str) -> list[str]:
         ):
             found.append(target)
     return found
-
-
-# The lines KOLONİ's `git` tool writes for its actions that change no file of the project
-# (`GitToolMixin`): staging, unstaging, a commit, a new branch where the project stands, a fetch,
-# a push, a pull request.
-_GIT_TOOL_KEEPS = (
-    "git add ",
-    "git restore --staged ",
-    "git commit ",
-    "git switch -c ",
-    "git fetch",
-    "git push ",
-    "gh pr create ",
-)
-
-
-def tool_wrote_nothing(tool: str, origin: str, line: str) -> bool:
-    """Whether a command on record is an action of KOLONİ's own `git` tool that changes no file of
-    the project (`_GIT_TOOL_KEEPS`; its line is KOLONİ's own words). Its switch to a branch that
-    was there (`git switch x`) and its pull rewrite them, and so may an action it is given later:
-    those, an agent's own command and a CLI's own tool of that name (`origin`) are `may_write`'s.
-    shortcut: a file a commit's or a push's hook wrote (a formatter's) is not seen; count them if
-    a hook's change goes unchecked."""
-    return tool == "git" and origin == "koloni" and line.startswith(_GIT_TOOL_KEEPS)
 
 
 def _split(line: str) -> list[tuple[list[str], str]]:
@@ -1475,21 +1444,3 @@ def gist(name: str, arguments: str, result: str) -> str | None:
     if name == "list_dir":
         return f"listed {_short(argument(arguments, 'path') or '.')}"
     return None
-
-
-def of_turns(run_id: str, also: Collection, merged: str):
-    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and of `also`
-    (run_checks' scope, `ChecksToolMixin._checked_scope`) those in the project: of a turn by its
-    id, all; of a card, (turn, agent, paths), its agent's changes to those paths alone."""
-    own = (FileChange.run_id == run_id) & FileChange.status.in_((*KEPT, merged))
-    turns = [one for one in also if isinstance(one, str)]
-    cards = [one for one in also if not isinstance(one, str)]
-    if not also:
-        return own
-    went = FileChange.status.in_(("applied", merged))
-    some = [FileChange.run_id.in_(turns)] if turns else []
-    some += [
-        (FileChange.run_id == run) & (FileChange.agent_id == agent) & FileChange.path.in_(paths)
-        for run, agent, paths in cards
-    ]
-    return own | (went & or_(*some))

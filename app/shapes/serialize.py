@@ -42,7 +42,7 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
-from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS, PR_SHOWN_HEAD, USE_IT
+from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS, PR_SHOWN_HEAD
 from app.shell.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
 from app.workspace import unified_diff
 
@@ -137,7 +137,7 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "suggested_prefix": ""
             if command.keep_running
             or command.web_off
-            or command.asked_reason in ("judge", USE_IT)
+            or command.asked_reason == "judge"
             or asked.startswith(PLANTED_SAYS)
             or asked == CHECK_ON_CARD
             or (bool(asked) and command.asked_reason != "rule")
@@ -156,7 +156,6 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "judged": command.judged,
             # (as `RiskJudgeMixin._risk_approved` keeps one: a record with its line's key)
             "keeps_line": command.asked_reason == "judge" and risk_judge.kept(command.judged),
-            "use_it": command.asked_reason == USE_IT,
             "disposable": command.disposable,
             "created_at": command.created_at,
             "started_at": command.started_at,

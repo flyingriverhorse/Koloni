@@ -781,7 +781,7 @@ def test_the_test_lines_a_check_of_code_is_held_to(factory):
     with factory() as s:
         project = s.get_one(Project, "p")
         assert ledger.test_lines(s, "r", project) is None  # (none known)
-        # (0.2.2: the user's own map commands alone - a line an earlier KOLONİ kept, named or found,
+        # (0.2.1: the user's own map commands alone - a line an earlier KOLONİ kept, named or found,
         # or a CI line, is no test line; "" is their "no test")
         project.tests_found = {"api": {"command": "go test ./...", "from": "orchestrator"}}
         project.ci_commands = {"approved": {"hash": "x", "commands": [{"command": "pytest -q"}]}}

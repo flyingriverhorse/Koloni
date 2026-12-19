@@ -379,8 +379,8 @@ class TalkMixin:
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),
             len(schemas),
         )
-        # (and run_checks, read_status)
-        schemas[at:at] = self._checks_schemas(ctx) + self._status_schemas(ctx)
+        # (and read_status)
+        schemas[at:at] = self._status_schemas(ctx)
         if door is not None and door.step and door.step[1]:
             self._offered_step(ctx, schemas, door.step, running)
         if self._reports_git(ctx):

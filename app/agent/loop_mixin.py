@@ -644,6 +644,18 @@ class LoopMixin:
             log.warning("run %s: no project map: %r", ctx.run_id, exc)
             return None
 
+    def _calls_of(self: "AgentRunner", ctx: Ctx) -> int:
+        """How many tool calls the agent has on record."""
+        with self._factory() as session:
+            return (
+                session.scalar(
+                    select(func.count())
+                    .select_from(ToolCall)
+                    .where(ToolCall.agent_id == ctx.agent_id)
+                )
+                or 0
+            )
+
     def _map_now(self: "AgentRunner", ctx: Ctx) -> dict | None:
         """The turn's map if it is made by now; None: not (yet)."""
         task = self._map_tasks.get(ctx.run_id)
@@ -724,7 +736,7 @@ class LoopMixin:
                 self._answer_closing.add(ctx.run_id)  # (it waits for none of them any more)
                 return status, error
             # An answer's end runs nothing by itself - no end check, no fix round: the
-            # Orchestrator's run_checks is its check; a recipe's step or a picked team left is
+            # Orchestrator runs the tests itself; a recipe's step or a picked team left is
             # told, at most as often as `_left_to_do` says.
             if not (ctx.depth or ctx.answering or ctx.discussion):
                 left = self._left_to_do(ctx) if status == "completed" else None

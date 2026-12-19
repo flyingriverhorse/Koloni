@@ -5,18 +5,17 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
 - A finished branch is committed and kept on a card, as a stopped agent's copy is (`_branch_waits`,
   `_keep_live`): it holds nothing open - the turn ends, the card waits, a restart keeps it. Its card
   is marked (`Merge.taken`'s "waits"): later turns list it. KOLONİ runs no test before it goes in
-  (0.2.0): its agent's report says what it ran, and the Orchestrator runs the project's tests with
-  run_checks once it is in. Its Merge, and take_in, are one step at the tip as it is then
+  (0.2.0): its agent's report says what it ran, and the Orchestrator runs the project's tests
+  itself once it is in. Its Merge, and take_in, are one step at the tip as it is then
   (`_merge_waiting`, through `decide_kept`); told to go on, its agent gets its branch back
   (`_give_back`, `_free_waiting`).
 - take_in (`_take_in_call`) resolves ONE card (`_card`) and calls what the card's own button
   calls (`decide_kept`) only where 0.1.13 would have taken it in with nobody asked; else WAITS,
   with why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`);
-  the record says the Orchestrator did it, which files it brought in and the words it quoted, and
-  the turn's Checked row says so as after the user's own click. Its `way` (0.2.1) does what the
-  card's Merge, Open pull request or Discard does: a pull request past the git tool's own asking
-  of its push (`_pr_asked`: the push question), a discard that destroys nothing holding work
-  (`_left_waiting`).
+  the record says the Orchestrator did it, which files it brought in and the words it quoted. Its
+  `way` (0.2.1) does what the card's Merge, Open pull request or Discard does: a pull request past
+  the git tool's own asking of its push (`_pr_asked`: the push question), a discard that destroys
+  nothing holding work (`_left_waiting`).
 A recipe's work is its team lead's branch, on one card (T2)."""
 
 import asyncio

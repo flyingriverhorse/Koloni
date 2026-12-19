@@ -1,6 +1,6 @@
 """A branch taken in (`TakeInMixin._branch_in`) brings in what its agents' commands made too: a
 file the merge holds that no change record of its line names gets one, as a plain copy's Take in
-wrote one for it (B-324). The chat's Changes, `run_checks`' "what changed this turn" and a
+wrote one for it (B-324). The chat's Changes and a
 command's check of what an agent planted go by these records."""
 
 import asyncio

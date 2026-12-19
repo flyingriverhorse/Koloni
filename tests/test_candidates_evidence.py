@@ -99,9 +99,9 @@ def scripts(first, second, more=()):
     }
 
 
-def project(client, project_dir, test=PYTEST, named=False, bad=False, repo=False):
+def project(client, project_dir, test=PYTEST, bad=False, repo=False):
     """The tiny project: a.py, its tests and the measure; `test` the user's own test command on the
-    map - or, `named`, the one the Orchestrator named. `repo`: a git repository of them, so the
+    map. `repo`: a git repository of them, so the
     recipe's lead works in its branch's worktree - the recipe's copy, which the start is rebuilt
     from (none where the lead works in the project itself). The project's id."""
     (project_dir / "a.py").write_text(START, encoding="utf-8")
@@ -113,11 +113,7 @@ def project(client, project_dir, test=PYTEST, named=False, bad=False, repo=False
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     done = client.patch(f"/api/projects/{pid}", json={"measure_command": MEASURE}, headers=OWN)
     assert done.status_code == 200, done.text
-    if named:
-        from tests.conftest import named as name_it
-
-        name_it(client, project_dir, test)
-    elif test:
+    if test:
         done = client.patch(f"/api/projects/{pid}", json={"check_command": test}, headers=OWN)
         assert done.status_code == 200, done.text
     return pid

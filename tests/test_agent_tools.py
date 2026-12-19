@@ -37,13 +37,12 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # the lead's; and ask_secret, with run_command (offer_away, slice 106, gone in 0.2.0);
     # and recall_output, every agent's at its own work: K-gecmis-zengin; and the eight browser
     # tools, slice 51; and view_image, 28e; and diagram_image, K-drawio; and command_output and
-    # stop_command, every agent's at its own work: k-araclar-018; and run_checks and read_status,
-    # the Orchestrator's at its own work in a project: 0.1.9; and stop_agent, agents_at_work,
+    # stop_command, every agent's at its own work: k-araclar-018; and read_status, the
+    # Orchestrator's at its own work in a project: 0.1.9 (run_checks went in 0.2.1); and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
-    # and suggest_preference, the Orchestrator's: k-tercih - not try_changes_together, offered only
-    # while two of its agents' work waits for Take in; and read_page, a page read by a CLI: 0.2.0;
+    # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
     # and take_in, the Orchestrator's: 0.2.0)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 47
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 46
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
@@ -124,7 +123,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     )
     from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
     from app.agent.questions_mixin import RECORDED
-    from app.agent.words import CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD
+    from app.agent.words import REVIEW_YOURS, TESTS_YOURS
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
     from app.toolbox.tools_at_work import KEEP_PROMPT
@@ -133,7 +132,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
     # prompt's line on a refusal grew 77 characters, B-321, and the shell line, B-324 - counted
     # with Windows PowerShell's, whichever shell this machine has - and its rule on asking, B-204;
-    # and the line on the checks: run_checks is the main one, a review a Reviewer it opens (0.2.0).)
+    # and the line on the tests: the agents' and its own, a review a Reviewer it opens (0.2.1).)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
         1620
@@ -154,7 +153,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 KEEP_PROMPT,
                 BRIEF_PROMPT,
                 REPORT_ONCE,
-                CHECKS_YOURS + " " + REVIEW_YOURS + " " + RUN_CHECKS_LEAD,
+                TESTS_YOURS + " " + REVIEW_YOURS,
             )
         )
         + len(" read big.txt (1 lines) (full: recall_output id=)")

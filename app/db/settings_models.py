@@ -52,8 +52,8 @@ class AppSettings(Base):
     # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
     # kept for old databases, never read - no migration; the field left the API.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
-    # is on, but `proof.OFF_UNLESS_TICKED` ("ui"), off.
+    # Which kinds of work KOLONİ checked after a turn wrote them (Check by kind of work, gone in
+    # 0.2.1): kept for old databases, never read - no migration; the field left the API.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
     # said): never read since 0.2.0.

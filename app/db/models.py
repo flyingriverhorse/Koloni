@@ -105,23 +105,22 @@ class Project(Base):
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The user's test command for a part of the project, by the part's path in the project map
-    # (`project_map`): it stands over the Orchestrator's. Kept here, never in the user's folder.
+    # (`project_map`), told to the Orchestrator and a part's agent. Kept here, never in the user's
+    # folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # The local day the day summary last went: unused since 0.2.0 (the column stays, no migration).
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
     # The secret variables its commands are given all the same, by name, comma-separated
     # (every other one is held back). None: none.
     pass_env: Mapped[str | None] = mapped_column(Text, default=None)
-    # The project's last green state, by "<folder> <command>": what its
-    # last whole suite KOLONİ ran that passed counted - {"ran", "skipped", "at"}.
+    # The project's last green state, by "<folder> <command>" - KOLONİ's own test runs, gone in
+    # 0.2.1: kept for old databases, never read; no migration.
     tests_green: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The CI commands KOLONİ found in the project's workflows -
-    # {"offered": {"hash", "commands": [{"command", "cwd", "step"}]}, "approved": the same, or
-    # absent}: the user's Run these approves the offer, exactly those lines; a change to a
-    # workflow file (its hash) asks again. None: none found yet.
+    # The CI commands KOLONİ found in the project's workflows and the user's Run these (gone in
+    # 0.2.1): kept for old databases, never read; no migration.
     ci_commands: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # The test command kept by folder ("." the root) - {folder: {"command", "from":
-    # "orchestrator" (or, of before 0.1.11, KOLONİ's own), "at"}}, "" no tests; never the user's.
+    # The test command the Orchestrator named by folder (gone in 0.2.1): kept for old databases,
+    # never read; no migration.
     tests_found: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
 
 
@@ -353,21 +352,11 @@ class Message(Base):
     # What of `typed` the page marked as pasted (`push_ask.ranges`); None unmarked: all pasted.
     pasted: Mapped[list | None] = mapped_column(JSON, default=None)
     # An answer that thought, as its API gave it, to be sent back so (`StepResult.blocks`):
-    # never shown, never edited; a "checked" message's rows (`checked`). None for every other.
+    # never shown, never edited; an old "checked" message's rows (before 0.2.1, read by nothing).
+    # None for every other.
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)
     status: Mapped[str] = mapped_column(String(12), default="complete")
     created_at: Mapped[datetime] = mapped_column(default=now)
-
-    @property
-    def checked(self) -> list | None:
-        """A "checked" message's rows (`app.checked.proof.Row`); None for every other message."""
-        return (self.blocks or {}).get("rows") if self.role == "checked" else None
-
-    @property
-    def passes(self) -> list | None:
-        """A "checked" message's passes of KOLONİ's checks (`proof.new_pass`); None for every
-        other message, and for one written before they were kept."""
-        return (self.blocks or {}).get("passes") if self.role == "checked" else None
 
     @property
     def question(self) -> dict | None:

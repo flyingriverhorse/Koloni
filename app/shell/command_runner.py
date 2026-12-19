@@ -391,13 +391,11 @@ def _path_reach(parts: tuple[str, ...]) -> _Reach:
 
 def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[str], bool] | None:
     """Where a line's program comes from (`_Reach`), the names of what a write there is looked up
-    by - and whether it runs tsc (tsc's settings count too - but on Code style's own line, word for
-    word `planted.TSC_WORDS`, whose `--composite false --generateTrace null` win over them:
-    measured, 5.9); None: none of these."""
+    by - and whether it runs tsc (tsc's settings count too); None: none of these."""
     parts = PurePosixPath(program.replace("\\", "/")).parts
     # (a runner first: `.venv/Scripts/python.exe -m x` is named by its path, and reads its folder)
     reach = _runner_places(words, cwd)
-    tsc = words[1:] != planted.TSC_WORDS.split() and (
+    tsc = (
         _program(program).removesuffix(".js") in ("tsc", "_tsc")  # (`node …/lib/tsc.js` too)
         or reach is not None
         and reach.node_settings

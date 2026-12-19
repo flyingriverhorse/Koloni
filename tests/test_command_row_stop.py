@@ -9,14 +9,11 @@ from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import write
 from tests.test_background_command import row_id
-from tests.test_background_quiet import quiet, wait_for
+from tests.test_background_quiet import quiet
 from tests.test_background_spawn import said_in
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_parallel import until
-from tests.test_proof_background_scenarios import held, rows_of
-from tests.test_proof_end_scenarios import asked, begin
 from tests.test_spawn import begin as begin_lead
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -61,26 +58,6 @@ def test_the_turns_stop_still_ends_the_turn(make_client, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "cancelled"
     assert STOPPED_NOTE not in snap["commands"][0]["output"]  # (not the row's Stop)
     assert len(model.calls) == 1  # (no step after it)
-
-
-def test_its_rows_stop_on_kolonis_own_test_run_says_it_stopped_and_frees_the_machine(
-    make_client, wait_run, project_dir, gate
-):
-    executor = ScriptedExecutor([held(gate, "....\n")])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
-    assert (
-        client.post(f"/api/commands/{snap['commands'][0]['id']}/stop", headers=OWN).status_code
-        == 200
-    )
-    wait_run(client, cid, run_id)
-    (row,) = [one for one in rows_of(client, cid, run_id) if one["kind"] == "tests"]
-    assert row["state"] == "not_run" and row["text"].startswith("Tests"), row
-    wait_for(lambda: not client.app.state.runner.checking(run_id))
-    assert client.app.state.runner._test_slot.taken == 0  # (released once)
 
 
 def test_its_rows_stop_on_a_background_command_is_its_end_note_and_ends_its_watch(

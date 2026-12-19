@@ -39,6 +39,8 @@ from app.agent.words import (
     IMAGE_SHOWN,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
+    REVIEW_YOURS,
+    TESTS_YOURS,
     UNFINISHED,
 )
 from app.checked import ledger
@@ -1260,9 +1262,9 @@ class ContextMixin:
                 .where(ToolCall.message_id.in_(ids[at : at + 900]))
                 .order_by(ToolCall.seq)
             ):
-                # (Not KOLONİ's own end-of-turn test run, put on an answer after the fact: that
-                # answer is sent back as it was given - its thinking too. `ProofMixin`,
-                # `PROOF_CALL`.)
+                # (Not an old chat's KOLONİ test run, put on an answer after the fact - run_checks'
+                # or an end check's, before 0.2.1: that answer is sent back as it was given - its
+                # thinking too. `PROOF_CALL`.)
                 if not call.provider_call_id.startswith(PROOF_CALL):
                     calls.setdefault(call.message_id, []).append(call)
         return calls
@@ -1396,7 +1398,7 @@ class ContextMixin:
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + self._proof_lead(ctx)  # (what the checks are, and whose)
+            system += "\n\n" + TESTS_YOURS + " " + REVIEW_YOURS  # (whose tests, whose review)
         return system
 
     def _project_told(self: "AgentRunner", project: Project | None) -> str:
@@ -1406,9 +1408,9 @@ class ContextMixin:
         return "\n\n" + notes if notes else ""
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether the turn's agents are told of the checks: in every project (After a change,
-        gone in 0.2.0, no longer says otherwise) - decided once a turn, so its agents' words stay
-        the same (a chat moved into a folder mid-answer is told from its next answer)."""
+        """Whether the turn's agents are told whose tests are whose (`TESTS_YOURS`, `OWN_TESTS`): in
+        every project - decided once a turn, so its agents' words stay the same (a chat moved into
+        a folder mid-answer is told from its next answer)."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1459,7 +1461,7 @@ class ContextMixin:
             and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
-            # (the whole suite is the Orchestrator's run_checks)
+            # (the whole suite is the Orchestrator's to run)
             system += "\n\n" + OWN_TESTS
         if (
             ctx.agent_id in self._review_commands

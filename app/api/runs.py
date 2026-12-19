@@ -1,28 +1,22 @@
-"""Routes for a run (a turn): Stop, the user's approval of CI commands, Stop this check and Put
-back, sending a message again, writing on the turn's notebook, approving or rejecting its plan,
-and what it spent."""
-
-import asyncio
-from pathlib import Path
+"""Routes for a run (a turn): Stop, sending a message again, writing on the turn's notebook,
+approving or rejecting its plan, and what it spent."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
+from app.agent.candidates_judged import typed_of
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.words import APPROVED  # (the work turn's message: `chain.plan_work` reads it)
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
-from app.checked import ci_commands
-from app.checked.checks_now import typed_of
-from app.db.models import Agent, Conversation, Message, Run, now, project_of
+from app.db.models import Agent, Conversation, Message, Run, now
 from app.shapes.schemas import (
     BoardPostIn,
     BoardPostOut,
-    CiApproveIn,
     PlanApproveIn,
     PlanRejectIn,
     SendIn,
@@ -47,70 +41,6 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
         raise HTTPException(409, f"this answer is over; {why}" if why else "run already finished")
     stop(session, request, run)
     return {}
-
-
-@router.post("/{run_id}/ci/approve", dependencies=[Depends(require_own_origin)])
-def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_session)):
-    """ "Run these": the CI lines this turn's row showed are approved - exactly
-    those, the user's own approval from the app's page; run_checks runs them from then on. The
-    offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
-    row, be the project's offer still, and its workflow files be as they are now -
-    else 409, offered again after the next change (another turn may have offered other lines)."""
-    run = session.get(Run, run_id)
-    project = (
-        project_of(session, session.get_one(Conversation, run.conversation_id)) if run else (None)
-    )
-    if project is None:
-        raise HTTPException(404, "run not found")
-    note = session.scalar(
-        select(Message).where(Message.run_id == run_id, Message.role == "checked")
-    )
-    shown = any(
-        row.get("kind") == "ci_offer" and row.get("offer") == body.offer
-        for row in ((note.blocks or {}).get("rows") or [] if note else [])
-    )
-    known = dict(project.ci_commands or {})
-    offered = known.get("offered") or {}
-    if (
-        not shown
-        or offered.get("offer") != body.offer
-        or offered.get("hash") != ci_commands.fingerprint(Path(project.root_path))
-    ):
-        raise HTTPException(
-            409,
-            "the CI commands changed since this answer offered them: they are "
-            "offered again after the next change",
-        )
-    project.ci_commands = {**known, "approved": offered}
-    session.commit()
-    return {"approved": len(offered.get("commands") or [])}
-
-
-@router.post("/{run_id}/check/stop", dependencies=[Depends(require_own_origin)])
-async def stop_check(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """ "Stop this check": the turn's test run that runs now - its related
-    tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
-    finished stays. The user's, from the app's own page, at every level."""
-    if session.get(Run, run_id) is None:
-        raise HTTPException(404, "run not found")
-    if not request.app.state.runner.stop_check(run_id):
-        raise HTTPException(409, "no check of this answer is running")
-    return {}
-
-
-@router.post("/{run_id}/check/put-back", dependencies=[Depends(require_own_origin)])
-async def put_back_check(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """Put back: the files that changed while KOLONİ's own run of this turn went on, as
-    they were when it started - each only where it is still as the run left it (the user's
-    click; KOLONİ never puts one back by itself). What was put back, and what not with why."""
-    if session.get(Run, run_id) is None:
-        raise HTTPException(404, "run not found")
-    if request.app.state.runner.checking(run_id):  # (it may change them again)
-        raise HTTPException(409, "a test run of this answer still goes on: put back once it ends")
-    said = await asyncio.to_thread(request.app.state.runner.put_back_changed, run_id)
-    if said is None:
-        raise HTTPException(409, "nothing of this answer waits to be put back")
-    return said
 
 
 def stop(session: Session, request: Request, run: Run) -> None:

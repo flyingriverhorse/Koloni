@@ -27,4 +27,3 @@
 2735 tests/test_memory.py
 1689 tests/test_native_agent.py
 1603 tests/test_places.py
-2006 tests/test_proof_style.py

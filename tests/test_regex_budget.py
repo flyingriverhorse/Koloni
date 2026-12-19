@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from app.checked import ledger, proof_before
+from app.checked import ledger
 from app.checked.test_found import counts
 from app.shell import commands
 
@@ -31,7 +31,6 @@ def took(run) -> float:
         ("_DATE_NAME", lambda: commands._DATE_NAME.search("$(date" + " " * 40 + "x")),
         ("_CASE_BRANCH", lambda: commands._CASE_BRANCH.search("in " + " " * LONG + "x")),
         ("_TEST_FILE", lambda: ledger._TEST_FILE.findall("a." * LONG)),
-        ("_PYTEST_PASSED", lambda: proof_before._PYTEST_PASSED.findall(":" * LONG)),
         ("phpunit", lambda: counts("Tests: 5, Assertions: 7, " + "a" * LONG, "vendor/bin/phpunit")),
     ],
 )
@@ -47,9 +46,6 @@ def test_the_fixed_regexes_still_read_what_they_read():
         "tests/test_a.py",
         "src/b.test.ts",
     ]
-    assert proof_before.passed_ids(
-        "python -m pytest -v", "tests/test_a.py::test_x PASSED\n::odd PASSED\nplain PASSED\n"
-    ) == ["tests/test_a.py::test_x"]
     assert re.findall(r"\b(\w+): (\d+)", "Tests: 5, Failures: 1") == [
         ("Tests", "5"),
         ("Failures", "1"),

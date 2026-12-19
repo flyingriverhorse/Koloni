@@ -11,7 +11,7 @@ import pytest
 import app.toolbox.web
 import app.workspace.copies
 from app.agent import AgentRunner, branch_rows, reproduce_step, waiting
-from app.checked import ledger, proof
+from app.checked import ledger
 from app.config import load_settings
 from app.db.models import Agent, FileChange
 from app.main import create_app
@@ -141,8 +141,7 @@ def test_a_file_a_command_made_on_the_branch_is_on_record_once_taken_in(
     repo,  # noqa: F811
 ):
     """F4 (B-324 for a branch): side.txt, made by the Coder's command, reaches the project in the
-    merge - and now on a change record of its own, "merged" as the line's others, so the turn's
-    changes (`proof.changes`, what `run_checks` checks) hold it too."""
+    merge - and now on a change record of its own, "merged" as the line's others."""
     coder = [
         cmd("python make.py", "k"),
         step(write("made.txt", "new\n", "w")),
@@ -157,10 +156,6 @@ def test_a_file_a_command_made_on_the_branch_is_on_record_once_taken_in(
     by = {a["id"]: a["name"] for a in snap["agents"]}
     rows = {(c["path"], c["status"], by[c["agent_id"]]) for c in snap["file_changes"]}
     assert rows == {("made.txt", "merged", "Coder"), ("side.txt", "merged", "Coder")}, rows
-    with client.app.state.session_factory() as session:
-        lead = next(a["id"] for a in snap["agents"] if a["name"] == "Lead")
-        found = {one.path for one in proof.changes(session, run_id, lead)}
-    assert found == {"made.txt", "side.txt"}
 
 
 # --- 3. NO_CHANGE where the agent works in the project itself -----------------------------------

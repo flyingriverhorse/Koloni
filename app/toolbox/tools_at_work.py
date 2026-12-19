@@ -330,29 +330,6 @@ READS_AS_ORDERS = (
     "pass for another's words): nothing was suggested"
 )
 
-# Before Take in: whether two or more agents' work waiting for it also works together
-# (`TogetherMixin`, `app.agent.together`).
-TRY_TOGETHER_SCHEMA = _fn(
-    "try_changes_together",
-    "Before their work is taken in, try whether the work two or more of your agents of this turn "
-    "left waiting - each on its own branch, not in the project yet - also works together. KOLONİ "
-    "brings their changes, in the order you give, into a temporary copy of the project (a file "
-    "two of them changed is merged with git's own three-way merge), and runs the project's own "
-    "test commands there. The project and the agents' branches are not changed, nothing is taken "
-    "in, and the temporary copy is removed. The first line of the answer is "
-    "`TOGETHER: green`, `TOGETHER: red`, `TOGETHER: conflict` (two of them changed the same lines "
-    "of a file: named, nothing resolved, no test run) or `TOGETHER: not complete`.",
-    {
-        "agents": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Two or more of your agents with work waiting, by name as spawn_agent's "
-            'answer gave it ("Coder 2"), in the order their changes are brought in.',
-        }
-    },
-    ["agents"],
-)
-
 # After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.checked.ci_checks`).
 WAIT_FOR_CI_SCHEMA = _fn(
     "wait_for_ci",
@@ -385,7 +362,6 @@ LEAD_TOOLS = frozenset(
         "note_decision",
         "git",
         "suggest_preference",
-        "try_changes_together",
         "wait_for_ci",
     }
 )

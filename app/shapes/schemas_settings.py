@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
-    CheckKind,
     JudgeRisky,
     Out,
     PermissionMode,
@@ -52,10 +51,8 @@ class AppSettingsOut(Out):
     # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool
     canary: bool
-    # Check by kind of work (How agents work › More; `app.checked.proof`) - {kind: on}, left out:
-    # on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds, After a change and Save each sub-agent's work
-    # as a git commit, gone in 0.2.0, stay in the database, read by nothing.)
-    check_kinds: dict[str, bool] = {}
+    # (Fix rounds, After a change and Save each sub-agent's work as a git commit, gone in 0.2.0,
+    # and Check by kind of work, gone in 0.2.1, stay in the database, read by nothing.)
     # Limits and money: what this calendar month's messages may cost in every project and in chats
     # with no folder, in the prices' currency; the most tokens a turn's agents may report before
     # it is stopped; the most agents at work at once in all of KOLONİ; a turn's sub-agents - at
@@ -125,8 +122,6 @@ class AppSettingsPatch(BaseModel):
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
     canary: bool | None = None
-    # The kinds switched, merged into what is saved (a kind left out keeps its switch).
-    check_kinds: dict[CheckKind, bool] | None = None
     # A number as such: not `true`, not "5".
     monthly_budget: float | None = Field(
         default=None, gt=0, le=2**53, allow_inf_nan=False, strict=True

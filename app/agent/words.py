@@ -115,10 +115,6 @@ IN_THE_PROJECT = (
     "worked: by the CLI or by someone else - who changed it is not known"
 )
 
-# How often failing tests send work back in a turn (the Take-in check's own, the end check's -
-# `ProofMixin`), and how much of the end of their output goes with it.
-MAX_SENT_BACK = 2
-TESTS_TAIL_LINES = 40
 
 # A turn that sent its planted test key out (`AppSettings.canary`): why it stopped, and what
 # the call that would have sent it is told.
@@ -216,23 +212,19 @@ NONE_KEPT = (
     "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
     "test run failed"
 )
-# What the Orchestrator is told in every project answer (0.2.0: After a change is gone)
-# (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs
-# nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the main
-# test runs last, as we do here; the model has to know that").
-CHECKS_YOURS = (
+# What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
+# once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
+# 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
+# "with run_command": a CLI Orchestrator runs tests in its own shell.
+TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. When the work is together - taken in, nothing at work - and the change is one whose "
-    "tests are worth running, call run_checks once on the whole project before you say it is "
-    "done; where the user said not to run tests, do not. Say plainly what ran, what failed and "
-    "what was not run; a test that fails is yours to judge: fix it, send it back, or tell the "
-    "user. KOLONİ runs nothing at your answer's end."
-)
-# ...where it has no run_checks (no run_command): the same, without it.
-CHECKS_NO_TOOL = (
-    "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. Say plainly what ran, what failed and what was not run. KOLONİ runs nothing at your "
-    "answer's end."
+    "counts. When the work is together and its tests are worth running, run the project's tests "
+    "yourself - the user's test command where one is given, else as the project's own files "
+    "(README, CI, package.json) run them - and say plainly what ran, how it ended, what failed and "
+    "what was not run; where the user said not to run tests, do not. When the user ties a step to "
+    'the tests ("if the tests pass, commit / push / merge"), run them first on the work as it is '
+    "in the project and take that step only if every test command passed after your last change; "
+    "otherwise fix the work or tell the user."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -249,24 +241,12 @@ REVIEW_TESTS_WHERE = (
     "a test it runs says nothing about work that is not taken in - read that work with git diff "
     "or git show."
 )
-# ...(S4, 0.2.0: run_checks has no Reviewer of KOLONİ's in it), that a
-# review is an agent it opens itself where it judges one is worth it - as the owner's own session
-# decides when to send a change to an independent reviewer.
+# ...and that a review is an agent it opens itself where it judges one is worth it - as the
+# owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
     "call it done. It is told not to change files, and its commands are asked about as any "
     "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
-)
-# ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
-# tied to a condition waits for its green.
-RUN_CHECKS_LEAD = (
-    'When the user ties a step to a condition ("if the tests pass, commit / push / merge"), call '
-    "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
-    "the work or tell the user - never assume the condition holds. Work still waiting on an "
-    "agent's branch is not in the project, so run_checks does not test it: take_in says how to "
-    "go about it. A green answer may say that "
-    "fewer tests ran than at the last passing run, or that a test file was removed: a fact for "
-    "you to judge and to say in your answer."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).

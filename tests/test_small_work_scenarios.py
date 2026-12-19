@@ -9,11 +9,10 @@ test are on in this module (conftest), so a turn ends as in the app."""
 import pytest
 
 from app.toolbox.tools import pick_schema
-from tests.conftest import naming
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_recipe_proof_scenarios import PASSED, PYTEST
+from tests.test_recipe_proof_scenarios import PASSED
 from tests.test_spawn import begin, spawn, step
 
 SMALL = "A small change - a few lines in one or two files - needs no team"
@@ -74,11 +73,8 @@ def said(calls):
 def test_a_small_change_under_orchestrator_decides_picks_no_team(
     make_client, wait_run, project_dir
 ):
-    # Why no team, in one line (0.2.0: no check of KOLONİ's runs after it - run_checks is the
-    # Orchestrator's to call).
-    client, model, cid, run_id = small_turn(
-        naming(make_client, project_dir, PYTEST), project_dir, ScriptedExecutor([PASSED])
-    )
+    # Why no team, in one line (0.2.0: no check of KOLONİ's runs after it).
+    client, model, cid, run_id = small_turn(make_client, project_dir, ScriptedExecutor([PASSED]))
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # (Told so, with the ready recipes' counts - the migrated ones: Feature's is T3's, 0195.)

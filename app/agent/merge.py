@@ -31,7 +31,7 @@ from app.agent.words import (
     STEERS_NOTE,
     USERS_WORD_ONLY,
 )
-from app.checked import ledger, proof, request_kept
+from app.checked import ledger, request_kept
 from app.db.models import (
     Agent,
     Command,
@@ -72,10 +72,6 @@ from app.workspace import (
 from app.workspace.project_view import hooks_folder
 
 # Why a file both sides changed is asked about as a whole, not merged line by line.
-ONE_SIDE_DELETED = "one side deleted it and the other changed it"
-NOT_TEXT = "it is not text, or is larger than 1 MiB"
-NO_BASE = "what it held when the copy was made was not kept"
-NEW_ON_BOTH = "both sides made it anew: there is nothing both started from"
 NO_DIFF = "there is no diff to show of it, and the project holds another file there"
 # A file of a kept card changed in the project since: never taken, nor merged (K3b-2) - the card
 # says the user copies it by hand; its note says the state alone.
@@ -978,7 +974,6 @@ def recover_interrupted(session_factory) -> int:
             room.status, room.ended_at, room.clock_since = "interrupted", now(), None
             room.paused = False  # (nothing is left to resume)
         _recover_teams(session)
-        proof.settle_running(session)  # (a test run gone on after its turn)
         session.commit()
     return len(run_ids)
 

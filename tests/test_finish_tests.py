@@ -1,9 +1,8 @@
-"""89m's leftover, read by the end check (`app.proof`): whether a run says its program was not
-there. (Its Stop-hook scenarios became the end check's: `test_proof_end_scenarios`.)"""
+"""89m's leftover, read by KOLONİ's record of what an agent ran (`app.checked.ledger`): whether a
+run says its program was not there."""
 
 import pytest
 
-from app.checked import proof
 from app.checked.finish_tests import did_not_start
 
 
@@ -40,8 +39,7 @@ def test_a_run_whose_tests_ran_started_whatever_a_test_says(said):
     # runner - such a run failed, and goes back to be fixed)
     output = f"F.\n{said}\nFAILED t.py::test_x - x\n1 failed, 1 passed in 0.1s\n"
     assert not did_not_start(1, output)
-    run = proof.TestRun("python -m pytest -q", ".", True)
-    assert proof.tests_row(run, 1, output, "exited", "")["state"] == "failed"
+
     # (a project's module named like the runner, nothing counted: the code's, not a missing runner)
     assert not did_not_start(1, "E   ModuleNotFoundError: No module named pytest_helpers")
     # (the runner missing still is: its exit code or its words, no test counted)

@@ -84,7 +84,7 @@ def test_a_single_project_is_one_part_at_its_root_and_no_brief(tmp_path):
         project_map.brief(project_map.edited(project_map.scan(str(tmp_path / "one" / "src")), {}))
         is None
     )  # (no part at all)
-    # (0.2.2: the user's own command for it is the one thing its Orchestrator is told - run_checks
+    # (0.2.1: the user's own command for it is the one thing its Orchestrator is told - run_checks
     # carried it before; their "no test" says nothing)
     mine = project_map.edited(project_map.scan(str(root)), {"./": "pytest -q"})
     assert project_map.brief(mine) == 'The user\'s test command for this project: "pytest -q"'
@@ -145,7 +145,7 @@ def test_the_page_says_what_runs_by_the_one_list(client, tmp_path):
 
 
 def test_the_brief_and_a_parts_agent_are_told_the_users_own_commands(client, tmp_path):
-    # (0.2.2: the user's map commands alone - a line an earlier KOLONİ kept, named or found, is
+    # (0.2.1: the user's map commands alone - a line an earlier KOLONİ kept, named or found, is
     # said nowhere; "without a card" is the user's map command's, `own_test`)
     from types import SimpleNamespace
 

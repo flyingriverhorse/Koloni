@@ -26,11 +26,12 @@ TAKE_IN_SCHEMA = _fn(
     "Take it in when you judge it ready - never "
     "where its facts say it waits for the user, nor where the user said they want to look at it "
     "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
-    "report says which tests it ran and how they went, and run_checks runs the project's tests on "
-    "the project as it stands - on this work only once it is in. Where the user wanted it in only "
+    "report says which tests it ran and how they went; the project's tests test this work only "
+    "once it is in. Where the user wanted it in only "
     "if the tests pass: if its agent's report says they failed or did not run, leave it - send it "
-    "back to its agent or tell the user; else take it in, call run_checks, and if it is red take "
-    "it out again with the git tool's revert of the MERGED commit, and say so. Left alone, it "
+    "back to its agent or tell the user; else take it in, run the project's tests, and if they "
+    "fail take it out again with the git tool's revert of the MERGED commit, and say so. Left "
+    "alone, it "
     "waits for the user on its card. KOLONİ does the work and records that you decided, which "
     "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
     "made), PULL REQUEST (with its address), PUSHED (sent, no pull request opened yet), "
@@ -87,7 +88,8 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
 # user said they want to look first or that it should not go in yet. Whether they said so is the
 # model's reading: no text matching. Red work is no easier and no harder than green: the same
-# clause - its agent's report says how its tests went, and run_checks tests it once it is in.
+# clause - its agent's report says how its tests went, and the project's tests test it once it
+# is in.
 #
 # Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
@@ -96,7 +98,7 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # A failing
 # test is no lock (the owner, 12 Dec 2026: it never locks a merge in his own session; the session
 # judges and says so) - and since 0.2.0 KOLONİ runs none before take_in: the Orchestrator takes work
-# in on its judgement and runs the project's tests (run_checks) once it is in, as his session merges
+# in on its judgement and runs the project's tests itself once it is in, as his session merges
 # and then tests.
 MAY = (
     "You may take it in yourself when you judge it ready, unless the user said they want to look "
