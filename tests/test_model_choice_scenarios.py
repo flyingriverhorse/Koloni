@@ -245,9 +245,10 @@ def test_a_sub_agent_is_never_opened_on_a_model_closed_to_agents(
     assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [told]
 
 
-def test_a_teams_coordinator_is_held_to_it_too(make_client, project_dir):
-    # B-385: a team's coordinator runs on the conversation's model (0083) - not one closed to them.
-    from app.db.models import Conversation, Role, Team
+def test_a_role_on_the_chats_model_is_held_to_it_too(make_client, project_dir):
+    # B-385: a role that runs on the conversation's model (then a team's coordinator, 0083) is not
+    # opened on one closed to agents - the Lead's own is.
+    from app.db.models import Conversation, Role
     from app.teams.team import would_run
 
     client, _model = make_client([text("hi")])
@@ -255,12 +256,12 @@ def test_a_teams_coordinator_is_held_to_it_too(make_client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     with client.app.state.session_factory() as session:
-        team = session.query(Team).filter(Team.lead_role_id.is_not(None)).first()
-        lead = session.get_one(Role, team.lead_role_id)
+        coder = session.query(Role).filter_by(name="Coder").one()
+        coder.tier = "conversation"
         conversation = session.get_one(Conversation, cid)
-        would = would_run(session, lead, conversation)
+        would = would_run(session, coder, conversation)
         assert would.refused is not None and str(would.refused).startswith(
-            f"{lead.name} can't open: no model of Local is open to agents"
+            "Coder can't open: no model of Local is open to agents"
         )
         lead_role = session.query(Role).filter_by(name="Lead").one()
         assert would_run(session, lead_role, conversation).refused is None  # (the Lead's own)
