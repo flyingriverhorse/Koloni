@@ -26,6 +26,19 @@ def docs(project_dir):
     (project_dir / "docs" / "users.md").write_text("user_id() says who it is", encoding="utf-8")
 
 
+def asked(snap):
+    """The chat's first question still waiting for its answer; None: none waits."""
+    return next((q for q in snap["questions"] if q["status"] == "pending"), None)
+
+
+def answer(client, question, word):
+    """The user's answer to a question card, from the app's own page."""
+    said = client.post(
+        f"/api/questions/{question['id']}/answer", json={"answer": word}, headers=OWN
+    )
+    assert said.status_code == 200, said.text
+
+
 def agent(snap, name):
     """The agent of a snapshot by its name."""
     return next(a for a in snap["agents"] if a["name"] == name)
