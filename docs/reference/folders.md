@@ -36,7 +36,7 @@ In KOLONİ's folder, or wherever `KOLONI_RUNTIME_ROOT` says.
 
 ## In your project
 
-KOLONİ's own files are under `.koloni/`; see [Recipe, role and skill formats](formats.md). KOLONİ never
+KOLONİ's own files are under `.koloni/`; see [Role and skill formats](formats.md). KOLONİ never
 changes your project's own `.gitignore`. Files you save from a message go to `docs/attachments/`.
 
 ## What an export holds

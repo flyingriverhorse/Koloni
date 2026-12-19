@@ -3,7 +3,7 @@
 KOLONİ's words, each in two or three sentences, with a link to the page that goes deeper. The map shows
 how they hang together.
 
-[![Concept map: project, chat, answer, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
+[![Concept map: project, chat, answer, Orchestrator, sub-agent, role, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together.*
 
@@ -49,8 +49,9 @@ how they hang together.
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
   model. KOLONİ comes with roles such as Coder, Reviewer, Tester, Planner and the Hive keeper (it keeps the
-  To-do list), and you can
-  add your own on the Agents page. See [Roles](../agents/roles.md).
+  To-do list), and you can add your own on the Agents page. The roles are one flat list: the Orchestrator
+  opens the ones it judges fit, and a role you switch off opens only when your message names it. See
+  [Roles](../agents/roles.md).
 
 **Tier**
 : How strong you say a model is: **fast**, **balanced** or **strongest**, set for each model on the
@@ -59,15 +60,9 @@ how they hang together.
 
 ## Working together
 
-**Team**
-: A named group of roles, set out in stages: Plan, Build, Check, and Write & keep up. KOLONİ comes with
-  three teams: Web app, Quality and Docs. **Teams for this chat** on the canvas decides
-  whether the Orchestrator picks teams, you pick them, or no teams are used. See [Teams](../agents/teams.md).
-
-**Recipe**
-: The drawn steps of a piece of work: who does each step, what runs at once, where it loops back and
-  how it ends. A team runs by a recipe, such as **Feature**, **Bugfix** or **Evolve**. See
-  [Recipes and candidates](../agents/recipes.md) and the [Recipe cookbook](../agents/recipe-cookbook.md).
+**An order of work**
+: To have work done in an order - a spec first, then the build, then a review - say so in your message,
+  or keep it in the project's AGENTS.md: the Orchestrator opens the roles in that order. See [Which way to work](../agents/which-way.md#an-order-of-work-that-sticks).
 
 **Discussion**
 : Several agents talking one question through in rounds, while nobody changes anything. An agent with
@@ -81,8 +76,7 @@ how they hang together.
   in. It waits on a card, **Merge koloni/coder-3f2a91 into main?**, with each file's diff. The Orchestrator
   takes it in with `take_in` when it judges it ready, unless you said you want to look first or that it
   should not go in yet, or you press **Merge**; **Discard** throws the branch away. Say "take that back"
-  and the Orchestrator reverts the merge's commit with git. A team's recipe works the same way: its work
-  is its lead's branch, on the lead's card. See [Working copies and Take in](../use/workspace.md).
+  and the Orchestrator reverts the merge's commit with git. See [Working copies and Take in](../use/workspace.md).
 
 **Tests**
 : KOLONİ runs no tests of its own (since 0.2.1; the **Checked** section under an answer is gone). Each
@@ -94,8 +88,7 @@ how they hang together.
 **Ready for you (cards)**
 : A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything
   that waits is listed on the **Work** page's **Ready for you** tab (the left rail's **Work**, with
-  its count) and in the **Ready for you** panel the chat opens. A recipe's work ends on its team lead's branch card, as any agent's work
-  does (since 0.2.0). See [Ready and approval cards](../use/ready.md).
+  its count) and in the **Ready for you** panel the chat opens. See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
 : What agents may do without asking: **Full auto**, the one level since 0.2.1.
@@ -132,5 +125,5 @@ how they hang together.
 
 ## Next
 
-- [Which way to work](../agents/which-way.md): a single agent, a team, a discussion?
+- [Which way to work](../agents/which-way.md): the Orchestrator alone, a role you name, candidates, a discussion?
 - [Glossary](../reference/glossary.md): every word KOLONİ uses on screen.

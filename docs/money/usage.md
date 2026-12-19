@@ -92,8 +92,7 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
   bell ([The bell](../use/chat-and-canvas.md#writing-a-message)) -, the top bar's pill shows it, and an
   agent at work is told to do what its task needs and no more.
 - At 100%, a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on
-  anyway** or **Cancel**. **Learn** on a knowledge asks the same way. A recipe's draft on the Agents page counts
-  toward it but is not held back by it.
+  anyway** or **Cancel**. **Learn** on a knowledge asks the same way.
 - Work on a model with no price is not counted.
 - If your prices are in more than one currency, the budget is held for each currency on its own (KOLONİ knows no
   exchange rate, and never adds one to another): over it in any one, a new message asks. The top bar's pill, the

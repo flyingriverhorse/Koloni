@@ -27,8 +27,7 @@ tasks**: the **Hive keeper** - the role that keeps the To-do list - splits it. A
 that role would: tasks that go on together as a story, and each task with a title, detail, done when,
 priority and whether it is a task or a bug. A
 story may come with a few notes for its notebook. A small note stays a single story or a single task;
-at most 4 stories and 12 tasks in all. It is asked once, with no tools, as **Or write it** asks (see
-[Recipes](../agents/recipes.md)) - your fast models first, then the other tiers', then the
+at most 4 stories and 12 tasks in all. It is asked once, with no tools - your fast models first, then the other tiers', then the
 Orchestrator's model in the chat you are in, then your newest chat's. One that does not answer passes it
 on in the same press; with none answering, the message names each one asked and why, and how to fix it.
 The line under the buttons says which model is asked first and whether the request costs money.
@@ -181,7 +180,7 @@ answers go on from. Each note is one line - a **decision**, a **file**, a **resu
 - The **Hive keeper** adds its notes as it drafts a story.
 - A **note** left for the whole answer on the chat's shared notebook - the
   [Notes](../use/chat-and-canvas.md) tab - goes in too: yours, and an agent's `post_note`, at most three
-  of the agents' an answer (a team's note to its own team stays the answer's). The agent is told whether it
+  of the agents' an answer. The agent is told whether it
   went in.
 
 ![A chat working through a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)

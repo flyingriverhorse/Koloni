@@ -71,8 +71,8 @@ messages.
   and agy run Native were not measured. With KOLONİ's tools (as a session, or one run per step),
   the keys KOLONİ knows and values shaped or named like keys are masked before the model reads the
   output.
-- A CLI agent working with its own tools in the same folder as a CLI Orchestrator (a team's lead that changes nothing
-  itself) waits on its question with its place given up: meanwhile the Orchestrator's CLI may change files in that
+- A CLI agent working with its own tools in the same folder as a CLI Orchestrator (an agent that changes nothing
+  itself, say) waits on its question with its place given up: meanwhile the Orchestrator's CLI may change files in that
   folder, and the agent is not told what changed; a command the waiting CLI itself left running in the background
   still writes.
 - Copilot does not report which paths its PowerShell commands touch, so at Full auto a command that
@@ -218,7 +218,7 @@ messages.
 
 ## Git
 
-- A team's branch starts from your folder as it is only with git 2.40 or later (Apple's git is older),
+- An agent's branch starts from your folder as it is only with git 2.40 or later (Apple's git is older),
   and when your folder has at most as many new files as a copy takes (20,000 files, 500 MB); otherwise
   it starts from your last commit and its card says so.
 - A file Git LFS keeps comes into a branch, and back, as its pointer text: KOLONİ runs no filter of your
@@ -232,13 +232,13 @@ messages.
   `.txt`), a copy of a `.env` but `.env.example` (`.env.sample`, `.env.template`,
   `.env.local.example`), and what is in a folder named `credentials` or `secrets` but source code and
   docs. Code and Markdown so named go in (`credentials.py`, `api-keys.ts`, `tokens.py`), and so does
-  `tokens.json` (design tokens). A team's pull request asks first for every such file. A secret under
+  `tokens.json` (design tokens). A branch's pull request asks first for every such file. A secret under
   any other name - `password.txt`, `.vault_pass`, an npm token in `.yarnrc.yml`, a name spelt with a
   look-alike letter - is left out only where it holds one KOLONİ knows. A file in a folder named like
   an installed one (`venv`, `node_modules`, `site-packages`) is never judged by its name. In a
   `credentials` or `secrets` folder a config, data or text file is left out even where it is no
   secret (`secrets/README`, `k8s/secrets/deployment.yaml`), and so is a test's
-  `tests/fixtures/credentials.json`. A team's branch commits what its agents wrote under
+  `tests/fixtures/credentials.json`. An agent's branch commits what its agents wrote under
   such a name: its merge stays on this machine. A file left out is never deleted.
 - A branch's worktree, and in a project with no git a copy, is in the project's own `.koloni/`
   ([where](../use/workspace.md#where-copies-and-worktrees-are)): a CLI started there reads your
@@ -637,25 +637,6 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   disposable (`rm -rf build`) runs with no card and no judge - in an agent's own worktree
   and in the project, you there or not. The **disposable delete** bullet above holds only with that
   setting off (its default).
-
-## Recipes
-
-- A team as a step's "Who" runs its stages as slots of one step, not one after another.
-- The eight ready teams 0.1.10 took away (Backend / API, Data, DevOps, Research, Product, Maintenance,
-  ML, DataOps) are not followed where something else named one: a recipe file of a folder's own
-  (`.koloni/recipes`) whose step names one is refused when it runs, as naming no team here, and a
-  recipe run the Orchestrator had started on one in a chat is lost with it.
-- A team's row holds one run of its recipe. While a lead still runs it behind an earlier answer, a
-  later answer is told so and its opening of that lead again is refused ("Web app lead still runs the
-  Bugfix recipe for an earlier message: send it the new work with message_agent, or stop it first"):
-  new work for that team goes to the lead at work, or waits until its run has ended.
-- A step marked **Ask the Orchestrator** whose next step has the same role (Build it, then Polish it, both a Coder):
-  an agent of that role the lead opens after its question takes the next step's place, whatever the Orchestrator
-  answered. Approved, that is right; told "build it again", the redo is drawn as Polish it, its lead is told the
-  recipe is at its end after it, and the real polish runs outside the steps (its report says so). The row sees the
-  same thing both times - an agent of that role opened after an answered question - and the answer is the
-  Orchestrator's words, which KOLONİ does not read for a yes. A role only the marked step has is opened again
-  beside the row, its step not filled twice.
 
 ## The page
 

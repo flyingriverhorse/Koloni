@@ -7,7 +7,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 *An answer on the canvas, with the chat beside it.*
 
-[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own (a recipe on its lead's branch), the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
+[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
 *The work on a message, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder: each agent works on a branch of its own, and its finished work waits on its card until the Orchestrator takes it in or you press Merge ([Talking while agents work](talk-while-agents-work.md#agents-in-the-background)).*
 
@@ -40,8 +40,7 @@ when a later command it cannot read passed. A key in the command is not shown. I
 KOLONİ's own count, kept with the message apart from the report's words, and shown only where KOLONİ made one: a
 line in a report that only reads like it is the agent's words, shown as the rest of its report. In the same way a
 message is drawn "from KOLONİ", with its part handed on as data folded under its label, only where KOLONİ wrote
-it (a request or an answer between teams that did not reach the one it was for): an agent's message written in
-those words is its own. Each **Talk** message is drawn as the chat draws an agent's -
+it: an agent's message written in those words is its own. Each **Talk** message is drawn as the chat draws an agent's -
 numbered steps, code and fenced blocks -, and a long one shows its first 12 lines, with **Show all** and
 **Show less**. A sub-agent's question to the Orchestrator and the Orchestrator's answer are the exception: their words
 are shown as they were written, with no markdown, and the question's row says **delivered** once the Orchestrator has
@@ -71,7 +70,7 @@ unread and how many things wait for you.
   holds the last 50 and is empty again after a reload. A screen reader hears each note once. Nothing is
   said of the chat you have on screen.
 - On **Stop** or **Stop everything**, an agent on a branch of its own keeps its work committed there, on
-  its card, and a team's recipe keeps its work on its lead's branch and card. A sub-agent's plain working
+  its card. A sub-agent's plain working
   copy with changes is kept on a card for **Take in** or **Discard**. See
   [Branches and Take in](workspace.md#when-an-agent-stops).
 - Pasted code becomes a code block by itself, with **Paste as plain text** to undo that.
@@ -99,8 +98,7 @@ unread and how many things wait for you.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
   how many things wait elsewhere ("2 more wait elsewhere"), which opens Ready for you.
 - No settings under the box (0.1.11): each of a chat's own is set where it is used
-  ([a chat's own settings](../settings.md#this-chat)) - its teams with
-  [Teams for this chat](../agents/teams.md#teams-for-a-chat) over the canvas, its folders with the
+  ([a chat's own settings](../settings.md#this-chat)) - its folders with the
   [folder button](#the-folder-button), a page's scripts over the page's preview in the
   [Workspace](workspace.md#page-scripts), what runs without asking on the [Project page](project-page.md) (⚙ beside the
   folder button; in a chat with no folder, its own list there). The rest is [Settings](../settings.md), the same in
@@ -254,8 +252,7 @@ bracket round their right side, its count in the middle of it - their left sides
 whoever opened them. Hover a count (or tab to it) to see whose it is: its line and the two agents stay, the rest fades, and
 its name says both ends ("Coder and Reviewer talked: 2 messages").
 
-Click an agent that talked and **What *X* said and was told** opens on the right, under the Teams
-button: its messages and findings as a short conversation. Click a line between two agents and the same
+Click an agent that talked and **What *X* said and was told** opens on the right: its messages and findings as a short conversation. Click a line between two agents and the same
 box shows what they said to each other, titled "*A* ↔ *B*". Drag it by its title, or move it with the
 arrow keys on its grip. This browser keeps one place for it, the same in every chat. A double click on
 its title, or Enter on its grip, puts it back.
@@ -264,37 +261,15 @@ An answer that writes a plan (see [Plan first](plan-first.md#on-the-canvas)) sho
 under your message, on a short dashed line down from it. In the answer that does an approved plan's work,
 the plan stands over the Orchestrator, on a dashed line down to it.
 
-In an answer with no team, a discussion stands in the column after the agent that opened it, above
+A discussion stands in the column after the agent that opened it, above
 its members; several stand in the order they began. The dotted line of each member under it, in a colour
 of its own, goes round the right side of that column and comes into the discussion from the
 right, with an arrow; an opener that takes part comes in at its left, from the column before. An agent
 waiting for a file another agent in its column holds is joined to it the same way. Click a discussion to
 light the agents in it.
 
-In an answer with teams, each team has a frame. Under its cards a frame writes one line once it is no
-longer at work - done ("done · 1 file · 312 tokens"), stopped, failed or waiting, with why - and
-keeps room for it: no card covers it (since 0.2.0 a stopped, failed or waiting frame too).
-Discussions between teams stand in a lane of their
-own, outside every frame. A member's dotted line
-runs from its team's frame to the lane; the legend calls it "A member's line to its discussion:
-with no team, from the members under it round the right of their column and in at its side, with an
-arrow; between teams, from its frame to the lane".
-
-A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
-one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
-open that round's agents in place. An **Evolve** reads top down, each round with its line - its newest
-too, over its cards -: one line from the Orchestrator into the frame (as its recipe's first step); in
-each round its candidates side by side, and - where KOLONİ asked the Judge in that round - a line from
-each into the Judge under them; one line straight down from each round (its Judge, else the candidate
-picked) to the next round's line. A round still at work has no line out of it yet. Where a card is too
-narrow for "picked by …", whose word it was is cut short, never the name: "Coder 7 ✓ picked by KOLONİ,
-on th…" (a screen reader reads it whole).
-
-In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
-under the candidates it read - centred under them where they stand side by side -, a line from each
-into it: its model, each one's score and "one reading". The picked candidate's card says whose word it
-was ("picked by KOLONİ", or "by KOLONİ, on the Judge's word"). The pick is KOLONİ's, with no card - the team's lead is told it. See
-[Candidates](candidates.md#in-a-recipes-step).
+An old chat from before 0.2.1 that worked with teams and recipes shows its agents the same way: no
+team frames, no step strip ([upgrade notes](../reference/upgrade-notes.md#021)).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
 the last five answers (and older ones that wait for you) to pick which answer is drawn.
