@@ -28,7 +28,6 @@ from tests.test_model_cli import gone
 from tests.test_parallel import agent_copy, in_project, statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, reported, role_id, spawn, step
-from tests.test_team_requests_scenarios import API, LEADS, WEB, two_teams
 from tests.turn_helpers import HeldClock
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_session_cli.py"))]
@@ -326,64 +325,6 @@ def test_a_call_its_cli_gives_up_on_is_closed_at_once_and_the_cli_goes_on(
     assert one_call(snap, "list_dir")["status"] == "succeeded"  # its next call was not held up
     assert [c["status"] for c in snap["commands"]] == ["killed"]
     assert "late" not in session_app.record()  # nothing is answered to a call given up on
-
-
-def test_a_team_lead_that_gives_up_waiting_for_another_team_is_at_work_again(
-    session_app, wait_run, project_dir, tmp_path
-):
-    go, on, api = tmp_path / "go", tmp_path / "on", Gate()
-    client, provider, _ = session_app(
-        [
-            {"send": "wait_for_team", "args": {"team": API}},
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"wait_for": str(on)},
-            {"say": "web done"},
-        ],
-        default_steps={
-            "Lead": [LEADS, text("done")],
-            "Backend / API lead": [api.step(text("api done"))],
-        },
-    )
-    client.headers["Origin"] = OWN["Origin"]
-    lead = client.get("/api/teams").json()
-    lead = next(team["lead"]["id"] for team in lead if team["name"] == WEB)
-    assert (
-        client.patch(f"/api/roles/{lead}", json={"provider_id": provider["id"]}).status_code == 200
-    )
-    cid, run_id = two_teams(client, project_dir)
-
-    def waiter(snap):
-        return next((a for a in snap["agents"] if a["name"] == "Web app lead"), {"status": None})
-
-    until(
-        client,
-        cid,
-        lambda s: (
-            [t["status"] for t in s["tool_calls"] if t["name"] == "wait_for_team"] == ["running"]
-            and waiter(s)["status"] == "waiting"
-        ),
-        timeout=20,
-    )
-    go.touch()
-    # (`_handing_over` took every cancel for a Stop: it stayed "waiting" while its CLI went on)
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            one_call(s, "wait_for_team")["status"] != "running" and waiter(s)["status"] != "waiting"
-        ),
-        timeout=10,
-    )
-    assert (cut(one_call(snap, "wait_for_team")), waiter(snap)["status"]) == (
-        ("interrupted", UNFINISHED, True),
-        "running",
-    )
-    on.touch()
-    api.release()
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert waiter(snap)["status"] == "completed"
 
 
 def test_an_agent_whose_cli_gives_up_waiting_for_a_file_is_at_work_again(

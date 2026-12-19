@@ -81,11 +81,13 @@ def downgrade() -> None:
         sa.Column("lead_role_id", sa.String(length=32), nullable=True),
         sa.Column("lead_on", sa.Boolean(), server_default=sa.true(), nullable=False),
         sa.Column("lead_may_pick", sa.Boolean(), server_default=sa.true(), nullable=False),
-        sa.Column(
-            "default_recipe_id",
-            sa.String(length=32),
-            sa.ForeignKey("recipes.id", ondelete="SET NULL"),
-            nullable=True,
+        sa.Column("default_recipe_id", sa.String(length=32), nullable=True),
+        # (Named as 0074 made it: its own downgrade drops it by this name.)
+        sa.ForeignKeyConstraint(
+            ["default_recipe_id"],
+            ["recipes.id"],
+            name="fk_teams_default_recipe_id",
+            ondelete="SET NULL",
         ),
     )
     op.create_table(
@@ -115,11 +117,10 @@ def downgrade() -> None:
             sa.ForeignKey("teams.id", ondelete="CASCADE"),
             primary_key=True,
         ),
-        sa.Column(
-            "stage_id",
-            sa.String(length=32),
-            sa.ForeignKey("team_stages.id", ondelete="SET NULL"),
-            nullable=True,
+        sa.Column("stage_id", sa.String(length=32), nullable=True),
+        # (Named as 0073 made it: its own downgrade drops it by this name.)
+        sa.ForeignKeyConstraint(
+            ["stage_id"], ["team_stages.id"], name="fk_role_teams_stage_id", ondelete="SET NULL"
         ),
     )
     op.create_table(
