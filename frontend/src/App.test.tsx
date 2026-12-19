@@ -249,7 +249,7 @@ test('in a project whose conversations are all archived, none is opened, and the
   // (A new chat's Orchestrator would run on the default: it is in use.)
   const inUse = {
     '/api/providers': [{ id: 'p-local', name: 'Local', kind: 'openai_compat', default_model: 'qwen', models: [] }],
-    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true, teams: [] }],
+    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true }],
     '/api/roles/models': [{ role: 'Lead', provider_name: 'Local', asks_how_hard: null }],
   }
   vi.stubGlobal(

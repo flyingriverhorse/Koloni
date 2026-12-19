@@ -42,12 +42,10 @@ test('a role that falls back to the default brings it in; a provider the user ch
   ])
 })
 
-test('a role that is off is not opened: its provider is not in use; any role that is on is - an old chat’s teams fence none', () => {
+test('a role that is off is not opened: its provider is not in use; any role that is on is', () => {
   const roles = [lead, role('Coder', { enabled: false }), role('Writer'), role('Tester')]
   const rows = [row('Lead', 'Copilot'), row('Coder', 'Local'), row('Writer', 'Claude Code'), row('Tester', 'Copilot')]
-  // (As an older server still sends a chat's teams: the page reads none of it.)
-  const old = chat({ teams_mode: 'manual', teams: [{ team_id: 't-docs' }] } as Partial<Conversation>)
-  expect(ids(old, rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
+  expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
 })
 
 test('the Planner, which the Lead may open any time, always counts', () => {

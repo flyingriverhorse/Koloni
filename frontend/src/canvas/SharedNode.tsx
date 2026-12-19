@@ -1,90 +1,21 @@
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from 'react'
-import { api, errorText } from '../api/client'
-import type { SharedFile } from '../api/types'
+import { type CSSProperties, useContext } from 'react'
 import { noteId } from '../notes/notesText'
-import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { FOLDER, PREVIEW_OF, keyOf } from '../views/views'
+import { PREVIEW_OF } from '../views/views'
 import type { SharedData, SharedRow } from './sharedColumn'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
-// The call that wrote the shared folder in an old chat (a CLI's over KOLONİ's MCP server is on record by the same name).
-const WRITES: ReadonlySet<string> = new Set(['write_shared'])
-
-/** K-ortak-klasor: the files of the project's `.koloni/shared/`, read again whenever a call that may write it ends. */
-export function useSharedFiles(state: ConvState | null): SharedFile[] {
-  const projectId = state?.conversation.project_id ?? null
-  const writes = state?.toolCalls.filter(t => WRITES.has(t.name) && t.status !== 'running').length ?? 0
-  // (Each project's own: another project's are never shown while its own are read.)
-  const [read, setRead] = useState<{ projectId: string; files: SharedFile[] } | null>(null)
-  useEffect(() => {
-    if (!projectId) return
-    let live = true
-    api
-      .get<SharedFile[]>(`/projects/${projectId}/shared`)
-      .then(files => live && setRead({ projectId, files }))
-      .catch(() => live && setRead({ projectId, files: [] }))
-    return () => {
-      live = false
-    }
-  }, [projectId, writes])
-  return read && read.projectId === projectId ? read.files : NONE
-}
-
-// (One empty list: a new one each time would be a new graph each time - S2.)
-const NONE: SharedFile[] = []
-
 /**
- * What one agent (or everyone) shared, noted and remembered in the turn, a card by its box: its files in the shared
- * folder - each read in the Workspace, or taken into the project -, its notes - in full on hover, the Notes tab at it on
- * a click -, and the memory it was given, looked up and wrote to - the Memory page on a click. Its name lights its agent.
- * No fold, no close.
+ * What one agent (or everyone) noted and remembered in the turn, a card by its box: its notes - in full on hover, the
+ * Notes tab at it on a click -, and the memory it was given, looked up and wrote to - the Memory page on a click. Its name
+ * lights its agent. No fold, no close.
  */
 export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<string, unknown>>>) {
   const { light, openMemory } = useContext(NodeActions)
   const toggle = useContext(ToggleGroup)
-  // What became of a file's Take in: in the project, or why not.
-  const [taken, setTaken] = useState<Record<string, string>>({})
-  const take = (path: string) =>
-    api
-      .post<{ path: string }>(`/projects/${data.projectId}/shared/take`, { path })
-      .then(done => setTaken(was => ({ ...was, [path]: `in the project as ${done.path}` })))
-      .catch(error => setTaken(was => ({ ...was, [path]: errorText(error) })))
-  const fileRow = (path: string, at: number, kind: ReactNode) => (
-    <div key={at} className="shared-row">
-      {kind}
-      {/* Read before it is taken in: in the Workspace window. */}
-      <button
-        type="button"
-        className="link-btn nodrag shared-name"
-        title={`Read .koloni/shared/${path} in the Workspace`}
-        onClick={() => useApp.getState().openFiles(keyOf(`.koloni/shared/${path}`))}
-      >
-        {path}
-      </button>
-      {taken[path] ? (
-        <span className="muted shared-taken" title={taken[path]}>
-          {taken[path]}
-        </span>
-      ) : (
-        data.projectId && (
-          <button
-            type="button"
-            className="link-btn nodrag shared-take"
-            aria-label={`Take ${path} into the project`}
-            title={`Take into the project as ${path}`}
-            onClick={() => void take(path)}
-          >
-            Take in
-          </button>
-        )
-      )}
-    </div>
-  )
   const row = (one: SharedRow, at: number) => {
     const kind = <span className={`shared-kind shared-kind-${one.kind}`}>{one.kind}</span>
-    if (one.kind === 'file' && one.path) return fileRow(one.path, at, kind)
     if (one.kind === 'notebook' && one.note) {
       const note = one.note
       return (
@@ -101,17 +32,6 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
         </button>
       )
     }
-    if (one.kind === 'folder')
-      return (
-        <button
-          key={at}
-          type="button"
-          className="shared-row nodrag shared-all"
-          onClick={() => useApp.getState().openFiles(`${FOLDER}${keyOf('.koloni/shared')}`)}
-        >
-          {one.text}
-        </button>
-      )
     // K-belge-ciktilari: a file an agent made - its preview in the Workspace; "+N more" / "Fewer" unfold its card.
     if (one.kind === 'output' && one.path) {
       const path = one.path
@@ -162,9 +82,7 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
       aria-label={
         data.rows[0]?.kind === 'output'
           ? `${data.who}: what it made`
-          : data.who
-            ? `${data.who}: shared, noted, remembered`
-            : 'All shared files'
+          : `${data.who}: shared, noted, remembered`
       }
     >
       {data.who && (

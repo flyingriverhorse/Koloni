@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Merge, Price, Usage } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, run, userMessage } from '../test-fixtures'
-import type { ConvState } from '../state/applyEvent'
 import { MessageList } from './MessageList'
 
 const noop = async () => {}
@@ -197,47 +196,6 @@ test('a server the turn left running is said on the line (slice 42b); once stopp
     />,
   )
   expect(screen.queryByRole('region', { name: WORK })).toBeNull()
-})
-
-test('an old chat whose turn ran a recipe opens: its details say what was done, nothing of its teams', async () => {
-  const stopped = {
-    team_id: 'web',
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team: 'Web app',
-      recipe: 'Build then test',
-      status: 'stopped' as const,
-      why: 'Test it was not run as a step',
-      steps: [],
-      agents: ['c'],
-      ended_ready: false,
-      passes: [],
-    },
-  }
-  const state = convState({
-    // (As an older server still sends it: the page reads none of it.)
-    conversation: { ...convState().conversation, teams_mode: 'manual', teams: [stopped] } as ConvState['conversation'],
-    runs: [run('r', 'completed')],
-    messages: said('r'),
-    agents: [agent('r', 'completed'), agent('r', 'completed', { id: 'c', depth: 1 })],
-    fileChanges: [fileChange('f1', 'r', { agent_id: 'c', status: 'in_copy' })],
-  })
-  render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={noop}
-      onDecideCommand={noop}
-    />,
-  )
-  const line = screen.getByRole('region', { name: WORK })
-  await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
-  expect(line).not.toHaveTextContent(/Web app|Teams/)
 })
 
 test('what is left open is said in its order - changes to approve, then a server running - on the line and in the details', async () => {

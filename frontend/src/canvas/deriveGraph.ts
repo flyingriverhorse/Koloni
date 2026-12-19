@@ -1,7 +1,7 @@
 import { SUMMARISING, titleOf } from '../agents/agentStatus'
 import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
-import type { Agent, Run, SharedFile, View } from '../api/types'
+import type { Agent, Run, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
 import { pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
@@ -362,7 +362,6 @@ const LAST_CHARS = 32
 
 export function deriveGraph(
   state: ConvState,
-  shared: SharedFile[] = [],
   outputs: View[] = [],
 ): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const nodes: GraphNode[] = []
@@ -398,8 +397,8 @@ export function deriveGraph(
 
     handedLines(attached, nodes, edges)
 
-    // K-shared-bagli: what the turn's agents shared, noted and remembered - one column right of them.
-    const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes, shared)
+    // K-shared-bagli: what the turn's agents noted and remembered - one column right of them.
+    const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes)
     nodes.push(...column.nodes)
     edges.push(...column.edges)
     // K-belge-ciktilari: what each agent made, a card by its box.

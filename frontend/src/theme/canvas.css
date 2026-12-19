@@ -378,10 +378,6 @@ button.shared-row:hover,
   letter-spacing: 0.03em;
 }
 
-.shared-kind-file {
-  color: var(--request);
-}
-
 .shared-kind-notebook {
   color: var(--tool-team);
 }
@@ -406,19 +402,6 @@ button.shared-row:hover,
   font-family: var(--mono);
   font-size: var(--text-mono);
   text-align: left;
-}
-
-.shared-take,
-.shared-taken {
-  flex: none;
-  margin-left: auto;
-  font-size: var(--text-meta);
-}
-
-.shared-taken {
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .shared-more {

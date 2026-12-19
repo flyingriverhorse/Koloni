@@ -29,7 +29,7 @@ import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, un
 import { DASH, FILES_HEAD, NODE_H, NODE_W, keepInside, layoutGraph, stacked } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
-import { SharedNode, useSharedFiles } from './SharedNode'
+import { SharedNode } from './SharedNode'
 import { SAID, SAID_LINES, SaidBox } from './Said'
 import { saidSide } from './saidSide'
 import { type Actions, NodeActions, ToggleGroup } from './toggleGroup'
@@ -319,11 +319,10 @@ export function CanvasView({
   const topicId = state?.runs.find(run => run.id === current)?.topic_id
   const topic = state?.topics.find(one => one.id === topicId && one.trigger_id === null) ?? null
   // K-ortak-klasor: the shared folder - what of it an old chat's turn wrote is on the cards (K-shared-bagli).
-  const sharedFiles = useSharedFiles(state)
   const outputs = useOutputs(state)
   const whole = useMemo(
-    () => (state ? deriveGraph(state, sharedFiles, outputs) : { nodes: [], edges: [] }),
-    [state, sharedFiles, outputs],
+    () => (state ? deriveGraph(state, outputs) : { nodes: [], edges: [] }),
+    [state, outputs],
   )
   const own = useMemo(() => oneTurn(whole, current), [whole, current])
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
@@ -549,10 +548,6 @@ export function CanvasView({
     // Keep new work in view until the user takes over the viewport.
     if (nodeCount > 0 && !userMoved.current && !centre.current) requestAnimationFrame(fit)
   }, [nodeCount, reach, fit])
-  useEffect(() => {
-    // A file of the shared folder read later makes a card taller: in view with it (S5).
-    if (sharedFiles.length && !userMoved.current && !centre.current) requestAnimationFrame(fit)
-  }, [sharedFiles.length, fit])
 
   useEffect(() => {
     // Another turn is drawn: it is fitted, wherever the view was left on the one before.

@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import { expect, test, vi } from 'vitest'
 import { talkColours } from '../agents/teamRun'
-import { ApiError, api } from '../api/client'
+import { api } from '../api/client'
 import { MessageList } from '../chat/MessageList'
 import type { ConvState } from '../state/applyEvent'
-import { agent, assistantMessage, conversation, convState, note, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, assistantMessage, convState, note, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph } from './foldGraph'
 import { blockSize, crosses, layoutGraph } from './layout'
@@ -15,7 +15,7 @@ import { SharedNode } from './SharedNode'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
 // Teams and recipes are gone (0.2.1). An old chat that ran them still opens: its agents a tree under the Orchestrator,
-// what an older server still sends of its teams read nowhere. (Cases kept from the team tests that guarded more than teams.)
+// its old tool calls plain rows. (Cases kept from the team tests that guarded more than teams.)
 
 const coder = (over = {}) =>
   agent('r', 'running', {
@@ -36,25 +36,9 @@ const turn = (over: Partial<ConvState> = {}) =>
     ...over,
   })
 
-/** An old chat whose turn ran a team's recipe, as an older server sends it: its rows, its picks and requests on record. */
+/** An old chat whose turn ran a team's recipe: its picks and requests on record as tool calls (its team rows are gone). */
 function teamed(): ConvState {
-  const row = {
-    team_id: 'web',
-    recipe_id: 'feature',
-    no_recipe: false,
-    picked_by: 'lead',
-    why: 'a page',
-    state: {
-      run_id: 'r',
-      team: 'Web app',
-      recipe: 'Feature',
-      status: 'running',
-      agents: ['coder'],
-      steps: [],
-      passes: [],
-    },
-  }
-  const plain = turn({
+  return turn({
     messages: [userMessage('r', 'build the items page'), assistantMessage('m', 'r', 'On it.')],
     toolCalls: [
       toolCall('p1', 'r', 'pick_teams', 'succeeded', JSON.stringify({ teams: [{ team: 'Web app', why: 'a page' }] }), {
@@ -66,62 +50,31 @@ function teamed(): ConvState {
       }),
     ],
   })
-  return {
-    ...plain,
-    conversation: { ...conversation, teams_mode: 'manual', teams: [row] } as ConvState['conversation'],
-    runs: plain.runs.map(one => ({ ...one, teams: [row] }) as ConvState['runs'][number]),
-  }
 }
 
-test('an old chat that ran a team’s recipe opens: the Canvas draws its agents as a tree, its team data there or not', () => {
-  const old = teamed()
-  // (A newer server sends none of it.)
-  const gone = {
-    ...old,
-    conversation: { ...conversation },
-    runs: old.runs.map(({ ...one }) => {
-      delete (one as Record<string, unknown>).teams
-      return one
-    }),
-  }
-  const ids = (state: ConvState) => {
-    const g = deriveGraph(state)
-    return { nodes: g.nodes.map(n => `${n.kind} ${n.id}`), edges: g.edges.map(e => e.id) }
-  }
-  expect(ids(old)).toEqual(ids(gone))
-  expect(ids(old).nodes).toEqual(['request request:r', 'agent agent:r', 'agent agent:coder'])
-  expect(ids(old).edges).toEqual(['request:r>agent:r', 'agent:r>agent:coder'])
+test('an old chat that ran a team’s recipe opens: the Canvas draws its agents as a tree', () => {
+  const g = deriveGraph(teamed())
+  expect(g.nodes.map(n => `${n.kind} ${n.id}`)).toEqual(['request request:r', 'agent agent:r', 'agent agent:coder'])
+  expect(g.edges.map(e => e.id)).toEqual(['request:r>agent:r', 'agent:r>agent:coder'])
   // Nothing of a frame: no team, no round, no Judge, no request line.
-  const g = deriveGraph(old)
-  expect(g.nodes.every(n => ['request', 'agent'].includes(n.kind))).toBe(true)
   expect(layoutGraph(g.nodes, g.edges).positions['agent:coder']).toBeDefined()
 })
 
-test('an old chat that ran a team’s recipe opens in the chat: its pick is a plain row, nothing of its teams read', () => {
-  const old = teamed()
-  // (The same chat as a newer server sends it: no teams on it, nor on its turn.)
-  const gone = { ...old, conversation: { ...conversation }, runs: old.runs.map(({ ...one }) => one) }
-  for (const one of gone.runs) delete (one as Record<string, unknown>).teams
-  const drawn = (state: ConvState) => {
-    const { container } = render(
-      <MessageList
-        state={state}
-        onRemoveQueued={() => {}}
-        onOpenChange={() => {}}
-        onDecide={vi.fn()}
-        onDecideCommand={vi.fn()}
-      />,
-    )
-    const said = container.textContent ?? ''
-    cleanup()
-    return said
-  }
-  const [withTeams, without] = [drawn(old), drawn(gone)]
-  expect(withTeams).toBe(without)
-  expect(withTeams).toContain('build the items page')
+test('an old chat that ran a team’s recipe opens in the chat: its pick is a plain row, no team named', () => {
+  const { container } = render(
+    <MessageList
+      state={teamed()}
+      onRemoveQueued={() => {}}
+      onOpenChange={() => {}}
+      onDecide={vi.fn()}
+      onDecideCommand={vi.fn()}
+    />,
+  )
+  const said = container.textContent ?? ''
+  expect(said).toContain('build the items page')
   // The Orchestrator's pick of teams: a plain row of its tool, by its name - no line of its own, no team named.
-  expect(withTeams).toContain('pick_teams')
-  expect(withTeams).not.toMatch(/Web app|Teams' work/)
+  expect(said).toContain('pick_teams')
+  expect(said).not.toMatch(/Web app|Teams' work/)
 })
 test('each pair of agents that talked has a colour of its own, the same on every screen', () => {
   const pairs = ['a|b', 'a|c', 'b|c', 'c|d']
@@ -209,53 +162,17 @@ test('a card’s rows: a note in full on hover, the memory page; its name lights
   expect(within(block).queryByRole('button', { name: /fold|close/i })).not.toBeInTheDocument()
 })
 
-test('a shared file’s row says what became of its Take in, in place of the button; with no project there is none to take it into', async () => {
-  const data = (projectId: string | null): SharedData => ({
-    who: 'Coder',
-    colour: '#888',
-    projectId,
-    runId: 'r',
-    rows: [
-      { kind: 'file', text: 'spec.md', path: 'web-app/spec.md' },
-      { kind: 'file', text: 'notes.md', path: 'web-app/notes.md' },
-    ],
-  })
-  const draw = (projectId: string | null) =>
-    render(
-      <ReactFlowProvider>
-        <SharedNode
-          {...({ id: 's', data: data(projectId), selected: false } as unknown as NodeProps<
-            Node<SharedData & Record<string, unknown>>
-          >)}
-        />
-      </ReactFlowProvider>,
-    )
-  const post = vi
-    .spyOn(api, 'post')
-    .mockResolvedValueOnce({ path: 'spec.md' })
-    .mockRejectedValueOnce(new ApiError(409, 'notes.md is already there'))
-  // (restored whatever fails: the file's tests share `api` in a worker)
+test('an old chat’s write to the shared folder is a plain tool call: no card, no file row, nothing asked of the server', () => {
+  const get = vi.spyOn(api, 'get')
   try {
-    const { container, unmount } = draw('p1')
-    expect(Array.from(container.querySelectorAll('.shared-row'), row => row.textContent)).toEqual([
-      'fileweb-app/spec.mdTake in',
-      'fileweb-app/notes.mdTake in',
-    ])
-    await userEvent.click(screen.getByRole('button', { name: 'Take web-app/spec.md into the project' }))
-    expect(post).toHaveBeenCalledWith('/projects/p1/shared/take', { path: 'web-app/spec.md' })
-    const took = await screen.findByText('in the project as spec.md')
-    expect(took).toHaveClass('muted', 'shared-taken')
-    expect(screen.queryByRole('button', { name: 'Take web-app/spec.md into the project' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Take web-app/notes.md into the project' }))
-    expect(await screen.findByText('notes.md is already there')).toHaveClass('shared-taken')
-    unmount()
+    const wrote = toolCall('w1', 'r', 'write_shared', 'succeeded', '{"path":"web-app/spec.md"}', {
+      agent_id: 'coder',
+      result: 'written: .koloni/shared/web-app/spec.md',
+    })
+    const g = deriveGraph(turn({ toolCalls: [toolCall('s1', 'r', 'spawn_agent', 'running'), wrote] }))
+    expect(g.nodes.some(n => n.kind === 'shared')).toBe(false)
+    expect(get).not.toHaveBeenCalled()
   } finally {
-    post.mockRestore()
+    get.mockRestore()
   }
-  draw(null)
-  expect(screen.getByRole('button', { name: 'web-app/spec.md' })).toHaveAttribute(
-    'title',
-    'Read .koloni/shared/web-app/spec.md in the Workspace',
-  )
-  expect(screen.queryByRole('button', { name: /into the project$/ })).toBeNull()
 })

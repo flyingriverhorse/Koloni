@@ -57,8 +57,7 @@ const msg: Message = {
   created_at: 't',
 }
 const snapshot: Snapshot = {
-  // (The generated SnapshotOut still asks for a chat's teams until the server's types are made again: 0.2.1.)
-  conversation: { ...conversation, teams_mode: 'none', teams: [] },
+  conversation,
   messages: [],
   runs: [],
   topics: [],
@@ -594,12 +593,10 @@ test('requests for a skill, files taken off, warnings, what was shown and who ho
   }
 })
 
-test('conversation.updated: only the chat changes - an older server’s team rows on it touch no turn', () => {
-  const state = { run_id: 'r', team: 'Web app', recipe: 'Feature', status: 'running', agents: [], steps: [] }
+test('conversation.updated: only the chat changes - no turn is touched', () => {
   const other = { ...run, id: 'q' }
   const s = { ...base(), runs: [run, other] }
-  const teams = [{ team_id: 'web', recipe_id: null, no_recipe: false, picked_by: 'user', why: null, state }]
-  const now = applyEvent(s, null, 'conversation.updated', { ...conversation, teams })
+  const now = applyEvent(s, null, 'conversation.updated', { ...conversation, title: 'renamed' })
   expect(changed(s, now)).toEqual(['conversation'])
   expect(now.runs[0]).toBe(run)
   expect(now.runs[1]).toBe(other)

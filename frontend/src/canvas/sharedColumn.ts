@@ -1,4 +1,4 @@
-import type { Agent, BoardPost, Run, SharedFile, ToolCall, View } from '../api/types'
+import type { Agent, BoardPost, Run, ToolCall, View } from '../api/types'
 import { titleOf } from '../agents/agentStatus'
 import { writerOf } from '../notes/notesText'
 import type { ConvState } from '../state/applyEvent'
@@ -10,9 +10,9 @@ export const OF_A_KIND = 2
 /** A row of a block: what it is, and what it says. */
 export interface SharedRow {
   /** (K-belge-ciktilari: 'output', a file an agent made - `outputCards`.) */
-  kind: 'file' | 'notebook' | 'memory' | 'more' | 'folder' | 'output'
+  kind: 'notebook' | 'memory' | 'more' | 'output'
   text: string
-  /** A file's path in the shared folder; an output's in the project. */
+  /** An output's path in the project. */
   path?: string
   /** An output's kind of view: what its badge says. */
   what?: View['kind']
@@ -21,9 +21,9 @@ export interface SharedRow {
   title?: string
 }
 
-/** K-shared-bagli (mockup Z3): what one agent - or everyone - shared, noted and remembered in a turn. */
+/** K-shared-bagli (mockup Z3): what one agent - or everyone - noted and remembered in a turn. */
 export interface SharedData {
-  /** Whose: "Everyone" (the Lead's, an old chat's contracts/ and decisions/, the way to all the shared files), an agent. */
+  /** Whose: "Everyone" (the Lead's, the user's), an agent. */
   who: string | null
   colour: string
   projectId: string | null
@@ -62,10 +62,9 @@ function noted(state: ConvState, call: ToolCall): string {
 const time = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /**
- * What the turn's agents shared, noted and remembered (K-shared-bagli; cards, batch-26): a card for each agent that wrote
- * to the shared folder (an old chat's), to the notebook or the project's memory - or read from it - joined to its box. What
- * is everyone's - the Lead's, an old chat's contracts/ and decisions/ - is the card beside the Lead, joined to it, and the
- * way to all the shared files at its foot (with nothing else, that alone). Nothing used, no card.
+ * What the turn's agents noted and remembered (K-shared-bagli; cards, batch-26): a card for each agent that wrote to the
+ * notebook or the project's memory - or read from it - joined to its box. What is everyone's - the Lead's, the user's - is
+ * the card beside the Lead, joined to it. Nothing used, no card. (An old chat's write_shared calls stay plain tool rows.)
  * `nodes`: the turn's, as drawn so far.
  */
 export function sharedColumn(
@@ -73,7 +72,6 @@ export function sharedColumn(
   run: Run,
   turn: number | null,
   nodes: GraphNode[],
-  shared: SharedFile[],
 ): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const own = nodes.filter(n => n.runId === run.id)
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
@@ -84,12 +82,11 @@ export function sharedColumn(
   }
   const calls = state.toolCalls.filter(t => t.run_id === run.id).sort((a, b) => a.seq - b.seq)
 
-  const files = writtenFiles(run, calls, shared, anchorOf)
   const notes = new Map<string, BoardPost[]>()
   // The notebook: each note by whoever wrote it (KOLONİ's own are on the Notes tab).
   for (const post of state.boardPosts.filter(p => p.run_id === run.id && !p.koloni).sort((a, b) => a.seq - b.seq))
     add(notes, anchorOf(post.agent_id), post)
-  const used: Used = { state, run, turn, shared, files, notes, memory: memoryUsed(state, run, calls, anchorOf) }
+  const used: Used = { state, run, turn, notes, memory: memoryUsed(state, run, calls, anchorOf) }
 
   const added: GraphNode[] = []
   const lines: GraphEdge[] = []
@@ -103,29 +100,10 @@ interface Used {
   state: ConvState
   run: Run
   turn: number | null
-  shared: SharedFile[]
-  files: Map<string, string[]>
   notes: Map<string, BoardPost[]>
   memory: Map<string, { facts: Set<string>; lookups: number; written: string[] }>
 }
 type AnchorOf = (agentId: string | null) => string
-
-/** The files of the shared folder a turn wrote, by whose they are. */
-function writtenFiles(run: Run, calls: ToolCall[], shared: SharedFile[], anchorOf: AnchorOf): Used['files'] {
-  const files = new Map<string, string[]>()
-  // What its agents wrote to the shared folder (an old chat's), where write_shared says it went; contracts/ is everyone's.
-  for (const call of calls.filter(t => t.name === 'write_shared' && t.status === 'succeeded')) {
-    const path = /^written: \.koloni\/shared\/(\S+)/.exec(call.result ?? '')?.[1]
-    if (path) add(files, path.startsWith('contracts/') ? 'top' : anchorOf(call.agent_id), path)
-  }
-  // What an old chat's room between teams decided in the turn: no call names its file - the folder's own times do.
-  // shortcut: a decision of another turn written while this one ran is shown with it; name its turn in the listing if met.
-  const [from, to] = [Date.parse(run.started_at ?? ''), run.ended_at ? Date.parse(run.ended_at) : Infinity]
-  for (const file of shared)
-    if (file.path.startsWith('decisions/') && Date.parse(file.at) >= from && Date.parse(file.at) <= to)
-      add(files, 'top', file.path)
-  return files
-}
 
 // The memory: the facts its agents were given as they started, what they looked up and wrote.
 function memoryUsed(state: ConvState, run: Run, calls: ToolCall[], anchorOf: AnchorOf): Used['memory'] {
@@ -143,7 +121,7 @@ function memoryUsed(state: ConvState, run: Run, calls: ToolCall[], anchorOf: Anc
   return memory
 }
 
-// (Folded: so many of a kind and "+N more files"; unfolded, `all`: every row.)
+// (Folded: so many of a kind and "+N more notes"; unfolded, `all`: every row.)
 const kept = (rows: SharedRow[], what: string, newest = false, all = false): SharedRow[] =>
   all || rows.length <= OF_A_KIND
     ? rows
@@ -152,8 +130,8 @@ const kept = (rows: SharedRow[], what: string, newest = false, all = false): Sha
         { kind: 'more' as const, text: `+${plural(rows.length - OF_A_KIND, `more ${what}`)}` },
       ]
 
-/** The rows of one card: its files, its notes and its use of the memory; everyone's, the way to all the shared files too. */
-function rowsOf({ state, turn, shared, files, notes, memory }: Used, anchor: string, all = false): SharedRow[] {
+/** The rows of one card: its notes and its use of the memory. */
+function rowsOf({ state, turn, notes, memory }: Used, anchor: string, all = false): SharedRow[] {
   const part = memory.get(anchor)
   const said =
     part &&
@@ -165,12 +143,6 @@ function rowsOf({ state, turn, shared, files, notes, memory }: Used, anchor: str
       .filter(Boolean)
       .join(' · ')
   return [
-    ...kept(
-      [...new Set(files.get(anchor))].map(path => ({ kind: 'file' as const, text: path, path })),
-      'file',
-      false,
-      all,
-    ),
     ...kept(
       (notes.get(anchor) ?? []).map(post => {
         const who = writerOf(state, post)
@@ -190,10 +162,6 @@ function rowsOf({ state, turn, shared, files, notes, memory }: Used, anchor: str
     ),
     ...(said
       ? [{ kind: 'memory' as const, text: said, ...(part.written.length && { title: part.written.join('\n') }) }]
-      : []),
-    // The whole shared folder, where it has files - written in this turn or before (the user: things gather there).
-    ...(anchor === 'top' && shared.length
-      ? [{ kind: 'folder' as const, text: `All shared files (${shared.length}) →` }]
       : []),
   ]
 }

@@ -526,9 +526,10 @@ test('21 Nov: a compare turn’s second Everyone card stands beside its own Orch
   const state = convState({
     runs: [run('s1', 'completed', { compare_id: 'cmp' }), run('s2', 'completed', { compare_id: 'cmp' })],
     messages: [userMessage('s1', 'compare it'), { ...userMessage('s2', 'compare it'), id: 'm-s2' }],
-    agents: [agent('s1', 'completed'), agent('s2', 'completed')],
+    // (Each Lead was given a fact from the memory: each side has an Everyone card.)
+    agents: [agent('s1', 'completed', { facts_given: ['f'] }), agent('s2', 'completed', { facts_given: ['f'] })],
   })
-  const g = foldGraph(oneTurn(deriveGraph(state, [{ path: 'notes.md', at: '2026-10-05T10:00:00Z' }]), 's1'), {})
+  const g = foldGraph(oneTurn(deriveGraph(state), 's1'), {})
   expect(g.nodes.filter(n => n.kind === 'shared').map(n => n.id)).toEqual(['shared:s1:top', 'shared:s2:top'])
   const { positions: pos, lines } = layoutGraph(g.nodes, g.edges)
   for (const side of ['s1', 's2']) {
