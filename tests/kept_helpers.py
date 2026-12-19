@@ -177,3 +177,34 @@ def on(client, providers, provider, *roles):
             ).status_code
             == 200
         )
+
+
+def kept_at_close(settings_env, project_dir):
+    """A git project's turn whose Coder's finished work waits on its kept card when the app is
+    closed: notes.txt written on its branch; the conversation's id."""
+    from tests.test_claim_scenarios import write
+    from tests.test_parallel import until
+    from tests.test_spawn import step
+    from tests.test_take_in_scenarios import LONG
+
+    app_ = create_app(
+        load_settings(settings_env),
+        model=ScriptedModel(
+            {
+                "Lead": [
+                    step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
+                    text("done"),
+                ],
+                "Coder": [step(write("notes.txt", "A")), text("A")],
+            }
+        ),
+    )
+    with TestClient(app_, base_url=ORIGIN) as client:
+        client.headers["Origin"] = ORIGIN
+        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+        client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+        until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], 3 * LONG)
+    return cid
