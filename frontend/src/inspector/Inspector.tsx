@@ -21,7 +21,6 @@ import type {
   Provider,
   Question,
   Run,
-  Team,
   ToolCall,
 } from '../api/types'
 import { commandSeconds, commandStatus, placeLabel, timeLimit, TONE_COLOR } from '../commands/commandStatus'
@@ -93,7 +92,6 @@ interface Shown extends Omit<Props, 'state' | 'selectedId'> {
   refId: string | undefined
   /** The inspector's own close: the focus goes back to what opened it. */
   onClose: () => void
-  teams: Team[]
   /** The agent whose window is open, if any. */
   windowed: string | null
   subAgents: Set<string>
@@ -166,7 +164,6 @@ function agentPanel({
   kind,
   agent,
   run,
-  teams,
   windowed,
   onClose,
   onOpenAgent,
@@ -185,7 +182,7 @@ function agentPanel({
     <>
       <Header
         icon={<Robot size={16} />}
-        title={titleOf(agent.name || agent.role_name, teams)}
+        title={titleOf(agent.name || agent.role_name)}
         sub={
           // (Under its name, which the panel's width leaves whole: its window has them on one line.)
           <>
@@ -225,7 +222,7 @@ function agentPanel({
 }
 
 /** A discussion: its topic, who is in it and what was said last. */
-function discussionPanel({ state, kind, refId, teams, onClose, onOpenDiscussion }: Shown): ReactNode {
+function discussionPanel({ state, kind, refId, onClose, onOpenDiscussion }: Shown): ReactNode {
   if (!(kind === 'discussion' && state.discussions.some(d => d.id === refId))) return null
   const discussion = state.discussions.find(d => d.id === refId)!
   const said = state.discussionPosts.filter(p => p.discussion_id === discussion.id && p.kind === 'said' && !p.passed)
@@ -247,12 +244,12 @@ function discussionPanel({ state, kind, refId, teams, onClose, onOpenDiscussion 
       <div className="insp-body">
         <p className="insp-request">{discussion.topic}</p>
         <div className="kicker">In it</div>
-        <p className="mono">{discussion.members.map(m => nameIn(state, m.agent_id, teams)).join(' · ')}</p>
+        <p className="mono">{discussion.members.map(m => nameIn(state, m.agent_id)).join(' · ')}</p>
         <div className="kicker">Said last</div>
         {said.length === 0 && <p className="muted">Nothing yet.</p>}
         {said.slice(-3).map(p => (
           <p key={p.id}>
-            <span className="mono">{nameIn(state, p.agent_id, teams)}:</span> {p.content}
+            <span className="mono">{nameIn(state, p.agent_id)}:</span> {p.content}
           </p>
         ))}
       </div>
@@ -582,7 +579,6 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
   // What had the focus when the inspector opened: it has it back when it is closed.
   const opener = useRef<Element | null>(null)
   const windowed = useApp(s => s.agentWindowId)
-  const teams = useApp(s => s.teams)
   const aside = useRef<HTMLElement>(null)
   const open = selectedId !== null
   useEffect(() => {
@@ -621,7 +617,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
   // (Each agent called as its node calls it: the Lead the Orchestrator, a team's lead "<Team> lead".)
-  const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown', teams)
+  const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown')
   // The approved plan over a work turn's Lead (`planned:<plan's turn>`) opens as the plan turn's own node does.
   const [kind, refId] = selectedId ? selectedId.replace(/^planned:/, 'plan:').split(/:(.*)/s) : []
   // Agent and Tools nodes point at an agent; its turn is the run it belongs to.
@@ -647,7 +643,6 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
       refId,
       onClose,
       onOpenAgent,
-      teams,
       windowed,
       subAgents,
       subAgent,

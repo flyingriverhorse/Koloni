@@ -9,9 +9,8 @@ import { FOLDER, PREVIEW_OF, keyOf } from '../views/views'
 import type { SharedData, SharedRow } from './sharedColumn'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
-// The calls that may write the shared folder: an agent's own file, a request's contract.
-// (A CLI's over KOLONİ's MCP server are on record by the same names.)
-const WRITES: ReadonlySet<string> = new Set(['write_shared', 'request_work'])
+// The call that wrote the shared folder in an old chat (a CLI's over KOLONİ's MCP server is on record by the same name).
+const WRITES: ReadonlySet<string> = new Set(['write_shared'])
 
 /** K-ortak-klasor: the files of the project's `.koloni/shared/`, read again whenever a call that may write it ends. */
 export function useSharedFiles(state: ConvState | null): SharedFile[] {
@@ -37,9 +36,9 @@ export function useSharedFiles(state: ConvState | null): SharedFile[] {
 const NONE: SharedFile[] = []
 
 /**
- * What one team (or agent) shared, noted and remembered in the turn, a card by its frame: its files in the shared
+ * What one agent (or everyone) shared, noted and remembered in the turn, a card by its box: its files in the shared
  * folder - each read in the Workspace, or taken into the project -, its notes - in full on hover, the Notes tab at it on
- * a click -, and the memory it was given, looked up and wrote to - the Memory page on a click. Its name lights its team.
+ * a click -, and the memory it was given, looked up and wrote to - the Memory page on a click. Its name lights its agent.
  * No fold, no close.
  */
 export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<string, unknown>>>) {
@@ -165,9 +164,7 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
           ? `${data.who}: what it made`
           : data.who
             ? `${data.who}: shared, noted, remembered`
-            : data.rows[0]?.kind === 'folder'
-              ? 'All shared files'
-              : 'A request’s contract'
+            : 'All shared files'
       }
     >
       {data.who && (

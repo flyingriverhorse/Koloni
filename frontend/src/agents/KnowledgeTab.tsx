@@ -72,8 +72,8 @@ export function ExpertForm({
 const ONLY_OWN = 'only a role of your own can be an expert'
 
 /** Why a role cannot use a knowledge in full (the server's words, `knowledge_page.use`); null: it can. */
-function cannotFull(role: Role, teamLead: boolean) {
-  if (role.builtin || teamLead) return ONLY_OWN
+function cannotFull(role: Role) {
+  if (role.builtin) return ONLY_OWN
   const beyond = role.tools.filter(tool => !EXPERT_MAY.includes(tool))
   return beyond.length > 0 ? `an expert advises and reads only: it has no ${beyond.join(', ')}` : null
 }
@@ -81,14 +81,12 @@ function cannotFull(role: Role, teamLead: boolean) {
 /** K-bilgi (sample E): a role's Knowledge tab - the project's knowledge, each on or off and, when on, Full or Map, as the Tools tab's tiles. What a knowledge is and how it learns is the Knowledge page's. */
 export function KnowledgeTab({
   role,
-  teamLead,
   projectId,
   items,
   onUse,
   onOpenKnowledge,
 }: {
   role: Role
-  teamLead: boolean
   projectId: string | null
   items?: KnowledgeItem[]
   onUse?: KnowledgeActions['useKnowledge']
@@ -98,7 +96,7 @@ export function KnowledgeTab({
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
   const modeOf = (item: KnowledgeItem) => (role.knows ?? []).find(one => one.knowledge_id === item.id)?.mode ?? null
   const full = items?.find(item => modeOf(item) === 'full')
-  const cannot = cannotFull(role, teamLead)
+  const cannot = cannotFull(role)
   const use = (item: KnowledgeItem, mode: KnowsMode | null) => {
     if (!onUse) return
     setBusy(true)

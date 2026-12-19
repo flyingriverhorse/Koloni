@@ -25,8 +25,6 @@ const project: Project = {
   memory_links: [],
   also_in: [],
   read_in: [],
-  teams_mode: 'none',
-  teams: [],
   pass_env: null,
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },
@@ -54,7 +52,7 @@ beforeEach(() => {
     return (read[path] ??
       (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : [])) as never
   })
-  useApp.setState({ conv: convState(), projects: [project, other], teams: [], settingsAsked: null })
+  useApp.setState({ conv: convState(), projects: [project, other], settingsAsked: null })
 })
 afterEach(() => {
   useApp.setState({ conv: null, projects: [], settingsAsked: null })
@@ -135,7 +133,7 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 /**
  * Every setting Settings and the Project page have a field for, by its field's name, and where it is since 0.1.11's one
  * list (its place before, after #). Each is found once, walking every section with its More open, then the Project
- * page. (The chat's level, Plan first and model stay under the message box; its teams and folders on their own buttons,
+ * page. (The chat's level, Plan first and model stay under the message box; its folders on their own button,
  * its page scripts over a page's preview; the project map's test commands, slash commands and runs without asking are rows.)
  */
 const WHERE: [string | RegExp, string][] = [
@@ -182,7 +180,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Rate', 'Voice'],
   ['Pitch', 'Voice'],
   [/How the Orchestrator speaks/, 'Voice'],
-  ['New chats’ teams', 'Project page'], // # This project › How agents work in 0.1.10
   ['Secret variables commands may see', 'Project page'],
   ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],

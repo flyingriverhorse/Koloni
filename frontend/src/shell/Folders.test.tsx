@@ -13,8 +13,6 @@ const project: Project = {
   measure_command: null,
   test_commands: {},
   memory_links: [],
-  teams_mode: 'none',
-  teams: [],
   also_in: [],
   read_in: ['D:\\notes'],
   pass_env: null,

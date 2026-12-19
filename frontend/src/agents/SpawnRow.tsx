@@ -1,7 +1,6 @@
 import { Robot } from '@phosphor-icons/react'
 import type { Agent } from '../api/types'
 import { StatusLabel } from '../shell/StatusLabel'
-import { useApp } from '../state/store'
 import { AGENT_STATUS, titleOf } from './agentStatus'
 
 interface Props {
@@ -15,7 +14,6 @@ interface Props {
 /** One sub-agent in a list: its role, what it was asked to do and how it is going. */
 export function SpawnRow({ agent, onSelect, asks = false }: Props) {
   const [label, color] = asks ? ['changes wait for your decision', 'var(--warn)'] : AGENT_STATUS[agent.status]
-  const teams = useApp(s => s.teams)
   // B-363: the task's own words - not the folder line a Lead opens its brief with ("Project folder: ./ (git repo…)"),
   // nor KOLONİ's "KOLONİ opened you at the same time as…" (then role and status say it).
   // shortcut: those two openings only; widen it if other boilerplate is seen to lead a task.
@@ -38,7 +36,7 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
           <Robot size={13} className={agent.status === 'running' ? 'pulse' : undefined} />
         </span>
         <span className="tool-row-summary">
-          <strong>{titleOf(agent.name || agent.role_name, teams)}</strong> <span className="muted">{firstLine}</span>
+          <strong>{titleOf(agent.name || agent.role_name)}</strong> <span className="muted">{firstLine}</span>
         </span>
         {/* L1: a role that writes, done with no file changed on KOLONİ's record. */}
         {agent.changed_nothing && <span className="tag tag-warn">No file changed</span>}

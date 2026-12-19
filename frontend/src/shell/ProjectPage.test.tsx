@@ -16,8 +16,6 @@ const project: Project = {
   memory_links: [],
   also_in: [],
   read_in: [],
-  teams_mode: 'none',
-  teams: [],
   pass_env: null,
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },
@@ -58,7 +56,6 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
   ).toEqual(['H4 Sites agents open', 'H4 Commands and requests, by chat'])
   await userEvent.click(screen.getByRole('button', { name: 'Hide the rules' }))
   expect(screen.getByLabelText('Measure command')).toBeInTheDocument()
-  expect(screen.getByLabelText('New chats’ teams')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Show the rules' })).toBeInTheDocument()
   // Nothing changed: no Save.
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
@@ -75,18 +72,15 @@ test('one Save sends what changed in every group of the page, where commands run
   render(<ProjectPage {...base} onSave={onSave} />)
   await userEvent.type(screen.getByLabelText('Secret variables commands may see'), 'NPM_TOKEN')
   await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
-  await userEvent.selectOptions(screen.getByLabelText('New chats’ teams'), 'Orchestrator decides')
   await userEvent.click(screen.getByLabelText('Also look in the memory of Other one'))
   // (the page's status line: the project map's own is above it)
   expect(screen.getAllByRole('status').at(-1)).toHaveTextContent(
-    '4 changes not saved: Secret variables commands may see, Measure command, New chats’ teams, Also look in the memory of',
+    '3 changes not saved: Secret variables commands may see, Measure command, Also look in the memory of',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledExactlyOnceWith({
     pass_env: 'NPM_TOKEN',
     measure_command: 'python measure.py',
-    teams_mode: 'lead',
-    teams: [],
     memory_links: ['q'],
   })
   useApp.setState({ projects: [] })
@@ -175,19 +169,18 @@ test('the measure command is set beside the test command, saying its last line i
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
 })
 
-test('the teams and other folders a new chat starts with: shown, changed and sent as a chat’s “Use for new chats” sends them', async () => {
+test('the other folders a new chat starts with: shown, changed and sent; no teams any more', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectPage {...base} project={{ ...project, also_in: ['D:/lib'], read_in: ['D:/notes'] }} onSave={onSave} />)
-  expect(screen.getByLabelText('New chats’ teams')).toHaveValue('none')
+  expect(screen.queryByLabelText('New chats’ teams')).toBeNull()
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' }))
       .getAllByRole('listitem')
       .map(li => li.textContent),
   ).toEqual(['D:/lib read and write', 'D:/notes read only'])
-  await userEvent.selectOptions(screen.getByLabelText('New chats’ teams'), 'Orchestrator decides')
   await userEvent.click(screen.getByRole('button', { name: 'Remove D:/notes from new chats' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ teams_mode: 'lead', teams: [], also_in: ['D:/lib'], read_in: [] })
+  expect(onSave).toHaveBeenLastCalledWith({ also_in: ['D:/lib'], read_in: [] })
 })
 
 test('the other projects of this KOLONİ are offered to look in, read only; the whole list is sent only when changed', async () => {
@@ -317,11 +310,10 @@ test('a chat’s “Keep for this project” while the page is open: what was no
       .map(li => li.textContent)
   const lib = { ...project, also_in: ['D:/lib'] }
   const { rerender, unmount } = render(<ProjectPage {...base} project={lib} onSave={onSave} />)
-  // Kept for the project from the folder button (and its teams from a chat): the store's project now has them.
-  const kept = { ...lib, read_in: ['D:/notes'], teams_mode: 'lead' as const }
+  // Kept for the project from the folder button: the store's project now has it.
+  const kept = { ...lib, read_in: ['D:/notes'] }
   rerender(<ProjectPage {...base} project={kept} onSave={onSave} />)
   expect(shown()).toEqual(['D:/lib read and write', 'D:/notes read only'])
-  expect(screen.getByLabelText('New chats’ teams')).toHaveValue('lead')
   await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: 'python measure.py' })

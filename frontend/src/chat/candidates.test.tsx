@@ -2,41 +2,14 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { ChatTeam, ChatTeamState, Question, Role, Team } from '../api/types'
+import type { Question, Role } from '../api/types'
 import { QuestionCard } from '../agents/QuestionCard'
-import { canStop } from '../canvas/agentStop'
 import { resetStoreForTests, useApp } from '../state/store'
-import { agent, convState, run, toolCall } from '../test-fixtures'
-import { CANDIDATES_TEAM, candidatesArgs, candidatesLine, candidatesOf, candidatesWrong } from './candidates'
+import { convState } from '../test-fixtures'
+import { candidatesArgs, candidatesWrong } from './candidates'
 import { Composer } from './Composer'
-import { statusOf } from './statusLine'
 
 afterEach(() => resetStoreForTests())
-
-const step = (over = {}) => ({
-  id: 'try',
-  name: 'Try it 3 ways',
-  state: 'now',
-  round: 0,
-  draws: { Coder: 3 },
-  best: null,
-  ...over,
-})
-const drawn = (over: Partial<ChatTeamState> = {}): ChatTeamState =>
-  ({
-    run_id: 'r',
-    team: 'Candidates',
-    recipe: 'Candidates',
-    status: 'running',
-    why: null,
-    steps: [step()],
-    agents: ['coder'],
-    ended_ready: false,
-    passes: [],
-    ...over,
-  }) as unknown as ChatTeamState
-const entry = (state: ChatTeamState): ChatTeam =>
-  ({ team_id: CANDIDATES_TEAM, recipe_id: null, no_recipe: false, picked_by: 'user', why: null, state }) as ChatTeam
 
 // --- V1: what a message asks for --------------------------------------------------------------------------------------
 
@@ -124,67 +97,7 @@ test('the page sends the wish as its field only for /candidates or /evolve - rea
   expect(send.mock.calls[1][1]).not.toHaveProperty('candidates')
 })
 
-// --- V5-V7: what is drawn from the turn -------------------------------------------------------------------------------
-
-test('the line over the box says the Candidates from the turn’s entry; a waiting one is not drawn', () => {
-  const at = (teams: ChatTeam[]) =>
-    statusOf(convState({ runs: [run('r', 'running', { teams })], agents: [agent('r', 'running')] }), [])
-  expect(at([entry(drawn())])).toMatchObject({ tone: 'running', what: 'Candidates · 3 × Coder' })
-  expect(at([entry(drawn({ status: 'waiting', steps: [] }))])).toMatchObject({ tone: 'running' })
-  expect((at([entry(drawn({ status: 'waiting', steps: [] }))]) as { what: string }).what).not.toMatch(/^Candidates ·/)
-  expect(candidatesOf([entry(drawn({ status: 'waiting' }))])).toBeNull()
-  // Ended - stopped by its frame, taken in, failed: the line says what the Orchestrator does again.
-  for (const status of ['stopped', 'in', 'failed', 'ready'] as const)
-    expect((at([entry(drawn({ status }))]) as { what: string }).what).not.toMatch(/^Candidates ·/)
-  const evolve = (rounds?: number) =>
-    drawn({
-      team: 'Evolve',
-      recipe: 'Evolve',
-      steps: [step({ name: 'Evolve it', round: 1, best: 71, rounds })] as never,
-    })
-  expect(candidatesLine(evolve(4))).toBe('Evolve · 3 × Coder · Round 2 of 4 · best 71 · target 80')
-  expect(candidatesLine(evolve())).toBe('Evolve · 3 × Coder · Round 2 · best 71 · target 80') // (an old turn: no total)
-  // The Judge's number says so, in the server's words.
-  const judged = drawn({
-    team: 'Evolve',
-    recipe: 'Evolve',
-    steps: [step({ name: 'Evolve it', round: 1, best: 71, best_said: '71 by the Judge', rounds: 4 })] as never,
-  })
-  expect(candidatesLine(judged)).toBe('Evolve · 3 × Coder · Round 2 of 4 · best 71 by the Judge · target 80')
-})
-
-test('in a chat run by its leads the line says the team’s row that runs them; its waiting entry is not drawn', () => {
-  const web = (over: Partial<ChatTeamState> = {}) =>
-    ({ ...entry(drawn({ team: 'Web app', ...over })), team_id: 'w' }) as ChatTeam
-  const waiting = entry(drawn({ status: 'waiting', recipe: '', steps: [] }))
-  const at = (teams: ChatTeam[]) =>
-    statusOf(convState({ runs: [run('r', 'running', { teams })], agents: [agent('r', 'running')] }), [])
-  expect(candidatesOf([web(), waiting])?.team_id).toBe('w')
-  expect(at([web(), waiting])).toMatchObject({ tone: 'running', what: 'Candidates · Web app · 3 × Coder' })
-  // A row running a recipe of its own beside a wish not opened yet is not theirs; a turn with no entry has none.
-  expect(candidatesOf([web({ recipe: 'Feature' }), waiting])).toBeNull()
-  expect(candidatesOf([web()])).toBeNull()
-  const evolving = web({ recipe: 'Evolve', steps: [step({ name: 'Evolve it', round: 0, rounds: 4 })] as never })
-  expect(candidatesLine(evolving.state as ChatTeamState)).toBe(
-    'Evolve · Web app · 3 × Coder · Round 1 of 4 · target 80',
-  )
-})
-
-test('a candidate has no Stop of its own: its frame’s Stop stops them', () => {
-  const coder = agent('coder', 'running', { run_id: 'r', name: 'Coder', parent_agent_id: 'r', tool_call_id: 's1' })
-  const state = (teams: ChatTeam[] | null) =>
-    convState({
-      runs: [run('r', 'running', { teams })],
-      agents: [agent('r', 'running'), coder],
-      toolCalls: [toolCall('s1', 'r', 'spawn_agent', 'running')],
-    })
-  expect(canStop(state(null), coder)).toBe(true)
-  expect(canStop(state([entry(drawn())]), coder)).toBe(false)
-  // A helper of the same turn, not one of the candidates, keeps its own Stop.
-  expect(canStop(state([entry(drawn({ agents: ['other'] }))]), coder)).toBe(true)
-})
-
-test('the Ready card of a message’s Candidates offers Ask for changes, as a recipe’s: the candidates go again', () => {
+test('an old chat’s Ready card of a message’s Candidates still offers Ask for changes', () => {
   const ready = {
     id: 'q',
     run_id: 'r',
@@ -194,23 +107,17 @@ test('the Ready card of a message’s Candidates offers Ask for changes, as a re
     leave: true,
     status: 'pending',
   } as unknown as Question
-  useApp.setState({ conv: convState({ runs: [run('r', 'running', { teams: [entry(drawn({ status: 'ready' }))] })] }) })
+  useApp.setState({ conv: convState() })
   render(<QuestionCard question={ready} onAnswer={vi.fn()} />)
   expect(screen.getByRole('button', { name: 'Take in' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeVisible()
 })
 
-test('More and the menu: no number before Settings are read; Candidates and Evolve offered in a chat run by its leads', async () => {
+test('More and the menu: no number before Settings are read; Candidates and Evolve offered', async () => {
   const lead = { id: 'Lead', name: 'Lead', tools: ['spawn_agent'] } as unknown as Role
-  const team = (id: string, name: string) => ({ id, name, lead_on: true }) as unknown as Team
-  const led = convState()
-  led.conversation = {
-    ...led.conversation,
-    project_id: 'p',
-    teams_mode: 'manual',
-    teams: [{ team_id: 'w' }, { team_id: 'd' }] as never,
-  }
-  useApp.setState({ conv: led, projectId: 'p', roles: [lead], teams: [team('w', 'Web app'), team('d', 'Docs')] })
+  const chat = convState()
+  chat.conversation = { ...chat.conversation, project_id: 'p' }
+  useApp.setState({ conv: chat, projectId: 'p', roles: [lead] })
   const { ChatPanel } = await import('./ChatPanel')
   render(<ChatPanel />)
   await userEvent.click(screen.getByRole('button', { name: 'More' }))

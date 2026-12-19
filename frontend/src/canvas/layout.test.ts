@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './deriveGraph'
 import { foldAll, foldGraph } from './foldGraph'
-import { COL_GAP, FILES_HEAD, FOUND_GAP, NODE_H, NODE_W, ROW_GAP, keepInside, layoutGraph } from './layout'
+import { COL_GAP, FILES_HEAD, FOUND_GAP, NODE_H, NODE_W, ROW_GAP, bendOf, keepInside, layoutGraph } from './layout'
 import { topicOf } from './thread.fixtures'
 import { oneTurn } from './turns'
 
@@ -528,7 +528,7 @@ test('21 Nov: a compare turn’s second Everyone card stands beside its own Orch
     messages: [userMessage('s1', 'compare it'), { ...userMessage('s2', 'compare it'), id: 'm-s2' }],
     agents: [agent('s1', 'completed'), agent('s2', 'completed')],
   })
-  const g = foldGraph(oneTurn(deriveGraph(state, [], [{ path: 'notes.md', at: '2026-10-05T10:00:00Z' }]), 's1'), {})
+  const g = foldGraph(oneTurn(deriveGraph(state, [{ path: 'notes.md', at: '2026-10-05T10:00:00Z' }]), 's1'), {})
   expect(g.nodes.filter(n => n.kind === 'shared').map(n => n.id)).toEqual(['shared:s1:top', 'shared:s2:top'])
   const { positions: pos, lines } = layoutGraph(g.nodes, g.edges)
   for (const side of ['s1', 's2']) {
@@ -539,4 +539,11 @@ test('21 Nov: a compare turn’s second Everyone card stands beside its own Orch
     expect(lines[`shared:shared:${side}:top`], side).toBeDefined()
   }
   expectSound(g.nodes)
+})
+
+test('a line close to the box it goes to is bent half way; farther, just left of that box; leftward, never under the cards', () => {
+  // (React Flow's 20 px stubs crossed and stepped back where the two were about 21 px apart.)
+  expect(bendOf(514, 535)).toEqual({ centerX: 524.5, offset: 0 })
+  expect(bendOf(500, 545)).toEqual({ centerX: 525 })
+  expect(bendOf(600, 300)).toEqual({ centerX: 280 })
 })

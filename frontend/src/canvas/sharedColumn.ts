@@ -1,9 +1,8 @@
 import type { Agent, BoardPost, Run, SharedFile, ToolCall, View } from '../api/types'
 import { titleOf } from '../agents/agentStatus'
-import { requestsOf } from '../agents/teamRequests'
 import { writerOf } from '../notes/notesText'
 import type { ConvState } from '../state/applyEvent'
-import type { GraphEdge, GraphNode, TeamData } from './deriveGraph'
+import type { GraphEdge, GraphNode } from './deriveGraph'
 
 /** In a block, at most so many rows of each kind; the rest is "+N more notes" - a click unfolds the block (`foldGraph`). */
 export const OF_A_KIND = 2
@@ -22,10 +21,9 @@ export interface SharedRow {
   title?: string
 }
 
-/** K-shared-bagli (mockup Z3): what one team - or, with no team, one agent - shared, noted and remembered in a turn. */
+/** K-shared-bagli (mockup Z3): what one agent - or everyone - shared, noted and remembered in a turn. */
 export interface SharedData {
-  /** Whose: "Everyone" (the Lead's, contracts/, decisions/, the way to all the shared files), a team, an agent; null for
-   * a request's contract. */
+  /** Whose: "Everyone" (the Lead's, an old chat's contracts/ and decisions/, the way to all the shared files), an agent. */
   who: string | null
   colour: string
   projectId: string | null
@@ -64,32 +62,29 @@ function noted(state: ConvState, call: ToolCall): string {
 const time = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /**
- * What the turn's teams shared, noted and remembered (K-shared-bagli; cards, batch-26): a card for each team that wrote to
- * the shared folder, to the notebook or the project's memory - or read from it - joined to its frame by one line; with
- * no team, a card for each agent, joined to its box. What is everyone's - the Lead's, contracts/, decisions/ - is the
- * card beside the Lead, joined to it, and the way to all the shared files at its foot (with nothing else, that alone);
- * a request's contract is a card of its own, on an arm from the request's line. Nothing used, no card.
- * `nodes`, `edges`: the turn's, as drawn so far.
+ * What the turn's agents shared, noted and remembered (K-shared-bagli; cards, batch-26): a card for each agent that wrote
+ * to the shared folder (an old chat's), to the notebook or the project's memory - or read from it - joined to its box. What
+ * is everyone's - the Lead's, an old chat's contracts/ and decisions/ - is the card beside the Lead, joined to it, and the
+ * way to all the shared files at its foot (with nothing else, that alone). Nothing used, no card.
+ * `nodes`: the turn's, as drawn so far.
  */
 export function sharedColumn(
   state: ConvState,
   run: Run,
   turn: number | null,
   nodes: GraphNode[],
-  edges: GraphEdge[],
   shared: SharedFile[],
 ): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const own = nodes.filter(n => n.runId === run.id)
   const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
-  // Whose an agent's use is: its team's frame; the Lead's (or the user's) everyone's; with no frame, its own box.
+  // Whose an agent's use is: the Lead's (or the user's) everyone's; else its own box.
   const anchorOf = (agentId: string | null): string => {
     const node = own.find(n => n.id === `agent:${agentId}`)
-    return !agentId || agentId === lead?.id || !node ? 'top' : (node.team ?? node.id)
+    return !agentId || agentId === lead?.id || !node ? 'top' : node.id
   }
   const calls = state.toolCalls.filter(t => t.run_id === run.id).sort((a, b) => a.seq - b.seq)
 
   const files = writtenFiles(run, calls, shared, anchorOf)
-  const contracts = contractsOf(state, run, edges, files)
   const notes = new Map<string, BoardPost[]>()
   // The notebook: each note by whoever wrote it (KOLONİ's own are on the Notes tab).
   for (const post of state.boardPosts.filter(p => p.run_id === run.id && !p.koloni).sort((a, b) => a.seq - b.seq))
@@ -99,24 +94,7 @@ export function sharedColumn(
   const added: GraphNode[] = []
   const lines: GraphEdge[] = []
   topCard(used, own, lead, added, lines)
-  frameCards(used, own, added, lines)
-  for (const [request, paths] of contracts) {
-    const one = block(
-      used,
-      request.id,
-      null,
-      'var(--request)',
-      [...paths].map(path => ({ kind: 'file' as const, text: path, path })),
-    )
-    added.push(one)
-    lines.push({
-      id: `shared:${one.id}`,
-      source: request.source,
-      target: one.id,
-      active: false,
-      shared: { colour: 'var(--request)', arm: request.id },
-    })
-  }
+  agentCards(used, own, added, lines)
   return { nodes: added, edges: lines }
 }
 
@@ -135,38 +113,18 @@ type AnchorOf = (agentId: string | null) => string
 /** The files of the shared folder a turn wrote, by whose they are. */
 function writtenFiles(run: Run, calls: ToolCall[], shared: SharedFile[], anchorOf: AnchorOf): Used['files'] {
   const files = new Map<string, string[]>()
-  // What its agents wrote to the shared folder, where write_shared says it went; contracts/ is every team's.
+  // What its agents wrote to the shared folder (an old chat's), where write_shared says it went; contracts/ is everyone's.
   for (const call of calls.filter(t => t.name === 'write_shared' && t.status === 'succeeded')) {
     const path = /^written: \.koloni\/shared\/(\S+)/.exec(call.result ?? '')?.[1]
     if (path) add(files, path.startsWith('contracts/') ? 'top' : anchorOf(call.agent_id), path)
   }
-  // What a room between teams decided in the turn: no call names its file - the folder's own times do.
+  // What an old chat's room between teams decided in the turn: no call names its file - the folder's own times do.
   // shortcut: a decision of another turn written while this one ran is shown with it; name its turn in the listing if met.
   const [from, to] = [Date.parse(run.started_at ?? ''), run.ended_at ? Date.parse(run.ended_at) : Infinity]
   for (const file of shared)
     if (file.path.startsWith('decisions/') && Date.parse(file.at) >= from && Date.parse(file.at) <= to)
       add(files, 'top', file.path)
   return files
-}
-
-// A request's contract: on an arm from its line where that is drawn, else everyone's. Several requests on one line
-// (asked twice one way) have one card, a row for each contract: two cards of one id had the arm end short of it.
-/** The contracts on an arm, by their request's line; one whose line is not drawn is added to `files` as everyone's. */
-function contractsOf(
-  state: ConvState,
-  run: Run,
-  edges: GraphEdge[],
-  files: Used['files'],
-): Map<GraphEdge, Set<string>> {
-  const contracts = new Map<GraphEdge, Set<string>>()
-  for (const request of requestsOf(state, run.id)) {
-    // (N7: not the full stop after it.)
-    const path = /contracts\/[\w.-]+/.exec(request.lead?.task ?? '')?.[0].replace(/\.$/, '')
-    const line = edges.find(e => e.request?.calls.includes(request.call.id))
-    if (path && line) contracts.set(line, (contracts.get(line) ?? new Set()).add(path))
-    else if (path) add(files, 'top', path)
-  }
-  return contracts
 }
 
 // The memory: the facts its agents were given as they started, what they looked up and wrote.
@@ -195,12 +153,7 @@ const kept = (rows: SharedRow[], what: string, newest = false, all = false): Sha
       ]
 
 /** The rows of one card: its files, its notes and its use of the memory; everyone's, the way to all the shared files too. */
-function rowsOf(
-  { state, turn, shared, files, notes, memory }: Used,
-  anchor: string,
-  team: string | null,
-  all = false,
-): SharedRow[] {
+function rowsOf({ state, turn, shared, files, notes, memory }: Used, anchor: string, all = false): SharedRow[] {
   const part = memory.get(anchor)
   const said =
     part &&
@@ -221,7 +174,7 @@ function rowsOf(
     ...kept(
       (notes.get(anchor) ?? []).map(post => {
         const who = writerOf(state, post)
-        const head = [team, who, turn && `answer ${turn}`, time(post.created_at), 'to the notebook']
+        const head = [who, turn && `answer ${turn}`, time(post.created_at), 'to the notebook']
           .filter(Boolean)
           .join(' · ')
         return {
@@ -270,11 +223,11 @@ const block = (
 
 /** Everyone's card, where it has rows. */
 function topCard(used: Used, own: GraphNode[], lead: Agent | undefined, added: GraphNode[], lines: GraphEdge[]) {
-  const top = rowsOf(used, 'top', null)
+  const top = rowsOf(used, 'top')
   if (top.length) {
-    const one = block(used, 'top', 'Everyone', 'var(--accent)', top, rowsOf(used, 'top', null, true))
+    const one = block(used, 'top', 'Everyone', 'var(--accent)', top, rowsOf(used, 'top', true))
     added.push(one)
-    // Joined to the Lead's box as a team's card to its frame (the user, 28 Oct: with no line it read as no one's).
+    // Joined to the Lead's box (the user, 28 Oct: with no line it read as no one's).
     if (lead && own.some(n => n.id === `agent:${lead.id}`))
       lines.push({
         id: `shared:${one.id}`,
@@ -286,24 +239,20 @@ function topCard(used: Used, own: GraphNode[], lead: Agent | undefined, added: G
   }
 }
 
-/** A card for each team's frame - and each agent's box - that has rows, joined to it. */
-function frameCards(used: Used, own: GraphNode[], added: GraphNode[], lines: GraphEdge[]) {
-  for (const node of own.filter(n => n.kind === 'team' || n.kind === 'agent')) {
-    const who =
-      node.kind === 'team'
-        ? (node.data as TeamData).team
-        : (used.state.agents.find(a => a.id === node.agentId)?.name ?? 'Agent')
-    const rows = rowsOf(used, node.id, node.kind === 'team' ? who : null)
+/** A card for each agent's box that has rows, joined to it by a dotted line. */
+function agentCards(used: Used, own: GraphNode[], added: GraphNode[], lines: GraphEdge[]) {
+  for (const node of own.filter(n => n.kind === 'agent')) {
+    const who = used.state.agents.find(a => a.id === node.agentId)?.name ?? 'Agent'
+    const rows = rowsOf(used, node.id)
     if (!rows.length) continue
-    const colour = node.kind === 'team' ? (node.data as TeamData).colour : 'var(--accent)'
-    const one = block(used, node.id, who, colour, rows, rowsOf(used, node.id, node.kind === 'team' ? who : null, true))
+    const one = block(used, node.id, who, 'var(--accent)', rows, rowsOf(used, node.id, true))
     added.push(one)
     lines.push({
       id: `shared:${one.id}`,
       source: node.id,
       target: one.id,
       active: false,
-      shared: { colour, dotted: node.kind !== 'team' },
+      shared: { colour: 'var(--accent)', dotted: true },
     })
   }
 }

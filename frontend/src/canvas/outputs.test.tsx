@@ -53,7 +53,7 @@ test('a note, the browser’s own screenshots and what no agent made are no outp
 })
 
 test('one card an agent, joined to its box, folded to three and unfolded in place', () => {
-  const g = deriveGraph(state(), [], [], made)
+  const g = deriveGraph(state(), [], made)
   const card = g.nodes.find(n => n.id === 'output:r:r')!
   const data = card.data as SharedData
   expect(data.who).toBe('Designer · 5 outputs')
@@ -84,13 +84,13 @@ test('one card an agent, joined to its box, folded to three and unfolded in plac
   ])
   // Another agent's, or none made: no card.
   expect(
-    deriveGraph(state(), [], [], [view('a.png', 'image', { agent_id: 'other' })]).nodes.some(n => n.kind === 'shared'),
+    deriveGraph(state(), [], [view('a.png', 'image', { agent_id: 'other' })]).nodes.some(n => n.kind === 'shared'),
   ).toBe(false)
 })
 
 test('a row opens the Workspace on its preview; “+N more” unfolds the card', async () => {
   const toggle = vi.fn()
-  const g = deriveGraph(state(), [], [], made)
+  const g = deriveGraph(state(), [], made)
   render(
     <ReactFlowProvider>
       <ToggleGroup.Provider value={toggle}>

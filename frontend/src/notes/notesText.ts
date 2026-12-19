@@ -1,5 +1,4 @@
 import { titleOf } from '../agents/agentStatus'
-import { turnTeams } from '../agents/teamRun'
 import type { Agent, BoardPost, Run } from '../api/types'
 import { TERMINAL, activeRun, type ConvState } from '../state/applyEvent'
 import { messageTime } from '../topics/topics'
@@ -61,20 +60,8 @@ export function readersOf(state: ConvState, post: BoardPost): { read: Agent[]; u
   for (const message of state.messages) {
     if (message.board_post_id === post.id && message.agent_id) handed.add(message.agent_id)
   }
-  // K-not-oda: a team's own note is for its agents, where the turn's record of the team says who they are; else (a team
-  // with no recipe, framed by roles on the canvas only) for those it was handed to.
-  const team =
-    post.team_id !== null && !post.everyone
-      ? turnTeams(state, post.run_id).find(row => row.team_id === post.team_id)
-      : undefined
   const meant = state.agents.filter(
-    a =>
-      a.run_id === post.run_id &&
-      a.id !== post.agent_id &&
-      !NOT_OPENED.has(a.status) &&
-      (post.team_id === null ||
-        post.everyone ||
-        (team ? team.state.agents.includes(a.id) || a.depth === 0 : handed.has(a.id))),
+    a => a.run_id === post.run_id && a.id !== post.agent_id && !NOT_OPENED.has(a.status),
   )
   return { read: meant.filter(a => handed.has(a.id)), unread: meant.filter(a => !handed.has(a.id)) }
 }
@@ -89,8 +76,7 @@ export function readLine(state: ConvState, post: BoardPost): string {
   if (post.koloni && run?.ended_at && Date.parse(post.created_at) >= Date.parse(run.ended_at))
     return 'written as this work ended, for the next answer'
   const { read, unread } = readersOf(state, post)
-  if (read.length + unread.length === 0)
-    return post.team && !post.everyone ? `for ${post.team} only · handed to nobody yet` : 'no other agent at this work'
+  if (read.length + unread.length === 0) return 'no other agent at this work'
   const line = `handed to ${read.length} of ${read.length + unread.length}`
   return unread.length > 0 ? `${line} · not yet to ${unread.map(a => titleOf(a.name || 'Agent')).join(', ')}` : line
 }

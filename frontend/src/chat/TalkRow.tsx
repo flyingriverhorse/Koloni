@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { ToolCall } from '../api/types'
 import { titleOf } from '../agents/agentStatus'
 import { StatusLabel } from '../shell/StatusLabel'
-import { useApp } from '../state/store'
 import { TOOL_STATUS } from './ToolRow'
 
 /** What `message_agent` was asked to send, as far as its arguments can be read. */
@@ -23,7 +22,6 @@ export function talkOf(call: Pick<ToolCall, 'arguments'>): { to: string; message
 /** One message from an agent to another, with the reply it got. */
 export function TalkRow({ call, from }: { call: ToolCall; from: string }) {
   const [open, setOpen] = useState(false)
-  const teams = useApp(s => s.teams)
   const [label, color] = TOOL_STATUS[call.status]
   const { to, message } = talkOf(call)
   // A reply comes back as "<Name> replied:" and the text; anything else is shown as it is.
@@ -36,7 +34,7 @@ export function TalkRow({ call, from }: { call: ToolCall; from: string }) {
         </span>
         <span className="tool-row-summary">
           <strong>
-            {titleOf(from, teams)} → {titleOf(to, teams) || 'an agent'}
+            {titleOf(from)} → {titleOf(to) || 'an agent'}
           </strong>{' '}
           <span className="muted">{message.split('\n')[0]}</span>
         </span>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Merge, Price, Usage } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, run, userMessage } from '../test-fixtures'
+import type { ConvState } from '../state/applyEvent'
 import { MessageList } from './MessageList'
 
 const noop = async () => {}
@@ -198,7 +199,7 @@ test('a server the turn left running is said on the line (slice 42b); once stopp
   expect(screen.queryByRole('region', { name: WORK })).toBeNull()
 })
 
-test('G1.3: under a recipe turn whose team ended before its end, the details say how - and what Take in also takes in', async () => {
+test('an old chat whose turn ran a recipe opens: its details say what was done, nothing of its teams', async () => {
   const stopped = {
     team_id: 'web',
     recipe_id: null,
@@ -218,7 +219,8 @@ test('G1.3: under a recipe turn whose team ended before its end, the details say
     },
   }
   const state = convState({
-    conversation: { ...convState().conversation, teams_mode: 'manual', teams: [stopped] },
+    // (As an older server still sends it: the page reads none of it.)
+    conversation: { ...convState().conversation, teams_mode: 'manual', teams: [stopped] } as ConvState['conversation'],
     runs: [run('r', 'completed')],
     messages: said('r'),
     agents: [agent('r', 'completed'), agent('r', 'completed', { id: 'c', depth: 1 })],
@@ -235,11 +237,7 @@ test('G1.3: under a recipe turn whose team ended before its end, the details say
   )
   const line = screen.getByRole('region', { name: WORK })
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
-  expect(
-    within(line).getByText(
-      'Web app: Test it was not run as a step. The card also takes in what Web app left before it stopped.',
-    ),
-  ).toBeInTheDocument()
+  expect(line).not.toHaveTextContent(/Web app|Teams/)
 })
 
 test('what is left open is said in its order - changes to approve, then a server running - on the line and in the details', async () => {

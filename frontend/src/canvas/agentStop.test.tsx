@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Provider } from '../api/types'
 import { AgentWindow } from '../agents/AgentWindow'
 import { useApp } from '../state/store'
-import { agent, conversation, convState, run, toolCall } from '../test-fixtures'
+import { agent, convState, run, toolCall } from '../test-fixtures'
 import { canStop } from './agentStop'
 import type { AgentData } from './deriveGraph'
 import { AgentNode } from './nodes'
@@ -54,7 +54,7 @@ function node() {
   )
 }
 
-test('an agent may be stopped alone only while at work, below the Orchestrator, opened with spawn_agent - not a check, nor a recipe step', () => {
+test('an agent may be stopped alone only while at work, below the Orchestrator, opened with spawn_agent - not a check', () => {
   expect(canStop(state(), coder())).toBe(true)
   for (const status of ['queued', 'waiting', 'blocked'] as const) expect(canStop(state(), coder({ status }))).toBe(true)
   for (const status of ['proposed', 'completed', 'failed', 'cancelled'] as const)
@@ -64,34 +64,9 @@ test('an agent may be stopped alone only while at work, below the Orchestrator, 
   const look = [toolCall('s1', 'r', 'spawn_agent', 'running', '{}', { provider_call_id: 'koloni_proof_review_1' })]
   expect(canStop(state(coder(), look), coder())).toBe(false) // KOLONİ's own look: Stop this check
   const asked = [toolCall('s1', 'r', 'request_work', 'running')]
-  expect(canStop(state(coder(), asked), coder())).toBe(false)
-  const recipe = {
-    ...state(),
-    conversation: {
-      ...conversation,
-      teams: [
-        {
-          team_id: 't',
-          recipe_id: 'x',
-          no_recipe: false,
-          picked_by: 'user' as const,
-          why: null,
-          state: {
-            run_id: 'r',
-            team: 'Web',
-            recipe: 'Build',
-            status: 'running' as const,
-            agents: ['coder'],
-            steps: [],
-            passes: [],
-          },
-        },
-      ],
-    },
-  }
-  expect(canStop(recipe, coder())).toBe(false) // its team's Stop
-  // Past its answer (the turn over), a recipe's lead or step has its own Stop: none above may be left.
-  const over = { ...recipe, runs: [run('r', 'completed')] }
+  expect(canStop(state(coder(), asked), coder())).toBe(false) // (an old chat's lead opened for a request)
+  // Past its answer (the turn over) it keeps its own Stop: none above may be left.
+  const over = { ...state(), runs: [run('r', 'completed')] }
   expect(canStop(over, coder())).toBe(true)
   expect(canStop(over, coder({ status: 'completed' }))).toBe(false)
 })

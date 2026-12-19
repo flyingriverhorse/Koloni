@@ -22,13 +22,9 @@ test('agent tools name the role they are about', () => {
   )
 })
 
-test('the Lead’s pick of teams says each team and why, on one line (slice 84b)', () => {
-  const picks = {
-    teams: [{ team: 'Web app', recipe: 'Feature', why: 'new page' }, { team: 'Docs' }, { why: 'no team' }],
-  }
-  expect(toolSummary({ name: 'pick_teams', arguments: JSON.stringify(picks) })).toBe(
-    'pick_teams Web app: new page; Docs',
-  )
+test('an old chat’s pick of teams is a plain row: its tool’s name', () => {
+  const picks = { teams: [{ team: 'Web app', recipe: 'Feature', why: 'new page' }, { team: 'Docs' }] }
+  expect(toolSummary({ name: 'pick_teams', arguments: JSON.stringify(picks) })).toBe('pick_teams')
 })
 
 test('a question never put to you reads as what it wanted to ask, and that it was not asked', () => {
@@ -92,7 +88,6 @@ test('the rest of the tools by their target, and a tool whose target is not as e
   expect(said('remember', { about: 'the tax rule', text: 'x' })).toBe('remember the tax rule')
   expect(said('remember', { about: '', path: 'a.md' })).toBe('remember')
   expect(said('remember', {})).toBe('remember')
-  expect(said('pick_teams', { teams: [null, { team: 5 }, { team: 'Docs', why: 3 }] })).toBe('pick_teams Docs')
   expect(said('pick_teams', { teams: 'all', path: 'x' })).toBe('pick_teams x')
   // In its browser, with nothing said of where.
   expect(said('browser_open', {})).toBe('opened a page')
