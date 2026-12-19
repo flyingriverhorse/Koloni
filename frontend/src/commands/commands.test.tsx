@@ -305,14 +305,14 @@ test('a command a line of yours forbids says it was not run, with that line and 
   expect(screen.getByText('refused')).toBeInTheDocument()
 })
 
-// (Its line says what happened, by the record's kind: a push let go on the push question went on your word, with the
+// (Its line says what happened, by the record's kind: a push let go on the push question, on the judge's reading, with the
 // judge's why - it was never "Not run"; an old record of the words check reads as it was kept; an old card's record on
 // a row that ran says nothing.)
 test.each([
   [
     judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'They asked for it.' }),
     'exited',
-    'Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: They asked for it.',
+    "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: They asked for it.",
   ],
   [
     judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
@@ -325,7 +325,7 @@ test.each([
 ] as const)('a record’s line under its row says what happened (%#)', (record, status, line) => {
   render(<CommandRow command={command('k', 'r', { status, command: 'git push', judged: record })} />)
   if (line) expect(screen.getByText(line)).toBeInTheDocument()
-  expect(screen.queryAllByText(/your rule|your word/)).toHaveLength(line ? 1 : 0)
+  expect(screen.queryAllByText(/your rule|it quoted/)).toHaveLength(line ? 1 : 0)
 })
 
 // (20 Dec 2026: a pull request's row says so, a sub-agent's push names it, and a yes that quoted no sentence says that
@@ -337,7 +337,7 @@ test.each([
   ],
   [
     judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'Asked.', by: 'Coder' }),
-    'Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: Asked. · by Coder',
+    "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: Asked. · by Coder",
   ],
   [judged({ kind: 'risk', verdict: 'fine', quote: '', source: 'message' }), "Ran on KOLONİ's judge's yes"],
   [judged({ kind: 'risk', verdict: 'fine' }), null],

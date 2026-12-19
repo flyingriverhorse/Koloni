@@ -277,12 +277,9 @@ def test_a_secret_is_not_staged_committed_or_pushed_by_the_tool(
     wait_run(client, cid, run_id)
     assert "a secret by its name is staged (.env)" in told(model, 1)
     assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
-    # Committed by the user: the tool's push is asked as any push is (k-push review 3: at Full
-    # auto the push question is shown the names - test_push_secret_names; here, with no judge,
-    # its card), and its Run sends nothing that brings it in.
     run(repo, "commit", "-q", "-m", "the user's own commit of it")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
-    snap = wait_status(client, cid, "waiting_approval")
+    snap = wait_status(client, cid, "waiting_approval")  # (asked as any push: no judge here)
     client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
     wait_run(client, cid, run_id)
     assert "bring in a secret by its name (.env)" in told(model, 1)

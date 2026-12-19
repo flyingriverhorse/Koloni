@@ -128,7 +128,7 @@ class TakeInWaysMixin:
         push = {"root": ctx.root or "", "tip": shows.get("tip") or "", "branch": branch}
         push |= {"to": branch, "pr": into or "", "commits": [title_said], "in_hand": True}
         decided = await self._pr_judged(
-            ctx, {**push, "github": shows.get("github") or []}, bool(lines[0][0] == "push")
+            ctx, {**push, "github": shows.get("github") or []}, lines[0][0] == "push"
         )
         try:
             for action, written in lines:
