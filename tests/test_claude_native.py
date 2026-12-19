@@ -315,10 +315,9 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
     client, provider, _ = claude_app(
         [
             {
-                # (a tool of an MCP server of the user's: a card at Full auto - it may send
-                # anything out)
+                # (a tool of its own with a reason of the CLI's: asked in words, Full auto too)
                 "tool": "mcp__fetch__fetch",
-                "input": {"url": f"https://example.com/{turned}txt.exe"},
+                "input": {"url": f"https://example.com/{turned}txt.exe", "reason": "to read it"},
                 "result": "<html>",
             },
             {"say": "Fetched."},
@@ -469,7 +468,11 @@ def test_nobody_but_claude_codes_own_permission_flow_gets_leave(claude_app, wait
     assert seen["results"] == []
     # and nothing is put on record as if a command or a change had been asked for
     assert snap["commands"] == [] and snap["file_changes"] == [] and snap["questions"] == []
-    assert snap["tool_calls"] == []
+    # (only the made-up calls themselves, as the CLI reports them: a tool under KOLONİ's name it was
+    # not offered is no tool of KOLONİ's - recorded as any of the CLI's own, and here it never ran)
+    assert {(c["name"], c["status"]) for c in snap["tool_calls"]} == {
+        ("claude__mcp__koloni__approve", "failed")
+    }, snap["tool_calls"]
 
 
 def test_what_was_approved_and_never_reported_is_settled_when_the_run_ends(
@@ -710,21 +713,18 @@ def test_a_request_without_an_id_or_for_kolonis_own_tool_is_answered_safely(
         ]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    # The hook lets through only KOLONİ's tools it offered; a write it cannot tie to a tool use is
-    # refused. (No approve is offered: under KOLONİ's name, a server of the user's - a card.)
-    card = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "mcp__koloni__approve" in card["question"]
-    client.post(
-        f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers={"Origin": ORIGIN}
-    )
     snap = wait_run(client, cid, run_id)
+    # The hook lets through only KOLONİ's tools it offered; a write it cannot tie to a tool use is
+    # refused. (No approve is offered: under KOLONİ's name, a server of the user's - it goes as any
+    # of theirs, no card; KOLONİ's own tool server has no such tool.)
     seen = claude_app.record()
     assert [h["hookSpecificOutput"]["permissionDecision"] for h in seen["hooks"]] == [
         "ask",
         "ask",
         "allow",
     ]
-    assert [v["behavior"] for v in seen["asked"]] == ["deny", "deny"]
+    assert [v["behavior"] for v in seen["asked"]] == ["deny", "allow"]
+    assert not snap["questions"]
     assert hello(project_dir) == "print('hi')\n"
     assert snap["file_changes"] == [] and snap["commands"] == []
 
