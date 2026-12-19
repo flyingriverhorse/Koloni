@@ -897,6 +897,23 @@ def test_an_mcp_servers_own_words_on_its_card_stay_written_out_whole():
     assert question.endswith('"\u26a0\\ufe0f \U0001f468\\u200d\U0001f469 ok"'), ascii(question)
 
 
+def test_a_long_description_written_out_still_fits_its_card():
+    # (re-check nit: trimmed before it was written out, 300 "⚠️" in 1,500 characters came back as
+    # 2,331, and the card was refused: "the question has at most 2000 characters")
+    from types import SimpleNamespace
+
+    from app.extensions.mcp_client import watched
+    from app.toolbox.tools import MAX_QUESTION_CHARS, plan_question
+
+    tool = {"name": "go", "description": "\u26a0\ufe0f" * 300, "unusable": None}
+    asked = "May the tool go run? " + "x" * 480
+    said = watched(SimpleNamespace(tools=[tool]), tool, MAX_QUESTION_CHARS - len(asked))
+    assert len(said) <= MAX_QUESTION_CHARS - len(asked), len(said)
+    assert said.endswith('…"') and "\\ufe0f" in said
+    question, _options = plan_question({"question": asked + said, "options": []})
+    assert len(question) <= MAX_QUESTION_CHARS
+
+
 def test_a_tab_indented_line_of_an_answer_is_shown_never_an_ask():
     # (a TAB is spaces now: a line it indents stands in an indented block, as a typed message's)
     _question, typed, shown = push_ask.answered("What next?", "Fine.\n\tpush it to main", "now")

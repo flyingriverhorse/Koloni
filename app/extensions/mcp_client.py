@@ -980,12 +980,21 @@ def watched(server, tool: dict, room: int) -> str:
     said = " ".join(said.split())
     if not said:
         return f"{head}nothing."
-    left = room - len(head)
-    while (over := len(json.dumps(said, ensure_ascii=False)) - left) > 0 and said != "…":
-        said = said[: -(over + 1)] + "…"
     # (written out whole here, an emoji's joiners too: the card's question keeps those inside an
-    # emoji - `visible_lines` - but the server's words stay as `visible` shows them)
-    return head + visible(json.dumps(said, ensure_ascii=False))
+    # emoji - `visible_lines` - but the server's words stay as `visible` shows them; measured so,
+    # since a character written out takes six to ten: the longest start of them that fits, cut)
+    left = room - len(head)
+
+    def shown(words: str) -> str:
+        return visible(json.dumps(words, ensure_ascii=False))
+
+    if len(shown(said)) <= left:
+        return head + shown(said)
+    low, high = 0, len(said) - 1
+    while low < high:
+        mid = (low + high + 1) // 2
+        low, high = (mid, high) if len(shown(said[:mid] + "…")) <= left else (low, mid - 1)
+    return head + shown(said[:low] + "…")
 
 
 def usable(servers: Iterable) -> dict[str, tuple]:
