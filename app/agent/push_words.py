@@ -67,7 +67,9 @@ def _rows(session, cid: str) -> list:
     ).all()
 
 
-def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push_ask.Said], bool]:
+def read(
+    session, cid: str, run_id: str, woken: bool = False, also: str = ""
+) -> tuple[list[push_ask.Said], bool]:
     """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
     timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
     the newest of all their words merged by time and cut by count and by characters
@@ -76,7 +78,10 @@ def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push
     ask older than it does not exist - and whether what they typed of their newest message alone
     was too long.
     `woken`: for an answer an agent's report started, `run_id` its chain's head - only that
-    message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`)."""
+    message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`) -
+    but the user's answer to the Orchestrator's own question, which may ask wherever it stands
+    (`push_ask.answered`), of the message being answered where it was given in `run_id`'s answer
+    or in `also` (the woken answer's own: `JudgeMixin._push_words`)."""
     items = _once(
         [
             (
@@ -95,10 +100,11 @@ def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push
             for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
         ]
     )
-    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id)]
+    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, also)]
     kept, size, short = [], 0, False
     for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
-        chars = sum(len(part.text) for part in item[2] if part.text.strip())
+        # (the Orchestrator's question beside their answer is a model's words: it counts nothing)
+        chars = sum(len(part.text) for part in item[2] if part.text.strip() and not part.asked)
         if not chars:
             continue
         # (their newest message is kept whole but where what they typed of it is too long: what
@@ -159,7 +165,7 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     return read(session, cid, "")[0]
 
 
-def _others(session, cid: str, run_id: str = "") -> list:
+def _others(session, cid: str, run_id: str = "", also: str = "") -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
     to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, the parts
     the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
@@ -199,7 +205,7 @@ def _others(session, cid: str, run_id: str = "") -> list:
     ).all()
     return [
         *(
-            (at, id_, push_ask.answered(asked, text or "", _when(status, turn == run_id)))
+            (at, id_, push_ask.answered(asked, text or "", _when(status, turn in (run_id, also))))
             if own
             else (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
             for at, id_, text, asked, own, turn, status in answers

@@ -669,3 +669,50 @@ def test_the_users_answer_on_the_page_lets_the_push_to_main_it_names_go(
     (asked,) = [one[0]["content"] for one in judge.calls]
     assert f"[may ask] [being answered]{push_ask.ANSWER_MARK} {CHOSEN}\n" in asked, asked
     assert f"{push_ask.ASKED_MARK} Where should I commit and push the tested change?" in asked
+
+
+def test_in_a_woken_answer_the_users_answer_to_the_orchestrators_question_may_ask(
+    measured,  # noqa: F811
+    pushed,  # noqa: F811
+):
+    # (an answer an agent's report woke asks the user "where do I push?": their answer is their
+    # word there too - given in the chain head's answer or in the woken one, `also`)
+    from app.agent import push_words
+    from app.db.models import Agent, Question
+
+    client, *_ = measured([text("ok")], [], [])
+    _, cid, head = go(client, pushed, "Add a helper, test it, commit it and push it.")
+    with client.app.state.session_factory() as session:
+        woken = Run(conversation_id=cid, status="running", woken=True)
+        session.add(woken)
+        session.commit()
+        woken_id = woken.id
+        agent = session.query(Agent).filter_by(run_id=head, depth=0).first()
+        fields = {"options": [], "status": "answered", "answered_at": now()}
+        session.add(
+            Question(run_id=woken_id, agent_id=agent.id, question=ASKED, answer=CHOSEN, **fields)
+        )
+        session.commit()
+        said, short = push_words.read(session, cid, head, True, woken_id)
+    asked = push_ask.prompt({"branch": "main", "to": "main", "main": True, "woken": True}, said)
+    assert f"[may ask] [being answered]{push_ask.ANSWER_MARK} {CHOSEN}\n" in asked, asked
+    assert "1. [may ask] [began this work] Add a helper" in asked, asked
+
+
+def test_a_long_question_beside_the_answer_never_pushes_the_asking_message_out(
+    measured,  # noqa: F811
+    pushed,  # noqa: F811
+):
+    # (the question is a model's words: it counts nothing against what the question reads)
+    from app.agent import push_words
+    from app.judge import MOST_CHARS
+
+    client, *_ = measured([text("ok")], [], [])
+    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    _asked(client, run_id, question="Which one? " * (MOST_CHARS // 5), answer="the first")
+    with client.app.state.session_factory() as session:
+        said, short = push_words.read(session, cid, run_id)
+    assert not short and [one.text for one in said if one.asks] == [
+        "Fix it and push it.",
+        "the first",
+    ]

@@ -1102,8 +1102,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   `origin/main`" clicked under "Where should I commit and push the tested change?" asks for that push
   to main). Only what you chose is shown, never the other options; a question that went on unanswered,
   a sub-agent's question (never a card: the Orchestrator answers it), an answer the Orchestrator gave
-  for you and a card of KOLONİ's own are not your word there. Whether your answer asks for this
-  push is the judge's reading, as for any sentence of yours.
+  for you and a card of KOLONİ's own are not your word there. In an answer an agent's report woke,
+  your answer to its Orchestrator's question may ask too (only the message that began the work may,
+  of your typed messages). Whether your answer asks for this push is the judge's reading, as for any
+  sentence of yours.
 
 - **Its yes**: the push runs - KOLONİ's own git sends what was looked at ([below](#two-keys-for-a-push)).
   Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence

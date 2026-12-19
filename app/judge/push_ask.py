@@ -369,9 +369,10 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
     EVERY line of each (`LINE_BREAK`, blank ones left out) numbered and marked on its own, so that
     no line of theirs - pasted, an answer, a word to an agent - stands at a line's start as one of
     KOLONİ's marks would. In a woken answer (a line of `head`'s) a later message's asking line can
-    only take back: only the message that began the work asks (`WOKEN_FACT`). An asking line that
-    holds a sentence that already carried a push (`carried`) is marked so (`CARRIED`). A control
-    character no line break is shows as a space."""
+    only take back: only the message that began the work asks (`WOKEN_FACT`) - and the user's
+    answer to the Orchestrator's own question (`answered`), their word wherever it stands. An
+    asking line that holds a sentence that already carried a push (`carried`) is marked so
+    (`CARRIED`). A control character no line break is shows as a space."""
     lines: list[tuple[str, str]] = []
     marks, after = set(), False
     for one in (one for one in said if one.text.strip()):
@@ -381,7 +382,7 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
         elif one.asked:
             label = ASKED_MARK
             marks.add("question")
-        elif not one.asks or after and not one.head:
+        elif not one.asks or after and not one.head and not one.answer:
             label = TAKE_BACK
         elif one.head:
             label = MAY_ASK + HEAD
