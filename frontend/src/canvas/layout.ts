@@ -423,10 +423,9 @@ export const stacked = (s: Point & Size, t: Point & Size) => t.x < s.x + s.width
 // How far a line round two cards' right goes out right of them.
 export const ARC_HOOK = 40
 /**
- * Where a line across bends (edges.tsx `LaneEdge`): just left of the column it
- * goes to. The Orchestrator's dot stands about 21 px from an open frame's door, so React Flow's 20 px stubs crossed there
- * and stepped back (21 Nov): a line that close goes straight to the door, bent half way - and two or three teams' lines
- * share that trunk. (Only rightward: a line drawn leftward keeps its bend, never under the cards.)
+ * Where a line across bends (edges.tsx `LaneEdge`): just left of the column it goes to. Where the two ends are about
+ * 21 px apart React Flow's 20 px stubs crossed and stepped back (21 Nov): a line that close is bent half way. (Only
+ * rightward: a line drawn leftward keeps its bend, never under the cards.)
  */
 export function bendOf(sourceX: number, targetX: number): { centerX: number; offset?: number } {
   const gap = targetX - sourceX

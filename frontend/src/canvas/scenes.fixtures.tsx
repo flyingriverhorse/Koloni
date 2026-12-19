@@ -14,7 +14,7 @@ export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target:
 
 /**
  * A turn as the real canvas draws it, in jsdom: every node as big as the layout makes it - its dots in the middle of its
- * sides, a frame's door and line out where canvas.css puts them - and every line's path as React Flow (or
+ * sides - and every line's path as React Flow (or
  * edges.tsx) draws it between them. (Call `cleanup`, `vi.unstubAllGlobals` and `vi.restoreAllMocks` after.)
  */
 export async function drawScene(state: ConvState, folds: Record<string, boolean> = {}): Promise<Drawn> {
@@ -88,10 +88,8 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
   return { nodes, edges }
 }
 
-/** Where a dot of a node is: the middle of its side - or where canvas.css moves it. */
+/** Where a dot of a node is: the middle of its side. */
 function dotOf(dot: Element, { width, height }: { width: number; height: number }): [number, number] {
-  if (dot.classList.contains('team-door')) return [0, 38]
-  if (dot.classList.contains('team-out')) return [width, height - 18]
   const side = dot.getAttribute('data-handlepos')
   if (side === 'left') return [0, height / 2]
   if (side === 'right') return [width, height / 2]
@@ -128,7 +126,7 @@ export function along(d: string): [number, number][] {
 
 /** The lines drawn behind a card - another, or one of its own ends past where it meets it: each line, and the card. */
 export function underCards({ nodes, edges }: Drawn): string[] {
-  const cards = nodes.filter(n => n.kind !== 'team' && !n.parent)
+  const cards = nodes.filter(n => !n.parent)
   return edges.flatMap(e =>
     cards
       .filter(c =>
