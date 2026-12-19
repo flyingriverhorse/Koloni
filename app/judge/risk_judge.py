@@ -349,7 +349,7 @@ def ordinary(
     shortcut: test runners and build tools load the project's test and settings code by design -
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (what a program imports is never
-    looked at: `risk_judge_mixin.planted_program`); look at those too if one is seen used so."""
+    looked at); look at those too if one is seen used so."""
     if (
         len(command) > MOST_COMMAND_CHARS
         or not is_plain(command)

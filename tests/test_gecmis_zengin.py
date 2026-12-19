@@ -12,7 +12,6 @@ from app.db.models import Agent, Command, Compare, FileChange, Run, ToolCall
 from app.judge import injection
 from app.llm.model_client import StepResult
 from app.shell.commands import RECALL_HINT, recallable
-from tests.conftest import named
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_native_agent import native_app, start  # noqa: F401
@@ -116,7 +115,6 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
         ],
         executor=executor,
     )
-    named(client, project_dir, "python -m pytest -q")  # (at Full auto: ordinary work, unjudged)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     # (the Lead's runs alone: KOLONİ ran nothing at the answer's end)

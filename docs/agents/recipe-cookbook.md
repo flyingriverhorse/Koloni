@@ -49,7 +49,7 @@ its test files changed since, KOLONİ tells the lead under its report and the Co
 "KOLONİ's record: Reproduce did not show a failing test: …" - and Fix it starts: the lead decides whether
 to go on, have the bug shown again, or stop and report. (Until 0.2.1 a card asked you before Fix it.)
 Bugfix has no review step of its own:
-once the Orchestrator takes the lead's branch in, it runs the project's main check, `run_checks`, and it
+once the Orchestrator takes the lead's branch in, it runs the project's tests itself, and it
 may open a Reviewer of the lead's card first ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).
 Before 0.1.7 Bugfix had its own Test it and Review it steps; a copy of it you changed keeps its
 steps - to have every change reviewed, copy Bugfix and add a Review it step.

@@ -1,5 +1,3 @@
-import { checksSize } from './checksLoop'
-import type { ChecksData } from './checksNode'
 import type { AgentData, GraphEdge, GraphNode, GroupData, RoundData, TeamData } from './deriveGraph'
 import type { SharedData } from './sharedColumn'
 
@@ -14,7 +12,6 @@ export const DASH = {
   request: '7 4',
   shared: '2 3',
   plan: '4 4',
-  po: '4 2 1 2',
 }
 
 export const NODE_W = 220
@@ -61,19 +58,8 @@ export const AT_ONCE_ROW = 3
 export const ROUND_W = 2 * NODE_W + ROW_GAP
 export const ROUND_H = 32
 export const CHIP_H = 32
-/** The Orchestrator's checked strip under its box's lines ("✓ checked · 1 round"; canvas: `.node-strip`), which makes it taller. */
-export const STRIP_H = 26
-// KOLONİ's Checks node of lines (no loop) shows every line, one row each, cut not wrapped: canvas.css .node-head 30 px, .node-body
-// padding 6 px over and under and 4 px between its rows, .node-line 11.5 px (--text-mono) × body's line-height 1.45 = 16.675 px.
-const HEAD_H = 30
-const BODY_PAD = 6
-const LINE_GAP = 4
-const LINE_H = 16.675
-/** The Checks node of `rows` lines: as tall as the browser draws it (4 lines: 120.7 px), never less than a node. */
-const linesH = (rows: number) =>
-  Math.max(NODE_H, Math.ceil(HEAD_H + 2 * BODY_PAD + rows * LINE_H + (rows - 1) * LINE_GAP))
-/** An agent's box: a chip in a round, else a node - taller by its checked strip where it has one. */
-const agentH = (data: AgentData) => (data.chip ? CHIP_H : NODE_H + (data.checked ? STRIP_H : 0))
+/** An agent's box: a chip in a round, else a node. */
+const agentH = (data: AgentData) => (data.chip ? CHIP_H : NODE_H)
 
 // K-shared-bagli, batch-26 (the user's): what a team shared, noted and remembered is a small card at its frame's
 // top-right - its width, a line for whose it is, a row for each thing, its padding and border - joined by a very short
@@ -343,7 +329,6 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
     // shortcut: a line that would still cross a box is not drawn (the card stays); route it round if that is met.
     used = sharedCards({ own, edges, positions, sizes, lines, byId, top }, everyone, used)
     used = besideTurn(own, talks, lane, top, used, positions, sizes)
-    used += checksUnder(own, top + used, positions, sizes)
     const under = filesUnder(own, runId, top, positions, box)
     top += Math.max(under - top, used)
   }
@@ -581,80 +566,8 @@ function planAbove(own: GraphNode[], top: number, positions: Record<string, Poin
 }
 
 /**
- * KOLONİ's Checks node (`checks:`); returns the room it adds under the turn. Its box of agents
- * (`checksBeside`) right of the Orchestrator's work. Its node of lines alone under all of the turn: under the Orchestrator
- * in its column, its line straight down from it; where the Orchestrator's own agents stand right of it, in their column under
- * them, with no line.
- */
-function checksUnder(
-  own: GraphNode[],
-  bottom: number,
-  positions: Record<string, Point>,
-  sizes: Record<string, Size>,
-): number {
-  const checks = own.find(n => n.kind === 'checks')
-  if (!checks || positions[checks.id]) return 0
-  const { leadId, loop } = checks.data as ChecksData
-  const size = sized(checks, sizes)
-  const kids = own.filter(n => n.kind === 'agent' && (n.data as AgentData).parentId === leadId && positions[n.id])
-  if (loop)
-    return checksBeside(
-      checks,
-      own,
-      kids.length ? kids : own.filter(n => n.id === `agent:${leadId}` && positions[n.id]),
-      bottom,
-      positions,
-      sizes,
-    )
-  positions[checks.id] = {
-    x: (positions[`agent:${leadId}`]?.x ?? NODE_W + COL_GAP) + (kids.length ? NODE_W + COL_GAP : 0),
-    y: bottom,
-  }
-  return size.height + ROW_GAP
-}
-
-/**
- * tuval-kontrol-dongusu (the sketch's state 1): the box right of the Orchestrator's work - its own agents, else itself -, its
- * middle level with theirs, its arrow from them (`settleChecks`); past anything else of the turn in its rows. Returns the room
- * it adds under the turn.
- */
-function checksBeside(
-  checks: GraphNode,
-  own: GraphNode[],
-  work: GraphNode[],
-  bottom: number,
-  positions: Record<string, Point>,
-  sizes: Record<string, Size>,
-): number {
-  const size = sizes[checks.id]
-  const rect = (n: GraphNode) => ({ ...positions[n.id], ...(sizes[n.id] ?? { width: NODE_W, height: NODE_H }) })
-  if (!work.length) {
-    positions[checks.id] = { x: NODE_W + COL_GAP, y: bottom }
-    return size.height + ROW_GAP
-  }
-  const boxes = work.map(rect)
-  const [high, low] = [Math.min(...boxes.map(b => b.y)), Math.max(...boxes.map(b => b.y + b.height))]
-  const y = Math.max(high, high + (low - high - size.height) / 2)
-  const level = (b: Size & Point) => b.y < y + size.height && b.y + b.height > y
-  const placed = own
-    .filter(n => n.id !== checks.id && !n.parent && positions[n.id])
-    .map(rect)
-    .filter(level)
-  positions[checks.id] = { x: Math.max(...[...boxes, ...placed].map(b => b.x + b.width)) + COL_GAP, y }
-  return Math.max(0, y + size.height + ROW_GAP - bottom)
-}
-
-/** The Checks node's size, put down where its loop or its lines make it bigger than a node. */
-function sized(checks: GraphNode, sizes: Record<string, Size>): Size {
-  const data = checks.data as ChecksData
-  const size = checksSize(data) ?? { width: NODE_W, height: linesH(data.lines.length + (data.running ? 1 : 0)) }
-  if (size.height > NODE_H || data.loop) sizes[checks.id] = size
-  return size
-}
-
-/**
  * The gap under a row of a frame's column, by its first node: a round's line close over its cards - in an Evolve (`evolve`) a
- * row's gap, room for the line into Checks out of the top of a pick hemmed in by the card beside it (the owner's, 11 Dec) -;
+ * row's gap (11 Dec: room for a line out of the top of a pick hemmed in by the card beside it) -;
  * under an Evolve's Judge, JUDGE_GAP; else a row's gap.
  */
 const gapUnder = (node: GraphNode, evolve: boolean) => {

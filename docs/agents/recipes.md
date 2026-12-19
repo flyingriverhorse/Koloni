@@ -241,8 +241,8 @@ branch's files. The Orchestrator reads the report and decides: it takes the bran
 (`message_agent`: the lead goes on on the same branch), or asks you - judging by the report, as for any
 agent's work: no test runs on the card. A branch that holds a file named as a secret is yours alone: only your **Merge** on its card takes it.
 You can always merge or discard the card yourself on [Ready for you](../use/ready.md). Nothing is
-pushed. Once the work is in, the Orchestrator runs the main check, `run_checks`, where it judges the
-tests worth running ([Checked](../use/checked.md)).
+pushed. Once the work is in, the Orchestrator runs the project's tests itself, where it judges them
+worth running ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 
 A recipe's end leaves its work to the Orchestrator's judgement, as any: `take_in`, back to the lead, or
 asking you - KOLONİ does not lock `take_in` for it, nor make it ask. Where a recipe ended with findings
@@ -315,7 +315,7 @@ runs (measure.py)* … - keeps no candidate from the Judge: it reads the flag as
 the lead each candidate's score, KOLONİ's words on it and the pick: "Coder 2 (Local): 85 - 1 file, +5
 −1 · Coder (Local): 70 - … KOLONİ's pick: Coder 2, because it has the highest score." (see [Candidates
 from the chat](../use/candidates.md#in-a-recipes-step)). The picked work goes into the lead's worktree and the
-recipe goes on from it. A pick's line is no check: it is not in the answer's Checked section. Where none
+recipe goes on from it. Where none
 passes, Evolve's next round starts (or the work kept goes on); else nothing goes in and the recipe stops
 at the step. A candidate whose work was picked takes no more messages. Nothing on disk is deleted by
 itself: a candidate's copy no pick took in - or one that stopped before its end - stays where it is,

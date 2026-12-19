@@ -4,24 +4,22 @@ import type { Project } from '../../api/types'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { ProjectMap } from '../ProjectMap'
-import { useForget } from './FoundTests'
 import { part, Row } from './part'
 
 /**
  * The Project page › Tests and git (0.1.11; This folder and When the work is done before): the project map and its test
- * commands (saved row by row), the test command KOLONİ found and the measure command. (How a team's finished branch
+ * commands (saved row by row) and the measure command. (The test command the Orchestrator named, and its Forget, are gone
+ * with Checked.) (How a team's finished branch
  * reaches yours is gone in 0.2.0: the Orchestrator merges, a branch card's Open pull request opens one.)
  */
 export function useTestsAndGit(project: Project) {
-  const forget = useForget(project)
   const measure = useMeasure(project)
   return part(
-    { ...forget.patch, ...measure.patch },
+    measure.patch,
     true,
     <>
       <GitStart project={project} />
       <ProjectMap project={project} />
-      {forget.row}
       {measure.row}
     </>,
   )

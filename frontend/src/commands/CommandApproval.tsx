@@ -101,51 +101,9 @@ function useDecide(onDecide: Props['onDecide']) {
   return { busy, error, decide }
 }
 
-/** Slice 3b: the card of a test command the Orchestrator named, where Run once · Always run · Reject would be asked
- *  (`use_it`, the server's word): Use it makes it the project's own test command - no rule of the chat's -, Not this turns
- *  it down until the Orchestrator names another. Both are this card's own, sent as Always run and Reject are. */
-function UseIt({ command, onDecide }: Props) {
-  const { busy, error, decide } = useDecide(onDecide)
-  const folder = command.cwd && command.cwd !== '.' ? command.cwd : null
-  return (
-    <div className="cmd-approval">
-      <div className="kicker cmd-approval-kicker">
-        The Orchestrator says this project’s tests run with <code>{command.command}</code>
-        {folder && (
-          <>
-            {' '}
-            (in <code>{folder}/</code>)
-          </>
-        )}
-        . Use it?
-      </div>
-      <p className="card-said">
-        Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every
-        chat of this project. You can change that on the Project page.
-      </p>
-      <div className="change-actions">
-        <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('always')}>
-          <Check size={13} />
-          Use it
-        </button>
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>
-          <X size={13} />
-          Not this
-        </button>
-      </div>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Asks before a command runs: what, where, and whether to remember the answer - or, for a test command the
- *  Orchestrator named, whether to use it (`UseIt`). */
+/** Asks before a command runs: what, where, and whether to remember the answer. */
 export function CommandApproval(props: Props) {
-  return props.command.use_it ? <UseIt {...props} /> : <Ask {...props} />
+  return <Ask {...props} />
 }
 
 function Ask({ command, why, onDecide }: Props) {

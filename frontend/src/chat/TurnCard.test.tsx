@@ -139,7 +139,7 @@ test('the foot holds Copy and Read aloud first, what it did at its right', () =>
   expect(foot.lastElementChild).toHaveAccessibleName('What it did')
 })
 
-test('the Checked section stands in the foot under the answer once the turn is over', () => {
+test('an old chat’s checked message (from before Checked was removed) shows nothing under the answer, and leaves its time as it was', () => {
   const rows = [
     {
       kind: 'tests',
@@ -169,21 +169,18 @@ test('the Checked section stands in the foot under the answer once the turn is o
       answer={answer}
       summary={over ? <span>did</span> : null}
       waits={false}
-      checked={checked}
       wordsEnd
     >
       the answer
     </TurnCard>
   )
   const { container, rerender } = render(card(false))
-  expect(screen.queryByRole('region', { name: 'Checked' })).toBeNull()
   rerender(card(true))
-  expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent('Tests passed: pytest -q - 4 passed')
-  const text = container.textContent ?? ''
-  expect(text.indexOf('the answer')).toBeLessThan(text.indexOf('Tests passed'))
-  // (Its time is still the answer's; and its foot stands under the section, not laid over the answer's last line.)
+  expect(screen.queryByRole('region', { name: 'Checked' })).toBeNull()
+  expect(container).not.toHaveTextContent('Tests passed')
+  // (Its time is still the answer's; and the foot of an answer that ends in words stands over their end, as in any chat.)
   const turn = screen.getByRole('article', { name: `Orchestrator, ${when(AT)}` })
-  expect(turn).not.toHaveClass('turn-words-end')
+  expect(turn).toHaveClass('turn-words-end')
 })
 
 test('a night’s closing line, put on the turn before it, leaves that turn’s time as it was', () => {

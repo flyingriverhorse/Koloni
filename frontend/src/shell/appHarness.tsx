@@ -24,7 +24,6 @@ export const APP_ROWS: Record<string, unknown> = {
   '/advisor/asks': { asks_most: 3 },
   '/unattended': { stuck_minutes: 30, turn_hours: 8 },
   '/knowledge-limits': { max_files: 50000, max_mb: 300 },
-  '/test-load': { runs_at_once: 1, workers: 2 },
   '/experimental-clis': { show: false },
   '/preferences/from-words': { mode: 'add' },
 }
@@ -37,14 +36,8 @@ export function renderApp(onSave = vi.fn(), over: Partial<AppSettings> = {}, sho
     vi.spyOn(api, 'get').mockImplementation(async (path: string) => (APP_ROWS[path] ?? []) as never)
   vi.spyOn(api, 'patch').mockImplementation(async (_path: string, body: unknown) => {
     await onSave(body)
-    // (as the server saves it: the kinds merged into what is saved)
-    const sent = body as Partial<AppSettings>
-    const was = useSettings.getState().settings!
-    return {
-      ...was,
-      ...sent,
-      ...(sent.check_kinds && { check_kinds: { ...was.check_kinds, ...sent.check_kinds } }),
-    } as never
+    // (as the server saves it)
+    return { ...useSettings.getState().settings!, ...(body as Partial<AppSettings>) } as never
   })
   return render(<AppShown {...shown} />)
 }

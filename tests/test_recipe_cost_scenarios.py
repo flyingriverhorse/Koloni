@@ -14,14 +14,12 @@ import pytest
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import KEPT
-from tests.conftest import naming
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_recipe_proof_scenarios import (
     PASSED,
-    PYTEST,
     REPRO,
     REPRODUCES,
     bugfix_run,
@@ -129,7 +127,6 @@ def test_a_two_line_fix_through_bugfix_opens_two_agents_and_asks_the_lead_three_
 ):
     # The budget (T1: before, 4 agents and 5 calls). (T2: no end check of KOLONİ's at a recipe's
     # end - its tests ran by the Debugger and the Coder.)
-    make_client = naming(make_client, project_dir, PYTEST)
     # (and Take in's check of the Debugger's own test, tests/test_repro.py - 0.1.7; a fourth run
     # would find no script)
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])
@@ -163,7 +160,6 @@ def test_a_steps_suggestions_reach_the_next_step_by_findings_from(
     # next step's role or for none, never another role's)
     from tests.test_spawn import call
 
-    make_client = naming(make_client, project_dir, PYTEST)
     said = (
         "Reproduced: calc(2) crashes.\n\n## Findings\n"
         "- calc.py:2 divides by x with no check for 0 | kind: code | role: Coder | suggestion\n"
@@ -312,7 +308,6 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     make_client, wait_run, project_dir
 ):
     # (Before T3 the same work opened six: its four reviews at once.)
-    make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
             # (k-soru-2: the lead's question for approval is the Orchestrator's to answer)

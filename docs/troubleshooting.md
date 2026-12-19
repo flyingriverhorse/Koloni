@@ -277,9 +277,9 @@ user-data folder); a CLI's own settings file asks on a card of its own. See [A r
 project](use/permissions.md#a-read-outside-the-project).
 
 **The tests failed and nothing fixed them: why?**
-Since 0.2.0 no answer sends failing work back by itself: `run_checks` says what failed, and the Orchestrator
-decides - it fixes the work, hands it back to its agent, or tells you. Say "fix the failing tests" to ask. See
-[When the tests fail](use/checked.md#when-the-tests-fail).
+Since 0.2.0 no answer sends failing work back by itself: the Orchestrator runs the tests itself, says what
+failed, and decides - it fixes the work, hands it back to its agent, or tells you. Say "fix the failing tests" to
+ask. See [The Orchestrator's own tools](tools/built-in.md#the-orchestrators-own-tools).
 
 **Are canvas positions saved?**
 No. The canvas is drawn from the record each time.

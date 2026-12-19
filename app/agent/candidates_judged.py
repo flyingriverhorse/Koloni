@@ -32,13 +32,14 @@ import re
 import secrets
 from typing import TYPE_CHECKING
 
+from sqlalchemy import literal_column, select
+
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.checked import ledger
-from app.checked.checks_now import typed_of
 from app.checked.did_grades import AGAIN
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
-from app.db.models import Agent, Conversation, Project
+from app.db.models import Agent, Conversation, Message, Project, Run
 from app.teams import candidates, candidates_judge, evolve, handoff, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
@@ -49,6 +50,25 @@ from app.workspace import copies, secret_in_project, unified_diff
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
+
+
+def typed_of(session, run_id: str) -> str:
+    """What the user typed for a turn - the one source of "the request" the candidates' judges and
+    an approved plan's work read: where KOLONİ or the page wrote the turn's message
+    around the user's words, those words alone (`Message.typed`, set by the path that built it);
+    else the message itself where it is the user's own from the app's page (`Run.by_user`); else
+    nothing - a trigger's, a task's, a night's, an agent's words are never taken for the user's."""
+    first = session.scalar(
+        select(Message)
+        .where(Message.run_id == run_id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    )
+    if first is None or first.typed is not None:
+        return first.typed if first is not None else ""
+    run = session.get(Run, run_id)
+    return first.content if run is not None and run.by_user else ""
+
 
 log = logging.getLogger(__name__)
 

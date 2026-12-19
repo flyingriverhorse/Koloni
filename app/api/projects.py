@@ -17,11 +17,10 @@ from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import announce, branch_held
+from app.agent import branch_held
 from app.agent.chain import busy_runs, outlived
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
-from app.checked import test_found
 from app.db.models import (
     Agent,
     AllowedCommand,
@@ -808,14 +807,6 @@ def _change_commands(project: Project, body: ProjectPatch) -> None:
         project.pass_env = body.pass_env.strip() or None
 
 
-def _change_switches(project: Project, body: ProjectPatch) -> None:
-    """Forget the tests found (the Orchestrator is asked again at the next change)."""
-    if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
-        green, mine = project.tests_green or {}, project.test_commands or {}
-        project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
-        project.tests_found = {}
-
-
 def _change_memory(session: Session, project: Project, body: ProjectPatch) -> None:
     """Apply the projects whose memory its recall also reads: projects of this KOLONİ, never
     itself (422 else)."""
@@ -849,11 +840,6 @@ async def patch_project(
         raise HTTPException(404, "project not found")
     _change_teams_and_folders(session, request, project, body)
     _change_commands(project, body)
-    _change_switches(project, body)
     _change_memory(session, project, body)
     session.commit()
-    if body.forget_tests_found:  # (as a save tells it, `FoundMixin._project_changed`)
-        announce(
-            request.app.state.session_factory, request.app.state.bus, project.id, "project.changed"
-        )
     return project

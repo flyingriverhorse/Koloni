@@ -67,7 +67,7 @@ from app.toolbox.tools import (
     tool_schemas_for,
     who_line,
 )
-from app.workspace import Workspace, WorkspaceError, copies, views
+from app.workspace import Workspace, WorkspaceError, copies, project_map, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -379,15 +379,15 @@ class TalkMixin:
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),
             len(schemas),
         )
-        # (and run_checks, read_status)
-        schemas[at:at] = self._checks_schemas(ctx) + self._status_schemas(ctx)
+        # (and read_status)
+        schemas[at:at] = self._status_schemas(ctx)
         if door is not None and door.step and door.step[1]:
             self._offered_step(ctx, schemas, door.step, running)
         if self._reports_git(ctx):
             schemas = [*schemas, REPORT_GIT_SCHEMA]
         if files:
             schemas = self._offered_files(schemas, off)
-        if ctx.part or ctx.depth == 0 and self._map_told(ctx):
+        if ctx.part or ctx.depth == 0 and project_map.parts_told(self._map_told(ctx)):
             # spawn_agent's folder: only with parts to name (the Orchestrator's brief lists
             # them); a project of one part is offered spawn_agent without it.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):

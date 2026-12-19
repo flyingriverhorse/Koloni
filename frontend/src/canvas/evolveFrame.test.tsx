@@ -106,15 +106,14 @@ function spine({ nodes, edges }: Drawn) {
     door: ours.filter(e => e.target === frame.id).length,
     brackets: ours.filter(e => e.target.startsWith('judge:')).length,
     spine: ours.filter(e => e.id.startsWith('spine:')).length,
-    checks: ours.filter(e => e.target.startsWith('checks:')).length,
   }
-  return { found, kinds, lines: ours.filter(e => !e.source.startsWith('checks:')).length }
+  return { found, kinds, lines: ours.length }
 }
 
 test('an Evolve of four rounds opened (the owner’s, 11 Dec): its door, its brackets, its spine - nothing else', async () => {
   const { found, kinds, lines } = spine(await drawScene(rounds(4), opened(4)))
   expect(found).toEqual([])
-  expect(kinds).toEqual({ door: 1, brackets: 8, spine: 3, checks: 0 })
+  expect(kinds).toEqual({ door: 1, brackets: 8, spine: 3 })
   expect(lines).toBe(1 + 8 + 3)
 })
 

@@ -18,8 +18,8 @@ import {
   underCards,
 } from './scenes.fixtures'
 
-// The owner's pictures (9 Dec): lines ran behind cards - a round's line into the cards under it stepped back behind them, the
-// candidates' lines into Checks left by their foot -, and in a turn with no recipe the Checks box was joined to nothing.
+// The owner's pictures (9 Dec): lines ran behind cards - a round's line into the cards under it stepped back behind them.
+// (The Checks box they also showed is gone with Checked.)
 
 afterEach(() => {
   cleanup()
@@ -34,7 +34,6 @@ test('no line runs behind a card - nor behind its own ends, past where it meets 
     ['Evolve, its round opened', evolved(), { 'round:team:r:web:build:0': true }],
     ['Evolve, its frame folded', evolved(), { 'team:r:web': false }],
     ['a recipe at work', quality(), {}],
-    ['the Orchestrator alone', plain(), {}],
     ['a Docs writer', plain(true), {}],
     ['a fix round', fixRound(), {}],
     ['the Orchestrator and a Docs writer both changed files', plain(true, true), {}],
@@ -63,64 +62,8 @@ test('a line through the strip between a round and the cards under it runs down 
   for (const y of strip) expect(y).toBe((round.y + round.height + coder.y) / 2)
 })
 
-test('a turn with no recipe: Checks is joined to whose work it checked, and shows no dot that joins nothing', async () => {
-  for (const [name, state, from] of [
-    ['the Orchestrator alone', plain(), ['agent:r']],
-    ['a Docs writer', plain(true), ['agent:dw']],
-    ['a fix round', fixRound(), ['agent:c1']],
-    ['both changed files', plain(true, true), ['agent:r', 'agent:dw']],
-  ] as const) {
-    const { edges } = await drawScene(state)
-    expect(
-      edges.filter(e => e.target === 'checks:r').map(e => e.source),
-      name,
-    ).toEqual(from)
-    // Nothing comes after it in such a turn: no dot on its right.
-    const out = document.querySelector('.react-flow__node[data-id="checks:r"] .react-flow__handle-right.source')
-    expect(out?.classList.contains('found-handle'), name).toBe(true)
-    cleanup()
-    vi.restoreAllMocks()
-  }
-})
-
 /** A line's corners as drawn: [x, y] each. */
 const cornersOf = (d: string) => [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
-
-/**
- * The lines into Checks: those that start at a dot where another line comes in - the Orchestrator's arrow, a round's line
- * (several leaving one dot is how React Flow fans them: 9 Dec) -, and whether they all come in on one last leg.
- */
-function intoChecks({ edges }: Drawn) {
-  const into = edges.filter(e => e.target === 'checks:r')
-  const ends = edges
-    .filter(e => e.target !== 'checks:r')
-    .flatMap(e => [cornersOf(e.d).at(-1)!, ...(/edge-straight/.test(e.cls) ? [cornersOf(e.d)[0]] : [])])
-  const shared = (p: number[]) => ends.some(q => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1)
-  // (The same last corner, come to the same way: on one leg in, one line over the other.)
-  const legIn = (c: number[][]) => [
-    c.at(-1),
-    Math.sign(c.at(-1)![0] - c.at(-2)![0]),
-    Math.sign(c.at(-1)![1] - c.at(-2)![1]),
-  ]
-  const last = new Set(into.map(e => JSON.stringify(legIn(cornersOf(e.d)))))
-  return {
-    lines: into.length,
-    atAnother: into.filter(e => shared(cornersOf(e.d)[0])).map(e => e.id),
-    lastLegs: last.size,
-  }
-}
-
-test('the review (9 Dec): no line into Checks leaves by a dot another line of its card uses, and all come in on one last leg', async () => {
-  for (const [name, state, lines] of [
-    ['four writers in a column', column(), 4],
-    ['a helper of the Docs writer', helper(), 1],
-    ['the Orchestrator and a Docs writer both changed files', plain(true, true), 2],
-  ] as [string, ReturnType<typeof evolved>, number][]) {
-    expect(intoChecks(await drawScene(state)), name).toEqual({ lines, atAnother: [], lastLegs: 1 })
-    cleanup()
-    vi.restoreAllMocks()
-  }
-})
 
 test('no line runs along or through a finished frame’s foot, where its done line is written', async () => {
   for (const [name, state, folds] of [
@@ -144,29 +87,7 @@ test('no line runs along or through a finished frame’s foot, where its done li
   }
 })
 
-test('a turn with no recipe: an agent that failed, or whose change was undone, gets no arrow into Checks', async () => {
-  const failed = column(2, true)
-  const undone = column(2)
-  undone.fileChanges[1] = { ...undone.fileChanges[1], status: 'reverted' }
-  const nobody = column(1, false)
-  nobody.agents[1] = { ...nobody.agents[1], status: 'failed' }
-  for (const [name, state, from] of [
-    ['the second failed', failed, ['agent:w0']],
-    ['the second one’s change reverted', undone, ['agent:w0']],
-    // (No change of one that worked: as before, the Orchestrator's own agents that worked - none -, else the Orchestrator.)
-    ['the only writer failed', nobody, ['agent:r']],
-  ] as [string, ReturnType<typeof evolved>, string[]][]) {
-    const { edges } = await drawScene(state)
-    expect(
-      edges.filter(e => e.target === 'checks:r').map(e => e.source),
-      name,
-    ).toEqual(from)
-    cleanup()
-    vi.restoreAllMocks()
-  }
-})
-
-// The routed lines of a frame on d1aacb58 (the base of this branch), not into Checks: recorded from its `frameLine`.
+// The routed lines of a frame on d1aacb58 (the base of this branch): recorded from its `frameLine`.
 const BASE: [string, string, [number, number][]][] = [
   [
     'Evolve, its round opened',
@@ -340,13 +261,4 @@ test('the review (9 Dec): three, four and five candidates - no two lines read as
     cleanup()
     vi.restoreAllMocks()
   }
-})
-
-test('the review (9 Dec): the Orchestrator’s own arrow into Checks leaves by its right with its spawn lines, not round over its header', async () => {
-  const { nodes, edges } = await drawScene(plain(true, true))
-  const top = Math.min(...nodes.map(n => n.y))
-  const line = edges.find(e => e.id === 'agent:r>checks:r')!
-  expect(Math.min(...cornersOf(line.d).map(([, y]) => y))).toBeGreaterThanOrEqual(top)
-  const lead = nodes.find(n => n.id === 'agent:r')!
-  expect(cornersOf(line.d)[0]).toEqual([lead.x + lead.width, lead.y + lead.height / 2])
 })
