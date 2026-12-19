@@ -985,12 +985,20 @@ question is asked all the same.
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
 branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`); a force
-push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`); `git push [-u] origin main`;
-and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). Any other
-push line is refused, the agent told to use the git tool's push: `--tags`, `--follow-tags`, `--all`,
-`--mirror`, `--prune`, a push option (`-o`), `--receive-pack`, `--repo`, `--no-verify`, git told
-something before `push` (`git -c …`), another branch than the one checked out, a ref (`HEAD:main`,
-`refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a sub-folder.
+push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
+branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>`, is read as the plain lease -
+KOLONİ's own push leases on what origin holds as it looks); `git push [-u] origin main`;
+and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). A force
+push of main or master is read in no form: push it yourself. Any other
+push line is refused, the agent told the forms KOLONİ reads (or the git tool's push, which never
+forces) and that a line in one of them is then asked as any push - never "do not push another way"
+beside it, which once made a model stop though the push was asked for by name: `--tags`,
+`--follow-tags`, `--all`, `--mirror`, `--prune`, a push option (`-o`), `--receive-pack`, `--repo`,
+`--no-verify`, git told something before `push` (`git -c …`), another branch than the one checked
+out, a ref (`HEAD:main`, `refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a
+sub-folder. A refusal that says how to send the push (a line not read, a CLI's own push, origin ahead,
+git's settings or the branch moved while KOLONİ looked) tells the agent only that; one for a hold
+of KOLONİ's own (a secret in a commit) or the judge's no tells it not to push another way.
 
 Before the question is asked, and again once it said yes, KOLONİ looks at the repository; any of these
 refuses the push, saying why:

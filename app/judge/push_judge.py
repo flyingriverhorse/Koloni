@@ -144,11 +144,33 @@ class Push(NamedTuple):
     delete: bool = False
 
 
+# A lease's value a force push names (`--force-with-lease=<branch>[:<sha>]`, `refs/heads/` before
+# the branch or not): read as the plain `--force-with-lease` (`_leased`).
+_LEASE = re.compile(
+    r"--force-with-lease=(?:refs/heads/)?([A-Za-z0-9][A-Za-z0-9._/-]*)(?::[0-9a-f]+)?"
+)
+
+
+def _leased(line: str) -> str:
+    """`line` with a lease's value taken out (`_LEASE`), where the lease is of the very branch the
+    line ends with (k-push-2 G106): KOLONİ's own push leases on what the remote held as it looked
+    (`pinned`), never on the value given - harmless to drop, and the line is then read as any. Any
+    other line as it is."""
+    words = line.split()
+    found = [
+        at for at, one in enumerate(words) if (m := _LEASE.fullmatch(one)) and m[1] == words[-1]
+    ]
+    if len(found) != 1:
+        return line
+    return " ".join("--force-with-lease" if at == found[0] else one for at, one in enumerate(words))
+
+
 def read(line: str) -> Push | None:
     """The push a line is, of the shapes the gate decides: a plain one (`shape`), a force push of a
     branch (`forced`), or a plain one of main or master by name (`git push [-u] origin main`) -
     None for any other line, a card. Whether a bare push sends main is the repository's to say
-    (`refused`)."""
+    (`refused`). A lease's value is read as the plain option (`_leased`)."""
+    line = _leased(line)
     if (word := forced(line)) is not None:
         return Push(word, True, False)
     if (word := shape(line)) is not None:
@@ -557,22 +579,35 @@ MOVED_PUSH = (
     "what it would send changed while KOLONİ looked at it, so nothing was sent - the same push may "
     "be asked again"
 )
+# ...a hold whose why says how to send it (`refusal`'s `again`: a line KOLONİ cannot read, a CLI's
+# own shell, origin ahead, what moved while it looked): that alone - never "do not push another
+# way" beside it (k-push-2 G106: a model told both stopped, though the user had asked by name).
+PUSH_AGAIN = (
+    "KOLONİ did not push: {why}. Nothing was sent: send it as said here, and it is asked as any "
+    "push is."
+)
+PR_AGAIN = (
+    "KOLONİ did not open the pull request: {why}. Nothing was sent: do it as said here, and it is "
+    "asked as any pull request is."
+)
 # The most of a refusal's why that is kept and told (git's own words may come in it).
 WHY_MOST = 600
 
 
-def refusal(why: str, model: str = "", no: bool = False, pr: bool = False) -> dict:
+def refusal(
+    why: str, model: str = "", no: bool = False, pr: bool = False, again: bool = False
+) -> dict:
     """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
     counts it, nor is it on "Not done this turn" - `looked` False) with `why` - KOLONİ's words, or
     git's or a remote's, masked and on one line - and what its agent is told (`told`, the command
-    runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it) or
-    KOLONİ's hold (`PUSH_HELD`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`)."""
+    runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it),
+    KOLONİ's hold (`PUSH_HELD`), or one whose why says how to send it (`again`, `tells_a_way`:
+    `PUSH_AGAIN`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`, `PR_AGAIN`)."""
     from app.judge.masking import masked  # (here: masking imports the shell's readers)
 
     said = masked(why)[:WHY_MOST]
-    told = ((PR_NO if no else PR_HELD) if pr else PUSH_NO if no else PUSH_HELD).format(
-        why=said.rstrip(". ")
-    )
+    texts = (PR_NO, PR_AGAIN, PR_HELD) if pr else (PUSH_NO, PUSH_AGAIN, PUSH_HELD)
+    told = texts[0 if no else 1 if again or tells_a_way(why) else 2].format(why=said.rstrip(". "))
     record = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
     return {**record, "looked": False, "not_pushed": True, "told": told}
 
@@ -1072,6 +1107,13 @@ ORIGIN_AHEAD = (
     "and push again"
 )
 ORIGIN_HOLDS_NONE = "origin holds none of the branch, main, master or its default branch"
+# The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
+_WAYS = (OTHER_UPSTREAM, CONFIG_MOVED, MOVED_PUSH)
+
+
+def tells_a_way(why: str) -> bool:
+    """Whether a hold's why says how to send the push (`refusal`'s `again`)."""
+    return why in _WAYS or why.startswith(ORIGIN_AHEAD.split("{", 1)[0])
 
 
 def _not_here(listed: dict[str, str], names: tuple[str, ...]) -> str:

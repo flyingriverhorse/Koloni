@@ -96,10 +96,15 @@ COPY_NO_GIT = (
     "this agent's working copy is a copy of the files, not a git worktree of the project: there "
     "is no branch of its work to push from it - its work goes out by take_in"
 )
+# ...said with the forms `push_judge.read` reads, exactly (k-push-2 G106).
 NOT_READ_PUSH = (
-    "KOLONİ sends only a push it can read, one a line, run at the project's top folder - the "
-    "branch checked out, a force push of it, main, a tag, a delete or another remote by its name: "
-    "use the git tool's push"
+    "KOLONİ reads only one plain push line, alone, run at the project's top folder: "
+    "`git push [-u] origin [<branch>]` (main or master by name too), "
+    "`git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or -f; not main or "
+    "master), `git push [-u] [--force-with-lease] <remote> <branch>`, "
+    "`git push <remote> --delete <branch>`, `git push <remote> tag <tag>` - or the git tool's "
+    "push, which never forces. A force push of main or master is read in no form: the user pushes "
+    "it themselves"
 )
 # The git tool's own push of a branch whose upstream has another name (`feature:develop`): a line
 # `push_judge.read` does not read - KOLONİ sends a branch under its own name alone.
@@ -759,8 +764,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         why: str, model: str = "", no: bool = False, pr: bool = False
     ) -> tuple[str, dict]:
         """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
-        (`no`, `model` answered it) or KOLONİ's hold; `pr`: a pull request's."""
-        return "", push_judge.refusal(why, model, no, pr)
+        (`no`, `model` answered it) or KOLONİ's hold, told as one that says how to send it where
+        its why does (`push_judge.tells_a_way`, a line not read, a CLI's own); `pr`: a pull
+        request's."""
+        again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
+        return "", push_judge.refusal(why, model, no, pr, again)
 
     async def _push_takes(
         self: "AgentRunner",
