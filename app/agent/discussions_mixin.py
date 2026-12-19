@@ -12,7 +12,6 @@ from app.agent.ctx import Ctx
 from app.agent.model_gate import for_agent
 from app.agent.words import (
     ANSWER_TOOLS,
-    LEADS_LATER,
     PAID_NO,
     TURN_ANSWERED,
 )
@@ -33,7 +32,6 @@ from app.db.settings_models import app_settings
 from app.llm.model_native import CodexNativeClient
 from app.llm.providers import NotListed, allowed
 from app.shapes.serialize import discussion_out, discussion_post_out
-from app.teams import candidates_apart
 from app.teams.discussion import (
     WHY,
     fit,
@@ -44,14 +42,13 @@ from app.teams.discussion import (
     transcript,
 )
 from app.teams.roles import (
-    Door,
     closed,
     effective_tools,
-    find_agent_role,
+    find_role,
     list_roles,
     shown_name,
 )
-from app.teams.team import ONLY_IN_THE_PROJECT, Would, only_in_project, would_run
+from app.teams.team import Would, would_run
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -174,15 +171,13 @@ class DiscussionsMixin:
         opened, where a new member would be opened after the turn's last answer, and where a new
         member would break the turn's limits, need the user's approval or word, or run on a
         provider or model that cannot have it (`_discuss_joins`, `_discuss_role`,
-        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). In a recipe's
-        step the members it opens are the step's agents, as spawn_agent opens them: the step goes
-        on as the discussion ends - it writes no file. The discussion ends by agreement, the round
+        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). The discussion
+        ends by agreement, the round
         limit, the budget, too few members left, or the user (`WHY`). Another discussion of the
         turn may go on beside it: a member of both speaks in one at a time (`_speak`: its turn's
         lock)."""
         topic, invited, rounds = plan_discussion(args)
         with self._factory() as session:
-            self._start_runs(session, ctx, None)
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
             approval = own.spawn_approval
@@ -194,38 +189,31 @@ class DiscussionsMixin:
                 ).all()
             )
             opened = self._opened_this_turn(session, ctx.run_id)
-            recipe = self._in_a_recipe(ctx)
-            named = self._names_past(session, ctx)
-            teams = self._door(session, ctx)
+            named = self._named(session, ctx.run_id)
             # (Those it may invite now: as spawn_agent's list.)
             role_names = ", ".join(
-                shown_name(r.name) for r in list_roles(session) if not closed(r, teams, named)
+                shown_name(r.name) for r in list_roles(session) if not closed(r, named)
             )
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
-            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
             for name in invited:
                 if name.casefold() == ctx.name.casefold():
                     raise ToolError("leave yourself out of `with`: you take part yourself")
                 known = here.get(name.casefold())
-                if known is not None and known.agent_id in apart:
-                    raise ToolError(candidates_apart.NOT_WITH_A_SIBLING.format(name=known.name))
                 if known is not None:
                     self._discuss_joins(ctx, known, states)
                     plans.append((known, None))
                     continue
-                role = self._discuss_role(session, ctx, name, here, role_names, teams, named)
+                role = self._discuss_role(session, ctx, name, here, role_names, named)
                 new = sum(1 for _known, spec in plans if spec is not None)
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
                 self._discuss_unasked(role, approval)
-                # shortcut: no `step` here (no pass-over as a step): a recipe's discussion member
-                # on a provider it cannot be a step on is refused below; pass it if that is seen.
                 would = would_run(session, role, conversation, tools=tools)
                 provider, model_name = would.provider, would.model_id
                 self._discuss_paid(session, ctx, role, conversation, provider, tools, approval)
-                self._discuss_on(session, ctx, role, would, tools, recipe)
+                self._discuss_on(session, ctx, role, would)
                 # (The user's list for agents holds for a new member too: `model_gate`.)
                 model_name, off, _took = for_agent(would, role, provider, model_name)
                 if off is not None:
@@ -244,7 +232,7 @@ class DiscussionsMixin:
                     )
                 )
 
-        members = self._discuss_opens(ctx, call_id, topic, plans, recipe)
+        members = self._discuss_opens(ctx, topic, plans)
 
         with self._factory() as session:
             talk = Discussion(
@@ -297,19 +285,7 @@ class DiscussionsMixin:
         _talk, _members, said_all = self._posts(talk_id)
         kept = memory(topic, outcome, said_all)
         self._discuss_told(ctx, members, kept, left, last_word)
-        told = ""
-        for member, new in members if recipe else ():
-            if new:  # (Its step's places, as a step's agents end theirs.)
-                told = (
-                    await self._after_step(
-                        ctx,
-                        member,
-                        member.agent_id not in left,
-                        self._found(member, last_word.get(member.agent_id)),
-                    )
-                    or told
-                )
-        return "succeeded", f"The discussion ended: {WHY[outcome]}\n\n{said_all}{told}"
+        return "succeeded", f"The discussion ended: {WHY[outcome]}\n\n{said_all}"
 
     def _discuss_cut(
         self: "AgentRunner",
@@ -355,14 +331,11 @@ class DiscussionsMixin:
         name: str,
         here: dict[str, Ctx],
         role_names: str,
-        teams: Door,
         named: frozenset[str],
     ) -> Role:
         """`_discuss`: the role a new member is invited in - one there is, and may be opened."""
-        role = find_agent_role(session, name)
+        role = find_role(session, name)
         if role is None:
-            if self._a_lead(session, ctx.cid, name):
-                raise ToolError(f"{name} is not at work yet: {LEADS_LATER}")
             agents = ", ".join(c.name for c in here.values() if c is not ctx)
             raise ToolError(
                 f"{name} is neither an agent of this turn nor a role. "
@@ -371,7 +344,7 @@ class DiscussionsMixin:
         if ctx.run_id in self._answered:  # (none opened after the last answer)
             raise ToolError(TURN_ANSWERED)
         # The same door as spawn_agent's.
-        shut = closed(role, teams, named)
+        shut = closed(role, named)
         if shut:
             raise ToolError(f"{shut}. Roles: {role_names}.")
         return role
@@ -387,16 +360,12 @@ class DiscussionsMixin:
         max_agents: int,
     ) -> None:
         """`_discuss`: a new member is within the turn's limits - how deep, how many."""
-        if self._level(ctx) + 1 > max_depth:
+        if ctx.depth + 1 > max_depth:
             raise ToolError(
                 f"depth limit reached: no {role.name} can be opened below you. "
                 "Invite agents that already exist."
             )
-        # (In a recipe, what its step draws.)
-        step = self._recipe_count(session, ctx, role, max_agents)
-        if step is not None and step[0] + new >= step[1]:
-            raise ToolError(step[2])
-        if step is None and opened + new >= max_agents:
+        if opened + new >= max_agents:
             raise ToolError(
                 f"limit of {max_agents} sub-agents per turn reached: no {role.name} "
                 "can be opened. Invite agents that already exist."
@@ -446,12 +415,10 @@ class DiscussionsMixin:
         ctx: Ctx,
         role: Role,
         would: Would,
-        tools: list[str],
-        recipe: bool,
     ) -> None:
         """`_discuss`: a new member can be had on the provider and model it would run on: refused
         where the model is not listed, is closed to agents, or its provider is past its limit
-        (`past_its_limit`), and, in a recipe, where the client would write in the project itself."""
+        (`past_its_limit`)."""
         provider, model_name = would.provider, would.model_id
         try:
             allowed(provider, model_name)
@@ -461,12 +428,9 @@ class DiscussionsMixin:
             raise ToolError(would.refused.to_agent)
         if over := past_its_limit(session, provider):  # (past its limit, as for any sub-agent)
             raise ToolError(over)
-        if recipe and only_in_project(self.providers.client(provider, model_name), tools):
-            # (As `_propose`: gone on with later, it would write in the project itself.)
-            raise ToolError(ONLY_IN_THE_PROJECT.format(provider=shown_name(provider.name)))
 
     def _discuss_opens(
-        self: "AgentRunner", ctx: Ctx, call_id: str, topic: str, plans: list[tuple], recipe: bool
+        self: "AgentRunner", ctx: Ctx, topic: str, plans: list[tuple]
     ) -> list[tuple[Ctx, bool]]:
         """`_discuss`'s members, those invited that are not agents yet opened - and itself last."""
         members: list[tuple[Ctx, bool]] = []
@@ -491,11 +455,8 @@ class DiscussionsMixin:
                 model=model,
                 model_name=model_name,
                 provider_id=provider_id,
-                # (In a recipe: where a card of its step is put.)
-                call_id=call_id if recipe else None,
             )
             self._set_agent(ctx.cid, new_ctx.agent_id, started_at=now())
-            self._in_run(ctx, new_ctx, role)
             members.append((new_ctx, True))
         members.append((ctx, False))
         return members

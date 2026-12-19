@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.ctx import Ctx
-from app.agent.words import LEADS_LATER
 from app.api.usage import over_limit
 from app.db.models import (
     ChannelMessage,
@@ -39,13 +38,10 @@ from app.shapes.serialize import (
 from app.teams.roles import (
     LEARN,
     LOOKUP,
-    chat_teams,
     check_name,
     check_tools,
     expert_tools,
     find_role,
-    is_judge,
-    is_team_lead,
     landing_kind,
     name_taken,
 )
@@ -58,61 +54,15 @@ if TYPE_CHECKING:
 # The line, as the lead writes it: plain or in bold.
 SAY_LINE = re.compile(r"^\*{0,2}Say:\*{0,2}\s*(.+)$")
 
-# What the chat is told once, a Codex Orchestrator in native mode at a chat with a recipe: it
-# may open the team's roles over MCP, and then the recipe runs - only it often does not.
-CODEX_NATIVE_NO_RECIPE = (
-    "Codex in native mode often does the work itself instead of running "
-    "this chat's teams and recipes — for them to run every time, switch its "
-    "'How it runs' to step on the Models page."
-)
-
 
 def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
-    if is_team_lead(session, role):  # (its agent is opened only once its team starts)
-        return (
-            f"there is already a role named {role.name}: a team's lead - "
-            f"{LEADS_LATER}. Make no role for it"
-        )
-    if is_judge(role):
-        return (
-            f"there is already a role named {role.name}: it is KOLONİ's own, never opened by an "
-            "agent - pick another name"
-        )
     return f"there is already a role named {role.name}; open a sub-agent in it with spawn_agent"
 
 
 class RoomsMixin:
     """The part of the agent runner for the role and knowledge tools, the user's word on a proposed
     sub-agent, the channel between agents and the last answer of a turn."""
-
-    def _native_no_recipe(self: "AgentRunner", ctx: Ctx) -> None:
-        """Tell the chat, once, that Codex as the Orchestrator in native mode often does the work
-        itself instead of running the chat's teams and recipes (`CODEX_NATIVE_NO_RECIPE`): it may
-        open the teams' roles over KOLONİ's tools, but often opens no sub-agent and writes the code
-        itself; in step mode it runs them. Said as the Orchestrator's turn starts, at a chat whose
-        teams are on (`_rows`).
-        Nothing for another CLI, a sub-agent, or where it was said already."""
-        if ctx.depth or not getattr(ctx.model, "native", False):
-            return
-        with self._factory() as session:
-            provider = session.get(Provider, ctx.provider_id or "")
-            if (
-                provider is None
-                or provider.kind != "codex_cli"
-                or not self._rows(session, ctx.cid)
-                or session.scalar(
-                    select(Message.id)
-                    .where(
-                        Message.conversation_id == ctx.cid,
-                        Message.role == "koloni",
-                        Message.content == CODEX_NATIVE_NO_RECIPE,
-                    )
-                    .limit(1)
-                )
-            ):
-                return
-        self._koloni_line(ctx.cid, ctx.run_id, CODEX_NATIVE_NO_RECIPE)
 
     def decide_spawn(self: "AgentRunner", agent_id: str, decision: str) -> bool:
         """Deliver the user's approve or reject for a proposed sub-agent. False where no proposal
@@ -274,9 +224,6 @@ class RoomsMixin:
                 raise ToolError(_taken(session, existing))
             if known and (taken := knows.folder_taken(session, project_id, known)):
                 raise ToolError(taken)  # (and its knowledge's folder)
-            # In no team: put in the chat's, the Orchestrator would get round the teams the
-            # user chose with a role of any tools; the user puts it in one on the Agents page.
-            held = chat_teams(session, session.get_one(Conversation, ctx.cid)).teams
             role = Role(
                 name=name,
                 description=description.strip(),
@@ -295,12 +242,7 @@ class RoomsMixin:
             session.commit()
             payload = role_out(role)
         self.bus.emit(ctx.cid, ctx.run_id, "role.created", payload)
-        opened = (
-            "It is in no team, and this chat keeps to its teams: it is opened only once the "
-            "user names it or puts it in one of them."
-            if held
-            else "Open a sub-agent in it with spawn_agent."
-        )
+        opened = "Open a sub-agent in it with spawn_agent."
         if known:
             opened += (
                 " It is an expert: it learns its sources when it is asked to (learn), or "

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import OwnCommand, Project, Role, new_id
 from app.shapes.schemas import OwnCommandIn, OwnCommandOut, OwnCommandPatch
-from app.teams.roles import find_agent_role
+from app.teams.roles import find_role
 
 router = APIRouter(
     prefix="/api/own-commands", tags=["own commands"], dependencies=[Depends(require_origin)]
@@ -63,7 +63,7 @@ def _check(session: Session, command: OwnCommand) -> None:
         raise HTTPException(422, "unknown project")
     if command.role is not None:
         # (One an agent may be opened in: not a team's lead.)
-        role = find_agent_role(session, command.role)
+        role = find_role(session, command.role)
         if role is None:
             raise HTTPException(422, f"there is no role named {command.role}")
         command.role = role.name

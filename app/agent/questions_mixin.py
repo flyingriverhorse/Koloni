@@ -101,10 +101,10 @@ class QuestionsMixin:
         card. Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched or not."""
         text, options = plan_question(args)
         if text.casefold().startswith(READY_FOR_YOU.casefold()):
-            # (The page would draw it as KOLONİ's own card where a recipe ends, with its Take in.)
+            # (The page would draw it as KOLONİ's own card, with its Take in.)
             raise ToolError(
                 f'a question may not start with "{READY_FOR_YOU}": '
-                "that is KOLONİ's own card where a recipe ends. Ask it in other words."
+                "that is KOLONİ's own card. Ask it in other words."
             )
         key = (ctx.agent_id, text, tuple(one for one in options if one != "Stop"))
         asked = self._asked_again.setdefault(ctx.run_id, {})
@@ -129,11 +129,7 @@ class QuestionsMixin:
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
         if ctx.depth:  # (the Orchestrator's: it answers, asks the user, or nobody does)
-            self._asked_at_step(ctx, True)  # (a recipe's step it asks approval of: on its row)
-            try:
-                status, said, given = await lead_questions.ask(self, ctx, text, options)
-            finally:
-                self._asked_at_step(ctx, False)
+            status, said, given = await lead_questions.ask(self, ctx, text, options)
             asked[key] = (count + 1, given or answer or "")
             return status, said
         ids: list[str] = []

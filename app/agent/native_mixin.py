@@ -256,9 +256,9 @@ class NativeMixin:
         with self._factory() as session:
             own = app_settings(session)
             always = own.spawn_approval == "always"
-            if always or self._level(ctx) + 1 > own.spawn_max_depth:
+            if always or ctx.depth + 1 > own.spawn_max_depth:
                 return {}
-            door, named = self._door(session, ctx), self._names_past(session, ctx)
+            named = self._named(session, ctx.run_id)
             closed_here = self._closed_here(ctx)
             lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             caps = self._caps(ctx)
@@ -277,7 +277,7 @@ class NativeMixin:
                     not role.inside_cli
                     or not tools
                     or name in given
-                    or closed(role, door, named)
+                    or closed(role, named)
                     or ("run" in withheld and "run_command" in capped)
                     or ("write" in withheld and can_change_things(capped))
                 ):

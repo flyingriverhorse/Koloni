@@ -16,15 +16,9 @@ ANSWER_PREFIX = "The user answered: "
 FINDING_KINDS = ("code", "ui", "security", "docs", "test", "data")
 MAX_FINDINGS, MAX_WHAT = 50, 500
 
-# The card's word for running a step on another provider (`CANT_RUN_ON`).
-RUN_THERE = "Run there"
-# The card where a chat's recipes meet - KOLONİ's own; an agent's question may not
+# A card of KOLONİ's own; an agent's question may not
 # start so (`_agents_question`), or the page would draw it as that card.
 READY_FOR_YOU = "Ready for you"
-# The card's words for the same agent going on, on the same model - at its limit's reset,
-# or once the user signed in again (what it is told then: `GO_ON_WORDS`).
-GO_ON_AT = "Go on at "
-RECONNECT = "Reconnect"
 
 # A file of a working copy that holds one - or could not be read to look - is left there
 # (`_merge_file`).
@@ -153,9 +147,6 @@ NOT_IN_A_COPY = (
 TURN_ANSWERED = (
     "the turn is over: the Orchestrator gave its last answer, and no agent is opened after it"
 )
-# Seen live: told "neither an agent nor a role", an Orchestrator spent ten calls on a room of
-# team leads before any team started. Said where a team's lead is asked for before it is opened.
-LEADS_LATER = "team leads exist once their team starts: start the teams (spawn their leads)"
 
 # What cannot reach an agent at work in its CLI (Copilot's and agy's own sessions).
 CANT_UNDO = "can't be undone: "  # (a Change's: not said of a message)
@@ -174,9 +165,6 @@ FROM = {
     ),
 }
 
-# (In Manual, except in a night's job, no lead is opened beside another - one opened in a later
-# message would wait for the first one's whole recipe.)
-SAME_MESSAGE = "open the leads you need in the same message: they work at the same time"
 
 # How KOLONİ's words open, sent into a CLI's turn while it works (its user line).
 STEERED = "KOLONİ passes this on while you work; it comes after everything above:"
@@ -191,27 +179,6 @@ PAID_NO = (
     "do this part another way, or say why it cannot be done"
 )
 
-# What the opener of an agent at a recipe's review step is told under its report where it ran
-# no check of its own on record (`AgentRunner._ran_nothing`): a measured fact, no finding - the
-# opener decides.
-RAN_NOTHING = "KOLONİ's record: {name} has no test run of its own on record{why}."
-# ({why}: ' ("<the line>" was not run: declined or refused)', where `ledger.declined` found one)
-# A recipe's reproduce step that left on record no test run that failed - really ran
-# tests - showed no bug (`reproduce_step.unshown`): a fact told, nothing held.
-# (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
-NOT_REPRODUCED = (
-    "Reproduce did not show a failing test: no test run of its own on record failed - a "
-    "pipe or a second command after the test line hides its exit code"
-)
-# ...one whose failing run counts only with the copy's test files as they were then
-# (`reproduce_step.unshown`): changed since, or none kept of then (a run before 0.1.13).
-TESTS_CHANGED = (
-    "Reproduce did not show a failing test: its test files changed after its failing run ({files})"
-)
-NONE_KEPT = (
-    "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
-    "test run failed"
-)
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
@@ -253,38 +220,7 @@ REVIEW_YOURS = (
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
 PLAN_GO = "Go ahead: carry out the approved plan below."
 APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
-# What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
-# under its task (`AgentRunner._step_says`).
-# Advice, not held: a step that wrote its test and ran none goes on - its lead is told
-# `NOT_REPRODUCED` and decides.
-REPRODUCE_FIRST = (
-    "This step only shows the bug: write a test that fails because of it, run it, "
-    "and report the failing output. Do not fix the bug in this step - the next step "
-    "does, and this test must pass after it. Do it yourself: open no other agent. Run the "
-    "test command plain - no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code."
-)
-# ...and the agent of the step after it, where that step's agents changed more than tests
-# (`reproduce_step.fixed_before`): it checks the fix there, as a fix of its own.
-FIX_IN = (
-    "The step before changed {files} beside its test: the fix may be in already. Run the failing "
-    "test it wrote; where the fix holds, check it and finish - else fix it."
-)
-# How such a step's why is told - to its lead under its report, and to the step after it under
-# its task (`reproduce_step.fixed_before`).
-UNSHOWN_TOLD = "KOLONİ's record: {why}."
 
-# What it changed in the recipe's copy stays there, taken in with the recipe's work.
-OUTRUN = (
-    "Stopped by KOLONİ: another branch of its group was done first (Wait for: the first one "
-    "done); what it changed stays in the work"
-)
-# What its opener is told of it - no failure, nothing to try again: once an opener read
-# OUTRUN as one and opened the role again, one tier up, onto a paid provider.
-OUTRUN_TOLD = (
-    "the recipe stopped this branch on purpose: another branch was done first; its "
-    "work is not wanted - do not open it again. It is no failure: no other model, "
-    "tier or provider is needed"
-)
 
 # What every role has: an agent with these and nothing else can do no work.
 NOT_WORK = frozenset(
@@ -339,10 +275,7 @@ STOP_DONE_UNSEEN = (
     "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
-STOP_KOLONIS = (
-    "{name} is KOLONİ's - a step of a recipe, not one you opened: the user's Stop of its team "
-    "stops it"
-)
+STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"

@@ -21,23 +21,12 @@ class AsideMixin:
         why: str,
     ) -> None:
         """Keeps what the agent `owner` changed in its working copy, where its work is over
-        and nothing takes it in by itself (a recipe's work its turn ended before taking in, a
-        candidate not picked): the copy stays, kept as a kept copy is (`_keep_copy`, `why` its
-        reason), for the user's choice to take in or throw away (`decide_kept`). A copy that
-        changed nothing (a new file git ignores alone is no change) is not kept. Does nothing
-        where `owner` has no copy. A candidate's (its turn ended
-        before its step's pick) is no card: its copy stays on disk, where it is said in the chat
-        (`_leave_copy`)."""
+        and nothing takes it in by itself: the copy stays, kept as a kept copy is (`_keep_copy`,
+        `why` its reason), for the user's choice to take in or throw away (`decide_kept`). A copy
+        that changed nothing (a new file git ignores alone is no change) is not kept. Does nothing
+        where `owner` has no copy."""
         copy = self._copies.get(owner)
         if copy is None:
-            return
-        if owner in self._candidates and (known := self._ctxs.get(owner)) is not None:
-            from app.agent.candidates_pick import LEFT  # (it imports the agent's modules)
-            from app.teams.candidates import shown_name
-
-            if path := self._leave_copy(owner):
-                said = LEFT.format(name=shown_name(known.name, 0), path=path).strip()
-                self._koloni_line(known.cid, known.run_id, said)
             return
         if any(not copy.ignored(one[0]) for one in copy.changes()):
             self._keep_copy(owner, why)  # (not for a new file git ignores alone)

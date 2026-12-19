@@ -491,10 +491,10 @@ class LimitsMixin:
         opener is told to try another way (`_try_another_way`), and the loop guard's stop takes
         its last step (`_last_step_due`). The stop is also counted against its role in the turn
         (`_third_opening`), once while it stays marked (a call beside the one that stopped it may
-        stop it again) - but not for an agent of a step of a team's recipe, nor one KOLONİ's own
-        look opened (a `koloni_` call): what they open is theirs."""
+        stop it again) - but not for one KOLONİ's own look opened (a `koloni_` call): what it opens
+        is its own."""
         self._set_agent(cid, agent_id, stopped_by_koloni=True)
-        counts = agent_id not in self._koloni_stopped and agent_id not in self._in_recipe
+        counts = agent_id not in self._koloni_stopped
         self._koloni_stopped[agent_id] = why
         ctx = self._ctxs.get(agent_id)
         with self._factory() as session:
@@ -525,17 +525,14 @@ class LimitsMixin:
             return STOPPED_CIRCLING.format(name=name, why=error)
         return ""
 
-    def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str, recipe: bool) -> str:
+    def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str) -> str:
         """`_propose`, before an agent of `role` is opened (spawn_agent, a go on): where KOLONİ
         stopped STOPPED_TWICE of the role's agents in this turn (`_koloni_stop`), it is opened only
         on the user's word: the spawn's own card asks it, whatever "Ask before opening" says, with
         THIRD_ASKED as its reason (`chosen_why`; the Orchestrator never answers that card for the
         user: `_spawn_word`). "": no such opening - fewer
-        stops, a step of a team's recipe (`recipe`), or a call of KOLONİ's own."""
-        if (
-            recipe
-            or self._stopped_roles.get(ctx.run_id, Counter())[role.casefold()] < STOPPED_TWICE
-        ):
+        stops, or a call of KOLONİ's own."""
+        if self._stopped_roles.get(ctx.run_id, Counter())[role.casefold()] < STOPPED_TWICE:
             return ""
         with self._factory() as session:
             call = session.get(ToolCall, call_id)
@@ -949,7 +946,7 @@ class LimitsMixin:
         with why (AGENT_IDLE), which its opener hears as of any agent that failed; the turn goes
         on. A CLI session is busy while it is heard from (`last_event_at`: a word or a call),
         which is all that shows of its model's time.
-        shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
+        shortcut: one `stop_agent` cannot stop - one not opened by
         spawn_agent, a turn on a message - is told, then left to its loop guard and the turn's
         clocks; its clock ends here. Stop those too if one is seen idle.
         shortcut: no last step after the idle clock's stop: it cancels the agent's task; end it at

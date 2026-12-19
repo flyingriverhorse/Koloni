@@ -15,8 +15,7 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   the record says the Orchestrator did it, which files it brought in and the words it quoted. Its
   `way` (0.2.1) does what the card's Merge, Open pull request or Discard does: a pull request past
   the git tool's own asking of its push (`_pr_asked`: the push question), a discard that destroys
-  nothing holding work (`_left_waiting`).
-A recipe's work is its team lead's branch, on one card (T2)."""
+  nothing holding work (`_left_waiting`)."""
 
 import asyncio
 import contextlib
@@ -206,21 +205,16 @@ class TakeInMixin(TakeInWaysMixin):
 
     def _gets_branch(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
-        6): one that may change things - or a team's lead, whatever its tools (T2): its helpers,
-        a recipe's steps' agents, write in its worktree -, opened by the Orchestrator of a turn
-        that takes work in itself (`_takes_in`: any but a plan turn) - an agent of one part too: its
-        branch holds the whole project, its commands run in its part (K2) - not a candidate (it
-        still has a copy of its kind), nor a
-        CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer
-        (`_review_commands`: it looks at the work where it is, `_copy_owner`)."""
-        lead = ctx.agent_id in self._leads
+        6): one that may change things, opened by the Orchestrator of a turn that takes work in
+        itself (`_takes_in`: any but a plan turn) - an agent of one part too: its branch holds the
+        whole project, its commands run in its part (K2) - not a CLI that works in the project
+        itself (`only_in_project`: waited for), nor a Reviewer (`_review_commands`: it looks at the
+        work where it is, `_copy_owner`)."""
         return (
             ctx.depth == 1
-            and (lead or can_change_things(ctx.tools))
+            and can_change_things(ctx.tools)
             and ctx.agent_id not in self._review_commands
             and not only_in_project(ctx.model, ctx.tools)
-            and ctx.agent_id not in self._candidates
-            and (lead or ctx.agent_id not in self._in_recipe)
             and self._takes_in(ctx.run_id)
             and self._opened_by_lead(ctx)  # (not one KOLONİ opened itself before 0.2.0)
         )
@@ -269,13 +263,11 @@ class TakeInMixin(TakeInWaysMixin):
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
-        work in (`_takes_in`), not a candidate's, its copy of the project itself - whoever opened
-        it (K3b-1: one an agent opened too - its card is in the Orchestrator's list, take_in finds
-        it by name): a recipe's lead's branch too, one card a team."""
+        work in (`_takes_in`), its copy of the project itself - whoever opened it (K3b-1: one an
+        agent opened too - its card is in the Orchestrator's list, take_in finds it by name)."""
         return (
             bool(owner.depth)
             and self._takes_in(owner.run_id)
-            and owner.agent_id not in self._candidates
             and owner.root is not None
             and _project_key(copy.project) == _project_key(owner.root)
         )

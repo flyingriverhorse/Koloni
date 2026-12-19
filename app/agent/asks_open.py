@@ -42,7 +42,7 @@ HELD = LET_GO
 WHILE_ASKED = frozenset(
     {
         *("list_dir", "read_file", "search", "recall", "recall_output", LOOKUP, "use_skill"),
-        *("read_notes", "read_status", "read_backlog", "read_shared"),
+        *("read_notes", "read_status", "read_backlog"),
         "agents_at_work",
     }
 )

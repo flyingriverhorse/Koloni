@@ -21,7 +21,7 @@ from app.db.models import Agent, Conversation, Message, Project, Run, ToolCall, 
 from app.judge import injection
 from app.memory import earlier, knows
 from app.shapes.serialize import message_out
-from app.teams import candidates_apart, handoff
+from app.teams import handoff
 from app.teams.roles import LOOKUP, find_role
 from app.todo.stories import YOU
 from app.toolbox.tools import ToolError, parse_arguments
@@ -65,13 +65,12 @@ class MemoryMixin:
         project's documents for an Orchestrator that can read files and, for an agent in a part,
         the part's instructions and where it works; then the user's rules and the facts of the
         core that its work names the subject of (`kept.briefing`); what the project's last agents
-        on this work did and left (`handoff`; for an Orchestrator, in a new conversation only,
-        with the project's last commits read off git); and, for a team's new lead, what the leads
-        noted for its team in the turn before. Its work is its task and role for a sub-agent; the
-        Orchestrator's is the user's message of the turn. Looking the rest up is spoken of only
-        to an agent that is offered `recall` in that request (`can_recall`). It is read when the
-        agent takes its first step and the same from then on; the facts come back only the first
-        time - for `_briefed_with`, once the request they are in has been built - and are None
+        on this work did and left (`handoff`; for an Orchestrator, in a new conversation only, with
+        the project's last commits read off git). Its work is its task and role for a sub-agent; the
+        Orchestrator's is the user's message of the turn. Looking the rest up is spoken of only to
+        an agent that is offered `recall` in that request (`can_recall`). It is read when the agent
+        takes its first step and the same from then on; the facts come back only the first time -
+        for `_briefed_with`, once the request they are in has been built - and are None
         after that."""
         if ctx.agent_id in self._briefed:
             return self._briefed[ctx.agent_id], None
@@ -114,7 +113,6 @@ class MemoryMixin:
                     ctx.part,
                     handoff.paths_in(work or ""),
                     ctx.cid,
-                    self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id),
                 )
                 if ctx.depth == 0:
                     # ...and the project's last commits, read off git (no git: nothing).
@@ -122,21 +120,7 @@ class MemoryMixin:
                         p for p in (handed, handoff.commits(project.root_path)) if p
                     )
             self._handed_from[ctx.agent_id] = from_ids
-            noted = ""
-            if (
-                ctx.depth == 1
-                and not ctx.continues_id
-                and not ctx.discussion
-                and (team := self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id))
-                and self._leads_teams(session, ctx)
-            ):
-                # A team's new lead is given what the leads noted for its team in
-                # the turn before (and what a room between teams decided, before 0.1.10). Once: the
-                # briefing is built once an agent (`_briefed`); a new turn's lead is a new agent.
-                # shortcut: not in a plain chat (no project: nothing is briefed there at all);
-                # lift it above the project check if teams are run in plain chats.
-                noted = self._noted_for_team(session, ctx, team[0])
-            said = "\n\n".join(p for p in (said, handed, noted) if p)
+            said = "\n\n".join(p for p in (said, handed) if p)
             if ctx.depth == 0 or ctx.part:
                 # The Orchestrator is given the folder's AGENTS.md or CLAUDE.md, read only;
                 # an agent in a part of the project map that too, then the part's, and where it is.
@@ -271,9 +255,6 @@ class MemoryMixin:
             raise ToolError(
                 "nothing is written into the memory in a turn taken on a message or in a discussion"
             )
-        with self._factory() as session:
-            if self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id):
-                raise ToolError(candidates_apart.NO_MEMORY)
         try:
             asked = kept.plan_remember(args)
             source, checked = None, None

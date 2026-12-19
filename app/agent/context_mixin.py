@@ -119,7 +119,7 @@ LANGUAGE_PROMPT = (
 # place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
 # "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.
 # shortcut: what is read off free words in English (`handoff._ERROR`) goes unseen in another
-# language; COULD_NOT knows Turkish too. Add that language's words where a missed one is met.
+# language. Add that language's words where a missed one is met.
 KEPT_ENGLISH = (
     "`## Findings`, a finding's `| kind: <kind> | role: <role> | blocking` (or `| suggestion`) "
     f"with its kind ({', '.join(FINDING_KINDS)}) and the role's name as given, "
@@ -191,7 +191,7 @@ FINDINGS_PROMPT = (
     "no finding: say it on a line of its own before that section, `Already failing before: "
     "<what>`."
 )
-# ...and what it is told in place of FINDINGS_PROMPT and CHECKED_PROMPT.
+# ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
     "Hand your report in with StructuredOutput. `report` is your report in words, with no "
     "finding in it: each finding goes in `findings` only - what it is, its kind (one of "
@@ -201,20 +201,6 @@ SCHEMA_FINDINGS_PROMPT = (
     "a nicety, style or idea is not blocking. With nothing found, `findings` is empty. A finding "
     "is about the work you were given to check; what was already failing before it (an old "
     "broken test, say) is no finding: it goes in `failing_before`."
-)
-SCHEMA_CHECKED_PROMPT = (
-    "Say in `report` what you checked: the files you read, the commands you ran and what they gave."
-)
-# Told after it to an agent of a recipe's review step: what it checked, for whoever reads the
-# report (KOLONİ reads its record instead - the "What it did" line under every report).
-CHECKED_PROMPT = (
-    "Before that section, say what you checked in one line: `Checked: <the files you read, the "
-    "commands you ran and what they gave>`."
-)
-# ...and to one whose step goes on to a step that runs only if a problem was found (a fix).
-FIX_AFTER_PROMPT = (
-    "Here every test or command that fails is a finding, failing before or not: the step after "
-    "yours fixes what you find. Never end with `Findings: none` while one fails."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -233,8 +219,7 @@ HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings, each for a role: hand each blocking finding "
     "to the role it names, by opening that role with spawn_agent and findings_from set to the "
     "agent that found it - one about what the user asked for; tell the user of the others and "
-    "of every suggestion, do not have them done. In a recipe, its loop's findings are handed "
-    "on as it goes back. "
+    "of every suggestion, do not have them done. "
     # Seen live: "Coder waits for your answer" of a Coder that had finished
     "A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "
@@ -848,7 +833,7 @@ class ContextMixin:
 
     def _alone(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a turn's Orchestrator worked alone: no other agent of the turn on record (a
-        sub-agent, one in a discussion - at work or back), no recipe's row.
+        sub-agent, one in a discussion - at work or back).
         Only such an Orchestrator is started again by itself (`_summarised_again`): nothing of its
         turn is left open for a second start to lose or do twice.
         shortcut: the narrow first version - an Orchestrator whose sub-agents are all back, say, is
@@ -859,7 +844,7 @@ class ContextMixin:
                 .where(Agent.run_id == ctx.run_id, Agent.id != ctx.agent_id)
                 .limit(1)
             )
-        return others is None and not self._in_a_recipe(ctx)
+        return others is None
 
     async def _summarised_again(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> bool:
         """An Orchestrator refused for its size, about to be started again (`_loop_again`): its
@@ -1419,8 +1404,6 @@ class ContextMixin:
                 f"\n\nYou are the {self._titled(session, cid, ctx.role, 'agent')}. "
                 f"{ctx.instructions}"
             )
-        if kept_work := self._kept_recipes(session, ctx):
-            system += "\n\n" + kept_work
         if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
             system += "\n\n" + still
         if noted := self._noted_told(session, ctx, has):  # (decisions of earlier answers, G101)
@@ -1494,12 +1477,10 @@ class ContextMixin:
             system += "\n\n" + mapped
         if about := self._about.get(ctx.agent_id):
             system += "\n\n" + about
-        # One that writes and runs code runs the tests near its change - not a recipe's
-        # check, whose job is the checking.
+        # One that writes and runs code runs the tests near its change.
         if (
             "run_command" in ctx.tools
             and WRITE_TOOLS & set(ctx.tools)
-            and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
             # (the whole suite is the Orchestrator's to run)
@@ -1512,17 +1493,8 @@ class ContextMixin:
             system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer in the project: where tests run)
         if self._tells_findings(session, ctx):
             schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
-            system += (
-                " "
-                + (SCHEMA_FINDINGS_PROMPT if schema else FINDINGS_PROMPT).format(
-                    roles=", ".join(self._open_roles(session, ctx))
-                )
-                + (
-                    " " + (SCHEMA_CHECKED_PROMPT if schema else CHECKED_PROMPT)
-                    if ctx.agent_id in self._reviews
-                    else ""
-                )
-                + (" " + FIX_AFTER_PROMPT if ctx.agent_id in self._before_fix else "")
+            system += " " + (SCHEMA_FINDINGS_PROMPT if schema else FINDINGS_PROMPT).format(
+                roles=", ".join(self._open_roles(session, ctx))
             )
         if links:
             # Unless it goes on from an earlier agent: then its history begins
@@ -1771,9 +1743,7 @@ class ContextMixin:
                 {
                     "role": "user",
                     "content": board.handed(
-                        board.labelled(family.get(writer, ("another agent", None))[0], post)
-                        if writer
-                        else None,
+                        family.get(writer, ("another agent", None))[0] if writer else None,
                         self._note_from(ctx, writer, post),
                         row.content,
                         post.koloni,

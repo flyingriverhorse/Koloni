@@ -1377,9 +1377,9 @@ def is_kept_code(parts: Sequence[str]) -> bool:
     )
 
 
-# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes,
+# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings,
 # experts' guides, shared notes, and the scratch's ignore file.
-KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge/", "shared/")
+KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "knowledge/", "shared/")
 
 
 def stray_in_koloni(rel: str) -> bool:

@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import and_, literal_column, or_, select
-from sqlalchemy.orm import object_session
 
 from app import git
 from app.agent.ctx import TERMINAL, Ctx
@@ -36,7 +35,6 @@ from app.db.models import (
     Agent,
     Command,
     Conversation,
-    ConversationTeam,
     Discussion,
     Event,
     FileChange,
@@ -51,8 +49,6 @@ from app.db.models import (
     now,
 )
 from app.judge import masking
-from app.shapes.schemas import ChatTeamOut
-from app.teams import recipe_run
 from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
@@ -973,7 +969,6 @@ def recover_interrupted(session_factory) -> int:
         for room in session.scalars(select(Room).where(Room.status.in_(("sharing", "working")))):
             room.status, room.ended_at, room.clock_since = "interrupted", now(), None
             room.paused = False  # (nothing is left to resume)
-        _recover_teams(session)
         session.commit()
     return len(run_ids)
 
@@ -993,37 +988,6 @@ def _recover_agents(session, *where) -> list[Agent]:
         agent.status = "rejected" if agent.status == "proposed" else "interrupted"
         agent.ended_at = now()
     return found
-
-
-def _recover_teams(session) -> None:
-    # A recipe at work keeps its place, saying why; the next turn starts it again (its copy: kept).
-    for row in session.scalars(select(ConversationTeam)):
-        if row.state and row.state.get("status") in recipe_run.OPEN:
-            row.state = {**row.state, "status": recipe_run.INTERRUPTED, "why": recipe_run.RESTARTED}
-            keep_turn(row)
-
-
-def keep_turn(row: ConversationTeam) -> None:
-    """A chat team's row as it stands now, on the turn it is of (`Run.teams`): the chat's
-    teams changed later, or the row run again, do not change how that turn is drawn."""
-    session = object_session(row)
-    run = session.get(Run, row.state["run_id"]) if session is not None and row.state else None
-    if session is None or run is None:
-        return
-    kept = ChatTeamOut.model_validate(row).model_dump(mode="json")
-    teams = recipe_run.kept_on(run.teams or [], kept)  # (never losing whom its steps opened)
-    # In the chat's order: a row saved later (a team with no recipe, beside one) is not drawn last
-    # for it. A row the chat has no more keeps its place after them.
-    order = {
-        one.team_id: one.position
-        for one in session.scalars(
-            select(ConversationTeam).where(ConversationTeam.conversation_id == row.conversation_id)
-        )
-    }
-    run.teams = sorted(
-        teams if kept in teams else [*teams, kept],
-        key=lambda one: order.get(one["team_id"], len(order)),
-    )
 
 
 def _is_on_disk(session, change: FileChange) -> bool:

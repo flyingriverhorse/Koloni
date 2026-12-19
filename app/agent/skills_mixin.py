@@ -16,7 +16,7 @@ from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
 from app.llm import catalog, models_dev
 from app.shell.commands import web_off_reason
-from app.teams.roles import find_role, is_team_lead, tools_off
+from app.teams.roles import find_role, tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
 
@@ -288,11 +288,6 @@ class SkillsMixin:
                 role = find_role(session, name)
                 if role is None:
                     raise ToolError(f"there is no role named {name}")
-                if is_team_lead(session, role):
-                    raise ToolError(
-                        f"{role.name} is a team's lead: its skills are the "
-                        "user's to give, on the Agents page"
-                    )
                 roles.append(role.name)
         return roles
 

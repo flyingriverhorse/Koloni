@@ -127,11 +127,6 @@ UNSCORED = "No candidate has a score: the evolve ends here."
 FLAGGED = "Each candidate with a score is flagged: no score of theirs counts toward the target. "
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
 CUT_SHORT = "A candidate was stopped before its round was done: the evolve ends here."
-# pick_teams in a turn of a wish (`_wish_turn`): the chat's teams sit it out.
-NO_PICK_HERE = (
-    "this message is the user's Candidates: the chat's teams sit it out - open them with "
-    "spawn_agent as it says"
-)
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
 

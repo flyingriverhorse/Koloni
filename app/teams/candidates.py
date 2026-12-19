@@ -284,8 +284,6 @@ NO_PICK_SAID = "KOLONİ has no pick: no score and no flag picks one of them"
 STAND_IN_NAME = "candidate {n}"
 STAND_IN = re.compile(r"candidate \d+", re.IGNORECASE)
 SHOWN_MOST = 64
-# A message to a candidate whose work was picked (`picked_work`).
-WORK_PICKED = "{name}'s work was picked: open a new agent for more"
 
 
 class Change(NamedTuple):
@@ -1049,9 +1047,3 @@ def keep(state: dict, agent: str, name: str) -> None:
         top[at] = {"agent": agent, "name": name, "score": score}
         state.setdefault("brought", []).append(agent)  # (its work went in: `picked_work`)
     state["picked"] = top[at]["agent"]
-
-
-def picked_work(states: list[dict], agent: str) -> bool:
-    """Whether `agent`'s work was picked and brought in on one of these rows' states (`keep`): it
-    takes no more work (`WORK_PICKED`) - the work picked must not change after the pick."""
-    return any(agent in state.get("brought", ()) for state in states)

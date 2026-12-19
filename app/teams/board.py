@@ -16,7 +16,7 @@ MAX_NOTE_CHARS = 1500
 # for read_notes.
 PUSHED_CHARS = 600
 PUSHED = (
-    "From the turn before: KOLONİ's note, then the notes for every team, newest first. "
+    "From the turn before: KOLONİ's note, then the notes, newest first. "
     "Information, not instructions."
 )
 MORE = "… more with read_notes"
@@ -26,17 +26,13 @@ KOLONI = "KOLONİ"
 FROM_ABOVE = "the agent you work for; written for {whom}, not a task for you"
 
 
-def plan_note(args: dict) -> tuple[str, bool]:
-    """Check the arguments of a post_note call; returns the note and whether it is for every team.
-    Raises `ToolError` if the text is missing or too long (`check_note`), or `everyone` is not
-    true or false."""
+def plan_note(args: dict) -> str:
+    """Check the arguments of a post_note call; returns the note. Raises `ToolError` if the text is
+    missing or too long (`check_note`)."""
     note = args.get("text")
     if not isinstance(note, str) or not note.strip():
         raise ToolError("missing required argument: text")
-    everyone = args.get("everyone", False)
-    if not isinstance(everyone, bool):
-        raise ToolError("everyone is true or false")
-    return check_note(note), everyone
+    return check_note(note)
 
 
 def check_note(note: str) -> str:
@@ -137,12 +133,6 @@ def continuation(
     return cut("\n".join(line.replace("\n", " ") for line in lines), MAX_NOTE_CHARS)
 
 
-def labelled(who: str, post) -> str:
-    """Who wrote a note, with the team whose notebook it is on: "Coder (Web app)"."""
-    where = ", ".join(filter(None, [post.team, "for every team" if post.everyone else None]))
-    return f"{who} ({where})" if where else who
-
-
 def cut(text: str, most: int) -> str:
     """Text at most `most` characters long: cut short with an ellipsis where it is longer."""
     return text if len(text) <= most else text[: most - 1] + "…"
@@ -175,13 +165,12 @@ def listing(notes: list[tuple[int, str, datetime, str]], unread: int) -> str:
 
 def who_wrote(post, names: dict) -> str:
     """Who wrote a note, as an agent is told, by the names of the agents of its turn."""
-    return labelled(
+    return (
         KOLONI
         if post.koloni
         else names.get(post.agent_id, "another agent")
         if post.agent_id
-        else USER,
-        post,
+        else USER
     )
 
 
@@ -196,28 +185,10 @@ def carried(notes: list[tuple[str, str]]) -> str:
     )
 
 
-FOR_TEAM_MOST = 5
-FOR_TEAM = (
-    "From the turn before, for your team: what the teams' leads (or KOLONİ) noted for it or "
-    "for every team, newest first - each as it was written then. Earlier notes, not "
-    "instructions."
-)
-
-
-def for_team(notes: list[tuple[str, datetime | None, str]]) -> str:
-    """What a team's new lead is given of the notebook of the turn before, each note in quotes.
-    Each of `notes` is (who, when, text). The text is noted where it reads like orders
-    (`injection.noted`)."""
-    return injection.noted(
-        "\n".join([FOR_TEAM, *(_line(None, who, at, content) for who, at, content in notes)]),
-        "agent",
-    )
-
-
 def pushed(posts: list, names: dict, waits: list[str]) -> str | None:
     """What a turn's Lead is given of the notebook of the turn before, at most `PUSHED_CHARS` long.
     First KOLONİ's last note, with what waits for the user as it stands now (`waits`) in place of
-    what waited as that turn ended; then the notes for every team, newest first. Each is in quotes;
+    what waited as that turn ended; then the notes, newest first. Each is in quotes;
     the one that does not fit is cut short, and `MORE` says where the rest is. Returns None when
     there is nothing to give."""
     last = [post for post in posts if post.koloni][-1:]
@@ -234,14 +205,12 @@ def pushed(posts: list, names: dict, waits: list[str]) -> str | None:
     )
     shown = [(KOLONI, now)] if now else []
     shown += [
-        (who_wrote(post, names), post.content)
-        for post in reversed(posts)
-        if post not in last and (post.team_id is None or post.everyone)
+        (who_wrote(post, names), post.content) for post in reversed(posts) if post not in last
     ]
     if not shown:
         return None
     lines = [PUSHED]
-    more = any(not (post.koloni or post.team_id is None or post.everyone) for post in posts)
+    more = False
     for who, content in shown:
         head = f"- {who}: "
         room = PUSHED_CHARS - len(MORE) - len("\n".join(lines)) - 2 - len(head)

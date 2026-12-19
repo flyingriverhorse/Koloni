@@ -42,7 +42,6 @@ from app.agent.words import (
     STOP_NOT_SPAWNED,
     STOP_NOT_YOURS,
     STOPPED_BY,
-    TEAM_STOPPED,
     TOLD_UNREAD,
     USER_STOPPED,
     WHY_ENDING,
@@ -54,12 +53,9 @@ from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     Command,
-    ConversationTeam,
     Message,
     Question,
-    Role,
     Run,
-    Team,
     ToolCall,
     now,
 )
@@ -72,7 +68,6 @@ from app.shapes.serialize import message_out, run_out
 from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
-from app.teams import recipe_run
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
@@ -477,13 +472,10 @@ class AtWorkMixin:
             call is not None
             and call.name == "spawn_agent"
             and not call.provider_call_id.startswith(PROOF_CALL)
-            and (agent_id in self._leads or agent_id not in self._in_recipe)
         )
         if by is not None and not (mine and opened):
-            # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
-            kolonis = agent_id in self._in_recipe or (
-                call is not None and call.provider_call_id.startswith(PROOF_CALL)
-            )
+            # (Its own in this turn but KOLONİ's: its look.)
+            kolonis = call is not None and call.provider_call_id.startswith(PROOF_CALL)
             ours = kolonis and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
             if not ours:
                 return STOP_NOT_YOURS.format(name=agent.name)
@@ -497,8 +489,8 @@ class AtWorkMixin:
             return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
         if work is None and by is None and self.settle_left(Agent.id == agent_id):
             return None  # (nothing of KOLONİ worked it any more: ended, as a restart ends it)
-        # (Your own Stop reaches any agent that works on past its answer - a recipe step's too,
-        # whose lead may be over: no team's Stop or answer may be left to stop it through.)
+        # (Your own Stop reaches any agent that works on past its answer: no answer may be left
+        # to stop it through.)
         yours = by is None and failed is None and call is not None and call.name == "spawn_agent"
         if not (mine or yours and self._lives_on(agent_id)):
             return STOP_NOT_SPAWNED.format(name=agent.name)
@@ -556,8 +548,6 @@ class AtWorkMixin:
         """`_see_through_run`'s work."""
         async with self._working(child, queued=True):
             self._set_agent(ctx.cid, child.agent_id, status="running", started_at=now())
-            if why := await self._candidate_copy(child):
-                return "failed", why
             child, why = candidates_plans.held(self, child)  # (a plan's candidate only reads)
             if why:
                 return "failed", why
@@ -569,12 +559,7 @@ class AtWorkMixin:
                 if child.agent_id not in self._stopped_one:
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
-            if ended == "completed" and child.agent_id in self._candidates:
-                # Measured, and its change read, as its last act, its place still held - a card
-                # for the command waits as for any command of its own.
-                measured = await self._measure(child)
-                self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
-            elif ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
+            if ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
                 self._scored[child.agent_id] = await chat_candidates.measured(self, child)
             return ended, error
 
@@ -942,7 +927,7 @@ class AtWorkMixin:
                 )
             }
             # And one a CLI opener did not wait for, ended on record but its call not
-            # over yet - its step's row is moved on (`_after_step`) only then.
+            # over yet.
             closing = [
                 self._ctxs[one[1]].name
                 for one in self._later_work.get(ctx.run_id, ())
@@ -954,19 +939,6 @@ class AtWorkMixin:
             if not busy and not closing:
                 return None
             said = [f"{name} finishing" for name in closing]
-            for row, team, _lead in self._rows(session, ctx.cid):
-                state = self._live_state(row, ctx.run_id) or self._apart_state(row, ctx.run_id)
-                theirs = [busy.pop(one) for one in (state or {}).get("agents", []) if one in busy]
-                if theirs:
-                    at = ""
-                    with contextlib.suppress(Exception):  # (a label: never the turn's failure)
-                        if state and state.get("graph"):
-                            graph = recipe_run.graph_of(state)
-                            at = f" at {recipe_run.name_of(graph, state['at'])}"
-                    said.append(
-                        f"{team.name}{at}: "
-                        + ", ".join(f"{one.name} {one.status}" for one in theirs)
-                    )
             said += [f"{one.name} {one.status}" for one in busy.values()]
         return "; ".join(said)
 
@@ -1332,8 +1304,7 @@ class AtWorkMixin:
         self: "AgentRunner", run_id: str, agents: list[str], why: str, word: str = "Stop"
     ) -> None:
         """Agents of a turn - and the helpers they opened, at any depth - stop at their next
-        step (`_hold_to_role`), saying `why`: a wait for a limit's reset ends (`_go_on_again`),
-        and a card they wait on is answered `word`."""
+        step (`_hold_to_role`), saying `why`, and a card they wait on is answered `word`."""
         line = set(agents)
         while more := {
             a for a, known in self._ctxs.items() if known.parent_id in line and a not in line
@@ -1343,13 +1314,10 @@ class AtWorkMixin:
             return
         self._halted.update(line)
         self._halt_why.update(dict.fromkeys(line, why))
-        for agent_id in line:
-            if woken := self._at_reset.get(agent_id):
-                woken.set()
         self._close_cards(run_id, list(line), word)
 
     def _close_cards(self: "AgentRunner", run_id: str, agents: list[str], word: str) -> None:
-        """The recipe cards these agents' calls wait on, answered `word` by KOLONİ; and their
+        """The cards these agents' calls wait on, answered `word` by KOLONİ; and their
         questions with the Orchestrator closed."""
         lead_questions.stopped(self, agents)
         with self._factory() as session:
@@ -1365,55 +1333,6 @@ class AtWorkMixin:
             ).all()
         for question_id in asked:
             self.answer_question(question_id, word)  # (not one the user answered first)
-
-    def stop_team(self: "AgentRunner", cid: str, team_id: str, finish: bool = False) -> str | None:
-        """The user's Stop on a team of the chat: its row stops, and so does each of its
-        agents at its next step (`_hold_to_role`); the other teams go on. A card its step waits
-        on is answered "Stop" for the user: the spawn call it is put in goes on; and a wait for
-        a limit's reset ends (`_go_on_again`). Returns why it is not stopped; None: it is.
-        `finish`: the user's Finish now on a recipe's row - its loop goes round no more: the row
-        is at its end with what was found so far (its lead's branch card), its agents stopped as
-        for Stop.
-        shortcut: an agent stops at its next model step - a long command, a card it waits on,
-        or a CLI between its messages runs on till then. Cancel its calls if felt."""
-        # (Each turn of the chat with agents of KOLONİ's: an earlier answer's lead outlives it, T3.)
-        runs = dict.fromkeys(c.run_id for c in self._ctxs.values() if c.cid == cid)
-        why: list[str | None] = ["this team is not at work now"]
-
-        def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-            if row.team_id != team_id:
-                return False
-            if state["status"] != recipe_run.RUNNING:
-                return False
-            at = recipe_run.name_of(recipe_run.graph_of(state), state["at"]) if finish else ""
-            state["status"], state["why"] = (
-                (
-                    recipe_run.DONE,
-                    recipe_run.FINISHED_BY_YOU.format(at=at),
-                )
-                if finish
-                else (recipe_run.STOPPED, recipe_run.BY_YOU)
-            )
-            stopping.extend(state["agents"])
-            why[0] = None
-            return True
-
-        def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            return state if state and how(row, team, lead, state) else None
-
-        for run_id in runs:
-            stopping: list[str] = []
-            self._change_rows(cid, run_id, how)
-            if not finish:  # (a team with no recipe beside one)
-                self._apart(cid, run_id, apart)
-            self._halt(run_id, stopping, TEAM_STOPPED)
-            for one in [] if finish else stopping:  # (a lead past its answer: as its own Stop)
-                if one in self._living.get(run_id, ()) and (known := self._ctxs.get(one)):
-                    self._stopped_one.setdefault(one, USERS_STOP)  # (its report wakes nothing)
-                    if (opener := self._lead_for(known)) is not None:
-                        told = USER_STOPPED.format(name=known.name)
-                        self._send(opener, opener, told, False, koloni=True)
-        return why[0]
 
     # --- agents_at_work ------------------------------------------------------------------
 

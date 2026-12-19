@@ -49,7 +49,7 @@ from app.shapes.serialize import (
     tool_call_out,
     web_request_out,
 )
-from app.teams import board, recipe_run
+from app.teams import board
 from app.teams.roles import LEAD, shown_name
 from app.todo import backlog
 from app.workspace import in_scratch
@@ -686,18 +686,6 @@ class RecordMixin:
                 for agent in agents
                 if agent.depth and agent.status in ("failed", "cancelled", "interrupted")
             ]
-            for row, team, _lead in self._rows_of_turn(session, cid, run_id):  # (it has ended)
-                state = row.state or {}
-                if state.get("run_id") != run_id or state.get("status") == recipe_run.WAITING:
-                    continue
-                what = f"{team.name} ({state.get('recipe') or 'no recipe'}"
-                if state["status"] in (recipe_run.DONE, recipe_run.IN):
-                    # (One done with steps its lead left out says which, as a stopped one's why.)
-                    out = state.get("skipped") and state.get("why")
-                    done.append(what + (f": {recipe_run.told(out)}" if out else "") + ")")
-                elif state["status"] != recipe_run.READY:  # (its copy waits: above)
-                    why = f": {recipe_run.told(state['why'])}" if state.get("why") else ""
-                    left.append(f"{what}, {state['status']}{why})")
             files = list(
                 dict.fromkeys(
                     path

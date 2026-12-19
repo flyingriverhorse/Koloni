@@ -975,46 +975,6 @@ def make(
     return copy
 
 
-def seed(copy: Copy, source: Copy) -> list[str]:
-    """A candidate's copy starts from its recipe's (`source`).
-    Each file `source` changed is written into `copy` as `source` holds it, or deleted there.
-    Returns the paths that could not be. Reads both trees: for a thread."""
-    return _carry(source, copy, [path for path, _kind, _state in source.changes()])
-
-
-def bring(source: Copy, into: Copy, paths: Iterable[str], was: dict[str, str | None]) -> list[str]:
-    """Bring what the picked candidate changed (`paths`, in `source`) into the recipe's copy.
-    That copy is `into`. A file it changed itself since the candidate was seeded from it (`was`:
-    its digests then, `Copy.snapshot`) is never written over. Returns the paths not brought."""
-    return _carry(source, into, paths, was)
-
-
-def _carry(
-    source: Copy, copy: Copy, paths: Iterable[str], was: dict[str, str | None] | None = None
-) -> list[str]:
-    """Each of `paths` written into `copy` as `source` holds it, or deleted there - never
-    through a link of either (`Copy.here`), nor over a file `copy` holds otherwise than `was`
-    says. Returns the paths that could not be."""
-    failed = []
-    for path in paths:
-        here, there = source.here(path), copy.here(path)
-        try:
-            if here is None or there is None:
-                raise OSError(OUTSIDE)
-            if was is not None and digest(there) != was.get(path):
-                raise OSError("changed there since")
-            if here.is_file():
-                data = here.read_bytes()
-                there.parent.mkdir(parents=True, exist_ok=True)
-                write_bytes(there, data)
-                keep_mode(here, there)
-            else:
-                there.unlink(missing_ok=True)
-        except OSError:
-            failed.append(path)
-    return failed
-
-
 def _ends(text: str | None) -> str | None:
     """A text's one kind of line end, "\\r\\n" or "\\n"; None for none, both, or no text."""
     if not text or "\n" not in text:

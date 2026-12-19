@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import func, or_, select
 
 from app import memory as kept
-from app.agent import asks_open, lead_questions
-from app.agent.cards import _goes_on, _in_its_chat, _role_asked
+from app.agent import answers_out, asks_open, lead_questions
+from app.agent.cards import _goes_on, _in_its_chat
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
 from app.agent.questions_mixin import USER_TOLD
@@ -51,7 +51,6 @@ from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of
 from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
-from app.teams import team_requests
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import NATIVE_NEEDS_TOOLS, ClosedToAgents, quoted, reads_only, tier_of
 from app.todo import backlog
@@ -528,7 +527,6 @@ class LoopMixin:
             info = await self._model_of(ctx).info()
             self._update_run(run_id, cid, model_id=info.model_id)
             self._set_agent(cid, ctx.agent_id, model_id=info.model_id, model_from=info.model_from)
-            self._native_no_recipe(ctx)
             return await self._loop_again(ctx, info, again)
         except asyncio.CancelledError:
             # Stop reaches the Orchestrator from wherever in the tree the work was.
@@ -694,7 +692,7 @@ class LoopMixin:
             raise
         except Exception:
             if not (ctx.answering or ctx.discussion):  # (answers it asked for: the Orchestrator's)
-                await team_requests.woken(self, ctx, "failed")
+                await answers_out.woken(self, ctx, "failed")
             raise
         finally:
             await self._loop_end(ctx, stopped)
@@ -703,23 +701,20 @@ class LoopMixin:
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, taken: tuple | None = None
     ) -> tuple[str, str | None]:
         """`_loop`: its steps until the turn may end - not while an answer it did not wait for
-        comes, its teams work, or a step is left to do. `taken`: its first steps' end, where they
-        were taken already (`_listen_steps`)."""
-        calls = None
+        comes. `taken`: its first steps' end, where they were taken already (`_listen_steps`)."""
         while True:
             status, error = taken or await self._steps(ctx, info)
             taken = None
             self._listening.discard(ctx.agent_id)  # (its answer to the word is given)
             lead_questions.unanswered(self, ctx)  # (a question it read and left: reminded once)
-            # Its loop guard ended it - the turn's end: no team, answer or step
-            # left is waited for or told.
+            # Its loop guard ended it - the turn's end: no answer left is waited for.
             if ctx.agent_id in self._guard_ended:
                 self._guard_ended.discard(ctx.agent_id)
                 return status, error
             # An answer it did not wait for comes now, and is read.
             if (
                 not (ctx.answering or ctx.discussion)
-                and await team_requests.woken(self, ctx, status)
+                and await answers_out.woken(self, ctx, status)
                 and status == "completed"
             ):
                 # (Not woken to answer a word, nor by its question's answer alone: its note says.)
@@ -727,8 +722,7 @@ class LoopMixin:
                     self._answer_again.add(ctx.agent_id)
                 continue
             # Nor is the Orchestrator's answer the turn's end while any agent of it is
-            # at work - whatever opened it, and whether anyone waits for it. (`calls` is
-            # left as it was: its answer after the hold is still held to the check below.)
+            # at work - whatever opened it, and whether anyone waits for it.
             if (
                 status == "completed"
                 and not ctx.depth
@@ -737,42 +731,24 @@ class LoopMixin:
             ):
                 self._nudge(ctx, held)
                 continue
-            # Agents of its answer work on past it (`_outlives`): no end check, nudge or repair
-            # on a project half done - their work is not in yet.
+            # Agents of its answer work on past it (`_outlives`): it waits for none of them any
+            # more. An answer's end runs nothing by itself - no end check, no fix round: the
+            # Orchestrator runs the tests itself.
             if not (ctx.depth or ctx.answering or ctx.discussion) and self._living.get(ctx.run_id):
-                self._answer_closing.add(ctx.run_id)  # (it waits for none of them any more)
-                return status, error
-            # An answer's end runs nothing by itself - no end check, no fix round: the
-            # Orchestrator runs the tests itself; a recipe's step or a picked team left is
-            # told, at most as often as `_left_to_do` says.
-            if not (ctx.depth or ctx.answering or ctx.discussion):
-                left = self._left_to_do(ctx) if status == "completed" else None
-                if left is None:
-                    return status, error
-                self._nudge(ctx, left)
-                continue
-            # An agent below it (a team's lead): its answer is no end while a recipe's step is
-            # left - it is told which, and goes on (a CLI's session anew). Told, an answer with
-            # no call is its why: it stands.
-            if status != "completed" or calls == self._calls_of(ctx):
-                return status, error
-            left = self._left_to_do(ctx)
-            if left is None:
-                return status, error
-            self._nudge(ctx, left)
-            calls = self._calls_of(ctx)
+                self._answer_closing.add(ctx.run_id)
+            return status, error
 
     async def _loop_end(self: "AgentRunner", ctx: Ctx, stopped: bool) -> None:
         """`_loop`, however it ended: its MCP servers and the sub-agents it did not wait for
         ended."""
         later = []
         if not (ctx.answering or ctx.discussion):
-            team_requests.drop(self, ctx)
+            answers_out.drop(self, ctx)
             asks_open.let_go(agent_id=ctx.agent_id)  # (its questions its CLI let go of: unread now)
             # Stopped, the sub-agents it did not wait for stop with it - and the Orchestrator's
             # however it ended: the turn's end comes next (its copies, its record), and
             # nobody above is left to read them. (A sub-opener that failed leaves them at
-            # work: what they report goes to the Orchestrator - `team_requests.woken`.)
+            # work: what they report goes to the Orchestrator - `answers_out.woken`.)
             later = (
                 self._cancel_later(ctx.run_id, ctx.agent_id) if (stopped or ctx.depth == 0) else []
             )
@@ -833,9 +809,7 @@ class LoopMixin:
             sent = result.input_tokens
             if (tries := self._codex_tried(ctx, result)) is not None:
                 if tries >= CODEX_TRIES:
-                    return "failed", CODEX_TOOLS_FAILED.format(
-                        work="review" if ctx.agent_id in self._reviews else "work"
-                    )
+                    return "failed", CODEX_TOOLS_FAILED.format(work="work")
                 continue
             if not result.tool_calls:
                 return "completed", None
@@ -1439,11 +1413,6 @@ class LoopMixin:
                     calls[at + len(group)][1].name == "spawn_agent"
                 ):
                     group.append(calls[at + len(group)])
-            if calls[at][1].name == "spawn_agent":
-                # The leads this message opens itself are not opened beside another too.
-                self._asked_leads.setdefault(ctx.agent_id, set()).update(
-                    _role_asked(request) for _id, request in group
-                )
             if len(group) == 1:
                 await self._call_or_later(ctx, *group[0])
             else:

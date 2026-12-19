@@ -6,7 +6,6 @@ is on record under (`PROOF_CALL`). (KOLONİ's own checks and their Checked secti
 
 import fnmatch
 import re
-from collections.abc import Iterable
 from pathlib import PurePosixPath
 
 from app.checked import ledger
@@ -75,12 +74,6 @@ def kind_of(path: str) -> str:
         (kind for pattern, kind in KIND_BY_NAME.items() if fnmatch.fnmatchcase(name, pattern)), None
     )
     return named or KIND_BY_EXT.get(PurePosixPath(name).suffix, "code")
-
-
-def needs_tests(paths: Iterable[str]) -> bool:
-    """Whether the changes need tests: not where all are documents, slides, diagrams or data."""
-    kinds = {kind_of(path) for path in paths}
-    return bool(kinds - NO_TESTS)
 
 
 # Test files `code_map.tested` does not know by name or folder: JUnit's `*Test.java`, xUnit's
