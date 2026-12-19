@@ -325,15 +325,16 @@ committing; to commit only its own lines, unstage the file and stage a patch of 
 --cached`, which you are asked about), or ask you. A file in a commit that is staged only in part - your own work staged before, its edit on
 top, say - is said too: "…holds changes in lib/text.js that were staged only in part - KOLONİ cannot tell whose lines
 went in". Where a file in a commit holds both the Orchestrator's own changes and changes KOLONİ has no record of
-it making, or is staged only in part, KOLONİ writes it down in a line of its own above the answer, for each such commit
+it making, where a commit holds a file the Orchestrator never wrote beside one it did (a `git commit -am` or `git
+add -A` that swept your unfinished work in with its own), or where a file is staged only in part, KOLONİ writes it down in a line of its own above the answer, for each such commit
 made in it - by the tool or by a `git commit` command -: "The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js
 and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, git reset --soft
 3f2a91c…~1 takes this commit and any after it back, with no change lost." It stays in sight beside the
 answer's folded steps. It names at most the first 20 files of a commit, and never a file over 2 MiB. A record, not a
 verdict: it is written also where you asked to commit everything, and where the Orchestrator changed the file again
-after the tool's commit. A file the Orchestrator never wrote that it staged whole and committed - your own changes on
-a plain "commit my changes" - gets no line of KOLONİ's: the Orchestrator is told of it at the commit, and the commit is
-in its answer. A file committed only in
+after the tool's commit. A commit of only files the Orchestrator never wrote - your own changes on a plain "commit my
+changes" - gets no line of KOLONİ's, by the tool or by a command: the Orchestrator is told of it at the commit by the
+git tool (a `git commit` command's commit has no such word), and the commit is in its answer. A file committed only in
 part, or changed again after a commit made by a command, is not looked at; nor is a merge, a revert, a pull or KOLONİ's own merge of an agent's branch. Your own commit made while the answer
 runs is looked at as one of the answer's.
 

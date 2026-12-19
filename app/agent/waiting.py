@@ -350,8 +350,10 @@ def commits_not_yours(
     project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
     merge, a revert, a cherry-pick, a pull, nor KOLONİ's own merge of a branch, `koloni`) - that
     holds a file whose change in it is both the chat Orchestrator's own writes and others'
-    ("mixed", `whose` from the commit's parent: the live case - a file the chat never wrote, staged
-    whole on purpose, the model is told of at its commit, not the user) and that is on disk as
+    ("mixed", `whose` from the commit's parent: the live case), or one the chat never wrote
+    ("theirs") beside a file it did ("yours" or "mixed") in the same commit - a sweep (`git commit
+    -am`, `git add -A`) of others' work with its own; a commit of files the chat never wrote alone
+    (a plain "commit my changes") is said nothing - and that is on disk as
     committed - or of one the git tool's commit
     already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
     a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
@@ -383,12 +385,18 @@ def commits_not_yours(
         if files_said := (unseen or {}).get(sha[:12]):
             said = COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said)
             lines.append(taken_back(said, sha, sha in first))
-        files = [
-            path
+        by = {
+            path: (now, whose(root, path, writes.get(path_key(path)), f"{sha}^", now))
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
             if (now := held_as(root, sha, path))
+        }
+        # (a file the chat never wrote is said where the commit holds one it did: swept in beside)
+        beside = any(one != "theirs" for _now, one in by.values())
+        files = [
+            path
+            for path, (now, one) in by.items()
+            if (one == "mixed" or (beside and one == "theirs"))
             and (sha[:12] in told or copies.digest(root / path) in now)
-            and whose(root, path, writes.get(path_key(path)), f"{sha}^", now) == "mixed"
         ]
         if files:
             said = COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))

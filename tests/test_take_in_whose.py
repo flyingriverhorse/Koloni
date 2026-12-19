@@ -183,9 +183,9 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     assert told["g5"] == f"Committed {shas[0][:12]}: Part" + unseen, told["g5"]
     assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0  # (its lines alone)
 
-    # (the user's line: lib.txt alone, which holds its lines and theirs - theirs.txt, which the
-    # chat never wrote, was staged whole on purpose: the model was told, the user is not)
-    line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files="lib.txt")
+    # (the user's line: lib.txt, which holds its lines and theirs, and theirs.txt, which the chat
+    # never wrote, committed beside it)
+    line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files=others)
     part = COMMIT_UNSEEN.format(sha=shas[0][:12], subject="Part", files="part.txt")
     assert until(lambda: koloni(client, cid)), koloni(client, cid)
     assert koloni(client, cid) == [f"{line}\n{part}"]  # (not its own commit)
@@ -592,3 +592,39 @@ def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, 
     said = waiting.commits_not_yours(None, "c", folder, None, set())
     assert said is not None and said.endswith(TAKE_BACK_FIRST), said
     assert "~1" not in said
+
+
+def swept(repo):
+    """A commit of the folder (own.txt, users.txt), then the user's unfinished line in users.txt -
+    not committed: where the answer begins."""
+    (repo / "own.txt").write_bytes(b"one\n")
+    (repo / "users.txt").write_bytes(b"u\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "both")
+    head = run(repo, "rev-parse", "HEAD")
+    (repo / "users.txt").write_bytes(b"u\nTODO(me): not finished - do not ship yet\n")
+    return head
+
+
+@pytest.mark.parametrize("by", ["command", "tool"])
+def test_the_users_file_swept_into_a_commit_beside_its_own_is_said(repo, monkeypatch, by):  # noqa: F811
+    # (re-check of the review: `git commit -am` beside its own edit swept the user's unfinished
+    # users.txt in - a command's commit gets no word at the action, and the line said nothing)
+    head = swept(repo)
+    writes = {"own.txt": [wrote(repo, b"one\n", b"one\nlead\n", "own.txt")]}
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
+    run(repo, "commit", "-qam", "Add lead line")
+    sha = run(repo, "rev-parse", "HEAD")
+    told = {sha[:12]} if by == "tool" else set()
+    said = waiting.commits_not_yours(None, "c", repo, head, set(), told)
+    assert said == COMMIT_NOT_YOURS.format(sha=sha[:12], subject="Add lead line", files="users.txt")
+
+
+@pytest.mark.parametrize("by", ["command", "tool"])
+def test_a_commit_of_files_the_chat_never_wrote_alone_is_said_nothing(repo, monkeypatch, by):  # noqa: F811
+    # (a plain "commit my changes": the user's own files alone, on their word)
+    head = swept(repo)
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    run(repo, "commit", "-qam", "Commit my changes")
+    told = {run(repo, "rev-parse", "HEAD")[:12]} if by == "tool" else set()
+    assert waiting.commits_not_yours(None, "c", repo, head, set(), told) is None
