@@ -44,8 +44,7 @@ way, and where that ends.
   programs' data, a list of such a folder or of one program's folder in it, a file holding a key and a
   folder too wide to judge are not read, the agent told why
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
-  read outside, the day's push question, the Orchestrator's answer for you on a card and the
-  candidates' Judge read an answer only where it is the JSON object alone: one an answer
+  read outside, the day's push question and the candidates' Judge read an answer only where it is the JSON object alone: one an answer
   quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
   page, in a chat with a project folder, is your word: that file's folder is read in that chat with
   no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
