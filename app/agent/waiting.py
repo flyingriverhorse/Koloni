@@ -373,7 +373,7 @@ def commits_not_yours(
         span = f"{head}..HEAD" if head else "HEAD"
         code, out, _said = git._in(root, exe, "rev-list", "--no-merges", "-n", "200", span)
         # (a commit with no parent - by git, not the reflog's word: an amended first one is "amend")
-        roots = git._in(root, exe, "rev-list", "--max-parents=0", "HEAD")
+        roots = git._in(root, exe, "rev-list", "--max-parents=0", "-n", "200", span)
         detached = git._in(root, exe, "symbolic-ref", "-q", "HEAD")[0] != 0
     except git.Refused:
         return None
