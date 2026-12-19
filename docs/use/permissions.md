@@ -1103,7 +1103,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   question - never an ask]`), and what you chose or typed under it as your own line
   (`[may ask] [being answered] [their answer to the question above]` - "Commit on `main` and push to
   `origin/main`" clicked under "Where should I commit and push the tested change?" asks for that push
-  to main). Only what you chose is shown, never the other options; the question, its options and your answer are kept, shown on the card and read by the judge with every character that does not show written out (`\u202e`, a tag character `\U000e0020`), so the question cannot hold words for the judge you never saw; a question that went on unanswered,
+  to main). Only what you chose is shown, never the other options; the question, its options and your answer are kept, shown on the card and read by the judge with every character that does not show written out (`\u202e`, a tag character `\U000e0020`), so the question cannot hold words for the judge you never saw - an emoji stays as typed ("⚠️", a keycap, a family emoji: the joiners U+FE0F and U+200D inside it carry no text; anywhere else they are written out) and a tab is four spaces; a question that went on unanswered,
   a sub-agent's question (never a card: the Orchestrator answers it), an answer the Orchestrator gave
   for you and a card of KOLONİ's own are not your word there. In an answer an agent's report woke,
   your answer to its Orchestrator's question anywhere in that work may ask too (only the message that

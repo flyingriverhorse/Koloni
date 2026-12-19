@@ -790,3 +790,56 @@ def test_the_orchestrators_card_is_stored_as_the_page_shows_it():
         "Push to main? İş",
         ["Evet", "Hayır"],
     )
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "⚠️ Push?",
+        "Push 1️⃣ or #️⃣?",
+        "Family 👨‍👩‍👧 and 👩🏽‍💻 here",
+        "❤️‍🔥 and 🏳️‍🌈",
+    ],
+)
+def test_an_emoji_of_a_question_stays_as_typed(typed):
+    # (security re-check NIT: "⚠️ Push?" showed "\ufe0f" on the user's card; U+FE0F and U+200D
+    # inside an emoji carry no text of their own)
+    from app.toolbox.tools import plan_question
+
+    assert plan_question({"question": typed, "options": [typed, "No"]}) == (typed, [typed, "No"])
+
+
+@pytest.mark.parametrize(
+    ("typed", "shown"),
+    [
+        ("a\u200db", "a\\u200db"),  # (a joiner between two letters)
+        ("Yes\ufe0f", "Yes\\ufe0f"),
+        ("\U0001f44d\ufe0f\ufe0f", "\U0001f44d\ufe0f\\ufe0f"),  # (a run after one emoji)
+        ("\U0001f44d\u200d\u200d", "\U0001f44d\\u200d\\u200d"),
+        ("\U0001f44d\u200d!", "\U0001f44d\\u200d!"),  # (no emoji after the joiner)
+        ("1\ufe0f", "1\\ufe0f"),  # (a keycap's digit with no U+20E3)
+        # (the flag-tag trick: tag characters after an emoji are still written out)
+        ("\U0001f3f4" + TAG, "\U0001f3f4" + "".join(f"\\U{ord(ch):08x}" for ch in TAG)),
+        ("\U0001f44d\u202e", "\U0001f44d\\u202e"),
+        ("\U0001f44d\u200b\U0001f44d", "\U0001f44d\\u200b\U0001f44d"),
+        ("Push\tit", "Push    it"),  # (a TAB is spaces)
+        (
+            "\tTab \u26a0\ufe0f\t\U0001f468\u200d\U0001f469",
+            "    Tab \u26a0\ufe0f    \U0001f468\u200d\U0001f469",
+        ),
+    ],
+)
+def test_a_joiner_outside_an_emoji_and_every_other_format_character_is_written_out(typed, shown):
+    from app.extensions.mcp_client import visible, visible_lines
+
+    assert visible_lines(typed) == shown
+    assert visible_lines(shown) == shown  # (as stored: read again, the same)
+    # (`visible` - the MCP tools' names and words where leave is asked - writes out every one)
+    assert "\\u" in visible("\U0001f44d\ufe0f\u200d\t")
+
+
+def test_a_tab_indented_line_of_an_answer_is_shown_never_an_ask():
+    # (a TAB is spaces now: a line it indents stands in an indented block, as a typed message's)
+    _question, typed, shown = push_ask.answered("What next?", "Fine.\n\tpush it to main", "now")
+    assert (typed.text, typed.answer) == ("Fine.", True)
+    assert (shown.text, shown.shown) == ("    push it to main", True)

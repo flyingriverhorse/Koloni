@@ -308,8 +308,38 @@ def visible_lines(text: str) -> str:
     """`text` as `visible` shows it, line by line - its line breaks kept as LF, each line's
     unseen characters written out: a model's question and its options on the Orchestrator's card,
     so that the page, the record and the push question hold the same text (k-push-2 review M2: a
-    tag character or U+202E said what the page did not show)."""
-    return "\n".join(visible(one) for one in _LINES.split(text))
+    tag character or U+202E said what the page did not show). A TAB is four spaces, and U+FE0F and
+    U+200D inside an emoji are kept (`_in_emoji`: "⚠️", a keycap, a family) - they carry no text of
+    their own; anywhere else each is written out, as every other format character is."""
+    lines = [one.replace("\t", "    ") for one in _LINES.split(text)]
+    return "\n".join(
+        "".join(
+            ch if ch in "\ufe0f\u200d" and _in_emoji(line, at) else visible(ch)
+            for at, ch in enumerate(line)
+        )
+        for line in lines
+    )
+
+
+# What an emoji's U+FE0F or U+200D may follow (`_in_emoji`): the emoji blocks by code point, not by
+# category (which moves between Pythons) - skin tones and regional indicators among them.
+_PICTOGRAPH = re.compile(
+    "[\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u21aa\u231a-\u23ff\u24c2\u25aa-\u27bf"
+    "\u2934\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299\U0001f000-\U0001faff]"
+)
+
+
+def _in_emoji(line: str, at: int) -> bool:
+    """Whether `line[at]` (U+FE0F or U+200D) stands inside an emoji (`visible_lines`): U+FE0F right
+    after a pictograph, or after a keycap's 0-9 # * with U+20E3 next; U+200D right after a
+    pictograph (or such a U+FE0F) and right before one. Never after another joiner of a run: a run
+    of them after one emoji would carry what the card does not show."""
+    before, after = line[at - 1 : at] if at else "", line[at + 1 : at + 2]
+    if line[at] == "\ufe0f":
+        keycap = before != "" and before in "0123456789#*" and after == "\u20e3"
+        return keycap or bool(_PICTOGRAPH.fullmatch(before))
+    joined = _PICTOGRAPH.fullmatch(before) or before == "\ufe0f" and _in_emoji(line, at - 1)
+    return bool(joined and _PICTOGRAPH.fullmatch(after))
 
 
 def agents_folders(session: Session) -> list[Path]:
