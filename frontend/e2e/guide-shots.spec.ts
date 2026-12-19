@@ -839,7 +839,7 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.6 (proven finish, gone in 0.2.2 with Checked): the level menu and Settings, and the recipe editor ---------------
+// --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings, and the recipe editor ---------------
 test.describe('proven finish (0.1.6)', () => {
   test('the level menu; what The app’s Agents had, where it is', async ({ page }) => {
     await openFreshConversation(page)
@@ -861,7 +861,7 @@ test.describe('proven finish (0.1.6)', () => {
     await page.keyboard.press('Escape')
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
     // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
-    // model and New preferences from your words under How agents work's More (0.2.2: Check by kind of work and the app's
+    // model and New preferences from your words under How agents work's More (Check by kind of work and the app's
     // test runs, gone with Checked).
     await withFastJudge(page, async () => {
       const sections = page.getByRole('navigation', { name: 'Settings sections' })

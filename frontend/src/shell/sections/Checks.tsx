@@ -8,8 +8,8 @@ import { part, Row } from './part'
 
 /**
  * The Project page › Tests and git (0.1.11; This folder and When the work is done before): the project map and its test
- * commands (saved row by row) and the measure command. (The test command the Orchestrator named, and its Forget, are gone in
- * 0.2.2 with Checked.) (How a team's finished branch
+ * commands (saved row by row) and the measure command. (The test command the Orchestrator named, and its Forget, are gone
+ * with Checked.) (How a team's finished branch
  * reaches yours is gone in 0.2.0: the Orchestrator merges, a branch card's Open pull request opens one.)
  */
 export function useTestsAndGit(project: Project) {

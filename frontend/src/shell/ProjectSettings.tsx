@@ -2,7 +2,7 @@ import type { Project } from '../api/types'
 
 /** What the Project page's Save sends (`PATCH /api/projects/{id}`): a project's own settings, each sent only when
  *  changed. (0.1.11: the rest of what This project had - the checks, the limits and the budget, the search and the
- *  notifications - is the app's: `AppSettingsPatch`. 0.2.2: Forget the test command found, gone with Checked.) */
+ *  notifications - is the app's: `AppSettingsPatch`. Forget the test command found, gone with Checked.) */
 export interface ProjectSettingsValues {
   /** The secret variables commands are given all the same: sent only when changed. */
   pass_env?: string

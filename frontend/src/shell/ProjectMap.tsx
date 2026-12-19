@@ -31,7 +31,7 @@ const reread = (id: string) =>
   )
 
 /** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else none of yours - the
- *  Orchestrator finds how the project's tests run from its files (0.2.2: no command it named is kept any more). */
+ *  Orchestrator finds how the project's tests run from its files (no command it named is kept any more). */
 const placeholderOf = (part: MapOf['parts'][number]) => (part.edited ? 'no test' : 'none: the Orchestrator finds one')
 
 /** Beside Refresh: what was last done - or, before the map (or why it is not) is read, that it is looked for. */

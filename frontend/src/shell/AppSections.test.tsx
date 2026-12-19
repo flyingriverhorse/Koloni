@@ -223,7 +223,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   const { unmount } = renderApp(vi.fn(), {}, null)
   await choose(/^How agents work/)
   // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for;
-  // Check by kind of work is gone in 0.2.2)
+  // Check by kind of work is gone with Checked)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
     'More · 5 settings, all at their defaults',
   )

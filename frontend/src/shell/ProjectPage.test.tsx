@@ -177,7 +177,7 @@ test('the measure command is set beside the test command, saying its last line i
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
 })
 
-test('0.2.2: a test command the Orchestrator named before is no longer shown, nor its Forget it', () => {
+test('Checked gone: a test command the Orchestrator named before is no longer shown, nor its Forget it', () => {
   const named = {
     ...project,
     tests_found: { web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' } },

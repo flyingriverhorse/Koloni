@@ -8,7 +8,7 @@ import { deriveGraph } from './deriveGraph'
 import { foldGraph, writeFolds } from './foldGraph'
 import { layoutGraph, NODE_H, NODE_W } from './layout'
 
-// The owner's pictures of 9 Dec as records: the turns whose lines ran behind cards. (Their Checks box is gone in 0.2.2; a fix
+// The owner's pictures of 9 Dec as records: the turns whose lines ran behind cards. (Their Checks box is gone with Checked; a fix
 // round's looks KOLONİ opened then are not drawn.)
 
 const sub = (

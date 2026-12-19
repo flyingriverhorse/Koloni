@@ -19,7 +19,7 @@ import {
 } from './scenes.fixtures'
 
 // The owner's pictures (9 Dec): lines ran behind cards - a round's line into the cards under it stepped back behind them.
-// (The Checks box they also showed is gone in 0.2.2, with Checked.)
+// (The Checks box they also showed is gone with Checked.)
 
 afterEach(() => {
   cleanup()

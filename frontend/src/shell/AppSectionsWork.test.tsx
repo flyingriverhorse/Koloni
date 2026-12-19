@@ -22,7 +22,7 @@ async function openMores() {
     await userEvent.click(more)
 }
 
-test('0.2.0: When the work is done is gone - no such section, no commit box, no note of what runs before work is added; 0.2.2: nor the rows it moved, gone with Checked', async () => {
+test('0.2.0: When the work is done is gone - no such section, no commit box, no note of what runs before work is added; nor the rows it moved, gone with Checked', async () => {
   renderApp(vi.fn())
   expect(screen.queryByRole('button', { name: /^When the work is done/ })).toBeNull()
   for (const name of [

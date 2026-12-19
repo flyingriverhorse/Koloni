@@ -139,7 +139,7 @@ test('the foot holds Copy and Read aloud first, what it did at its right', () =>
   expect(foot.lastElementChild).toHaveAccessibleName('What it did')
 })
 
-test('an old chat’s checked message (before 0.2.2) shows nothing under the answer, and leaves its time as it was', () => {
+test('an old chat’s checked message (from before Checked was removed) shows nothing under the answer, and leaves its time as it was', () => {
   const rows = [
     {
       kind: 'tests',

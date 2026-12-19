@@ -570,7 +570,7 @@ test('talk between agents of no team is a bubble too, and a pick shows what was 
 
 // 30 Nov (the user's picture): a turn's Checks node of four lines was drawn over the Scout under it. The record of a real turn
 // is handed its Checked section (four lines) and the Scout's record of before 0.2.0, as a server of then gave them - no model
-// plays a turn like that. Since 0.2.2 (Checked gone) neither is drawn: an old chat opens with no Checks node and no section.
+// plays a turn like that. Now that Checked is gone neither is drawn: an old chat opens with no Checks node and no section.
 test('an old chat’s Checked section draws no Checks node and no section under the answer, and a Scout of before 0.2.0 is not drawn', async ({
   page,
 }) => {

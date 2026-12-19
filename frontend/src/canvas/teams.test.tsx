@@ -738,7 +738,7 @@ test('a step says what your choice left out of it, after its tick and round; its
   expect(container.querySelector('.team-frame')).not.toHaveClass('team-shut')
 })
 
-test('0.2.0: a recipe’s turn has no Ready for you; an old chat’s checked message (before 0.2.2) draws nothing', () => {
+test('0.2.0: a recipe’s turn has no Ready for you; an old chat’s checked message (from before Checked was removed) draws nothing', () => {
   const checked = {
     ...assistantMessage('k', 'r', 'x'),
     role: 'checked' as const,

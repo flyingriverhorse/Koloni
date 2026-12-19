@@ -6,7 +6,7 @@ import { deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { drawScene } from './scenes.fixtures'
 
-// 0.2.2: Checked is gone. An old chat still holds its records - a `checked` message, KOLONİ's own test run at the answer's
+// Checked is gone. An old chat still holds its records - a `checked` message, KOLONİ's own test run at the answer's
 // end (`koloni_proof_…`), a Reviewer KOLONİ opened to look, and the Checks box's fold kept by its id: none of them is drawn.
 
 afterEach(() => {

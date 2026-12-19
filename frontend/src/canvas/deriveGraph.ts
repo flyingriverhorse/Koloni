@@ -627,7 +627,7 @@ export function deriveGraph(
   const numbers = turnNumbers(state)
   // A comparison's later sides, by run: each with the turn it is drawn in.
   const laterSides = new Map<string, string>()
-  // The agents KOLONİ opened for an old chat's Checked (gone in 0.2.2): no nodes, nor lines, of their own.
+  // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
   const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
   for (const run of state.runs) {

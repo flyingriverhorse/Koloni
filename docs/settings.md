@@ -252,9 +252,9 @@ spend - see [What stops an agent](agents/step-limits.md).
 | **Stuck after this many minutes with no progress** | An agent that works on after the Orchestrator's answer - one it opened in the background, as work you [leave running](automation/overnight.md) - is told once, then stopped, its work kept, once nothing of its own work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way keeps the minutes from running out. 30 unless you change it, a whole number from 5 to 1,440. An agent below an answer that is still at work has 10 minutes ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)); an agent on a CLI has no such clock. |
 | **A background agent runs at most (hours)** | A last resort: an agent that works on after the Orchestrator's answer is stopped after this many hours however it goes, its work kept - an agent on a CLI too, for which it is the only clock - but not while a card of it waits for you. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so such an agent runs until it ends, Stop everything or your provider's limit stops it. |
 
-#### KOLONİ's test runs (gone in 0.2.2) { #test-runs }
+#### KOLONİ's test runs (gone with Checked) { #test-runs }
 
-**KOLONİ's test runs at once** and **Test processes per run** are gone with Checked (0.2.2): KOLONİ makes no test runs of
+**KOLONİ's test runs at once** and **Test processes per run** are gone with Checked: KOLONİ makes no test runs of
 its own; the Orchestrator runs the project's tests itself.
 
 ## Memory and web

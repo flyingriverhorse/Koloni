@@ -65,7 +65,7 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
   const worker = run && conv.agents.findLast(a => a.run_id === run.id && a.status === 'running')
   if (worker) return `${titleOf(worker.name || worker.role_name)} is working`
   // (B-205: KOLONİ's line on where the work is stands under the answer in the chat; here the answer is the line, R178.)
-  // (Not an old chat's `checked` message: what KOLONİ checked at a turn's end before 0.2.2 is never drawn.)
+  // (Not an old chat's `checked` message: what KOLONİ checked at a turn's end before Checked was removed is never drawn.)
   const last = answerLast(inChat.filter(m => m.role !== 'landed' && m.role !== 'checked' && drawn(m))).at(-1)
   // (KOLONİ's note of an agent's question is the model's to read: the line says the chat's row of it.)
   if (last?.role === 'agent' && last.question) {
@@ -75,7 +75,7 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
   return firstLine(last?.content ?? '')
 }
 
-// KOLONİ's line, in an old chat (before 0.2.2), on a whole suite that failed after the answer (`proof_later_mixin.LATE_FAILED`):
+// KOLONİ's line, in an old chat (from before Checked was removed), on a whole suite that failed after the answer (`proof_later_mixin.LATE_FAILED`):
 // news after it, under it.
 export const LATE_FAILED = 'The full tests finished after the answer and failed: '
 

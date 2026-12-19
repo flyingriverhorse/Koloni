@@ -7,7 +7,7 @@ import { useApp } from '../state/store'
 import { ProjectMap } from './ProjectMap'
 
 const project = { id: 'p', name: 'Skyulf' } as Project
-// (A command the Orchestrator named before 0.2.2, still kept under the folder's key: no longer shown.)
+// (A command the Orchestrator named before Checked was removed, still kept under the folder's key: no longer shown.)
 const named = { ...project, tests_found: { frontend: { command: 'npx vitest run', from: 'orchestrator', at: 't' } } }
 const part = (path: string, more: Partial<MapOf['parts'][number]> = {}): MapOf['parts'][number] => ({
   path,
@@ -50,7 +50,7 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(within(core).getByLabelText('Test command for skyulf-core/')).toHaveValue(
     '..\\.venv\\Scripts\\python.exe -m pytest',
   )
-  // (none of yours: the Orchestrator finds one - a command it named before 0.2.2 is not shown)
+  // (none of yours: the Orchestrator finds one - a command it named before Checked was removed is not shown)
   expect(front).toHaveTextContent(/TypeScript1000\+✗$/)
   expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute(
     'placeholder',
