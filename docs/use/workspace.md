@@ -84,8 +84,8 @@ one at work as KOLONİ closes leave the work committed on its branch and on that
 that still holds what is not committed (a secret's file KOLONİ held back) stays behind its card, never
 removed unseen. Where KOLONİ did not close but stopped dead while an agent worked (a crash, the process
 killed, the machine off), nothing could commit it: at the next start its worktree is a
-[kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so. A candidate's
-copy, or a copy on no branch (a project with no git), at work as KOLONİ closes is such a kept card on a
+[kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so. A copy on
+no branch (a project with no git) at work as KOLONİ closes is such a kept card on a
 normal close too.
 Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.

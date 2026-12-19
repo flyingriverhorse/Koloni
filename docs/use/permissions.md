@@ -1387,7 +1387,7 @@ commands decides it as before:
   opened there) - whose it is, KOLONİ cannot tell;
 - anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
 - a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules),
-  and the working copies KOLONİ makes in your user-data folder (a candidate's sibling's, say);
+  and the working copies KOLONİ makes in your user-data folder;
 - a file `read_file` would show a key in, whatever its name (**not read at Full auto**), and these names outside the project: a
   host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
   `*.pst` / `*.ost`, `pip.ini` - a search passes such a file by; a list of its folder names it (a name

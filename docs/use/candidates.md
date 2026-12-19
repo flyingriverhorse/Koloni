@@ -95,8 +95,9 @@ branch, never from anything it wrote about itself.
 A candidate is *out* of the order where it did not finish (stopped or failed) or changed nothing:
 "Coder 3 is out: it changed nothing". A flag does not put a candidate out: a candidate that rewrote
 the measure script to print 100 has the top score *and* the flag *changed what the measure runs
-(measure.py)*, and KOLONİ's order puts it after one with no flag. KOLONİ runs no test of a
-candidate's: a change that breaks a test can still come first on its score - put the tests in your
+(measure.py)*: it stays first in KOLONİ's order on its score, but KOLONİ's pick is the first in the
+order with no flag, and the line says the flag; the Orchestrator reads both and decides. KOLONİ runs no
+test of a candidate's: a change that breaks a test can still come first on its score - put the tests in your
 measure command if they should count.
 
 Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`

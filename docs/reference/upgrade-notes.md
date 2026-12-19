@@ -71,7 +71,7 @@ look at the [security model](../security/model.md#the-short-version) before you 
   step's work is approved; the Orchestrator answers from your words and instructions, or asks you with its own
   question. The **Go on** / **Ask for changes** buttons, the "not asked: you said …" line and its row are gone, and
   so is your **Ask for changes** words kept for the next message and as a memory fact. A saved recipe keeps its
-  mark ([A recipe's Ask the Orchestrator](#021)).
+  mark (A recipe's Ask the Orchestrator).
 - **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
   for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.
   An old chat's card that a version before answered for you still shows, as text.
@@ -136,7 +136,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   words now say a failing test on KOLONİ's record counts against a candidate; an existing install keeps its own
   copy of the old words until you press **Reset to default** on the Judge role (Agents › Roles) - which also takes
   back a model or tier you gave it. A round kept from before loads as it was, its strip keeping the words it had
-  ([The pick](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/candidates.md#the-pick)).
+  (The pick).
 - **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
   the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
   every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
@@ -193,7 +193,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   name no longer send the work back, stop on a card ("Go on to Fix it?", "Who checks?") or get refused: the lead is
   told the fact ("KOLONİ's record: …") and decides, and the strip shows what ran as which step. A recipe that ended
   **Ask me, then in** reads as the one end, and the team's lead may ask you a question while its recipe runs; your
-  own **Ask me** steps still ask where the lead runs them as their step ([Recipes](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/recipes.md#how-a-recipe-runs-and-ends)).
+  own **Ask me** steps still ask where the lead runs them as their step (Recipes).
 - **KOLONİ runs no tests of its own any more, and an answer has no Checked section.** The Orchestrator runs the
   project's tests itself where they are worth running - your test command on the Project page where you set one,
   else as the project's own files run them - and says what ran; each command's row shows how it ended. Gone with
