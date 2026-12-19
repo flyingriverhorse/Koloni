@@ -274,10 +274,9 @@ messages.
   `id_rsa`, `token.json` …) - it stays in the worktree, uncommitted. A card that held such a file back,
   or whose branch holds one the agent committed itself, is yours alone: the Orchestrator's `take_in`
   leaves it to you, and your **Merge** says why first. A pull request KOLONİ opens with such a file
-  waits for your click, at Full auto too. KOLONİ's git tool refuses a push whose commits bring in a file
-  named as a secret by the names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`,
-  which only its commit leaves out), and looks again, against what the remote says it holds, right
-  before it sends. A `git push` a model types at Full auto goes only on
+  waits for your click, at Full auto too. A push whose commits bring in a file named as a secret by the
+  names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`, which only its commit leaves
+  out) - a `git push` a model types, KOLONİ's git tool's push, `take_in`'s pull request - goes only on
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
   the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
   hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
@@ -285,8 +284,7 @@ messages.
   the look for names against what the remote says it holds just before it sends, besides its look for
   a secret's value it knows (that one refuses): where it finds a file the judge was not shown - and
   where the judge could not look, none was -, the push is refused, naming it - also where the remote holds commits not fetched here (fetch first, it
-  says); where what it sends cannot be read, it is refused saying why. The git tool's own push keeps
-  its refusal of such a file at every level. Where a push is still a card (Web off, a reason of
+  says); where what it sends cannot be read, it is refused saying why. Where a push is still a card (Web off, a reason of
   KOLONİ's own before the push question), the card - or the call of a push refused - of a line KOLONİ
   reads as a plain push
   (of the branch checked out or the one it names, run at the project's top - by an agent of
@@ -479,11 +477,14 @@ messages.
       whether the sentence already carried a push, the branch in hand or the kind of push - the
       question shows those as facts, and a weaker judge model can be talked into a yes by text shown
       in the chat (a pasted file, a quoted report, a commit subject). The push is on the record and
-      on Decided for you with the judge's quote and its reason. Its answer is read from the last JSON
-      object in it with an `"asks"` field, wherever it stands: a judge that echoes a planted yes
-      object as the last object of its answer is read as a yes. The branch in hand is known only of
-      the answer being given - an earlier message is shown as "answered earlier", not with the
-      branch it was written on - and a backticked word inside a typed line is not marked as shown.
+      on Decided for you with the judge's quote and its reason. Its answer is read from the JSON
+      object with an `"asks"` field that ends last in it, wherever it stands: a judge that echoes a
+      planted yes object as the last object of its answer is read as a yes. The branch in hand is
+      known only of the answer being given - an earlier message is shown as "answered earlier", not
+      with the branch it was written on. A line shown inside a fence, a `>` quote, four spaces of
+      indent or `<pre>` is marked as shown by where it stands, but some shapes typed by hand stay
+      `[may ask]`: a `>` quote's lazy continuation line, one or two spaces of indent, an HTML block
+      other than `<pre>` / `<code>`, and a backticked word inside a typed line - the judge reads them.
     - After the push question's no, the Orchestrator is told not to try that push again another way
       in that answer - told, not enforced, as in a Claude Code session: a retry spelt otherwise, or
       of the same work on a new branch, is asked again, and where the judge then cannot look an

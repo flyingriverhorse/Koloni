@@ -516,7 +516,10 @@ PUSH_HELD = (
     "KOLONİ did not push: {why}. Do not push another way; say in your answer what was not pushed "
     "and why."
 )
-MOVED_PUSH = "what it would send changed while KOLONİ looked at it, so nothing was sent - try again"
+MOVED_PUSH = (
+    "what it would send changed while KOLONİ looked at it, so nothing was sent - the same push may "
+    "be asked again"
+)
 # The most of a refusal's why that is kept and told (git's own words may come in it).
 WHY_MOST = 600
 

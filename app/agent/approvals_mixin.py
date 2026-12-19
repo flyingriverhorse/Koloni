@@ -199,8 +199,8 @@ class ApprovalsMixin:
         (`branch_held`). Alone it runs, and the turn's end says it (`git.turn_note`). "" too in
         a working copy (`in_copy`), where git is not there, and in a chat with no folder. A push
         line of a shape KOLONİ reads (`push_judge.read`) from a branch's worktree made is no git
-        reason of its own: it goes the push question's way at Full auto (`_push_goes`, read in
-        the worktree) and the list's card at every other level."""
+        reason of its own: it goes the push question's way (`_push_goes`, read in the
+        worktree)."""
         owner = self._works_in(ctx) or ""
         copy = self._copies.get(owner)
         # (Or about to be made: the first command makes it - `_working_copy`.)

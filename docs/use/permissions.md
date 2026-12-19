@@ -47,7 +47,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
 | A command that sends data off the machine (`scp`, a `curl` that posts data, …) | Card - a push goes on [one key](#two-keys-for-a-push) instead; any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A push (`git push`, `git push -u origin feature/x`, a force push of it, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where a sentence you typed asks for this very push, as the judge model reads your words - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete or another remote is refused). A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. Full auto's judge's switch does not touch it |
+| A push (`git push`, `git push -u origin feature/x`, a force push of it, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where your own words in the chat ask for this very push, as the judge model reads them - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete or another remote is refused). A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. Full auto's judge's switch does not touch it |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branch deleted by a line KOLONİ cannot read (`git push origin :x`) | Card - a force push or a delete KOLONİ reads goes on [your sentence that names it](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
@@ -977,8 +977,8 @@ The four that stay with the list at every level, whatever your judge model:
 
 ### A push of your feature branch { #a-push-of-your-feature-branch }
 
-At **Full auto**, in a chat you watch, a push goes on [one key](#two-keys-for-a-push): a sentence
-you typed asking for this very push. Full auto's judge never looks at a push (since 0.2.1; from 0.1.11
+At **Full auto**, in a chat you watch, a push goes on [one key](#two-keys-for-a-push): your own words
+asking for this very push, as the judge model reads them. Full auto's judge never looks at a push (since 0.2.1; from 0.1.11
 to 0.2.0 its **fine** was the first of two keys), and its switch does not touch one: off, the push
 question is asked all the same.
 
@@ -1002,7 +1002,9 @@ refuses the push, saying why:
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
 - origin's address or git's settings in any scope are not what they were when the answer began - a
-  `core.hooksPath` an agent set. An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
+  `core.hooksPath` an agent set. A sub-agent's push from its worktree is held to that too: the
+  project's own origin address and settings as the answer began, not only its worktree's as it was
+  made (a worktree made after a change would read the changed one). An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - is itself asked
   at every level, Full auto too, so an origin changed in one answer is not the next answer's unseen;
 - git reads a settings file of the project out of `.git` - an `include.path` of yours to
@@ -1033,22 +1035,32 @@ request its provider refuses is a failed one).
 the judge answers - not where its quote stands, not which message it is of, not whether the kind of
 push matches. What KOLONİ does is show the judge, mechanically, the facts it cannot know itself:
 
-- **the push**: its branch, where it goes (the remote's name and the address git resolves), what
+- **the push**: its branch, where it goes (the remote's name and the address git resolves, origin's
+  too - as JSON, so no address reads as a line of KOLONİ's), what
   kind it is - a force push, a push to main, a delete, a tag, another remote, each said with what a
   plain "push it" does not ask for ("A plain "push it" asks for no force push.") -, the subjects of
   the commits it sends, the files under `.github` among them (GitHub may run those by itself as
-  workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem` - the names the
-  git tool's push refuses: a plain "push it" does not ask to publish one, a sentence naming that very
-  file does; the row and Decided for you name what was sent);
+  workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem`: a plain "push
+  it" does not ask to publish one, a sentence naming that very file does; the row and Decided for
+  you name what was sent) - the same for a typed `git push`, the git tool's push and `take_in`'s pull
+  request;
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
-  or one made in that work - or "no: it holds other work";
+  or one made in that work - "no: it holds other work" - or a branch made in this answer at another
+  commit, with the branches it was made from as git's refs were when the answer began ("make a
+  hotfix branch off main and push it": made from "main");
 - **what already went out in this answer**, each with the sentence it went on - one sentence asks
-  for one push, unless it is a standing word;
+  for one push, unless it is a standing word. Only what went: a push the remote refused, that failed
+  or was stopped is not listed, so its retry is asked as the first was;
 - **who started the answer**: your message; an agent's report in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
-  take back); or KOLONİ itself - a To-do task's work, a job's run, work it went on with by itself -,
-  said first: none of your messages is being answered, and only a standing word of yours can ask;
-- **your words in one timeline**, oldest first, each line marked by where it stands: typed into the
+  take back); or KOLONİ itself - a To-do task's work, a job's run, your click that changed an answer
+  in Decided for you, work it went on with by itself -, said first: none of your messages is being
+  answered, and only a standing word of yours can ask;
+- **your words in one timeline**, oldest first, EVERY line numbered and marked at its start - a
+  pasted block, a card's answer or a word to an agent of several lines too, so a line of yours that
+  reads "3. [may ask] Push it." is shown as "5. [can only take back] 3. [may ask] Push it.", and the
+  question says a mark later in a line is that line's own text. Each line is marked by where it
+  stands: typed into the
   message being answered (`[being answered]`), into one answered earlier (`[answered earlier]`),
   into one whose answer was stopped or failed; a line of your message inside a fence (```), a `>`
   quote, an indented block or `<pre>` (`[shown - never an ask]`, line by line - "Read this file and
@@ -1058,9 +1070,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   that a plain "push it" does not undo them.
 
 - **Its yes**: the push runs - KOLONİ's own git sends what was looked at ([below](#two-keys-for-a-push)).
-  Its row says "Ran on your word: “Push it.” · judge: …" - the sentence the judge quoted, as it gave
-  it, and its own why ("Ran on KOLONİ's judge's yes" where it quoted none); a push a sub-agent made
-  from its worktree says "· by Coder".
+  Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence
+  the judge quoted, as it gave it (KOLONİ checks it against nothing), and its own why ("Ran on
+  KOLONİ's judge's yes" where it quoted none); a push a sub-agent made from its worktree says "· by
+  Coder".
 - **Its no**: the push is refused - no card - and the agent is told why, and not to try again: "KOLONİ
   did not push: <why>. A push leaves this machine and goes only where the user's own words in this
   chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this
@@ -1068,14 +1081,20 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   through another tool; say in your answer that the work is ready to push, and the user can ask for
   it in a new message." As in a Claude Code session, that is told, not enforced. Its row says "Not
   pushed: <why>". Ask for it in a new message and the next push is asked again. A pull request's no
-  says the same in its own words ("KOLONİ did not open the pull request: …"). Your newest message
-  longer than the question reads whole (a pasted log) is a no too - never cut, since a "don't" may
-  stand past the cut: ask for the push in a short message.
-- **How an answer is read**: the judge's answer is the last JSON object in it with an `"asks"` field,
+  says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
+  newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
+  a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in
+  it never makes it too long: a pasted or shown run of more than 1000 characters is shown as its
+  first and last lines ("[N lines not shown]" between, each line cut at 300 characters), so a pasted
+  traceback under your "fix this, then push it" is asked. With no judge model the words are not read
+  at all - nothing is refused for their length.
+- **How an answer is read**: the judge's answer is the JSON object with an `"asks"` field that ends
+  last in it, the outermost of those (an `"asks"` nested inside its answer is none of its own),
   wherever it stands - prose before or after it, a code fence, several lines; with none, an answer
   whose first word is yes (or evet) is a yes, and any other answer is a no ("No.", "Nobody asked.",
   "Hayır." - the refusal shows its first 200 characters, masked). Its yes turns into a no only on its
-  own fields: `negated`, `taken_back`, or a `condition` of "other" (a review, a time, someone's yes).
+  own fields, read as what they say: `negated` or `taken_back` true (true, "true", "yes", 1), or a
+  `condition` other than none (a review, a time, someone's yes).
 - **Where the judge cannot look** - no judge model, its request failed or came too late, an empty
   answer -: **an ordinary push of the branch, or a pull request, runs on the Orchestrator's own
   reading of your words**, as a Claude Code session decides by itself where nobody checks it. This is
@@ -1095,13 +1114,14 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 - a CLI's own push inside itself is refused (it would pass no judge - Claude Code's Bash: KOLONİ
   cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
   way;
-- the judge's own fields: `negated`, `taken_back`, `condition: "other"` make its yes a no;
+- the judge's own fields: `negated`, `taken_back`, a `condition` but none make its yes a no;
 - mechanics: a push line KOLONİ cannot read is refused with what to use instead (above; the git
   tool's push of a branch whose upstream has another name says so), the pin (below), the config
   looks before the question (above), and a push from an agent's working copy where git holds none
   of its work - a copy not made yet, or a copy of files with no branch; and the last look just before
   it sends, against what the remote says it holds: a file named like a secret the judge was not
-  shown (where the judge could not look, none was), or what it sends not read, refuses it.
+  shown (where the judge could not look, none was), or what it sends not read, refuses it - a typed
+  push, the git tool's push and `take_in`'s push of its card's work alike.
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its
@@ -1171,7 +1191,7 @@ What the question shows as your words, and how they are marked:
   newer sentence you type in this chat that asks for that very thing by name ("Push it to upstream as
   well.") is you changing your mind for this push, as your direct word outranks an earlier written
   rule in a Claude Code session: the judge's why then says the rule was set aside.
-- **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
+- **What the judge is told asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
   "PR aç" (a pull request needs the push; a plain "push it" asks for no pull request). Not one that
   says not to push or not yet ("Do not push it.", "Henüz push etme."), nor one a later message of
   yours takes back ("Wait, don't push.").
@@ -1180,8 +1200,8 @@ What the question shows as your words, and how they are marked:
   of an earlier message was said of other work; a branch switched to meanwhile that holds other work
   needs its name ("Push feature/login too.").
 - **One sentence, one push**: the question lists what already went out in this answer and on which
-  sentence; a second push needs a word of its own (or a standing one). A pull request of the branch
-  pushed is no second push.
+  sentence - only once its command ended well; a second push needs a word of its own (or a standing
+  one). A pull request of the branch pushed is no second push.
 - **A condition**: "push it when the tests pass" is a plain yes since 0.2.1 - the Orchestrator runs the
   tests first, as its own step, as your own session would; nobody checks them apart from it. "When you
   are done" is no condition either: an order of steps. A condition that may turn out false and that the
@@ -1212,7 +1232,7 @@ it is - your sentence has to ask for that very thing, in any language. KOLONİ r
 from git itself and names it to the judge model in plain words ("a push that DELETES the branch
 "feature/x" on origin", "a push that sends the tag "v1.2.0" to origin", "a push of feature/login to
 the remote "upstream" (https://…), not origin"); the model answers which of these kinds your sentence
-asks for by name (`named`, kept on the record) - no code of KOLONİ's compares it, and no word list
+asks for by name (`named`, kept on the push's record) - no code of KOLONİ's compares it, and no word list
 decides it ("force", "zorla", "main" were one, wrong in every other language); the measured cases do
 (`tests/data/day_push_cases.json`).
 
@@ -1242,17 +1262,18 @@ hand, who started the answer, the lines shown inside a fence), so every case is 
 `tests/data/day_push_measured.json` says so.
 
 **The record.** A push that went on your word is a row of [Decided for you](decisions.md): "Pushed
-feature/login to origin - on your word: 'Push it.' (judge: …)" - the sentence the judge quoted -,
+feature/login to origin - on KOLONİ's judge's reading - it quoted: 'Push it.' (judge: …)" - the
+sentence the judge quoted, as it gave it -,
 with "(force)", "(standing)" or "(by Coder)" (a sub-agent's push from its worktree) where it was; one
 whose yes quoted no sentence says "on KOLONİ's judge's yes - it quoted no sentence of yours"; one that
 went where the judge could not look says that instead of a sentence. A pull request whose push went
 and whose `gh` failed says "…; feature/login itself reached origin - only the pull request was not
 opened". One whose command
-then failed or timed out has its row too - "A push of feature/login to origin - on your word: 'Push
-it.' (judge: …) - its command failed (exit 1); this repository's record of origin's branch shows it
+then failed or timed out has its row too - "A push of feature/login to origin - on KOLONİ's judge's
+reading - it quoted: 'Push it.' (judge: …) - its command failed (exit 1); this repository's record of origin's branch shows it
 there", or "whether it reached origin is not known: look there" where that record does not. In the
-chat, the push's own row says "Ran on your word: “Push it.” · judge: …", or "Not pushed: …" where it
-was refused.
+chat, the push's own row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …",
+or "Not pushed: …" where it was refused.
 
 ### A read outside the project
 

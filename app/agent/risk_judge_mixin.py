@@ -114,7 +114,9 @@ NOT_READ_TOOL_PUSH = (
     "can push it themselves"
 )
 PUSH_FAILED = "KOLONİ's look at this push failed (on its log)"
-WORDS_MOVED_PUSH = "the user wrote while KOLONİ read their words for this push - try again"
+WORDS_MOVED_PUSH = (
+    "the user wrote while KOLONİ read their words for this push - the same push may be asked again"
+)
 # A push that went where the judge could not look (`_push_goes`): on the record and its row, said
 # plainly (the owner, 19 Dec 2026).
 NOT_LOOKED_PUSH = (
