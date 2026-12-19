@@ -540,13 +540,15 @@ class TakeInMixin(TakeInWaysMixin):
             if way == "pull_request"
             else None
         )  # (outside the lock)
-        sha, line = None, _merge_line(ctx, copy, state, said.get("message"))
+        sha, line, lead = None, _merge_line(ctx, copy, state, said.get("message")), None
         async with self._way_in(copy.project):
             look = await self._branch_look(copy)
-            if (
-                look["tip"] is None
-            ):  # (git could not look - a detached HEAD: the card stays as it is)
+            if look["tip"] is None:  # (git could not look - a detached HEAD: the card stays as is)
                 raise git.Refused(look["note"] or NOT_ALONE)
+            if unasked:  # (G108: its own uncommitted edits under the branch hold nothing for it)
+                look, lead = await asyncio.to_thread(
+                    waiting.lead_look, self._factory, ctx.cid, copy, look
+                )
             files = await asyncio.to_thread(_branch_files, copy, look, held)
             back = _held_back(files, kept)
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
@@ -600,7 +602,7 @@ class TakeInMixin(TakeInWaysMixin):
         # (the names told to take_in are the Orchestrator's words: the card says them its own way)
         fact = state.get("named_told") != before
         state.update(
-            {key: look[key] for key in ("conflicts", "dirty", "tip")},
+            {key: look.get(key) for key in ("conflicts", "dirty", "tip", "own_over")},
             note=noted if fact else why or noted,
             # (How it began is the card's: a copy loaded from disk knows neither - F11, F13.)
             **{
@@ -641,7 +643,7 @@ class TakeInMixin(TakeInWaysMixin):
         raise git.Refused(
             told
             or why
-            or noted
+            or (noted if lead is None else lead or None)  # ("": a card's note not take_in's)
             or clash
             or dirty
             or waiting.held_why(list(files.values()))
@@ -1220,6 +1222,8 @@ class TakeInMixin(TakeInWaysMixin):
         sha, into = commit.get("sha") or "", branch.get("into")
         merged = MERGED if sha else MERGED_NOTHING
         told = merged.format(sha=sha[:12], branch=branch.get("name"), into=into)
+        if sha and (over := branch.get("own_over")):  # (a hold let go on KOLONİ's record: said)
+            self._koloni_line(ctx.cid, ctx.run_id, waiting.merged_over(name, over, sha))
         return " ".join(filter(None, [told, waiting.merged_facts(ours, ctx.root)]))
 
     # --- each turn's list -------------------------------------------------------------

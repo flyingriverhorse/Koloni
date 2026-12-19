@@ -444,7 +444,15 @@ your uncommitted files. A merge waits for your commit:
   agent's Take in: commit it with git, then **Merge**.
 
 Where the agent's work changes a file you had not committed when it began, the card says so and waits
-for your **Merge**, at Full auto too.
+for your **Merge**, at Full auto too. Where those uncommitted changes were the Orchestrator's own edits of this chat
+(by KOLONİ's record) - it edited the file, then opened the agent -, nobody's work is under them: `take_in` tells the
+Orchestrator to look at their diff and commit its own edits, then takes the work in as any other, and KOLONİ says
+above the answer which files it merged over ("Merged Coder's work over changes in lib/text.js that were not committed
+when it began - by KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert … takes
+the merge back."). With a CLI Orchestrator (Claude Code, Codex) KOLONİ's record of its edits is what it saw change while
+the CLI worked, so a save of your own in that time counts as its. Where KOLONİ has no record of the Orchestrator
+making them - yours, yours beside its own, or a command of its own such as a formatter -, `take_in` tells it the work
+waits for your **Merge** and to say so in its answer.
 
 If your folder had more new or changed files than a copy takes, your git is older than 2.40, or git
 could not take your folder as it is (a file another program holds open, a path too long for git, a
