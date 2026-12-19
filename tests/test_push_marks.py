@@ -733,6 +733,28 @@ def test_who_started_the_answer_says_an_answer_below_may_ask_only_where_one_is_s
     assert "the Orchestrator asked them" not in plain
 
 
+@pytest.mark.parametrize("who", ["started", "woken"])
+@pytest.mark.parametrize("when", ["now", "earlier", "stopped", "shown"])
+def test_only_an_answer_being_answered_makes_who_started_it_say_it_may_ask(who, when):
+    # (security re-check R2: a To-do task's answer, nobody at the screen, last week's "Push it to
+    # main?" -> "Yes, push it to main" in the window - the fact said "… or their answer below …
+    # can ask" above a line [answered earlier]: weaker exactly where no user is present)
+    answer = "> push it" if when == "shown" else "Yes, push it to main"
+    said = push_ask.answered("Push it to main?", answer, "now" if when == "shown" else when)
+    push = {"branch": "main", "to": "main", "main": True}
+    if who == "woken":
+        push["woken"] = True
+        said = [*said, push_ask.Said(True, "Add a helper.", head=True, when="now")]
+        answered, plain = push_ask.WOKEN_ANSWERED, push_ask.WOKEN_FACT
+    else:
+        push["started"] = "a To-do task's work"
+        answered = push_ask.STARTED_ANSWERED.format(what="a To-do task's work")
+        plain = push_ask.STARTED_FACT.format(what="a To-do task's work")
+    asked = push_ask.prompt(push, said)
+    assert (answered in asked) == (when == "now"), asked
+    assert (plain in asked) == (when != "now"), asked
+
+
 def test_a_long_question_beside_the_answer_never_pushes_the_asking_message_out(
     measured,  # noqa: F811
     pushed,  # noqa: F811

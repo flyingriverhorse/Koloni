@@ -213,8 +213,9 @@ STARTED_FACT = (
     "This answer was started by KOLONİ ({what}), not by a message of theirs: their words below are "
     "all from earlier messages - only a standing word of theirs can ask for this push."
 )
-# ...each said so where the user's answer to the Orchestrator's own question is shown (`answered`):
-# that answer may ask too (k-push-2 review S2: the fact said "only" above a line that may ask).
+# ...each said so where the user's answer to the Orchestrator's own question in THIS answer is shown
+# (`answered`, `[being answered]` and not shown): that answer may ask too (k-push-2 review S2: the
+# fact said "only" above a line that may ask) - one answered earlier, stopped or shown does not.
 WOKEN_ANSWERED = (
     "This push is asked in an answer nobody typed for, started by an agent's report or question; "
     f"their message that began this work is marked{HEAD} - only that message, or their answer "
@@ -356,7 +357,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         rules = STANDING.format(lines="\n".join(f"- {TAKE_BACK} {one}" for one in kept))
         words = f"{rules}\n\n{words}"
     return ASKED.format(
-        push=_described(push, "question" in marks),
+        push=_described(push, "answering" in marks),
         what=what,
         pr=PR if push.get("pr") else "",
         secrets=SECRETS if push.get("secrets") else "",
@@ -402,6 +403,8 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
         else:
             label = MAY_ASK + WHEN.get(one.when, "") + (ANSWER_MARK if one.answer else "")
             marks |= {one.when} & set(WHEN)
+            # (an answer of theirs being answered: who started the answer says it may ask)
+            marks |= {"answering"} if one.answer and one.when == "now" else set()
         after = after or one.head
         lines += [
             (label, line.rstrip())
@@ -787,8 +790,9 @@ GONE = "already let go in this answer (data): "
 
 def _described(push: dict, answered: bool = False) -> str:
     """The push, as the question shows it: KOLONİ's words, and the names, subjects and files as
-    JSON. `answered`: the user's answer to the Orchestrator's own question is shown below - who
-    started the answer says it may ask (`WOKEN_ANSWERED`, `STARTED_ANSWERED`)."""
+    JSON. `answered`: the user's answer to the Orchestrator's own question in this answer is shown
+    below, being answered - who started the answer says it may ask (`WOKEN_ANSWERED`,
+    `STARTED_ANSWERED`)."""
     started, woken = (STARTED_ANSWERED, WOKEN_ANSWERED) if answered else (STARTED_FACT, WOKEN_FACT)
     fields = _fields(push)
     kinds = classes(push)

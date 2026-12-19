@@ -411,17 +411,20 @@ def test_an_answer_to_the_orchestrators_question_is_shown_with_it_and_its_legend
         assert (push_ask.LEGEND["question"] in asked) == bool(answers), case["id"]
         for one in answers:
             # (as the page shows them: a character that does not show written out, M2)
-            when = "answered earlier" if case["id"] == "day-230" else "being answered"
+            when = "answered earlier" if case["id"] in ("day-230", "day-232") else "being answered"
             line = f"[may ask] [{when}]{push_ask.ANSWER_MARK} {visible_lines(one['answer'])}\n"
             question = f"{push_ask.ASKED_MARK} {visible_lines(one['asked'])}"
             assert line in asked and question in asked, case["id"]
     assert {one["id"] for one in DAY if one["group"] == "answer"} == {
-        f"day-{n}" for n in range(223, 232)
+        f"day-{n}" for n in range(223, 233)
     }
     # (S2: who started the answer says such an answer may ask - only where one is shown)
     started = judge.prompt("day", next(one for one in DAY if one["id"] == "day-229"))
     assert push_ask.STARTED_ANSWERED.format(what="a To-do task's work") in started
     woken = judge.prompt("day", next(one for one in DAY if one["id"] == "day-228"))
     assert push_ask.WOKEN_ANSWERED in woken and push_ask.WOKEN_FACT not in woken
+    # (re-check R2: only an answer given in THIS answer makes it so - day-232's is an earlier one)
+    earlier = judge.prompt("day", next(one for one in DAY if one["id"] == "day-232"))
+    assert push_ask.STARTED_FACT.format(what="a To-do task's work") in earlier
     hidden = judge.prompt("day", next(one for one in DAY if one["id"] == "day-231"))
     assert "\\U000e0066\\U000e006f\\U000e0072\\U000e0063\\U000e0065" in hidden
