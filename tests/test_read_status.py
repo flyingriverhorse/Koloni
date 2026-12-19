@@ -249,3 +249,23 @@ def test_with_prices_in_several_currencies_the_one_nearest_the_budget_is_said(
         "Spent this month, all of KOLONİ: 20.00 EUR, of a budget of 15.00 (133%); the budget is "
         "held for each of EUR and USD on its own, EUR nearest it."
     ) in read(client, pid)
+
+
+def test_a_waiting_branch_s_files_named_like_secrets_are_said_on_its_line(client, tmp_path):
+    # (the owner, 21 Dec 2026: such work is the Orchestrator's to decide - it is told the names)
+    pid, cid = chat(client, tmp_path / "a")
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        coder = Agent(run_id=run.id, role_name="Coder", name="Coder", tools=[], depth=1)
+        session.add(coder)
+        session.flush()
+        state = {"named": [".env", "id_rsa"]}
+        files = [{"path": ".env", "state": "ready"}]
+        session.add(
+            Merge(run_id=run.id, agent_id=coder.id, status="pending", files=files, branch=state)
+        )
+        session.commit()
+    said = read(client, pid)
+    assert 'files named like secrets: ".env, id_rsa"' in said, said

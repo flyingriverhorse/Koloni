@@ -93,23 +93,27 @@ def test_koloni_never_commits_a_secret_named_file_it_stays_in_the_worktree_and_t
 
 
 @pytest.mark.parametrize("how", ["take_in", "woken"])
-def test_an_agents_own_commit_of_a_secret_named_file_is_never_taken_in_by_the_orchestrator(
+def test_an_agents_own_commit_of_a_secret_named_file_is_told_to_the_orchestrator_once(
     make_client, wait_run, project_dir, how
 ):
+    # (the owner, 21 Dec 2026: the model decides - take_in's first call of such a card tells it the
+    # names and takes nothing in; its next, the tip unchanged, takes the work in as it is)
+    from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_background_spawn import bg
     from tests.test_wake_scenarios import woken_one
 
     held = Gate()
     ready(project_dir)
     coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
+    takes = [take(id="t"), take(id="t2"), text("in")]
     lead = (
-        [WAITED, take(id="t"), text("in")]
+        [WAITED, *takes]
         if how == "take_in"
-        else [step(bg("Coder", "do it", "s")), text("at work"), take(id="t"), text("in")]
+        else [step(bg("Coder", "do it", "s")), text("at work"), *takes]
     )
     client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
-    tree, branch = tree_of(client)
+    tree, _branch = tree_of(client)
     secrets_written(tree, commit=True)
     held.release()
     if how == "woken":
@@ -117,13 +121,20 @@ def test_an_agents_own_commit_of_a_secret_named_file_is_never_taken_in_by_the_or
         woken_one(client, cid, 60)
     else:
         wait_run(client, cid, run_id, 60)
-    merge = waiting_card(client, run_id)
-    assert set(merge.branch["named"]) == set(NAMES), merge.branch
-    said = result_of(model_of(client), "t")
-    assert said.startswith("WAITS") and ".env" in said and "own commits" in said, said
-    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
-    assert ".env" in (merge.branch["note"] or ""), merge.branch  # (on the card before a Merge)
-    nowhere_a_model_or_a_record_sees(client, project_dir)
+    first, second = result_of(model_of(client), "t"), result_of(model_of(client), "t2")
+    head = NAMED_TOLD.split("{files}")[0]
+    assert head in first and ".env" in first, first  # (nothing done: the card waits)
+    assert head not in second, second
+    assert "TWO-agent" in (project_dir / "lines.txt").read_text(), (first, second)
+
+
+def test_the_names_are_told_once_by_tip_and_never_where_there_are_none():
+    from app.agent.take_in_mixin import _told_once
+
+    state: dict = {}
+    assert _told_once(state, [".env"], "a1") and _told_once(state, [".env"], "a1") is None
+    assert _told_once(state, [".env"], "b2")  # (a new tip: said again)
+    assert _told_once(state, [], "c3") is None  # (the file left out: nothing said)
 
 
 def test_the_users_merge_of_an_agents_own_secret_commit_is_their_decision(

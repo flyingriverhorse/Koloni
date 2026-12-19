@@ -762,7 +762,6 @@ def test_the_clause_is_one_and_the_users_alone_wins():
     for why in (
         take_in_texts.HELD_THEIRS.format(n=1),
         take_in_texts.SECRET_THEIRS,
-        take_in_texts.NAMED_THEIRS.format(files="key.pem"),
     ):
         assert waiting.clause_of([], None, why, {}) == take_in_texts.WAITS_FOR_USER
 

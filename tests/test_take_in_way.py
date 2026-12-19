@@ -530,16 +530,18 @@ def test_a_push_of_a_workflow_file_is_named_to_the_push_question(
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
 
 
-def test_a_file_named_like_a_secret_for_a_push_holds_take_ins_pull_request_before_any_ask(
+def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_judge(
     make_client,
     wait_run,
     repo,
     github,  # noqa: F811
     push_said,
 ):
-    """k-push review 4: a file only a push's own check names a secret (`credentials.py`) holds
-    take_in's pull request before the push question (`take_in_mixin._pr_held`, at every unasked
-    call) - so the question of one that goes is right to show no such file (`"secrets": []`)."""
+    """The owner, 21 Dec 2026: a file only a push's own check names a secret (`credentials.py`)
+    is the Orchestrator's to decide - take_in's first pull request call tells it the names and
+    asks nothing (`take_in_mixin._told_once`); its next goes to the push question, which is shown
+    the names as a typed push's (`"secrets"`)."""
+    from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_claim_scenarios import write
     from tests.test_dal_takim import pushed_main
 
@@ -547,12 +549,15 @@ def test_a_file_named_like_a_secret_for_a_push_holds_take_ins_pull_request_befor
     client, cid, run_id = on_branch(make_client, repo, coder)
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
-    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    lead = [take("pull_request"), take("pull_request", id="t2"), text("x")]
+    model_of(client).by_agent["Lead"] += lead
     run_id = said_later(client, cid, "a pull request")
     wait_run(client, cid, run_id, timeout=LONG)
-    assert push_said["asked"] == []
-    told = result_of(model_of(client), "t")
-    assert "credentials.py" in told and not told.startswith("PULL REQUEST "), told
+    first = result_of(model_of(client), "t")
+    assert NAMED_TOLD.split("{files}")[0] + "credentials.py" in first, first
+    (asked,) = push_said["asked"]
+    assert asked["secrets"] == ["credentials.py"], asked
+    assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
 
 
 def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(

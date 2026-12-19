@@ -271,10 +271,13 @@ messages.
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
 - What KOLONİ holds: its own commit on an agent's branch never takes a file named as a secret (`.env`,
-  `id_rsa`, `token.json` …) - it stays in the worktree, uncommitted. A card that held such a file back,
-  or whose branch holds one the agent committed itself, is yours alone: the Orchestrator's `take_in`
-  leaves it to you, and your **Merge** says why first. A pull request KOLONİ opens with such a file
-  waits for your click, at Full auto too. A push whose commits bring in a file named as a secret by the
+  `id_rsa`, `token.json` …) - it stays in the worktree, uncommitted. A card that held such a file back
+  is yours alone: the Orchestrator's `take_in` leaves it to you, and your **Merge** says why first. A
+  branch that holds one the agent committed itself is the Orchestrator's to decide (since 21 Dec
+  2026): `take_in`'s first call tells it the names and takes nothing in, its next takes the work in as
+  it is - a merge, or a pull request whose push shows the names to the push question's judge;
+  nothing in code keeps such work on its card. Your **Merge** says so first, and your **Open pull
+  request** says it once before it opens one. A push whose commits bring in a file named as a secret by the
   names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`, which only its commit leaves
   out) - a `git push` a model types, or KOLONİ's git tool's push - goes only on
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact

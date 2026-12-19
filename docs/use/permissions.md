@@ -1046,7 +1046,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   it" does not ask to publish one, a sentence naming that very file does; at most 20 named, "and N
   more" after them; the row and Decided for you name what was sent, and nothing is refused for them
   in code) - the same for a typed `git push` and the git tool's push (`take_in`'s
-  pull request never carries one: a card whose work holds such a file is yours alone);
+  pull request shows them too - its first call of such a card tells the Orchestrator the names and
+  takes nothing in, its next goes on);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
   or one made in that work - "no: it holds other work" - or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
@@ -1144,7 +1145,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   looks before the question (above), and a push from an agent's working copy where git holds none
   of its work - a copy not made yet, or a copy of files with no branch. Files named like secrets
   are shown to the judge and on the record, never refused in code - a typed push and the git tool's
-  push alike (`take_in` never sends such a file: a card whose work holds one is yours alone).
+  push alike, and `take_in`'s pull request (it is told the names once first).
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its

@@ -48,7 +48,7 @@ from app.agent.take_in_texts import (
     MERGED_NOTHING,
     MOVED_HOLDS,
     NAMED_CARD,
-    NAMED_THEIRS,
+    NAMED_TOLD,
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
@@ -570,6 +570,9 @@ class TakeInMixin(TakeInWaysMixin):
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
             why = why or self._gone_said(state, unasked)
+            before = state.get("named_told")
+            if pr is None and unasked:  # (take_in's merge: the names told once - `_told_once`)
+                why = why or _told_once(state, state["named"], look["tip"])
             if pr is not None:  # (take_in's: never off the branch the card was made for)
                 drift = look["drift"] if unasked else None
                 why = why or drift or _pr_held(state, pr, look, secret, unasked)
@@ -596,9 +599,11 @@ class TakeInMixin(TakeInWaysMixin):
                     )
                 except git.Refused as exc:
                     why = str(exc)
+        # (the names told to take_in are the Orchestrator's words: the card says them its own way)
+        fact = state.get("named_told") != before
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
-            note=why or noted,
+            note=noted if fact else why or noted,
             # (How it began is the card's: a copy loaded from disk knows neither - F11, F13.)
             **{
                 **said_too,
@@ -1294,8 +1299,8 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
     "asks_shown", "config_shown"), what `_pr_asks` says, or git's config changed since its work
     first began, or no record of it then. None: it may be opened. A file of it named as a secret
     for a push (`secret_in_push`: credentials.py, never a deletion) is said once too, by its
-    names (F12).
-    `unasked`: take_in's - each is said at every call: a model's next call is not the user's yes."""
+    names (F12); to take_in once by its tip, then the Orchestrator's to decide (`_told_once`).
+    `unasked`: take_in's - each other is said at every call: its next call is not the user's yes."""
     from app.agent import (  # (it imports this)
         BRANCH_SECRET,
         PR_CONFIG,
@@ -1312,10 +1317,13 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
     named = sorted(
         path for path, one in look["files"].items() if one != "D" and secret_in_push(path)
     )
-    shown = {} if unasked else state  # (take_in's: nothing said counts as said to the user)
-    if named and named != shown.get("named_shown"):
-        shown["named_shown"] = named
+    if unasked:  # (take_in's: told once, then the Orchestrator's to decide - `_told_once`)
+        if told := _told_once(state, named, look["tip"]):
+            return told
+    elif named and named != state.get("named_shown"):
+        state["named_shown"] = named
         return PR_NAMED_SECRET.format(files=waiting.paths_said(named))
+    shown = {} if unasked else state  # (take_in's: nothing said counts as said to the user)
     if pr["asks"] and pr["asks"] != shown.get("asks_shown"):
         shown["asks_shown"] = pr["asks"]
         return pr["asks"]
@@ -1347,9 +1355,17 @@ def _users_why(state: dict) -> str | None:
     """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
     if held := state.get("held") or {}:
         return HELD_THEIRS.format(n=len(held))
-    if named := state.get("named"):
-        return NAMED_THEIRS.format(files=waiting.paths_said(named))
     return SECRET_THEIRS if state.get("secrets") else None
+
+
+def _told_once(state: dict, named: list[str], tip: str | None) -> str | None:
+    """take_in's word on files named as a secret in what it would take in (`NAMED_TOLD`; never
+    the user's alone since 21 Dec 2026): said on its first call of the card at this tip and these
+    names - kept on the card ("named_told") -, None on the next (it goes on) and where none."""
+    if not named or state.get("named_told") == [named, tip]:
+        return None
+    state["named_told"] = [named, tip]
+    return NAMED_TOLD.format(files=waiting.paths_said(named))
 
 
 def _named_in(files: dict[str, str]) -> list[str]:

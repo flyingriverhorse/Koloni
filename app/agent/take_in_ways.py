@@ -40,7 +40,7 @@ from app.db.models import Agent, Command, Merge, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
 from app.toolbox.tools import ToolError
-from app.workspace import copies, standing_names
+from app.workspace import copies, secret_in_push, standing_names
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -127,9 +127,9 @@ class TakeInWaysMixin:
         # (the work in hand: the card's, which take_in sends - no need to name its branch)
         push = {"root": ctx.root or "", "tip": shows.get("tip") or "", "branch": branch}
         push |= {"to": branch, "pr": into or "", "commits": [title_said], "in_hand": True}
-        # (no file named like a secret: take_in's pull request of a card whose work holds one is
-        # held before this, at every call - `take_in_mixin._pr_held`; its one commit sends no other)
-        push |= {"secrets": []}
+        # (the files named like secrets it sends, shown to the judge and on its record as a typed
+        # push's: take_in was told them once before - `take_in_mixin._told_once`)
+        push |= {"secrets": shows.get("secrets") or []}
         decided = await self._pr_judged(ctx, {**push, "github": shows.get("github") or []})
         try:
             for action, written in lines:
@@ -342,17 +342,21 @@ def origin_here(project: Path) -> set[str]:
 def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> dict:
     """What take_in's asks show of its pull request (`_pr_asked`): the GitHub repository origin
     names, its title and body (sent as they are shown: `_pull_request`'s `words`), whether its
-    push went at this tip already, the files under .github it sends and the card's tip. For a
-    thread."""
+    push went at this tip already, the files under .github it sends, those named like secrets for
+    a push (`secret_in_push`) and the card's tip. For a thread."""
     found = _ON_GITHUB.search(git._origin(project) or "")
     github = [
         path
         for path, letter in look["files"].items()
         if letter != "D" and ".github" in standing_names(re.split(r"[\\/]", path))
     ]
+    secrets = sorted(
+        path for path, letter in look["files"].items() if letter != "D" and secret_in_push(path)
+    )
     sent = (state.get("sent") or {}).get("tip") == look["tip"]
     repo = found.group(1) if found else None
-    return {"repo": repo, "words": words, "sent": sent, "github": github, "tip": look["tip"]}
+    shown = {"repo": repo, "words": words, "sent": sent, "github": github, "tip": look["tip"]}
+    return {**shown, "secrets": secrets}
 
 
 def _message(message: object, way: str) -> str | None:

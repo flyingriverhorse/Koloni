@@ -164,7 +164,7 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     """The work kept for the user's Take in - finished and waiting, or kept in its copy - and the
     `koloni/` branches it is on."""
     rows = session.execute(
-        select(Merge.files, Agent.copy, Conversation.title)
+        select(Merge.files, Agent.copy, Conversation.title, Merge.branch)
         .join(Run, Run.id == Merge.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .join(Agent, Agent.id == Merge.agent_id)
@@ -178,8 +178,11 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
         .order_by(Merge.created_at)
     )
     kept, branches = [], []
-    for files, record, title in rows:
-        kept.append(f"{_files(files)} - chat {_data(title)}")
+    for files, record, title, state in rows:
+        # (files named as a secret in its agent's commits: the Orchestrator's to decide - told)
+        named = (state or {}).get("named") if isinstance(state, dict) else None
+        said = f" - files named like secrets: {_data(', '.join(named))}" if named else ""
+        kept.append(f"{_files(files)}{said} - chat {_data(title)}")
         branch = (record or {}).get("on_branch")
         if isinstance(branch, str) and branch.startswith(BRANCH_PREFIX):
             branches.append(f"{_data(branch)} - chat {_data(title)}")

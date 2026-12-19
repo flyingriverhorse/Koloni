@@ -274,10 +274,18 @@ HELD_CARD = (
     "or your own file there: only they stay out, by name; KOLONİ does not look for that secret "
     "elsewhere on the branch after it finished. Press again to go on"
 )
-# ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`): never
-# take_in's (NAMED_THEIRS); said on the card before the user's Merge (NAMED_CARD), whose click is
-# then theirs - nothing rewrites the agent's commits. Names only, never a value.
-NAMED_THEIRS = "its branch's own commits hold {files}, named as a secret: " + THE_USERS_ALONE
+# ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`; for a
+# pull request `secret_in_push`): the Orchestrator's to decide (the owner, 21 Dec 2026: "the model
+# decides - a filled .env can go to .gitignore") - take_in's first call of such a card at its tip
+# tells it the names and takes nothing in (NAMED_TOLD, `_told_once`); its next goes on. Said on
+# the card before the user's Merge (NAMED_CARD). Names only, never a value.
+NAMED_TOLD = (
+    "this work holds files named like secrets: {files} - decide before it goes in: where such a "
+    "file should not be in the project's history or leave the machine, have it left out (tell the "
+    "agent, or have it added to .gitignore and taken out of the commits); take it in as it is "
+    "only where it is meant to be there (an example file, a test fixture). Said once: call "
+    "take_in again to take it in as it is, or deal with the file first"
+)
 NAMED_CARD = (
     "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
     "into your branch's history."

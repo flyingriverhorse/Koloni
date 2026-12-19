@@ -318,7 +318,10 @@ while the work it was given in goes on, as before 0.2.0). KOLONİ's own commit n
 uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
 Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
 on this branch hold .env, named as a secret: Merge brings them into your branch's history") - first, whatever
-else it says -, `take_in` leaves it to you, and your click is your decision: nothing rewrites the agent's commits.
+else it says -, and it is the Orchestrator's to decide as well (since 21 Dec 2026): `take_in`'s first call of such a
+card tells it the names and how to leave such a file out (tell the agent, or add it to `.gitignore` and take it out
+of the commits) and takes nothing in; its next call takes the work in as it is. Nothing rewrites the agent's commits
+by itself.
 KOLONİ does not stop a model's own git command on such a branch: a `git merge koloni/…` puts the file on your
 local branch, and a `git log -p` of it shows it to the model - you see the command in the chat
 ([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
@@ -403,8 +406,9 @@ a branch an agent committed one on itself is neither merged nor pushed ("take it
 first"). The rest of the work goes on; an ordinary value (`production`, a path) stops nothing. A
 file named as a secret (`.env.local`, `token.json`, a data file in a `secrets` folder -
 [which names](../reference/known-limits.md#git)) - or code named like one, `credentials.py` - goes up
-with a pull request only on your second click, at Full auto too: your first opens none, and its card
-says "credentials.py: named as a secret - it goes to GitHub only on your click". A
+with a pull request on your Open pull request only on your second click: your first opens none, and its card
+says "credentials.py: named as a secret - it goes to GitHub only on your click". The Orchestrator's `take_in`
+is told the names once and decides; its pull request's push shows them to the push question's judge. A
 task's name goes up in KOLONİ's commit on the branch (above) and as the pull request's title, mentioning nobody and closing
 no issue, a token by its shape (`ghp_…`, a password in an address) masked: a zero-width joiner follows each `@` and comes before the number a closing keyword names
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's
