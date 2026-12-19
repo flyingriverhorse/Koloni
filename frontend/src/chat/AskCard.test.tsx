@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { when } from '../canvas/turns'
-import type { ChatTab } from '../state/store'
+import { type ChatTab, useApp } from '../state/store'
 import { agent, convState, question, run } from '../test-fixtures'
 import { AskCard, AskLine } from './AskCard'
 
@@ -203,4 +203,19 @@ test('a digit with Ctrl, Alt or Meta is left to the browser', async () => {
   await userEvent.keyboard('{Control>}2{/Control}{Alt>}2{/Alt}')
   expect(radio(/hey/)).toBeChecked()
   expect(radio(/hello/)).not.toBeChecked()
+})
+
+test('your own words, typed as its minutes ended and the question went on, move into the message box', async () => {
+  const conv = asking()
+  const chat = conv.conversation.id
+  useApp.getState().setDraft(chat, 'and one more thing')
+  const { rerender } = draw(conv)
+  await userEvent.type(within(card()).getByLabelText('Your answer'), 'strict, but only here')
+  const went = { ...conv, questions: conv.questions.map(q => ({ ...q, status: 'went_on' as const })) }
+  rerender(<AskCard conv={went} open tab="Chat" onAnswer={vi.fn(async () => {})} />)
+  expect(screen.queryByRole('form', { name: 'Orchestrator asks' })).toBeNull()
+  expect(useApp.getState().drafts[chat]).toBe('and one more thing\nstrict, but only here')
+  // (once: drawn again, it is not added twice)
+  rerender(<AskCard conv={{ ...went }} open tab="Chat" onAnswer={vi.fn(async () => {})} />)
+  expect(useApp.getState().drafts[chat]).toBe('and one more thing\nstrict, but only here')
 })

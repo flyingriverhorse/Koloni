@@ -84,8 +84,13 @@ the Orchestrator with its own question whether the work is approved, and goes on
 Orchestrator answers. The Orchestrator answers from your words and instructions - "don't ask me along the way" is
 enough - or asks you with its own question where you want to see or decide it yourself (while you are away, that
 question goes on after your minutes: [Answering for you](../automation/answering-for-you.md#a-recipes-ask-the-orchestrator)).
-While the lead asks, the strip shows the step "asking the Orchestrator", until the next step's roles open. A failed
-step's card still asks.
+From the step's end until the lead's question to the Orchestrator is over - or the next step's roles open - the strip
+shows the step "asking the Orchestrator"; a last step marked so shows it on a row already done, and its role may be
+opened again till the lead ends ("write it again"), in a team of the chat or not. A failed step's card still asks.
+Where the next step has the same role as the marked one (Build it, then Polish it, both a Coder), an agent of that role
+opened after the question takes the next step's place whatever the Orchestrator answered: a "build it again" is drawn
+as Polish it, and the real polish runs outside the steps - KOLONİ cannot tell the two apart by the role alone
+([known limits](../reference/known-limits.md#recipes)).
 
 Before a step that runs only if a problem was found, a test run that failed is a problem, whatever
 the agent's report says. At any other review step it is one too where the report says nothing is wrong,
@@ -197,7 +202,8 @@ decided otherwise on record:
   opened again ("now do the UI review too"). A step marked **Ask the Orchestrator**: the lead reads its recipe with each such step marked ("Ask the
   Orchestrator: it approves its work before the next step") and is told the Orchestrator's approval comes before
   the next step - where it leaves the order past one, it asks first; a step it moved past without asking is named
-  in the why: "Write the spec (the Orchestrator was not asked)". A step the row moved on to by its role is run as
+  in the why: "Write the spec (the Orchestrator was not asked)", and one that ran and that it went past without
+  asking too: "Write the spec: the Orchestrator was not asked". A step the row moved on to by its role is run as
   its step, and its lead is told to ask;
 - a check only the role that did the work could fill is filled by that role, opened anew: the strip
   says "checked by its own writer" and the lead is told so (until 0.2.1 a "Who checks?" card asked).
