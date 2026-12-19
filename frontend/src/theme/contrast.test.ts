@@ -40,7 +40,7 @@ const tags = [
   ),
 ].map(m => ({ name: m[1], tint: m[2], pct: Number(m[3]) / 100, ground: m[4], fg: m[5] }))
 
-const texts = ['--text', '--text-soft', '--muted', '--faint', '--accent', '--ok', '--warn', '--del', '--request']
+const texts = ['--text', '--text-soft', '--muted', '--faint', '--accent', '--ok', '--warn', '--del']
 const flats = ['--bg', '--surface', '--panel']
 const light = colours(block(':root'))
 const darkOwn = colours(block('.dark'))
