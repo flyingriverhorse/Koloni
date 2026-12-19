@@ -494,6 +494,55 @@ def test_a_team_stop_ends_its_agents_question_with_the_orchestrator(
     assert snap["questions"] == []
 
 
+def test_no_reminder_while_the_orchestrators_own_question_waits_on_its_card(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # G99 (live): the Coder asked; the Orchestrator asked the user with its own ask_user (a CLI let
+    # go of the call while the card waited, so its steps ended); KOLONİ's reminder came, and it
+    # asked the user the same again - a second card. While its own card waits, no reminder; once
+    # it is answered and the Coder's question still is not, the reminder comes, once.
+    import concurrent.futures
+
+    client, _model = make_client(
+        {"Lead": [ask("How strict, for the Coder?", (), id="lq"), text("ok")]}
+    )
+    cid, run_id = begin(client, project_dir)
+    (card,) = until(lambda: pending(client, cid))
+    lead = Ctx(run_id, cid, None, card["agent_id"], "Lead", (), 0)
+    coder = Ctx(run_id, cid, None, "coder", "Coder", (), 1)
+    question = lead_questions._Asked(coder, "Coder", "Strict?", concurrent.futures.Future(), at=0.0)
+    sent: list[str] = []
+
+    class Runner:
+        _factory = client.app.state.runner._factory
+
+        def _send(self, _ctx, _to, said, **_how):
+            sent.append(said)
+            return "reminder"
+
+    # (the Coder's question, read by the Orchestrator - for this stand-in only: the app's own loop
+    # calls `unanswered` at its steps' end too)
+    notes = lead_questions._notes
+    monkeypatch.setattr(
+        lead_questions,
+        "_notes",
+        lambda runner, ctx, read: (
+            [question] if isinstance(runner, Runner) else notes(runner, ctx, read)
+        ),
+    )
+
+    lead_questions.unanswered(Runner(), lead)  # (its steps end, its own card open)
+    lead_questions.unanswered(Runner(), lead)
+    assert sent == []
+    answer_question(client, cid, "strict")
+    wait_run(client, cid, run_id)
+    lead_questions.unanswered(Runner(), lead)  # (its card answered, the Coder's question not)
+    assert sent == [
+        lead_questions.REMINDER.format(name="Coder", question=lead_questions._question(question))
+    ]
+    assert question.reminded
+
+
 def test_two_open_questions_of_one_name_the_oldest_is_answered_first(monkeypatch):
     class Runner:
         _to_lead: dict = {}

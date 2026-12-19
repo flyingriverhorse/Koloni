@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, or_, select, update
 
 from app.agent.ctx import TERMINAL, Ctx
-from app.db.models import Message, Run, now
+from app.db.models import Message, Question, Run, now
 from app.judge import injection
 from app.shapes.serialize import message_out
 from app.shell.commands import OutputMask
@@ -577,10 +577,14 @@ def unread(runner: AgentRunner, ctx: Ctx) -> bool:
 def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
     """The Orchestrator's steps ended: each question it was handed and did not answer is put to it
     once more (`REMINDER`, unread: its loop takes a step more for it - `_word_in`); one it was
-    reminded of already gets no answer (`no_answer`)."""
+    reminded of already gets no answer (`no_answer`). Not while a question of its own waits on the
+    user's card in this answer (`_asking`): it is doing what the reminder asks."""
     if ctx.depth or ctx.answering or ctx.discussion:
         return
-    for one in _notes(runner, ctx, read=True):
+    notes = _notes(runner, ctx, read=True)
+    if not notes or _asking(runner, ctx):
+        return
+    for one in notes:
         if one.reminded:
             no_answer(runner, one)
             continue
@@ -588,6 +592,25 @@ def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
         mark = _mark("reminder", one.ctx, one.text, one.options, one.row)
         one.note = runner._send(ctx, ctx, said, delivered=False, koloni=True, blocks=mark)
         one.reminded = True
+
+
+def _asking(runner: AgentRunner, ctx: Ctx) -> bool:
+    """Whether the Orchestrator's own ask_user waits on the user's card in this answer. G99 (live):
+    a CLI's let go of while the card waited, the reminder came, and it asked the user again - a
+    second card of the same question."""
+    with runner._factory() as session:
+        return (
+            session.scalar(
+                select(Question.id)
+                .where(
+                    Question.run_id == ctx.run_id,
+                    Question.agent_id == ctx.agent_id,
+                    Question.status == "pending",
+                )
+                .limit(1)
+            )
+            is not None
+        )
 
 
 def turn_over(runner: AgentRunner, run_id: str, cid: str | None) -> None:
