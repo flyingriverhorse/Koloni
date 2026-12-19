@@ -23,12 +23,18 @@ from urllib.parse import urlsplit, urlunsplit
 from app import git
 from app.executors import host
 from app.judge import push_ask
+from app.judge.push_here import (  # noqa: F401  (read here by `push_judge.` too)
+    MOST_GITHUB,
+    count_here,
+    drops_here,
+    sent_github,
+    subjects_here,
+)
 from app.judge.risk_judge import _PLAIN
 from app.llm import raw
 from app.shell.commands import _commands_in, _git_sub, _program
 from app.shell.push_forms import unread_push
 from app.shell.read_edges import chained
-from app.workspace import standing_names
 
 # Pushed only on a card, whatever origin's default is - casefolded: on a disk that folds case
 # `Main` is main.
@@ -474,12 +480,15 @@ def refused(
             else ""
         )
         why = why or (_stale(lease, sent, branch) if remote else "")
+        drops = drops_here(root, tip, branch) if force and not why else None
+        why = why or (_drops_moved(drops, sent, branch) if remote else "")
     except git.Refused as exc:
         return str(exc) or "git did not answer"
     if not why and seen is not None:
         seen.update(root=str(root), branch=branch, tip=tip, remote="origin", to=branch)
         seen.update(url=_shown(url), at_remote=sent.get("at_remote", ""), address=address_id(url))
         seen.update(force=force, main=branch.casefold() in held)
+        seen.update({"drops": drops} if drops is not None else {})
         # (`open` is `_pushed`'s: the question says so, `moved` reads HEAD by it. What origin
         # itself says it lacks, once asked; before, none - the question reads the subjects this
         # repository's refs of origin lack: `JudgeMixin._push_described`)
@@ -539,6 +548,9 @@ def refused_special(
             else ""
         )
         why = why or (_stale(push.lease, sent, push.word, push.remote) if remote and sends else "")
+        forced = push.force and sends and not why
+        drops = drops_here(root, sends, push.word, push.remote) if forced else None
+        why = why or (_drops_moved(drops, sent, push.word, push.remote) if remote else "")
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -549,6 +561,7 @@ def refused_special(
         seen.update(at_remote=sent.get("at_remote", ""), object=obj)
         seen.update(force=push.force, main=push.word.casefold() in held)
         seen.update({"commits": sent["commits"]} if "commits" in sent else {})
+        seen.update({"drops": drops} if drops is not None else {})
     return why
 
 
@@ -1202,13 +1215,22 @@ LEASE_STALE = (
     "{remote}'s {name} is not at the commit the line leases on - git would refuse such a push as "
     "stale: fetch, look at what {remote} holds now, and push again"
 )
+# A force push whose question was shown what it drops (`drops_here`, this repository's own ref of
+# the remote's branch) where the remote's branch is at another commit (`_drops_moved`): what it
+# would drop is not what was shown.
+DROPS_MOVED = (
+    "{remote}'s {name} is not at the commit this repository last fetched of it, which the "
+    "question was shown - fetch, look at what {remote} holds now, and push again"
+)
+
+
 # The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
 # (CONFIG_MOVED says what changed, not how to send it: a hold's plain tail)
 _WAYS = (OTHER_UPSTREAM, MOVED_PUSH, DETACHED)
 _AHEAD = re.compile(
     "|".join(
         re.escape(one).replace(re.escape("{remote}"), r"\S+").replace(re.escape("{name}"), r"\S+")
-        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE, LEASE_STALE, NO_BRANCH)
+        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE, LEASE_STALE, NO_BRANCH, DROPS_MOVED)
     )
 )
 
@@ -1259,6 +1281,32 @@ def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:
     return code == 0 and commit in out.decode("ascii", "replace").split()
 
 
+def _holds(root: Path, exe: str, tip: str, commit: str, here: set[str]) -> bool:
+    """Whether `tip`'s history holds `commit`, one this repository has (`here`): a force push over
+    it drops nothing - a fast-forward (`_sends`)."""
+    code, _out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "merge-base",
+        "--is-ancestor",
+        commit,
+        tip,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return commit in here and code == 0
+
+
+def _drops_moved(drops: dict | None, sent: dict, branch: str, remote: str = "origin") -> str:
+    """Why a force push's `drops` (`drops_here`'s) are not what it drops, by what the remote itself
+    said its branch is at (`sent["at_remote"]`, `_sends`'s; "" none) - "" where they are, or no
+    force push."""
+    if drops is None or drops["at"] == str(sent.get("at_remote") or ""):
+        return ""
+    return DROPS_MOVED.format(name=branch, remote=remote)
+
+
 def _sends(
     root: Path,
     exe: str,
@@ -1287,7 +1335,12 @@ def _sends(
         return f"{remote} does not say its default branch"
     if head.casefold() == branch.casefold() and branch.casefold() not in held:
         return DEFAULT_UNKNOWN.format(remote=remote, name=branch)
-    if force and branch in listed and not _held_once(root, exe, branch, listed[branch]):
+    if (
+        force
+        and branch in listed
+        and not _held_once(root, exe, branch, listed[branch])
+        and not _holds(root, exe, tip, listed[branch], here)
+    ):
         return f"{remote}'s branch has commits this branch never held: a force push would drop them"
     base = next(
         (
@@ -1342,114 +1395,6 @@ def _elsewhere() -> str:
 
 
 SCAN_MOST_WHY = "it sends more than {most} commits: KOLONİ cannot scan them all for secrets"
-
-
-def count_here(root: Path, tip: str, remote: str = "origin") -> int | None:
-    """How many commits to `tip` no ref of `remote` this repository keeps holds - the push
-    question's fact of how many it sends, beside the newest subjects (`subjects_here`); read with
-    nothing reaching the remote. None where git does not answer."""
-    try:
-        exe, _folder = git.repository(root)
-    except git.Refused:
-        return None
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "rev-list",
-        "--count",
-        tip,
-        "--not",
-        f"--remotes={remote}",
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    return int(out) if code == 0 and out.strip().isdigit() else None
-
-
-def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
-    """The subjects of the commits to `tip` that no ref of `remote` this repository keeps holds,
-    newest first, at most 10 - read with nothing reaching origin, for the push question alone
-    (`JudgeMixin._push_leave`, once a model may be asked it); [] where git does not answer."""
-    try:
-        exe, _folder = git.repository(root)
-    except git.Refused:
-        return []
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "log",
-        *git.READ_PLAIN,  # (no signature checked: `log.showSignature` runs a verifier)
-        "-n10",
-        "--format=%s",
-        tip,
-        "--not",
-        f"--remotes={remote}",
-        "--",
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    return out.decode("utf-8", "replace").split("\n")[:-1] if code == 0 else []  # (LF alone)
-
-
-# The most files under .github a push's question names (`sent_github`).
-MOST_GITHUB = 50
-
-
-def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
-    """The files under .github (`workspace.standing_names`) that the commits to `tip` that no ref
-    of `remote` holds add or change, and `tip` holds - the push question's fact of them (0.2.1,
-    gate (d): GitHub may run them by itself as workflows), read off git with nothing reaching the
-    remote; at most `MOST_GITHUB`. Not a repository: none. git.Refused where git does not answer:
-    the push is refused, never read as sending none."""
-    try:
-        exe, _folder = git.repository(root)
-    except git.Refused:
-        return []
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "log",
-        *git.READ_PLAIN,
-        "-z",
-        "--diff-filter=d",
-        "--name-only",
-        "--format=",
-        tip,
-        "--not",
-        f"--remotes={remote}",
-        "--",
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    if code != 0:
-        raise git.Refused("git did not say which files the push sends")
-    names = dict.fromkeys(one.strip("\n") for one in out.decode("utf-8", "replace").split("\0"))
-    github = [one for one in names if one and ".github" in standing_names(re.split(r"[\\/]", one))]
-    if not github:
-        return []
-    github = github[: MOST_GITHUB * 4]  # (a command line's length: the first ones)
-    # (one its commits added and a later one took away is not sent: what `tip` holds)
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "ls-tree",
-        "-r",
-        "-z",
-        "--name-only",
-        tip,
-        "--",
-        *github,
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    if code != 0:
-        raise git.Refused("git did not say which files the push sends")
-    held = set(out.decode("utf-8", "replace").split("\0"))
-    return [one for one in github if one in held][:MOST_GITHUB]
 
 
 def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:

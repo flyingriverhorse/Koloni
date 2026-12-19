@@ -803,6 +803,18 @@ OPEN = "open in the project: {open} - this push sends another branch, {branch}"
 # How many commits it sends, where more than the subjects shown (`_described`: `push.count` -
 # k-push-3, the owner: "this block goes" - no hold for a long push, its count a fact).
 COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
+# What a force push drops (`_described`: `push.drops`, `push_judge.drops_here` - this repository's
+# own ref of the remote's branch; the gate holds it where the remote is elsewhere: `_drops_moved`) -
+# k-push-3: a lease guards what the remote holds, not whether anyone read what it overwrites.
+DROPS = (
+    "it drops {count} {commits} the remote's {name} holds and this push does not (as this "
+    "repository last fetched it), newest first: {subjects}"
+)
+DROPS_NONE = "it drops no commit the remote's {name} holds (as this repository last fetched it)"
+DROPS_UNKNOWN = (
+    "this repository holds no ref of the remote's {name}: what this force push drops is not known "
+    "here"
+)
 # The files named like secrets it sends (`_described`: `push.secrets`, KOLONİ's look by their
 # names: `git_tool_mixin._secret_in_push`) - a fact the judge reads, no hold (20 Dec 2026).
 SECRET_FILES = "files it sends whose names look like secrets (data): "
@@ -846,6 +858,7 @@ def _described(push: dict, answered: bool = False) -> str:
             *((_open(push),) if "open" in push and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
             *((COUNT.format(count=count, shown=len(commits)),) if count > len(commits) else ()),
+            *((_drops(push),) if isinstance(push.get("drops"), dict) and not ref else ()),
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
@@ -868,6 +881,20 @@ def _open(push: dict) -> str:
     """The branch open in the project, where the push sends another (`OPEN`)."""
     opened = _json(push["open"]) if push["open"] else "no branch (HEAD is detached)"
     return OPEN.format(open=opened, branch=_json(push.get("branch") or ""))
+
+
+def _drops(push: dict) -> str:
+    """What a force push drops (`DROPS`): the commits' subjects cut and capped as those it sends
+    are, their count."""
+    drops, name = push["drops"], _json(push.get("to") or push.get("branch") or "")
+    count = drops.get("count") if isinstance(drops.get("count"), int) else 0
+    if not drops.get("at"):
+        return DROPS_UNKNOWN.format(name=name)
+    if not count:
+        return DROPS_NONE.format(name=name)
+    subjects = [str(one)[:SUBJECT_CHARS] for one in (drops.get("commits") or [])[:MOST_COMMITS]]
+    commits = "commit" if count == 1 else "commits"
+    return DROPS.format(count=count, commits=commits, name=name, subjects=_json(subjects))
 
 
 def _more(names: list[str]) -> str:

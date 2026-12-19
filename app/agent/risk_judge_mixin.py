@@ -867,7 +867,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if isinstance(again, str):
             return self._push_refused(again, push=pushed)
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
-        if any(again.get(one) != pushed.get(one) for one in (*sent, "sends")):
+        if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops")):
             return self._push_refused(MOVED_PUSH, push=pushed)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
