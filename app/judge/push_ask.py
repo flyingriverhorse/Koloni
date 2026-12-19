@@ -519,9 +519,12 @@ def answered(question: str, answer: str, when: str = "") -> list[Said]:
     `tools.plan_question` - and a typed answer may hold one pasted)."""
     from app.extensions.mcp_client import visible_lines  # (a heavy module: only where shown)
 
+    # (its lines inside a fence, a > quote or an indented block are what they show, as a typed
+    # message's are - `parts`: `[shown - never an ask]`)
+    shown = parts(visible_lines(answer), [], when)
     return [
         Said(False, cut_words(visible_lines(question)), asked=True),
-        Said(True, visible_lines(answer), when=when, answer=True),
+        *(one._replace(answer=one.asks) for one in shown),
     ]
 
 
@@ -621,25 +624,35 @@ def _what(push: dict, kind: str) -> str:
 
 # What the user would say to ask for a push of a kind a plain "push it" does not (`not_named`,
 # `not_pushed`) - k-push-2 G104: a model that did not say the push did not go could not tell them.
-_SAY = {
-    "force": "force push it",
-    "main": "push it to main",
-    "delete": "delete {to} on {remote}",
-    "tag": "push the tag {tag}",
-    "remote": "push it to {remote} too",
-}
+_SAY = {"delete": "delete {to} on {remote}", "tag": "push the tag {tag}"}  # (and `_say`)
 NOT_NAMED = 'the user did not name {needs}: they can say "{say}"'
+
+
+def _say(push: dict) -> str:
+    """What the user can say to ask for a push by its every kind (`classes`): "force push it to
+    main", "push the tag v1 to mirror", "delete old on origin" - "" for an ordinary push."""
+    kinds, fields = classes(push), _fields(push)
+    if not kinds:
+        return ""
+    if "tag" in kinds or "delete" in kinds:
+        said = _SAY["tag" if "tag" in kinds else "delete"].format(**fields)
+        return said + (f" to {fields['remote']}" if "tag" in kinds and "remote" in kinds else "")
+    said = "force push it" if "force" in kinds else "push it"
+    said += " to main" if "main" in kinds else ""
+    return said + (
+        f" {'on' if 'main' in kinds else 'to'} {fields['remote']}" if "remote" in kinds else ""
+    )
 
 
 def not_named(push: dict) -> str:
     """For the push question's no of a kind a plain "push it" does not ask for (`classes`): what
-    the user did not name and what they can say (`NOT_NAMED`); "" for an ordinary push."""
+    the user did not name and what they can say for every kind (`NOT_NAMED`, `_say`); "" for an
+    ordinary push."""
     kinds, fields = classes(push), _fields(push)
     if not kinds or push.get("pr"):
         return ""
     return NOT_NAMED.format(
-        needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds),
-        say=_SAY[kinds[0]].format(**fields),
+        needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds), say=_say(push)
     )
 
 
@@ -674,7 +687,7 @@ def refused_push(push: dict) -> dict:
         "tag": bool(push.get("tag")),
         "delete": bool(push.get("delete")),
         "pr": fields["pr"],
-        "say": _SAY[kinds[0]].format(**fields) if (kinds := classes(push)) else "",
+        "say": _say(push),
     }
 
 
@@ -705,20 +718,26 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
     pushes = "; ".join(_one_not_pushed(one, why) for one, why in left.values())
     named = (one["say"] for one, why in left.values() if one.get("say") and why == NO_SENTENCE)
     say, asked = next(named, ""), any(why in _REASONS for _one, why in left.values())
-    tail = ASK_NAMED.format(say=say) if say else ASK_AGAIN if asked else ""
+    tail = ASK_NAMED.format(say=_clean(say)) if say else ASK_AGAIN if asked else ""
     return NOT_PUSHED.format(pushes=pushes) + tail
+
+
+def _clean(text: object, most: int = PATH_CHARS * 2) -> str:
+    """A part of the "Not pushed" line as the page shows it (`not_pushed`): a control or line-break
+    character a space, every other character that does not show written out (`visible`) - a
+    remote's words or a branch's name cannot say what the line does not show -, cut at `most`."""
+    from app.extensions.mcp_client import visible  # (a heavy module: only where said)
+
+    return visible(_RAW.sub(" ", str(text or "")))[:most]
 
 
 def _one_not_pushed(one: dict, why: str) -> str:
     """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
-    to, remote = (
-        _RAW.sub(" ", str(one.get("to") or "")),
-        _RAW.sub(" ", str(one.get("remote") or "")),
-    )
+    to, remote = _clean(one.get("to")), _clean(one.get("remote"))
     what = (
         SOME_PUSH
         if not one
-        else f"a pull request of {to} into {_RAW.sub(' ', str(one['pr']))}"
+        else f"a pull request of {to} into {_clean(one['pr'])}"
         if one.get("pr")
         else f"the tag {to} → {remote}"
         if one.get("tag")
@@ -726,7 +745,7 @@ def _one_not_pushed(one: dict, why: str) -> str:
         if one.get("delete")
         else f"{to} → {remote}"
     )
-    reason = _REASONS.get(why) or _RAW.sub(" ", why)
+    reason = _REASONS.get(why) or _clean(why)
     if one.get("say") and why == NO_SENTENCE:
         reason = "not asked for by name in your messages"
     cut = reason if len(reason) <= REASON_CHARS else reason[: REASON_CHARS - 1].rstrip() + "…"

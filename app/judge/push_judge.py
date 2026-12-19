@@ -479,13 +479,15 @@ def refused_special(
         # (the remote asked only once the push question let it go - `refused`'s `remote`)
         ref = push.tag or push.word
         why = (
-            _sends(root, exe, url, ref, sends, start["default"], needles, push.force, sent)
+            _sends(
+                root, exe, url, ref, sends, start["default"], needles, push.force, sent, push.remote
+            )
             if remote and sends
             else _deleted(root, exe, url, push, sent)
             if remote and push.delete
             else ""
         )
-        why = why or (_stale(push.lease, sent, push.word) if remote and sends else "")
+        why = why or (_stale(push.lease, sent, push.word, push.remote) if remote and sends else "")
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -1125,26 +1127,27 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
 # read as "origin has no main" where origin's main was a commit ahead, never fetched): the branch
 # pushed (`ORIGIN_AHEAD`), or - a branch not on origin yet - the one it would be counted from.
 ORIGIN_AHEAD = (
-    "origin's {name} has commits this project does not have - fetch first, then merge or rebase, "
-    "and push again"
+    "{remote}'s {name} has commits this project does not have - fetch first, then merge or "
+    "rebase, and push again"
 )
 ORIGIN_AHEAD_BASE = (
-    "origin's {name} has commits this project does not have, so what this push sends cannot be "
+    "{remote}'s {name} has commits this project does not have, so what this push sends cannot be "
     "counted - fetch first, and push again"
 )
-ORIGIN_HOLDS_NONE = "origin holds none of the branch, main, master or its default branch"
+ORIGIN_HOLDS_NONE = "{remote} holds none of the branch, main, master or its default branch"
 # A force push whose lease names a commit origin's branch is not at, as KOLONİ looked (`_stale`):
 # git would refuse the line as typed - KOLONİ's own push would lease on what origin holds now
 # (k-push-2 review S3: a commit pulled, then reset away, is in the branch's reflog).
 LEASE_STALE = (
-    "origin's {name} is not at the commit the line leases on - git would refuse such a push as "
-    "stale: fetch, look at what origin holds now, and push again"
+    "{remote}'s {name} is not at the commit the line leases on - git would refuse such a push as "
+    "stale: fetch, look at what {remote} holds now, and push again"
 )
 # The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
-_WAYS = (OTHER_UPSTREAM, CONFIG_MOVED, MOVED_PUSH)
+# (CONFIG_MOVED says what changed, not how to send it: a hold's plain tail)
+_WAYS = (OTHER_UPSTREAM, MOVED_PUSH)
 _AHEAD = re.compile(
     "|".join(
-        re.escape(one.split("{name}")[0]) + r"\S+" + re.escape(one.split("{name}")[1])
+        re.escape(one).replace(re.escape("{remote}"), r"\S+").replace(re.escape("{name}"), r"\S+")
         for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE, LEASE_STALE)
     )
 )
@@ -1157,22 +1160,24 @@ def tells_a_way(why: str) -> bool:
     return why in _WAYS or _AHEAD.fullmatch(why) is not None
 
 
-def _stale(lease: str, sent: dict, branch: str) -> str:
+def _stale(lease: str, sent: dict, branch: str, remote: str = "origin") -> str:
     """Why a force push's lease (`Push.lease`: a commit, or the start of one) does not hold on what
     origin itself said its branch is at (`sent["at_remote"]`, `_sends`'s) - "" where it holds or
     names none."""
     at = str(sent.get("at_remote") or "")
-    return LEASE_STALE.format(name=branch) if lease and not (at and at.startswith(lease)) else ""
+    stale = lease and not (at and at.startswith(lease))
+    return LEASE_STALE.format(name=branch, remote=remote) if stale else ""
 
 
-def _not_here(listed: dict[str, str], names: tuple[str, ...]) -> str:
+def _not_here(listed: dict[str, str], names: tuple[str, ...], remote: str = "origin") -> str:
     """Why no branch of origin's `names` (the branch pushed first) is a commit to count a push from
     (`_sends`): the first origin holds at a commit this repository does not have - the branch
     itself (`ORIGIN_AHEAD`) or another (`ORIGIN_AHEAD_BASE`) - else none of them is on origin."""
     ahead = next((one for one in names if one in listed), None)
     if ahead is None:
-        return ORIGIN_HOLDS_NONE
-    return (ORIGIN_AHEAD if ahead == names[0] else ORIGIN_AHEAD_BASE).format(name=ahead)
+        return ORIGIN_HOLDS_NONE.format(remote=remote)
+    text = ORIGIN_AHEAD if ahead == names[0] else ORIGIN_AHEAD_BASE
+    return text.format(name=ahead, remote=remote)
 
 
 def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:
@@ -1204,6 +1209,7 @@ def _sends(
     needles: list[bytes],
     force: bool = False,
     sent: dict | None = None,
+    remote: str = "origin",
 ) -> str:
     """Why what a push of `branch` (at `tip`) sends is its card, "" for none, by what origin itself
     says (`_origin`): its HEAD names no branch, or this one (origin's default, whatever this
@@ -1218,9 +1224,9 @@ def _sends(
     listed, here, head = _origin(root, exe, url)
     held = {*PROTECTED, default.casefold()}
     if not head or head.casefold() == branch.casefold() and branch.casefold() not in held:
-        return "origin does not say its default branch, or it is this one"
+        return f"{remote} does not say its default branch, or it is this one"
     if force and branch in listed and not _held_once(root, exe, branch, listed[branch]):
-        return "origin's branch has commits this branch never held: a force push would drop them"
+        return f"{remote}'s branch has commits this branch never held: a force push would drop them"
     base = next(
         (
             listed[one]
@@ -1230,7 +1236,7 @@ def _sends(
         None,
     )
     if base is None:
-        return _not_here(listed, (branch, *sorted(PROTECTED), head, default))
+        return _not_here(listed, (branch, *sorted(PROTECTED), head, default), remote)
     code, out, _said = git._in(
         root,
         exe,

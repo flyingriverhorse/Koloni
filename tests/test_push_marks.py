@@ -576,7 +576,15 @@ def test_the_users_answer_to_the_orchestrators_question_is_shown_as_their_word(
 
 
 @pytest.mark.parametrize(
-    "kind", ["went on", "KOLONİ's card", "a sub-agent's", "the Orchestrator's for them", "redo"]
+    "kind",
+    [
+        "went on",
+        "KOLONİ's card",
+        "a sub-agent's",
+        "the Orchestrator's for them",
+        "redo",
+        "superseded",
+    ],
 )
 def test_no_other_answer_or_question_is_shown_as_the_users_word(
     measured,  # noqa: F811
@@ -597,6 +605,7 @@ def test_no_other_answer_or_question_is_shown_as_the_users_word(
         "a sub-agent's": {},
         "the Orchestrator's for them": {"lead_why": "they were away"},
         "redo": {"seen_at": now()},
+        "superseded": {"status": "superseded"},  # (an answer on record, asked again since)
     }[kind]
     _asked(client, run_id, **over)
     with client.app.state.session_factory() as session:

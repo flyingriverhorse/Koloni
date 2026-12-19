@@ -472,7 +472,7 @@ def test_an_origin_that_holds_nothing_to_count_from_is_a_card(pushed):
     git(other, "push", "-q", str(alien), "main")
     git(pushed, "remote", "set-url", "origin", str(alien))
     said = refused(pushed, "", at_start(pushed), [])
-    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main"), said
+    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main", remote="origin"), said
 
 
 def test_an_origin_that_does_not_answer_is_a_card(pushed):

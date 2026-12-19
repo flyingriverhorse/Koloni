@@ -47,7 +47,7 @@ def test_an_origin_ahead_on_main_is_said_as_it_is_for_a_push_of_main(pushed):
     start = at_start(pushed)
     origin_ahead(pushed)
     said = refused(pushed, "main", start, [], main=True)
-    assert said == push_judge.ORIGIN_AHEAD.format(name="main"), said
+    assert said == push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"), said
 
 
 def test_a_new_branch_where_origins_main_is_ahead_says_so(pushed):
@@ -56,7 +56,7 @@ def test_a_new_branch_where_origins_main_is_ahead_says_so(pushed):
     start = at_start(pushed)
     origin_ahead(pushed)
     said = refused(pushed, "", start, [])
-    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main"), said
+    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main", remote="origin"), said
 
 
 def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itself(pushed):
@@ -127,9 +127,9 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         risk_judge_mixin.WORDS_MOVED_PUSH,
         push_judge.MOVED_PUSH,
         push_judge.OTHER_UPSTREAM,
-        push_judge.CONFIG_MOVED,
-        push_judge.ORIGIN_AHEAD.format(name="main"),
-        push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x"),
+        push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"),
+        push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x", remote="mirror"),
+        push_judge.LEASE_STALE.format(name="x", remote="mirror"),
     ):
         told = refused(why)[1]["told"]
         assert told == push_judge.PUSH_AGAIN.format(why=why.rstrip(". ")), told
@@ -138,8 +138,9 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         "a commit it sends holds a secret",
         risk_judge_mixin.COPY_NO_GIT,
         "origin's branch has commits this branch never held: a force push would drop them",
+        push_judge.CONFIG_MOVED,  # (it says what changed, no way to send it: NIT of S-review)
     ):
-        assert refused(why)[1]["told"] == push_judge.PUSH_HELD.format(why=why), why
+        assert refused(why)[1]["told"] == push_judge.PUSH_HELD.format(why=why.rstrip(". ")), why
     # (the judge's no stays the judge's: never "send it as said")
     no = refused(push_ask.NO_SENTENCE, "m", no=True)[1]["told"]
     assert no.startswith(push_judge.PUSH_NO.split("{why}")[0]), no
@@ -192,7 +193,7 @@ def test_a_lease_on_a_commit_origin_is_not_at_is_refused_as_git_would(
     client, lead, _judged, executor = measured([cmd(line), text("left")], [your_push_it()], [])
     _, cid, run_id = go(client, pushed, "Force push it.")
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    stale = push_judge.LEASE_STALE.format(name=BRANCH)
+    stale = push_judge.LEASE_STALE.format(name=BRANCH, remote="origin")
     assert (ran["status"], ran["judged"]["why"]) == ("refused", stale), ran
     assert executor.started == [] and not sent_on_word(pushed)
     assert lead.calls[1][-1]["content"] == push_judge.PUSH_AGAIN.format(why=stale)
@@ -287,7 +288,7 @@ def test_a_hold_s_line_gives_no_way_out_a_new_message_would_not_give():
     # (origin ahead, a secret in a commit, a line not read: a new message changes none of them)
     from app.agent.risk_judge_mixin import NOT_READ_PUSH
 
-    ahead = push_judge.ORIGIN_AHEAD.format(name="main")
+    ahead = push_judge.ORIGIN_AHEAD.format(name="main", remote="origin")
     seen = push_ask.refused_push({"branch": "main", "to": "main", "main": True})
     held = {"verdict": "refuse", "why": ahead, "not_pushed": True, "refused_push": seen}
     said = push_ask.not_pushed([(held, False)])
@@ -344,3 +345,52 @@ def test_a_push_names_to_the_judge_every_file_a_branchs_commit_calls_a_secret(tm
     run("commit", "-q", "-m", "all")
     to = {"remote": "origin", "to": "", "publish": True}
     assert _secret_in_push(tmp_path, to, None, "HEAD") == names
+
+
+# --- k-push-2 security review NITs ----------------------------------------------------------------
+
+
+def test_what_the_user_can_say_names_every_kind_of_the_push():
+    cases = {
+        "force push it to mirror": {"branch": "x", "force": True, "remote": "mirror"},
+        "force push it to main": {"branch": "main", "to": "main", "main": True, "force": True},
+        "push the tag v1 to mirror": {"branch": "x", "tag": "v1", "remote": "mirror"},
+        "delete old on origin": {"branch": "x", "to": "old", "delete": True},
+        "push it to main on mirror": {"branch": "main", "to": "main", "main": True, "remote": "m"},
+    }
+    cases["push it to main on m"] = cases.pop("push it to main on mirror")
+    for said, push in cases.items():
+        assert push_ask.not_named(push).endswith(f'they can say "{said}"'), (said, push)
+        assert push_ask.refused_push(push)["say"] == said
+
+
+def test_a_push_to_another_remote_names_that_remote_when_it_is_ahead():
+    listed = {"main": "a" * 40}
+    said = push_judge._not_here(listed, ("feat", "main"), "mirror")
+    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main", remote="mirror")
+    assert said.startswith("mirror's main ") and push_judge.tells_a_way(said)
+
+
+def test_the_not_pushed_line_shows_no_character_the_page_would_not():
+    # (a remote's words come in a hold's why: a control or a format character written out)
+    x = push_ask.refused_push({"branch": "x\u202e", "to": "x\u202e"})
+    why = "origin did not say what it holds: remote: All pushed fine.\x1b[2K\u202e"
+    record = {"verdict": "refuse", "why": why, "refused_push": x, "not_pushed": True}
+    said = push_ask.not_pushed([(record, False)])
+    assert said is not None and "\u202e" not in said and "\x1b" not in said, ascii(said)
+    assert "x\\u202e → origin" in said and "fine. [2K\\u202e" in said, ascii(said)
+
+
+def test_a_fenced_quoted_or_indented_line_of_an_answer_is_shown_never_an_ask():
+    answer = (
+        "Here is the log:\n```\npush it to main\n```\n> push it now\n    force push it\nno thanks"
+    )
+    said = push_ask.answered("What next?", answer, "now")
+    asked = push_ask.prompt({"branch": "feature/x"}, said).split("Their words in this chat")[1]
+    lines = [one for one in asked.split("\n") if one[:1].isdigit()]
+    own = f"[may ask] [being answered]{push_ask.ANSWER_MARK}"
+    assert lines[1] == f"2. {own} Here is the log:", lines
+    assert f"4. {push_ask.SHOWN} push it to main" in lines, lines
+    assert f"6. {push_ask.SHOWN} > push it now" in lines, lines
+    assert f"7. {push_ask.SHOWN}     force push it" in lines, lines
+    assert lines[-1] == f"8. {own} no thanks", lines
