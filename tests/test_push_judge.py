@@ -11,6 +11,7 @@ import asyncio
 import json
 import subprocess
 import threading
+import time
 
 import pytest
 
@@ -1246,12 +1247,24 @@ def test_a_pull_request_s_record_is_never_pinned_nor_moved_and_a_refusal_is_mask
     assert not push_judge.moved(held, "git push")  # (a refusal is settled as it is)
 
 
+def answer_start(runner, monkeypatch, run_id, start):
+    """Put `start` in as the answer `run_id`'s start of the git, as while it runs - once the
+    answer's own cleanup (`_forget_run`: it pops `_git_at`, and runs AFTER the run row says
+    completed - on Python 3.13 / 3.14 a while after) has run, or it would pop this one."""
+    deadline = time.monotonic() + scaled(20)
+    while run_id in runner._git_at and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert run_id not in runner._git_at, ("the answer's cleanup did not run", runner._git_at.keys())
+    monkeypatch.setitem(runner._git_at, run_id, start)
+
+
 def answer_began(runner, pushed, monkeypatch, run_id):
     """The answer `run_id`'s start of the project's git as `_git_start` reads it (its run over: a
     live answer keeps it while it runs)."""
     from app import git as app_git
 
-    monkeypatch.setitem(runner._git_at, run_id, {**app_git.where(pushed), "push": at_start(pushed)})
+    start = {**app_git.where(pushed), "push": at_start(pushed)}
+    answer_start(runner, monkeypatch, run_id, start)
 
 
 def copy_of(runner, pushed, monkeypatch, branch="koloni/sub"):

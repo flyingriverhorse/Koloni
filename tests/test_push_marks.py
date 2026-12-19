@@ -21,6 +21,7 @@ from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixtur
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
+    answer_start,
     commit,
     git,
     pushed,
@@ -227,7 +228,7 @@ def test_gone_lists_only_what_ended_well_and_take_ins_push_and_pull_request_each
     _pid, cid, run_id = go(client, pushed, "Open a PR.")
     wait_run(client, cid, run_id)
     start: dict = {"branch": BRANCH}
-    monkeypatch.setitem(runner._git_at, run_id, start)  # (the answer's start, as while it runs)
+    answer_start(runner, monkeypatch, run_id, start)  # (the answer's start, as while it runs)
     pr = {"kind": "risk", "verdict": "fine", "pr": {"branch": BRANCH, "into": "main"}}
     pushed_ = {"kind": "risk", "verdict": "fine", "push": {"branch": BRANCH, "to": BRANCH}}
     rows = [
