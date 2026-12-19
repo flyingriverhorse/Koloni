@@ -150,7 +150,7 @@ Claude Code session does:
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
 - **A woken answer's card waits for you, as in any answer.** A command KOLONİ or the judge holds, a push or pull request your message did not ask for, a tool of
-  your own MCP servers, a file change, a web request: each is a card, and the answer
+  an MCP server on the Tools page you did not mark "Runs without asking", a file change, a web request: each is a card, and the answer
   waits on it as an answer you started does, however long. **Approve** runs it and the answer goes on;
   **Reject** is the ordinary no. A push card is still never run unasked: only your click, or the words of
   your message that started the chain (above), send it. A report that comes while the answer waits is not
@@ -189,13 +189,14 @@ Claude Code session does:
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
-  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are asked
-  exactly as in an answer you typed for - a card the woken answer waits on, Full auto too. Its
+  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go
+  exactly as in an answer you typed for - at Full auto unasked, as in a Claude Code session, each on the
+  agent's record. Its
   built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
   run at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
-  at Full auto they run, but for a tool of your own MCP servers, which waits on a card. agy does not wake yet: an agy Orchestrator
+  at Full auto they run, your own MCP servers' tools among them. agy does not wake yet: an agy Orchestrator
   waits for its agents and reads their reports in its answer.
 - **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
   for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run

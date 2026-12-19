@@ -130,9 +130,11 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   Commands come back per role on the Agents page. Browser tiles are not carried so: a browser tile unticked on the
   Orchestrator no longer keeps the browser from roles that hold it - untick it on those roles. A role an agent
   makes gets no tool its maker's role lacks.
-- **A Claude Code Orchestrator's own tools other than reads, web and your MCP servers' go at Full auto without a
-  card**, as any agent's (before, an Orchestrator that handed code on was asked on a card). A tool of your own MCP
-  servers (a pull request, a chat post) still waits on a card, for every agent.
+- **A Claude Code Orchestrator's own tools go at Full auto without a card**, as any agent's (before, an
+  Orchestrator that handed code on was asked on a card). So does a tool of your own MCP servers with **Use my
+  own Claude Code setup** (a pull request, a chat post), for every agent that may both write and run commands,
+  as in a Claude Code session: where an Orchestrator that handed code on used to ask, it now goes unasked, on the
+  agent's record. An agent without those tiles is still refused it in words.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.

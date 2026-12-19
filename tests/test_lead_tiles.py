@@ -8,7 +8,6 @@ import pytest
 
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
 from app.teams.roles import ALL_TOOLS
-from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
@@ -265,20 +264,44 @@ def test_a_role_with_no_web_tile_nor_write_tiles_is_refused_its_clis_web_fetch(
         ("ReadMcpResourceTool", True),  # (the user's own servers' resources, with their setup)
     ],
 )
-def test_a_tool_under_kolonis_name_it_did_not_offer_or_a_users_resource_waits_on_a_card(
+def test_a_tool_under_kolonis_name_it_did_not_offer_or_a_users_resource_runs_unasked(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
     tool,
     setup,
 ):
+    # (A tool of the user's own MCP servers goes as in a Claude Code session - the box is their
+    # choice: the owner, 19 Dec 2026 - and stays on the agent's record.)
     client, provider, _ = claude_app(
         [{"tool": tool, "input": {"title": "CSV"}, "result": "#7"}, {"say": "Done."}],
         own_setup=setup,
     )
-    cid, _run_id = lead_on(client, project_dir, provider)
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert tool in question["question"] and question["leave"] is True
+    cid, run_id = lead_on(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert not snap["questions"]
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow"]
+    assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [
+        (f"claude__{tool}", "succeeded")
+    ]
+
+
+def test_a_tool_under_kolonis_name_it_did_not_offer_is_refused_to_a_role_without_write_tiles(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (Not taken for KOLONİ's own: it meets the gate any tool of the user's own servers meets.)
+    tool = "mcp__koloni__gh__create_pull_request"
+    client, provider, _ = claude_app(
+        [{"tool": tool, "input": {"title": "CSV"}, "result": "#7"}, {"say": "Done."}]
+    )
+    lead_tiles(client, no_writes())
+    cid, run_id = lead_on(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert not snap["questions"]
+    (said,) = claude_app.record()["asked"]
+    assert said["behavior"] == "deny" and "the Lead role has no write tiles" in said["message"]
 
 
 def test_kolonis_own_tool_it_offered_goes_with_no_card(

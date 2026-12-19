@@ -1,14 +1,14 @@
 """An agent KOLONİ holds to reading never acts outward through a tool of the user's own MCP servers
 (k-web-3). With "Use my own Claude Code setup" on, a native Claude Code has the user's MCP servers'
-tools (`mcp__github__create_issue`...). For an ordinary agent it can send anything out: a card, Full
-auto too (0.2.1, k-rol-2); a plan's candidate, or a built-in Reviewer, only reads: such a tool is
-refused in words, at every level - never a card. KOLONİ's own that the run offered (`koloni_tool`:
-its bridge, `mcp__koloni__...`) still runs.
+tools (`mcp__github__create_issue`...). For an ordinary agent at Full auto that is the user's
+choice: it runs unasked, as in a Claude Code session (the owner, 19 Dec 2026), on the agent's
+record; a plan's candidate, or a built-in Reviewer, only reads: such a tool is refused in words, at
+every level - never a card. KOLONİ's own that the run offered (`koloni_tool`: its bridge,
+`mcp__koloni__...`) still runs.
 No test runs a real CLI or model (`fake_claude_native_cli.py`, a scripted Lead)."""
 
 import pytest
 
-from tests.test_agent_writes import wait_status
 from tests.test_candidates_chat import chat, sent
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -86,13 +86,12 @@ def test_a_plan_candidate_on_claude_code_is_refused_the_users_own_mcp_tool(
     assert not [q for q in snap["questions"] if q["leave"]]
 
 
-def test_an_ordinary_coder_on_claude_code_asks_before_the_users_own_mcp_tool_at_full_auto(
+def test_an_ordinary_coder_on_claude_code_runs_the_users_own_mcp_tool_at_full_auto(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
 ):
-    # (0.2.1, k-rol-2: a tool of the user's own MCP server can send anything out - a card for every
-    # agent, as for the Orchestrator; allowed there, it runs)
+    # (the user's own setup, the user's level: no card - the card of 0.2.1's k-rol-2 is gone)
     client, provider, _ = claude_app(
         [ISSUE, {"say": "Filed it."}],
         default_steps=[spawn("Coder", "file the issue"), text("ok")],
@@ -100,10 +99,11 @@ def test_an_ordinary_coder_on_claude_code_asks_before_the_users_own_mcp_tool_at_
     )
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
     cid = full_auto(client, project_dir)
-    run_id = go(client, cid, "file the issue")
-    card = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "mcp__github__create_issue" in card["question"] and card["leave"] is True
-    client.post(f"/api/questions/{card['id']}/answer", json={"answer": "Allow"}, headers=HEADERS)
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, go(client, cid, "file the issue"))
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [one[0] for one in asked(claude_app)] == ["allow"]
+    assert not [q for q in snap["questions"] if q["leave"]]
+    # (on the Coder's record, as it went out)
+    assert ("claude__mcp__github__create_issue", "succeeded") in [
+        (c["name"], c["status"]) for c in snap["tool_calls"]
+    ]

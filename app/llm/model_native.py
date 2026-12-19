@@ -3567,6 +3567,8 @@ class ClaudeNativeClient(CodexNativeClient):
         inside: dict[str, str] = {}
         # Those said to be done: what still comes from one is put down to it all the same.
         ended: set[str] = set()
+        # KOLONİ's own tools it was given: another under that name is a server of the user's.
+        ours = frozenset(PREFIX + name for name in self._offered)
 
         def translate(event: dict) -> list[dict]:
             kind = event.get("type")
@@ -3579,7 +3581,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "system" and event.get("subtype") == "task_notification":
                 return _task_notified(event, subs, inside, ended)
             if kind == "assistant":
-                return _assistant(event, using, subs, inside, ended)
+                return _assistant(event, using, subs, inside, ended, ours)
             if kind == "user":
                 return _tool_results(event, using, subs, inside, ended)
             if kind == "result":
@@ -3762,6 +3764,7 @@ def _assistant(
     subs: dict[str, dict],
     inside: dict[str, str],
     ended: set[str],
+    ours: frozenset[str],
 ) -> list[dict]:
     # One of Claude Code's own sub-agents speaking: not this agent's words.
     inner = bool(event.get("parent_tool_use_id"))
@@ -3782,7 +3785,7 @@ def _assistant(
         elif block.get("type") == "tool_use" and block.get("id"):
             if block.get("name") == ClaudeCliClient.OWN_TOOL and not inner:
                 continue  # its report, handed back: read off its result
-            if str(block.get("name", "")).startswith(PREFIX):
+            if block.get("name") in ours:
                 # KOLONİ's own tool: recorded where it is run.
                 told.append(
                     {"type": "item.completed", "item": {"type": "mcp_tool_call", "server": SERVER}}

@@ -97,8 +97,6 @@ CWD_NOT_KNOWN = (
 NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
 # Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
 CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_page": "WebFetch"}
-# Its tools that reach an MCP server's resources: with the user's own setup, the user's servers.
-CLAUDE_MCP_RESOURCES = ("ReadMcpResourceTool", "ListMcpResourcesTool")
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
@@ -358,7 +356,7 @@ class ApprovalsMixin:
         if koloni_tool(tool) and tool.removeprefix(PREFIX) in watch.koloni:
             # KOLONİ's own tools: leave for them is not this tool's to give or withhold. (One
             # this run did not offer under that prefix is a server of the user's named `koloni`
-            # or `koloni__<x>`: a foreign MCP tool, below.)
+            # or `koloni__<x>`: judged below as any tool of the user's own MCP servers.)
             return allow
         # Leave is given for a tool use the CLI itself has announced, and for nothing
         # else: not for a request the model makes up by calling this tool directly.
@@ -472,21 +470,17 @@ class ApprovalsMixin:
             return refused
         shown = json.dumps(given, ensure_ascii=False)
         # (A woken answer's - one an agent's report started -, a tool of the user's own MCP servers
-        # too: asked exactly as in the answer the user typed, its card waited on; the owner, 14 Dec
-        # 2026.)
+        # too: as in the answer the user typed; the owner, 14 Dec 2026. Such a tool goes unasked,
+        # as in a Claude Code session: "Use my own Claude Code setup" is the user's choice; the
+        # owner, 19 Dec 2026.)
         # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
         # (Copilot's, to go outside its sandbox). So does a sub-agent the CLI opens by itself
         # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
         # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
         # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
         # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
-        # A tool of an MCP server of the user's own (KOLONİ's returned above) can send anything
-        # out: a card, waited on, for every role - none of these has a "Runs without asking" mark.
-        if (
-            not given.get("reason")
-            and not tool.startswith("mcp__")
-            and not (tool in CLAUDE_MCP_RESOURCES and getattr(ctx.model, "_own_setup", False))
-            and not (tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks())
+        if not given.get("reason") and not (
+            tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks()
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(
