@@ -187,7 +187,12 @@ def test_a_clash_still_waits(make_client, wait_run, project_dir):
     assert lines(project_dir)[1].rstrip("\r") == "TWO-user"
 
 
-def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_dir):
+def test_a_secret_named_file_on_the_branch_is_told_once_then_the_orchestrators_to_decide(
+    make_client, wait_run, project_dir
+):
+    # (the owner, 21 Dec 2026; k-push-2 (6): KOLONİ's commit takes id_rsa as any file - take_in's
+    # first call names it and takes nothing in, the next is the Orchestrator's own: here a discard)
+    from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_claim_scenarios import write
 
     coder = [
@@ -197,13 +202,14 @@ def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_
     client, cid, snap = finished(
         make_client, wait_run, project_dir, [text("it waits")], coder=coder
     )
-    lead = [take("merge"), take("pull_request", id="p"), take("discard", id="d"), text("no")]
+    lead = [take("merge"), take("discard", id="d"), text("no")]
     model_of(client).by_agent["Lead"] += lead
     snap = wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
-    for one in ("t", "p", "d"):  # (the user's alone: no way of the model's decides it)
-        assert result_of(model_of(client), one).startswith("WAITS: ")
+    first = result_of(model_of(client), "t")
+    assert NAMED_TOLD.split("{files}")[0] + "id_rsa" in first, first
+    assert result_of(model_of(client), "d").startswith("DISCARDED"), snap
     assert not (project_dir / "id_rsa").exists() and line(project_dir) == "two"
-    assert card(snap)["status"] == "kept" and snap["commands"] == []
+    assert snap["commands"] == []
 
 
 # --- pull request ----------------------------------------------------------------------------

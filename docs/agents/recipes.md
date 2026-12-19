@@ -239,7 +239,7 @@ each step found and which tests ran, and its work waits on **one** card - the le
 branch's files. The Orchestrator reads the report and decides: it takes the branch in with
 `take_in` (one commit into your branch; git's revert takes it out), sends it back to the lead
 (`message_agent`: the lead goes on on the same branch), or asks you - judging by the report, as for any
-agent's work: no test runs on the card. A branch that holds a file named as a secret is yours alone: only your **Merge** on its card takes it.
+agent's work: no test runs on the card. A branch that holds a file named as a secret (`.env`) is named to the Orchestrator: `take_in`'s first call says the names and takes nothing in, its next takes the work in.
 You can always merge or discard the card yourself on [Ready for you](../use/ready.md). Nothing is
 pushed. Once the work is in, the Orchestrator runs the main check, `run_checks`, where it judges the
 tests worth running ([Checked](../use/checked.md)).

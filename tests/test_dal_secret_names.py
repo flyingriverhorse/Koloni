@@ -1,19 +1,17 @@
-"""A file named as a secret never reaches the project's branch unasked from an agent's own branch
-(0.2.0, the second review of `k-dal-her`): KOLONİ's own commit there never takes one - it stays
-in the worktree, uncommitted, and the card is the user's alone; where the agent committed one
-itself, the card names it (names only - never a value), take_in leaves it to the user, and the
-card says so before the user's Merge, which is then the user's decision."""
+"""A file named as a secret on an agent's own branch (.env, id_rsa) is the Orchestrator's to decide
+(the owner, 21 Dec 2026): KOLONİ's commit there takes it as any other file, the spawn's facts name
+it, take_in's first call tells the Orchestrator its names and takes nothing in, its next takes the
+work in as it is; the card names it before the user's Merge, which is then the user's decision.
+Names only - never a value."""
 
-import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
-from app.agent.waiting import held_key
-from app.db.models import Agent, Merge, Message, ToolCall
+from app.db.models import Agent
 from tests.conftest import Gate
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
 from tests.test_every_agent_on_a_branch import waiting_card
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
@@ -44,52 +42,57 @@ def secrets_written(tree, commit=False):
         git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
 
 
-def nowhere_a_model_or_a_record_sees(client, project_dir, branch_only=None):
-    """The value is in no message, tool call, card, model call - nor in the project's branch."""
-    model = model_of(client)
-    with client.app.state.session_factory() as session:
-        said = [m.content or "" for m in session.query(Message).all()]
-        said += [f"{c.arguments} {c.result}" for c in session.query(ToolCall).all()]
-        said += [
-            json.dumps([m.files, m.branch, m.taken, m.check], default=str)
-            for m in session.query(Merge).all()
-        ]
-    said += [json.dumps(calls, default=str) for calls in model.calls_of.values()]
-    assert not [one for one in said if SECRET in one]
-    main = subprocess.run(
-        ["git", "log", "-p", "main"],
-        cwd=project_dir,
-        capture_output=True,
-        text=True,
-        errors="replace",
-    ).stdout
-    assert SECRET not in main
-
-
-def test_koloni_never_commits_a_secret_named_file_it_stays_in_the_worktree_and_the_card_is_the_users(
-    make_client, wait_run, project_dir
-):
+def coder_with_a_sample_env(project_dir, make_client, lead):
+    """The live scenario of k-push-2 (6): a Coder writes lib/config.js and a test, and a sample
+    lib/.env on disk (a command of its own, never KOLONİ's write tool) - none of it committed by
+    the agent. Returns the client, the chat's id and the run's."""
     held = Gate()
     ready(project_dir)
-    coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[WAITED, take(id="t"), text("in")]
-    )
+    coder = [
+        step(edit("two", "TWO-agent"), write("lib/config.js", "module.exports = {}\n", "w2")),
+        held.step(text("done")),
+    ]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
-    tree, branch = tree_of(client)
-    secrets_written(tree)
+    tree, _branch = tree_of(client)
+    (Path(tree) / "lib" / ".env").write_text("PORT=3000\n")
     held.release()
+    return client, cid, run_id
+
+
+def test_a_secret_named_file_the_agent_left_uncommitted_is_told_once_then_taken_in(
+    make_client, wait_run, project_dir
+):
+    # (k-push-2 (6), live: KOLONİ's own commit held lib/.env back, the card became the user's
+    # alone and the spawn said "take_in cannot put it in this turn" - though the owner decided
+    # (21 Dec 2026) such a file is the Orchestrator's to decide, named once by take_in)
+    from app.agent.take_in_texts import NAMED_FACT, NAMED_TOLD, WAITS_FOR_USER
+
+    lead = [WAITED, take(id="t"), take(id="t2"), text("in")]
+    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead)
     wait_run(client, cid, run_id, 60)
-    merge = waiting_card(client, run_id)
-    tracked = git(project_dir, "ls-tree", "-r", "--name-only", branch).split()
-    assert not set(NAMES) & set(tracked), tracked  # (never committed on its branch)
-    assert set(merge.branch["held"]) == {held_key(n) for n in NAMES}, merge.branch  # (by key)
-    assert all((Path(merge.kept_in) / n).exists() for n in NAMES)
-    said = result_of(model_of(client), "t")
-    assert said.startswith("WAITS") and "held back 3 file" in said, said  # (the user's alone)
-    assert merge.taken.get("by") != "orchestrator", merge.taken
-    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
-    nowhere_a_model_or_a_record_sees(client, project_dir)
+    spawned = result_of(model_of(client), "s")
+    assert WAITS_FOR_USER not in spawned, spawned
+    assert NAMED_FACT.format(files="lib/.env") in spawned, spawned
+    first, second = result_of(model_of(client), "t"), result_of(model_of(client), "t2")
+    assert NAMED_TOLD.split("{files}")[0] + "lib/.env" in first, first
+    assert second.startswith("MERGED "), second
+    assert "TWO-agent" in (project_dir / "lines.txt").read_text()
+    assert (project_dir / "lib" / "config.js").exists() and (project_dir / "lib" / ".env").exists()
+
+
+def test_the_chat_row_counts_a_secret_named_file_that_waits(make_client, wait_run, project_dir):
+    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, [WAITED, text("x")])
+    wait_run(client, cid, run_id, 60)
+
+    def landed():
+        snap = client.get(f"/api/conversations/{cid}").json()
+        return [m["content"] for m in snap["messages"] if m["role"] == "landed"]
+
+    until_true(landed, 20)
+    (line,) = landed()
+    assert line.startswith("Not in the project yet: ") and "lib/.env" in line, line
+    assert "lib/config.js" in line, line
 
 
 @pytest.mark.parametrize("how", ["take_in", "woken"])

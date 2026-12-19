@@ -24,6 +24,7 @@ from app.agent.take_in_texts import (
     FILES_ONE,
     LOCK_FACT,
     MAY,
+    NAMED_FACT,
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
@@ -352,14 +353,17 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     (`why`), or where its instruction files (`steering`) stand beside another hold - or beside what
     a branch's merge never takes unasked, its `special` (git's own reading of the tree, a link, a
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
-    under .github: a fact, the judgement the model's. Blocking: a few paths followed in the
-    project."""
+    under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
+    judgement the model's. Blocking: a few paths followed in the project."""
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
     if others or why:
         return WAITS_FOR_USER
-    return f"{STEERS_FACT.format(files=paths_said(steer))} {MAY}" if steer else MAY
+    said = [STEERS_FACT.format(files=paths_said(steer))] if steer else []
+    # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
+    said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
+    return " ".join([*said, MAY])
 
 
 def merged_facts(paths: list[str], project: str | Path | None) -> str:

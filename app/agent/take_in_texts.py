@@ -114,6 +114,12 @@ WAITS_FOR_USER = (
 # writer's branch that touched AGENTS.md on its own reading of the diff). {files}:
 # `waiting.paths_said`'s.
 STEERS_FACT = "It changes a file that steers agents: {files}."
+# ...where its branch holds files named like secrets (`take_in_mixin._named_in`): a fact before
+# `MAY`, no hold (the owner, 21 Dec 2026) - take_in's first call names them, its next takes it in.
+NAMED_FACT = (
+    "It holds files named like secrets: {files} - take_in names them to you once before it takes "
+    "the work in."
+)
 # After MERGED, where it brought in a lockfile at the project root (`waiting.ROOT_LOCKS`): once a
 # hold (`merge.ROOT_LOCK_ASKED`, measured 29 Oct: `npm ci` / `uv venv` in a copy empty the
 # project's own node_modules / .venv through the link), a fact since 0.2.1 - the model judges.
@@ -287,8 +293,8 @@ NAMED_TOLD = (
     "take_in again to take it in as it is, or deal with the file first"
 )
 NAMED_CARD = (
-    "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
-    "into your branch's history."
+    "This branch's commits hold {files}, named as a secret: Merge brings them into your branch's "
+    "history."
 )
 # ...beside its facts, where the branch began from the last commit, not the user's folder (the
 # card's `FROM_HEAD`, said to the Orchestrator: what take_in would bring is without their changes).

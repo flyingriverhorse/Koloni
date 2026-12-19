@@ -313,15 +313,17 @@ your own file there) is never merged or sent from that card, even once it is on 
 went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
 yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
 once that work is over KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only
-while the work it was given in goes on, as before 0.2.0). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
-`id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
-uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
-Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
-on this branch hold .env, named as a secret: Merge brings them into your branch's history") - first, whatever
-else it says -, and it is the Orchestrator's to decide as well (since 21 Dec 2026): `take_in`'s first call of such a
-card tells it the names and how to leave such a file out (tell the agent, or add it to `.gitignore` and take it out
-of the commits) and takes nothing in; its next call takes the work in as it is. Nothing rewrites the agent's commits
-by itself.
+while the work it was given in goes on, as before 0.2.0). A file named as a secret (`.env`, `.env.test`,
+`id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out) that the agent wrote goes on its branch as
+any file does - KOLONİ's own commit takes it too since k-push-2 (before, it held it back in the worktree and the card
+became yours alone, so the Orchestrator was told "take_in cannot put it in this turn" even after you asked). The
+card says so before your **Merge** ("This branch's commits hold .env, named as a secret: Merge brings them into
+your branch's history") - first, whatever else it says -, the agent's report tells the Orchestrator the names
+("It holds files named like secrets: lib/.env - take_in names them to you once before it takes the work in"), and
+it is the Orchestrator's to decide (since 21 Dec 2026): `take_in`'s first call of such a card tells it the names
+and how to leave such a file out (tell the agent, or add it to `.gitignore` and take it out of the commits) and
+takes nothing in; its next call takes the work in as it is. "Not in the project yet" under the answer counts such a
+file with the rest. Nothing rewrites the agent's commits by itself.
 KOLONİ does not stop a model's own git command on such a branch: a `git merge koloni/…` puts the file on your
 local branch, and a `git log -p` of it shows it to the model - you see the command in the chat
 ([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
