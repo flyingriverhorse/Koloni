@@ -523,25 +523,6 @@ function nextStep(all, tools = [], model = '') {
   // carries the titles of its conversations, which the branches below would take for what is asked.
   if (String(messages[0].content).startsWith("You are given a software project's day"))
     return say('A day of one change. Nothing failed.')
-  // k-use-it (0.1.11; 0.2.0 S2): the Lead writes useit.py, then runs the project's main check itself - KOLONİ runs
-  // nothing at a chat answer's end. In its first message it names `python check.py` by run_checks (KOLONİ knows none)
-  // - whose card asks "Use it?"; in the next it calls run_checks with no name.
-  if (
-    !String(messages[0].content).startsWith('You are asked one thing') &&
-    messages.some(m => m.role === 'user' && /\bk-use-it\b/.test(String(m.content)))
-  ) {
-    const first = !messages.some(m => m.role === 'user' && /and again, k-use-it/.test(String(m.content)))
-    if (last.role === 'user')
-      return toolCall(`cui1-${messages.length}`, 'write_file', {
-        path: 'useit.py',
-        content: `x = ${messages.length}\n`,
-      })
-    if (String(last.content).startsWith('applied')) {
-      const tests = first ? { tests: [{ command: 'python check.py', folder: '.' }] } : {}
-      return toolCall(`cui2-${messages.length}`, 'run_checks', tests)
-    }
-    return say('Wrote useit.py, and ran the checks.')
-  }
   // k-dosya-ac (0.1.12): the answer links a file of the project by its path in it, as Codex wrote one live.
   if (
     !String(messages[0].content).startsWith('You are asked one thing') &&
@@ -1117,15 +1098,6 @@ function nextStep(all, tools = [], model = '') {
     // Slice 86d: the same, so that its chat waits for the user, not for a file another spec's chat still holds.
     if (/make the tab file of slice 86d/i.test(last.content))
       return toolCall('c86d', 'write_file', { path: 'tabs86d.py', content: "print('tabs')\n" })
-    // The guide's pictures (0.2.0): a change, then the Orchestrator runs the tests itself - its run_checks takes that run.
-    if (/write and test it, k-runby/i.test(last.content))
-      return toolCall('crunby', 'write_file', { path: 'runby.py', content: 'x = 1\n' })
-    // ...and a change alone, the green run a drop in tests is measured against.
-    if (/write the counted file, k-sayi/i.test(last.content))
-      return toolCall('csayi', 'write_file', { path: 'sayi.py', content: 'x = 1\n' })
-    // Kanıtlı bitiş: a code change, then the Orchestrator's own run_checks.
-    if (/write the checked file, k-kanit/i.test(last.content))
-      return toolCall('ckanit', 'write_file', { path: 'kanit.py', content: 'x = 1\n' })
     // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
     // Full auto, where any other file is written at once.
     if (/make a view page in \.github/i.test(last.content))
@@ -1391,18 +1363,6 @@ function nextStep(all, tools = [], model = '') {
   if (/write the folder rules, 86c/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The rules are written.' : 'The rules were not written.')
   }
-  if (/write and test it, k-runby/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    if (result.startsWith('applied')) return toolCall('crunby2', 'run_command', { command: 'python check.py' })
-    // (nothing runs at an answer's end: its run counts only once run_checks is called - and is not run again)
-    if (result.startsWith('CHECKS:')) return say('Wrote runby.py; its tests pass.')
-    if (result.includes('2 passed')) return toolCall('crunby3', 'run_checks', {})
-    return say(`Not done: ${result.slice(0, 60)}`)
-  }
-  if (/write the counted file, k-sayi/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    // (its count is the last passing run k-kanit's is measured against: run_checks, as k-kanit's)
-    if (result.startsWith('applied')) return toolCall('csayi2', 'run_checks', {})
-    return say(result.startsWith('CHECKS:') ? 'Wrote sayi.py.' : `sayi.py was not written: ${result}`)
-  }
   if (/write three files, k-dosya-grubu/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote three files.')
   if (
@@ -1412,12 +1372,6 @@ function nextStep(all, tools = [], model = '') {
   ) {
     if (result.startsWith('Added')) return say('Added it for you.')
     return say(result.startsWith('Suggested') ? 'It waits for you on a card.' : `Not kept: ${result}`)
-  }
-  if (/write the checked file, k-kanit/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    // (0.2.0 S2: KOLONİ runs nothing at a chat answer's end - the Orchestrator runs the main check itself)
-    if (result.startsWith('applied')) return toolCall('ckanit2', 'run_checks', {})
-    if (result.startsWith('CHECKS:')) return say('Wrote kanit.py.')
-    return say(`kanit.py was not written: ${result}`)
   }
   if (/\bnightly run\b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     if (result.includes('nobody is here to ask'))

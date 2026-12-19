@@ -568,10 +568,10 @@ test('talk between agents of no team is a bubble too, and a pick shows what was 
   await expect(page.getByRole('region', { name: 'What was said' })).toBeVisible()
 })
 
-// 30 Nov (the user's picture): a turn's Checks node of four lines was laid out as a node of two - and drawn over the Scout under
-// it. The record of a real turn is handed its Checked section (four lines, no agents of KOLONİ's: the node of lines) and the
-// Scout's record of before 0.2.0, as a server of then gave them - no model plays a turn like that. No Scout is drawn now.
-test('the Checks node of four lines is joined to what it checked, and a Scout of before 0.2.0 is not drawn', async ({
+// 30 Nov (the user's picture): a turn's Checks node of four lines was drawn over the Scout under it. The record of a real turn
+// is handed its Checked section (four lines) and the Scout's record of before 0.2.0, as a server of then gave them - no model
+// plays a turn like that. Since 0.2.2 (Checked gone) neither is drawn: an old chat opens with no Checks node and no section.
+test('an old chat’s Checked section draws no Checks node and no section under the answer, and a Scout of before 0.2.0 is not drawn', async ({
   page,
 }) => {
   test.setTimeout(60_000)
@@ -618,16 +618,16 @@ test('the Checks node of four lines is joined to what it checked, and a Scout of
     route => (route.request().method() === 'GET' ? route.fulfill({ json: record }) : route.fallback()),
   )
   await page.reload()
-  const checks = page.locator('.react-flow__node-checks')
-  await expect(checks.locator('.node-line')).toHaveCount(4)
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByText('Hello! Ask me to read or change a file.')).toBeVisible()
   await settled(page)
+  await expect(page.locator('.react-flow__node-checks')).toHaveCount(0)
+  await expect(chat.getByRole('region', { name: 'Checked' })).toHaveCount(0)
+  await expect(chat.getByText(`Tests passed: ${tests}`)).toHaveCount(0)
   await expect(page.locator('.react-flow__node-po')).toHaveCount(0)
-  // The owner's (9 Dec): joined to what it checked - the Orchestrator's own work, an arrow down into it -; nothing after it
-  // in a turn with no recipe, so no dot on its right.
   const runId = run.id as string
-  await expect(page.locator(`.react-flow__edge[data-id^="agent:"][data-id$=">checks:${runId}"]`)).toHaveCount(1)
+  await expect(page.locator(`.react-flow__edge[data-id$=">checks:${runId}"]`)).toHaveCount(0)
   await expect(page.locator(`.react-flow__edge[data-id$=">po:${runId}"]`)).toHaveCount(0)
-  await expect(checks.locator('.react-flow__handle-right.source.found-handle')).toHaveCount(1)
 })
 
 // The owner's of 10 Dec: the Orchestrator opened a Coder and a Reviewer, one under the other; it talked with each, and
