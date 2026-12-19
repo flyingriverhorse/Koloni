@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, leadWritesTiles, LINK, OWN, putAppBack, seeRow } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -822,10 +822,10 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
     // At Full auto, the one level since 0.2.1, `stage` and `commit` go without a card (ordinary local git).
     const chat = page.getByRole('region', { name: 'Chat' })
     const WAIT = { timeout: 20_000 }
-    await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
+    await seeRow(chat, chat.getByText("git commit -m 'Say hi there'"))
     // The push would go to main: the push question (0.2.1, no card - Full auto's judge's switch does not touch it) is told
     // so, and its judge reads "push it" as no ask for main - refused, its row saying why, with the line KOLONİ wrote.
-    await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
+    await seeRow(chat, chat.getByText('git push origin main'))
     expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
     await expect
       .poll(async () => {
@@ -834,7 +834,7 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
         return push ? `${push.status}: ${push.judged?.why}` : ''
       }, WAIT)
       .toBe("refused: KOLONİ's judge found no sentence of the user's asking for this push")
-    await expect(chat.getByText('the push to main is yours to decide')).toBeVisible(WAIT)
+    await seeRow(chat, chat.getByText('the push to main is yours to decide'))
     expect(
       execFileSync('git', ['rev-parse', 'main'], { cwd: `${TOOL_REPO}-origin.git` })
         .toString()
