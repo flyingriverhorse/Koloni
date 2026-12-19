@@ -163,7 +163,7 @@ NOTED = (
     "this changes nothing by itself."
 )
 REPLACES = " It replaces decision {id}, shown so under Decided for you."
-NOT_REPLACED = "replaces: no decision {id} you noted in this chat stands to be replaced"
+NOT_REPLACED = "replaces: no decision {id} you noted in this chat is there to replace"
 # G101 (live): a decision noted for the user stayed on Decided for you after the user decided
 # otherwise and the code was changed. Told once an answer to the user's later word, where rows of
 # the chat still stand (`LeadToolsMixin._noted_told`).

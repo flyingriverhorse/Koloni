@@ -215,3 +215,32 @@ def test_a_later_word_is_told_the_decisions_still_standing_and_one_noted_in_plac
     )
     changed = client.post(f"/api/decisions/{old}/change", json={"words": "count them"})
     assert changed.status_code == 409, changed.text
+    with client.app.state.session_factory() as session:  # (read_status says it too)
+        said = status_now.answer(session, pid)
+    was_said = 'Decided "Count the three dots toward max"; why: "One user, no server to run"'
+    assert f"{was_said} (replaced by a later decision)" in said, said
+
+
+def test_a_decision_the_user_changed_on_the_page_can_be_replaced_by_the_one_noted_after(
+    make_client, wait_run, project_dir
+):
+    # (the page's Change marks it seen and names its id to the Orchestrator: it notes the new one
+    # in its place)
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(note("n1", what="Use SQLite")), text("done")]},
+    )
+    wait_run(client, cid, run_id)
+    (row,) = log(client, cid)
+    old = row["link"]["id"]
+    model.by_agent["Lead"] += [
+        step(call("note_decision", {"what": "Use Postgres", "why": "Changed", "replaces": old})),
+        text("changed it"),
+    ]
+    changed = client.post(f"/api/decisions/{old}/change", json={"words": "Postgres"})
+    snap = wait_run(client, cid, changed.json()["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    noted = [c for c in snap["tool_calls"] if c["name"] == "note_decision"]
+    assert noted[-1]["status"] == "succeeded", noted[-1]
+    assert [r["quote"] for r in log(client, cid)] == ["Use Postgres"]

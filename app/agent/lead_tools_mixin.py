@@ -421,7 +421,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         with self._factory() as session:
             old = None
             if replaces is not None:
-                old = session.scalar(_standing(ctx.cid).where(NotedDecision.id == str(replaces)))
+                # (one the user saw or Changed too: their Change names its id to the Orchestrator)
+                one = _standing(ctx.cid, seen=True).where(NotedDecision.id == str(replaces))
+                old = session.scalar(one)
                 if old is None:
                     raise ToolError(NOT_REPLACED.format(id=quoted(_line(str(replaces)))))
             row = NotedDecision(
@@ -621,17 +623,15 @@ def _on_github(root: Path) -> bool:
     return git.gh() is not None and git.github_remote(root)
 
 
-def _standing(cid: str):
-    """The decisions noted in chat `cid` that still stand: not seen by the user, not replaced."""
-    return (
+def _standing(cid: str, seen: bool = False):
+    """The decisions noted in chat `cid` that still stand: not replaced, and - unless `seen` -
+    not seen by the user."""
+    found = (
         select(NotedDecision)
         .join(Run, Run.id == NotedDecision.run_id)
-        .where(
-            Run.conversation_id == cid,
-            NotedDecision.seen_at.is_(None),
-            NotedDecision.replaced_by.is_(None),
-        )
+        .where(Run.conversation_id == cid, NotedDecision.replaced_by.is_(None))
     )
+    return found if seen else found.where(NotedDecision.seen_at.is_(None))
 
 
 def _line(text: str) -> str:

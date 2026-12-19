@@ -257,6 +257,7 @@ def _decisions(session: Session, project_id: str) -> list[str]:
         line += f" {_shown(row.quote)}" if row.quote else ""
         line += f" -> {_shown(row.answer)}" if row.answer else ""
         line += f"; why: {_shown(row.why)}" if row.why else ""
+        line += f" ({row.undo_reason})" if row.kind == "noted" and row.undo_reason else ""
         found.append(line)
     return found
 
