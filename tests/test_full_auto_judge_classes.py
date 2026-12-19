@@ -357,7 +357,10 @@ def test_a_force_push_the_push_question_says_no_to_is_refused_and_told_why(
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "refused" and executor.started == [], ran
     assert (ran["judged"]["why"], ran["judged"]["not_pushed"]) == (PUSH_NO_SENTENCE, True)
-    assert model_told(client, cid) == risk_judge_mixin.PUSH_NO.format(why=PUSH_NO_SENTENCE)
+    # (k-push-2 G104: a kind not named - what the user can say for it, told to the model)
+    hint = 'the user did not name a force push: they can say "force push it"'
+    told = risk_judge_mixin.PUSH_NO.format(why=f"{PUSH_NO_SENTENCE} - {hint}")
+    assert model_told(client, cid) == told
     assert judge_asked(judged) == []
 
 

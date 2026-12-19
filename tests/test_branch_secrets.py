@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import git
-from app.agent import NAMED_HELD, PR_NAMED_SECRET, AgentRunner, merge
+from app.agent import PR_NAMED_SECRET, AgentRunner, merge
 from app.agent.take_in_texts import HELD_CARD, SECRET_CARD
 from app.db.models import McpServer
 from app.git.pr_words import origin_name, team_pr_body, titled
@@ -35,7 +35,6 @@ from tests.test_dal_takim import (
     repo,  # noqa: F401  (a fixture)
     run,
 )
-from tests.test_outlive_scenarios import until_true
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import (
@@ -302,59 +301,41 @@ def test_a_path_or_a_session_by_a_secrets_name_is_no_secret_a_scan_stops_on():
     assert secret_set.values(env) == [TOKEN]
 
 
-def test_a_file_named_as_a_secret_never_goes_into_a_teams_pull_request(make_client, repo, github):
-    # (W-1's review, 0.1.10: token.json - Google's OAuth refresh token - went to GitHub unasked at
-    # Full auto, its checks passed: `is_secret` did not know its name)
-    bare, log = github
-    client, cid, _run_id = pr_run(
-        make_client,
-        repo,
-        lambda: pushed_main(repo),
-        tests=[write("token.json", '{"refresh_token": "1//0g-x"}\n', "w2"), own_test("TWO-agent")],
-    )
-    # (since 0.2.0's second review KOLONİ's own commit never takes a file named as a secret: it
-    # stays in the worktree - the pull request opens WITHOUT it, and nothing pushed holds it)
-    clicked(client, cid)
-    until_true(lambda: [one for one in gh_calls(log) if one[:2] == ["pr", "create"]], LONG)
-    assert "token.json" not in run(bare, "log", "--all", "--name-only", "--format=").split()
-    assert "TWO-agent" in run(bare, "show", "koloni/fix:lines.txt")  # (the rest went)
-
-    # (its card's row of it: held back, by name, why said)
-    def rows(snap):
-        return [one for m in snap["merges"] for one in m["files"] if one["path"] == "token.json"]
-
-    snap = until(client, cid, rows, timeout=LONG)
-    assert [(one["state"], one["note"]) for one in rows(snap)] == [("refused", NAMED_HELD)]
-
-
+@pytest.mark.parametrize(
+    "name,content",
+    [("credentials.py", "KEY = 'x'\n"), ("token.json", '{"refresh_token": "1//0g-x"}\n')],
+)
 def test_a_file_named_as_a_secret_for_a_push_is_said_before_a_teams_pull_request_takes_it(
-    make_client, wait_run, repo, github
+    make_client, wait_run, repo, github, name, content
 ):
     """K-yeni-duzen F12: credentials.py is code a branch's commit takes, but a name a push asks
     about (`secret_in_push`). The user's first click opens no pull request: the card says the
-    file's name (`PR_NAMED_SECRET`), nothing goes up; the second click opens it - theirs to say."""
+    file's name (`PR_NAMED_SECRET`), nothing goes up; the second click opens it - theirs to say.
+    token.json (W-1's review, 0.1.10: it went to GitHub unasked) is said so too: since k-push-2
+    KOLONİ's commit takes a file named as a secret on the agent's branch, as the owner decided on
+    21 Dec 2026 - never unasked."""
     bare, log = github
     client, cid, run_id = pr_run(
         make_client,
         repo,
         lambda: pushed_main(repo),
-        tests=[write("credentials.py", "KEY = 'x'\n", "w2"), own_test("TWO-agent")],
+        tests=[write(name, content, "w2"), own_test("TWO-agent")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert coder["copy"]["state"] == "own", coder["copy"]
     merge = card(client, cid, "kept")
-    named = PR_NAMED_SECRET.format(files="credentials.py")
+    named = PR_NAMED_SECRET.format(files=name)
     first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409 and first.json()["detail"] == named, first.text
-    assert card(client, cid, "kept")["branch"]["note"] == named
+    assert card(client, cid, "kept")["branch"]["note"].endswith(named)
     assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]] == []
-    assert "credentials.py" not in run(bare, "log", "--all", "--name-only", "--format=").split()
+    assert name not in run(bare, "log", "--all", "--name-only", "--format=").split()
     again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert again.status_code == 200, again.text
     assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
-    assert "credentials.py" in run(bare, "log", "--all", "--name-only", "--format=").split()
+    assert name in run(bare, "log", "--all", "--name-only", "--format=").split()
 
 
 SHAPED = "ghp_" + "A1b2" * 9

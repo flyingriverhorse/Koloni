@@ -21,6 +21,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from app import git
 from app.executors import host
+from app.judge import push_ask
 from app.judge.risk_judge import _PLAIN
 from app.llm import raw
 from app.shell.commands import _commands_in, _git_sub, _program
@@ -142,13 +143,42 @@ class Push(NamedTuple):
     remote: str = "origin"
     tag: str = ""
     delete: bool = False
+    lease: str = ""  # (the commit a lease's value names, `_leased`: origin's branch must be at it)
+
+
+# A lease's value a force push names (`--force-with-lease=<branch>[:<sha>]`, `refs/heads/` before
+# the branch or not), standing as a word of its own: read as the plain `--force-with-lease`, its
+# sha kept (`_leased`) - 7 hex characters or more, as git abbreviates one: a shorter one matches
+# a commit in 16 to 4096 (`_stale` compares by its start), and the line is not read.
+_LEASE = re.compile(
+    r"(?<!\S)--force-with-lease=(?:refs/heads/)?([A-Za-z0-9][A-Za-z0-9._/-]*)"
+    r"(?::([0-9a-f]{7,}))?(?!\S)"
+)
+
+
+def _leased(line: str) -> tuple[str, str]:
+    """`line` with a lease's value taken out (`_LEASE`), where the lease is of the very branch the
+    line ends with (k-push-2 G106), and the commit it names ("" none): KOLONİ's own push leases on
+    what the remote held as it looked (`pinned`), and that must be the commit named
+    (`LEASE_STALE`, `refused`). Only that word of the line changes - the rest is read as it
+    stands (a line break or a tab in it is no plain line). Any other line as it is."""
+    words = line.split()
+    found = [one for one in _LEASE.finditer(line) if words and one[1] == words[-1]]
+    if len(found) != 1:
+        return line, ""
+    one = found[0]
+    return line[: one.start()] + "--force-with-lease" + line[one.end() :], one[2] or ""
 
 
 def read(line: str) -> Push | None:
     """The push a line is, of the shapes the gate decides: a plain one (`shape`), a force push of a
     branch (`forced`), or a plain one of main or master by name (`git push [-u] origin main`) -
     None for any other line, a card. Whether a bare push sends main is the repository's to say
-    (`refused`)."""
+    (`refused`). A lease's value is read as the plain option (`_leased`)."""
+    line, lease = _leased(line)
+    if lease:  # (a lease's commit stays with the force push it is of)
+        read_ = read(line)
+        return read_._replace(lease=lease) if read_ is not None and read_.force else None
     if (word := forced(line)) is not None:
         return Push(word, True, False)
     if (word := shape(line)) is not None:
@@ -352,6 +382,7 @@ def refused(
     force: bool = False,
     main: bool = False,
     remote: bool = True,
+    lease: str = "",
 ) -> str:
     """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card; ""
     for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
@@ -359,7 +390,8 @@ def refused(
     (its own hooks would run here) or any `file:` address, a refusal of git's (its sentence), and
     what origin itself says (`_sends`; `force`: a force push's, `forced`'s `word`). `main`: main,
     master or origin's default branch may be the one it sends (0.2.0: the gate asks the user's
-    words for it by name). Where none, `seen` gets what was looked at - the root, the branch and
+    words for it by name). Once its branch is read, `seen` gets it (a hold then names it). Where
+    none, `seen` gets what was looked at - the root, the branch and
     its commit (`moved` compares them as the command is about to run), and for the push question
     (`push_ask`) the remote, whether it is forced or of main, and the subjects of the commits it
     sends. `remote` False: nothing that reaches origin (`_sends`) - the look made before the user's
@@ -378,6 +410,8 @@ def refused(
         tip = _tip(root, exe, branch)
         if not (branch and tip) or word not in ("", "HEAD", branch):
             return "it pushes main, master, origin's default branch, no branch or another one"
+        if seen is not None:  # (a hold from here on names the branch: `push_ask.not_pushed`)
+            seen.update(branch=branch, remote="origin", to=branch)
         _plain_name(root, exe, f"refs/heads/{branch}")
         if _symbolic(root, exe, f"refs/heads/{branch}"):
             return SYMBOLIC.format(ref=f"refs/heads/{branch}")
@@ -396,6 +430,7 @@ def refused(
             if remote
             else ""
         )
+        why = why or (_stale(lease, sent, branch) if remote else "")
         held = {*PROTECTED, start["default"].casefold(), _default(root, exe).casefold()}
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -428,7 +463,10 @@ def refused_special(
     commits too. `remote`: the remote asked (`_sends`), as `refused`'s. Where none, `seen` gets
     the facts the question names the push by: the remote and its address, the ref (`to`), the
     tag, whether it deletes, is forced or of main, the commit it sends (`sends`) and their
-    subjects - and HEAD's branch and commit (`moved`). Blocking."""
+    subjects - and HEAD's branch and commit (`moved`); where a hold, the ref the line names (a hold
+    names it: `push_ask.not_pushed`). Blocking."""
+    if seen is not None:
+        seen.update(remote=push.remote, to=push.word or push.tag, tag=push.tag, delete=push.delete)
     if not start or start["config"] is None:
         return NOT_READ_AT_START
     if named := _elsewhere():
@@ -449,12 +487,15 @@ def refused_special(
         # (the remote asked only once the push question let it go - `refused`'s `remote`)
         ref = push.tag or push.word
         why = (
-            _sends(root, exe, url, ref, sends, start["default"], needles, push.force, sent)
+            _sends(
+                root, exe, url, ref, sends, start["default"], needles, push.force, sent, push.remote
+            )
             if remote and sends
             else _deleted(root, exe, url, push, sent)
             if remote and push.delete
             else ""
         )
+        why = why or (_stale(push.lease, sent, push.word, push.remote) if remote and sends else "")
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -513,7 +554,7 @@ def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
     fetched (`NOT_FETCHED`: another's work lost unseen) - held where this repository's own ref of
     it is that commit, or a branch here holds it. Where none, `sent` gets that tip as the delete's
     expected old value (`pinned`)."""
-    listed, _here, head = _origin(root, exe, url)
+    listed, _here, head = _origin(root, exe, url, push.remote)
     tip = listed.get(push.word)
     if tip is None:
         return "the remote holds no branch of that name"
@@ -557,23 +598,53 @@ MOVED_PUSH = (
     "what it would send changed while KOLONİ looked at it, so nothing was sent - the same push may "
     "be asked again"
 )
+# ...a hold whose why says how to send it (`refusal`'s `again`: a line KOLONİ cannot read, a CLI's
+# own shell, origin ahead, what moved while it looked): that alone - never "do not push another
+# way" beside it (k-push-2 G106: a model told both stopped, though the user had asked by name).
+PUSH_AGAIN = (
+    "KOLONİ did not push: {why}. Nothing was sent: send it as said here, and it is asked as any "
+    "push is."
+)
+PR_AGAIN = (
+    "KOLONİ did not open the pull request: {why}. Nothing was sent: do it as said here, and it is "
+    "asked as any pull request is."
+)
 # The most of a refusal's why that is kept and told (git's own words may come in it).
 WHY_MOST = 600
 
 
-def refusal(why: str, model: str = "", no: bool = False, pr: bool = False) -> dict:
+def refusal(
+    why: str,
+    model: str = "",
+    no: bool = False,
+    pr: bool = False,
+    again: bool = False,
+    push: dict | None = None,
+) -> dict:
     """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
     counts it, nor is it on "Not done this turn" - `looked` False) with `why` - KOLONİ's words, or
     git's or a remote's, masked and on one line - and what its agent is told (`told`, the command
-    runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it) or
-    KOLONİ's hold (`PUSH_HELD`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`)."""
+    runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it),
+    KOLONİ's hold (`PUSH_HELD`), or one whose why says how to send it (`again`, `tells_a_way`:
+    `PUSH_AGAIN`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`, `PR_AGAIN`).
+    `push`: what was looked at, where it was read - kept for the answer's end line
+    (`push_ask.refused_push`, `not_pushed`: one told how to send it is marked `again` there, as a
+    later push that went may be it); the judge's no of a kind not named says what the user can say
+    for it (`push_ask.not_named`)."""
     from app.judge.masking import masked  # (here: masking imports the shell's readers)
 
     said = masked(why)[:WHY_MOST]
-    told = ((PR_NO if no else PR_HELD) if pr else PUSH_NO if no else PUSH_HELD).format(
-        why=said.rstrip(". ")
+    texts = (PR_NO, PR_AGAIN, PR_HELD) if pr else (PUSH_NO, PUSH_AGAIN, PUSH_HELD)
+    hint = push_ask.not_named(push) if no and push and why == push_ask.NO_SENTENCE else ""
+    again = not no and (again or tells_a_way(why))
+    told = texts[0 if no else 1 if again else 2].format(
+        why=said.rstrip(". ") + (f" - {hint}" if hint else "")
     )
-    record = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
+    record: dict = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
+    record |= {"refused_push": push_ask.refused_push(push)} if push else {}
+    # (`not_pushed`: a push whose branch was not read, or held for another upstream - its fix is a
+    # new branch, `OTHER_UPSTREAM` - is taken as sent by any later push; any other by its own)
+    record |= {"again": "any" if not push or why == OTHER_UPSTREAM else "same"} if again else {}
     return {**record, "looked": False, "not_pushed": True, "told": told}
 
 
@@ -1025,12 +1096,14 @@ def _inside(root: Path, path: str) -> bool:
     return here == top or here.startswith(top.rstrip(os.sep) + os.sep)
 
 
-def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], str]:
+def _origin(
+    root: Path, exe: str, url: str, remote: str = "origin"
+) -> tuple[dict[str, str], set[str], str]:
     """What origin itself says, asked once as a push asks it (`git.PUSH_OWN`), at an address git
     does not rewrite (`git._not_rewritten`) - never a remote-tracking ref of the repository's, which
     anything may write: its branches' commits by name, those of them this repository has, and the
     branch its HEAD names ("" where it names none). Refused where git would rewrite the address,
-    or origin or git does not answer."""
+    or the remote (`remote`, named so: one pushed to may be another) or git does not answer."""
     git._not_rewritten(root, exe, url)
     code, out, said = git._in(
         root,
@@ -1047,7 +1120,9 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
         **{**git.UNASKED_ENV, **git._QUIET},
     )
     if code != 0:
-        raise git.Refused(f"origin did not say what it holds: {git._text(out, said)[-git.TAIL :]}")
+        raise git.Refused(
+            f"{remote} did not say what it holds: {git._text(out, said)[-git.TAIL :]}"
+        )
     listed, head = {}, ""
     for line in out.decode("utf-8", "replace").split("\n"):  # (a ref's name may hold U+2028)
         left, _tab, ref = line.partition("\t")
@@ -1063,6 +1138,63 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
         if len(words) == 3 and words[1] == "commit"
     }
     return listed, here, head
+
+
+# Why `_sends` finds no commit to count from (k-push-2 G105: "origin holds none of ... here" was
+# read as "origin has no main" where origin's main was a commit ahead, never fetched): the branch
+# pushed (`ORIGIN_AHEAD`), or - a branch not on origin yet - the one it would be counted from.
+ORIGIN_AHEAD = (
+    "{remote}'s {name} has commits this project does not have - fetch first, then merge or "
+    "rebase, and push again"
+)
+ORIGIN_AHEAD_BASE = (
+    "{remote}'s {name} has commits this project does not have, so what this push sends cannot be "
+    "counted - fetch first, and push again"
+)
+ORIGIN_HOLDS_NONE = "{remote} holds none of the branch, main, master or its default branch"
+# A force push whose lease names a commit origin's branch is not at, as KOLONİ looked (`_stale`):
+# git would refuse the line as typed - KOLONİ's own push would lease on what origin holds now
+# (k-push-2 review S3: a commit pulled, then reset away, is in the branch's reflog).
+LEASE_STALE = (
+    "{remote}'s {name} is not at the commit the line leases on - git would refuse such a push as "
+    "stale: fetch, look at what {remote} holds now, and push again"
+)
+# The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
+# (CONFIG_MOVED says what changed, not how to send it: a hold's plain tail)
+_WAYS = (OTHER_UPSTREAM, MOVED_PUSH)
+_AHEAD = re.compile(
+    "|".join(
+        re.escape(one).replace(re.escape("{remote}"), r"\S+").replace(re.escape("{name}"), r"\S+")
+        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE, LEASE_STALE)
+    )
+)
+
+
+def tells_a_way(why: str) -> bool:
+    """Whether a hold's why says how to send the push (`refusal`'s `again`): one of `_WAYS`, or
+    origin ahead (`_AHEAD`, the whole sentence - "origin's branch has commits this branch never
+    held" is a hold)."""
+    return why in _WAYS or _AHEAD.fullmatch(why) is not None
+
+
+def _stale(lease: str, sent: dict, branch: str, remote: str = "origin") -> str:
+    """Why a force push's lease (`Push.lease`: a commit, or the start of one) does not hold on what
+    origin itself said its branch is at (`sent["at_remote"]`, `_sends`'s) - "" where it holds or
+    names none."""
+    at = str(sent.get("at_remote") or "")
+    stale = lease and not (at and at.startswith(lease))
+    return LEASE_STALE.format(name=branch, remote=remote) if stale else ""
+
+
+def _not_here(listed: dict[str, str], names: tuple[str, ...], remote: str = "origin") -> str:
+    """Why no branch of origin's `names` (the branch pushed first) is a commit to count a push from
+    (`_sends`): the first origin holds at a commit this repository does not have - the branch
+    itself (`ORIGIN_AHEAD`) or another (`ORIGIN_AHEAD_BASE`) - else none of them is on origin."""
+    ahead = next((one for one in names if one in listed), None)
+    if ahead is None:
+        return ORIGIN_HOLDS_NONE.format(remote=remote)
+    text = ORIGIN_AHEAD if ahead == names[0] else ORIGIN_AHEAD_BASE
+    return text.format(name=ahead, remote=remote)
 
 
 def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:
@@ -1094,6 +1226,7 @@ def _sends(
     needles: list[bytes],
     force: bool = False,
     sent: dict | None = None,
+    remote: str = "origin",
 ) -> str:
     """Why what a push of `branch` (at `tip`) sends is its card, "" for none, by what origin itself
     says (`_origin`): its HEAD names no branch, or this one (origin's default, whatever this
@@ -1105,12 +1238,12 @@ def _sends(
     MOST_COMMITS, or one holding a secret (`needles`) in its message or a file it writes
     (`git.held_since`, as a branch's commits are looked at before KOLONİ keeps one). Where none,
     `sent` gets their subjects (`_subjects`)."""
-    listed, here, head = _origin(root, exe, url)
+    listed, here, head = _origin(root, exe, url, remote)
     held = {*PROTECTED, default.casefold()}
     if not head or head.casefold() == branch.casefold() and branch.casefold() not in held:
-        return "origin does not say its default branch, or it is this one"
+        return f"{remote} does not say its default branch, or it is this one"
     if force and branch in listed and not _held_once(root, exe, branch, listed[branch]):
-        return "origin's branch has commits this branch never held: a force push would drop them"
+        return f"{remote}'s branch has commits this branch never held: a force push would drop them"
     base = next(
         (
             listed[one]
@@ -1120,7 +1253,7 @@ def _sends(
         None,
     )
     if base is None:
-        return "origin holds none of the branch, main, master or its default branch here"
+        return _not_here(listed, (branch, *sorted(PROTECTED), head, default), remote)
     code, out, _said = git._in(
         root,
         exe,

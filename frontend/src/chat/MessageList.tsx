@@ -130,9 +130,11 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a chosen recipe passed by
 // (`chat_rows_mixin.RECIPE_UNUSED`: the agents' reports wake a second answer and fold the first one's steps, this line
 // with them), a sub-agent's question nobody answered, or that it was told to ask in its reply, both said mid-turn
-// (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`).
+// (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`) - and a push or pull request refused in the answer, never sent after
+// (`push_ask.NOT_PUSHED`).
 const UNFOLDED = [
   /^.+'s .+ recipe was not used in this answer: /,
+  /^Not pushed: /,
   /^.+'s question got no answer from the Orchestrator: /,
   /^.+ asked while the Orchestrator waited for its reply: /,
   /^You did not answer the Orchestrator's question in /,

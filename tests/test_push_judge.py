@@ -471,7 +471,8 @@ def test_an_origin_that_holds_nothing_to_count_from_is_a_card(pushed):
     repository(other)
     git(other, "push", "-q", str(alien), "main")
     git(pushed, "remote", "set-url", "origin", str(alien))
-    assert "holds none" in refused(pushed, "", at_start(pushed), [])
+    said = refused(pushed, "", at_start(pushed), [])
+    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main", remote="origin"), said
 
 
 def test_an_origin_that_does_not_answer_is_a_card(pushed):
@@ -846,7 +847,7 @@ def test_a_branch_moved_between_the_yes_and_the_run_is_refused(
     _, cid, run_id = go(client, pushed)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert (ran["status"], ran["judged"]["why"]) == ("refused", push_judge.MOVED_PUSH), ran
-    assert lead.calls[1][-1]["content"] == push_judge.PUSH_HELD.format(
+    assert lead.calls[1][-1]["content"] == push_judge.PUSH_AGAIN.format(
         why=push_judge.MOVED_PUSH.rstrip(". ")
     )
     assert judge.calls == [] and executor.started == []
@@ -1435,7 +1436,10 @@ def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
         judged = partial(runner._risk_judged, exempt=True, cli=cli)
         why, record = client.portal.call(judged, ctx, "git push", ".", pushed, found)
         assert why == "" and record["why"] == held, record
-        assert record["told"] == risk_judge_mixin.PUSH_HELD.format(why=held)
+        # (k-push-2 G106: a CLI's own push is told the way to send it - never "do not push
+        # another way" beside it; a copy with no branch is a hold)
+        told = push_judge.PUSH_AGAIN if cli else risk_judge_mixin.PUSH_HELD
+        assert record["told"] == told.format(why=held)
 
 
 def test_made_from_is_no_fact_after_a_rename_and_reads_branch_names_by_lf_alone(pushed):
