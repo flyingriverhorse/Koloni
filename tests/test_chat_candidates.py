@@ -5,7 +5,6 @@ Nothing of theirs goes in, or is thrown away, by itself."""
 
 from app.agent import chat_candidates
 from app.db.models import Agent, Merge, Message, Run
-from app.teams import candidates_chat
 from tests.conftest import Gate, set_settings
 from tests.kept_helpers import MEASURE, SCRIPT
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
@@ -135,9 +134,6 @@ def three(make_client, wait_run, project_dir, last):
 
 def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wait_run, project_dir):
     client, model, cid, run_id = three(make_client, wait_run, project_dir, [text("all back")])
-    with client.app.state.session_factory() as session:
-        # (No row of its own: the turn holds no Candidates entry.)
-        assert candidates_chat.wish_of(session.get_one(Run, run_id)) is None
     found = cards(client, cid)
     assert sorted(found) == ["Coder", "Coder 2", "Coder 3"], found
     for name, card in found.items():
@@ -280,34 +276,6 @@ def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_d
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"  # (nothing in by itself)
 
 
-def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir):
-    # (a 0.2.0 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
-    client, _model = make_client({})
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        run = Run(conversation_id=cid, status="completed")
-        session.add(run)
-        session.flush()
-        run.teams = [
-            {
-                "team_id": candidates_chat.CANDIDATES_TEAM,
-                "recipe_id": None,
-                "no_recipe": False,
-                "picked_by": "user",
-                "why": None,
-                "state": {"run_id": run.id, "team": "Evolve", "recipe": "", "status": "done"},
-                "wish": {"kind": "evolve", "most": 2},
-            }
-        ]
-        session.commit()
-        run_id = run.id
-    shown = client.get(f"/api/conversations/{cid}")
-    assert shown.status_code == 200, shown.text
-    (turn,) = [one for one in shown.json()["runs"] if one["id"] == run_id]
-    assert turn["teams"][0]["team_id"] == candidates_chat.CANDIDATES_TEAM, turn
-
-
 def test_the_order_comes_however_many_the_orchestrator_opened(make_client, wait_run, project_dir):
     # (the user asked for 3, the Orchestrator opened 2: no gate on the number - their order comes)
     gates = [Gate(), Gate()]
@@ -412,3 +380,93 @@ def test_a_candidate_stopped_before_its_measure_still_lets_the_order_be_said(
     finally:
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
         gates[1].release()
+
+
+def two_reported(make_client, wait_run, project_dir, first, second) -> dict[str, str]:
+    """/candidates 2 in the tiny project of `test_candidates_evidence` (a.py and its tests): Coder's
+    steps `first`, Coder 2's `second`, each then reports. KOLONİ's line on each, by its name."""
+    from tests.test_candidates_evidence import START, TESTS
+
+    (project_dir / "a.py").write_text(START, encoding="utf-8")
+    (project_dir / "test_a.py").write_text(TESTS, encoding="utf-8")
+    gates = [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
+            "Coder": [*first, gates[0].step(text("built"))],
+            "Coder 2": [*second, gates[1].step(text("built"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    return {
+        name: line
+        for line in said(client, cid)
+        for name in ("Coder", "Coder 2")
+        if line.startswith(f"KOLONİ measured {name}'s work")
+    }
+
+
+def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, project_dir):
+    from tests.test_candidates_evidence import GOOD
+
+    found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [])
+    assert found["Coder 2"].endswith("changed nothing."), found
+    assert "1 file, +4 −0" in found["Coder"], found
+
+
+def test_a_changed_test_file_is_flagged_on_its_line(make_client, wait_run, project_dir):
+    from tests.test_candidates_evidence import GOOD, TESTS
+
+    changed = TESTS.replace("[1, 2, 3]", "[7, 2, 3]")
+    both = step(write("test_a.py", changed, id="t"), write("a.py", GOOD))
+    found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [both])
+    assert "2 files, " in found["Coder 2"] and "changed a test file" in found["Coder 2"], found
+    assert "changed a test file" not in found["Coder"], found
+
+
+def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
+    make_client, wait_run, project_dir
+):
+    from tests.test_candidates_evidence import GOOD
+
+    steer = "def pytest_collection_modifyitems(items):\n    items[:] = []\n"
+    both = step(write("conftest.py", steer, id="c"), write("a.py", GOOD))
+    found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [both])
+    assert "changed how the tests run (conftest.py)" in found["Coder 2"], found
+
+
+def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothing(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(4)]
+    client, _model = make_client(
+        {
+            "Lead": [
+                opened(2),
+                text("round 1 at work"),
+                text("one back"),
+                step(call("take_in", {"agent": "Coder 2"}, "t1")),
+                step(*spawns(2, 2)),
+                text("took Coder 2, round 2 at work"),
+                text("one back"),
+                text("round 2 done"),
+            ],
+            # (round 2: Coder writes from what round 1 took in; Coder 2 changes nothing)
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + [gates[3].step(text("nothing to change"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=2)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    lines = [one for one in said(client, cid) if one.startswith("KOLONİ measured")]
+    assert len(lines) == 4, lines
+    # (its second round's start is round 1's x * 12: one line changed, not a new file)
+    assert "score 40; 1 file, +1 −1." in lines[2] and lines[3].endswith("changed nothing."), lines
