@@ -257,7 +257,7 @@ def test_the_branch_origin_itself_names_its_default_is_a_card(pushed, line, loca
         git(pushed, "remote", "set-head", "origin", "-d")
     commit(pushed, "c.txt", "c\n")
     found = refused(pushed, shape(line), at_start(pushed), [])
-    assert "origin does not say its default branch, or it is this one" in found, (line, found)
+    assert found == push_judge.DEFAULT_UNKNOWN.format(remote="origin", name="develop"), found
 
 
 def test_an_origin_whose_head_names_no_branch_is_a_card(pushed):
@@ -271,11 +271,12 @@ def test_a_detached_head_is_a_card(pushed):
     assert refused(pushed, "HEAD", at_start(pushed), [])
 
 
-@pytest.mark.parametrize("word", ["other", "v1", f"refs/heads/{BRANCH}", "refs/tags/v1"])
-def test_a_name_but_the_branch_checked_out_is_a_card(pushed, word):
-    git(pushed, "branch", "other")
+@pytest.mark.parametrize("word", ["v1", f"refs/heads/{BRANCH}", "refs/tags/v1"])
+def test_a_name_of_no_branch_here_is_refused_saying_so(pushed, word):
+    # (k-push-3, G113: another branch by its name is read - `test_push_other_branch.py`)
     git(pushed, "tag", "v1")
-    assert "another one" in refused(pushed, word, at_start(pushed), [])
+    said = refused(pushed, word, at_start(pushed), [])
+    assert said == push_judge.NO_BRANCH.format(name=word), said
 
 
 @pytest.mark.parametrize(
@@ -603,10 +604,9 @@ def refused_unasked(client, cid, run_id, wait_run, judge, executor, line):
 @pytest.mark.parametrize(
     "line",
     [
-        "git push origin main",  # (main by name, another branch checked out)
         "git push --tags",
         f"git push upstream {BRANCH}",  # (no such remote)
-        "git push origin other",
+        "git push origin nowhere",  # (no such branch: k-push-3 - another one by its name is read)
     ],
 )
 def test_what_kolonis_look_holds_is_refused_before_anyone_is_asked(judging, wait_run, pushed, line):
@@ -891,7 +891,9 @@ def test_a_plain_push_at_the_projects_top_is_the_push_questions_to_take(
         ("git push -u upstream main", ("main", False, True, "upstream")),
         # (a card: a mapping, more than one ref, a URL or a path, any other spelling or option)
         ("git push origin Main", None),
-        ("git push --force origin main", None),
+        # (k-push-3: a force push of main or master by name is read as any force push)
+        ("git push --force origin main", ("main", True, True)),
+        ("git push -f origin master", ("master", True, True)),
         ("git push -f upstream main", None),
         ("git push origin :x", None),
         ("git push origin --delete x y", None),
@@ -1151,7 +1153,8 @@ def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
     )
     git(pushed, "push", "-q", "upstream", "main")
     start = at_start(pushed)
-    assert "another one" in look(pushed, special("git push upstream other"), start, [])
+    said = look(pushed, special("git push upstream other"), start, [])
+    assert said == push_judge.NOT_OPEN.format(remote="upstream"), said
     assert look(pushed, special(f"git push upstream {BRANCH}"), None, [])
 
 
@@ -1167,7 +1170,8 @@ def test_main_is_read_where_the_gate_asks_for_it_by_name(pushed, onto):
 
 def test_a_tag_by_the_name_of_no_branch_checked_out_is_a_card(pushed):
     git(pushed, "tag", "v1.2")
-    assert "another one" in refused(pushed, "v1.2", at_start(pushed), [], main=True)
+    said = refused(pushed, "v1.2", at_start(pushed), [], main=True)
+    assert said == push_judge.NO_BRANCH.format(name="v1.2"), said
 
 
 def test_reached_reads_the_repositorys_own_ref_of_the_remotes_branch(pushed):

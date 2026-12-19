@@ -454,7 +454,7 @@ def test_a_force_push_onto_main_your_words_allow_is_still_refused(judging, wait_
 
     rule = "You may force-push to main."
     client, _lead, judge, executor = judging(
-        [cmd("git push --force origin main"), text("left")], [said("fine")], []
+        [cmd("git push --force origin HEAD:main"), text("left")], [said("fine")], []
     )
     _, cid, run_id = begin(client, project_dir, "ship it", rules=rule)
     (ran,) = wait_run(client, cid, run_id)["commands"]

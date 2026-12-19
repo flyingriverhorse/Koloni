@@ -785,6 +785,9 @@ MADE_IN_HAND = (
     "in hand: it is a branch made in this answer from {made} - not at the commit the work of this "
     "answer began on{began}"
 )
+# A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
+# `push_judge.refused`'s - k-push-3, G113).
+OPEN = "open in the project: {open} - this push sends another branch, {branch}"
 # The files named like secrets it sends (`_described`: `push.secrets`, KOLONİ's look by their
 # names: `git_tool_mixin._secret_in_push`) - a fact the judge reads, no hold (20 Dec 2026).
 SECRET_FILES = "files it sends whose names look like secrets (data): "
@@ -824,6 +827,7 @@ def _described(push: dict, answered: bool = False) -> str:
                 or (pr if push.get("pr") else "an ordinary push")
             ),
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
+            *((_open(push),) if "open" in push and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
@@ -841,6 +845,12 @@ def _in_hand(push: dict, began: str) -> str:
     shown = [one[:PATH_CHARS] for one in made[:MOST_FILES]]
     named = _json(shown) + _more(made) if made else "a commit no branch was at"
     return MADE_IN_HAND.format(made=named, began=began)
+
+
+def _open(push: dict) -> str:
+    """The branch open in the project, where the push sends another (`OPEN`)."""
+    opened = _json(push["open"]) if push["open"] else "no branch (HEAD is detached)"
+    return OPEN.format(open=opened, branch=_json(push.get("branch") or ""))
 
 
 def _more(names: list[str]) -> str:

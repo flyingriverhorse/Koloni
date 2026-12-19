@@ -82,6 +82,13 @@ def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itse
         ("git push origin feat", "feat", "origin"),
         ("git push -u origin feat", "feat", "origin"),
         ("git push origin main", "main", "origin"),
+        # (k-push-3: another branch than the one open, and a force push of main or master)
+        ("git push -u origin other", "other", "origin"),
+        ("git push --force origin main", "main", "origin"),
+        ("git push -f origin master", "master", "origin"),
+        ("git push --force-with-lease origin main", "main", "origin"),
+        ("git push --force-with-lease=main:0123abcd origin main", "main", "origin"),
+        ("git push --force-with-lease=refs/heads/main origin main", "main", "origin"),
         ("git push --force-with-lease origin feat", "feat", "origin"),
         ("git push -f origin feat", "feat", "origin"),
         ("git push --force-with-lease=feat origin feat", "feat", "origin"),
@@ -105,10 +112,14 @@ def test_the_forms_the_unread_refusal_names_are_read(line, word, remote):
 @pytest.mark.parametrize(
     "line",
     [
-        # (the live line of G106: a force push of main is read in no form - the user pushes it)
+        # (the live line of G106: `src:dst` is read in no form - `git push ... origin main` is)
         "git push --force-with-lease=refs/heads/main:0123abcd origin main:refs/heads/main",
-        "git push --force origin main",
-        "git push --force-with-lease=main:0123abcd origin main",
+        "git push origin feat:main",
+        "git push origin feat main",
+        "git push -f -u origin main",
+        "git push -f origin Main",
+        "git push -f upstream main",  # (NOT_READ_PUSH: main never forced to another remote)
+        "git push --force-with-lease=main:0123abcd origin feat",  # (a lease of another ref)
         "git push --force-with-lease=other:0123abcd origin feat",  # (a lease of another ref)
         "git push --force-with-lease=feat:0123abcd --force-with-lease=feat origin feat",
         "git push --force-with-lease=feat:0123abcd origin feat; rm -rf x",
@@ -136,6 +147,8 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"),
         push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x", remote="mirror"),
         push_judge.LEASE_STALE.format(name="x", remote="mirror"),
+        push_judge.DETACHED,
+        push_judge.NO_BRANCH.format(name="v1.2"),
     ):
         told = refused(why)[1]["told"]
         assert told == push_judge.PUSH_AGAIN.format(why=why.rstrip(". ")), told

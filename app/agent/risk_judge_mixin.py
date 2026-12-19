@@ -99,12 +99,12 @@ COPY_NO_GIT = (
 # ...said with the forms `push_judge.read` reads, exactly (k-push-2 G106).
 NOT_READ_PUSH = (
     "KOLONİ reads only one plain push line, alone, run at the project's top folder: `git push`, "
-    "`git push origin`, `git push [-u] origin <branch>` (main or master by name too), "
-    "`git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or -f; not main or "
-    "master), `git push [-u] [--force-with-lease] <remote> <branch>`, "
-    "`git push <remote> --delete <branch>`, `git push <remote> tag <tag>` - or the git tool's "
-    "push, which never forces. A force push of main or master is read in no form: the user pushes "
-    "it themselves - where no form fits, say in your answer what was not pushed"
+    "`git push origin`, `git push [-u] origin <branch>` (any branch of the project's by name, "
+    "main or master too), `git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or "
+    "-f, --force; main or master too), `git push [-u] [--force-with-lease] <remote> <branch>` "
+    "(the branch checked out; main never forced there), `git push <remote> --delete <branch>`, "
+    "`git push <remote> tag <tag>` - or the git tool's push, which never forces - where no form "
+    "fits, say in your answer what was not pushed"
 )
 # The git tool's own push of a branch whose upstream has another name (`feature:develop`): a line
 # `push_judge.read` does not read - KOLONİ sends a branch under its own name alone.

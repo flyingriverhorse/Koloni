@@ -488,7 +488,7 @@ def test_a_force_push_in_a_todo_tasks_answer_is_read_as_any_push(judging, monkey
 @pytest.mark.parametrize(
     "line",
     [
-        "git push --force origin main",
+        "git push --force origin main:main",
         "git push --force-with-lease origin HEAD:main",
         "git push -f origin refs/heads/main",
         "git push -f origin heads/main",
@@ -505,14 +505,23 @@ def test_a_push_kolonis_reader_cannot_read_is_refused_unasked(measured, wait_run
     assert judged.calls == [] and executor.started == []
 
 
-def test_a_push_of_another_branch_than_the_one_checked_out_is_refused(measured, wait_run, pushed):
+def test_a_force_push_of_another_branch_than_the_one_open_is_asked_as_any(
+    measured, wait_run, pushed
+):
+    # (k-push-3, G113: no longer refused in code - read, its facts saying it is not the branch open)
     git(pushed, "switch", "-q", "main")
     line = f"git push -f origin {BRANCH}"  # (not the branch checked out)
-    client, _lead, judged, executor = measured([cmd(line), text("left")], [], [])
-    _, cid, run_id = go(client, pushed)
+    client, _lead, judged, executor = measured(
+        [cmd(line), text("pushed")], [your_push_it()], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "refused" and judged.calls == [] and executor.started == []
-    assert "another one" in ran["judged"]["why"], ran
+    assert ran["status"] == "exited" and executor.started == [], ran
+    assert git(pushed.parent / "origin.git", "rev-parse", BRANCH) == git(
+        pushed, "rev-parse", BRANCH
+    )
+    (asked,) = [one[0]["content"] for one in judged.calls]
+    assert 'open in the project: "main" - this push sends another branch, "feature/login"' in asked
 
 
 # K1's classes left on the list, and the security review's proofs that a send's words are not what
