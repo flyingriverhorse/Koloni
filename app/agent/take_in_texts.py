@@ -308,13 +308,17 @@ MERGED_OVER = (
     "KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert "
     "{sha} takes the merge back."
 )
+# (review: KOLONİ knows only that it has no record of them - a command of the Orchestrator's own, a
+# formatter or a lockfile, writes no record - so "the user's" is not said as a fact)
 BRANCH_USERS_LEAD = (
-    "the agent changed {files} where the user had changes not committed when the agent began: "
-    "this waits for the user on its card (Merge) - say so in your answer"
+    "the agent changed {files} where there were changes not committed when the agent began that "
+    "KOLONİ has no record of you making - the user's, or a command's of yours: this waits for the "
+    "user on its card (Merge) - say so in your answer"
 )
 BRANCH_OVER_USERS_LEAD = (
-    "{files}: the agent changed what the user had not committed when the agent began: this waits "
-    "for the user on its card (Merge) - say so in your answer"
+    "{files}: the agent changed what was not committed when it began, changes KOLONİ has no "
+    "record of you making - the user's, or a command's of yours: this waits for the user on its "
+    "card (Merge) - say so in your answer"
 )
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
 # k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
