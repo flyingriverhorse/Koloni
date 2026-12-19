@@ -8,7 +8,6 @@ import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { ReadAloud } from '../voice/VoiceControls'
 import { useVoice } from '../voice/voice'
-import { CheckedSection } from './CheckedSection'
 
 interface Props {
   state: ConvState
@@ -25,8 +24,6 @@ interface Props {
   latest?: boolean
   /** It ends with its answer's words: hidden, its foot of only those stands over their end, taking no room. */
   wordsEnd?: boolean
-  /** What KOLONİ checked at its end (its "checked" message): under the answer once the turn is over. */
-  checked?: Message
 }
 
 /**
@@ -85,7 +82,6 @@ export function TurnCard({
   waits,
   latest = false,
   wordsEnd = false,
-  checked,
 }: Props) {
   const teams = useApp(s => s.teams)
   // (Whole answer reads a step's words while the next step is written: the ■ stays with the step still heard.)
@@ -96,7 +92,7 @@ export function TurnCard({
   const over = summary !== null
   return (
     <article
-      className={['turn', latest && 'turn-latest', wordsEnd && !checked && 'turn-words-end'].filter(Boolean).join(' ')}
+      className={['turn', latest && 'turn-latest', wordsEnd && 'turn-words-end'].filter(Boolean).join(' ')}
       data-run={run.id}
       aria-label={`${name}, ${waits ? WAITS : when(at)}`}
     >
@@ -114,7 +110,6 @@ export function TurnCard({
         </div>
       )}
       {children}
-      <CheckedSection message={checked} over={over} latest={latest} />
       {(over || said) && (
         // Its parts in fixed places: at the turn's end the ■ the keyboard is on stays the same button.
         <footer className="turn-foot">

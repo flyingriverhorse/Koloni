@@ -8,7 +8,7 @@ import { talkOf } from '../chat/TalkRow'
 import { pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { toolSummary } from '../chat/toolSummary'
+import { kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -16,8 +16,6 @@ import { turnOf } from './turns'
 import { shown } from '../chat/attachments'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
-import { settleChecks } from './checksLoop'
-import { type ChecksData, checksNode } from './checksNode'
 import { evolveSpine, roundsOf } from './evolveSpine'
 import { type JudgeData, judgeNodes } from './judgeNode'
 import { workForks } from './workForks'
@@ -39,8 +37,6 @@ export type NodeKind =
   | 'files'
   // The user's (4 Nov): an earlier round of a step in a team's frame, as one line - its agents under it once opened.
   | 'round'
-  // Kanıtlı bitiş (plan decision 12): KOLONİ's own checks after the Orchestrator's work (`checksNode`).
-  | 'checks'
   | 'judge' // 0.1.12: the Judge asked at a pick of a step's candidates (`judgeNode`).
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
@@ -81,8 +77,6 @@ export interface RequestData {
  * in the side panel and its window, from its record.
  */
 export interface AgentData extends GroupData {
-  /** The Orchestrator's one line of what KOLONİ checked ("✓ checked · 1 round", "not checked"); none before. */
-  checked?: string | null
   role: string
   /** What the agent is called in its turn: its role, numbered when there are several. */
   name: string
@@ -201,7 +195,6 @@ export interface GraphNode {
     | SharedData
     | Record<string, never>
     | PlanData
-    | ChecksData
     | JudgeData
     | TeamData
     | RoundData
@@ -237,7 +230,7 @@ export interface GraphEdge {
   waits?: boolean
   /** From the agent whose report had findings to the one they were handed to: how many. */
   findings?: number
-  /** tuval-kontrol-dongusu (the recipe case): findings handed back inside a recipe's frame - its own loop, drawn grey (KOLONİ's, in its Checks box, red). */
+  /** tuval-kontrol-dongusu (the recipe case): findings handed back inside a recipe's frame - its own loop, drawn grey. */
   loopBack?: boolean
   /** A request between teams (K-takimlar-arasi): one short line from frame to frame, its label; open while it is at work. */
   request?: { label: string; open: boolean; title: string; calls: string[] }
@@ -248,8 +241,6 @@ export interface GraphEdge {
    * to its plan: not a flow - one short straight dashed line.
    */
   plan?: boolean
-  /** With `plan`: from the Lead (or a recipe's end) down to its Checks node - the same line, dashed its own way. */
-  po?: boolean
 }
 
 /**
@@ -636,8 +627,8 @@ export function deriveGraph(
   const numbers = turnNumbers(state)
   // A comparison's later sides, by run: each with the turn it is drawn in.
   const laterSides = new Map<string, string>()
-  // The agents drawn in a turn's Checks box (`settleChecks`): no nodes, nor lines, of their own.
-  const inChecks = new Set<string>()
+  // The agents KOLONİ opened for an old chat's Checked (gone in 0.2.2): no nodes, nor lines, of their own.
+  const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
   for (const run of state.runs) {
     // A message removed from the queue never became work; it stays in the chat only.
@@ -659,9 +650,8 @@ export function deriveGraph(
     const frames = teamFrames(state, run, ran, teams, frameOf, nodes)
 
     // A turn still queued has no agent yet: only its request is shown.
-    for (const agent of state.agents.filter(a => a.run_id === run.id))
+    for (const agent of state.agents.filter(a => a.run_id === run.id && !kolonis.has(`agent:${a.id}`)))
       agentNodes(state, run, agent, nodes, link, { teams, opened, frameOf, request, requestId })
-    checksBox(state, run, nodes, edges, inChecks)
 
     // K-canvas-dili (W): the agent that opens a team's agents - the Lead - reaches them at their frame's door, and in the
     // frame the work goes left to right in its recipe's order: one fork into each pass of a step, one join out of it,
@@ -695,7 +685,7 @@ export function deriveGraph(
   // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's.)
   for (const node of nodes) node.runId = laterSides.get(node.runId) ?? node.runId
   const drawn = (e: GraphEdge) =>
-    !(e.spawn && unspawned.has(e.target)) && !inChecks.has(e.source) && !inChecks.has(e.target)
+    !(e.spawn && unspawned.has(e.target)) && !kolonis.has(e.source) && !kolonis.has(e.target)
   loopsBack(nodes, edges)
   return { nodes, edges: framed(nodes, edges.filter(drawn)) }
 }
@@ -706,13 +696,6 @@ function loopsBack(nodes: GraphNode[], edges: GraphEdge[]) {
   for (const e of edges)
     if (e.findings !== undefined && teamOf.get(e.source) && teamOf.get(e.source) === teamOf.get(e.target))
       e.loopBack = true
-}
-
-/** KOLONİ's checks of a turn (`checksNode`), and the agents drawn in its box (`settleChecks`), put down in `inChecks`. */
-function checksBox(state: ConvState, run: Run, nodes: GraphNode[], edges: GraphEdge[], inChecks: Set<string>) {
-  if (!checksNode(state, run, nodes, edges)) return
-  const box = nodes.find(node => node.id === `checks:${run.id}`)
-  if (box) for (const id of settleChecks(state, run, box, nodes, edges)) inChecks.add(id)
 }
 
 type Link = (source: string, target: string, active: boolean, spawn?: boolean) => void
@@ -928,7 +911,7 @@ function workLines(
   unspawned: Set<string>,
 ) {
   const frame = `team:${run.id}:${row.team_id}`
-  // (Not those KOLONİ's Checks box took - its send-back rounds' agents: `settleChecks`.)
+  // (Not those KOLONİ opened for an old chat's Checked: not drawn.)
   const mine = new Set(
     row.state.agents.filter(
       id => state.agents.some(a => a.id === id && a.run_id === run.id) && nodes.some(n => n.id === `agent:${id}`),

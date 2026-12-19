@@ -10,7 +10,6 @@ import type {
 } from '../api/types'
 import {
   agent,
-  assistantMessage,
   command,
   conversation,
   convState,
@@ -30,7 +29,6 @@ import {
   NODE_W,
   ROUND_H,
   ROW_GAP,
-  STRIP_H,
   TEAM_HEAD,
   TEAM_OUT,
   TEAM_PAD,
@@ -602,12 +600,6 @@ test('B-101: a chat whose teams have no recipe has its agents framed by their te
   expect([web.team, web.recipe, web.stands, web.byRoles]).toEqual(['Web app', 'no recipe', 'done', true])
   // Its Lead comes in at the door; nothing else is made up.
   expect(ways(g, e => e.door)).toEqual(['agent:r>team:r:web', 'agent:r>team:r:api'])
-  // Checked: KOLONİ's box after the Orchestrator, in no frame.
-  const proof = toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest"}', {
-    provider_call_id: 'koloni_proof_p',
-  })
-  const checked = deriveGraph({ ...state, toolCalls: [proof] }, teams)
-  expect(checked.nodes.find(n => n.id === 'checks:r')?.team).toBeUndefined()
   // No teams: none.
   expect(
     deriveGraph({ ...state, conversation: { ...state.conversation, teams_mode: 'none' } }, teams).nodes.some(
@@ -1235,34 +1227,6 @@ test('5 Nov: Evolve with its earlier rounds opened: no line of it runs under a c
       .map(() => e.id),
   )
   expect(out).toEqual([])
-})
-
-test('the Checks node stands a row’s gap under the Orchestrator, below its checked strip; its arrow straight down from it', () => {
-  // (The strip made the Orchestrator's box taller than the layout's: the Checks node touched it - 0.1.6's pictures.)
-  const rows = [
-    {
-      kind: 'tests',
-      state: 'passed' as const,
-      text: 'Tests passed: pytest -q - 4 passed',
-      command: 'pytest -q',
-      started_at: null,
-      counts: null,
-    },
-  ]
-  const checked = { ...assistantMessage('k', 'r', 'x'), role: 'checked' as const, agent_id: null, checked: rows }
-  const g = deriveGraph(
-    convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')], messages: [checked] }),
-  )
-  const { positions, sizes } = layoutGraph(g.nodes, g.edges)
-  const lead = { ...positions['agent:r'], ...sizes['agent:r'] }
-  expect(lead.height).toBe(NODE_H + STRIP_H)
-  const box = positions['checks:r']
-  expect(box.x).toBe(lead.x)
-  expect(box.y).toBeGreaterThanOrEqual(lead.y + lead.height + ROW_GAP)
-  // (The owner's, 9 Dec: what it checked - the Orchestrator's own work - joined to it as a recipe's last pass is, no dotted spine.)
-  expect(g.edges.filter(e => e.target === 'checks:r')).toEqual([
-    { id: 'agent:r>checks:r', source: 'agent:r', target: 'checks:r', active: false },
-  ])
 })
 
 test('k-tarif-2: a team whose chosen recipe ran no row in the turn - its roles opened by the Orchestrator - says so, not "no recipe"', () => {

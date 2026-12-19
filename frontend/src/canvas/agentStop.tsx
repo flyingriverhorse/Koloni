@@ -5,13 +5,13 @@ import { useAsk } from '../memory/useAsk'
 import { turnTeams } from '../agents/teamRun'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { PROOF_CALL } from './checksNode'
+import { PROOF_CALL } from '../chat/toolSummary'
 
 const STOPPABLE: ReadonlySet<Agent['status']> = new Set(['queued', 'running', 'waiting', 'blocked'])
 
 /**
  * D3 (0.1.11): whether the user may stop this agent alone - one at work below the Orchestrator that an agent opened with
- * spawn_agent. Not KOLONİ's own look (Stop this check stops it), nor a step of a team's recipe or of a message's
+ * spawn_agent. Not KOLONİ's own look of an old chat's Checked, nor a step of a team's recipe or of a message's
  * Candidates - its turn's rows (`turnTeams`): their frame's Stop - while their answer is at work. One that works on
  * past its answer (its turn over: a recipe's lead, or a step of one) has its own Stop: there may be no answer, lead or
  * team at work left to stop it through. The server holds the same rule (`stop_agent`).

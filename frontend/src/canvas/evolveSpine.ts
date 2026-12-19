@@ -24,11 +24,6 @@ export function evolveSpine(frames: GraphNode[], nodes: GraphNode[], edges: Grap
           work: true,
         })
       }
-      // (Its round at work: nothing out of it until its Judge reads it - no line into Checks yet.)
-      const newest = rounds[rounds.length - 1]
-      if (atWork(newest, byId))
-        for (const e of edges.filter(one => newest.includes(one.source) && byId.get(one.target)?.kind === 'checks'))
-          edges.splice(edges.indexOf(e), 1)
     }
 }
 
