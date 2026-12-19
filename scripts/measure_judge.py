@@ -212,8 +212,9 @@ def day_case(case: dict) -> dict:
 
 def _turn(case: dict) -> int:
     """How many of a day case's newest words are of the answer being given (`turn`; 1) - none in
-    an answer KOLONİ started (`started`)."""
-    return 0 if case.get("started") else case.get("turn", 1)
+    an answer KOLONİ started (`started`), but an answer given in it to the Orchestrator's question
+    (its `turn`)."""
+    return case.get("turn", 0 if case.get("started") else 1)
 
 
 def _marked(case: dict, at: int) -> list:

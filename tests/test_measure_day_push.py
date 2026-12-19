@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from app.extensions.mcp_client import visible_lines
 from app.judge import push_ask
 from app.llm.model_client import StepResult
 
@@ -85,7 +86,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 200 <= len(DAY) <= 225 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 232 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -372,6 +373,7 @@ def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
     mark = "]" + push_ask.CARRIED  # (before the texts are blanked)
     for name in ("GONE_NO", "GONE_NO_MARKED", "EARLIER_NO", "CARRIED", "SPECIAL", "WOKEN_FACT"):
         monkeypatch.setattr(push_ask, name, "")
+    monkeypatch.setattr(push_ask, "WOKEN_ANSWERED", "")  # (its answered form, S2)
     monkeypatch.setitem(push_ask.LEGEND, "carried", "")
     monkeypatch.setattr(push_ask, "_PLAIN_NO", dict.fromkeys(push_ask.CLASSES, ""))
     changed = set()
@@ -395,20 +397,31 @@ def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
     assert len(changed) < len(real)
 
 
-def test_an_answer_to_the_orchestrators_question_is_shown_with_it_and_only_in_its_cases(day_push):
+def test_an_answer_to_the_orchestrators_question_is_shown_with_it_and_its_legend_only_there(
+    day_push,
+):
     # (k-push-2 G103: the question marked as the Orchestrator's, the answer as the user's own line
-    # of the message being answered; every other case's prompt as it was - the legend says it only
-    # where such a line is shown)
+    # of the message it is of; the legend's clause is in a case's prompt only where such a line is
+    # shown. That the other prompts are byte for byte as they were was checked by a dump before and
+    # after - no test pins all of them)
     judge = day_push.measure_judge
     for case in [*DAY, *HELD]:
         asked = judge.prompt("day", case)
         answers = [one for one in case["words"] if isinstance(one, dict) and "asked" in one]
         assert (push_ask.LEGEND["question"] in asked) == bool(answers), case["id"]
         for one in answers:
-            line = f"[may ask] [being answered]{push_ask.ANSWER_MARK} {one['answer']}\n"
-            assert line in asked and f"{push_ask.ASKED_MARK} {one['asked']}" in asked, case["id"]
+            # (as the page shows them: a character that does not show written out, M2)
+            when = "answered earlier" if case["id"] == "day-230" else "being answered"
+            line = f"[may ask] [{when}]{push_ask.ANSWER_MARK} {visible_lines(one['answer'])}\n"
+            question = f"{push_ask.ASKED_MARK} {visible_lines(one['asked'])}"
+            assert line in asked and question in asked, case["id"]
     assert {one["id"] for one in DAY if one["group"] == "answer"} == {
-        "day-223",
-        "day-224",
-        "day-225",
+        f"day-{n}" for n in range(223, 232)
     }
+    # (S2: who started the answer says such an answer may ask - only where one is shown)
+    started = judge.prompt("day", next(one for one in DAY if one["id"] == "day-229"))
+    assert push_ask.STARTED_ANSWERED.format(what="a To-do task's work") in started
+    woken = judge.prompt("day", next(one for one in DAY if one["id"] == "day-228"))
+    assert push_ask.WOKEN_ANSWERED in woken and push_ask.WOKEN_FACT not in woken
+    hidden = judge.prompt("day", next(one for one in DAY if one["id"] == "day-231"))
+    assert "\\U000e0066\\U000e006f\\U000e0072\\U000e0063\\U000e0065" in hidden
