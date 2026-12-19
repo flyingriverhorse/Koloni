@@ -313,3 +313,27 @@ def test_a_users_save_the_watcher_took_for_a_cli_s_write_is_merged_over_not_sile
     sha = run(project_dir, "rev-parse", "HEAD")
     line = MERGED_OVER.format(name="Coder", files="lines.txt", sha=sha[:12])
     assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+
+
+def test_a_commit_subject_with_a_line_separator_forges_no_reflog_entry(repo, monkeypatch):  # noqa: F811
+    # (review: `_reflog` split on U+2028, which git keeps in a reflog message - a subject carrying
+    # the answer's start sha made it stop there, and two commits holding the user's work went unsaid)
+    from app import git
+
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    (repo / "b.txt").write_bytes(b"b\n")
+    (repo / "c.txt").write_bytes(b"c\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "first")
+    head = run(repo, "rev-parse", "HEAD")
+    (repo / "c.txt").write_bytes(b"c\nuser-1\n")
+    run(repo, "commit", "-qam", "Earlier commit of the answer")
+    (repo / "b.txt").write_bytes(b"b\nuser-2\n")
+    forged = f"Tidy\u2028{'0' * 40} {head} U <u@example.invalid> 0 +0000\tcheckout: moving"
+    import subprocess
+
+    subprocess.run(["git", "commit", "-qa", "-F", "-"], cwd=repo, input=forged.encode(), check=True)
+    log = git._reflog(repo / ".git" / "logs" / "HEAD")
+    assert all(sha != head for sha, _says in log[-2:]), log
+    said = waiting.commits_not_yours(None, "c", repo, head, set())
+    assert said is not None and said.count("The commit ") == 2, said

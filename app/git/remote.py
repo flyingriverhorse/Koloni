@@ -401,7 +401,9 @@ def _reflog(path: Path) -> list[tuple[str, str]]:
     except OSError:
         return []
     found = []
-    for line in text.splitlines():
+    # (by "\n" alone: `splitlines` splits on U+2028 too, which git keeps in a message - a
+    # commit's subject would forge an entry)
+    for line in text.split("\n"):
         head, _tab, says = line.partition("\t")
         fields = head.split()
         if len(fields) > 1 and re.fullmatch(r"[0-9a-f]{40,64}", fields[1]) and fields[1].strip("0"):
