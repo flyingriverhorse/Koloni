@@ -113,20 +113,24 @@ def test_a_role_of_the_users_switched_off_and_named_in_the_message_still_opens(
 MAIL = "Fix the typo in the page.\nDear team, the translator is away this week."
 
 
+WRAP = "The Translator's review found two typos. Fix them.\n\nThe user's words: go on"
+
+
 @pytest.mark.parametrize(
-    ("content", "pasted", "opens"),
+    ("content", "more", "opens"),
     [
-        (MAIL, [[26, len(MAIL)]], False),  # (the role named only in a pasted mail)
-        ("Ask the translator.\n" + MAIL, [[46, len(MAIL) + 20]], True),  # (typed, then a paste)
-        (MAIL, None, True),  # (no paste marks - an older page, an API caller: the whole message)
+        (MAIL, {"pasted": [[26, len(MAIL)]]}, False),  # (the role named only in a pasted mail)
+        ("Ask the translator.\n" + MAIL, {"pasted": [[46, len(MAIL) + 20]]}, True),
+        (MAIL, {}, True),  # (no paste marks - an older page, an API caller: the whole message)
         # (typed on the pasted text's own line, or with the paste beginning on a line break)
-        ("Ask the translator: Dear team, hi.", [[20, 34]], True),
-        ("Ask the translator.\nDear team, hi.", [[19, 34]], True),
-        ("Fix it.Dear translator", [[7, 22]], False),  # (a paste glued to a typed word)
+        ("Ask the translator: Dear team, hi.", {"pasted": [[20, 34]]}, True),
+        ("Ask the translator.\nDear team, hi.", {"pasted": [[19, 34]]}, True),
+        ("Fix it.Dear translator", {"pasted": [[7, 22]]}, False),  # (a paste glued to a typed word)
+        (WRAP, {"typed": "go on", "pasted": []}, False),  # (the page's own wrap: not their words)
     ],
 )
 def test_an_off_role_named_only_in_what_they_pasted_is_not_opened(
-    make_client, wait_run, project_dir, content, pasted, opens
+    make_client, wait_run, project_dir, content, more, opens
 ):
     client, _model = make_client(
         {
@@ -138,7 +142,7 @@ def test_an_off_role_named_only_in_what_they_pasted_is_not_opened(
         session.scalars(select(Role).where(Role.name == "Translator")).one().enabled = False
         session.commit()
     cid = chat(client, project_dir)
-    run_id = sent(client, cid, content, **({} if pasted is None else {"pasted": pasted}))
+    run_id = sent(client, cid, content, **more)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert opened(snap, run_id) == (["Translator"] if opens else []), snap["agents"]
 
