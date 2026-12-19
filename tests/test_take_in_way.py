@@ -536,22 +536,26 @@ def test_a_push_of_a_workflow_file_is_named_to_the_push_question(
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
 
 
+# (credentials.py: only a push's own check names it; id_rsa and token.json: names KOLONİ's own
+# commit on the branch held back before k-push-2's (6) - committed now, told the same way, S5)
+@pytest.mark.parametrize("name", ["credentials.py", "id_rsa", "token.json"])
 def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_judge(
     make_client,
     wait_run,
     repo,
     github,  # noqa: F811
     push_said,
+    name,
 ):
-    """The owner, 21 Dec 2026: a file only a push's own check names a secret (`credentials.py`)
-    is the Orchestrator's to decide - take_in's first pull request call tells it the names and
-    asks nothing (`take_in_mixin._told_once`); its next goes to the push question, which is shown
-    the names as a typed push's (`"secrets"`)."""
+    """The owner, 21 Dec 2026: a file named as a secret on the branch is the Orchestrator's to
+    decide - take_in's first pull request call tells it the names and asks nothing
+    (`take_in_mixin._told_once`); its next goes to the push question, which is shown the names as
+    a typed push's (`"secrets"`)."""
     from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_claim_scenarios import write
     from tests.test_dal_takim import pushed_main
 
-    coder = [step(write("credentials.py", "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
+    coder = [step(write(name, "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
     client, cid, run_id = on_branch(make_client, repo, coder)
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
@@ -560,9 +564,9 @@ def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_ju
     run_id = said_later(client, cid, "a pull request")
     wait_run(client, cid, run_id, timeout=LONG)
     first = result_of(model_of(client), "t")
-    assert NAMED_TOLD.split("{files}")[0] + "credentials.py" in first, first
+    assert NAMED_TOLD.split("{files}")[0] + name in first, first
     (asked,) = push_said["asked"]
-    assert asked["secrets"] == ["credentials.py"], asked
+    assert asked["secrets"] == [name], asked
     assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
 
 
