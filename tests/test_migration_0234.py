@@ -41,6 +41,25 @@ def _roles(db) -> None:
             for topic, searches in (("Map", False), ("Pay", False), ("Web", True))
         )
         session.add_all([map_, pay, web])
+        # An expert in two projects: one's knowledge searches while answering, the other's not.
+        one, two = (
+            models.Project(root_path="C:/one", name="one"),
+            models.Project(root_path="C:/two", name="two"),
+        )
+        session.add_all([one, two])
+        session.flush()
+        plain, searching = (
+            models.ProjectKnowledge(
+                topic=topic,
+                sources=["a.md"],
+                max_pages=10,
+                max_usd=0.5,
+                search_web=searches,
+                project_id=project.id,
+            )
+            for topic, searches, project in (("Tax", False, one), ("News", True, two))
+        )
+        session.add_all([plain, searching])
         session.flush()
 
         def role(name, tools, knows=(), description="", builtin=False):
@@ -61,6 +80,12 @@ def _roles(db) -> None:
         role("Pay expert", ["read_file"], [{"knowledge_id": pay.id, "mode": "full"}], WAS)
         role("Web expert", ["read_file"], [{"knowledge_id": web.id, "mode": "full"}])
         role("Lead", ["read_file", "spawn_agent"], builtin=True)
+        both = [
+            {"knowledge_id": plain.id, "mode": "full"},
+            {"knowledge_id": searching.id, "mode": "full"},
+        ]
+        role("Two-project expert", ["read_file"], both)
+        role("Mirror expert", ["read_file"], both[::-1])  # (the searching one first)
         session.commit()
     engine.dispose()
 
@@ -93,6 +118,9 @@ def test_what_a_role_was_given_with_no_tile_is_ticked_and_going_back_takes_it_of
     # (its knowledge searches while answering: it was given web_search, never ask_user)
     assert after["Web expert"] == ["read_file", "lookup", "learn"]
     assert after["Lead"] == ["read_file", "spawn_agent", "lookup", "learn"]
+    # It was asked (ask_user) in the project whose knowledge does not search: it keeps it.
+    for name in ("Two-project expert", "Mirror expert"):
+        assert after[name] == ["read_file", "lookup", "learn", "ask_user"], name
     # The ready experts of migration 0103, roles of the user's own that use a knowledge in full.
     assert {"lookup", "learn"} <= set(after["MLflow expert"]), after["MLflow expert"]
     assert _described(db, "Pay expert") == NOW
@@ -117,3 +145,4 @@ def test_what_a_role_was_given_with_no_tile_is_ticked_and_going_back_takes_it_of
 
 
 _CHANGED = {"Mapper", "Pay expert", "Web expert", "Lead", "MLflow expert", "Databricks expert"}
+_CHANGED |= {"Two-project expert", "Mirror expert"}

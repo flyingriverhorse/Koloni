@@ -5,9 +5,9 @@ full) `learn` - and `ask_user` where it had neither it nor `web_search` and its 
 search while answering - though no tile of its gave them; and an expert could hold no tile beyond
 reading, asking and talking. Now every tool is a tile. So that nothing a user has today is lost,
 `lookup` is ticked for every role that uses a knowledge, `learn` for every role that uses one in
-full, and `ask_user` where it was given so; the Orchestrator's own row, which holds every tool (a
-new install's has the two), gets them too - the experts it makes are made with them where it holds
-them. An expert's description KOLONİ wrote ("advises and reads only") says what it is now.
+full, and `ask_user` where it was given so in any project (a role's tiles are the same in every
+project: it may now be offered it where it was not before); the Orchestrator's own row, which holds
+every tool (a new install's has the two), gets them too. An expert's description KOLONİ wrote ("advises and reads only") says what it is now.
 
 Going back takes `learn` and `lookup` off every role (a role left with none keeps `IDLE`, a tool
 that does no work, as 0231 did) and gives the descriptions their old words; an `ask_user` ticked
@@ -59,7 +59,8 @@ def _ticked(name: str, builtin, tools: list, knows: list, searching: set[str]) -
         more.append(LOOKUP)
     if full or (name == LEAD and builtin):
         more.append(LEARN)
-    if full and not {"ask_user", "web_search"} & set(tools) and not set(full) & searching:
+    # (an expert in a knowledge that does not search, in any project: it was asked there)
+    if set(full) - searching and not {"ask_user", "web_search"} & set(tools):
         more.append("ask_user")
     return [one for one in more if one not in tools]
 
