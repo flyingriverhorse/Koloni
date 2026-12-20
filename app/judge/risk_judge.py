@@ -19,6 +19,7 @@ from app import judge
 from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import whole_object
+from app.shell.command_facts import in_folder_cd
 from app.shell.commands import (
     _DELETERS,
     _ENCODED,
@@ -481,18 +482,6 @@ def judges(command: str, shell: str | None = None) -> bool:
         and all(map(_judged_part, parts))
         and not _SCRATCH.search(_as_read(command))  # (as the shell joins it: `t""mp`)
         and not any(_asked_anyway(line, False, judged=True) for line in _readings(command))
-    )
-
-
-def in_folder_cd(part: str) -> bool:
-    """Whether a part is a plain `cd <word>` into a folder below where it runs - as `with_cwd`
-    writes run_command's folder: not `cd`, `cd -`, `cd ~`, `cd /x`, nor one up (`cd ..`, `x/..`)."""
-    words = part.split(" ")
-    return (
-        len(words) == 2
-        and words[0] == "cd"
-        and not words[1].startswith(("-", "~", "/", "\\"))
-        and ".." not in re.split(r"[/\\]", words[1])
     )
 
 

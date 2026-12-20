@@ -1,0 +1,271 @@
+"""What KOLONİ finds on its own look at a command line at Full auto (0.2.1, no command card): the
+facts Full auto's judge is told (`line_facts`), and the few code limits no word in the chat lifts
+(`limit`). A fact is KOLONİ's own statement, so each is worded as strongly as its predicate can
+honestly claim - "it names a file named like a secret", never "it opens" one - and a word inside
+the code an interpreter is handed (`node -e "…process.env…"`, `child.kill()`) raises none: the judge
+reads that code whole, and KOLONİ's word look cannot tell what it does (`without_code`)."""
+
+import fnmatch
+import re
+
+from app.judge import as_json
+from app.shell.commands import (
+    _BLOCKS,
+    _CHAIN,
+    _DOT_GLOB,
+    _ENCODED,
+    _ENTERS,
+    _HOME_VARIABLE,
+    _PARTS,
+    _SWITCH,
+    _TASKKILL,
+    _UNSEEN,
+    PATCH,
+    UNREAD,
+    _as_read,
+    _commands_in,
+    _filters,
+    _outside,
+    _reads,
+    _sets_identity,
+    _stops_by_name,
+    _stops_koloni,
+    _sweep,
+    harms,
+    names_koloni,
+    names_koloni_key,
+    only_reads,
+    reaches_network,
+    runs_another,
+    secret_words,
+    standing_names,
+)
+from app.workspace import INSTRUCTION_FILES
+
+# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut") -
+# each with one sentence of guidance in the judge's prompt, said only with its fact
+# (`risk_judge.GUIDANCE`).
+KINDS = ("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders")
+
+SECRET_NAMED = "it names a file named like a secret: {names}"
+KEY_NAMED = "it names where a run's key to KOLONİ's tools is kept (koloni-cli, bridge.json)"
+HOME_NAMED = "it names a CLI's sign-in folder by its variable: {names}"
+DOT_GLOB = "a wildcard on a dot-name, which may reach a secret or .git: {names}"
+SENDS_ALL = "it sends the whole folder, .git and any secret with it"
+STEERS = "it does more than read {names}: such a file steers later answers, or runs by itself"
+PATCHES = "it applies a patch, which may write any file - one that steers later answers too"
+GIT_CONFIG = "it sets this project's git config (.git/config): git runs what some settings name"
+GIT_IDENTITY = "it sets this project's git name / e-mail (.git/config)"
+GIT_TOLD = "git is told what to run for this line (-c, --config-env)"
+KOLONI_READ = "it reads .koloni, the folder's KOLONİ rules and settings"
+ENCODED = "KOLONİ could not read what this runs: PowerShell is handed it encoded"
+HANDED = "KOLONİ could not read what this runs: a part hands a line to a shell or a wrapper"
+TOO_DEEP = (
+    "KOLONİ could not read what this runs: it hands shells or wrappers more than KOLONİ reads"
+)
+BUILT = (
+    "KOLONİ could not read where these lead - a variable, a command's output or a brace: {names}"
+)
+BUILT_HERE = "KOLONİ could not read a place this line works out as it runs (a group, a .NET call)"
+KILLS = "it stops a program it did not start - by its name, or by an id this line does not know"
+OUTSIDE = "it names a path outside the project: {names}"
+
+# The code limits (`limit`): what no judge's word and no word in the chat lifts.
+KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which no agent changes"
+KOLONI_SWEEP = (
+    "it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules "
+    "and record, with them"
+)
+STOPS_KOLONI = "it may stop KOLONİ itself"
+WEB_OFF = (
+    "web access is off on the Tools page ({tool} is off), and this reaches the internet: {what}"
+)
+
+# The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
+_CODE = re.compile(
+    r"""(?is)(?:^|(?<=[\s;&|(]))(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?"""
+    r"""(?:\.exe)?\s+(?:-\w+\s+)*?(?:-c|-e|-p|-r|--eval|--print)\s+"""
+    r"""(@'.*?\n'@|@".*?\n"@|"[^"]*"|'[^']*')"""
+)
+_KOLONI = re.compile(r"(?i)\.koloni(?![\w.-])")
+# A change of folder anywhere in a line (`limit`: a sweep after one is not of the folder's top).
+_CD = re.compile(
+    r"(?i)(?<![\w-])(?:cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)(?![\w-])"
+)
+
+
+def without_code(line: str) -> str:
+    """`line` with the code each interpreter is handed on it emptied (`_CODE`): what is left is
+    what KOLONİ's word look reads for facts."""
+    return _CODE.sub(lambda found: found[0][: found.start(1) - found.start()] + '""', line)
+
+
+def _said(names: list[str]) -> str:
+    """Names in a fact (paths, words of the line), as JSON (`judge.as_json`): never a line of their
+    own in the judge's prompt."""
+    return as_json(list(dict.fromkeys(names)))
+
+
+def line_facts(line: str) -> list[tuple[str, str]]:
+    """What KOLONİ's own look finds in a line the judge is told of (`line` as it runs),
+    each (kind, sentence), every one - not only the first an old card said: a secret's name
+    (`names_secret`'s words, a run's key, a sign-in folder's variable), a file that steers later
+    answers that it does more than read (`standing_names`; an instruction file alone is none, as at
+    Full auto it never was), git config or a patch, a `.koloni` read, a line KOLONİ cannot read
+    (encoded PowerShell, a line handed to a shell or a wrapper, one too deep), a stop of a program
+    it did not start; and, on a line that harms (`harms`), what its old card said of it beside the
+    harm itself: a path outside the project, a place built as it runs, a wildcard on a dot-name, a
+    send of the whole folder, git told what to run. None from the code an interpreter is handed
+    (`without_code`). `.koloni` changed is no fact: `limit`."""
+    plain = without_code(line)
+    facts: list[tuple[str, str]] = []
+    if words := secret_words(plain):
+        facts.append(("secret", SECRET_NAMED.format(names=_said(words))))
+    if names_koloni_key(plain):
+        facts.append(("secret", KEY_NAMED))
+    if found := _HOME_VARIABLE.findall(plain):
+        facts.append(("secret", HOME_NAMED.format(names=_said(found))))
+    facts += _steering(plain)
+    facts += _unread(plain)
+    if _stops_by_name(plain):
+        facts.append(("kills", KILLS))
+    if harms(plain, False):
+        facts += _harmful(plain)
+    return facts
+
+
+def _steering(plain: str) -> list[tuple[str, str]]:
+    """The steering facts of a line (`line_facts`)."""
+    named = standing_names(plain) - {".koloni"}
+    facts = []
+    files = sorted(name for name in named - {".git", PATCH} if name not in INSTRUCTION_FILES)
+    if files:
+        facts.append(("steering", STEERS.format(names=_said(files))))
+    if ".git" in named:
+        facts.append(("steering", GIT_IDENTITY if _sets_identity(plain) else GIT_CONFIG))
+    if PATCH in named:
+        facts.append(("steering", PATCHES))
+    if names_koloni(plain) and not _changes_koloni(plain):
+        facts.append(("steering", KOLONI_READ))
+    if _sweep(plain) == "config":
+        facts.append(("steering", GIT_TOLD))
+    return facts
+
+
+def _unread(plain: str) -> list[tuple[str, str]]:
+    """The facts of what KOLONİ could not read in a line (`line_facts`)."""
+    if _ENCODED.search(plain):
+        return [("unread", ENCODED)]
+    if [UNREAD] in _commands_in(plain, at=_BLOCKS):
+        return [("unread", TOO_DEEP)]
+    return [("unread", HANDED)] if runs_another(plain) else []
+
+
+def _harmful(plain: str) -> list[tuple[str, str]]:
+    """The facts a harmful line's old card said beside its harm (`_asked_anyway`'s reasons, but
+    those `line_facts` says already)."""
+    words = re.split(r"[\s;&|(){}]+", _TASKKILL.sub(lambda part: _SWITCH.sub(" ", part[0]), plain))
+    facts = []
+    built = [word for word in words if re.search(r"[$%`{}]", word)]
+    if built:
+        facts.append(("unread", BUILT.format(names=_said(built))))
+    elif _UNSEEN.search(plain):
+        facts.append(("unread", BUILT_HERE))
+    out = [
+        word
+        for word in words
+        if word not in built
+        and (
+            _outside(word.strip("'\""))
+            or any(
+                _outside(piece)
+                for piece in re.split(r"[=<>,@]", re.sub(r"^-[\w-]*:", "", _as_read(word)))
+                if piece
+            )
+        )
+    ]
+    if out:
+        facts.append(("outside", OUTSIDE.format(names=_said(out))))
+    dots = [word for word in words if _DOT_GLOB.search(_as_read(word))]
+    if dots:
+        facts.append(("secret", DOT_GLOB.format(names=_said(dots))))
+    if _sweep(plain) == "sends":
+        facts.append(("secret", SENDS_ALL))
+    return facts
+
+
+def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
+    """Why KOLONİ does not run a line whatever is said of it, "" for none - the few limits kept in
+    code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
+    off) for a line that reaches the internet; a change of `.koloni` - more than a read
+    (`standing_names`), a delete or a send of all of the folder at its top, git's clean or stash of
+    the ignored files, a harmful wildcard that takes `.koloni`: a model cannot be the witness of
+    its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
+    an interpreter is handed - `child.kill()` there is the judge's to read)."""
+    tool = next((name for name in ("http_request", "web_search") if name in off), None)
+    if tool and (what := reaches_network(line)):
+        return WEB_OFF.format(tool=tool, what=what)
+    if _changes_koloni(line):
+        return KOLONI_WRITE
+    if _sweeps_top(line):
+        return KOLONI_SWEEP
+    if harms(line, False) and _globs_koloni(line):
+        return KOLONI_WRITE
+    return STOPS_KOLONI if _stops_koloni(without_code(line)) else ""
+
+
+def _changes_koloni(line: str) -> bool:
+    """Whether a line does more than read `.koloni` (`standing_names`): each part of it that names
+    `.koloni` - by a wildcard or a short name too - read again with the name spelt as a plain
+    folder's (`only_reads` holds no line that names `.koloni` a read), and one that is still no
+    read, or whose name is not spelt plainly, changes it (fails closed). A read goes to the judge
+    (`KOLONI_READ`)."""
+    if ".koloni" not in standing_names(line):
+        return False
+    for part in _CHAIN.split(line) if not _ENTERS.match(line) and "$(" not in line else [line]:
+        if ".koloni" in standing_names(part):
+            plain = _KOLONI.sub("koloni-folder", part)
+            first, *stages = plain.split("|")
+            # (a read piped into a filter reads too: `cat .koloni/rules.md | head -5`)
+            read = _reads(plain) or only_reads(first.strip()) and all(map(_filters, stages))
+            if plain == part or not read:
+                return True
+    return False
+
+
+def _sweeps_top(line: str) -> bool:
+    """Whether a line deletes all of the folder, or git's ignored files with it (`_sweep`'s "lost"
+    and "clean"), where that folder is the project's top: no change of folder in it - one plain `cd`
+    into a folder below first (run_command's `cwd`, `with_cwd`) and none after is not the top; any
+    other change of folder may be (fails closed)."""
+    if _sweep(line, reverts=False) not in ("lost", "clean"):
+        return False
+    parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
+    if parts and in_folder_cd(parts[0]):
+        return any(map(_CD.search, map(_as_read, parts[1:])))
+    return True
+
+
+def _globs_koloni(line: str) -> bool:
+    """Whether a word of a line is a wildcard on a dot-name that takes `.koloni` (`.k*`)."""
+    for word in re.split(r"[\s;&|(){}]+", line):
+        read = _as_read(word).replace("\\", "/")
+        if _DOT_GLOB.search(read) and any(
+            fnmatch.fnmatchcase(".koloni", piece.casefold())
+            for piece in read.split("/")
+            if piece.startswith(".")
+        ):
+            return True
+    return False
+
+
+def in_folder_cd(part: str) -> bool:
+    """Whether a part is a plain `cd <word>` into a folder below where it runs - as `with_cwd`
+    writes run_command's folder: not `cd`, `cd -`, `cd ~`, `cd /x`, nor one up (`cd ..`, `x/..`)."""
+    words = part.split(" ")
+    return (
+        len(words) == 2
+        and words[0] == "cd"
+        and not words[1].startswith(("-", "~", "/", "\\"))
+        and ".." not in re.split(r"[/\\]", words[1])
+    )

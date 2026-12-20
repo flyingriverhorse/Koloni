@@ -3400,21 +3400,28 @@ def names_secret(command: str) -> bool:
     on a line that names no POSIX shell; pass the executor's shell in if that misjudges one."""
     if names_koloni_key(command) or _HOME_VARIABLE.search(command):
         return True
+    return bool(secret_words(command))
+
+
+def secret_words(command: str) -> list[str]:
+    """The words of a line that name a secret file, as `names_secret` reads them (its key and
+    sign-in-folder names aside), in the order they are written, each once."""
     members = sys.platform == "win32" and not _POSIX_SHELL.search(command)
+    found: list[str] = []
     for part in _PARTS.split(command):
         # (both ways of splitting: a word's quoted pieces joined, `".e"nv`, and apart)
-        for word in {*_words(part.strip()), *_joined_words(part.strip())}:
+        for word in dict.fromkeys([*_words(part.strip()), *_joined_words(part.strip())]):
             # (split at `:` too: a drive letter's path is left starting with `/`, out of it;
             # and at `,`: PowerShell's list of paths, `gc a,.env`)
             # (each spelling: sh's `.e\\nv` is `.env`, pwsh's is no such name)
-            if any(
+            if word not in found and any(
                 _secret_path(piece)
                 for spelt in _read_spellings(word)
                 for piece in re.split(r"[=:<>,]", spelt)
                 if piece and not (members and _MEMBER.fullmatch(piece))
             ):
-                return True
-    return False
+                found.append(word)
+    return found
 
 
 _MEMBER = re.compile(r"\$\w+(?:\.[A-Z]\w*)+")
@@ -3697,11 +3704,19 @@ def names_standing(command: str) -> str:
     another file - `[IO.File]::ReadAllBytes(...)` - asks nothing: it names no such file.)
     A read piped on into what only shapes its text (`_reads`: `Get-Content
     AGENTS.md | Select-Object -First 150`) reads too, in both."""
+    named = standing_names(command)
+    # (one that steers before an instruction file: `rm -f AGENTS.md lefthook.yml` is lefthook's)
+    return min(named, key=lambda name: (name in INSTRUCTION_FILES, name)) if named else ""
+
+
+def standing_names(command: str) -> set[str]:
+    """Every name `names_standing` finds a line doing more than read - `.koloni` among them where it
+    is one (`limit`: `.claude` sorts before it, and `names_standing` says one)."""
     script = _script(command)
     sinks = not _RENAMES.search(command)
     parts = [part for part in _CHAIN.split(script or "") if part.strip()]
     if parts and not _harm(command) and all(_reads(part, sinks, True) for part in parts):
-        return ""
+        return set()
     code = [found[1] for found in _INLINE_CODE.finditer(command)]
     named = {
         key
@@ -3726,8 +3741,7 @@ def names_standing(command: str) -> str:
     }
     named |= {".git"} if _sets_git_config(command) else set()
     named |= {PATCH} if applies_patch(command) else set()
-    # (one that steers before an instruction file: `rm -f AGENTS.md lefthook.yml` is lefthook's)
-    return min(named, key=lambda name: (name in INSTRUCTION_FILES, name)) if named else ""
+    return named
 
 
 # A chain's commands, a pipeline one of them: `_PARTS` less a single `|`.
@@ -5962,38 +5976,45 @@ def _sweeps(command: str, reverts: bool = True) -> bool:
     `git clean` of the ignored files too (`-x`, `-X`, an exclude pattern that starts with `!`:
     `-e '!*'`) or a stash of them (`git stash --all`, then dropped); a `find` with no folder
     before its first option (`find -delete`: `.`)."""
+    return bool(_sweep(command, reverts))
+
+
+def _sweep(command: str, reverts: bool = True) -> str:
+    """`_sweeps`' answer, by its kind: "config" (git told what to run), "clean" (git's clean or
+    stash of the ignored files too), "lost" (a delete or a revert of all of the folder), "sends" (a
+    send of all of it); "" for none."""
     lost = ("Deletes", "Throws away") if reverts else ("Deletes",)
     parts = [words for words in _commands_in(command, at=_BLOCKS) if words]
     sends = any(_sends(words) for words in parts)
     for words in parts:
         git = _program(words[0]) == "git"
+        if git and any(word == "-c" or word.startswith("--config-env") for word in words):
+            return "config"
         if (
             git
             and (
-                any(word == "-c" or word.startswith("--config-env") for word in words)
-                or (
-                    _git_sub(words)[0] == "clean"
-                    and (
-                        any(_cluster(word, "x") or _cluster(word, "X") for word in words[2:])
-                        or _excludes_back(words[2:])
-                        # (`-ff`: other repositories inside it too - their history with them)
-                        or sum(w.count("f") for w in words[2:] if re.fullmatch(r"-[a-zA-Z]+", w))
-                        + words[2:].count("--force")
-                        > 1
-                    )
+                _git_sub(words)[0] == "clean"
+                and (
+                    any(_cluster(word, "x") or _cluster(word, "X") for word in words[2:])
+                    or _excludes_back(words[2:])
+                    # (`-ff`: other repositories inside it too - their history with them)
+                    or sum(w.count("f") for w in words[2:] if re.fullmatch(r"-[a-zA-Z]+", w))
+                    + words[2:].count("--force")
+                    > 1
                 )
                 # (a stash of the ignored files: `git stash --all && git stash drop` is `clean -x`)
                 or _git_sub(words)[0] == "stash"
                 and any(_cluster(word, "a") or _long(word, "all") for word in words[2:])
             )
         ):
-            return True
+            return "clean"
         bare = _program(words[0]) == "find" and (len(words) < 2 or words[1].startswith("-"))
-        if (bare or any(map(_whole, words[1:]))) and (
-            _danger_of(words).startswith(lost) or sends and not git
-        ):
-            return True
-    return False
+        if bare or any(map(_whole, words[1:])):
+            if _danger_of(words).startswith(lost):
+                return "lost"
+            if sends and not git:
+                return "sends"
+    return ""
 
 
 def _excludes_back(args: list[str]) -> bool:
