@@ -141,6 +141,8 @@ UNREAD = "its answer could not be read"
 FAILED = "it could not be asked"
 NOT_LOOKED = "KOLONİ's own look at this command failed (on its log)"
 NO_REASON = risk_judge.NO_REASON
+# A line the judge would have looked at, run with its switch off (Settings): on its row.
+JUDGE_OFF = "not judged: Full auto's judge is off"
 
 # An option word of an interpreter's after which the line holds its code itself (`python -c`,
 # `node -e`, `-p`, `-r`): no file of its own runs (`python -m x` is read as its module's file). A
@@ -1022,11 +1024,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            if (
-                project_of(session, conversation) is None
-                or not app_settings(session).full_auto_judge
-            ):
+            if project_of(session, conversation) is None:
                 return None
+            if not app_settings(session).full_auto_judge:
+                # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
+                off = {"kind": "risk", "verdict": "off", "why": JUDGE_OFF, "model": ""}
+                return {**off, "looked": False, **_facts_of(facts)} if must else None
         read = command_facts.read_cut(command)
         links, led, pin = await asyncio.to_thread(
             _looked, "links", unread, ("", "", ""), self._risk_links, ctx, read, cwd, root, known

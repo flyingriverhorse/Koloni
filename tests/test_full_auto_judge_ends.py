@@ -168,7 +168,10 @@ def test_with_the_judge_off_a_line_with_a_fact_runs_too(judging, wait_run, proje
     assert off.status_code == 200
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
-    assert (ran["status"], ran["judged"]) == ("exited", None) and judge.calls == []
+    # (R2 of the s3a fix round: its row says nothing was judged, and what KOLONİ saw)
+    assert ran["status"] == "exited" and judge.calls == []
+    assert (ran["judged"]["verdict"], ran["judged"]["why"]) == ("off", risk_judge_mixin.JUDGE_OFF)
+    assert fact_of(line, kind) in ran["judged"]["facts"]
     assert [one[0] for one in executor.started] == [line]
 
 

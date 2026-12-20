@@ -398,8 +398,8 @@ def test_with_no_judge_to_decide_it_runs(judging, wait_run, project_dir, monkeyp
     _, cid, run_id = go_with(client, project_dir, line)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and [one[0] for one in executor.started] == [line]
-    if why == "switch off":
-        assert ran["judged"] is None and judge.calls == []
+    if why == "switch off":  # (its row says nothing was judged: R2 of the s3a fix round)
+        assert ran["judged"]["verdict"] == "off" and judge.calls == []
         return
     said_why = NO_MODEL if why == "no model" else UNREAD
     assert ran["judged"]["why"] == UNLOOKED.format(why=said_why)
