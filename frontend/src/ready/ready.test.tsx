@@ -442,6 +442,46 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
   expect(screen.getByTestId('count')).toHaveTextContent('7')
 })
 
+test('Work, the panel and the rail show the open project’s; All projects picked on Chats, or no project open, every one’s', () => {
+  // (Beside this project's x: chat z of project q asks a question.)
+  const elsewhere = convState({
+    conversation: { ...conversation, id: 'z', title: 'Ship it', project_id: 'q' },
+    runs: [run('rz', 'waiting_approval', { conversation_id: 'z' })],
+    questions: [question('qz', 'rz', { question: 'Which branch?', created_at: '2026-10-05T10:06:00Z' })],
+  })
+  useApp.setState({ readyChats: { x: other, z: elsewhere } })
+  function Badge() {
+    return <Rail view="ready" onView={vi.fn()} theme="dark" onToggleTheme={vi.fn()} waiting={useReady().length} />
+  }
+  const { unmount } = render(
+    <>
+      <Badge />
+      <Shown page />
+    </>,
+  )
+  const work = screen.getByRole('button', { name: 'Work' })
+  expect(work).toHaveAccessibleDescription('5 waiting')
+  expect(screen.getByRole('heading', { name: /^Ready for you · this project / })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'chat: “Fix the login”' })).toBeInTheDocument()
+  expect(screen.queryByText('Which branch?')).toBeNull()
+  act(() => useApp.setState({ everyProject: true }))
+  expect(work).toHaveAccessibleDescription('6 waiting')
+  expect(screen.getByText('Which branch?')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: /this project/ })).toBeNull()
+  unmount()
+  // The panel: This chat, then the rest of the project's.
+  act(() => useApp.setState({ everyProject: false }))
+  useApp.getState().showReady(true)
+  render(<Shown />)
+  expect(screen.getByRole('complementary', { name: 'Ready for you · 5' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Elsewhere · 4' })).toBeInTheDocument()
+  expect(screen.queryByText('Which branch?')).toBeNull()
+  // No project open (no chat, or a plain one): every project's.
+  act(() => useApp.setState({ conv: null, projectId: null, backlog: null, memory: null }))
+  expect(screen.getByRole('complementary', { name: 'Ready for you · 2' })).toBeInTheDocument()
+  expect(screen.getByText('Which branch?')).toBeInTheDocument()
+})
+
 test('Approve all approves only what is shown: no button under a filter that shows no new task', async () => {
   render(<Shown page />)
   expect(screen.getByRole('button', { name: 'Approve all 2 proposals' })).toBeInTheDocument()

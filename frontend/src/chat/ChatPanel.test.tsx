@@ -631,6 +631,21 @@ test('tek-ev decision 2: "N more wait elsewhere" only while something waits outs
   expect(useApp.getState().readyPanel.open).toBe(true)
 })
 
+test('"N more wait elsewhere" counts the open project’s other chats only; with All projects picked, every one’s', () => {
+  // (Another chat of this project and one of project q, each with a question for you.)
+  const waitsIn = (id: string, projectId: string) =>
+    convState({
+      conversation: { ...asking.conversation, id, project_id: projectId },
+      runs: [run(`r-${id}`, 'waiting_approval', { conversation_id: id })],
+      questions: [question(`q-${id}`, `r-${id}`)],
+    })
+  useApp.setState({ conv: asking, projectId: 'p', readyChats: { x: waitsIn('x', 'p'), z: waitsIn('z', 'q') } })
+  render(<ChatPanel />)
+  expect(screen.getByRole('button', { name: 'Open Ready for you: 1 more waits elsewhere' })).toBeInTheDocument()
+  act(() => useApp.setState({ everyProject: true }))
+  expect(screen.getByRole('button', { name: 'Open Ready for you: 2 more wait elsewhere' })).toBeInTheDocument()
+})
+
 test('the chat says what was decided for you beside its tabs - no line of its own -, and opens Ready for you’s Decided for you', async () => {
   const board = { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 6 }
   useApp.setState({ conv: state, projectId: 'p', board })
