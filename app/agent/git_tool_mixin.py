@@ -630,9 +630,14 @@ class GitToolMixin:
         if own:
 
             def own_parts() -> str:
-                if git.staging_filters(root, whole) != filters:
+                # (the files staged whole as it runs: one that became wholly its own meanwhile
+                # may run a filter nobody was asked about)
+                now = own_stage.whole(self._factory, cid, root, take)
+                if git.staging_filters(root, now) != filters:
                     raise git.Refused("a filter would run on staging now: call stage again")
-                said, later = own_stage.staged(self._factory, cid, root, take, filters, no_hooks)
+                said, later = own_stage.staged(
+                    self._factory, cid, root, take, filters, no_hooks, now
+                )
                 return (said or "Nothing was staged.") + _left_out([*left, *later])
 
             # (its line as `git add` reads it: a stage of parts of the files, the index alone)

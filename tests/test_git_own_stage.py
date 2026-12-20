@@ -217,6 +217,17 @@ def test_a_change_recorded_by_watching_a_cli_at_work_is_not_staged_as_its_own(re
     assert index(repo) == b"one\ntwo\nthree\n"
 
 
+def test_a_file_wholly_of_writes_seen_while_a_cli_worked_is_not_staged_whole(repo, monkeypatch):  # noqa: F811
+    # (review: the watcher's rows chain from HEAD to the file as it is - "yours" - so the file went
+    # to the plain stage whole, the user's save seen in a look with it)
+    committed(repo, "one\ntwo\nthree\n")
+    first = wrote(repo, "one\ntwo\nthree\n", "one\nTWO\nthree\n", origin="cli")
+    second = wrote(repo, "one\nTWO\nthree\n", "// TODO(me)\none\nTWO\nthree\n", origin="cli")
+    said = staged_own(repo, monkeypatch, {"lib.js": [first, second]})
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_WATCHED), said
+    assert index(repo) == b"one\ntwo\nthree\n"
+
+
 def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     rows = [wrote(repo, HEAD, HEAD + OWN)]

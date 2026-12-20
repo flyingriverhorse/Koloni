@@ -87,29 +87,38 @@ _STAGED: dict[tuple[str, str], str] = {}
 
 def whole(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
     """Of `paths`, those whose change is wholly the chat's own writes (`waiting.whose`): `staged`
-    stages them whole. Blocking: it reads git."""
+    stages them whole - not one where a write since HEAD was recorded by watching a CLI at work
+    (`WHY_WATCHED`: it can hold the user's own save; `built` says so). Blocking: it reads git."""
     writes = waiting.own_writes(factory, cid)
     return [
         path
         for path in paths
         if waiting.whose(root, path, writes.get(waiting.path_key(path))) == "yours"
+        and _since(root, path, waiting.own_texts(factory, cid, path)) != WHY_WATCHED
     ]
 
 
 def staged(
-    factory, cid: str | None, root: Path, paths: list[str], filters: list[str], no_hooks: Path
+    factory,
+    cid: str | None,
+    root: Path,
+    paths: list[str],
+    filters: list[str],
+    no_hooks: Path,
+    mine: list[str] | None = None,
 ) -> tuple[str, list[str]]:
     """The git tool's stage with `own`, of `paths` (as `git.sorted_to_stage` took them): a file
-    whose change is wholly the chat's own writes (`whole`) staged whole, as a plain stage does
-    (with `filters`, the ones asked about); one that holds others' changes too, its own alone
-    (`built`, `put`) - or why not, and the old way for it; one the chat never wrote, nothing. What
-    was done, a line a file; and those `git.stage` left out as it ran (a secret's link meanwhile).
+    whose change is wholly the chat's own writes (`mine`, else `whole`'s) staged whole, as a plain
+    stage does (with `filters`, the ones asked about); one that holds others' changes too, its own
+    alone (`built`, `put`) - or why not, and the old way for it; one the chat never wrote, nothing.
+    What was done, a line a file; and those `git.stage` left out as it ran (a secret's link then).
     Blocking: it reads and writes git's index."""
     writes = waiting.own_writes(factory, cid)
     seen = git.state(root)
     if seen is None:
         raise git.Refused(git.NO_ANSWER_HERE)
-    said, later, mine = [], [], whole(factory, cid, root, paths)
+    said, later = [], []
+    mine = whole(factory, cid, root, paths) if mine is None else mine
     if mine:
         later = git.stage(root, mine, no_hooks=no_hooks, filters=filters)
         taken = [path for path in mine if path not in later]
