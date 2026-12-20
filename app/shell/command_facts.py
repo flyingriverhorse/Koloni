@@ -166,6 +166,10 @@ OUTSIDE_HERE = "it names a path outside the folder it works in: {names}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"
 SEARCHED = "{said}"
+# A skill's script that has not the user's leave to run unasked (S7 of the security re-check): what
+# KOLONİ measured of it, said (its name is the user's skill's).
+SKILL_CHANGED = "a script of a skill that changed since it was copied: {said}"
+SKILL_ASKED = "a script of a skill whose user wants each of its runs looked at: {said}"
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 

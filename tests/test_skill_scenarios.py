@@ -22,6 +22,7 @@ import json
 import pytest
 
 from app.shapes.schemas import RoleOut
+from app.shell.command_facts import SKILL_ASKED
 
 if "skills" not in RoleOut.model_fields:
     pytest.skip("slice 45 is not built yet", allow_module_level=True)  # written before the code
@@ -161,6 +162,9 @@ def test_without_that_leave_a_skill_s_script_is_judged(
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "refused" and executor.started == []
     assert len(asked) == 1 and "check.py" in asked[0], asked
+    # (S7: the user keeps this skill's scripts looked at - told so; it did not change)
+    assert asked.kinds(asked[0]).count("skill") == 1, asked.facts
+    assert ("skill", SKILL_ASKED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
 
 
 def test_the_lead_adds_a_skill_only_through_a_card_the_user_approves(
