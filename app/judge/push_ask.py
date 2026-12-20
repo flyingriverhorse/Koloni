@@ -795,12 +795,16 @@ def dropped_lines(
     """KOLONİ's lines of an answer's force pushes that went and dropped commits of the remote's
     branch (`DROPPED_LINE`), from its commits' records in order (`not_pushed`'s) - and of those
     whose command did not end well where `reached` (one for each record) says the remote's branch
-    shows it there (`DROPPED_REACHED`)."""
+    shows it there (`DROPPED_REACHED`) - not where a later push of the same commit to the same ref
+    went: that one is what the ref shows (re-check F3: a lease failed, then the retry went)."""
     lines = []
+    went = [_sent(judged) if ended else None for judged, ended in records]
     for at, (judged, ended) in enumerate(records):
         record = judged if isinstance(judged, dict) else {}
         push = record.get("push")
-        there = not ended and at < len(reached) and reached[at]
+        there = (
+            not ended and at < len(reached) and reached[at] and _sent(judged) not in went[at + 1 :]
+        )
         if record.get("verdict") != "fine" or not (ended or there) or not isinstance(push, dict):
             continue
         line, form = (DROPPED_LINE, DROPPED) if ended else (DROPPED_REACHED, DROPPED_IF)
@@ -808,6 +812,16 @@ def dropped_lines(
             name, remote = _clean(push.get("to") or push.get("branch")), _clean(push.get("remote"))
             lines.append(line.format(name=name, remote=remote or "origin", dropped=said))
     return lines
+
+
+def _sent(judged: object) -> tuple | None:
+    """What a let-go push's record sent (`dropped_lines`): its remote, ref and commit."""
+    record = judged if isinstance(judged, dict) else {}
+    push = record.get("push")
+    if record.get("verdict") != "fine" or not isinstance(push, dict):
+        return None
+    ref = push.get("to") or push.get("branch")
+    return (push.get("remote") or "origin", ref, push.get("sends") or push.get("tip"))
 
 
 def refused_push(push: dict) -> dict:

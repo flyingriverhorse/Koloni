@@ -376,9 +376,9 @@ def test_a_dropped_commits_subject_cannot_close_kolonis_quote():
     assert f"newest first: {quoted} - on KOLONİ's" in row.what, row.what
 
 
-def _forced(drops_at="a1"):
+def _forced(drops_at="a1", tip="t1"):
     drops = {"at": drops_at, "count": 2, "commits": ["theirs", "older"]}
-    push = {"branch": "x", "to": "x", "remote": "origin", "force": True, "drops": drops}
+    push = {"branch": "x", "to": "x", "remote": "origin", "force": True, "drops": drops, "tip": tip}
     return {"kind": "risk", "verdict": "fine", "push": {**push, "at_remote": "a1"}}
 
 
@@ -401,7 +401,8 @@ def test_the_answers_end_reads_whether_a_force_push_that_did_not_end_well_reache
     # (`_not_pushed_said`: `push_judge.reached` read in a thread, only for such a push)
     from contextlib import nullcontext
 
-    rows = [(_forced(), "timed_out", None), (_forced(), "exited", 0), ({"verdict": "x"}, "x", 1)]
+    rows = [(_forced(), "timed_out", None), (_forced(tip="t2"), "exited", 0)]
+    rows += [({"verdict": "x"}, "x", 1)]
     asked, said = [], []
     session = SimpleNamespace(execute=lambda _query: SimpleNamespace(all=lambda: rows))
     monkeypatch.setattr(push_judge, "reached", lambda push: asked.append(push) or True)
@@ -523,3 +524,15 @@ def test_a_judge_that_gave_no_answer_keeps_todays_way_and_the_facts_it_was_shown
     assert "(it sent 2 commits that were on other branches: release)" in (
         row_of(client, pid, ran["id"]).what
     )
+
+
+def test_a_force_push_that_failed_is_not_said_to_have_reached_where_its_retry_went():
+    # (the re-check's F3: a push failed its lease, the agent fetched and pushed the same commit
+    # again, and it went - the ref shows the retry's: one line, of the push that went)
+    failed, went = _forced(), _forced()
+    lines = push_ask.dropped_lines([(failed, False), (went, True)], [True, False])
+    assert len(lines) == 1 and lines[0].startswith("Force pushed x to origin: it dropped"), lines
+    # (another commit went later: the failed one's line stands)
+    other = {**went, "push": {**went["push"], "tip": "t2"}}
+    lines = push_ask.dropped_lines([(failed, False), (other, True)], [True, False])
+    assert [one[:22] for one in lines] == ["A force push of x to o", "Force pushed x to orig"]
