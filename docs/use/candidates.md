@@ -108,10 +108,12 @@ each by file name:
 
 A test file is known by its name or folder (`test_x.py`, `x.test.ts`, `x.spec.js`, anything under
 `tests/`, `test/`, `__tests__/` or `e2e/`). A path is said as it is where it is plain (ASCII letters,
-digits and `. - _ / [ ] :`); else its own file name, else "(a name held back)" - a folder name can
+digits and `. - _ / [ ] :`, no word "koloni", nothing that reads like orders); else its own file name, else "(a name held back)" - a folder name can
 be written to read as KOLONİ's own words. Up to five files are named in one fact, then "and 3 more".
 These are read from what the candidate changed on its branch, never from anything it wrote about
-itself.
+itself. Where KOLONİ could not read a finished candidate's change - it wrote in the project itself,
+or reading its change failed - its line says "KOLONİ has no evidence of its change", and it goes
+after those whose change size is known where their scores are equal.
 
 **KOLONİ judges none of it.** A fact does not put a candidate out, behind another, or hold its score
 back: a candidate that deleted a test and scores highest is first in the order, with *it deleted a

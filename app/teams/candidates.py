@@ -138,7 +138,9 @@ def _steers(path: str) -> bool:
 
 
 def _plain(path: str) -> bool:
-    return bool(PLAIN_NAME.fullmatch(path)) and not injection.scan(path)
+    """A path said as it is: `PLAIN_NAME`, no orders, no "koloni" (`shown_name`'s rule)."""
+    plain = PLAIN_NAME.fullmatch(path) and "koloni" not in path.casefold()
+    return bool(plain) and not injection.scan(path)
 
 
 def _named(path: str) -> str:

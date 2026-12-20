@@ -88,6 +88,9 @@ MEASURED = "KOLONİ measured {name}'s work on its branch: {said}."
 SCORE = "score {score}"
 NO_SCORE = "no score ({why})"
 NOT_MEASURED = "the measure did not run"
+# A candidate that finished with no evidence (it wrote in the project itself, or reading its change
+# failed): what it changed is not known - said, so a bare score does not read as a clean change.
+NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: it is not measured."
 # The why of no score that is said as it is: KOLONİ's own words (any other: `NOT_MEASURED`).
 SAID_WHY = (
@@ -279,7 +282,8 @@ def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
 
 def _said(runner: "AgentRunner", agent: str) -> str:
     """KOLONİ's words on a candidate's measure: its score, or why none - KOLONİ's own (`SAID_WHY`) -
-    and its evidence (`candidates.said`)."""
+    and its evidence (`candidates.said`), or that there is none (`NO_EVIDENCE`): only a candidate
+    that finished is said so."""
     scored = runner._scored.get(agent) or {}
     why = scored.get("why") or NOT_MEASURED
     score = (
@@ -287,7 +291,8 @@ def _said(runner: "AgentRunner", agent: str) -> str:
         if scored.get("score") is not None
         else NO_SCORE.format(why=why if why in SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED)
     )
-    said = candidates.said(scored.get("evidence"))
+    found = scored.get("evidence")
+    said = NO_EVIDENCE if found is None else candidates.said(found)
     return score + (f"; {said}" if said else "")
 
 

@@ -99,3 +99,11 @@ def test_a_candidate_that_deleted_a_test_and_scores_highest_is_first_with_its_fa
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
         "one you judge best with take_in and say why; the others wait on their cards."
     ), said
+
+
+def test_a_finished_candidate_with_no_evidence_is_said_to_have_none():
+    # (It wrote in the project itself, or reading its change failed: a bare score is no clean change.)
+    runner = SimpleNamespace(_scored={"Coder": {"score": 90, "evidence": None}})
+    assert (
+        chat_candidates._said(runner, "Coder") == "score 90; KOLONİ has no evidence of its change"
+    )
