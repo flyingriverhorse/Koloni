@@ -42,7 +42,7 @@ def test_with_no_message_waiting_the_question_is_a_card_as_before(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
-# --- B-359: ask_user does not offer a Take in card's own words while that card waits ----------
+# --- ask_user may offer a Take in card's own words: the card is shown anyway -------------------
 
 TAKE_IN = step(
     call(
@@ -60,22 +60,13 @@ TAKE_IN = step(
 )
 
 
-def test_card_words_are_matched_by_their_leading_words_only():
-    from app.agent import CARD_ACTIONS
-
-    for said in ("Take in, HEAD stays", "take it in", "Discard the copy", "Apply", "merge now"):
-        assert CARD_ACTIONS.match(said), said
-    for said in ("Red", "Takeaway", "Keep HEAD; take in later", "Applying a fix", "Do not merge"):
-        assert not CARD_ACTIONS.match(said), said
-
-
-def test_while_a_kept_copy_waits_its_take_in_is_not_asked_again(
+def test_while_a_kept_copy_waits_take_in_words_are_asked_too(
     make_client, wait_run, project_dir, gate
 ):
-    from app.agent import CARD_DECIDES
+    # (B-359 refused it by the options' words; the model asks what it likes, the card stays.)
     from app.db.models import Agent, Merge
 
-    client, _ = make_client([gate.step(TAKE_IN), text("asked only of HEAD")])
+    client, _ = make_client([gate.step(TAKE_IN), text("done")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     gate.wait_partial()
     with client.app.state.session_factory() as session:
@@ -91,34 +82,16 @@ def test_while_a_kept_copy_waits_its_take_in_is_not_asked_again(
         )
         session.commit()
     gate.release()
-    snap = wait_run(client, cid, run_id)
-    assert snap["questions"] == []
-    ((status, result),) = [(t["status"], t["result"]) for t in snap["tool_calls"]]
-    assert (status, result) == ("denied", CARD_DECIDES)
-    assert [m["status"] for m in snap["merges"]] == ["kept"]  # (as the page says it)
-
-
-def test_after_the_user_rejected_this_turn_s_card_its_words_are_not_asked_again(
-    make_client, wait_run, project_dir, gate
-):
-    # R154 (live): rejected, then the Lead asked ['Take in', 'Discard', 'Apply'] - and it was asked.
-    from app.agent import CARD_DECIDES
-    from app.db.models import Agent, Merge
-
-    asks = step(
-        call("ask_user", {"question": "And now?", "options": ["Take in", "Discard", "Apply"]})
+    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
+    assert question["question"] == "Take the Coder's work in? And HEAD?"
+    client.post(
+        f"/api/questions/{question['id']}/answer",
+        json={"answer": "Discard the copy"},
+        headers={"Origin": "http://127.0.0.1:8790"},
     )
-    client, _ = make_client([gate.step(asks), text("asked otherwise")])
-    cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    gate.wait_partial()
-    with client.app.state.session_factory() as session:
-        lead = session.query(Agent).filter_by(run_id=run_id).one()
-        session.add(Merge(run_id=run_id, agent_id=lead.id, status="rejected", files=[]))
-        session.commit()
-    gate.release()
     snap = wait_run(client, cid, run_id)
-    assert snap["questions"] == []
-    assert [(t["status"], t["result"]) for t in snap["tool_calls"]] == [("denied", CARD_DECIDES)]
+    assert snap["runs"][0]["status"] == "completed"
+    assert [m["status"] for m in snap["merges"]] == ["kept"]  # (its card still there)
 
 
 def test_with_no_card_waiting_take_in_words_are_a_question_as_any(
