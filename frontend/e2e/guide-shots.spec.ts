@@ -137,6 +137,26 @@ test('an approval card in Ready for you', async ({ page }) => {
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
 })
 
+/** The fake model given the Fast tier while `then` runs: the Judge model's "Fast tier's first" names it, as on a machine
+ *  set up. (Lost with 4b73b595e, still called: put back.) */
+async function withFastJudge(page: Page, then: () => Promise<void>) {
+  type Local = { id: string; models: { name: string }[] }
+  const local: Local = (await (await page.request.get('/api/providers')).json()).find(
+    (one: { name: string }) => one.name === 'Local',
+  )
+  const tiered = [...local.models.filter(one => one.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }]
+  const models = async (data: unknown[]) =>
+    expect(
+      (await page.request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: data } })).ok(),
+    ).toBe(true)
+  await models(tiered)
+  try {
+    await then()
+  } finally {
+    await models(local.models)
+  }
+}
+
 test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
   await openFreshConversation(page)
   await rail(page, 'Models').click()
