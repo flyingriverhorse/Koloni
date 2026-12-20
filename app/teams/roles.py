@@ -68,10 +68,10 @@ ALL_TOOLS = (
     "add_task",
     "change_task",
     "assess_task",
-    "post_note",
-    "read_notes",
     LEARN,
     LOOKUP,
+    "post_note",
+    "read_notes",
     "remember",
     "recall",
 )

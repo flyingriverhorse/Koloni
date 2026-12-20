@@ -237,20 +237,6 @@ export const ROLE_TOOLS: RoleTool[] = [
     line: 'at once; done with its evidence',
     hint: 'change a task of the To-do list',
   },
-  {
-    name: 'post_note',
-    group: 'Team',
-    label: 'Leave notes',
-    line: 'on the notebook',
-    hint: 'leave notes on the shared notebook',
-  },
-  {
-    name: 'read_notes',
-    group: 'Team',
-    label: 'Read notes',
-    line: 'the shared notebook',
-    hint: 'read the shared notebook',
-  },
   // k-uzman-kutucuk: tiles like any other; offered only where the role uses a knowledge here.
   {
     name: 'learn',
@@ -265,6 +251,20 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Look up',
     line: 'in its knowledge’s pages',
     hint: 'look a question up in the pages of the knowledge it uses',
+  },
+  {
+    name: 'post_note',
+    group: 'Team',
+    label: 'Leave notes',
+    line: 'on the notebook',
+    hint: 'leave notes on the shared notebook',
+  },
+  {
+    name: 'read_notes',
+    group: 'Team',
+    label: 'Read notes',
+    line: 'the shared notebook',
+    hint: 'read the shared notebook',
   },
   {
     name: 'remember',
