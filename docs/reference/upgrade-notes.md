@@ -76,8 +76,8 @@ sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the c
 command waits on the answer's **Not done**, where **Allow and go on** runs it (never a push); where it **cannot look**
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
 and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
-judge is off". A skill's script whose files changed since it was added no longer waits on a card either: it is
-judged as any command. A few things never run, whatever is said, and their row says "Not run: …": a change of
+judge is off". A skill's script without your leave (its skill changed since it was added, or you unticked its box) no
+longer waits on a card either: the judge looks at it, told why. A few things never run, whatever is said, and their row says "Not run: …": a change of
 `.koloni/`, a delete of the whole folder or of git's ignored files, a stop that may stop KOLONİ itself, KOLONİ's own
 data, shutting the machine down, the internet with web access off
 ([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none

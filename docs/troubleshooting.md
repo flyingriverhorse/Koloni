@@ -194,8 +194,8 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
       of KOLONİ itself, its own data folder, shutting the machine or session down, the internet while web access is off
       on the Tools page. Nothing lifts it; do it yourself if you mean it.
     - **"Not run: what it names changed after KOLONİ's judge looked"** (or "the user wrote while KOLONİ's judge was
-      reading") - the agent was told to run it again if it still needs it; "it names more than 256 paths, …" - told
-      to split it into shorter commands.
+      reading") - the agent was told to run it again if it still needs it; "it names more than 256 paths, …" or "it
+      is longer than KOLONİ can check for its own limits: split it" - told to split it into shorter commands.
 
   See [Permission levels](use/permissions.md#what-asks-at-each-level).
 

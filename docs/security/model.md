@@ -124,11 +124,14 @@ Three hands are on a command:
   judged: Full auto's judge is off".
 - **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): a
   change of `.koloni/` (KOLONİ's rules and record in the folder; `.koloni/tmp` is free scratch), a stop that may stop
-  KOLONİ itself, KOLONİ's own data (its database and backups, the CLIs' homes it keeps, restore folders, its git hooks
-  folder; a read too), shutting the machine or the session down, what reaches the internet while web access is off, a
-  harm whose named files changed after the judge looked or that names more than 256 paths, the planted test key,
+  KOLONİ itself, KOLONİ's own data (its database and backups, the CLIs' and servers' homes it keeps, restore folders,
+  its git hooks folder, the Server tab's program; its runtime folder taken whole, a `cd` into it, its variable; a read
+  too), shutting the machine or the session down, what reaches the internet while web access is off, a line longer
+  than 16,000 characters, a harm whose named files changed after the judge looked or that names more than 256 paths,
+  the planted test key,
   a program an agent wrote where nobody is there to ask; and a push's mechanics ([one key](../use/permissions.md#two-keys-for-a-push)).
-  No word in the chat lifts these, and the row says "Not run: …". Code also keeps the record: every command with what
+  No word in the chat lifts these, and the row says "Not run: …". These limits read a line's words: what a line
+  builds or hands on in the ways [Known limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
   KOLONİ saw and what the judge said.
 
 What code no longer does: hold a command for your yes because of what its line names. A narrow **Always run** rule
