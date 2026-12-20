@@ -221,6 +221,11 @@ def test_a_provider_whose_address_was_corrected_is_tried_again(team, monkeypatch
     # (a change that is not of where or how it is reached leaves the reading as it was)
     assert client.patch(f"/api/providers/{local}", json={"max_running": 3}).status_code == 200
     assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
+    # (nor does a Save of the editor, which sends the address and the program as they are)
+    same = client.get("/api/providers").json()
+    (base_url,) = [one["base_url"] for one in same if one["id"] == local]
+    assert client.patch(f"/api/providers/{local}", json={"base_url": base_url}).status_code == 200
+    assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
     put = client.patch(f"/api/providers/{local}", json={"base_url": "http://127.0.0.1:8000/v1"})
     assert put.status_code == 200, put.text
     assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
@@ -245,6 +250,23 @@ def test_a_reading_of_an_address_corrected_while_it_was_read_marks_nothing(team,
     monkeypatch.setattr(api, "_own_list", listed)
     assert client.get(f"/api/providers/{local}/availability").status_code == 200
     assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
+
+
+def test_a_provider_deleted_while_it_was_read_is_no_error(team, monkeypatch):  # noqa: F811
+    from app.api import providers as api
+    from app.db.models import Provider
+
+    client, _default, _fast = team([], [])
+    local, _fast_id = both_strongest(team, client)
+
+    async def listed(provider, providers):  # (deleted meanwhile)
+        with client.app.state.session_factory() as session:
+            session.delete(session.get_one(Provider, provider.id))
+            session.commit()
+        return [], "model server unreachable: refused", False
+
+    monkeypatch.setattr(api, "_own_list", listed)
+    assert client.get(f"/api/providers/{local}/availability").status_code == 404
 
 
 def test_only_a_list_nothing_answered_holds_a_tier_back_and_only_for_a_while(team, monkeypatch):  # noqa: F811

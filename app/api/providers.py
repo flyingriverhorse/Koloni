@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
@@ -586,18 +586,20 @@ async def patch_provider(
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
+    was = _reached_by(provider)
     if "max_running" in sent:
         provider.max_running = body.max_running
     for limit in sent & set(LIMITS) - ({"plan"} if body.plan is None else set()):
         setattr(provider, limit, getattr(body, limit))
     _rename(session, provider, body)
     _change_server(provider, body)
-    if sent & {"base_url", "api_key", "executable", "options"}:
-        looked_down(session).pop(provider.id, None)  # (how it looked was of what it was before)
     if "default_model" in sent:
         provider.default_model = _model(body.default_model, DEFAULT_HINT)
     if "executable" in sent and provider.kind not in HTTP_KINDS:
         provider.executable = _text(body.executable)
+    # (how it looked was of what it was reached by: the editor sends these on every Save)
+    if _reached_by(provider) != was:
+        looked_down(session).pop(provider.id, None)
     if "mode" in sent and body.mode is not None:
         provider.mode = _mode(provider.kind, body.mode)
     if body.for_agents is not None:
@@ -970,7 +972,10 @@ async def availability(
     # As the page says it. A list nothing answered for: its server is not answering - for a
     # while, as one started later answers; a status or an answer that is no list says
     # nothing of its chat, which may work without /models.
-    session.refresh(provider)
+    try:
+        session.refresh(provider)
+    except InvalidRequestError:  # (deleted while it was read)
+        raise HTTPException(404, "no such provider") from None
     if _reached_by(provider) != read_as:  # (changed as it was read: how it looked is the old one's)
         pass
     elif why:
