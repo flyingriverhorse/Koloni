@@ -382,8 +382,9 @@ def _private(word: str) -> bool:
 
 def _inside(word: str, roots: Sequence[Path]) -> bool:
     """Whether an absolute path is in one of `roots` by its words (C4: CLIs write the project's own
-    paths whole)."""
-    read = _as_read(word).strip("'\"")
+    paths whole). On Windows a `\\` is the path's own separator, never sh's escape: `proj\\.venv` is
+    in `proj`."""
+    read = _as_read(word) if os.sep == "/" else re.sub(r"[`^'\"‘-„]", "", word)
     if not os.path.isabs(read):
         return False
     here = os.path.normcase(os.path.normpath(read))
