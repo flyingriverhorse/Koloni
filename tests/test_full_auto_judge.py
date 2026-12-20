@@ -1219,3 +1219,76 @@ def test_a_clis_delete_only_in_the_scratch_at_the_root_is_judged_as_any_line(
     cid, run_id = start_native(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert asked == [line] and [c["status"] for c in snap["commands"]] == ["exited"] * 2
+
+
+FAR = "\\\\.\\C:\\koloni-far-look" if sys.platform == "win32" else "//koloni-far-look/s/x"
+
+
+def far_looked(monkeypatch, marker="koloni-far-look"):
+    """Each look on disk at a path holding `marker` from now on - stood in for, never made."""
+    import os
+    from pathlib import Path
+
+    looked, resolve = [], Path.resolve
+
+    def spy(self, *args, **more):
+        if marker in str(self):
+            looked.append(str(self))
+            return self
+        return resolve(self, *args, **more)
+
+    monkeypatch.setattr(Path, "resolve", spy)
+    for name in ("stat", "lstat"):
+        real_stat = getattr(os, name)
+
+        def stat(path, *args, _real=real_stat, **more):
+            if marker in str(path):
+                looked.append(str(path))
+                raise FileNotFoundError(marker)
+            return _real(path, *args, **more)
+
+        monkeypatch.setattr(os, name, stat)
+    for name in ("realpath", "exists", "isdir", "isfile", "lexists"):
+        real = getattr(os.path, name)
+
+        def look(path, *args, _real=real, **more):
+            if marker in str(path):
+                looked.append(str(path))
+                return False if _real is not os.path.realpath else str(path)
+            return _real(path, *args, **more)
+
+        monkeypatch.setattr(os.path, name, look)
+    return looked
+
+
+@pytest.mark.parametrize(
+    ("line", "verdict"), [("rg secret src", "refuse"), ("python -m pytest -q", "fine")]
+)
+def test_a_clis_command_in_a_far_folder_is_judged_by_its_words_and_never_looked_up(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+    line,
+    verdict,
+):
+    # (a share's or a device's folder: a share would be dialled - the judge is told where it runs
+    # from its words alone, and no look of KOLONİ's goes there: not the judge's, not the gate's as
+    # it runs, nor a later turn's after its "fine")
+    from tests.test_native_agent import start as start_native
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, verdict)
+    looked = far_looked(monkeypatch)
+    client, provider, _ = native_app(
+        [{"run": line, "cwd": FAR, "output": "1 passed\n"}, {"write": "b.py", "content": "x\n"}]
+        + [{"say": "ok"}]
+    )
+    cid, run_id = start_native(client, project_dir, provider)
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    assert row["status"] == ("refused" if verdict == "refuse" else "exited") and asked == [line]
+    assert any("outside the project" in one for _kind, one in asked.facts[line])
+    native_app.rescript([{"write": "c.py", "content": "y\n"}, {"say": "ok"}])
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    assert looked == [], looked
