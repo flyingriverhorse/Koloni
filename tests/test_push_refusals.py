@@ -175,7 +175,7 @@ def test_a_force_push_with_a_leases_value_goes_as_kolonis_own_pinned_push(
 ):
     # (the value given is dropped: KOLONİ leases on what origin held as it looked - here the same
     # commit the line names)
-    from tests.test_full_auto_judge_classes import looked, your_push_it
+    from tests.judged_helpers import looked, your_push_it
 
     git(pushed, "push", "-q", "origin", BRANCH)
     held = git(pushed, "rev-parse", "HEAD")
@@ -199,7 +199,7 @@ def test_a_lease_on_a_commit_origin_is_not_at_is_refused_as_git_would(
 ):
     # (security review S3: origin moved to B, B in the branch's reflog - pulled, then reset away;
     # git refuses the typed lease on A as stale, KOLONİ's own push would lease on B and overwrite it)
-    from tests.test_full_auto_judge_classes import your_push_it
+    from tests.judged_helpers import your_push_it
 
     git(pushed, "push", "-q", "origin", BRANCH)
     a = git(pushed, "rev-parse", "HEAD")

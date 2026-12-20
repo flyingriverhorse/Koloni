@@ -387,19 +387,16 @@ def test_a_list_or_search_of_a_folder_is_judged_too(judging, wait_run, project_d
     assert read_in(prompt)["action"] == outside_read.DOES[name]
 
 
-@pytest.mark.parametrize("risky", ["ask", "refuse"])
 def test_risky_is_not_read_and_its_agent_is_told_so_with_no_card(
-    judging, wait_run, project_dir, other, risky
+    judging, wait_run, project_dir, other
 ):
     # (0.1.13: at Full auto in a chat you watch, a read the judge does not let through is not read
-    # - no card, whichever "risky" choice; the agent told why, never the judge's sentence)
+    # - no card; the agent told why, never the judge's sentence. 0.2.1: no "risky" choice is left)
     client, lead, judge, _ = judging(
         [read(other / "notes.md"), text("left it")],
         [said("risky", "Nothing the user said needs that folder.")],
         [],
     )
-    patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
-    assert patched.status_code == 200, patched.text
     _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
     said_ = unread(wait_run(client, cid, run_id))
     assert NOT_READ_WHY["judged"] in said_ and "Nothing the user said" not in said_
@@ -561,15 +558,8 @@ def test_what_is_never_opened_stays_so_and_a_clis_file_keeps_its_own_card(
     assert "a key" not in made["result"] and kept(client) == []
 
 
-@pytest.mark.parametrize("how", ["write", "run"])
-def test_a_change_or_a_run_outside_is_the_card_at_full_auto(
-    judging, wait_run, project_dir, other, how
-):
-    steps = (
-        [write(str(other / "new.md"), "new\n")]
-        if how == "write"
-        else [cmd("python -c pass", cwd=str(other))]
-    )
+def test_a_change_outside_is_the_card_at_full_auto(judging, wait_run, project_dir, other):
+    steps = [write(str(other / "new.md"), "new\n")]
     client, _lead, judge, executor = judging([*steps, text("left it")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir)
     asked = card(client, cid)
@@ -577,6 +567,24 @@ def test_a_change_or_a_run_outside_is_the_card_at_full_auto(
     decide(client, asked, "reject")
     wait_run(client, cid, run_id)
     assert asked_of(judge) == [] and not (other / "new.md").exists()
+    assert executor.started == [] and kept(client) == []
+
+
+def test_a_run_outside_is_judged_with_where_it_runs_at_full_auto(
+    judging, wait_run, project_dir, other
+):
+    # (0.2.1: no command card - the judge is told the folder it runs in; its "risky" refuses it)
+    client, _lead, judge, executor = judging(
+        [cmd("python -c pass", cwd=str(other)), text("left it")],
+        [said("risky", "Nothing asks for that folder.")],
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    (asked,) = snap["commands"]
+    assert asked["status"] == "refused" and len(judge.calls) == 1 and asked_of(judge) == []
+    told = judge.calls[0][0]["content"]
+    assert "it runs in a folder outside the project" in told and other.name in told, told
     assert executor.started == [] and kept(client) == []
 
 
