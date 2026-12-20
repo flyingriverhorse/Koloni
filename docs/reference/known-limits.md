@@ -330,6 +330,16 @@ messages.
   on its "fine" it runs as written - not held to the push question nor to the commit that was looked at.
 - Where Full auto's judge cannot look at a command (no judge model, no answer in time, a turn past its
   token limit), the command runs on its agent's own reading; its row says so.
+- KOLONİ's own limits - what never runs, whatever is said - read the usual spellings of a line. The
+  lines below are not caught by them: they are still asked of Full auto's judge, and with the judge
+  switched off, or where it cannot look, they run.
+    - The data limit does not fold every spelling of KOLONİ's runtime folder: a trailing dot, a WSL
+      path (`/mnt/c/…`), an administrative share (`\\localhost\c$\…`), a `subst` drive, a name the
+      line builds as it runs, or a path read from a file.
+    - A line that hands code on through `find -exec sh -c`, `script -c` or a git alias is read as
+      words. (`bash -c`, `cmd /c`, `pwsh -Command`, `eval` and `xargs sh -c` are read whole.)
+    - A shutdown, or a stop of KOLONİ's own process, hidden in such a hand-on or written in an unusual
+      way (`Stop-Process <id>` without `-Id`, a second id on the line) is not a code limit.
 - A command that writes a file that steers later work without naming it (a script, a path it builds) is
   not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
   any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
