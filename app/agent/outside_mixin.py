@@ -38,6 +38,7 @@ from app.judge import outside_read, risk_judge
 from app.llm import raw
 from app.memory import knows
 from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
+from app.shell.command_facts import CWD_ELSEWHERE, READ_ONLY, context_fact
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here
 from app.teams.roles import find_role
@@ -678,18 +679,7 @@ class OutsideMixin:
                 raise ToolError(
                     NOT_IN_THE_PART.format(path=path, part=copy.part, project=copy.project)
                 )
-            # A change in a folder to read in only that a folder to write in holds is
-            # asked about all the same, at every level.
-            over = self._read_only_over(ctx, target) if changes and not ws.is_own(target) else None
-            if over is not None:
-                await self._ask_outside(
-                    ctx, call_id, path, target if target.is_dir() else target.parent, access
-                )
-            # So is a command that names a folder to read in only by its full path. (What
-            # it names another way, or a program does unnamed, is not seen.)
-            named = self._read_named(ctx, args.get("command")) if name == "run_command" else None
-            if over is None and named is not None:
-                await self._ask_outside(ctx, call_id, str(named), named, access)
+            await self._read_only_held(ctx, call_id, ws, (name, path, access, args), target)
             # A secret (.env, a key) is opened only on the user's word, each time and at every
             # level: what it holds goes to the model's provider - by a write too, whose
             # answer ("not found") tells what it holds. (Out of the project one is never
@@ -724,6 +714,35 @@ class OutsideMixin:
             return await self._outside_own(ctx, call_id, ws, name, path)
         return await self._outside_card(ctx, call_id, ws, (name, path, access, args), folder, real)
 
+    async def _read_only_held(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        ws: Workspace,
+        asked: tuple[str, str, str, dict],
+        target: Path,
+    ) -> None:
+        """`_outside`'s folders to read in only (`asked`: the tool, the path as written, what
+        "Allow this folder" gives and the call's arguments): a change there is asked about at every
+        level; a command that names one is told to its judge (0.2.1)."""
+        name, path, access, args = asked
+        changes = name in WRITE_TOOLS or name == "run_command"
+        # A change in a folder to read in only that a folder to write in holds is
+        # asked about all the same, at every level.
+        # (A command is never a card at Full auto - 0.2.1: its judge is told, `_noted_for`.)
+        over = self._read_only_over(ctx, target) if changes and not ws.is_own(target) else None
+        if over is not None and name == "run_command":
+            self._noted_for(call_id, READ_ONLY, over)
+        elif over is not None:
+            await self._ask_outside(
+                ctx, call_id, path, target if target.is_dir() else target.parent, access
+            )
+        # So is a command that names a folder to read in only by its full path. (What
+        # it names another way, or a program does unnamed, is not seen.)
+        named = self._read_named(ctx, args.get("command")) if name == "run_command" else None
+        if over is None and named is not None:
+            self._noted_for(call_id, READ_ONLY, named)
+
     async def _outside_card(
         self: "AgentRunner",
         ctx: Ctx,
@@ -739,6 +758,9 @@ class OutsideMixin:
         it really leads alone, and in a turn the user watches one it does not, not read: ToolError
         with why (`NOT_READ`)."""
         name, path, access, args = asked
+        if name == "run_command":  # (0.2.1: no command card - its judge is told where it runs)
+            self._noted_for(call_id, CWD_ELSEWHERE, real)
+            return Workspace(ws.root, ws.links, [*ws.also, folder])
         said, why = await self._outside_judged(ctx, call_id, ws, (name, path, args), real)
         if said == "through":
             return Workspace(ws.root, ws.links, [*ws.also, real])
@@ -985,6 +1007,11 @@ class OutsideMixin:
             and bool(copy.git or copy.part)
             and (await asyncio.to_thread(copy.left_out, target))
         )
+
+    def _noted_for(self: "AgentRunner", call_id: str, template: str, place: Path) -> None:
+        """A fact of a run_command call's folder, for its gate (`_command_call`)."""
+        fact = context_fact("outside", template, names=[str(place)])
+        self._command_facts.setdefault(call_id, []).append(fact)
 
     def _read_named(self: "AgentRunner", ctx: Ctx, command: object) -> Path | None:
         """A folder to read in only (and not one to write in, too) that a command's text

@@ -52,8 +52,6 @@ class KoloniOut(BaseModel):
 # While the user is away: every question waits, or the Lead answers what it
 # safely can after a chat's minutes (0: at once; a day at most).
 WhenAway = Literal["waits", "lead"]
-# Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
-JudgeRisky = Literal["refuse", "ask"]
 # How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
 FinishWay = Literal["merge", "pull_request"]
@@ -843,10 +841,6 @@ class CommandOut(BaseModel):
     preview_url: str | None
     # What Full auto's judge said of it; None: not judged.
     judged: Judged | None = None
-    # Full auto's judge's card: whether a Run on it can keep its line ("Don't ask about this line
-    # again here") - not where the judge did not look, nor where KOLONİ does not know all the line
-    # runs: its folder, a wrapper, a shell's code, a file not found (`risk_judge.kept`).
-    keeps_line: bool = False
     # What of it is disposable; None: nothing. Not `judged`'s: no Decided for you.
     disposable: DisposableOut | None = None
     created_at: datetime

@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
-    JudgeRisky,
     Out,
     PermissionMode,
     SpawnApproval,
@@ -37,9 +36,8 @@ class AppSettingsOut(Out):
     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
     starts with."""
 
-    # When you're asked: Full auto's judge, and its "risky".
+    # When you're asked: Full auto's judge (0.2.1: its "risky" is refused, never a card).
     full_auto_judge: bool
-    judge_risky: JudgeRisky
     # Who answers while the user is away, after how many minutes; when opening a sub-agent asks.
     when_away: WhenAway
     away_minutes: int
@@ -112,7 +110,6 @@ class AppSettingsPatch(BaseModel):
         return data
 
     full_auto_judge: bool | None = None
-    judge_risky: JudgeRisky | None = None
     when_away: WhenAway | None = None
     # Minutes, 0 (at once) to a day: a whole number as such - not `true`, not "5".
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)

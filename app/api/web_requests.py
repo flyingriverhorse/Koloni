@@ -7,10 +7,10 @@ import asyncio
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.commands import DECISION_TIMEOUT, ApproveIn
 from app.api.deps import get_session, require_own_origin
 from app.db.models import AllowedWeb, Conversation, Project, WebRequest
 from app.shapes.schemas import AllowedHostIn, AllowedWebOut, AskFirstIn, WebRequestOut
@@ -21,6 +21,14 @@ from app.toolbox import browser, web
 # What goes out of this machine unasked is the user's to say, from the app's own page: a
 # request that does not say where it is from - a command an agent runs - is not the user.
 router = APIRouter(prefix="/api", tags=["web requests"], dependencies=[Depends(require_own_origin)])
+DECISION_TIMEOUT = 5.0
+
+
+class ApproveIn(BaseModel):
+    """The user's yes on a web request's card: `remember` also adds its host or site to the
+    conversation's allow list."""
+
+    remember: bool = False
 
 
 async def _decide(request_id: str, decision: str, request: Request, session: Session) -> dict:

@@ -48,7 +48,7 @@ from app.judge import injection, push_judge
 from app.llm import raw
 from app.memory import one_line
 from app.shell import git_looks
-from app.shell.command_runner import refused_by_rule, rejected
+from app.shell.command_runner import refused_by_rule
 from app.shell.commands import held_back, web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
@@ -926,46 +926,37 @@ class GitToolMixin:
         shown: str = "",
         decided: tuple[str, dict | None] | None = None,
     ) -> tuple[bool, str, str]:
-        """The command's gate for an action's line, run at the project's top: whether it may be
-        done, its command's id, and - where not - what the Orchestrator is told. `shown`: what its
-        row shows beside the line (a pull request's words, as sent: `PR_SHOWN`) - never judged as
-        the line. `decided`: a pull request's answer of the push question (`_pr_judged`), in
-        place of the judge - where no reason of KOLONİ's own (Web off, a branch's) asks first."""
+        """The command's gate for an action's line, run at the project's top (0.2.1: no card):
+        whether it may be done, its command's id, and - where not - what the Orchestrator is told.
+        A code limit first (`_limited`: web off), then Full auto's judge - told what KOLONİ knows
+        of the line (a branch another agent's work stands on; `always`, where it is a sentence: a
+        filter driver of the user's it may run; a stash drop, True, is the judge's own to read).
+        `shown`: what its row shows beside the line (a pull request's words, as sent: `PR_SHOWN`)
+        - never judged as the line. `decided`: a pull request's answer of the push question
+        (`_pr_judged`), in place of the judge."""
         root = Path(ctx.root or ".")
-        # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
-        ours = (
-            web_off
-            or self._branch_asks(ctx, line, False)
-            or (always if isinstance(always, str) else "")
-        )
-        night = ours or self._harm_asks(ctx, line, ".", ctx.root)
-        if decided is not None and not (always or ours):
-            night, judged = decided
-        else:
-            night, judged = await self._risk_judged(
-                ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
-            )
-        if night or shown:  # (on its row - `shown` in its place: it says why, and what is sent)
-            self._set_call(ctx.cid, call_id, why_asked=shown or night)
+        context = self._command_context(ctx, line, ".", None, False, None)
+        if isinstance(always, str) and always:
+            context.append(("steering", always.replace("your git", "the user's git")))
+        judged = self._limited(line, ".")
+        if judged is None and decided is not None:
+            judged = decided[1]
+        elif judged is None:
+            judged = await self._risk_judged(ctx, line, ".", root, context, exempt=False, tool=True)
+        if shown:  # (on its row: what is sent)
+            self._set_call(ctx.cid, call_id, why_asked=shown)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,
             ctx.agent_id,
             call_id,
             line,
-            always=bool(always or night),
             web_off=bool(web_off),
             cwd=".",
             judgement=judged,
-            why=night or "",
         )
-        if allowed:
-            return True, command_id, ""
-        said = (
-            refused_by_rule(judged) if judged and judged["verdict"] == "refuse" else rejected(line)
-        )
-        return False, command_id, said
+        return allowed, command_id, "" if allowed else refused_by_rule(judged or {})
 
     def _git_ended(self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str) -> None:
         """An action's command on record as over: KOLONİ did it itself, and what git said."""

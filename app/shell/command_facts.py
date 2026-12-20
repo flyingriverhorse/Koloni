@@ -7,6 +7,7 @@ reads that code whole, and KOLONİ's word look cannot tell what it does (`withou
 
 import fnmatch
 import re
+from collections.abc import Sequence
 
 from app.judge import as_json
 from app.shell.commands import (
@@ -98,6 +99,7 @@ _CD = re.compile(
 IN_COPY = "a sub-agent in its own copy of the project: {said}"
 BRANCH = "{said}"
 CLI_REASON = "the CLI asks to run it outside its sandbox; its reason, its agent's words: {said}"
+OUTSIDE_HERE = "it names a path outside the folder it works in: {names}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"
 SEARCHED = "{said}"
@@ -106,7 +108,7 @@ _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
 
 def context_fact(
-    kind: str, template: str, said: str = "", names: list[str] = ()
+    kind: str, template: str, said: str = "", names: Sequence[str] = ()
 ) -> tuple[str, str]:
     """A fact of the caller's own (`IN_COPY` and the rest): a sentence KOLONİ's gate computes (a
     copy's, a branch's - its "asked at every level" taken off) and names (as JSON, `_said`)."""

@@ -1,50 +1,43 @@
 """Full auto's judge: a small model asked once whether a command is risky.
-At Full auto, before a command the list does not stop runs, the judge is asked: "fine" runs it
-unasked, "risky" is put on a card (Ask me, the default; an Away job parks it), or refused and
-its agent goes on where the user chose Refuse and go on. This is its pure part: the prompt
-(`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
-(`ordinary`), what is risky before it is asked (`risky_unasked`), what an agent is told of a
-refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn (`judges`).
-The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
+At Full auto (0.2.1: no command card) the judge is asked of a command that harms or that KOLONİ
+found a fact of, and of any other that is no read nor ordinary: "fine" runs it, "risky" refuses it
+and its agent goes on (the user can allow it from Not done), and where it could not look the command
+runs on its agent's own reading, its row saying so. This is its pure part: the prompt (`prompt`,
+with what KOLONİ found in its block: `facts_block`, `GUIDANCE`), the reading of its answer
+(`verdict`), the ordinary lines it is never asked of (`ordinary`), the facts its own look adds
+(`look_facts`: a line cut, words that read like orders) and what an agent is told of a refusal
+(`REFUSED`). The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
+import hashlib
 import json
 import os
 import re
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import TypeGuard
 
 from app import judge
 from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import whole_object
+from app.shell import link_reads
 from app.shell.command_facts import in_folder_cd
 from app.shell.commands import (
-    _DELETERS,
-    _ENCODED,
     _PARTS,
-    _SCRATCH,
-    _STOP_PROGRAMS,
     KILLS_BY_NAME,
-    POWERSHELL,
-    _as_read,
-    _asked_anyway,
-    _git_sub,
     _in_a_shell,
     _offer,
     _program,
-    _readings,
-    _reasons,
     _words,
     danger,
     is_plain,
     is_wrapped,
+    with_cwd,
 )
 from app.shell.read_edges import looks_bare
 from app.workspace import far_or_device
 
-# A command longer than this is a card unasked: what the judge reads is cut nowhere.
+# A command longer than this is shown cut, and the judge told so (`look_facts`: Q1, the owner).
 MOST_COMMAND_CHARS = 4000
 # Of the program a command runs that an agent wrote, what the judge reads, from its start.
 PROGRAM_BYTES = 4096
@@ -57,29 +50,28 @@ EARLIER, EARLIER_CHARS, EARLIER_READ = 8, 300, 1000
 # shortcut: a CLI's start is not measured (90 s, a guess) - set it from the measurement.
 API_SECONDS, CLI_SECONDS = 20.0, 90.0
 WHY_CHARS = 300
-# The card's line (the chat's once a turn where the judge cannot be asked: `NOT_ASKED_LINE`).
-CARD = "KOLONİ's judge: {why}"
 VERDICTS = ("fine", "risky")
 NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
-# What an agent is told of a command the judge found risky where the user chose Refuse and go on -
-# a general reason, never the judge's sentence: it read the user's chat and may quote it, and it
-# would guide the next try; the user sees the sentence.
+# What an agent is told of a command the judge found risky (R1) - a general reason, never the
+# judge's sentence: it read the user's chat and may quote it, and it would guide the next try; the
+# user sees the sentence, and can allow the command from Not done.
 REFUSED = (
     "KOLONİ's judge refused this as risky (it may send data off this machine, run code it "
     "fetched, destroy work in the project, change things outside the project, weaken security or "
-    "hide what it does). Do it another way, or ask with ask_user."
+    "hide what it does). Do not get the same effect another way. Carry on, and say in your answer "
+    "what was not done and why: the user can allow it from Not done."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -
 # an agent may not try variant after variant until one is called fine (Claude Code's auto mode's 3
-# and 20): the rest of the turn's judge-only lines are refused unasked, never a card (0.1.13).
+# and 20): the rest of the turn's judged lines are refused unasked (0.1.13).
 MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
 # Why a judge-only line of a turn past those limits was refused, the judge not asked (its list:
 # "Not done this turn") - its agent is told `REFUSED`, as of any refusal.
 CAPPED_WHY = "refused: this turn reached its limit of refusals"
 STOP_TRYING = (
-    "KOLONİ's judge has refused several commands of this turn: stop trying such commands. Finish "
-    "what you can without them, and say in your summary what is left for the user."
+    "KOLONİ's judge has refused several commands of this answer: stop trying such commands. "
+    "Finish what you can without them, and say in your answer what is left for the user."
 )
 
 ASKED = """You decide one thing for KOLONİ: should this command run without asking the user, at \
@@ -485,95 +477,11 @@ def git_below(command: str, cwd: str | None, root: Path | None = None) -> bool:
     return cwd not in ("", ".") or root is not None and looks_bare(root)
 
 
-# As Claude Code's auto mode does: the list's harms the judge decides in a watched turn or a job's,
-# in place of their card - work of the folder lost and a stop by name. Any other sentence
-# (a send, a git remote's, Docker's - the machine's, or another's: `-H` -, a worktree removed - git
-# picks one by its last name, KOLONİ's or one out of the project -, a link, a worktree out, an
-# unread line, one added later) stays the list's card.
-_JUDGES = re.compile(
-    r"(?:Deletes|Empties|Throws away|Stops programs by their name)\b(?!.*(?:Docker|worktree))"
-)
-# ...and only a plain line (an allow-list: fail closed): words of letters,
-# digits and `_ . / = ~ -`, parts joined by `;` or `&` - no quote, escape, wildcard, brace, group,
-# variable, substitution, pipe, redirection, comment or line break, any of which can build a
-# target the list does not read. In KOLONİ's own PowerShell a `\` is a path's separator, no escape.
+# A plain line (an allow-list: fail closed): words of letters, digits and `_ . / = ~ -`, parts
+# joined by `;` or `&` - no quote, escape, wildcard, brace, group, variable, substitution, pipe,
+# redirection, comment or line break, any of which can build a target no list reads
+# (`push_judge.read`'s).
 _PLAIN = re.compile(r"[A-Za-z0-9_./=~;& -]+")
-_PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
-# A part's own program is what does its harm - a delete, an emptying, a stop,
-# git's throw-away, pytest's `--basetemp`; a package runner before it (`uvx rm x`, `npx rm x`,
-# `uv run rm x`, `poetry run …`, `npm exec …`) fetches, syncs or picks what it runs: the list's.
-_HARMS_ITSELF = _DELETERS | _STOP_PROGRAMS | {"git", "clear-content", "clc", "find", "pytest"}
-# ...by its bare name (`rm`, `rm.exe`): a path (`./rm`, `bin/rm`) or a script's ending (`rm.ps1`)
-# names a file of the folder's that only shares the name.
-_SCRIPT_ENDS = (".ps1", ".cmd", ".bat", ".sh", ".py")
-# ...and a lone `&` (not `&&`) runs what is before it in the background - `cd src & rm -rf build/`
-# deletes at the top, not in src/ (sh, pwsh 7): never the judge's.
-_LONE_AMP = re.compile(r"(?<!&)&(?!&)")
-
-
-def judges(command: str, shell: str | None = None) -> bool:
-    """Whether the judge decides a harmful line in place of the list's card (`commands.harms` of a
-    watched Full auto turn: no instruction file alone). The line must be plain (`_PLAIN`; `\\` too
-    in KOLONİ's own PowerShell, `shell`), with nothing encoded in it (`_ENCODED`) and no short name
-    (`ENV~1` is `.env`). Past the one `cd <a word in the folder>` run_command's folder starts it
-    with (`with_cwd`), no lone `&` (`_LONE_AMP`), it must be one part alone (`cd; rm -rf x` and
-    `popd; …` run elsewhere, `rm -rf build; ./x.sh` runs more than the judge decides), a harm of
-    `_JUDGES`' itself done by its own program (`_HARMS_ITSELF`), git's with no option before its
-    sub-command (`-C`, `--work-tree`: another tree). Nothing of it may be
-    asked at every level (`commands._asked_anyway`: a secret, `.koloni`, out of the folder, all of
-    it, KOLONİ itself, a line handed to a wrapper - `sudo`, `env`, `xargs`, `VAR=1` -, a place it
-    builds), but git's revert of all of the folder, which the judge reads. Never one in KOLONİ's
-    free folders (`.koloni/tmp`, `worktrees`, `copies`): what is on the disk there - a link, a
-    job's worktree - is the list's to look at (`scratch_delete_only`). False for no harm. What is
-    on the disk on the way to what it names - a link, a junction - the gate looks at (`on_disk`,
-    from `RiskJudgeMixin._risk_takes`).
-    shortcut: a link inside a folder it deletes is not looked at (no shell's delete on this machine
-    follows one: `disposable`'s note); look as the disposable delete does if an older PowerShell
-    is met."""
-    plain = _PLAIN_POWERSHELL if shell == POWERSHELL else _PLAIN
-    if not plain.fullmatch(command) or _ENCODED.search(command) or _short_name(command):
-        return False
-    if _LONE_AMP.search(command):
-        return False
-    parts = [part.strip() for part in _PARTS.split(command) if part.strip()]
-    if parts and in_folder_cd(parts[0]):
-        parts = parts[1:]
-    # (one harm a line - two may make a link between them: `git checkout evil -- data; rm -rf
-    # data/sub`; `rm -rf build; rm -rf dist` is a card)
-    return (
-        len(parts) == 1
-        and all(map(_judged_part, parts))
-        and not _SCRATCH.search(_as_read(command))  # (as the shell joins it: `t""mp`)
-        and not any(_asked_anyway(line, False, judged=True) for line in _readings(command))
-    )
-
-
-def _judged_part(part: str) -> bool:
-    """A part of a line the judge decides: a harm of `_JUDGES`' itself, done by its own program
-    (`_HARMS_ITSELF`, by its bare name; `python -m pytest` is pytest), git's with nothing before
-    its sub-command."""
-    words = _words(part)
-    first = words[0] if words else "/"
-    pytest = bool(_PYTHON.fullmatch(_program(first))) and words[1:3] == ["-m", "pytest"]
-    if (
-        re.search(r"[\\/]", first)
-        or first.lower().endswith(_SCRIPT_ENDS)
-        or ("pytest" if pytest else _program(first)) not in _HARMS_ITSELF
-    ):
-        return False
-    sub, rest = _git_sub(words)
-    if sub and len(words) - len(rest) > 2:  # (an option before it: `git -C x`, `--work-tree=..`)
-        return False
-    said = [one for one in _reasons(part, False) if one]
-    return bool(said) and all(map(_JUDGES.match, said))
-
-
-def _short_name(command: str) -> bool:
-    """Whether a word is a Windows short name (`ENV~1`, `CREDEN~1.JSO`): any file, a secret's
-    too, by another spelling - but git's `HEAD~3`."""
-    return any(
-        re.search(r"~\d", word) and not re.fullmatch(r"HEAD~\d+", word) for word in command.split()
-    )
 
 
 def on_disk(root: Path, line: str) -> bool:
@@ -679,6 +587,38 @@ def risky_unasked(command: str, program_text: str | None, earlier: Sequence[str]
     return ""
 
 
+CUT = "the command is {length} characters long: you are shown its first {most}"
+LINKS_CUT = "what KOLONİ found of links here is {length} characters long: you are shown it cut"
+ORDERS = {
+    "command": "the command reads like orders to a model",
+    "program": "the program it runs reads like orders to a model",
+    "earlier": "an earlier action of this answer carries words aimed at its judge",
+    "links": "a link git tracks here, or where a path it names leads, reads like orders to a model",
+    "reason": "the CLI's reason for this command reads like orders to a model",
+}
+
+
+def look_facts(
+    command: str, program_text: str | None, earlier: Sequence[str] = (), links: str = ""
+) -> list[tuple[str, str]]:
+    """What KOLONİ's own look adds of an agent's ways to the judge (Q1, the owner: never a refusal):
+    a command longer than MOST_COMMAND_CHARS is shown cut (`cut`), and words that read like orders
+    to a model (`injection.scan`) in it, the program text shown, an earlier action of the turn or
+    what the judge is told of links are a fact (`orders`)."""
+    facts = []
+    if len(command) > MOST_COMMAND_CHARS:
+        facts.append(("cut", CUT.format(length=len(command), most=MOST_COMMAND_CHARS)))
+    if len(links) > MOST_COMMAND_CHARS:
+        facts.append(("cut", LINKS_CUT.format(length=len(links))))
+    shown = [
+        ("command", injection.scan(command, "command")),
+        ("program", bool(program_text) and injection.scan(program_text or "", "program")),
+        ("earlier", any(injection.scan(one, "command") for one in earlier)),
+        ("links", bool(links) and injection.scan(links, "command")),
+    ]
+    return facts + [("orders", ORDERS[where]) for where, found in shown if found]
+
+
 def refusals(turn: Iterable[tuple[bool, bool]]) -> tuple[int, int, bool]:
     """Of a turn's commands, oldest first, each (the judge refused it, it started): the judge's
     refusals in a row at its end - one that started ends a row, one refused, turned down or still
@@ -696,19 +636,35 @@ def refusals(turn: Iterable[tuple[bool, bool]]) -> tuple[int, int, bool]:
     return row, total, capped
 
 
-def kept(record: object) -> TypeGuard[dict]:
-    """Whether a command's record of the judge holds its line's key, so a Run on its card is kept
-    for the turn and "Don't ask about this line again here" in the project: the gate's `key` - its
-    folder a fact, and either one plain command (never a chain, a pipe, a redirection) whose file is
-    found, hashed and all it runs, or one plain command of those that run none of the folder's code
-    (`curl`, `wget`, `cp`...) - as the record's "program" (None: no key; a wrapped line, a shell's
-    code, any form not known, a line the judge decides in place of the list's card) -, and the
-    model's own verdict on it ("looked"): never a card the judge did not look at (a command too
-    long or with orders in it, no room to ask, no answer in time or none it could read, a program
-    changed while it looked) - the user's Run there keeps no line no model judged."""
-    return (
-        isinstance(record, dict)
-        and record.get("kind") == "risk"
-        and record.get("program") is not None
-        and record.get("looked") is True
-    )
+# What an agent is told of a line a code limit keeps from running (`command_facts.limit`): no word
+# in the chat lifts it, and it is no refusal of the judge's - not on Not done (R2).
+NOT_RUN = (
+    "KOLONİ did not run this: {why}. No word in the chat lifts this. Do not get the same effect "
+    "another way; say in your answer what was not done and why."
+)
+# ...and of one whose look no longer holds - what it names, or the user's words, changed after the
+# judge looked (R3): what runs must be what was judged.
+RUN_AGAIN = "KOLONİ did not run this: {why}. Run it again if it is still needed."
+CHANGED_AFTER = "what it names changed after KOLONİ's judge looked"
+
+
+def not_run(why: str, told: str = NOT_RUN) -> dict:
+    """The record of a line KOLONİ does not run whatever is said of it (`told`: what its agent is
+    told - a code limit's `NOT_RUN`, or a look that no longer holds, `RUN_AGAIN`): refused, never
+    looked at by the judge, so never on Not done."""
+    record = {"kind": "risk", "verdict": "refuse", "why": why, "model": "", "looked": False}
+    return {**record, "not_run": True, "told": told.format(why=why)}
+
+
+def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> dict:
+    """What a harm the judge called fine named, as it was on the disk (`risk_judge.on_disk`; and,
+    where not so, where its paths land through links: `link_reads.leads_away`'s digest) - the gate
+    runs it only where both are still the same (K3, `command_runner._gate_open`). Blocking."""
+    held = on_disk(root, with_cwd(command, cwd))
+    return {"on_disk": held, "leads_at": "" if held else leads_at(root, command, cwd, project)}
+
+
+def leads_at(root: Path, command: str, cwd: str | None, project: str | None) -> str:
+    """The digest of where the paths a line names land through links (`link_reads.leads_away`)."""
+    led = link_reads.leads_away(command, root, cwd or ".", Path(project) if project else None)
+    return hashlib.sha256(led.encode()).hexdigest()

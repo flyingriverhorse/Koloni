@@ -1,4 +1,5 @@
-"""Runs one `run_command` tool call: record it, get it decided, execute it, record the end."""
+"""Runs one `run_command` tool call: record it, hold it to what was decided of it, execute it,
+record the end. At Full auto (0.2.1) no command waits on a card: the gate decided it before."""
 
 import asyncio
 import contextlib
@@ -12,7 +13,6 @@ from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, literal_column, or_, select, true
-from sqlalchemy.exc import IntegrityError
 
 from app.checked import ledger, proof
 from app.db.models import (
@@ -31,7 +31,7 @@ from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
 from app.shapes.serialize import allowed_command_out, command_event, command_out
 from app.shell import planted
-from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason
+from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS
 from app.shell.commands import (
     _INTERPRETER,
     MAX_STORED_OUTPUT,
@@ -40,21 +40,13 @@ from app.shell.commands import (
     OutputMask,
     _program,
     _words,
-    applies_patch,
-    danger,
     for_model,
-    harms,
     held_back,
-    names_secret,
     recallable,
     rules_here,
-    search_reason,
     secret_values,
-    standing_asked,
-    with_cwd,
 )
 from app.shell.commands import ANSI as _ANSI
-from app.shell.disposable import allow_such_deletes
 from app.shell.foreground import Ended, Foreground, told
 from app.toolbox.tools import ToolError, plan_command
 from app.workspace import Workspace
@@ -78,55 +70,6 @@ NOT_YOURS = (
 CARRY_ON = (
     "Carry on with the rest of the task without it, and say in your report what you could not do."
 )
-REJECTED = (
-    "rejected: the user declined to run this command. This is their decision, not a tool "
-    "error: do not run it again, or anything that does the same. " + CARRY_ON
-)
-# Seen live: a patch sent as a command, refused, and the agent gave up its change. Not
-# the change was refused - the command: it is made with the file tools, as a card of its own.
-FILE_TOOLS = (
-    "If the change is still needed, make it with edit_file / write_file (or your own "
-    "file edit tool, where you work with your own tools); the user sees it as a file "
-    "change. "
-)
-PATCH_REJECTED = (
-    "rejected: the user declined to run this patch as a command. Do not run it again, or "
-    "anything else that applies a patch, as a command. " + FILE_TOOLS + CARRY_ON
-)
-# Seen live: refused a patch, Copilot's Coder wrote the file with PowerShell instead.
-WRITE_REJECTED = (
-    "rejected: the user declined to run this command, which writes a file. Do not run it "
-    "again, or anything else that writes a file, as a command. " + FILE_TOOLS + CARRY_ON
-)
-# apply_patch as the program a part of the command runs (`'@ | apply_patch`, a line of its own),
-# not a word it names (`grep apply_patch`).
-APPLY_PATCH = re.compile(r"(?:^|[|;&])\s*apply_patch\b", re.M)
-# A file written by PowerShell or .NET, or by a redirection - not one into nothing (`>$null`,
-# `2>&1`) nor an arrow or comparison (`=>`, `->`, `>=`).
-# shortcut: blind to quotes - `-m "a > b"` gets this wording too; only the wording, never the card.
-WRITES_FILE = re.compile(
-    r"(?i)\[\s*(?:system\s*\.\s*)?io\s*\.\s*file\s*\]\s*::\s*(?:write|append)all"
-    r"|\b(?:set-content|add-content|out-file)\b"
-    r"|(?<![=<>-])>>?(?![>&=])\s*(?!\$null\b|nul\b|/dev/null\b)[^\s|;&]"
-)
-# ...and `New-Item … -Value`, looked for part by part: as one pattern, a long line of `new-item`
-# with no `-value` took seconds.
-NEW_ITEM, WITH_VALUE = re.compile(r"(?i)\bnew-item\b"), re.compile(r"(?i)\s-value\b")
-
-
-def _writes_file(command: str) -> bool:
-    return bool(WRITES_FILE.search(command)) or any(
-        NEW_ITEM.search(part) and WITH_VALUE.search(part) for part in re.split(r"[|;&\n]", command)
-    )
-
-
-def rejected(command: str) -> str:
-    """What an agent is told of a command the user declined (`PATCH_REJECTED` for a patch,
-    `WRITE_REJECTED` for one that writes a file)."""
-    if applies_patch(command) or APPLY_PATCH.search(command):
-        return PATCH_REJECTED
-    # (One that also deletes or the like was refused for that, not for its write.)
-    return WRITE_REJECTED if _writes_file(command) and not danger(command) else REJECTED
 
 
 def refused_by_rule(judgement: dict) -> str:
@@ -137,17 +80,20 @@ def refused_by_rule(judgement: dict) -> str:
     return judgement.get("told") or risk_judge.REFUSED + stop
 
 
-def _gate_open(judgement: dict | None, judge: bool, line: str) -> bool:
-    """Whether what Full auto's judge said of a command (`kind` "risk") still holds: on a harmful
-    line (`harms` of `line`: a harm the judge decides, a push) only with `judge` (its switch on,
-    `risk_judge.on_disk` as written). Any other record - one of the
-    check of the user's words kept from before 0.2.0 - holds nowhere: its card."""
-    kind = judgement.get("kind") if judgement is not None else None
-    if push_judge.settled(judgement):  # (the push question's own: run or refused, 0.2.1)
+def _gate_open(
+    judgement: dict | None, seen: Path | None, command: str, cwd: str, project: str
+) -> bool:
+    """Whether a judge's "fine" on a harm still holds as the command runs (K3: what runs must be
+    what was judged): what it names is as it was on the disk - `risk_judge.on_disk` the same, and
+    where it was not so, where its paths land through links the same (`risk_judge.as_seen`) - in
+    the tree the judge looked at (`seen`: None, a copy not made then - closed). Any other record
+    holds as it is. Blocking: a look at the disk."""
+    if not isinstance(judgement, dict) or "on_disk" not in judgement:
         return True
-    if kind == "risk" and harms(line, False):
-        return judge
-    return kind == "risk"
+    if seen is None:
+        return False
+    now = risk_judge.as_seen(seen, command, cwd, project)
+    return now["on_disk"] == judgement["on_disk"] and now["leads_at"] == judgement["leads_at"]
 
 
 def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
@@ -157,31 +103,33 @@ def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
         raise ToolError("it would run in another folder than Full auto's judge saw")
 
 
-def _refuses(judgement: dict | None, gate: bool) -> bool:
-    """Whether the check refused a command, and that holds (`_gate_open`)."""
-    return gate and judgement is not None and judgement["verdict"] == "refuse"
+def _push_held_to(judgement: dict | None, line: str) -> dict | None:
+    """A push let go (`push_judge.settled`) that moved since it was looked at (`push_judge.moved`):
+    refused (`MOVED_PUSH`); else what was decided, as it is. Blocking."""
+    if push_judge.settled(judgement) and push_judge.moved(judgement, line):
+        return push_judge.refusal(push_judge.MOVED_PUSH, push=(judgement or {}).get("push"))
+    return judgement
 
 
-def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
-    """What of the check goes on a command's record: nothing once its gate closed (`_gate_open`),
-    nor a run (or Full auto's judge's "fine", or "unasked") asked all the same."""
-    ran = ("run", "fine", "unasked", "allowed")
-    stale = judgement is not None and (not gate or asks and judgement["verdict"] in ran)
-    return None if stale else judgement
+def _refuses(judgement: dict | None) -> bool:
+    """Whether what was decided of a command refuses it."""
+    return judgement is not None and judgement["verdict"] == "refuse"
 
 
 def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
-    """Whether a delete found disposable goes without its card: the caller found it so in a turn
-    the user watches (`allowed`) and, read again as it is decided, the app allows such deletes
-    (`allows`). What asks for its own reason is asked all the same."""
+    """Whether a delete found disposable goes unjudged: the caller found it so (`allowed`) and,
+    read again as it is decided, the app allows such deletes (`allows`)."""
     return ask and disposable is not None and disposable["allowed"] and allows
 
 
 def _lapsed(disposable: dict | None, free: bool) -> bool:
-    """Whether a delete its caller found free (`allowed`) is no longer so as it is decided - the
-    app's switch turned off meanwhile: its caller made no ask of
-    its own for it (the harm ask of a watched turn), so it is asked here, as `_gate_open`'s."""
+    """Whether a delete its caller let go unjudged (`allowed`) is no longer so as it is decided -
+    the app's switch turned off meanwhile: not run, to be run again (and judged)."""
     return disposable is not None and disposable["allowed"] and not free
+
+
+# Why a disposable delete let go unjudged is not run after all (`_lapsed`).
+DELETES_OFF = "the setting that let such deletes go unjudged was turned off after KOLONİ looked"
 
 
 def _noted(disposable: dict | None, unasked: bool) -> dict | None:
@@ -600,8 +548,6 @@ class CommandRunner:
         self.bus = bus
         self._executors = executors
         self._update_run = update_run
-        # command id -> future resolved with "once", "always", "disposable" or "reject"
-        self._decisions: dict[str, asyncio.Future[str]] = {}
         # command id -> (conversation id, output so far) while the command runs
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs
@@ -613,13 +559,6 @@ class CommandRunner:
         # The kills under way, each with the folder its command ran in. One that failed
         # stays: its process may still be alive.
         self._ending: dict[asyncio.Future, Path] = {}
-        # How the user's decision is waited for, for an agent (by its id): whoever owns
-        # the agents' places puts its own here, so that one that waits holds none. Its
-        # last argument is called with the decision as soon as it is there, and with
-        # whether the agent has to wait for a place before it can go on.
-        self.users_word: (
-            Callable[[str, asyncio.Future[str], Callable[[str, bool], None]], Awaitable[str]] | None
-        ) = None
         # The ports a served address may not have: KOLONİ's own, the model servers'.
         self.closed_ports: Callable[[], set[int]] = set
         # A turn's secrets the user gave on a card, by run id: name -> value.
@@ -627,14 +566,6 @@ class CommandRunner:
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
         self._closing = False
-
-    def decide(self, command_id: str, decision: str) -> bool:
-        """Deliver the user's decision to the waiting run; False if nothing waits."""
-        future = self._decisions.get(command_id)
-        if future is None or future.done():
-            return False
-        future.set_result(decision)
-        return True
 
     def longest(self, cid: str) -> int | None:
         """The longest a command may take in conversation `cid` (the app's), seconds; None: none."""
@@ -659,29 +590,25 @@ class CommandRunner:
         args: dict,
         ask: bool = True,
         where: Callable[[], Awaitable[Workspace]] | None = None,
-        always: bool = False,
         web_off: bool = False,
         judgement: dict | None = None,
         disposable: dict | None = None,
         seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
-        where the command has its leave already (a skill's script the user lets run, the user's own
-        Run): it runs, whatever the conversation says. `ws` is where it runs: the project folder, or
-        the agent's working copy. `where`: asked once the command may run, for where it then runs -
-        an agent's working copy is made by its first command, and not for one that is refused.
-        `always`: asked about whatever was allowed before, as `ask_for`'s (`copy_reason`).
-        `web_off`: that is because web is off (`web_off_reason`): no rule is offered.
-        `judgement`: what Full auto's judge said of it (`AgentRunner._risk_judged`) - not
-        kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
-        ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
-        disposable, {"what", "allowed"}: `allowed` lifts a delete's ask (`_free`), and its
-        card offers "Allow such deletes in every project" where it is asked. `seen`: with
-        `where`, the tree the judge looked at - the agent's copy, made already (None: not made
-        yet, and a judge's "fine" on a harm opens nothing)."""
+        where the command has its leave already (a skill's script the user lets run): it runs,
+        whatever the conversation says. `ws` is where it runs: the project folder, or the agent's
+        working copy. `where`: asked once the command may run, for where it then runs - an agent's
+        working copy is made by its first command, and not for one that is refused. `web_off`: on
+        its record. `judgement`: what was decided of it (`AgentRunner._risk_judged`, a code limit:
+        `_limited`) - one refused goes on record ended, "refused", and is not run; a judge's "fine"
+        on a harm runs only where what it names is as it was (`_gate_open`, K3), else it is not run
+        and its agent is told to run it again. `disposable`: what of it KOLONİ found disposable,
+        {"what", "allowed"}: `allowed` let it go unjudged (`_free`) - where the app's switch was
+        turned off since, it is not run (`_lapsed`). `seen`: with `where`, the tree the judge looked
+        at - the agent's copy, made already (None: not made yet)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
-        searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
         # Never a program an agent wrote by a trigger's leave, where nobody can be asked: refused.
         planted = (
             None
@@ -690,24 +617,21 @@ class CommandRunner:
                 _planted, self._factory, cid, ws.root, planned.command, planned.cwd_rel
             )
         )
-        moved = await asyncio.to_thread(push_judge.moved, judgement, planned.command)
-        if moved and push_judge.settled(judgement):  # (a push let go that moved since: refused)
-            judgement, moved = (
-                push_judge.refusal(push_judge.MOVED_PUSH, push=(judgement or {}).get("push")),
-                False,
-            )
+        judgement = await asyncio.to_thread(_push_held_to, judgement, planned.command)
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
             apps = app_settings(session)
-            judge = apps.full_auto_judge
-            # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
-            judged = with_cwd(planned.command, planned.cwd_rel)
-            # (a "fine" holds where what it names is where it was, a push's branch too)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
-            on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
-            gate = _gate_open(judgement, on, judged)
-            forbidden = _refuses(judgement, gate)
+            free = _free(ask, disposable, apps.disposable_deletes)
+        if _lapsed(disposable, free):
+            judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
+        elif not await asyncio.to_thread(
+            _gate_open, judgement, seen, planned.command, planned.cwd_rel, project.root_path
+        ):  # (K3: what it names changed after the judge looked)
+            judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)
+        forbidden = _refuses(judgement)
+        with self._factory() as session:
             if planned.keep_running and not forbidden:
                 self._may_serve(
                     session,
@@ -726,26 +650,11 @@ class CommandRunner:
                 and recallable(asked.name, asked.outside_folder, None, planned.command)
                 else None
             )
-            # One the user is not asked about runs: "approved" from the first, so that while its
-            # start is waited for it is not shown as waiting for the user, and a turn that ends
-            # before it starts does not leave it "rejected". One that names a secret file is
-            # asked for, and so is one that searches the whole folder while it holds one, or
-            # names `.koloni` or another file that steers later turns (`names_standing`; an
-            # instruction file alone is not), or has a reason in a working copy (`copy_reason`,
-            # which its card shows from its call's record).
-            free = _free(ask, disposable, apps.disposable_deletes)
             refused = bool(planted)
             if planted and asked is not None and not asked.why_asked:
                 asked.why_asked = planted
-            asks = ask and (
-                always
-                or names_secret(judged)
-                or bool(standing_asked(judged, False))
-                or bool(searched)
-                or judgement is not None
-                and not gate
-                or _lapsed(disposable, free)
-            )
+            # ("approved" from the first: while its start is waited for it is not shown as
+            # waiting for anyone, and a turn that ends before it starts does not leave it open)
             command = Command(
                 run_id=run_id,
                 agent_id=agent_id,
@@ -754,48 +663,28 @@ class CommandRunner:
                 cwd=planned.cwd_rel,
                 location="host",
                 timeout_seconds=planned.timeout or 0,  # (0: none, as a server's)
-                status="refused" if forbidden or refused else "proposed" if asks else "approved",
+                status="refused" if forbidden or refused else "approved",
                 ended_at=now() if forbidden or refused else None,
                 keep_running=planned.keep_running,
                 web_off=web_off,
-                # shortcut: a check that said run on one asked for another reason (a search that
-                # reaches a secret, `searched`) was a request spent; look for that before it if
-                # such checks are seen often.
-                judged=_kept(judgement, asks, gate),
-                disposable=_noted(disposable, free and not asks),
-                # (Cards measured: why it is asked, as the gate sees it now - KOLONİ's words.)
-                asked_reason=card_reason(
-                    judged,
-                    (asked.why_asked or "") if asked is not None else "",
-                    searched=bool(searched),
-                    web_off=web_off,
-                )
-                if asks and not forbidden
-                else None,
+                judged=judgement,
+                disposable=_noted(disposable, free),
             )
             session.add(command)
             session.commit()
             command_id = command.id
-            payload = command_out(command, held=bool(searched))
-            rule = payload["suggested_prefix"]
+            payload = command_out(command)
         self.bus.emit(cid, run_id, "command.created", payload)
-        if forbidden and judgement:  # Full auto's judge refused it - not run
+        if forbidden and judgement:
             return "denied", refused_by_rule(judgement)
         if refused:
             return "denied", PLANTED_REFUSED.format(why=planted)
-
-        if asks:
-            # (`rule` is empty when this command cannot be remembered.)
-            decision = await self._wait_for_decision(run_id, cid, agent_id, command_id, rule)
-            if decision == "reject":
-                self._set(cid, command_id, status="rejected", ended_at=now())
-                return "denied", rejected(planned.command)
 
         try:
             if where is not None:
                 ws = await where()
                 planned = plan_command(ws, args, cap)
-                _same_tree(on and not asks and bool(harms(judged, False)), ws.root, seen)
+                _same_tree("on_disk" in (judgement or {}), ws.root, seen)
         except ToolError as exc:  # its folder is not in the copy (one that is left out)
             self._set(
                 cid, command_id, status="failed_to_start", output=f"error: {exc}", ended_at=now()
@@ -806,7 +695,7 @@ class CommandRunner:
             # shortcut: a command that keeps running keeps what it was given after the
             # turn; stop such a one at the turn's end if a secret is ever given to a server.
             given = self.secrets(run_id)
-            pin = push_judge.pinned(judgement) if gate and not asks else None  # (KOLONİ runs it)
+            pin = push_judge.pinned(judgement)  # (KOLONİ runs it)
             start = self._executors(project).start
             running = (
                 push_judge.PinnedPush(ws.root, pin)
@@ -1064,8 +953,7 @@ class CommandRunner:
             raise ToolError(NOT_YOURS.format(id=command_id))
         serving = self._serving.get(command_id)
         if serving is None and command.status in ("proposed", "approved"):
-            waits = "its card waits for the user" if command.status == "proposed" else "starting"
-            raise ToolError(f"command {command_id} has not started yet: {waits}")
+            raise ToolError(f"command {command_id} has not started yet: starting")
         if serving is None:
             raise ToolError(f"command {command_id} is not running: it has ended ({command.status})")
         serving[1].cancel()
@@ -1077,21 +965,10 @@ class CommandRunner:
         return f"Command {command_id} ({command.command}) is stopped ({status})."
 
     def stop_all(self, cid: str) -> None:
-        """Stop every command of a conversation that keeps running, and turn down one still
-        asked about."""
+        """Stop every command of a conversation that keeps running."""
         for command_id, (at, _life) in list(self._serving.items()):
             if at == cid:
                 self.stop(command_id)
-        with self._factory() as session:
-            asked = session.scalars(
-                select(Command.id)
-                .join(Run, Run.id == Command.run_id)
-                .where(
-                    Run.conversation_id == cid, Command.keep_running, Command.status == "proposed"
-                )
-            ).all()
-        for command_id in asked:
-            self.decide(command_id, "reject")
 
     async def shutdown(self) -> None:
         """KOLONİ closes: every command that keeps running is stopped, and recorded so."""
@@ -1109,48 +986,35 @@ class CommandRunner:
         call_id: str,
         command: str,
         ask: bool = True,
-        always: bool = False,
-        held: bool = False,
         web_off: bool = False,
         cwd: str | None = None,
         judgement: dict | None = None,
         disposable: dict | None = None,
-        why: str = "",
+        seen: Path | None = None,
     ) -> tuple[bool, str]:
-        """A command a CLI is about to run with a tool of its own: put it on record,
-        get it decided the way KOLONİ's own commands are, and say whether it may run.
-        KOLONİ does not run it; the record is completed when the CLI reports the end.
-        `always`: asked about at every level, whatever was allowed before - as one that
-        names a secret file always is. `held`: as `command_out`'s; `web_off`: as `run`'s.
-        `cwd`: where the
-        CLI says it runs, on the record as KOLONİ's own commands' is ("." for the root), so that the
-        card is judged the same when it is read again. What it prints comes from the CLI, hidden
+        """A command a CLI is about to run with a tool of its own: put it on record, held to what
+        was decided of it as KOLONİ's own commands are (`run`'s `judgement`, `disposable`), and say
+        whether it may run: (False, its id) where refused. KOLONİ does not run it; the record is
+        completed when the CLI reports the end. `cwd`: where the CLI says it runs, on the record as
+        KOLONİ's own commands' is ("." for the root). What it prints comes from the CLI, hidden
         there (`AgentRunner._observe_command`) for the screen and the record - the CLI's own model
-        has read it already. `judgement`, `disposable`: as `run`'s - one refused is (False, its
-        id); a push's "fine" lapses where it moved (`push_judge.moved`). `why`:
-        KOLONİ's reason for its card (`card_reason`), never the CLI's words, shown on it as well."""
-        moved = await asyncio.to_thread(push_judge.moved, judgement, command)
-        if moved and push_judge.settled(judgement):  # (a push let go that moved since: refused)
-            judgement, moved = (
-                push_judge.refusal(push_judge.MOVED_PUSH, push=(judgement or {}).get("push")),
-                False,
-            )
+        has read it already. A push's "fine" lapses where it moved (`push_judge.moved`). `seen`: the
+        tree the judge looked at (its copy; None: the project)."""
+        judgement = await asyncio.to_thread(_push_held_to, judgement, command)
         with self._factory() as session:
-            apps = app_settings(session)
-            judge, allows = apps.full_auto_judge, apps.disposable_deletes
-            # (judged in its folder, as `run`'s: `> settings.json` in `.claude`)
-            judged = with_cwd(command, cwd)
-            gate = _gate_open(judgement, judge and not moved, judged)
-            forbidden = _refuses(judgement, gate)
-            free = _free(ask, disposable, allows)
-            asks = ask and (
-                always
-                or names_secret(judged)
-                or bool(standing_asked(judged, False))
-                or judgement is not None
-                and not gate
-                or _lapsed(disposable, free)
-            )
+            allows = app_settings(session).disposable_deletes
+            project = session.get_one(
+                Project, session.get_one(Conversation, cid).project_id
+            ).root_path
+        free = _free(ask, disposable, allows)
+        if _lapsed(disposable, free):
+            judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
+        elif not await asyncio.to_thread(
+            _gate_open, judgement, seen or Path(project), command, cwd or ".", project
+        ):  # (K3: what it names changed after the judge looked)
+            judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)
+        forbidden = _refuses(judgement)
+        with self._factory() as session:
             row = Command(
                 run_id=run_id,
                 agent_id=agent_id,
@@ -1161,30 +1025,17 @@ class CommandRunner:
                 timeout_seconds=0,
                 origin="cli",
                 web_off=web_off,
-                status="refused" if forbidden else "proposed",
+                status="refused" if forbidden else "running",
+                started_at=None if forbidden else now(),
                 ended_at=now() if forbidden else None,
-                # (as `run`'s: what the check said holds only while its gate is open)
-                judged=_kept(judgement, asks, gate),
-                disposable=_noted(disposable, free and not asks),
-                asked_reason=card_reason(judged, why, searched=held, web_off=web_off)
-                if asks and not forbidden
-                else None,
+                judged=judgement,
+                disposable=_noted(disposable, free),
             )
             session.add(row)
             session.commit()
-            command_id, payload = row.id, command_out(row, held=held)
+            command_id, payload = row.id, command_out(row)
         self.bus.emit(cid, run_id, "command.created", payload)
-        if forbidden:
-            return False, command_id
-        if asks:
-            decision = await self._wait_for_decision(
-                run_id, cid, agent_id, command_id, payload["suggested_prefix"]
-            )
-            if decision == "reject":
-                self._set(cid, command_id, status="rejected", ended_at=now())
-                return False, command_id
-        self._set(cid, command_id, status="running", started_at=now())
-        return True, command_id
+        return not forbidden, command_id
 
     def ending(self, root: Path) -> list[asyncio.Future]:
         """The kills of commands that ran in a folder which are not over, or failed:
@@ -1241,8 +1092,8 @@ class CommandRunner:
                     self._heard.pop(command.id, None)
                     command.status = "killed"
                 else:
+                    # (a card of before 0.2.1 nobody decided: rejected, as then)
                     command.status = "interrupted" if command.status == "approved" else "rejected"
-                    self.decide(command.id, "reject")  # (its waiter hears no: decided once)
                 command.ended_at = now()
             session.commit()
             payloads = [command_event(command) for command in leftover]
@@ -1250,55 +1101,6 @@ class CommandRunner:
             self.bus.emit(cid, run_id, "command.updated", payload)
 
     # --- steps -----------------------------------------------------------------
-
-    async def _wait_for_decision(
-        self, run_id: str, cid: str, agent_id: str, command_id: str, rule: str
-    ) -> str:
-        """`rule`: what "Always run" puts on the conversation's allow list for it."""
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._decisions[command_id] = future
-        self._update_run(run_id, cid, status="waiting_approval")
-
-        def heard(word: str, waits: bool) -> None:
-            # "Always run" is the user's word about later commands: it is kept the
-            # moment it is said, whether or not this command ever gets to run.
-            if word == "always":
-                self._add_rule(cid, rule)
-            elif word == "disposable":
-                allow_such_deletes(self._factory, command_id)
-            # A yes is on record the moment it is given - "approved", not the user's to decide a
-            # second time - whether or not anything is waited for before the command runs: a place
-            # for its agent, or its start (a working copy). And where its agent has to
-            # stand in line, a no is too: it needs no place.
-            if word != "reject":
-                self._set(cid, command_id, status="approved")
-            elif waits:
-                self._set(cid, command_id, status="rejected", ended_at=now())
-
-        try:
-            if self.users_word:
-                decision = await self.users_word(agent_id, future, heard)
-            else:
-                decision = await future
-                heard(decision, False)
-        finally:
-            self._decisions.pop(command_id, None)
-            # Also when the wait is cut short: the turn no longer waits on this one.
-            self._update_run(run_id, cid, status="running")
-        return decision
-
-    def _add_rule(self, cid: str, prefix: str) -> None:
-        """Add `prefix` to a chat's "Always run" rules in its folder, once; send the rules out."""
-        if not prefix:
-            return
-        with self._factory() as session:
-            project_id = session.get_one(Conversation, cid).project_id
-            session.add(AllowedCommand(conversation_id=cid, project_id=project_id, prefix=prefix))
-            try:
-                session.commit()
-            except IntegrityError:  # the rule is already there
-                session.rollback()
-        self.emit_rules(cid)
 
     def emit_rules(self, cid: str) -> None:
         """Send the page a chat's "Always run" rules as they hold (`rules_here`), oldest first."""

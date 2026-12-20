@@ -81,21 +81,15 @@ class JudgeRoomMixin(NotDoneMixin):
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
         return got, why, room
 
-    def _as_off(
-        self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict, takes: bool
-    ) -> tuple[str, dict | None]:
+    def _as_off(self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict) -> dict:
         """A line done as with Full auto's judge off, every judge refused for want of room
-        (`refused`: their providers): as `_risk_judging` does with the switch off - the list's own
-        card the judge would take (`takes`) stays the list's -, its record's verdict "unasked"
-        (not the judge's "fine": never kept for the turn nor for a Run on a card) with the
-        providers that refused, and the turn's one line in the chat said anew (`_unasked_said`).
-        Its agent is told nothing of it."""
-        if takes:
-            return "", None
+        (`refused`: their providers): it runs, its record's verdict "unasked" (not the judge's
+        "fine": never kept for the turn) with the providers that refused, and the turn's one line
+        in the chat said anew (`_unasked_said`). Its agent is told nothing of it."""
         names = list(dict.fromkeys(refused))
         self._unasked_said(ctx.cid, ctx.run_id, names)
         why = UNASKED.format(names=", ".join(names))
-        return "", {**record, "verdict": "unasked", "why": why, "names": names}
+        return {**record, "verdict": "unasked", "why": why, "names": names, "looked": False}
 
     def _unasked_said(
         self: "AgentRunner", cid: str, run_id: str, names: list[str], coming: bool = True

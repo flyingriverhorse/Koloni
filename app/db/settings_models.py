@@ -24,7 +24,8 @@ class AppSettings(Base):
     # 0.2.0: kept for old databases, never read - no migration; the fields left the API.
     full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
     judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # When you're asked: Full auto's judge, and its "risky".
+    # When you're asked: Full auto's judge. Its "risky" (0.2.1: kept for old databases, never read -
+    # no card; the field left the API).
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
     # Who answers while the user is away ("lead", "waits"), after how many minutes;

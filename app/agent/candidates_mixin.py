@@ -155,7 +155,7 @@ class CandidatesMixin:
         self._set_call(child.cid, call_id, status="running", started_at=now())
         try:
             code, output, said, ended = await self._run_in_copy(
-                child, copy.workspace(), command, call_id, ask=True
+                child, copy.workspace(), command, call_id
             )
         except ToolError as exc:
             code, output, said, ended = None, "", f"error: {exc}", None
