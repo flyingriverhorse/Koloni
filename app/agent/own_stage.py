@@ -662,7 +662,9 @@ def _own(
         return WHY_PLACE.format(n=unclear.line)
     except Unclear as unclear:
         return WHY_OVERLAP.format(n=unclear.line)
-    if not writes:  # (all in HEAD already: nothing of its own to follow - `built` says WHY_NONE)
+    # (nothing of its own left - all in HEAD, or only others' lines taken out: nothing to follow,
+    # `built` says WHY_NONE)
+    if target == was:
         return target
     return _standing(writes, there) or target
 

@@ -243,6 +243,15 @@ def test_a_file_whose_writes_are_all_committed_has_nothing_of_its_own_and_the_ca
     assert own_stage._own(["a\n"], ["a\n", "u\n"], []) == ["a\n"]  # (its smallest form)
 
 
+def test_where_nothing_of_its_own_is_left_nothing_else_is_said():
+    # (review, seed 317618: it took out the user's own line, which the user typed again with more;
+    # nothing of git's copy changes, yet the check after the replay said "lines you took out there
+    # stand there again" and offered a patch)
+    was = words("def return }")
+    got = own_stage._own(was, words("y u7 u5"), [(words("y"), [])])
+    assert got == was, got
+
+
 def test_a_file_it_never_wrote_stages_nothing(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     users(repo, TODO + HEAD)
