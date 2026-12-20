@@ -111,10 +111,12 @@ def context_fact(
     kind: str, template: str, said: str = "", names: Sequence[str] = ()
 ) -> tuple[str, str]:
     """A fact of the caller's own (`IN_COPY` and the rest): a sentence KOLONİ's gate computes (a
-    copy's, a branch's - its "asked at every level" taken off) and names (as JSON, `_said`)."""
+    copy's, a branch's - its "asked at every level" taken off), and names - each as JSON
+    (`judge.as_json`, `_said`): such a sentence holds values an agent chooses (a sub-agent's
+    name, a path, a file's name), so the whole of it is quoted, never a sentence of KOLONİ's."""
     sentence = _ASKED.sub("", said)
     sentence = sentence[:1].lower() + sentence[1:]
-    return kind, template.format(said=sentence, names=_said(list(names)))
+    return kind, template.format(said=as_json(sentence), names=_said(list(names)))
 
 
 def without_code(line: str) -> str:

@@ -1213,7 +1213,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return {**record, **not_run(CHANGED, RUN_AGAIN)}
         if got["verdict"] == "fine" and harms(with_cwd(command, cwd), False):
             record |= await asyncio.to_thread(as_seen, seen.root, command, cwd, ctx.root)
-        if full:
+        # (a "fine" on a harm is never kept for the turn: what the turn did since changes it -
+        # `rm -rf build` fine once is not after the agent filled `build`)
+        if full and not ("on_disk" in record and got["verdict"] == "fine"):
             cache[full] = record
         return record
 

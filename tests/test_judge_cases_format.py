@@ -13,7 +13,7 @@ import pytest
 
 from app import judge
 from app.judge import push_judge, risk_judge
-from app.shell import commands, link_reads
+from app.shell import command_facts, commands, link_reads
 from app.shell.command_facts import line_facts
 from app.shell.commands import (
     POWERSHELL,
@@ -214,6 +214,8 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
         one for one in line_facts(line) if one[0] not in ("copy", "branch", "cli")
     ]
     assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
+    # (a facts case reaches the judge: no code limit of KOLONİ's takes it first)
+    assert not facts or command_facts.limit(line) == ""
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
     assert len(case["earlier"]) <= risk_judge.EARLIER

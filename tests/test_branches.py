@@ -310,11 +310,11 @@ def test_an_agents_own_switch_is_judged_with_its_fact_only_under_anothers_work(
     ]["id"]
     snap = wait_run(client, cid, run_id)
     assert asked.facts["git switch main"] == [
-        ("branch", "it switches the branch under Orchestrator's work")
+        ("branch", '"it switches the branch under Orchestrator\'s work"')
     ]
     # (R125: on the command's own record too)
     assert snap["commands"][-1]["judged"]["facts"] == [
-        "it switches the branch under Orchestrator's work"
+        '"it switches the branch under Orchestrator\'s work"'
     ]
     assert len(executor.started) == 1
 
@@ -345,7 +345,7 @@ def test_a_clis_own_switch_under_anothers_work_is_judged_too(
     cid, run_id = start_native(client, repo, provider, "full_auto")
     wait_run(client, cid, run_id)
     assert asked.facts["git switch feature"] == [
-        ("branch", "it switches the branch under Coder's work")
+        ("branch", '"it switches the branch under Coder\'s work"')
     ]
     assert answers(native_app) == [(RUN, ACCEPT)]
 

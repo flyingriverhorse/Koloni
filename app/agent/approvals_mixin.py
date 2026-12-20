@@ -203,7 +203,7 @@ def _cli_facts(
     asked = given.get("reason")
     facts: list[tuple[str, str]] = []
     if isinstance(asked, str) and asked:
-        facts.append(context_fact("cli", CLI_REASON, as_json(asked[:REASON_CHARS])))
+        facts.append(context_fact("cli", CLI_REASON, asked[:REASON_CHARS]))
         if injection.scan(asked, "command"):  # (the only model text inside a fact)
             facts.append(("orders", risk_judge.ORDERS["reason"]))
     if isinstance(given.get("koloni_cwd"), str):

@@ -935,11 +935,15 @@ class GitToolMixin:
         `shown`: what its row shows beside the line (a pull request's words, as sent: `PR_SHOWN`)
         - never judged as the line. `decided`: a pull request's answer of the push question
         (`_pr_judged`), in place of the judge."""
+        from app.shell.command_facts import context_fact  # (this gate's alone)
+
         root = Path(ctx.root or ".")
         web_off = web_off_reason(line, self._off())
         context = self._command_context(ctx, line, ".", None, False, None)
         if isinstance(always, str) and always:
-            context.append(("steering", always.replace("your git", "the user's git")))
+            context.append(
+                context_fact("steering", "{said}", always.replace("your git", "the user's git"))
+            )
         judged = self._limited(line, ".")
         if judged is None and decided is not None:
             judged = decided[1]
