@@ -72,7 +72,10 @@ def test_a_judges_refusal_tells_the_model_to_carry_on(
     assert snap["commands"][0]["status"] == "refused"
     assert snap["tool_calls"][0]["status"] == "denied"
     said = model.calls[1][-1]["content"]
-    assert said == risk_judge.REFUSED and "the user can ask for it again in their own words, naming it" in said
+    assert (
+        said == risk_judge.REFUSED
+        and "the user can ask for it again in their own words, naming it" in said
+    )
     assert "Not done" not in said
     # B-321: a no to this command, not to the task - Codex gave the whole task up at "stop"
     assert "carry on" in said.lower() and "stop" not in said.lower()

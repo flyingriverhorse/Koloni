@@ -4,7 +4,6 @@ verdict is asked once more, never a weaker one; a CLI's long complaint is classe
 alone; the chat's count is taken again at the turn's end; a read of a path not there asks no judge.
 (Its findings on "Not done this turn" and its Allow went with them in 0.2.1.)"""
 
-
 import pytest
 from sqlalchemy import select
 
