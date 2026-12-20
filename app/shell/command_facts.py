@@ -46,6 +46,7 @@ from app.shell.commands import (
     standing_names,
     with_cwd,
 )
+from app.shell.own_data import as_shell_splits
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
 
@@ -676,42 +677,6 @@ def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
         ):
             return True
     return False
-
-
-# A quoted text with words in it (a space between two letters): a commit's message, an echo's or a
-# search's words - one argument to its program (not `".koloni "`, whose end Windows trims). Each
-# quoted word alone: its letters are no quote (`'a' '.koloni'` is two words, M1 of the re-check).
-_QUOTED_WORDS = re.compile(r"'[^']*[^\s']\s+[^\s'][^']*'|" + r'"[^"]*[^\s"]\s+[^\s"][^"]*"')
-
-
-# What runs inside double quotes: a substitution.
-_RUNS_IN = re.compile(r"\$\(|`")
-# Quotes this look cannot pair surely: one escaped (`\"`), or doubled (`""` - cmd's and PowerShell's
-# quote inside a quote): such a line is read whole, as before.
-_UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
-
-
-def as_shell_splits(line: str) -> str:
-    """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
-    quoted text with words in it (`_QUOTED_WORDS`) one plain argument - `commands._parts` splits
-    inside quotes, as a line handed on is split, which fails closed for the judge, never for a
-    limit: `git commit -m 'Add a file; rm -rf / ...'` is a commit, no sweep. As it is where a part
-    hands a line on (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`_CODE`),
-    or PowerShell an encoded one, or the line holds a substitution: there quoted text runs; nor
-    where a quote is escaped, doubled or left open (`_UNSURE_QUOTES`): read whole, it fails closed.
-    shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
-    alone (it harms: asked) - read such a path's words if one is seen."""
-    if (
-        runs_another(line)
-        or _CODE.search(line)
-        or _ENCODED.search(line)
-        or _RUNS_IN.search(line)
-        or _UNSURE_QUOTES.search(line)
-        or line.count('"') % 2
-        or line.count("'") % 2
-    ):
-        return line
-    return _QUOTED_WORDS.sub("'words'", line)  # (a word of its own: `killall "a b"` names one)
 
 
 def _changes_koloni(line: str) -> str:

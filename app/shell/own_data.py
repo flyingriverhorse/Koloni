@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 from app.config import REPO_ROOT
-from app.shell.commands import _PARTS
+from app.shell.commands import _ENCODED, _PARTS, runs_another
 from app.workspace import far_or_device, home_of
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
@@ -73,6 +73,51 @@ CODE = re.compile(
     r"""(?:\.exe)?\s+(?:-\w+\s+)*?(?:-c|-e|-p|-r|--eval|--print)\s+"""
     r"""(@'.*?\n'@|@".*?\n"@|"[^"]*"|'[^']*')"""
 )
+# Each quoted text of a line, in order (M1 of the third pass: a closing quote is never paired with
+# the next opening one, which swallowed the command between them).
+_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+# ...that holds words (a space between two letters): a commit's message, an echo's or a search's
+# words (not `".koloni "`, whose end Windows trims).
+_HOLDS_WORDS = re.compile(r"\S\s+\S")
+# What runs inside double quotes: a substitution.
+_RUNS_IN = re.compile(r"\$\(|`")
+# Quotes this look cannot pair surely: one escaped (`\"`), or doubled (`""` - cmd's and PowerShell's
+# quote inside a quote): such a line is read whole.
+_UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
+# What would split a word in a line (`_WORD`, `_PARTS`).
+_SPLITS = re.compile(r"[\s;&|()<>]")
+
+
+def as_shell_splits(line: str, keep: bool = False) -> str:
+    """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
+    quoted text that holds words one argument, `'words'` - `commands._parts` splits inside quotes,
+    which fails closed for the judge, never for a limit: `git commit -m 'Add a file; rm -rf /'` is
+    a commit, no sweep (`keep`: its own text, what would split it made `\\x1f` - a path with a
+    space in it, as the data folder's look reads it). As it is where a part hands a line on
+    (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`CODE`), or PowerShell an
+    encoded one, or the line holds a substitution: there quoted text runs; nor where a quote is
+    escaped, doubled or left open (`_UNSURE_QUOTES`): read whole, it fails closed.
+    shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
+    alone for `.koloni` (it harms: asked) - read such a path's words if one is seen."""
+    if (
+        runs_another(line)
+        or CODE.search(line)
+        or _ENCODED.search(line)
+        or _RUNS_IN.search(line)
+        or _UNSURE_QUOTES.search(line)
+        or line.count('"') % 2
+        or line.count("'") % 2
+    ):
+        return line
+
+    def one(found: re.Match[str]) -> str:
+        if not _HOLDS_WORDS.search(found[0][1:-1]):
+            return found[0]  # (a word of its own: `killall "a.exe"`, `'.koloni'`)
+        return _SPLITS.sub("\x1f", found[0]) if keep else "'words'"
+
+    return _QUOTED.sub(one, line)
+
+
 # What ends a path in a line (a word's own letters go on: `data2` is another folder).
 _END = r"(?![\w.-])"
 # ...and a runtime root named itself: its own end, or a `/` that ends the word.
