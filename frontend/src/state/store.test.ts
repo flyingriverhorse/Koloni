@@ -347,9 +347,15 @@ test('the Changes window opens when a run stops to ask about a file change, not 
   // A run that waits for a command decision has no change to show.
   source.emit('run.updated', waiting, '6')
   expect(useApp.getState().filesOpen).toBe(false)
+  // (nor an agent's direct edit in its copy while the run waits on another card - e2e 19b / 70: the Workspace came
+  // up on a Coder's write while the run waited on Open agent, and the spec's own click closed it)
+  source.emit('file_change.created', { ...change, id: 'd1', status: 'proposed' }, '6a')
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('file_change.updated', { ...change, id: 'd1', status: 'applied' }, '6b')
 
-  // A run that waits on a proposed change brings that change up - here the change came after the run waited.
+  // A run that waits on a proposed change brings that change up - as the run's event for it comes, after the change.
   source.emit('file_change.created', { ...change, id: 'f2', status: 'proposed' }, '7')
+  expect(useApp.getState().filesOpen).toBe(false)
   source.emit('run.updated', waiting, '8')
   expect(useApp.getState().filesOpen).toBe(true)
   expect(useApp.getState().filesAt.key).toBe('a.py')
