@@ -593,8 +593,9 @@ def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
 
 
 # A quoted text with words in it (a space between two letters): a commit's message, an echo's or a
-# search's words - one argument to its program (not `".koloni "`, whose end Windows trims).
-_QUOTED_WORDS = re.compile(r"'[^']*\S\s+\S[^']*'|" + r'"[^"]*\S\s+\S[^"]*"')
+# search's words - one argument to its program (not `".koloni "`, whose end Windows trims). Each
+# quoted word alone: its letters are no quote (`'a' '.koloni'` is two words, M1 of the re-check).
+_QUOTED_WORDS = re.compile(r"'[^']*[^\s']\s+[^\s'][^']*'|" + r'"[^"]*[^\s"]\s+[^\s"][^"]*"')
 
 
 # What runs inside double quotes: a substitution.

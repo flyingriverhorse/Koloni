@@ -43,6 +43,11 @@ def test_words_in_quotes_are_no_limit(line):
         ('echo "a "" b"; rm -rf .koloni; echo "c d"', command_facts.KOLONI_REACH),
         ("echo 'it''s x'; rm -rf .koloni; echo 'c d'", command_facts.KOLONI_REACH),
         ("echo don't; rm -rf .koloni; echo 'c d'", command_facts.KOLONI_REACH),
+        # (M1 of the re-check: two quoted words are two words, never one text that hides the second)
+        ("rm -rf 'a' '.koloni'", command_facts.KOLONI_REACH),
+        ('Set-Content -Path ".koloni/rules.md" -Value "a b"', command_facts.KOLONI_REACH),
+        ("echo 'a b' > '.koloni/rules.md'", command_facts.KOLONI_REACH),
+        ('taskkill /F /IM "a.exe" /IM "python.exe"', command_facts.STOPS_KOLONI),
     ],
 )
 def test_what_runs_is_still_read_whole(line, why):
