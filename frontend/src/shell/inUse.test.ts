@@ -48,10 +48,10 @@ test('a role that is off is not opened: its provider is not in use; any role tha
   expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
 })
 
-test('the Planner, which the Lead may open any time, always counts', () => {
+test('k-uzman-kutucuk: the Planner off is not opened, as any role; the Lead always counts', () => {
   const roles = [lead, role('Planner', { builtin: true, enabled: false })]
   const rows = [row('Lead', 'Copilot'), row('Planner', 'Claude Code')]
-  expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
+  expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot'])
 })
 
 test("each tier's first model a job may be given counts: a role's range where the Lead picks - none for the Lead (0.2.0: a chat stored as automatic is no more)", () => {

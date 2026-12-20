@@ -4,8 +4,7 @@ Design: `tasarim/plans/is-dizini.md` (K-uzman), mockup `tasarim/specs/60e-ornekl
 
 Contract:
 - An expert is a role with knowledge: a topic and its sources - http(s) addresses, or a file or
-  folder of the project. It advises and reads only: one with write_file, edit_file or run_command
-  is refused.
+  folder of the project. What it may do is on its tiles, as for any role (k-uzman-kutucuk).
 - Learning reads a site from the address given, only under its path: its llms.txt (or
   llms-full.txt) first, else its sitemap.xml, else the links of its pages; robots.txt is obeyed; at
   most the page limit. Files are read as an attachment is (text, PDF, Word).
@@ -314,7 +313,7 @@ EXPERT = {
 }
 
 
-def test_an_expert_reads_only_and_only_a_role_of_your_own_is_one(client, project_dir):
+def test_an_expert_may_hold_any_tile_and_a_built_in_role_may_be_one(client, project_dir):
     role = expert(client, project_dir, EXPERT)
     assert role["knowledge"] == {
         "topic": "Pay",
@@ -327,12 +326,13 @@ def test_an_expert_reads_only_and_only_a_role_of_your_own_is_one(client, project
         "search_answering": False,
         "max_code_files": 100,
     }
-    # Its tools changed to one that writes: refused, as it was made.
+    # k-uzman-kutucuk: its tools changed to one that runs commands - kept, as any role's.
     patched = client.patch(
         f"/api/roles/{role['id']}", json={"tools": [*READS, "run_command"]}, headers=OWN
     )
-    assert patched.status_code == 422
-    # K-bilgi: a role that writes is no expert; nor a built-in one.
+    assert patched.status_code == 200, patched.text
+    assert "run_command" in patched.json()["tools"]
+    # A role that writes may be an expert; so may a built-in one.
     use = f"/api/knowledge/{role['knowledge_id']}/roles"
     writer = client.post(
         "/api/roles",
@@ -343,19 +343,12 @@ def test_an_expert_reads_only_and_only_a_role_of_your_own_is_one(client, project
             "tools": [*READS, "write_file"],
         },
     ).json()
-    refused = client.put(f"{use}/{writer['id']}", json={"mode": "full"}, headers=OWN)
-    assert refused.status_code == 422 and "reads only" in refused.text
+    made = client.put(f"{use}/{writer['id']}", json={"mode": "full"}, headers=OWN)
+    assert made.status_code == 200, made.text
     researcher = next(r for r in client.get("/api/roles").json() if r["name"] == "Researcher")
-    assert (
-        client.patch(
-            f"/api/roles/{researcher['id']}", json={"tools": READS}, headers=OWN
-        ).status_code
-        == 200
-    )
-    assert (
-        client.put(f"{use}/{researcher['id']}", json={"mode": "full"}, headers=OWN).status_code
-        == 422
-    )
+    built_in = client.put(f"{use}/{researcher['id']}", json={"mode": "full"}, headers=OWN)
+    assert built_in.status_code == 200, built_in.text
+    assert {"learn", "lookup"} <= set(built_in.json()["tools"])
 
 
 def test_two_experts_never_share_a_topics_folder(client, project_dir):

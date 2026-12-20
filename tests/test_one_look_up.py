@@ -64,3 +64,18 @@ def test_each_agent_looks_only_in_the_halves_it_holds():
     )
     with pytest.raises(ToolError):
         _look(_runner(refused=True), both, "lookup", {"question": "q"})
+
+
+def test_an_experts_brief_names_only_a_look_up_tool_it_holds():
+    # k-uzman-kutucuk: lookup is a tile - with none, its pages are read with search or read_file.
+    from app.memory import knowledge
+
+    known = {"topic": "Pay", "sources": ["a.md"], "max_pages": 5, "max_usd": 0.5}
+    for tools, look in (
+        (None, "recall"),
+        (["recall", "lookup"], "recall"),
+        (["lookup"], "lookup"),
+        (["search", "recall"], "search"),
+        (["read_file", "recall"], "read_file"),
+    ):
+        assert f"then ask {look} what" in knowledge.brief(None, known, False, tools), tools

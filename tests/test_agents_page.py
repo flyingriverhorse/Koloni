@@ -64,10 +64,9 @@ def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa:
     )  # what was said, or that it was not
 
 
-def test_the_lead_and_the_planner_are_never_off(team):  # noqa: F811
+def test_the_lead_is_never_off(team):  # noqa: F811
     client, _default, _fast = team([])
-    for name in ("Lead", "Planner"):
-        assert patch_role(client, name, enabled=False).status_code == 422, name
+    assert patch_role(client, "Lead", enabled=False).status_code == 422
     assert (
         client.patch(
             f"/api/roles/{next(r['id'] for r in client.get('/api/roles').json() if r['name'] == 'Translator')}",
@@ -353,3 +352,33 @@ def test_an_agent_whose_role_is_gone_says_it_will_not_come_back(make_client, wai
         "back: open a sub-agent in a role that exists with spawn_agent and tell it what it needs "
         "to know."
     ), said
+
+
+def test_the_planner_switched_off_is_not_offered_and_opens_where_the_user_names_it(
+    make_client, wait_run, project_dir
+):
+    # k-uzman-kutucuk: the Planner has the switch every role has; off, it is opened only where the
+    # user's own message names it (`roles.closed`) - as any role that is off.
+    client, model = make_client(
+        {
+            "Lead": [
+                step(spawn("Planner", id="p1")),
+                text("refused"),
+                step(spawn("Planner", id="p2")),
+                text("done"),
+            ],
+            "Planner": [text("1. read 2. change")],
+        }
+    )
+    assert patch_role(client, "Planner", enabled=False).status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = results(snap)
+    assert status == "failed" and "Planner role is off" in said, said
+    assert "- Planner —" not in spawn_tool(model)["description"]
+    cid, run_id = begin(
+        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Planner"
+    )
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = results(snap)
+    assert status == "succeeded" and "1. read 2. change" in said, said

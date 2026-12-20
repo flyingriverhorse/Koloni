@@ -252,6 +252,7 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "ask_user",
         "read_notes",
         "recall",
+        "lookup",  # (a knowledge's pages, read: k-uzman-kutucuk, a tile since)
     )
     own_reads = ("show", "recall_output", "read_attachment")
     opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
