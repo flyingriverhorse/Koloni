@@ -548,6 +548,11 @@ def git_below(command: str, cwd: str | None, root: Path | None = None) -> bool:
 _PLAIN = re.compile(r"[A-Za-z0-9_./=~;& -]+")
 
 
+# What a part that stops programs by name holds among its words (`commands.KILLS_BY_NAME`'s forms:
+# taskkill, pkill, killall, Stop-Process / spps, a .Kill() or .Terminate(), WMI's, fuser).
+_MAY_STOP = re.compile(r"(?i)kill|stop|spps|terminate|closemainwindow|wmi|cim|fuser")
+
+
 def on_disk(root: Path, line: str) -> bool:
     """Whether every path a line the judge would decide names is really that path, inside `root`.
     In each part of the line, every word but the program and its options (an option's `=` value is
@@ -570,7 +575,9 @@ def on_disk(root: Path, line: str) -> bool:
             continue
         if _program(words[0]) == "git" and not os.path.exists(os.path.join(top, ".git")):
             return False
-        if len(words) > 1 and danger(part, False) == KILLS_BY_NAME:  # (no word: nothing to skip)
+        # (no word, or no stop's word in it: nothing to skip - `danger` is the slow look)
+        stops = len(words) > 1 and _MAY_STOP.search(part)
+        if stops and danger(part, False) == KILLS_BY_NAME:
             continue
         for word in words[1:]:
             value = word.partition("=")[2] if word.startswith("-") else word

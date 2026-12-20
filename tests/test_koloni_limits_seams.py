@@ -348,7 +348,9 @@ def test_a_link_to_the_root_is_held_where_it_lands_in_the_data(layout):
 
 
 # The bomb rule: the reviewers' worst shapes, each under 16 KB, in a child process with a time limit
-# (a 4,742-character command took 79 s; `a|a|a…` of 16 KB 5.8 s in the limits and 2.8 s in the pin).
+# - only the looks timed, not the child's start (guarded: a 4,742-character command took 79 s here,
+# a 15.7 KB one never ended in 300 s; `a|a|a…` of 16 KB 5.8 s in the limits and 2.8 s in the pin).
+# Each is within 1.5 s here now; the bound is 4 s here, `scaled` on CI (Windows' runners ~10x).
 SHAPES = {
     "switches and a long word": "x "
     + " ".join("-" + "a" * 185 for _ in range(20))
@@ -361,6 +363,8 @@ SHAPES = {
     "one word": "a" * 12000,
     "many commands": " ".join(["rm -rf x;"] * 1600),
     "many quoted words": "rm -rf " + " ".join(["'a'"] * 3990),
+    "long and quoted": "echo 'a b; c'; " * 1000 + "rm -rf .koloni",
+    "nested cds": " && ".join(["cd x"] * 3200),
 }
 
 
@@ -384,4 +388,4 @@ def test_the_worst_shapes_are_read_in_little_time(shape, tmp_path):
         cwd=Path(__file__).parent.parent,
     )
     assert done.returncode == 0, done.stderr
-    assert float(done.stdout) < (10 if os.environ.get("CI") else 5), (shape, done.stdout)
+    assert float(done.stdout) < scaled(4), (shape, done.stdout)
