@@ -63,6 +63,14 @@ NOT_LOOKED_OTHER = (
     "KOLONİ's judge could not look ({why}), and this push sends another branch than the one open "
     "here - the user can ask again once the judge can look, or push it themselves"
 )
+# ...and where, under the open branch's name, an ordinary push sends other branches' work as the
+# answer began (`push.brought` - the re-check's F2: with no judge model only the open branch's own
+# work goes on the Orchestrator's reading).
+NOT_LOOKED_BROUGHT = (
+    "KOLONİ's judge could not look ({why}), and this push sends {sends} on other branches as this "
+    "answer began ({names}) under the open branch's name - the user can ask again once the judge "
+    "can look, or push it themselves"
+)
 # Who started an answer that is no message of the user's (`push_ask.STARTED_FACT`), by its run.
 STARTED_BY = {
     "task": "a To-do task's work",
@@ -262,7 +270,26 @@ class JudgeMixin:
         if asked.not_looked and "open" in push:  # ("" too: HEAD detached)
             no = NOT_LOOKED_OTHER.format(why=asked.not_looked)
             return Asked(no=no, model=asked.model, held=True)
+        if asked.not_looked == NO_JUDGE and not push.get("pr"):
+            return await self._unjudged(ctx, push, asked)
         return asked
+
+    async def _unjudged(self: "AgentRunner", ctx: Ctx, push: dict, asked: Asked) -> Asked:
+        """An ordinary push of the open branch with no judge model (`_push_leave`; the re-check's
+        F2): its facts on its record (`_unjudged_facts`), and - where under the open branch's name
+        it sends other branches' work as the answer began - held as a push of another branch is
+        (`NOT_LOOKED_BROUGHT`). A look git does not answer holds it too."""
+        try:
+            facts = await self._unjudged_facts(ctx, push)
+        except git.Refused as refused:
+            return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER, held=True)
+        count = push_ask.brought(facts)[0]
+        if count:
+            sends = f"{count} commit" + (" that was" if count == 1 else "s that were")
+            names = push_ask.brought_names(facts)
+            no = NOT_LOOKED_BROUGHT.format(why=NO_JUDGE, sends=sends, names=names)
+            return Asked(no=no, model=asked.model, held=True)
+        return asked._replace(facts=facts or None)
 
     async def _push_look(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
         """A push's one key at Full auto (`RiskJudgeMixin._push_goes`; take_in's and the git tool's
@@ -361,6 +388,49 @@ class JudgeMixin:
         (an agent's words, masked as its stored messages are) and the files under .github among them
         (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
         request's own). git.Refused where git does not say what it sends."""
+        push = await self._in_hand_facts(ctx, push, turn, start)
+        root, tip, in_hand = Path(push["root"]), push["tip"], push["in_hand"]
+        woken = turn is not None and turn != ctx.run_id
+        remote = push.get("remote") or "origin"
+        # (a tag's commit, not HEAD's; a delete sends none)
+        sends = "" if push.get("delete") else push.get("sends") or tip
+        commits = push.get("commits")
+        if commits is None:
+            subjects = (
+                await asyncio.to_thread(push_judge.subjects_here, root, sends, remote)
+                if sends
+                else []
+            )
+            commits = [raw.hidden(one) for one in subjects]
+            # (how many it sends in all: a fact beside the newest subjects shown - k-push-3)
+            if sends and len(commits) >= push_ask.MOST_COMMITS:
+                push = {**push, "count": await asyncio.to_thread(count_here, root, sends, remote)}
+        github = push.get("github")
+        if github is None:
+            github = (
+                await asyncio.to_thread(push_judge.sent_github, root, sends, remote)
+                if sends
+                else []
+            )
+        secrets = await _secrets_of(push)
+        return {
+            **push,
+            "commits": commits,
+            "in_hand": in_hand,
+            "began": start.get("branch") or "",
+            "gone": list(start.get("gone") or ()),
+            "woken": woken,
+            "github": [raw.hidden(one) for one in github],
+            "secrets": secrets,
+        }
+
+    async def _in_hand_facts(
+        self: "AgentRunner", ctx: Ctx, push: dict, turn: str | None, start: dict
+    ) -> dict:
+        """`push` with whether it is the work in hand (`in_hand`) and git's facts of that
+        (`_push_described`'s: `rewritten`, `brought`, `made_from`) - read for the question, and
+        with no judge model for the record alone (`_unjudged_facts`). git.Refused where git does
+        not say."""
         root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
         head = start.get("head") or ""
         woken = turn is not None and turn != ctx.run_id
@@ -396,37 +466,17 @@ class JudgeMixin:
                 **push,
                 "made_from": await asyncio.to_thread(push_judge.made_from, root, tip, tips),
             }
-        # (a tag's commit, not HEAD's; a delete sends none)
-        sends = "" if push.get("delete") else push.get("sends") or tip
-        commits = push.get("commits")
-        if commits is None:
-            subjects = (
-                await asyncio.to_thread(push_judge.subjects_here, root, sends, remote)
-                if sends
-                else []
-            )
-            commits = [raw.hidden(one) for one in subjects]
-            # (how many it sends in all: a fact beside the newest subjects shown - k-push-3)
-            if sends and len(commits) >= push_ask.MOST_COMMITS:
-                push = {**push, "count": await asyncio.to_thread(count_here, root, sends, remote)}
-        github = push.get("github")
-        if github is None:
-            github = (
-                await asyncio.to_thread(push_judge.sent_github, root, sends, remote)
-                if sends
-                else []
-            )
-        secrets = await _secrets_of(push)
-        return {
-            **push,
-            "commits": commits,
-            "in_hand": in_hand,
-            "began": start.get("branch") or "",
-            "gone": list(start.get("gone") or ()),
-            "woken": woken,
-            "github": [raw.hidden(one) for one in github],
-            "secrets": secrets,
-        }
+        return {**push, "in_hand": in_hand}
+
+    async def _unjudged_facts(self: "AgentRunner", ctx: Ctx, push: dict) -> dict:
+        """With no judge model (`NO_JUDGE`: no question built), git's facts of the push its record
+        keeps (`KEPT_FACTS`) - read as the question would have (`_in_hand_facts`). git.Refused
+        where git does not say."""
+        with self._factory() as session:
+            turn = self._push_turn(session, ctx)
+        start = self._word_start(turn or ctx.run_id) or {}
+        read = await self._in_hand_facts(ctx, push, turn, start)
+        return {key: read[key] for key in KEPT_FACTS if read.get(key)}
 
     def _went(
         self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = ""

@@ -1033,6 +1033,14 @@ def brought(push: dict) -> tuple[int, list[str]]:
     return (count if isinstance(count, int) and count > 0 else 0), listed
 
 
+def brought_names(push: dict, clean=None, most: int = 5) -> str:
+    """The branches of `push.brought` as a line names them: the first `most`, each cleaned
+    (`clean`; the line's `_clean` where none), how many more after them."""
+    names = brought(push)[1]
+    shown = ", ".join((clean or _clean)(one) or "" for one in names[:most])
+    return shown + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
 def _brought(push: dict) -> str:
     """`BROUGHT`, the branches named cleaned and capped as a made branch's are (`_in_hand`); ""
     for none."""

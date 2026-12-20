@@ -114,8 +114,9 @@ def _described(root, start, word=""):
     seen: dict = {}
     why = push_judge.refused(root, word, start["push"], [], seen, False, remote=False)
     assert why == "", why
-    ctx = SimpleNamespace(run_id="r")
-    return asyncio.run(JudgeMixin._push_described(None, ctx, seen, "r", start))  # ty: ignore[invalid-argument-type]
+    ctx, runner = SimpleNamespace(run_id="r"), SimpleNamespace()
+    runner._in_hand_facts = lambda *args: JudgeMixin._in_hand_facts(runner, *args)  # ty: ignore[invalid-argument-type]
+    return asyncio.run(JudgeMixin._push_described(runner, ctx, seen, "r", start))  # ty: ignore[invalid-argument-type]
 
 
 def _start(root):
@@ -439,3 +440,86 @@ def test_the_fetch_an_unfetched_force_push_names_clears_it_in_a_single_branch_cl
     seen: dict = {}
     assert push_judge.refused(single, BRANCH, start, [], seen, True, True) == ""
     assert seen["drops"]["count"] == 2, seen["drops"]
+
+
+def _pushed_with(client, monkeypatch, pushed, words, change):  # noqa: F811
+    """The answer's push after `change` - as the agent's own git would have left the repository."""
+    runner = client.app.state.runner
+    real = runner._push_takes
+
+    async def changed(ctx, *args, **kwargs):
+        change()
+        monkeypatch.setattr(runner, "_push_takes", real)
+        return await real(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", changed)
+    return go(client, pushed, words)
+
+
+@pytest.mark.parametrize("work", ["own", "amended", "re-pointed"])
+def test_with_no_judge_model_only_the_open_branchs_own_work_goes_and_its_facts_are_kept(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    work,
+):
+    # (the re-check's F2: with no judge model the question is never built - its facts were neither
+    # read nor kept; and the open branch's name over another branch's unpublished work went on the
+    # Orchestrator's reading alone. Now read for the record, and that one held as another branch is)
+    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_BROUGHT
+
+    _shape(pushed)
+    client, _lead, judged, _executor = measured(
+        [cmd(f"git push origin {BRANCH}"), text("x")], [], [Script([])]
+    )
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    head = git(pushed, "rev-parse", "HEAD")
+    change = {
+        "own": lambda: commit(pushed, "y.txt", "1\n", "feat: y"),
+        "amended": lambda: git(pushed, "commit", "-q", "--amend", "-m", "reworded"),
+        "re-pointed": lambda: git(pushed, "checkout", "-q", "-B", BRANCH, "release"),
+    }[work]
+    if work != "own":  # (a branch origin does not hold: an ordinary push, no force)
+        git(pushed, "push", "-q", "origin", f":{BRANCH}")
+    pid, cid, run_id = _pushed_with(client, monkeypatch, pushed, "Fix it and push it.", change)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert judged.calls == []
+    if work == "re-pointed":
+        no = NOT_LOOKED_BROUGHT.format(why=NO_JUDGE, sends="2 commits that were", names="release")
+        assert ran["status"] == "refused" and ran["judged"]["why"] == no, ran
+        assert git(pushed.parent / "origin.git", "branch", "--list", BRANCH) == ""
+        return
+    assert ran["status"] == "exited" and ran["judged"]["unjudged"] == NO_JUDGE, ran
+    push, what = looked(client, ran["id"])["push"], row_of(client, pid, ran["id"]).what
+    assert "brought" not in push and "other branches" not in what, (push, what)
+    if work == "own":
+        assert "rewritten" not in push and "(rewritten" not in what, (push, what)
+    else:
+        assert push["rewritten"] == {"dropped": 1} and head != git(pushed, "rev-parse", "HEAD")
+        assert what.startswith(f"Pushed {BRANCH} to origin (rewritten in this answer) - "), what
+
+
+def test_a_judge_that_gave_no_answer_keeps_todays_way_and_the_facts_it_was_shown(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (a failed ANSWER - the question was built and shown the facts - is as before: an ordinary push
+    # of the open branch goes on the Orchestrator's reading, its facts on its record)
+    from app.agent.judge_mixin import PUSH_EMPTY
+
+    _shape(pushed)
+    git(pushed, "push", "-q", "origin", f":{BRANCH}")
+    client, _lead, _judged, _executor = measured(
+        [cmd(f"git push origin {BRANCH}"), text("x")], [text("")], [Script([])]
+    )
+    repoint = lambda: git(pushed, "checkout", "-q", "-B", BRANCH, "release")  # noqa: E731
+    pid, cid, run_id = _pushed_with(client, monkeypatch, pushed, "Push it.", repoint)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and ran["judged"]["unjudged"] == PUSH_EMPTY, ran
+    assert looked(client, ran["id"])["push"]["brought"] == {"count": 2, "names": ["release"]}
+    assert "(it sent 2 commits that were on other branches: release)" in (
+        row_of(client, pid, ran["id"]).what
+    )

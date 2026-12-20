@@ -508,11 +508,10 @@ BROUGHT_MARK = " ({sent} {count} {commits} that {verb} on other branches{names})
 
 def _brought_mark(pushed: dict, went: bool) -> str:
     """`BROUGHT_MARK` of a push's record ("" none): the first 5 branches named, how many more."""
-    count, names = push_ask.brought(pushed)
+    count = push_ask.brought(pushed)[0]
     if not count:
         return ""
-    more = f" and {len(names) - 5} more" if len(names) > 5 else ""
-    listed = ", ".join(said(one) or "" for one in names[:5]) + more
+    listed = push_ask.brought_names(pushed, said)
     return BROUGHT_MARK.format(
         sent="it sent" if went else "if it went, it sent",
         count=count,

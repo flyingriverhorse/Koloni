@@ -1238,13 +1238,21 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   go where the judge cannot look**: it is refused, saying why (push it yourself, or ask again once the
   judge can look) - another branch: "KOLONİ's judge could not look (<why>), and this push sends
   another branch than the one open here - the user can ask again once the judge can look, or push it
-  themselves".
+  themselves". With **no judge model** at all the question is never built, but KOLONİ still reads
+  git's facts of the open branch's push for its record - its row says "(rewritten in this answer)"
+  where it was -, and where under the open branch's name it would send other branches' work as the
+  answer began (the name re-pointed at `release/2.0`) it is held as another branch is: "KOLONİ's
+  judge could not look (no judge model to ask: …), and this push sends 2 commits that were on other
+  branches as this answer began (release/2.0) under the open branch's name - the user can ask again
+  once the judge can look, or push it themselves". A judge that was asked and gave no answer leaves
+  it as above: the question showed the facts, and they are on the record.
 
 **What code still holds, whatever the judge says** - the whole list:
 
 - where the judge could not look at all (no judge model, a failed or late request, an empty or
   unreadable answer), a force push, main, a tag, a delete, another remote or another branch than the
-  one open is refused; an ordinary push of the branch open or a pull request goes on the
+  one open is refused - with no judge model, so is the open branch's name over other branches' work;
+  an ordinary push of the branch open or a pull request goes on the
   Orchestrator's own reading, on the record and on Decided for you;
 - a CLI's own push inside itself is refused (it would pass no judge - Claude Code's Bash: KOLONİ
   cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
