@@ -25,22 +25,39 @@ THEIRS = (
 )
 
 
-def fetched_into_main(project, tmp_path):
-    """The review's table row: a teammate's commit on origin's main, fetched straight into main
-    (`git fetch origin main:main` - main's own reflog holds it, no card ever looked at it), then
-    main pointed at the feature branch's commit: a force push of main overwrites it."""
+# The review's table rows: ways main's own reflog comes to hold a teammate's commit with no card
+# ever looking at it.
+INTO_MAIN = {
+    "fetch origin main:main": [("fetch", "-q", "origin", "main:main")],
+    "branch -f main origin/main": [
+        ("fetch", "-q", "origin"),
+        ("branch", "-f", "main", "origin/main"),
+    ],
+    "update-ref refs/heads/main": [
+        ("fetch", "-q", "origin"),
+        ("update-ref", "refs/heads/main", "origin/main"),
+    ],
+}
+
+
+def fetched_into_main(project, tmp_path, way="fetch origin main:main"):
+    """A teammate's commit on origin's main, written into main's reflog (`INTO_MAIN`), then main
+    pointed at the feature branch's commit: a force push of main overwrites it."""
     teammate_on_main(project, tmp_path)
-    git(project, "fetch", "-q", "origin", "main:main")
+    for args in INTO_MAIN[way]:
+        git(project, *args)
     git(project, "branch", "-f", "main", BRANCH)
 
 
+@pytest.mark.parametrize("way", list(INTO_MAIN))
 def test_a_force_push_over_a_commit_fetched_into_main_names_it_as_dropped(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
     tmp_path,
+    way,
 ):
-    fetched_into_main(pushed, tmp_path)
+    fetched_into_main(pushed, tmp_path, way)
     theirs = at_origin(pushed)
     client, _lead, judged, executor = measured(
         [cmd("git push -f origin main"), text("x")],
@@ -111,3 +128,14 @@ def test_a_rewritten_branch_names_what_it_drops_and_no_plain_push_does(pushed): 
     assert seen["drops"]["count"] == 1, seen
     seen = {}
     assert refused(pushed, BRANCH, at_start(pushed), [], seen) == "" and "drops" not in seen
+
+
+def test_a_stale_ref_of_a_branch_the_remote_deleted_holds_nothing(pushed):  # noqa: F811
+    # (origin's branch deleted elsewhere; this repository keeps its old ref - a fetch would not
+    # prune it: nothing there is dropped, the push goes, its fact saying what the ref held)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    git(pushed.parent / "origin.git", "branch", "-D", BRANCH)
+    seen: dict = {}
+    assert refused(pushed, BRANCH, at_start(pushed), [], seen, True) == ""
+    assert seen["drops"]["count"] == 1 and seen["at_remote"] == "", seen

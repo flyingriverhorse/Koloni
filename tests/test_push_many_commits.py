@@ -110,3 +110,41 @@ def test_the_deadline_is_looked_at_between_the_files_of_one_commit(pushed, monke
     tip = git(pushed, "rev-parse", "HEAD")
     with pytest.raises(app_git.OutOfTime):
         app_git.held_since(pushed, f"{tip}~1", tip, [SECRET.encode()], deadline=1.0)
+
+
+# --- the review's probes: the scan covers every commit a push sends ---------------------------
+NEEDLES = [SECRET.encode(), SECRET.encode("utf-16-le")]
+HOLDS = "a commit it sends holds a secret"
+
+
+def test_a_secret_in_the_oldest_of_sixty_whose_file_is_gone_is_found(pushed):  # noqa: F811
+    commit(pushed, "key.py", f"KEY = '{SECRET}'\n", "the oldest: a key")
+    git(pushed, "rm", "-q", "key.py")
+    git(pushed, "commit", "-q", "-m", "the key's file deleted again")
+    for at in range(58):
+        git(pushed, "commit", "-q", "--allow-empty", "-m", f"c{at}")
+    assert refused(pushed, "", at_start(pushed), NEEDLES) == HOLDS
+
+
+def test_a_secret_in_a_merges_second_parent_or_a_message_is_found(pushed):  # noqa: F811
+    git(pushed, "switch", "-q", "-c", "side")
+    commit(pushed, "side.py", f"S = '{SECRET}'\n", "on the side branch")
+    git(pushed, "rm", "-q", "side.py")
+    git(pushed, "commit", "-q", "-m", "taken out again")
+    git(pushed, "switch", "-q", BRANCH)
+    commit(pushed, "mine.py", "x = 1\n", "mine")
+    git(pushed, "merge", "-q", "--no-ff", "--no-edit", "side")
+    assert refused(pushed, "", at_start(pushed), NEEDLES) == HOLDS
+    git(pushed, "reset", "-q", "--hard", "HEAD~1")
+    git(pushed, "commit", "-q", "--allow-empty", "-m", f"use {SECRET} for now")
+    assert refused(pushed, "", at_start(pushed), NEEDLES) == HOLDS
+
+
+def test_a_force_push_scans_the_rewritten_history(pushed):  # noqa: F811
+    git(pushed, "push", "-q", "origin", BRANCH)
+    (pushed / "k.py").write_text(f"K = '{SECRET}'\n")
+    git(pushed, "add", "-A")
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    git(pushed, "rm", "-q", "k.py")
+    git(pushed, "commit", "-q", "-m", "clean on top")
+    assert refused(pushed, BRANCH, at_start(pushed), NEEDLES, {}, True) == HOLDS

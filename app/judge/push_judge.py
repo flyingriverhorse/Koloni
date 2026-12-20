@@ -485,7 +485,7 @@ def refused(
         )
         why = why or (_stale(lease, sent, branch) if remote else "")
         drops = drops_here(root, tip, branch) if force and not why else None
-        why = why or (_drops_moved(drops, sent, branch) if remote else "")
+        why = why or (_drops_moved(root, exe, drops, sent, branch, tip, "origin") if remote else "")
     except git.Refused as exc:
         return str(exc) or "git did not answer"
     if not why and seen is not None:
@@ -554,7 +554,8 @@ def refused_special(
         why = why or (_stale(push.lease, sent, push.word, push.remote) if remote and sends else "")
         forced = push.force and sends and not why
         drops = drops_here(root, sends, push.word, push.remote) if forced else None
-        why = why or (_drops_moved(drops, sent, push.word, push.remote) if remote else "")
+        moved_ = _drops_moved(root, exe, drops, sent, push.word, sends, push.remote)
+        why = why or (moved_ if remote else "")
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -1312,11 +1313,15 @@ def _holds(root: Path, exe: str, tip: str, commit: str, here: set[str]) -> bool:
     return commit in here and code == 0
 
 
-def _drops_moved(drops: dict | None, sent: dict, branch: str, remote: str = "origin") -> str:
+def _drops_moved(
+    root: Path, exe: str, drops: dict | None, sent: dict, branch: str, tip: str, remote: str
+) -> str:
     """Why a force push's `drops` (`drops_here`'s) are not what it drops, by what the remote itself
-    said its branch is at (`sent["at_remote"]`, `_sends`'s; "" none) - "" where they are, or no
-    force push."""
-    if drops is None or drops["at"] == str(sent.get("at_remote") or ""):
+    said its branch is at (`sent["at_remote"]`, `_sends`'s; "" none) - "" where they are, where it
+    drops nothing there (no such branch, or one `tip` holds: a stale ref of a branch the remote
+    deleted, a fetch would not prune it), or no force push."""
+    at = str(sent.get("at_remote") or "")
+    if drops is None or drops["at"] == at or not at or _holds(root, exe, tip, at, {at}):
         return ""
     return DROPS_MOVED.format(name=branch, remote=remote)
 

@@ -498,7 +498,9 @@ messages.
       0.2.1 a push of 51 to 500 is asked, its count shown to the judge), a scan that does not finish
       in 120 seconds, or an origin that holds none of the branch. What a force push drops is read
       off this repository's own ref of the remote's branch (as it last fetched it), and the push is
-      refused where the remote's branch is elsewhere: fetch, and push again. A push on your
+      refused where the remote's branch is at another commit it would drop: fetch, and push again
+      (a repository whose remote has no fetch refspec keeps no such ref: there a fetch does not
+      help - push it yourself). A push on your
       word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local

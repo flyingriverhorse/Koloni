@@ -47,7 +47,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
 | A command that sends data off the machine (`scp`, a `curl` that posts data, …) | Card - a push goes on [one key](#two-keys-for-a-push) instead; any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A push (`git push`, `git push -u origin feature/x`, another branch by its name, a force push - of main too -, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where your own words in the chat ask for this very push, as the judge model reads them - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch open runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete, another remote or another branch than the one open is refused). A push KOLONİ cannot read, a CLI's own push, one from an agent's copy where git holds none of its work, or one of another branch than the copy's own, is refused. Full auto's judge's switch does not touch it |
+| A push (`git push`, `git push -u origin feature/x`, another branch by its name, a force push - of main too -, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where your own words in the chat ask for this very push, as the judge model reads them - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch open runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete, another remote or another branch than the one open is refused). A push KOLONİ cannot read, a CLI's own push, one from an agent's copy where git holds none of its work, or one of another branch than the one checked out in it, is refused. Full auto's judge's switch does not touch it |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branch deleted by a line KOLONİ cannot read (`git push origin :x`) | Card - a force push or a delete KOLONİ reads goes on [your sentence that names it](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
@@ -946,7 +946,7 @@ The same table holds whether you are there or not: work you leave running meets 
 |---|---|---|
 | A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a push), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card |
 | A push KOLONİ reads - of your branch or another by its name, a force push (of main too), to main, a tag, a delete, another remote ([which](#a-push-of-your-feature-branch)) - and a pull request | [One key](#two-keys-for-a-push): the push question's yes runs it, its no refuses it and tells the agent why; where the judge cannot look, an ordinary push of the branch open runs on the Orchestrator's own reading, said on its record (a force push, main, a tag, a delete, another remote or another branch than the one open is refused) | Card |
-| A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy where git holds none of its work, or one from an agent's working copy of another branch than its own (`git push origin main`, or your branch, from its worktree: "an agent's working copy pushes only its own branch: the Orchestrator pushes the project's branches") | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | Card |
+| A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy where git holds none of its work, or one from an agent's working copy of another branch than the one checked out in it (`git push origin main`, or your branch, from its worktree: "an agent's working copy pushes only its own branch: the Orchestrator pushes the project's branches") | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | Card |
 | Reading, ordinary work | Runs | Runs |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
 | Anything else | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
@@ -980,9 +980,10 @@ Which lines - one line, nothing else on it: `git push`, `git push origin`, `git 
 branch of the project's by its name - the one checked out, or another (`git push origin main` from
 `feature/x`): that branch is what is read, its commits, its scan and origin's ref of it, and the
 question is told it is not the branch open in the project ("open in the project: "feature/x" - this
-push sends another branch, "main""); a bare "push it" covers it only where it is the work in hand
-(the question's "in hand" fact: the branch the answer's work began on, or one made in that work) -,
-never a name git may
+push sends another branch, "main""). A bare "push it" covers another branch only where it is the
+work in hand (the question's "in hand" fact: the branch the answer's work began on, or one made in
+that work) and of no kind a plain "push it" never asks for - main, as here, it never covers: main
+must be named -, never a name git may
 read as another ref (`heads/main`, `refs/heads/x`); a force
 push of a branch, main or master too (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
 branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>` with a sha of 7 hex characters or
@@ -1048,7 +1049,7 @@ refuses the push, saying why:
   question what it drops: "it drops 1 commit the remote's "main" holds and this push does not (as
   this repository last fetched it), newest first: ["a teammate's"]" (or "it drops no commit …", or
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
-  the remote's branch is not at that commit: "origin's main is not at the commit this repository
+  the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push
   again". A force push over a commit the pushed one holds drops nothing and goes as asked;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
@@ -1224,11 +1225,12 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its
-look, pin and what it sends read in that worktree. Only its own branch: a push of another branch from
-its worktree - your branch, or main, which a worktree shares with the project - is refused before
-any question, whatever the judge would say ("an agent's working copy pushes only its own branch: the
-Orchestrator pushes the project's branches"); the Orchestrator's own push of another branch in the
-project is asked.
+look, pin and what it sends read in that worktree. A push from its worktree of another branch than
+the one checked out there - your branch, or main, which a worktree shares with the project - is
+refused before any question, whatever the judge would say ("an agent's working copy pushes only its
+own branch: the Orchestrator pushes the project's branches"); a push of the branch checked out in it
+is asked as any push (also where an agent switched its worktree onto another branch: the base did
+the same); the Orchestrator's own push of another branch in the project is asked.
 
 **A pull request** goes on the same question: `take_in`'s way `pull_request` - a push of the work's
 branch to origin as one commit, and `gh pr create` - and the git tool's `pull_request`. The question is
