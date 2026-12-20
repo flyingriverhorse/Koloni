@@ -62,6 +62,7 @@ Other things an agent does at Full auto:
 | Changing a file | Runs |
 | Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Runs |
 | Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) with a file tool | Card |
+| Reading a secret file (`.env`, a key, …) with a file tool | Card |
 | Writing over an existing secret file with a file tool | Card |
 | Writing with a file tool in the folder's `.koloni/` - but its scratch `tmp/` ([which](#the-folders-koloni)) | Card |
 | A web search, a web request that only fetches a page (a plain GET) | Runs |
@@ -124,7 +125,7 @@ run on a leave you gave before ("KOLONİ did not run this: …, and nobody is he
 | In `.koloni/` | A command |
 |---|---|
 | `tmp/` - the agents' scratch | Free: judged as any path, no fact of `.koloni`'s |
-| `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search - goes to the judge with the fact that it reads `.koloni`; a write, a delete or a program run there is not run |
+| `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search - runs as any read; a write, a delete or a program run there is not run |
 | Everything else: `rules.md`, `knowledge/`, and an older KOLONİ's `recipes/` and `shared/` | A read goes to the judge ("it reads .koloni, the folder's KOLONİ rules and settings"); a change is not run |
 
 Each worktree and copy is one agent's work: that agent works in it as its own folder. A search told to pass `.koloni`
@@ -136,13 +137,11 @@ shell stands and it goes into `.koloni/tmp` from there, the judge is told so.
 
 A command never does. These still wait for you:
 
-<video src="../videos/approval.webm" poster="../../videos/approval.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: the Orchestrator asks to change .github/AGENTS.md, a file that steers agents, and Approve lets it write"></video>
-
-*An agent asks, you approve: **Approve** on a file change's card, and the answer goes on.*
-
 - **A file change that asks** - a file that steers agents (`.github/AGENTS.md`, `.claude/`, …) or an existing secret
   file, written with a file tool - shows the diff, with **Approve** and **Reject**. After it is written you can still
   **Revert** it.
+- **"Read a secret file?"** - a file tool's read of `.env`, a key or the like - offers **Allow once** and **Reject**.
+  There is no rule for secret files. (A command that names one is the judge's, told so.)
 - **"Make this request?"** - a web request that sends data - offers **Send once**, **Always allow GET to …** (for that
   site) and **Reject**.
 - **"Read outside the project?"** and a change outside it with a file tool ([A read outside the
@@ -158,7 +157,7 @@ A command never does. These still wait for you:
 
 No new **Always run** rule is made since 0.2.1: the card that made one is gone. The rules a chat kept from before are
 still read: a **narrow** rule - one that names its task (`npm test`, `python gen.py`, `make build`) - lets its very
-line by with no judge, run at the project's root, in a chat's own answer. It never covers a line that harms or that
+line by with no judge, run at the project's root. It never covers a line that harms or that
 KOLONİ found a fact about (above), a line that runs a program an agent wrote (an agent's write of the program, its
 `package.json`, `.npmrc`, lock, `pyproject.toml`, a `tsconfig`, a `.venv` - the judge reads it then), a line with one
 word more than the rule (`npm test -- --x`), or a **broad** rule's line (`npm`, `git`, `npm install`, `docker run`,
@@ -166,6 +165,10 @@ word more than the rule (`npm test -- --x`), or a **broad** rule's line (`npm`, 
 
 You see and remove the rules on the [Project page](project-page.md#runs-without-asking) › **Runs without asking** ›
 **Show the rules**.
+
+Likewise a line you marked **Don't ask about this line again here** on a judge's card before 0.2.1 is still let by in
+that project, while the program it runs is unchanged - never one that harms or that KOLONİ found a fact about. Such
+marks cannot be listed or removed in the app; a changed file makes its line another one.
 
 ### Known limits
 

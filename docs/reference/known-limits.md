@@ -377,8 +377,8 @@ messages.
       as inside anywhere in it, which is wider than `read_file`'s reach from a copy.
 - A `git diff` or `git status` command at the project's top runs unasked as a read, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
-  agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The
-  tool's switch to a branch that is there, a stash brought back and a pull ask first only where a
+  agent may write) name it. The `git` tool tells Full auto's judge in that case; a typed `git diff` does not yet. The
+  tool's switch to a branch that is there, a stash brought back and a pull are judged so only where a
   `.gitattributes` in the folder is changed or new: attributes the other branch, the stash or the remote
   brings are not read first.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) is a net, not a wall - since 0.2.1 no command waits on
@@ -421,6 +421,9 @@ messages.
       handed that an agent wrote is). A broad rule (`npm`, `make`, `python`, `pytest -x`, `npm
       install`, `docker run`, `git remote`) does not; a sub-command KOLONİ does not list as taking
       whatever it is handed counts as narrow.
+    - A line marked **Don't ask about this line again here** on a judge's card before 0.2.1 is still let by
+      in that project while its program is unchanged (never one that harms or has a fact); such marks cannot
+      be listed or removed in the app.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
       as the agent's: a narrow rule whose line runs it, or the user's own test command, lets it by
       with no judge, and the judge is not shown its text.

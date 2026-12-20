@@ -45,7 +45,8 @@ changes a chat's or a project's teams is refused by name: reload it.
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below). What
-still asks on a card: a file change that steers agents (`AGENTS.md` alone does not) or writes over a secret file, a
+still asks on a card: a secret file read with a file tool, a file change that steers agents (`AGENTS.md` alone does
+not) or writes over a secret file, a
 change outside the project, a read outside it with the judge off (with the judge on, the judge decides), a web
 request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
 the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid model and Plan

@@ -48,13 +48,9 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
 - **Elsewhere** lists what waits in other chats, the To-do list and memory.
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
-<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait on a question; the line under the message box opens Ready for you, the panel answers this chat, the page lists the other, and Open chat answers it there"></video>
+<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, the panel answers this chat, the page lists the other, and Open chat answers it there"></video>
 
 *Ready for you: the panel answers this chat, the page goes to another.*
-
-![The Ready for you panel open beside the chat: the Orchestrator asks to change .github/AGENTS.md, a file that steers agents, with Approve and Reject](../images/ready-approval.png)
-
-*An approval card under **This chat** in the **Ready for you** panel, and the same card in the chat.*
 
 ### The page
 

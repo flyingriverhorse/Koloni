@@ -43,8 +43,8 @@ A tool switched off here is given to no agent, whatever its role says. Claude Co
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
 where its role has them and they are on, and each asks you on the same card as for any agent. While either is off, a command that
-reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) asks you on a card at
-every level, Full auto too.
+reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
+run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)).
 
 ## Every tool, by group
 
@@ -57,7 +57,7 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 | Group | Tools |
 |---|---|
 | **Files** | List folders · Read files · Search · Look at images · Write files (asks) · Edit files (asks) · Show you a file · Diagram pictures · Ask for a folder (asks) |
-| **Commands** | Run commands (asks) |
+| **Commands** | Run commands (asks: no card since 0.2.1 - Full auto's judge looks at a command first) |
 | **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
 | **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
 | **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
