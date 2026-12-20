@@ -664,12 +664,14 @@ def _since(root: Path, path: str, rows: list[tuple]) -> list[tuple[str, str]] | 
             cut = n + 1
         elif before_sha in start:
             cut = n
+    # (a watched write anywhere since: before a delete's answer, which `whole` would stage whole -
+    # `whose` may say "probably"; this is a claim of exact lines)
+    if any(row[5] == "cli" for row in rows[cut:]):
+        return WHY_WATCHED
     texts = []
-    for kind, before_sha, after_sha, before, after, origin in rows[cut:]:
+    for kind, before_sha, after_sha, before, after, _origin in rows[cut:]:
         if kind == "delete":
             return WHY_DELETED
-        if origin == "cli":  # (`whose` may say "probably"; this is a claim of exact lines)
-            return WHY_WATCHED
         if sha256_text(before) != before_sha or sha256_text(after) != after_sha:
             return WHY_DIGESTS
         texts.append((before or "", after))

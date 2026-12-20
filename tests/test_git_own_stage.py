@@ -230,6 +230,18 @@ def test_a_file_wholly_of_writes_seen_while_a_cli_worked_is_not_staged_whole(rep
     said = staged_own(repo, monkeypatch, {"lib.js": [first, second]})
     assert said == own_stage.not_staged("lib.js", own_stage.WHY_WATCHED), said
     assert index(repo) == b"one\ntwo\nthree\n"
+    # (a delete of its own, then the file made again as watched: the watched row is seen first -
+    # `whole` stages a file whole on any answer of `_since` but this one)
+    gone = (
+        "delete",
+        sha256_text("one\ntwo\nthree\n"),
+        sha256_text(""),
+        "one\ntwo\nthree\n",
+        "",
+        "",
+    )
+    again = wrote(repo, None, "// TODO(me)\nnew\n", origin="cli")
+    assert own_stage._since(repo, "lib.js", [gone, again]) == own_stage.WHY_WATCHED
 
 
 def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo, monkeypatch):  # noqa: F811
