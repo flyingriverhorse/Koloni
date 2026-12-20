@@ -661,9 +661,8 @@ MAX_MESSAGE_CHARS = 8000
 CAN = {
     "continue": "it has finished; it carries on with its own tools and can change things",
     # (only one that has finished, the sender not above it: one at work is handed it as a note)
-    "answer": "it has finished: in one reply it answers from what it knows and can read files - "
-    "that reply changes no file (it may keep a note, or learn its guide again), and its finished "
-    "work stays as it is",
+    "answer": "it has finished: in one reply it answers from what it knows, reads files, may keep "
+    "a note or learn its guide again - it changes no file, and its finished work stays as it is",
     "note": "it is at work; your message is left for it and handed to it at its next step, "
     "if it takes one, and you get no reply unless it messages you",
     # A CLI at work whose turn KOLONİ can write into.

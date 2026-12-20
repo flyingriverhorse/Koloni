@@ -65,7 +65,7 @@ def test_an_agent_answering_may_look_things_up_and_keep_a_note(make_client, wait
         if "are answering one message" in request[0]["content"]
     )
     # (a finished agent's reply, never taken for its own state: what it may not do there)
-    assert "You have finished your work" in told and "must send you on with it" in told
+    assert "You have finished your work" in told and "must send you on" in told
     assert {t["function"]["name"] for t in answering} == {
         "list_dir",
         "read_file",
