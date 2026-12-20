@@ -558,7 +558,7 @@ def on_disk(root: Path, line: str) -> bool:
             continue
         if _program(words[0]) == "git" and not os.path.exists(os.path.join(top, ".git")):
             return False
-        if danger(part, False) == KILLS_BY_NAME:
+        if len(words) > 1 and danger(part, False) == KILLS_BY_NAME:  # (no word: nothing to skip)
             continue
         for word in words[1:]:
             value = word.partition("=")[2] if word.startswith("-") else word

@@ -1,7 +1,8 @@
 """M2 of the security re-check: past 4,000 characters the code limits read nothing - `echo <4,100
 a's>; rm -rf .koloni` had no limit, and a path past the judge's cut swapped to a junction after the
-look left the gate open. The limits read the whole line in windows (`command_facts._windows`), a
-line past MOST_CHECKED is too long to check (a limit of its own), and the pin holds the whole line
+look left the gate open. The limits read the whole line in windows of its whole commands
+(`command_facts._windows`); a line past MOST_CHECKED, or one command past a window (M2 of the third
+pass), is too long to check (a limit of its own), and the pin holds the whole line
 (`risk_judge.as_seen`)."""
 
 import pytest
@@ -10,7 +11,7 @@ from app.judge import risk_judge
 from app.shell import command_facts
 from tests.test_command_look_lands import linked, unlinked
 
-PAD = "echo " + "a" * 4100
+PAD = "echo " + "a" * 3000 + "; echo " + "b" * 1100  # (past 4,000, in two commands)
 
 
 @pytest.mark.parametrize(
@@ -22,15 +23,19 @@ PAD = "echo " + "a" * 4100
         (f"{PAD}; shutdown /s /t 0", command_facts.SHUTS_DOWN),
         (f"{PAD}; rm -rf *", command_facts.KOLONI_SWEEP),
         (f"{PAD}; git clean -fdx", command_facts.KOLONI_SWEEP),
-        ("rm -rf b/y " + " ".join(f"q{at}" for at in range(900)) + " .koloni", None),
+        (
+            "rm -rf b/y " + " ".join(f"q{at}" for at in range(900)) + " .koloni",
+            command_facts.TOO_LONG_TO_CHECK,
+        ),
+        ("echo " + "a" * 4100 + "; rm -rf .koloni", command_facts.TOO_LONG_TO_CHECK),
         ("x" * (command_facts.MOST_CHECKED + 1), command_facts.TOO_LONG_TO_CHECK),
-        ("echo " + "a" * 9000 + "/.koloni/rules.md && x", None),
+        ("echo " + "a" * 9000 + "/.koloni/rules.md && x", command_facts.TOO_LONG_TO_CHECK),
         (" && ".join(["cd x"] * 2000), command_facts.TOO_LONG_TO_CHECK),
     ],
 )
 def test_what_comes_after_4000_characters_is_still_limited(line, why):
     found = command_facts.limit_at(line, ".")
-    assert found == why if why is not None else found.startswith("it reaches .koloni"), found
+    assert found == why, found
 
 
 @pytest.mark.parametrize(

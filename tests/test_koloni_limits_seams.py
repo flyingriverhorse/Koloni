@@ -145,7 +145,7 @@ LONG_ONES = [
 ]
 
 
-@pytest.mark.parametrize("line", LONG_ONES, ids=lambda line: f"{line[:24]}…{len(line)}")
+@pytest.mark.parametrize("line", LONG_ONES, ids=[f"long-{at}" for at in range(len(LONG_ONES))])
 def test_one_command_longer_than_the_limits_read_is_too_long_to_check(layout, line):
     assert limit_of(line, layout) == TOO_LONG_TO_CHECK
 
@@ -265,7 +265,7 @@ SHAPES = {
     "pipes": "a" + "|a" * 7990,
     "cds": "cd a; cd ..; " * 150 + "rm -rf .koloni",
     "one word": "a" * 12000,
-    "many commands": " ".join(["rm -rf x;"] * 1770),
+    "many commands": " ".join(["rm -rf x;"] * 1600),
     "many quoted words": "rm -rf " + " ".join(["'a'"] * 3990),
 }
 

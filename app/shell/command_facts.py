@@ -465,7 +465,7 @@ def limit(
         return changed
     if _sweeps_top(shell) or _lists_and_sweeps(shell):
         return KOLONI_SWEEP
-    if harms(shell, False) and _globs_koloni(shell):
+    if _globs_koloni(shell) and harms(shell, False):  # (harms is the slower look)
         return KOLONI_WRITE
     plain = without_code(shell)
     if _SHUTS_DOWN.search(plain):
@@ -576,76 +576,42 @@ def limit_at(
 
 
 # The most of a line the code limits read (M2 of the security re-check: past MOST_READ they read
-# its windows); a longer line is refused as too long to check - 16 KB was read in 2.3 s at most.
+# it in windows of its whole commands); a longer line is refused as too long to check, and so is
+# one command longer than a window (M2 of the third pass: cut into runs of its words, it held no
+# limit where a run had no words, and took minutes) - such a command is to be split.
 MOST_CHECKED = 16_000
 TOO_LONG_TO_CHECK = "it is longer than KOLONİ can check for its own limits: split it"
-# A program and its switches before the words of a part longer than a window (`_windows`).
-_HEAD = re.compile(r"\s*\S+(?:\s+[-/]\S*){0,20}")
 
 
 def _windows(command: str) -> list[str] | None:
     """`command` for the limits in windows of about MOST_READ characters (M2 of the security
-    re-check: padding of 4 KB hid what came after it): whole parts together, cut only where a part
-    ends (its `;`, `&&` or `|` kept), each after every `cd` part before it; a part longer than a
-    window in pieces of its words, each after the part's program and switches (a word longer than
-    a window in overlapping pieces: `_chopped`). None - too long to check - for `cd` parts that
-    fill a quarter of one."""
-    if len(command) <= MOST_READ:
+    re-check: padding of 4 KB hid what came after it): whole, where it is no longer as the limits
+    read it (`as_shell_splits`: a long commit message is one word); else its whole commands
+    together, cut only where one ends (its `;`, `&&` or `|` kept), each after every `cd` command
+    before it. None - too long to check - for one command longer than a window, or `cd` commands
+    that fill a quarter of one."""
+    if len(as_shell_splits(command)) <= MOST_READ:
         return [command]
-    ends = [found.end() for found in _PARTS.finditer(command)]
-    pieces = [
-        command[start:end] for start, end in zip([0, *ends], [*ends, len(command)], strict=True)
-    ]
+    pieces = _parts_of(command)
+    if any(len(piece) > MOST_READ for piece in pieces):
+        return None
     windows: list[str] = []
     cds, now = "", ""
     for piece in pieces:
-        for bit in _bits(piece):
-            if now and len(cds) + len(now) + len(bit) > MOST_READ:
-                windows.append(cds + now)
-                cds += "".join(one for one in _parts_of(now) if _CD.search(one))
-                if len(cds) > MOST_READ // 4:
-                    return None
-                now = ""
-            now += bit
+        if now and len(cds) + len(now) + len(piece) > MOST_READ:
+            windows.append(cds + now)
+            cds += "".join(one for one in _parts_of(now) if _CD.search(one))
+            if len(cds) > MOST_READ // 4:
+                return None
+            now = ""
+        now += piece
     return [*windows, cds + now] if now else windows
 
 
 def _parts_of(text: str) -> list[str]:
-    """The parts of a window's text, each with its separator (`_windows`' `cd`s carried on)."""
+    """A text's commands, each with its separator (`_windows`)."""
     ends = [found.end() for found in _PARTS.finditer(text)]
     return [text[a:b] for a, b in zip([0, *ends], [*ends, len(text)], strict=True)]
-
-
-def _bits(piece: str) -> list[str]:
-    """A part as `_windows` reads it: itself, or - longer than a window - its program and switches
-    before each run of its words that fits beside them, each run ending the part (`;`)."""
-    if len(piece) <= MOST_READ:
-        return [piece]
-    head = _HEAD.match(piece)
-    lead = head[0] if head else ""
-    most = MOST_READ - len(lead) - 2
-    words = [bit for word in piece[len(lead) :].split() for bit in _chopped(word, most)]
-    runs, run = [], ""
-    for word in words:
-        if run and len(lead) + len(run) + len(word) + 1 > MOST_READ:
-            runs.append(f"{lead} {run};")
-            run = ""
-        run = f"{run} {word}" if run else word
-    return [*runs, f"{lead} {run};"] if run else runs
-
-
-# How far each piece of a chopped word reaches into the next (`_chopped`): a name a limit reads
-# (`.koloni`, a program's) is never cut by a seam unseen.
-_OVERLAP = 256
-
-
-def _chopped(word: str, most: int) -> list[str]:
-    """A word in pieces of at most `most` characters, each `_OVERLAP` into the next; itself where it
-    fits."""
-    if len(word) <= most:
-        return [word]
-    step = max(most - _OVERLAP, 1)
-    return [word[at : at + most] for at in range(0, len(word) - _OVERLAP, step)]
 
 
 def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | None) -> bool:

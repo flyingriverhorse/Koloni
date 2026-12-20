@@ -64,12 +64,14 @@ _VARIABLE = re.compile(
 )
 _NAMED = re.compile(r"(?i)koloni_runtime_root")
 # ...beside a held folder's name: code that builds a path into one from it.
-_INTERPRETER = r"(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?(?:\.exe)?"
+# (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
+# quadratic, 1.3 s on 16 KB)
+_INTERPRETER = r"(?:[^\s;&|(]*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?(?:\.exe)?"
 _FED = re.compile(rf"(?i)(?:^|[\s;&|(]){_INTERPRETER}\b[^\n]*?<<")
 _PIPED = re.compile(rf"(?i)\|\s*{_INTERPRETER}(?:\s|$)")
 # The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
 CODE = re.compile(
-    r"""(?is)(?:^|(?<=[\s;&|(]))(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?"""
+    r"""(?is)(?:^|(?<=[\s;&|(]))(?:[^\s;&|(]*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?"""
     r"""(?:\.exe)?\s+(?:-\w+\s+)*?(?:-c|-e|-p|-r|--eval|--print)\s+"""
     r"""(@'.*?\n'@|@".*?\n"@|"[^"]*"|'[^']*')"""
 )
