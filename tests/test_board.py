@@ -514,7 +514,7 @@ def test_an_agent_answering_a_message_neither_writes_nor_reads_the_notebook(
     ]
     assert len(answering) == 2
     for request, tools in answering:
-        assert names(tools) == ["list_dir", "read_file", "search", "recall"]
+        assert names(tools) == ["list_dir", "read_file", "search", "remember", "recall"]
         assert "shared notebook" not in json.dumps(request)  # nothing was handed to it
     # the note waited for the Lead's own work
     assert shown(model.calls_of["Lead"][-1], "the tester's note") == 1
