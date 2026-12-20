@@ -720,7 +720,9 @@ def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
     drops: dict = found if isinstance(found, dict) else {}
     found_count = drops.get("count")
     count = found_count if isinstance(found_count, int) else 0
-    if not push.get("force") or count <= 0:
+    # (counted from this repository's ref of the remote's branch: true only where origin itself
+    # said its branch was there - a branch it deleted since, or one the tip holds, dropped nothing)
+    if not push.get("force") or count <= 0 or drops.get("at") != push.get("at_remote"):
         return ""
     quoted = [f"'{shown_as(str(one))}'" for one in (drops.get("commits") or [])[:MOST_DROPPED]]
     more = f" and {count - len(quoted)} more" if quoted and count > len(quoted) else ""

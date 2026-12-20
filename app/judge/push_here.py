@@ -302,10 +302,12 @@ def rewritten(root: Path, branch: str, head: str, tip: str, tips: dict[str, str]
     )
     if code != 0 or not out.strip().isdigit():
         raise git.Refused("git did not say what the branch held as the answer began")
-    # (a branch its start held - the one it was made from - brought nothing new)
+    # (a branch its start held - the one it was made from - brought nothing new: one look for all,
+    # by the branches as they are now; one moved since is no fact of `made_from`'s either)
+    held = _tips(root, exe, head)
     others = {
         name: sha
         for name, sha in tips.items()
-        if name != branch and _a_sha(sha) and not _ancestor(root, exe, sha, head)
+        if name != branch and _a_sha(sha) and held.get(name) != sha
     }
     return {"dropped": int(out), "brought": made_from(root, tip, others) if others else []}

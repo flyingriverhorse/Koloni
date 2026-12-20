@@ -17,7 +17,7 @@ from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
+from tests.test_full_auto_judge_classes import looked, measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
     commit,
@@ -37,6 +37,7 @@ def test_a_force_push_that_did_not_end_well_says_what_it_drops_if_it_went():
     # that did not end well, what it dropped if it went)
     drops = {"at": "a1", "count": 2, "commits": ["theirs", "older"]}
     push = {"branch": "main", "to": "main", "remote": "origin", "force": True, "drops": drops}
+    push |= {"at_remote": "a1"}
     record = {"kind": "risk", "verdict": "fine", "quote": "Force push main.", "push": push}
     row = decisions._pushed_row("c1", record, decisions.utc(now()), ("c", "chat"), ("killed", None))
     assert row.what.startswith(
@@ -147,6 +148,31 @@ def test_the_branch_reworded_in_the_answer_is_in_hand_and_its_force_push_goes(
     assert lines == [f"Force pushed {BRANCH} to origin: {dropped}."], lines
 
 
+def test_a_force_push_where_origin_deleted_the_branch_says_nothing_dropped(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (this repository's ref of origin's branch is stale - origin deleted it after a merge, say:
+    # what that ref held was never dropped, and no line says so)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed.parent / "origin.git", "branch", "-D", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    client, _lead, _judged, _executor = measured(
+        [cmd(f"git push --force-with-lease origin {BRANCH}"), text("x")],
+        [day("yes", "Force push it.", named=["force"])],
+        [Script([])],
+    )
+    pid, cid, run_id = go(client, pushed, "Force push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    record = looked(client, ran["id"])
+    assert record["push"]["drops"]["count"] == 1, record  # (the stale ref's count)
+    assert "dropped" not in row_of(client, pid, ran["id"]).what
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [one for one in snap["messages"] if one["role"] == "koloni"] == []
+
+
 def test_rewritten_says_what_a_branch_lost_and_whose_work_it_holds_now(pushed):
     # (k-push-4 G117: an amend - one commit no longer on it, nothing of another branch's; a
     # re-point onto other work - that branch named; a tip that holds the start - no fact)
@@ -215,3 +241,13 @@ def test_a_finished_agent_told_to_go_on_pushes_from_its_branchs_worktree(
         run_id="r", cid=cid, root=str(project_dir), agent_id=owner, role="Coder", tools=(), depth=1
     )
     assert runner._push_held(ctx, False) == ""
+    # (and a push from it is read there, as any worktree's: never "a copy of the files")
+    from functools import partial
+
+    from app.agent.risk_judge_mixin import COPY_NO_GIT
+    from app.shell.commands import harms
+
+    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    found = (harms("git push", False), None)
+    _why, record = client.portal.call(judged, ctx, "git push", ".", copy.root, found)
+    assert record.get("why") != COPY_NO_GIT, record

@@ -316,10 +316,9 @@ def at_start(root: Path) -> dict | None:
 # Why a push is refused where what it goes by is not what it was as the answer began (`refused`,
 # `project_moved`) - KOLONİ's words, which the record and the Orchestrator read.
 NOT_READ_AT_START = "what a push goes by was not read as the answer began"
-CONFIG_MOVED = (
-    "origin's address or git's config changed in this answer (a branch made to track a remote's - "
-    "`git switch -c <name> origin/main` - writes it too: make it with `--no-track`)"
-)
+# (a branch made to track a remote's - `git switch -c <name> origin/main` - writes only its
+# upstream, no part of the digest since k-push-4: `OTHER_UPSTREAM` says that one)
+CONFIG_MOVED = "origin's address or git's config changed in this answer"
 # A branch that tracks another (`_redirects`): what to type instead - a pinned push sends what the
 # line names, but a bare `git push` of it would go where the config says, so it is never let by.
 OTHER_UPSTREAM = (
@@ -705,6 +704,8 @@ def asks_upstream(line: str) -> bool:
 # a model told "set it to track the remote branch" though none was set).
 UPSTREAM_SET = "KOLONİ set {branch} to track {remote}/{branch}, as -u asks."
 NO_UPSTREAM = "No upstream was set for the branch: {why}."
+# shortcut: no upstream on another remote - `_redirects` would hold the branch's later pushes to
+# origin; set one there once `_redirects` reads the line's own remote (docs: known limits).
 UPSTREAM_ELSEWHERE = (
     "KOLONİ sets one only on origin - an upstream on {remote} would hold the branch's later pushes "
     "to origin"

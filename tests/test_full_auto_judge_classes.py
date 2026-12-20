@@ -339,6 +339,10 @@ def test_a_force_push_over_a_teammates_commit_not_fetched_is_refused_saying_to_f
     assert ran["status"] == "refused" and ran["judged"]["not_pushed"], ran
     assert ran["judged"]["why"] == FETCH_FIRST and executor.started == []
     assert model_told(client, cid) == push_judge.PUSH_AGAIN.format(why=FETCH_FIRST)
+    # (and KOLONİ's line at the answer's end says the way on too)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    lines = [one["content"] for one in snap["messages"] if one["role"] == "koloni"]
+    assert lines == [f"Not pushed: {BRANCH} → origin - {FETCH_FIRST}."], lines
 
 
 def test_a_force_push_over_a_teammates_commit_fetched_goes_on_the_word_with_what_it_drops(

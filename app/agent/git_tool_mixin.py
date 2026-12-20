@@ -501,7 +501,8 @@ class GitToolMixin:
             # shortcut: git runs in a thread - a Stop meanwhile does not end it: the push or the
             # pull goes on to its end while the turn stops. Run it as a command's process is run
             # (killable by its job) if that bites.
-            done += self._git_ended(ctx, command_id, code, done)  # (an upstream KOLONİ set)
+            upstream = self._git_ended(ctx, command_id, code, done)
+        done += await self._upstream_said(upstream)  # (a push asked with publish: k-push-4)
         return ("succeeded" if code == 0 else "failed"), done
 
     def _git_busy(self: "AgentRunner", ctx: Ctx) -> str | None:
@@ -967,9 +968,11 @@ class GitToolMixin:
         )
         return False, command_id, said
 
-    def _git_ended(self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str) -> str:
-        """An action's command on record as over: KOLONİ did it itself, and what git said; what
-        KOLONİ did after a push that went (`_went`: an upstream set), "" for nothing."""
+    def _git_ended(
+        self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str
+    ) -> dict | None:
+        """An action's command on record as over: KOLONİ did it itself, and what git said; a push
+        that went whose upstream is to be set (`_went`), None for none."""
         self.commands._set(
             ctx.cid,
             command_id,
