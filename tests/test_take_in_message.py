@@ -543,6 +543,9 @@ def test_with_web_off_the_pull_requests_push_is_not_run_and_nothing_reaches_orig
     why = WEB_OFF.format(tool="http_request", what="git push")
     assert (push["command"], push["status"]) == ("git push origin koloni/fix", "refused"), push
     assert push["judged"]["not_run"] and push["judged"]["why"] == why, push
-    assert NOT_RUN.format(why=why) in [t["result"] for t in snap["tool_calls"]][-1]
+    told = next(t for t in snap["tool_calls"] if t["id"] == push["tool_call_id"])["result"]
+    assert NOT_RUN.format(why=why) in told, (
+        told
+    )  # (its own call's: rows of a moment come in any order)
     assert in_git(bare, "branch", "--list") == "main" and gh_calls(log) == []
     assert card(snap)["status"] == "kept"
