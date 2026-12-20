@@ -29,6 +29,8 @@ press them.
 
 ![The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/halve and v0.1](../images/source-control.png)
 
+*The Source Control bar (the picture is from before 0.2.1: the level under the message box reads **Full auto** now).*
+
 ## The bar
 
 - **Its head**: **SOURCE CONTROL**, then **Ask Orchestrator** ([below](#ask-the-orchestrator-from-the-bar)),

@@ -28,8 +28,10 @@ and **Skills** how many skills agents proposed.
 "KOLONİ's own tools, grouped as a role's Tools tab has them: one "by role" is given there; one with a
 switch, switched off here, is given to no agent." Each tool has its cell: green where it runs without
 asking, a honey rim where it waits for your yes on a card ("asks you first, on a card"; [the groups
-below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. Five of them can be
-switched off for every agent at once:
+below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. The page still gives **Write
+files**, **Edit files**, **Run commands** and **Web requests** the honey rim: what asks of them since 0.2.1 is only a
+write of a file that steers agents or over a secret file, and a web request that sends data - a command waits on no
+card ([Permission levels](../use/permissions.md#the-cards)). Five of them can be switched off for every agent at once:
 
 | Tool | What it does |
 |---|---|

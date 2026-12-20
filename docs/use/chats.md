@@ -5,6 +5,8 @@ waits for your word there, and under it each chat with how it stands. **All proj
 
 ![The Chats page: the heading Chats with one row of tools beside it - Search by name, All states, Last activity, New chat, From a GitHub issue…; under it the Now strip across the page with its cells, "Nothing at work; 1 thing waits for your word. Today 9 done. 1 chat ended where you have not looked since. What waits is on Ready for you.", Go to Ready for you, and what the cells mean; under it the project folder, with Project page beside its heading, and its chats, each with Project page and Archive at its right - "Change the agents file" with a honey-rimmed cell and "Waits for your word · File change", "Say hello" with a green cell and "Done · not seen · 1 agent · Local · fake-qwen · 138 tokens", "Review the greeting" with a green cell and "Done · 2 agents · Local · fake-qwen · 312 tokens", "Ideas for the logo" with an empty cell and "No answer yet"](../images/chats.png)
 
+*The Chats page (the picture is from before 0.2.1: **Now** shows the open project's chats by default, "Now this project", and a chat no longer waits on a **Command**).*
+
 ## The list
 
 **Projects**, beside **Show**, chooses what the page lists:

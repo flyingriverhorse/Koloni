@@ -49,7 +49,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 </table>
 
-<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
+<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen"; the canvas and the agent's window were taken before 0.2.1 and still show the level <b>Auto-edit</b> and a <b>No teams</b> picker, both gone.</sub>
 
 ## How it works
 
