@@ -63,7 +63,6 @@ const known = { roles: [], providers: [] }
 const on = {
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
-  onDecideCommand: vi.fn(async () => {}),
   onDecideWeb: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),

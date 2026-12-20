@@ -43,7 +43,7 @@ test("the chat's line over a story's topic has the notebook's button", async () 
     runs: [run('r1', 'completed', { topic_id: 't1' })],
     messages: [userMessage('r1', 'Kodu üret ve doğrula')],
   })
-  const on = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+  const on = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
   render(<MessageList {...on} state={state} />)
   const line = screen.getByRole('separator')
   expect(line).toHaveTextContent('Topic · Story · İki adımlı giriş · 📓 notes')

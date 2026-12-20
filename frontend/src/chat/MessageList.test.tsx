@@ -30,7 +30,6 @@ const handlers = {
   onRemoveQueued: vi.fn(),
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
-  onDecideCommand: vi.fn(),
 }
 
 test('turns are shown in order even when a queued message arrived mid-turn', () => {
@@ -691,7 +690,6 @@ test('what sub-agents ask for is answered in the chat, each request naming who a
       state={asking}
       onDecide={onDecide}
       onDecideRole={onDecideRole}
-      onDecideCommand={onDecideCommand}
       onDecideSpawn={onDecideSpawn}
     />,
   )

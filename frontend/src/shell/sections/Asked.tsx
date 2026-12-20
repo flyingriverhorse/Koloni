@@ -19,17 +19,9 @@ const OPENING_WHY =
 
 /** Full auto's judge (0.1.9): what it does and costs, in sight under its box; the rest behind ⓘ. */
 const JUDGE_SHOWN =
-  'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.'
+  'A small model looks at each command that is no read or ordinary work, told what KOLONİ found. One request of your Judge model (below) for each such command, on your plan or your bill.'
 const JUDGE_REST =
-  'At Full auto - whether you are there or not: an answer, an agent that works on after it, an answer its report wakes - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused (Refuse and go on, under More) or waits for you on a card (Ask me). Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. It is asked even when its provider’s window reads full - it spends credits there as your agents do. Only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most); where every one refuses, the command runs as with this switch off, and Ready for you lists the answer’s such commands in one row. One it cannot get an answer for otherwise - no model, no answer it can read - waits for you on a card, and the chat says why. Off: Full auto as before.'
-/** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does - a new
- *  install's default since 0.1.13 -, or a card; the row under More. */
-const JUDGE_RISKY: [value: AppSettings['judge_risky'], label: string][] = [
-  ['refuse', 'Refuse and go on'],
-  ['ask', 'Ask me'],
-]
-const RISKY_WHY =
-  'Only while Full auto’s judge is on (above). Refuse and go on (the default since 0.1.13; an install from before keeps its choice): the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in an answer, the agent is told once to stop trying such commands and to say what is left; for the rest of the answer each command only the judge would look at is refused without asking it. Ask me: it waits for you on a card, “KOLONİ’s judge: …”. A card the judge could not answer for (no answer in time, none it could read) waits at either.'
+  'At Full auto no command waits on a card (0.2.1). Whether you are there or not, a command that is no read nor ordinary work (tests, compilers and checkers, local git, your own test command unless it runs a program an agent wrote) is sent to the model first, with your words and what KOLONİ found on its own look - a path outside the project, a file named like a secret, a line it cannot read, a file that steers later answers. One it finds risky does not run: its agent is told a general reason and goes on, the command’s row and Decided for you show the judge’s sentence, and you can allow it from Not done. After 3 refusals in a row or 20 in an answer the agent is told to stop trying. Where the judge cannot look - no model, no answer in time or none it can read, every model refused for want of room - the command runs on its agent’s own reading, and its row says so. A few things never run whatever is said: a change of .koloni, a stop of KOLONİ itself, what reaches the internet while web access is off. Off: commands run with no judge, as in a session with its checker off.'
 
 /** What a link or Ctrl+K asked of the section, each time with a new count: More open. */
 export type AskedFor = { what: 'more'; n: number }
@@ -37,7 +29,7 @@ export type AskedFor = { what: 'more'; n: number }
 /**
  * Settings › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge and the
  * model it asks (kept as it is chosen; The app's Agents before); what the Orchestrator's question does while you are
- * away and when a sub-agent asks; under More, what the judge does with a command it finds risky, the deletes KOLONİ checks, how long a command
+ * away and when a sub-agent asks; under More, the deletes KOLONİ checks, how long a command
  * may take and what of your secret files commands see.
  * Its Save sends what changed. (What runs without asking, where commands run and the secret variables they may see are
  * the Project page's.)
@@ -75,8 +67,7 @@ export function useAsking(settings: AppSettings, more?: number) {
       <h3>While you’re away</h3>
       {away.row}
       {opening.row}
-      <More count={5} set={askedMore(settings)} bad={!commands.valid} asked={more}>
-        {judge.risky}
+      <More count={4} set={askedMore(settings)} bad={!commands.valid} asked={more}>
         {disposable.row}
         {commands.view}
       </More>
@@ -177,18 +168,13 @@ function useOpening(settings: AppSettings) {
   }
 }
 
-/** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -
- *  and, for More (`risky`, 0.1.11), what it does with a command it finds risky (refused unless you say Ask me, 0.1.13;
- *  not while it is off). */
+/** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ
+ *  (0.2.1: its "risky" is refused, never a card - no choice under More). */
 function useFullAutoJudge(settings: AppSettings) {
   const [on, setOn] = useField(settings.full_auto_judge)
-  const [risky, setRisky] = useField(settings.judge_risky)
   return {
-    patch: {
-      ...(on !== settings.full_auto_judge && { full_auto_judge: on }),
-      ...(risky !== settings.judge_risky && { judge_risky: risky }),
-    },
-    now: { full_auto_judge: on, judge_risky: risky },
+    patch: on === settings.full_auto_judge ? {} : { full_auto_judge: on },
+    now: { full_auto_judge: on },
     row: (
       <Marked from={fromOf(on, settings.full_auto_judge, USUAL.full_auto_judge)}>
         <label className="choice">
@@ -201,29 +187,6 @@ function useFullAutoJudge(settings: AppSettings) {
           </span>
         </label>
       </Marked>
-    ),
-    risky: (
-      <Row
-        label="When the judge finds a command risky"
-        htmlFor="judge-risky"
-        doc={GUIDE.fullAutoJudge}
-        why={RISKY_WHY}
-        from={fromOf(risky, settings.judge_risky, USUAL.judge_risky)}
-      >
-        <select
-          id="judge-risky"
-          className="input"
-          value={risky}
-          disabled={!on}
-          onChange={e => setRisky(e.target.value as AppSettings['judge_risky'])}
-        >
-          {JUDGE_RISKY.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </Row>
     ),
   }
 }

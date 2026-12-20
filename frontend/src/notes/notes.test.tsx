@@ -52,7 +52,6 @@ const handlers = {
   onRemoveQueued: () => {},
   onOpenChange: () => {},
   onDecide: async () => {},
-  onDecideCommand: async () => {},
 }
 
 afterEach(() => resetStoreForTests())

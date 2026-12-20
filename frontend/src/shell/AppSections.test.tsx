@@ -394,26 +394,24 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
   judgeServer()
-  renderApp(vi.fn(), { judge_risky: 'ask', disposable_deletes: true, hide_secrets: false, canary: false })
+  renderApp(vi.fn(), { disposable_deletes: true, hide_secrets: false, canary: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   // (0.1.11: the secret variables commands may see are the Project page's: not said here)
   const folded =
     'agents delete what is disposable without asking, secret files are not hidden from commands, no planted test key'
-  // (Ask me, under More - not its default since 0.1.13 - is named on its button; the sentence says it with the judge's)
-  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    `More · 5 settings, 4 yours: a command the judge finds risky waits for you on a card, ${folded}`,
-  )
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 4 settings, 3 yours: ${folded}`)
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
-  expect(said()).toContain('one it finds risky waits for you on a card')
-  expect(said()).not.toContain('a command the judge finds risky waits')
+  // (0.2.1: a "risky" is refused, never a card - no choice of it under More)
+  expect(said()).toContain('one it finds risky is refused')
+  expect(said()).not.toContain('on a card')
 })
 
-test('Ask me is named on More’s button only while Full auto’s judge is on - off, no judge looks at commands', async () => {
+test('with Full auto’s judge off no judge looks at commands', async () => {
   judgeServer()
-  renderApp(vi.fn(), { full_auto_judge: false, judge_risky: 'ask' })
+  renderApp(vi.fn(), { full_auto_judge: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 5 settings, all at their defaults',
+    'More · 4 settings, all at their defaults',
   )
   expect(said()).toMatch(/^At Full auto no judge looks at commands/)
   expect(said()).not.toContain('on a card')

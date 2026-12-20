@@ -8,7 +8,7 @@ import { useApp } from '../state/store'
 import { SkillShown } from '../agents/SkillApproval'
 import { MessageList } from './MessageList'
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 
 const warning = (over: Partial<InjectionWarning> = {}): InjectionWarning => ({
   id: 7,

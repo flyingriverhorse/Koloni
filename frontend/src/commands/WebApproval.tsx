@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { errorText } from '../api/client'
 import type { ToolCall, WebRequest } from '../api/types'
 import { CardMore } from '../shell/CardMore'
-import type { CommandDecision } from './CommandApproval'
+/** A web request's card's answer: once, always (its host or site on the chat's list), or no. */
+export type WebDecision = 'once' | 'always' | 'reject'
 
 interface Props {
   request: WebRequest
@@ -11,7 +12,7 @@ interface Props {
   call?: ToolCall
   /** Asked for an expert, whose every search is asked (K-uzman): no "always" is offered. */
   expert?: boolean
-  onDecide: (decision: CommandDecision) => Promise<void>
+  onDecide: (decision: WebDecision) => Promise<void>
 }
 
 /** K-tarayici-disari A2: what each action on a site's page asks. */
@@ -105,7 +106,7 @@ export function WebApproval({ request, call, expert = false, onDecide }: Props) 
       : null
   const place = request.host?.includes('://') ? request.host : `https://${request.host}`
 
-  async function decide(decision: CommandDecision) {
+  async function decide(decision: WebDecision) {
     setBusy(true)
     setError(null)
     try {

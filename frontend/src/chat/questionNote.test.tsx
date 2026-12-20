@@ -81,7 +81,7 @@ test('Talk: a question’s and an answer’s words are data - drawn as they are,
   expect(container.querySelectorAll('.said-plain')).toHaveLength(2)
 })
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 
 test('the chat shows who asked what, not KOLONİ’s note to the model; its reminder and its end are not drawn', () => {
   const reminder = note('m', { part: 'reminder' }, '2026-10-05T10:00:04Z')

@@ -91,7 +91,6 @@ const handlers = {
   onRemoveQueued: () => {},
   onOpenChange: () => {},
   onDecide: async () => {},
-  onDecideCommand: async () => {},
 }
 
 test('a message to another agent reads as who it is for', () => {

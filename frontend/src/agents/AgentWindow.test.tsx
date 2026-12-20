@@ -1046,7 +1046,7 @@ test('while it works the panel says it has no report yet and what it is on now; 
   expect(screen.getByText('Tokens').nextElementSibling).toHaveTextContent(/^– in \/ – out$/)
 })
 
-test('a command that waits for the user is at the top of the panel and the last step of the window, the chat’s own card in both', () => {
+test('an old chat’s command that still waits on a card is no card in the panel nor the window (0.2.1)', () => {
   const waits = convState({
     runs: [run('r')],
     agents: [agent('r', 'running', { task: 'Measure it' })],
@@ -1059,37 +1059,13 @@ test('a command that waits for the user is at the top of the panel and the last 
       command('k1', 'r', { tool_call_id: '2', command: 'python measure.py', status: 'proposed', exit_code: null }),
     ],
   })
-  const card = (c: { id: string; command: string }) => (
-    <div key={c.id} role="group" aria-label="Run this command?">
-      {c.command}
-    </div>
-  )
-  render(<Inspector state={waits} selectedId="agent:r" onClose={() => {}} renderCommandApproval={card} />)
+  // (0.2.1: no command waits on a card - an old chat's that still says "proposed" is no card in either, and nothing breaks)
+  render(<Inspector state={waits} selectedId="agent:r" onClose={() => {}} />)
   const panel = screen.getByRole('complementary', { name: 'Inspector' })
-  const asks = within(panel).getByRole('group', { name: 'Run this command?' })
-  expect(asks).toHaveTextContent('python measure.py')
-  expect(
-    asks.compareDocumentPosition(within(panel).getByText(/^Asked by/)) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
+  expect(within(panel).queryByRole('button', { name: 'Run once' })).toBeNull()
   cleanup()
-  const { container } = render(
-    <AgentWindow
-      state={waits}
-      agentId="r"
-      onClose={() => {}}
-      onOpenChange={() => {}}
-      onSelectAgent={() => {}}
-      renderCommandApproval={card}
-    />,
-  )
-  const last = container.querySelector('.agent-story > li:last-child') as HTMLElement
-  expect(within(last).getByRole('heading', { level: 4 })).toHaveTextContent('Waits for you')
-  expect(within(last).getByRole('group', { name: 'Run this command?' })).toHaveTextContent('python measure.py')
-  // (the command is not a step of its own as well)
-  expect(Array.from(container.querySelectorAll('.agent-story h4')).map(h => h.textContent)).toEqual([
-    'Looked around',
-    'Waits for you',
-  ])
+  render(<AgentWindow state={waits} agentId="r" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />)
+  expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
 })
 
 test('what is not known is not shown: no made-up line on top, and no count for what was not done', async () => {

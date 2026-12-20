@@ -96,7 +96,6 @@ const state = convState({
 const on = {
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
-  onDecideCommand: vi.fn(async () => {}),
   onDecideWeb: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),
@@ -188,14 +187,13 @@ test('each is answered from the list, at its own card; a question no longer aske
   const questions = screen.getByRole('region', { name: 'Needs your answer' })
   await userEvent.click(within(questions).getByRole('button', { name: 'hey' }))
   expect(on.onAnswer).toHaveBeenCalledWith('q', 'hey')
-  // (once on its question's card - the one no longer asked is not listed, and no line over the card says it again - and
-  // once over its command)
-  expect(within(questions).getAllByText('Coder asks')).toHaveLength(2)
+  // (once on its question's card - the one no longer asked is not listed, and no line over the card says it again)
+  expect(within(questions).getAllByText('Coder asks')).toHaveLength(1)
   expect(screen.queryByText('Which colour?')).toBeNull()
 
   const decisions = questions
-  await userEvent.click(within(decisions).getByRole('button', { name: 'Run once' }))
-  expect(on.onDecideCommand).toHaveBeenCalledWith('cmd', 'once')
+  // (0.2.1: an old chat's command that still waits is no card on the list)
+  expect(within(decisions).queryByRole('button', { name: 'Run once' })).toBeNull()
   // B-128: the clash's card is here, its file to copy by hand.
   expect(
     within(within(decisions).getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml'),
@@ -242,15 +240,7 @@ test('B-128: in the chat, a Take in that met a clash is not answered - its card 
     ],
     merges: [merge('clash')],
   })
-  render(
-    <MessageList
-      state={chat}
-      onRemoveQueued={vi.fn()}
-      onOpenChange={vi.fn()}
-      onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
-    />,
-  )
+  render(<MessageList state={chat} onRemoveQueued={vi.fn()} onOpenChange={vi.fn()} onDecide={vi.fn()} />)
   // (Its one file changed on both sides: nothing to take in, only to copy by hand - or Discard.)
   expect(screen.queryByRole('button', { name: 'Take in' })).toBeNull()
   const [apply] = screen.getAllByRole('group', { name: 'Copy by hand' })

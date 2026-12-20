@@ -41,9 +41,8 @@ import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
-import { CommandApproval, type CommandDecision } from '../commands/CommandApproval'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
-import { WebApproval } from '../commands/WebApproval'
+import { WebApproval, type WebDecision } from '../commands/WebApproval'
 import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
@@ -81,9 +80,8 @@ interface Props {
   onRemoveQueued: (runId: string) => void
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string, action: ChangeAction) => Promise<void>
-  onDecideCommand: (commandId: string, decision: CommandDecision) => Promise<void>
   /** Let a web search or an HTTP request go out once, always, or not at all. */
-  onDecideWeb?: (requestId: string, decision: CommandDecision) => Promise<void>
+  onDecideWeb?: (requestId: string, decision: WebDecision) => Promise<void>
   onSelectAgent?: (agentId: string) => void
   onDecideSpawn?: (agentId: string, decision: SpawnDecision) => Promise<void>
   /** A role an agent asked to create, or a path outside the project: once, or its whole folder. */
@@ -339,18 +337,6 @@ export function SubtreeRequests({
             />
           </Fragment>
         ))}
-      {state.commands
-        .filter(c => c.status === 'proposed' && inside.has(c.agent_id))
-        .map(c => (
-          <Fragment key={c.id}>
-            {asks(c.agent_id)}
-            <CommandApproval
-              command={c}
-              why={state.toolCalls.find(t => t.id === c.tool_call_id)?.why_asked}
-              onDecide={decision => on.onDecideCommand(c.id, decision)}
-            />
-          </Fragment>
-        ))}
       {state.webRequests
         .filter(w => w.status === 'proposed' && inside.has(w.agent_id))
         .map(w => (
@@ -517,14 +503,6 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
   switch (row.what) {
     case 'question':
       return <QuestionCard question={row.item} onAnswer={answer => on.onAnswer(row.item.id, answer)} />
-    case 'command':
-      return (
-        <CommandApproval
-          command={row.item}
-          why={state.toolCalls.find(t => t.id === row.item.tool_call_id)?.why_asked}
-          onDecide={decision => on.onDecideCommand(row.item.id, decision)}
-        />
-      )
     case 'change':
       return (
         <ChangeLine
@@ -797,7 +775,6 @@ export function MessageList({
   onRemoveQueued,
   onOpenChange,
   onDecide,
-  onDecideCommand,
   onDecideWeb = async () => {},
   onSelectAgent = () => {},
   onDecideSpawn = async () => {},
@@ -819,7 +796,6 @@ export function MessageList({
   const on: Handlers = {
     onOpenChange,
     onDecide,
-    onDecideCommand,
     onDecideWeb,
     onSelectAgent,
     onDecideSpawn,
@@ -991,11 +967,11 @@ export function MessageList({
     </div>
   )
 
-  /** A command's call: each command's row, and while one waits for your word or a place, that. */
+  /** A command's call: each command's row, and while one waits for a place, that. */
   const commandCall = (call: ToolCall, commands: Command[]): View => ({
     stands: commands.some(c => c.status === 'proposed' || c.status === 'approved'),
     folds: commands.every(commandFolds),
-    node: <CallCommands key={call.id} call={call} commands={commands} onDecide={onDecideCommand} />,
+    node: <CallCommands key={call.id} call={call} commands={commands} />,
   })
 
   /** Any other call: its row, and under it what of it waits for your word. */

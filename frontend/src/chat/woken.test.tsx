@@ -33,7 +33,7 @@ test('an answer nobody wrote to says what woke it: the agents whose reports it r
   const state = woke()
   expect(wokeBy(state, state.runs[1])).toBe('after Coder and Tester’s reports')
   expect(wokeBy(state, state.runs[0])).toBeNull()
-  const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+  const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
   render(<MessageList state={state} {...handlers} />)
   expect(screen.getByText('after Coder and Tester’s reports')).toBeInTheDocument()
 })

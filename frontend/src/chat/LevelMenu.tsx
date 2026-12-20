@@ -40,19 +40,13 @@ interface Props {
   /** 0.1.9: Full auto's judge, the app's (0.1.11: every project's) - and its setter, none in a plain chat. */
   judge?: boolean
   onJudge?: (on: boolean) => void
-  /** What it does with a command it finds risky, the app's (Settings › When you’re asked). */
-  judgeRisky?: JudgeRisky
   /** Full auto: commands run on this machine without asking - a mark on the control, and said in
    *  its title, to a screen reader, and in its menu (0.1.11; it was a line of its own over the message box). */
   warn?: boolean
 }
 
-type JudgeRisky = 'refuse' | 'ask'
-const JUDGE = 'Before a command runs at Full auto, a small model looks at it first: one the list doesn’t stop '
-const RISKY: Record<JudgeRisky, string> = {
-  refuse: 'is refused if it looks risky',
-  ask: 'waits for you if it looks risky',
-}
+const JUDGE =
+  'Before a command runs at Full auto, a small model looks at it first: one that looks risky is refused, and you can allow it from Not done'
 
 /** A switch row of the panel: its name and what it does. */
 function SwitchRow({
@@ -93,13 +87,13 @@ function SwitchRow({
 
 /** Under the levels, the switch at Full auto: the judge (0.1.9) - the app's since 0.1.11, so it says it changes every
  *  project; none without its setter (a plain chat). */
-function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean) => void; risky: JudgeRisky }) {
+function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean) => void }) {
   if (!p.onJudge) return null
   return (
     <SwitchRow
       id={`${p.id}-judge`}
       name="Full auto’s judge"
-      says={`${JUDGE}${RISKY[p.risky]}. On or off, in every project.`}
+      says={`${JUDGE}. On or off, in every project.`}
       on={p.judge}
       onChange={p.onJudge}
     />
@@ -121,16 +115,7 @@ const titleOf = (mode: PermissionMode | null, planFirst: boolean, warn?: boolean
  * commands run on this machine without asking (`warn`), a warning mark stands on it, and the sentence is its title, its
  * description and a line of its menu.
  */
-export function LevelMenu({
-  mode,
-  onMode,
-  planFirst,
-  onPlanFirst,
-  judge = true,
-  onJudge,
-  judgeRisky = 'ask',
-  warn,
-}: Props) {
+export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, onJudge, warn }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const id = useId()
   const level = levelOf(mode)
@@ -203,7 +188,7 @@ export function LevelMenu({
             ))}
           </div>
           {warnId && <p className="level-says level-warn">{RUNS_UNASKED}</p>}
-          <ProjectSwitches id={id} judge={judge} onJudge={onJudge} risky={judgeRisky} />
+          <ProjectSwitches id={id} judge={judge} onJudge={onJudge} />
           {onPlanFirst && (
             <>
               <hr className="level-sep" />

@@ -234,7 +234,7 @@ test('in the chat a write call that waits for a file says for whom, and is not "
     messages: [userMessage('r', 'go'), assistantMessage('m1', 'r', '')],
     toolCalls: [toolCall('1', 'r', 'edit_file', 'running', '{"path":"cart.py"}', { message_id: 'm1' })],
   })
-  const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+  const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
   const { rerender } = render(<MessageList {...handlers} state={lead} />)
   const row = screen.getByRole('button', { name: /edit_file: waiting for Coder to finish with cart\.py/ })
   expect(row).toHaveTextContent('waiting')

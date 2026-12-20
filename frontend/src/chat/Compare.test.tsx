@@ -108,7 +108,6 @@ test('the two sides stand side by side, the message once; one is used, or both t
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={onLoad}
       onDecideCompare={onDecide}
     />,
@@ -152,7 +151,6 @@ test('a side that failed says why; one that left nothing is not offered; what wa
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={onLoad}
       onDecideCompare={vi.fn()}
     />
@@ -205,7 +203,6 @@ test('while they work both can be thrown away; a side in two currencies says eac
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={vi.fn().mockResolvedValue(running)}
       onDecideCompare={onDecide}
     />,
@@ -246,7 +243,6 @@ test('once one is used, the other side’s rows are one closed row, and the pick
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={vi.fn().mockResolvedValue(chosen)}
       onDecideCompare={vi.fn()}
     />,
@@ -283,7 +279,6 @@ test('two sides of one provider go by their models; a pick that changed no files
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={vi.fn().mockResolvedValue(ready)}
       onDecideCompare={onDecide}
     />,
@@ -322,7 +317,6 @@ test('while both work their files stay in their copies; a pick that clashes says
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={onLoad}
       onDecideCompare={vi.fn().mockRejectedValue(new Error('the turn is gone'))}
     />
@@ -388,7 +382,6 @@ test('a side’s time, tokens and cost: each a dash while it is not known', asyn
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={onLoad}
       onDecideCompare={vi.fn()}
     />,

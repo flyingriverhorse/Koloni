@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { agent, assistantMessage, command, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 
 // As the server makes it (`cards.PR_SHOWN_HEAD`, then the title and body sent): its call's why, and gh's own danger.
 const HEAD = 'It reaches beyond this machine (gh) and opens this pull request, as it is sent:'

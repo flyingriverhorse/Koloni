@@ -25,7 +25,6 @@ import type { ConvState } from './state/applyEvent'
  *  Notifications). */
 export const appSettings: AppSettings = {
   full_auto_judge: true,
-  judge_risky: 'refuse',
   when_away: 'lead',
   away_minutes: 5,
   spawn_approval: 'auto',
@@ -234,7 +233,6 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
     danger: '',
     keep_running: false,
     preview_url: null,
-    keeps_line: false,
     created_at: '2026-10-05T10:00:02Z',
     started_at: '2026-10-05T10:00:03Z',
     ended_at: '2026-10-05T10:00:05Z',

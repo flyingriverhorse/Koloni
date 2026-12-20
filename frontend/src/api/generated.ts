@@ -740,31 +740,6 @@ export interface paths {
         patch: operations["change_category_api_categories__key__patch"];
         trace?: never;
     };
-    "/api/commands/{command_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve
-         * @description Run a command that waits on the user's card: once, as an Always run rule (`remember`),
-         *     or as a delete KOLONİ found disposable (`disposable`); `remember_line` also keeps Full auto's
-         *     judge from asking about the line again in this project. 422 for `disposable` unless KOLONİ
-         *     found the delete disposable and no rule is asked for; 422 for `remember_line` unless the card
-         *     is Full auto's judge's and no rule or `disposable` is asked for; 409 for `remember` on a
-         *     judge's card: it keeps no rule (Run once, or Reject).
-         */
-        post: operations["approve_api_commands__command_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/commands/{command_id}/frame": {
         parameters: {
             query?: never;
@@ -781,26 +756,6 @@ export interface paths {
         get: operations["frame_api_commands__command_id__frame_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/commands/{command_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject
-         * @description Reject a command that waits on the user's card.
-         */
-        post: operations["reject_api_commands__command_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5145,11 +5100,6 @@ export interface components {
             full_auto_judge: boolean;
             /** Hide Secrets */
             hide_secrets: boolean;
-            /**
-             * Judge Risky
-             * @enum {string}
-             */
-            judge_risky: "refuse" | "ask";
             /** Longest Command */
             longest_command: number;
             /** Max Agents */
@@ -5221,8 +5171,6 @@ export interface components {
             full_auto_judge?: boolean | null;
             /** Hide Secrets */
             hide_secrets?: boolean | null;
-            /** Judge Risky */
-            judge_risky?: ("refuse" | "ask") | null;
             /** Longest Command */
             longest_command?: number | null;
             /** Max Agents */
@@ -5260,29 +5208,15 @@ export interface components {
         };
         /**
          * ApproveIn
-         * @description The user's way of approving a command's card.
-         *     `remember` also adds the command's prefix to the conversation's allow list. `disposable` also
-         *     allows such deletes in every project from now on: only on a delete KOLONİ found disposable,
-         *     and with no rule. `remember_line` also never asks about this line again in this project
-         *     ("Don't ask about this line again here"): only on Full auto's judge's own card, and with no
-         *     rule.
+         * @description The user's yes on a web request's card: `remember` also adds its host or site to the
+         *     conversation's allow list.
          */
         ApproveIn: {
-            /**
-             * Disposable
-             * @default false
-             */
-            disposable: boolean;
             /**
              * Remember
              * @default false
              */
             remember: boolean;
-            /**
-             * Remember Line
-             * @default false
-             */
-            remember_line: boolean;
         };
         /**
          * AskFirstIn
@@ -5988,11 +5922,6 @@ export interface components {
             judged?: components["schemas"]["Judged"] | null;
             /** Keep Running */
             keep_running: boolean;
-            /**
-             * Keeps Line
-             * @default false
-             */
-            keeps_line: boolean;
             /**
              * Location
              * @enum {string}
@@ -7650,15 +7579,16 @@ export interface components {
         };
         /**
          * Judged
-         * @description What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran), "risky"
-         *     (it got its card; `why` is the judge's sentence, or
-         *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
-         *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
-         *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
-         *     off: every judge model asked was refused by its provider for want of room - `why` names the
-         *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
-         *     the same line and file, in the going-on turn they opened). A push let go on the push question
-         *     (0.2.1, one key) also has `quote` and `source` "message": the user's sentence the judge
+         * @description What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran),
+         *     "refuse" (not run; `why` is the judge's sentence - its agent was told a general reason, and
+         *     the user can allow it from Not done - or, `not_run`, the code limit or the look that no longer
+         *     held: never the judge's, not on Not done), "unasked" (it ran where the judge could not look -
+         *     no model, no answer to go by, every judge refused for want of room, KOLONİ's own look
+         *     failing: `why` says so; `model` "") or "allowed" (it ran on the user's Allow on "Not done this
+         *     turn": once, the same line and file, in the going-on turn they opened); "risky" on records
+         *     from before 0.2.1 (a card). `facts`: what KOLONİ found on its own look and told the judge
+         *     ("KOLONİ saw"). A push let go on the push question (0.2.1, one key) also has `quote` and
+         *     `source` "message": the user's sentence the judge
          *     quoted ("" where its yes quoted none), `why` the judge's own - or, where the judge could not
          *     look and it went on the Orchestrator's own reading, `unjudged`: why it could not; `pr` where it
          *     is a pull request (its branch and the one it goes into), `by` the sub-agent that pushed from
@@ -7674,6 +7604,8 @@ export interface components {
         Judged: {
             /** By */
             by?: string | null;
+            /** Facts */
+            facts?: string[] | null;
             /**
              * Kind
              * @default
@@ -7687,6 +7619,8 @@ export interface components {
             model: string;
             /** Not Pushed */
             not_pushed?: boolean | null;
+            /** Not Run */
+            not_run?: boolean | null;
             /** Pr */
             pr?: {
                 [key: string]: string;
@@ -12454,41 +12388,6 @@ export interface operations {
             };
         };
     };
-    approve_api_commands__command_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                command_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     frame_api_commands__command_id__frame_get: {
         parameters: {
             query?: never;
@@ -12507,37 +12406,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FrameOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_api_commands__command_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                command_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommandOut"];
                 };
             };
             /** @description Validation Error */

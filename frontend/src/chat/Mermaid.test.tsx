@@ -107,7 +107,6 @@ test("an answer's last unclosed diagram is drawn once the answer is complete, no
       onRemoveQueued={() => {}}
       onOpenChange={() => {}}
       onDecide={async () => {}}
-      onDecideCommand={async () => {}}
     />
   )
   const { rerender } = render(list('streaming'))

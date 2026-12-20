@@ -14,7 +14,6 @@ import { CanvasView } from './canvas/CanvasView'
 import { DiscussionWindow } from './discussion/DiscussionWindow'
 import { ChangeActions } from './changes/ChangeActions'
 import { MergeCard } from './changes/MergeCard'
-import { CommandApproval } from './commands/CommandApproval'
 import { DiffView } from './changes/DiffView'
 import { AskAboutThis } from './chat/AskAboutThis'
 import { ChatPanel } from './chat/ChatPanel'
@@ -505,15 +504,6 @@ export function App() {
             key={question.id}
             question={question}
             onAnswer={answer => useApp.getState().answerQuestion(question.id, answer)}
-          />
-        ),
-        // The chat's own card for a command that waits: in the panel and the agent's window too, answered in any of them.
-        renderCommandApproval: command => (
-          <CommandApproval
-            key={command.id}
-            command={command}
-            why={conv.toolCalls.find(t => t.id === command.tool_call_id)?.why_asked}
-            onDecide={decision => useApp.getState().decideCommand(command.id, decision)}
           />
         ),
       }
