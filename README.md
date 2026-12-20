@@ -4,7 +4,7 @@
 
 # KOLONİ
 
-**Four AI coding CLIs as one team, on your machine, every change on a card.**
+**Four AI coding CLIs working together on your machine, every step on record.**
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
@@ -64,7 +64,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 4. **Agents work on; the work waits on its card.** Each agent works on a git branch of its own, and the
    Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
    The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff; the agent's report
-   says which tests it ran. The Orchestrator takes it in (`take_in`) when it judges it ready, at every level - unless you said
+   says which tests it ran. The Orchestrator takes it in (`take_in`) when it judges it ready - unless you said
    you want to look first - and runs your tests itself where it judges them worth running (say
    "run the tests" to have them run), saying in its answer what ran and how it ended; **Merge** and
    **Discard** on the card are yours.
@@ -106,7 +106,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   outside the project, a file named like a secret, a line it cannot read, a file that steers agents): its fine runs
   it, its risky refuses it and the agent goes on, and the answer's **Not done** lets you allow it once; where it
   cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
-  said: a change of `.koloni/`, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
+  said: a change of `.koloni/`, a delete of the whole folder, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
   word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
   told why. Cards stay for file changes that steer agents, web requests that send data, MCP tools and secret files; in
   a chat you watch the judge also decides a plain read outside the project; a key an agent needs comes through
@@ -123,7 +123,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
   Settings pages say how each thing stands in the same honeycomb cells, and the bell in the top bar lists what
   happened out of sight. [Ready for you](docs/use/ready.md)
-- **Project page**: what belongs to one project - where its commands run, its map and tests, what runs
+- **Project page**: what belongs to one project - the secret variables its commands see, its map and tests, what runs
   without asking, its rules - in a window over the chat (⚙ beside the folder button); everything else is
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written

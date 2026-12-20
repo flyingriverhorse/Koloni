@@ -142,8 +142,8 @@ A command never does. These still wait for you:
   **Revert** it.
 - **"Read a secret file?"** - a file tool's read of `.env`, a key or the like - offers **Allow once** and **Reject**.
   There is no rule for secret files. (A command that names one is the judge's, told so.)
-- **"Make this request?"** - a web request that sends data - offers **Send once**, **Always allow GET to …** (for that
-  site) and **Reject**.
+- **"Make this request?"** - a web request that sends data (a body, a header of the agent's own, a verb other than GET
+  or HEAD) - offers **Send once** and **Reject**; it is asked every time.
 - **"Read outside the project?"** and a change outside it with a file tool ([A read outside the
   project](#a-read-outside-the-project)), and **"Add a folder to this chat?"** (**Add to this chat**, **This time**,
   **Reject**).

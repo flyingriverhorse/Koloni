@@ -71,9 +71,11 @@ woken for it.
 
 ## Questions and approvals
 
-What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): a command, a
-question only you can answer, a change to a file that steers agents, the web, a secret, a folder,
-another model that may cost money. A card holds only its own agent. Answer it when you are back; the
+What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): the Orchestrator's own
+question where **When you're away** says it waits ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)),
+a change to a file that steers agents, a web request that sends data, a secret, a folder, another model that may
+cost money. A command waits on no card since 0.2.1: Full auto's judge looks at it, and what it refuses is a line of
+the answer's **Not done**. A card holds only its own agent. Answer it when you are back; the
 agent goes on from there.
 
 ## When you're back

@@ -10,13 +10,14 @@ how they hang together.
 ## Where you work
 
 **Project**
-: A folder of yours that agents work in. Each project has its own settings, memory, knowledge and
-  To-do list. To only talk, with no files and no commands, choose **No folder · a plain chat**.
+: A folder of yours that agents work in. Each project has its own Project page, memory, knowledge and
+  To-do list; Settings are the same in every project. To only talk, with no files and no commands, choose **No folder · a plain chat**.
   See [Quick start](quick-start.md#3-choose-a-folder).
 
 **Chat**
-: One conversation with the Orchestrator, in a project. Each chat has its own permission level, and
-  other folders can join it, read only or read & write. While the Orchestrator answers, **Send now** puts a
+: One conversation with the Orchestrator, in a project. Each chat keeps its own **Plan first** and model
+  (every chat is at **Full auto**, the one permission level since 0.2.1), and other folders can join it, read only
+  or read & write. While the Orchestrator answers, **Send now** puts a
   new message into the answer at work, and **After this answer** keeps it in a queue for an answer of its
   own. See [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
 

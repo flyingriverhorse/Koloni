@@ -6,9 +6,11 @@ back" and its git tool reverts it.
 
 ## Before you go
 
-1. Open a chat with the project's folder and choose its level under the message box. At **Full
-   auto** the agents run what Full auto's judge finds fine; below it, an agent stops at the first
-   command its level asks about and waits for you there (the others go on).
+1. Open a chat with the project's folder. It is at **Full auto**, the one level: the agents run what
+   Full auto's judge finds fine, and what it refuses waits on the answer's **Not done** - no command
+   stops an agent on a card. If the Orchestrator may ask you something, Settings › When you're asked ›
+   **When you're away** says whether its question waits for you or it decides what can be undone after
+   its minutes.
 2. Write what to do, and say you are going:
 
     > Do the two search tasks on To-do and take each in when its tests pass. I'm going out.

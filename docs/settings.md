@@ -3,8 +3,8 @@
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
 chat, a chat with no folder too (0.1.11). A chat keeps only its own **Plan first** and model, under the message box
 (since 0.2.1 there is one permission level, **Full auto**) - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
-folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
-its commands run, its map, tests and git, the folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
+folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - the
+secret variables its commands see, its map, tests and git, the folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
 ## Opening Settings
 
@@ -185,8 +185,8 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with Agents may delete what is disposable without asking](images/settings-project.png)
 
-*Settings at **When you're asked** (the picture is from before 0.2.1: it still shows a choice under **More** for a risky
-command, which is always refused now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+*Settings at **When you're asked** (the picture is from before 0.2.1: its head now reads "A chat keeps only its own Plan
+first and model.", and it still shows a choice under **More** for a risky command, which is always refused now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
@@ -330,7 +330,7 @@ cannot be changed here.
 ### New chats start with
 
 The other folders a new chat in a project starts with: the Project page's
-[New chats here start with](use/project-page.md#new-chats-here-start-with). Its level, Plan first and model:
+[New chats here start with](use/project-page.md#new-chats-here-start-with). Its Plan first and model:
 [A new chat starts with](#a-new-chat-starts-with).
 
 ### Delete project
@@ -339,7 +339,7 @@ At the foot of the Project page: [Delete project](use/project-page.md#delete-pro
 
 ### What else is there
 
-What belongs to one project - **Commands** (where they run, the secret variables they see), **Tests and git** (the
+What belongs to one project - **Commands** (the shell they run in, the secret variables they see), **Tests and git** (the
 project map, Measure command), **New chats here
 start with**, **Memory** (also look in the memory of), **Runs without
 asking**, the folder's rules and **Delete project** - is on the [Project page](use/project-page.md), with one Save of

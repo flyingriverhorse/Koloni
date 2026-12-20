@@ -95,10 +95,14 @@ be undone for you, and says so in its answer. Your later word that you are back 
 
 ## What always waits for you
 
-Opening a sub-agent where Settings ask for it, commands, file changes, the web, installing, secrets, folders, new
-roles or skills, deleting, Take in
-(the Orchestrator's own `take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)),
-Discard, Commit, a different model that may cost money, and Stop - at either choice of **When you're away**.
+KOLONİ's own cards, at either choice of **When you're away**: a sub-agent to open where Settings ask for it, a file
+change that asks (a file that steers agents, a secret file), a secret file read with a file tool, a web request that
+sends data, an **Ask first** site and a form or sign-in in the agents' browser, a secret KOLONİ asks you for, another
+folder, a change outside the project, a new skill, a model paid per token, Plan first's plan, and your own **Merge**,
+**Take in** and **Discard** on a card (the Orchestrator's own `take_in` is apart:
+[Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. A command waits on no card since
+0.2.1 (Full auto's judge looks at it), a push goes on [one key](../use/permissions.md#two-keys-for-a-push), and a role
+an agent proposes is made at once.
 An answer a report wakes, with nobody there, is told to decide itself what can be taken back, note it, and ask you
 nothing it can decide ([Leaving work running](overnight.md#questions-and-approvals)).
 

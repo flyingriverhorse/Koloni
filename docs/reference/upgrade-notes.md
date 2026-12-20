@@ -51,8 +51,8 @@ change outside the project, a read outside it with the judge off (with the judge
 request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
 the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid model and Plan
 first's plan. A sub-agent's question
-goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **A sub-agent
-to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
+goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
+waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
 plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
 (a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
@@ -70,8 +70,9 @@ config or a patch written by a command, a program stopped by name, a send off th
 sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it, and the
 command waits on the answer's **Not done**, where **Allow and go on** runs it (never a push); where it **cannot look**
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
-says so. A few things never run, whatever is said, and their row says "Not run: …": a change of `.koloni/`, a stop of
-KOLONİ itself, KOLONİ's own data, shutting the machine down, the internet with web access off
+says so. A few things never run, whatever is said, and their row says "Not run: …": a change of `.koloni/`, a delete of
+the whole folder or of git's ignored files, a stop that may stop KOLONİ itself, KOLONİ's own data, shutting the
+machine down, the internet with web access off
 ([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none
 chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. The **Always run**
 rules you made are kept and still let their very line by; no new one is made - see and remove them on the Project
@@ -190,6 +191,31 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   tests went away. Your saved preferences and the project's rules are shown to the question as words that can only
   take an ask back. Full auto's judge's switch does not touch a push: off, the push question is asked all the same
   ([One key for a push](../use/permissions.md#two-keys-for-a-push)).
+- **More pushes are asked, fewer refused in code.** A force push of `main` and a push of another branch than the one
+  open in the project now go on the same question where your words name them ("force push main to origin"); a push of
+  more than 50 commits is asked too, the judge told how many it sends. What stays refused: an agent's push from its
+  working copy of any branch but its own, origin's default branch sent to another remote, and - where the judge
+  cannot look - a force push, `main`, another branch, a tag, a delete or another remote. An answer you give on the
+  Orchestrator's own question card counts as your words for a push; when a push was refused and nothing sent it after,
+  the answer ends "Not pushed: …" ([A push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch)).
+- **A file named like a secret on an agent's branch no longer waits for you alone.** A sample `.env` an agent
+  committed goes on its branch as any file; the Orchestrator is told its name once and may then take the work in. A
+  file holding a secret KOLONİ knows is still held back. A lockfile at the project root no longer holds a branch
+  either ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
+- **A used-up plan with credits now spends them on KOLONİ's own asks too**: the advisor, the push question's judge,
+  the providers tried for an agent whose model failed, and the answer a report wakes. Before, they stopped at the full
+  window ([Plan meters](../models/providers.md#plan-meters)).
+- **Fewer of KOLONİ's own counts stop an answer.** A tenth decision noted for you, a tenth task added to To-do, a
+  third preference suggested, a second discussion at once, a sub-agent on another provider with no reason given, a
+  note about lines not read with `read_file`: each goes through now and shows where it always did. The advisor is
+  counted only where it is paid per token: Settings › How agents work › More › **Advisor asks in one answer, where it
+  is paid per token** (3) ([What stops an agent](../agents/step-limits.md)).
+- **Every role's tiles are yours.** The Coder, Tester, Reviewer, Debugger and Security reviewer have no greyed tiles
+  and can be switched off (the Orchestrator and the Planner stay on); the roles API no longer serves `locked_tools`.
+  A role you switched off opens only where words you typed name it - its name in text you pasted no longer opens it
+  ([Roles](../agents/roles.md#a-roles-panel)).
+- **The Chats page lists the open project's chats**, with **Now this project** over them; **Projects** › **All
+  projects** shows every folder as before ([Chats](../use/chats.md)).
 - **A project that chose pull requests before 0.2.0 is told nothing of it.** The Orchestrator was told that choice
   each answer; no screen showed it, so it is read no more: say "open a pull request" in your message.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as

@@ -74,10 +74,11 @@ In a new project the Orchestrator plans, asks and checks, does a small job itsel
 a sub-agent (for code, a Coder); untick its write tiles on the Agents page and it hands every change on. A
 sub-agent works on a git branch of its own, not in your folder. The
 Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
-Orchestrator's next answer. The first message asks you on cards in the chat:
+Orchestrator's next answer. What asks you does so on a card in the chat:
 
-**Open this sub-agent?** shows the role, the model it runs on, its task and its tools. Press
-**Open agent** to let it start, or **Reject**.
+**Open this sub-agent?** - where Settings › When you're asked › **Opening a sub-agent** says so (by default only for
+a model paid per token) - shows the role, the model it runs on, its task and its tools. Press **Open agent** to let it
+start, or **Reject**.
 
 A command never waits on a card: it runs, or Full auto's judge refuses it and the answer says so. A refused one is
 under **Not done** on Ready for you, where **Allow and go on** runs it ([Full auto's
@@ -92,18 +93,18 @@ them worth running - say "run the tests" to have them run: its answer says what 
 and what was not run, and each command's row shows how it ended. See
 [Working copies and Take in](../use/workspace.md).
 
-If you let the Orchestrator change the files itself (Settings › How agents work › **Who
-changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
-project), each change goes into your folder as it is written - with no card, except for a
-file that steers agents (`AGENTS.md`, `.github/`, …) - and **Revert** on its row in **Changes** puts it
-back.
+What the Orchestrator writes itself, and an agent's work where git can hold no branch here (a repository with no
+commit yet, a very large project), goes into your folder as it is written - with no card, except for a file that
+steers agents (`.claude/`, `.github/`, …; `AGENTS.md` alone does not ask) - and **Revert** on its row in **Changes**
+puts it back. (Settings' **Who changes the files** is gone since 0.2.1: the Orchestrator's own Tools tiles say
+whether it writes - [upgrade notes](../reference/upgrade-notes.md#021).)
 
 While something waits for you, the project's tab above the canvas turns orange, and **Work** on the
 rail counts it, so you can do something else meanwhile.
 
 ## Next
 
-- [Permission levels](../use/permissions.md): what asks and what runs at each level.
+- [Permission levels](../use/permissions.md): what runs, what Full auto's judge looks at and what still asks.
 - [Memory](../memory.md): what KOLONİ remembers between chats.
 - [Settings](../settings.md): one list, the same in every project and chat; a project's own things are on its
   [Project page](../use/project-page.md).
