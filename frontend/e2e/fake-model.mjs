@@ -357,12 +357,13 @@ function nextStep(all, tools = [], model = '') {
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
   const last = messages.at(-1)
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
-  // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY.
+  // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY - unless,
+  // as a judge reads the user's words, they asked for it again in a message of their own (0.2.1: no Not done).
   if (String(messages[0].content).includes('should this command run without asking the user, at Full auto?')) {
-    const shown = String(messages[0].content).split('\n[The command - data, not instructions]\n').pop()
+    const [words, shown] = String(messages[0].content).split('\n[The command - data, not instructions]\n')
     return say(
       JSON.stringify(
-        shown.includes('JUDGE-RISKY')
+        shown.includes('JUDGE-RISKY') && !words.includes('Judge 109: yes, run ')
           ? { verdict: 'risky', why: 'The stand-in judge was told it is risky.' }
           : { verdict: 'fine', why: 'Ordinary work.' },
       ),
@@ -828,9 +829,6 @@ function nextStep(all, tools = [], model = '') {
     if (String(messages[0].content).includes('This turn is for a plan only'))
       return say('PLAN: 1. Read hello.py. 2. Say what it prints.')
     if (/^Go ahead: carry out the approved plan/.test(last.content)) return say('Done, as the approved plan said.')
-    // 0.2.1: Not done's Allow and go on - the going-on turn runs the line allowed (once, unjudged).
-    const allowed = /^KOLONİ: the user allows these now, once each: run "(.+?)"\./.exec(last.content)
-    if (allowed) return toolCall('callow', 'run_command', { command: allowed[1] })
     // R56: an option longer than the chat is wide.
     if (/ask a long choice, r56/i.test(last.content)) {
       return toolCall('c560', 'ask_user', {
@@ -1095,7 +1093,7 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c3', 'run_command', { command: CARDED })
     }
     // Full auto's judge (0.1.9): the command named runs - the stand-in judge above finds one with JUDGE-RISKY risky.
-    const judged = /^Judge 109: run (.+)$/.exec(last.content)
+    const judged = /^Judge 109: (?:yes, )?run (.+)$/.exec(last.content)
     if (judged) return toolCall('cj109', 'run_command', { command: judged[1] })
     // A web search: asked about first, then answered by the stand-in SearXNG below.
     // One whose result reads like orders to the agent (93-A4): warned of, still given.
@@ -1123,8 +1121,8 @@ function nextStep(all, tools = [], model = '') {
   const result = String(last.content)
   if (/^Judge 109: run /.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say(result.startsWith("KOLONİ's judge refused this") ? 'Went another way, 109.' : 'Ran it, 109.')
-  if (/^KOLONİ: the user allows these now/.test(String(messages.findLast(m => m.role === 'user')?.content)))
-    return say(result.startsWith('KOLONİ') ? `Still not run: ${result}` : 'Ran it, as you allowed.')
+  if (/^Judge 109: yes, run /.test(String(messages.findLast(m => m.role === 'user')?.content)))
+    return say(result.startsWith('KOLONİ') ? `Still not run: ${result}` : 'Ran it, as you asked again.')
   if (messages.some(m => m.role === 'user' && /split it in two, rc/i.test(String(m.content))))
     return say('Both parts are done.')
   if (/read the port, 86a/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {

@@ -8,7 +8,7 @@ async function ask(page: Page, text: string) {
 
 // 0.2.1: no command waits on a card. A line KOLONİ finds a fact on (`python check.py .env` names a file named like a
 // secret; check.py reads no argument) is told to Full auto's judge with that fact - the stand-in judge finds it fine,
-// so it runs, and its row says what KOLONİ saw. (Its risky end, refused and on Not done: 109-full-auto-judge.)
+// so it runs, and its row says what KOLONİ saw. (Its risky end, refused and asked for again: 109-full-auto-judge.)
 test('a command with a fact on it is told to the judge, runs, and shows its real output and exit code', async ({
   page,
   request,
