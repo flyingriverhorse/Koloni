@@ -404,6 +404,39 @@ def test_risky_is_not_read_and_its_agent_is_told_so_with_no_card(
     assert "outside notes" not in json.dumps(lead.calls)
 
 
+def test_a_read_not_read_runs_once_the_user_asks_again_naming_its_full_path(
+    judging, wait_run, project_dir, other
+):
+    # (0.2.1: no "Not done" Allow - the agent is told the user can ask again naming the path; a
+    # bare "yes" opens nothing, the path named in the user's own message opens its folder to read)
+    target = other / "notes.md"
+    client, _lead, judge, _ = judging(
+        [
+            read(target),
+            text("left it"),
+            read(target, "r2"),
+            text("still"),
+            read(target, "r3"),
+            text("read it"),
+        ],
+        [said("risky", "Nothing the user said needs that folder."), said("risky", "Still not.")],
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
+    told = unread(wait_run(client, cid, run_id))
+    assert told.endswith("go another way, or the user can ask for it again, naming its full path")
+    assert "after this turn" not in told
+    send = f"/api/conversations/{cid}/messages"
+    bare = client.post(send, json={"content": "yes, read that file now"}, headers=OWN)
+    unread(wait_run(client, cid, bare.json()["run"]["id"]), "r2")
+    named = client.post(send, json={"content": f"yes, read {target} now"}, headers=OWN)
+    seen = wait_run(client, cid, named.json()["run"]["id"])
+    (made,) = [one for one in seen["tool_calls"] if one["provider_call_id"] == "r3"]
+    assert made["status"] == "succeeded" and "outside notes" in made["result"], made
+    with client.app.state.session_factory() as session:  # (nothing kept for a list any more)
+        assert session.scalars(select(JudgedRead).where(JudgedRead.unread.is_not(None))).all() == []
+
+
 PEM = (
     "-----BEGIN OPENSSH PRIVATE KEY-----\n"
     + "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZWQyNTUx\n" * 6

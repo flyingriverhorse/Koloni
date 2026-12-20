@@ -90,8 +90,8 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
 - **Not done and its Allow and go on are gone.** What Full auto's judge refused, and the reads outside the project
   that were not read, are no longer a "Not done: N" row under **Decided for you** with **Allow and go on** / **Leave**:
   as in a Claude Code session, the refused command's row says why, the agent's answer says what was not done, and you
-  ask for it again in your own words - the judge reads your new message when it looks again
-  ([A refused command](../use/permissions.md#not-done-this-turn)). An older chat's refused commands no longer wait for
+  ask for it again in your own words - the judge reads your new message when it looks again; a read outside the
+  project, naming the file's full path, which opens its folder to read ([A refused command](../use/permissions.md#not-done-this-turn)). An older chat's refused commands no longer wait for
   an **OK**; one that ran on your Allow before still says so on its record. A page left open from before that says
   Allow or Leave is told to reload.
 - **Settings › When you're asked › When you're away** stays, with a new meaning: when you do not answer the

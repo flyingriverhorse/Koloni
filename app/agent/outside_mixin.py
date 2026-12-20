@@ -17,7 +17,6 @@ from sqlalchemy import func, literal_column, select
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
-from app.agent.not_done_mixin import identity
 from app.agent.words import (
     ANSWER_PREFIX,
     NOT_IN_THE_PART,
@@ -83,7 +82,9 @@ MANY_READS = (
 # What an agent is told of a read outside at Full auto, in a turn the user watches, that is not
 # read and asks nobody (0.1.13, `outside_read.decide`'s "not_read"): why, by the place - never why
 # the judge did not let it through, whether it was asked, nor which model (no timing to go by).
-NOT_READ = "not read: {why} - go another way, or the user can allow it after this turn"
+NOT_READ = (
+    "not read: {why} - go another way, or the user can ask for it again, naming its full path"
+)
 NEVER_READ = "not read: it is, or holds, a place KOLONİ never opens - go another way"
 NOT_THERE = "not read: there is no such file or folder"
 NOT_READ_WHY = {
@@ -764,8 +765,8 @@ class OutsideMixin:
         said, why = await self._outside_judged(ctx, call_id, ws, (name, path, args), real)
         if said == "through":
             return Workspace(ws.root, ws.links, [*ws.also, real])
-        if said == "not_read":  # (off the event loop: a file is read for its digest)
-            raise ToolError(await asyncio.to_thread(self._not_read, ctx, call_id, name, real, why))
+        if said == "not_read":  # (off the event loop: a look at the disk)
+            raise ToolError(await asyncio.to_thread(self._not_read, real, why))
         await self._ask_outside(ctx, call_id, path, folder, access)
         # shortcut: "once" opens the path's whole folder for this one call - a search there
         # goes through all of it; hold it to the path alone if that is ever too much.
@@ -804,9 +805,6 @@ class OutsideMixin:
                 return "card", ""
             kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
             said = outside_read.decide(level, name, kind)
-            if await self._read_allowed(ctx, said, kind, (name, str(real))):
-                self._read_allowed_kept(ctx, call_id, name, str(real))
-                return "through", kind
             if said != "judge":
                 return said, kind
             if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
@@ -840,34 +838,16 @@ class OutsideMixin:
             log.warning("run %s: Full auto's judge failed on a read", ctx.run_id, exc_info=True)
             return "card", ""
 
-    def _not_read(
-        self: "AgentRunner", ctx: Ctx, call_id: str, name: str, real: Path, why: str
-    ) -> str:
+    @staticmethod
+    def _not_read(real: Path, why: str) -> str:
         """What the agent is told of a read not read (`NOT_READ`; a place never opened, one not
-        there) - and, where the user can allow it, the read on record for the turn's list: never
-        one not there (nothing to allow), nor a place KOLONİ never opens."""
+        there). (Before 0.2.1 such a read was kept for the turn's "Not done" list: old rows hold
+        `JudgedRead.unread`.)"""
         if why == "never":
             return NEVER_READ
         if not os.path.lexists(real):
             return NOT_THERE
-        self._not_read_kept(ctx, call_id, name, str(real), why)
         return NOT_READ.format(why=NOT_READ_WHY[why])
-
-    async def _read_allowed(
-        self: "AgentRunner", ctx: Ctx, said: str, kind: str, read: tuple[str, str]
-    ) -> bool:
-        """Whether a read the judge would be asked of, or that would not be read, was allowed by
-        the user's Allow on "Not done this turn" in this very turn - once (`_allowed_once`); never
-        a place KOLONİ never opens, nor what is the card at every level - and only of what it held
-        (`identity`, off the event loop: its content - rewritten, or swapped, it is another)."""
-        if (
-            said not in ("judge", "not_read")
-            or kind == "never"
-            or ctx.run_id not in self._allowances
-        ):
-            return False  # (no file read where nothing was allowed)
-        held = await asyncio.to_thread(identity, read[1])
-        return bool(self._allowed_once(ctx, ("read", *read, held)))
 
     def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
         """The turn's level for `outside_read.decide`: "off" where Full auto's judge is switched

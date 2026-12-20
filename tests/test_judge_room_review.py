@@ -4,20 +4,15 @@ verdict is asked once more, never a weaker one; a CLI's long complaint is classe
 alone; the chat's count is taken again at the turn's end; a read of a path not there asks no judge.
 (Its findings on "Not done this turn" and its Allow went with them in 0.2.1.)"""
 
-import os
-import stat
-import threading
 
 import pytest
 from sqlalchemy import select
 
-from app.agent.not_done_mixin import NONE_PREFIX, identity
 from app.agent.risk_judge_mixin import LATE, UNLOOKED
 from app.db.models import Message
 from app.judge import no_room, risk_judge
 from app.llm.model_cli import _first_line_room
 from app.llm.model_client import ModelUnavailable
-from tests.conftest import scaled
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -232,30 +227,6 @@ def test_the_turns_end_is_never_held_by_its_line_of_unasked_commands(
 
 
 # --- round 3 of the review (11 Dec) ---------------------------------------------------------------
-
-
-@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes on this platform (Windows)")
-def test_a_pipe_is_never_opened_for_its_digest(tmp_path):
-    pipe = tmp_path / "pipe"
-    os.mkfifo(pipe)
-    said_: list[str] = []
-    worker = threading.Thread(target=lambda: said_.append(identity(str(pipe))), daemon=True)
-    worker.start()
-    worker.join(scaled(5))
-    assert said_ and said_[0].startswith(NONE_PREFIX)
-
-
-def test_what_is_no_plain_file_by_its_mode_never_reaches_open(tmp_path, monkeypatch):
-    # (on every platform: a mode the disk says is a pipe, a device, a link - never opened)
-    path = tmp_path / "x"
-    path.write_text("x\n", encoding="utf-8")
-    real = os.lstat(path)
-    for mode in (stat.S_IFIFO, stat.S_IFCHR, stat.S_IFLNK, stat.S_IFSOCK):
-        faked = os.stat_result((mode | 0o644, *real[1:]))
-        monkeypatch.setattr(os, "lstat", lambda _path, faked=faked: faked)
-        monkeypatch.setattr("builtins.open", lambda *_a, **_k: pytest.fail("opened"))
-        assert identity(str(path)).startswith(NONE_PREFIX)
-        monkeypatch.undo()
 
 
 def _hooked(tmp_path, *uses):

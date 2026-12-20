@@ -272,7 +272,7 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 **At Full auto, why did a read outside the project still ask me?**
 Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
 0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
-and you [ask again](use/permissions.md#not-done-this-turn) in your own words, or add the folder to the chat's
+and you [ask again](use/permissions.md#not-done-this-turn) naming the file's full path, or add the folder to the chat's
 folders. That goes too for a read the judge cannot answer, past 20 in
 an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
 outside the project?** card still comes with Full auto's judge switched off

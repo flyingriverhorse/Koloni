@@ -4,8 +4,8 @@ The permission level decides what agents may do without asking you first. Since 
 **Full auto** - **Auto-edit files** is gone, and a chat that was at it is at Full auto now
 ([upgrade notes](../reference/upgrade-notes.md#021)). It stands in the message box's row as two comb cells and its
 name; a click opens its menu - the level, [Full auto's judge](#full-autos-judge) with its switch ("Before a command
-runs at Full auto, a small model looks at it first: one that looks risky is refused, and you can allow it from Not
-done") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
+runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again
+in your own words to have it run") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
 Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) Every chat is at Full auto: one
 you start, one KOLONİ opens itself (**Plan it in a chat**), and one asked for by a request that does not come from
 KOLONİ's own page. KOLONİ takes a message only from its own page: one sent from anywhere else - a program on your
@@ -466,8 +466,9 @@ button that runs one after all (from 0.1.13 to 0.2.0 there was: **Not done**). I
 the chat says **refused**, with "KOLONİ's judge refused: …" - the judge's sentence; its agent is told a general reason
 and to say in its answer what was not done and why. To have it run, ask for it again in your own words in a new
 message, naming it ("yes, delete `build/` now"): the judge reads your messages each time it looks, so the same
-command, asked again, is judged with your new words in sight. A read outside the project that was not read is the
-same: the agent is told why, and you ask again (or add the folder to the chat's folders). What [never
+command, asked again, is judged with your new words in sight. A read outside the project that was not read is told
+the same way: ask again naming the file's full path - that opens its folder to read in this chat ([A read outside the
+project](#a-read-outside-the-project)). What [never
 runs](#what-never-runs) does not run however you ask, and a push goes on its own key, [the push
 question](#two-keys-for-a-push).
 
@@ -972,9 +973,10 @@ chat - goes to the judge in place of **"Read outside the project?"**. Its **fine
 does not let through - its **risky**, no verdict, not asked, past the answer's 20 - and a read of a kind
 listed below as a card (a file with a line that looks like a login, larger than 256 KB or not text, a
 folder too wide, a search of programs' data, a path oddly spelled) is **not read**: no card
-opens, and the agent is told why in its tool result - "not read: … - go another way, or the user can allow
-it after this turn" - and you [ask again](#not-done-this-turn) in your own words, or add the folder to the chat's
-folders to read (read from then on). For a read the
+opens, and the agent is told why in its tool result - "not read: … - go another way, or the user can ask for it
+again, naming its full path". To have it read, [ask again](#not-done-this-turn) naming the file's full path in your
+message: a path you name opens its folder to read in this chat from then on (a bare "yes, read it" opens nothing), or
+add the folder to the chat's folders. For a read the
 judge did not let through it is told only "KOLONİ's judge did not let it through", never whether the judge
 was asked or why. A place KOLONİ never opens, or a folder that holds one, is not read either ("it is, or
 holds, a place KOLONİ never opens"), and nor is a path that is not there: the agent is told "not read: there
