@@ -51,9 +51,10 @@ def test_an_unreadable_answer_that_says_risky_is_risky():
 
 def test_the_facts_on_a_record_are_masked_and_cut():
     secret = "sk-ant-" + "a" * 40
+    was = raw._source
     raw.use(lambda: [secret])
     try:
         (kept,) = _facts_of([("cli", f"its reason: {secret} " + "x" * 5000)])["facts"]
     finally:
-        raw.use(lambda: [])
+        raw.use(was)
     assert secret not in kept and len(kept) <= risk_judge.FACT_CHARS

@@ -39,6 +39,16 @@ def test_a_stop_of_koloni_s_own_id_and_a_shut_down_are_limits():
     for line in ("shutdown /s /t 0", "Restart-Computer", "Stop-Computer", "reboot", "logoff"):
         assert limit(line) == command_facts.SHUTS_DOWN, line
     assert limit("shutdown /a") == ""  # (a cancel)
+    assert limit("sudo shutdown -h now") == command_facts.SHUTS_DOWN
+    # (a program's word, never an argument's: a sign-out of a tool, a VM's halt, a branch's name)
+    for line in (
+        "docker logout",
+        "npm logout",
+        "gh auth logout",
+        "vagrant halt",
+        "git switch reboot",
+    ):
+        assert limit(line) == "", line
     assert limit('git commit -m "reboot the docs"') == ""
 
 

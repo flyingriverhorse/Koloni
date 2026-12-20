@@ -38,6 +38,11 @@ def test_words_in_quotes_are_no_limit(line):
         ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
         ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("rm -rf '.k*'", command_facts.KOLONI_WRITE),
+        # (a quote it cannot pair surely - escaped, doubled, cmd's `'` - reads the line whole)
+        ('echo "a \\" b"; rm -rf .koloni; echo "c d"', command_facts.KOLONI_REACH),
+        ('echo "a "" b"; rm -rf .koloni; echo "c d"', command_facts.KOLONI_REACH),
+        ("echo 'it''s x'; rm -rf .koloni; echo 'c d'", command_facts.KOLONI_REACH),
+        ("echo don't; rm -rf .koloni; echo 'c d'", command_facts.KOLONI_REACH),
     ],
 )
 def test_what_runs_is_still_read_whole(line, why):

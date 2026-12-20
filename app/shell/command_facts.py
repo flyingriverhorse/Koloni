@@ -323,9 +323,9 @@ _PRIVATE = re.compile(
 # What changes the user's settings outside the project, by its command: the registry, the
 # environment kept, a scheduled task, a login item.
 _SETTINGS = re.compile(
-    r"(?i)(?:^|[\s;&|(])(?:reg(?:\.exe)?\s+(?:add|import|delete|copy|load|restore)|setx"
+    r"(?i)(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:reg(?:\.exe)?\s+(?:add|import|delete|copy|load|restore)|setx"
     r"|set-itemproperty|new-itemproperty|remove-itemproperty|schtasks(?:\.exe)?\s+/(?:create|change)"
-    r"|register-scheduledtask|crontab|launchctl\s+(?:load|bootstrap|enable)"
+    r"|register-scheduledtask|crontab(?!\s+-l)|launchctl\s+(?:load|bootstrap|enable)"
     r"|systemctl\s+--user\s+(?:enable|edit)|defaults\s+write)(?![\w-])"
 )
 SETTINGS_CHANGED = (
@@ -467,7 +467,7 @@ def limit(
 
 # A line that shuts the machine or the session down (`shutdown /a`, `shutdown -c` cancel one: none).
 _SHUTS_DOWN = re.compile(
-    r"(?i)(?:^|[\s;&|(])(?:shutdown(?:\.exe)?(?!\s+(?:/a|-a|-c)\b)|restart-computer|stop-computer"
+    r"(?i)(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:shutdown(?:\.exe)?(?!\s+(?:/a|-a|-c)\b)|restart-computer|stop-computer"
     r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl\s+(?:poweroff|reboot"
     r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
 )
@@ -581,6 +581,9 @@ _QUOTED_WORDS = re.compile(r"'[^']*\S\s+\S[^']*'|" + r'"[^"]*\S\s+\S[^"]*"')
 
 # What runs inside double quotes: a substitution.
 _RUNS_IN = re.compile(r"\$\(|`")
+# Quotes this look cannot pair surely: one escaped (`\"`), or doubled (`""` - cmd's and PowerShell's
+# quote inside a quote): such a line is read whole, as before.
+_UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
 
 
 def as_shell_splits(line: str) -> str:
@@ -589,10 +592,19 @@ def as_shell_splits(line: str) -> str:
     inside quotes, as a line handed on is split, which fails closed for the judge, never for a
     limit: `git commit -m 'Add a file; rm -rf / ...'` is a commit, no sweep. As it is where a part
     hands a line on (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`_CODE`),
-    or PowerShell an encoded one, or the line holds a substitution: there quoted text runs.
+    or PowerShell an encoded one, or the line holds a substitution: there quoted text runs; nor
+    where a quote is escaped, doubled or left open (`_UNSURE_QUOTES`): read whole, it fails closed.
     shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
     alone (it harms: asked) - read such a path's words if one is seen."""
-    if runs_another(line) or _CODE.search(line) or _ENCODED.search(line) or _RUNS_IN.search(line):
+    if (
+        runs_another(line)
+        or _CODE.search(line)
+        or _ENCODED.search(line)
+        or _RUNS_IN.search(line)
+        or _UNSURE_QUOTES.search(line)
+        or line.count('"') % 2
+        or line.count("'") % 2
+    ):
         return line
     return _QUOTED_WORDS.sub("'words'", line)  # (a word of its own: `killall "a b"` names one)
 
