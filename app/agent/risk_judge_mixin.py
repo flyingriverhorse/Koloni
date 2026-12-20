@@ -595,12 +595,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
     (`_risk_judged`)."""
 
     def _limited(
-        self: "AgentRunner", command: str, cwd: str | None, urls: Sequence[str] = ()
+        self: "AgentRunner",
+        command: str,
+        cwd: str | None,
+        urls: Sequence[str] = (),
+        root: Path | None = None,
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
-        on the Tools page, a change of `.koloni`, a stop of KOLONİ), as its record (`not_run`); None
-        for none. Never the judge's to lift, nor the user's on Not done."""
-        why = command_facts.limit(with_cwd(command, cwd), set(self._off()), urls)
+        on the Tools page, KOLONİ's own data folder, a change of `.koloni`, a stop of KOLONİ), as
+        its record (`not_run`); None for none. Never the judge's to lift, nor the user's on Not
+        done. `root`: where it works (the project, or its copy)."""
+        line, runtime = with_cwd(command, cwd), self.settings.runtime_root
+        why = command_facts.limit(line, set(self._off()), urls, root, runtime)
         return not_run(why) if why else None
 
     async def _risk_judged(

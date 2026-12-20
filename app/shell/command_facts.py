@@ -8,8 +8,10 @@ reads that code whole, and KOLONİ's word look cannot tell what it does (`withou
 import fnmatch
 import re
 from collections.abc import Sequence
+from pathlib import Path
 
 from app.judge import as_json
+from app.shell import own_data
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
@@ -114,6 +116,9 @@ KOLONI_SWEEP = (
     "and record, with them"
 )
 STOPS_KOLONI = "it may stop KOLONİ itself"
+# ...and KOLONİ's own data folder, its runtime root (`own_data.reaches`; A1 of the s3a fix round):
+# its database holds the judge's switch, the rules, the providers' keys and the whole record.
+KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
 WEB_OFF = (
     "web access is off on the Tools page ({tool} is off), and this reaches the internet: {what}"
 )
@@ -257,14 +262,24 @@ def _harmful(plain: str) -> list[tuple[str, str]]:
     return facts
 
 
-def limit(line: str, off: frozenset[str] | set[str] = frozenset(), urls: Sequence[str] = ()) -> str:
+def limit(
+    line: str,
+    off: frozenset[str] | set[str] = frozenset(),
+    urls: Sequence[str] = (),
+    root: Path | None = None,
+    runtime: Path | None = None,
+) -> str:
     """Why KOLONİ does not run a line whatever is said of it, "" for none - the few limits kept in
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
     off) for a line that reaches the internet; a change of `.koloni` - more than a read
     (`standing_names`), a delete or a send of all of the folder at its top, git's clean or stash of
     the ignored files, a harmful wildcard that takes `.koloni`: a model cannot be the witness of
     its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
-    an interpreter is handed - `child.kill()` there is the judge's to read)."""
+    an interpreter is handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's
+    own data folder, a read too, inline code too (`own_data.reaches`: `root`, where the line
+    works; `runtime`, this app's runtime root)."""
+    if own_data.reaches(line, root, runtime):
+        return KOLONI_DATA
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
@@ -276,6 +291,7 @@ def limit(line: str, off: frozenset[str] | set[str] = frozenset(), urls: Sequenc
     if harms(line, False) and _globs_koloni(line):
         return KOLONI_WRITE
     return STOPS_KOLONI if _stops_koloni(without_code(line)) else ""
+
 
 
 def _changes_koloni(line: str) -> str:

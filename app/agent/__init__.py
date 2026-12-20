@@ -2662,7 +2662,7 @@ class AgentRunner(
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
-        judged = self._limited(command, ".") or await self._risk_judged(
+        judged = self._limited(command, ".", root=ws.root) or await self._risk_judged(
             ctx, command, ".", ws.root, context, exempt=False, scratch=str(ws.root)
         )
         if judged is not None and judged["verdict"] == "refuse":
@@ -3326,7 +3326,11 @@ class AgentRunner(
             ),
             *await self._searched(planned.command, place or ws.root, planned.cwd_rel),
         ]
-        judged = None if unasked else self._limited(planned.command, planned.cwd_rel)
+        judged = (
+            None
+            if unasked
+            else self._limited(planned.command, planned.cwd_rel, root=place or ws.root)
+        )
         if judged is None:
             judged = await self._risk_judged(
                 ctx,
