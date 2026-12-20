@@ -3523,11 +3523,6 @@ class AgentRunner(
                 f"{request.name} is not available while answering a message: you can "
                 "read files and reply, nothing more"
             )
-        if request.name == "remember" and ctx.in_turn and not ctx.answering:
-            raise ToolError(
-                "remember is not available in a turn taken on another agent's "
-                "message: nothing is written into the memory there"
-            )
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):

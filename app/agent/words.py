@@ -84,7 +84,7 @@ ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran 
 
 # What an agent may use in a turn taken to answer a message or to speak in a discussion:
 # it reads, and it may look in the project's memory. It writes nothing, there either.
-ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
+ANSWER_TOOLS = READ_TOOLS | {"recall", "remember", LOOKUP}
 
 # The loop guard's card's Stop (`_circling_goes_on`). (Not "Stop", which `_ask_user` keeps from
 # the Orchestrator.)

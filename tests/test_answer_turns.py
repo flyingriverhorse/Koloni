@@ -25,11 +25,12 @@ MESSAGE_NOW = (
 ANSWERED_WAS = "it answers from what it knows and can read files; it changes nothing"
 
 
-def test_an_agent_answering_may_look_things_up_and_writes_nothing(
+def test_an_agent_answering_may_look_things_up_and_keep_a_note(
     make_client, wait_run, project_dir
 ):
     # (a finished agent asked by a sibling: an answer turn - one at work, waiting for its
-    # sub-agents too, is handed a note at its next step since F640)
+    # sub-agents too, is handed a note at its next step since F640). Its note lands: it was
+    # refused there until 0.2.1 - a note is seen on the Memory page and can be removed.
     client, model = make_client(
         {
             "Lead": [
@@ -57,7 +58,7 @@ def test_an_agent_answering_may_look_things_up_and_writes_nothing(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     first, in_answer = results(snap, "remember")
     assert first[0] == "succeeded"
-    assert in_answer[0] == "failed" and "not available while answering" in in_answer[1]
+    assert in_answer[0] == "succeeded", in_answer
     ((status, found),) = results(snap, "recall")
     assert status == "succeeded" and json.dumps(FACT) in found and "no source" in found
     told, answering = next(
@@ -67,11 +68,13 @@ def test_an_agent_answering_may_look_things_up_and_writes_nothing(
     )
     # (a finished agent's reply, never taken for its own state: what it may not do there)
     assert "You have finished your work" in told and "must send you on with it" in told
-    assert [t["function"]["name"] for t in answering] == [
+    assert {t["function"]["name"] for t in answering} == {
         "list_dir",
         "read_file",
         "search",
         "recall",
-    ]
+        "remember",
+    }
     pid = client.get("/api/projects").json()[0]["id"]
-    assert len(client.get(f"/api/projects/{pid}/memory").json()["journal"]) == 1
+    journal = client.get(f"/api/projects/{pid}/memory").json()["journal"]
+    assert len(journal) == 2, journal

@@ -417,9 +417,10 @@ def git_prompt(
 
 ANSWERING_PROMPT = (
     "You have finished your work and are answering one message from another agent: in this "
-    "answer you only read and reply - reply from what you know; you may read files, and you "
-    "cannot change anything or call on anyone in it. If the message asks you to change or "
-    "publish something, say that the agent you work for must send you on with it."
+    "answer you read and reply - reply from what you know; you may read files and keep a note "
+    "with remember, and you cannot change anything else or call on anyone in it. If the "
+    "message asks you to change or publish something, say that the agent you work for must "
+    "send you on with it."
 )
 
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
