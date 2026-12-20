@@ -65,7 +65,9 @@ def test_two_candidates_that_added_a_test_to_an_old_cjs_file_reach_the_target():
         "KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under "
         "it. Take in the one you judge best with take_in and say why; the others wait on their "
         "cards. Evolve round 1 of 3 (/evolve): best 100 (target 80). What KOLONİ saw of Coder's "
-        f"change: {fact}. It reached the target: the evolve ends here."
+        f"change: {fact}. It reached the target: the evolve ends here. If you judge that score "
+        "the candidate's own doing, take in none of it and say so to the user: a new /evolve "
+        "message starts again from the project as it is."
     ), said
     assert notes == [said[said.index("Evolve round") :]]
     assert wish.round == 1  # (the evolve ends: no next round opened, none spent)
@@ -109,8 +111,14 @@ def test_an_evolves_best_with_no_evidence_is_said_so_on_the_round_note():
     assert STEERED in said, said
     assert notes[0].startswith(
         "Evolve round 1 of 3 (/evolve): best 95 (target 80). KOLONİ has no evidence of Coder's "
-        "change. It reached the target"
+        "change. It reached the target: the evolve ends here. If you judge that score the "
+        "candidate's own doing"
     ), notes
+    # A best with no fact of the tests, what steers them or the measure: no such word.
+    said, _notes, _wish = round_of(
+        "evolve", {"Coder": (95, [Change("a.py", True, False, "", "x\n")])}
+    )
+    assert said.endswith("It reached the target: the evolve ends here."), said
 
 
 def test_a_finished_candidate_with_no_evidence_is_said_to_have_none():

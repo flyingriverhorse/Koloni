@@ -166,7 +166,12 @@ them or what the measure runs, the note says so beside it ("Evolve round 1 of 4 
 (target 80). What KOLONİ saw of Coder 2's change: it changed a test file: tests/a.test.cjs. It
 reached the target: the evolve ends here."); where KOLONİ has no evidence of its change, the note
 says that ("KOLONİ has no evidence of Coder 2's change."). Only the measure ends a round: no fact holds a score
-back - whether it was earned is the Orchestrator's reading, and yours. It ends at the target, after its last round, where no
+back - whether it was earned is the Orchestrator's reading, and yours. So **a gamed score can end an
+evolve**: a candidate that made the measure print 100 reaches the target. Where the best changed the
+tests, what steers them or what the measure runs - or KOLONİ has no evidence of its change - the
+note goes on: "If you judge that score the candidate's own doing, take in none of it and say so to the
+user: a new /evolve message starts again from the project as it is." Nothing is taken in by itself;
+send `/evolve` again to go on. It ends at the target, after its last round, where no
 candidate of a round has a score, or when a candidate is stopped - your Stop, **Stop
 everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
 measure command, `/evolve` is one round** - nothing would tell a later round better.

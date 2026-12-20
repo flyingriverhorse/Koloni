@@ -132,6 +132,11 @@ BEST_FACTS = "What KOLONİ saw of {name}'s change: {facts}. "  # (the best's, be
 BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it has none)
 AGAIN = "Take in the one you judge best, then open round {next} as you were told."
 REACHED = "It reached the target: the evolve ends here."
+# ... by a best that may have moved its own score (`_unsure`): what can be done, not a verdict.
+REACHED_OWN = (
+    " If you judge that score the candidate's own doing, take in none of it and say so to the "
+    "user: a new /evolve message starts again from the project as it is."
+)
 LAST = "That was its last round: the evolve ends here."
 UNSCORED = "No candidate has a score: the evolve ends here."
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
@@ -432,7 +437,7 @@ def _round(
         if wish.stopped
         else UNSCORED
         if best is None
-        else REACHED
+        else REACHED + (REACHED_OWN if top is not None and _unsure(top) else "")
         if wish.target is not None and best >= wish.target
         else LAST
         if wish.round >= wish.rounds
