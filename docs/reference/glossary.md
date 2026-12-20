@@ -97,7 +97,7 @@ KOLONİ's own words, as they appear on screen.
 **Expert**
 : A role that carries a whole knowledge and can be asked: it uses a [knowledge](../knowledge.md#experts)
   in **Full**, its whole guide at each step. What it may do is on its tiles, as for any role (since 0.2.1);
-  it is made with **Look up** and **Learn** ticked.
+  it is made with **Ask questions**, **Look up** and **Learn** ticked.
 
 **Fact**
 : A short piece of memory that you approved or wrote, usually pointing to lines of a file. It is

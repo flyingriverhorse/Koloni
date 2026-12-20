@@ -157,8 +157,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   given them before with no tile, so nothing it could do is lost. "An expert reads only" is gone: any role, a
   built-in one too, may use a knowledge in **Full**, and an expert may be given **Write files** or **Run commands**
   as any role. The Planner can be switched off as any role (only the Orchestrator is always on); off, it opens only
-  where your message names it - **Plan first** is the Orchestrator's own step and plans without it. A Planner a
-  database from before kept off is now really off: switch it on if you want it opened unasked
+  where your message names it - **Plan first** is the Orchestrator's own step and plans without it
   ([Roles](../agents/roles.md#a-roles-panel)).
 - **A Claude Code Orchestrator's own tools go at Full auto without a card**, as any agent's (before, an
   Orchestrator that handed code on was asked on a card). So does a tool of your own MCP servers with **Use my
