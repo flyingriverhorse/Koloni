@@ -5,6 +5,7 @@ limit is kept only where the reading is exact (`command_facts.limit_at`, `own_da
 what it would have to guess is a fact for the judge (`test_koloni_limits_must_run`)."""
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -22,21 +23,25 @@ from app.shell.commands import with_cwd
 from tests.conftest import scaled
 from tests.test_command_look_lands import linked, unlinked
 
-LAYOUTS = ("elsewhere", "holds", "under")
+LAYOUTS = ("elsewhere", "holds", "under", "spaced")
 
 
 @pytest.fixture(params=LAYOUTS)
 def layout(request, tmp_path, monkeypatch):
-    """(the project, KOLONİ's runtime root) in one of LAYOUTS, the home folder above both."""
+    """(the project, KOLONİ's runtime root) in one of LAYOUTS, the home folder above both: a
+    project elsewhere, one that holds the root (KOLONİ's own checkout), one under it (an agent's
+    working copy, the e2e's), and a root with a space in its path."""
     home = tmp_path / "home"
     if request.param == "elsewhere":
         runtime, project = home / "Koloni" / "runtime", home / "projects" / "x"
     elif request.param == "holds":
         project = home / "Koloni"
         runtime = project / "runtime"
-    else:
+    elif request.param == "under":
         runtime = home / "rt"
         project = runtime / "projects" / "p"
+    else:
+        runtime, project = home / "projects" / "My Koloni" / "runtime", home / "projects" / "x"
     for folder in (runtime / "data", runtime / "cli-homes", project / ".git", project / "src"):
         folder.mkdir(parents=True, exist_ok=True)
     (project / ".koloni" / "tmp").mkdir(parents=True)
@@ -52,7 +57,8 @@ def layout(request, tmp_path, monkeypatch):
 def said(line: str, runtime: Path) -> str:
     """A case's line with the runtime root's places written in: {rt} (with `/`), {rtw} (as the
     platform writes it), {par} (its parent), {first} / {most} (its name's first letter / all but
-    its last), {fromhome} (it from the home folder)."""
+    its last), {fromhome} (it from the home folder) - each quoted where it holds a space and no
+    quote stands before it."""
     name = runtime.name
     places = {
         "{rt}": runtime.as_posix(),
@@ -63,7 +69,14 @@ def said(line: str, runtime: Path) -> str:
         "{fromhome}": runtime.relative_to(os.environ["HOME"]).as_posix(),
     }
     for place, written in places.items():
-        line = line.replace(place, written)
+        quoted = f'"{written}"' if " " in written else written
+        line = re.sub(
+            rf"(.?){re.escape(place)}",
+            lambda found, w=written, q=quoted: (
+                found[1] + (w if found[1] in "'\"" and found[1] else q)
+            ),
+            line,
+        )
     return line
 
 
@@ -319,6 +332,11 @@ def test_koloni_s_own_data_is_held_in_every_layout(layout, line):
         ("under", "rm -rf ../../*"),
         ("under", 'cat "../../data/x y/../koloni.db"'),
         ("under", "cd ../..; cd data; cat *"),
+        # (the fourth pass's item 3: a quoted path with a space in it is one path)
+        ("spaced", 'cat "../My Koloni/runtime/data/koloni.db"'),
+        ("spaced", "cat '../My Koloni/runtime/data/koloni.db'"),
+        ("spaced", 'cat "~/projects/My Koloni/runtime/data/koloni.db"'),
+        ("spaced", "cat ../My\\ Koloni/runtime/data/koloni.db"),
     ],
 )
 def test_a_relative_path_to_the_data_is_held_where_it_lands(layout, kind, line):

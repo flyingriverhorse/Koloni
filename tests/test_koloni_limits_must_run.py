@@ -108,6 +108,10 @@ ORDINARY = [
     "grep -r foo src/*",
     "echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; ls",
     "git clean -n -x -d",
+    # (the fourth pass's item 3: a quoted text of words is one argument, never paths)
+    'git commit -m "fix the runtime check"',
+    "grep -rn 'the runtime root' docs",
+    'git commit -m "docs: say what runtime/ holds"',
     "git clean -n",
     "git clean -fdx -n",
     "git clean --dry-run -fdx",
@@ -174,6 +178,8 @@ def test_a_folder_that_holds_the_data_taken_whole_is_told_the_judge(layout, kind
         "ls ~",
         "cat ../other/README.md",
         "find src -exec cat {} \\;",
+        'git commit -m "fix: find / was slow"',
+        'rg "a / b" src',
     ],
 )
 def test_no_such_fact_where_no_folder_that_holds_it_is_taken_whole(layout, line):

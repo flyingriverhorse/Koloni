@@ -89,7 +89,13 @@ _RUNS_IN = re.compile(r"\$\(|`")
 # quote inside a quote): such a line is read whole.
 _UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
 # What would split a word in a line (`_WORD`, `_PARTS`).
-_SPLITS = re.compile(r"[\s;&|()<>]")
+_SPLITS = " \t\r\n\f\v;&|()<>"
+# ...each kept as a private-use character - no `\s`, no word's end (the fourth pass: `\x1f` is a
+# `\s` to Python, so a quoted text was split into words all the same) - and given back before a
+# path is joined (`_unmarked`).
+_MARKS = str.maketrans({one: chr(0xE000 + ord(one)) for one in _SPLITS})
+_UNMARKS = str.maketrans({chr(0xE000 + ord(one)): one for one in _SPLITS})
+_MARKED = re.compile("[\ue000-\ue07f]")
 
 
 def quotes_unsure(line: str) -> bool:
@@ -107,7 +113,7 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
     """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
     quoted text that holds words one argument, `'words'` - `commands._parts` splits inside quotes,
     which fails closed for the judge, never for a limit: `git commit -m 'Add a file; rm -rf /'` is
-    a commit, no sweep (`keep`: its own text, what would split it made `\\x1f` - a path with a
+    a commit, no sweep (`keep`: its own text, what would split it marked, `_MARKS` - a path with a
     space in it, as the data folder's look reads it). As it is where a part hands a line on
     (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`CODE`), or PowerShell an
     encoded one, or the line holds a substitution: there quoted text runs; nor where a quote is
@@ -128,7 +134,7 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
     def one(found: re.Match[str]) -> str:
         if not _HOLDS_WORDS.search(found[0][1:-1]):
             return found[0]  # (a word of its own: `killall "a.exe"`, `'.koloni'`)
-        return _SPLITS.sub("\x1f", found[0]) if keep else "'words'"
+        return found[0].translate(_MARKS) if keep else "'words'"
 
     return QUOTED.sub(one, line)
 
@@ -295,13 +301,16 @@ def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, 
     and each `cd` wherever it stands; None: a relative word where neither is known) - as (part,
     word, landing); and after each `cd`, (part, "", the folder it moves to)."""
     here = os.path.abspath(root) if root is not None else None
-    for part in _PARTS.split(as_shell_splits(line, keep=True)):
+    # (sh's escaped space - `My\\ Koloni` - is a space of the word's own, as a quoted one is)
+    marked = as_shell_splits(line, keep=True).replace("\\ ", " ".translate(_MARKS))
+    for part in _PARTS.split(marked):
         for word in _WORD.findall(part):
             for spelt in _spellings(word, own):
-                known = here is not None or os.path.isabs(spelt)
-                yield part, spelt, os.path.join(here or "", spelt) if known else None
+                path = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
+                known = here is not None or os.path.isabs(path)
+                yield part, spelt, os.path.join(here or "", path) if known else None
         if here is not None and (moved := _CD.match(part)):
-            here = os.path.join(here, _spellings(moved[1], own)[0])
+            here = os.path.join(here, _spellings(moved[1], own)[0].translate(_UNMARKS))
             yield part, "", here
         elif here is not None and _CD_HOME.match(part):
             here = home_of("~")
@@ -320,8 +329,9 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     if _DB.search(code) or _NAMED.search(code) or _spelt_in(line, _roots(configured)):
         return True
     for _part, spelt, landed in _places(line, root, configured or str(REPO_ROOT / "runtime")):
-        if spelt and _DB.search(spelt) and not _PLAIN.fullmatch(spelt) and "\x1f" not in spelt:
-            return True  # (a word the shell builds or widens, naming the database)
+        # (a word the shell builds or widens naming the database - a quoted text of words: none)
+        if spelt and _DB.search(spelt) and not (_PLAIN.fullmatch(spelt) or _MARKED.search(spelt)):
+            return True
         if landed is not None and (
             held(landed, runtime) if spelt else _really_held(landed, runtime)
         ):
@@ -336,7 +346,7 @@ def holders(line: str, root: Path | None = None, runtime: Path | None = None) ->
     configured = _configured(runtime)
     roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
     found = [
-        spelt
+        spelt.translate(_UNMARKS)
         for part, spelt, landed in _places(line, root, own)
         # (a lone `\` is sh's escape of a `;` - `find . -exec cat {} \;` - far more often than
         # cmd's top of the drive)
