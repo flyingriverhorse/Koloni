@@ -406,6 +406,11 @@ test("the Lead's skill is asked about with its text, files, size, licence, scrip
   expect(screen.getByText(/Given to: Coder\./)).toBeInTheDocument()
   expect(screen.getByText('scripts/check.py')).toBeInTheDocument()
   expect(screen.getByText('.env')).toBeInTheDocument()
+  // (0.2.1: no command card - its scripts without that leave, or once changed, go to the judge)
+  expect(screen.getByLabelText('Run the scripts of tidy without asking')).toHaveAccessibleDescription(
+    'Saying yes to this is agreeing to run them. Any other command goes to Full auto’s judge as before, and once a ' +
+      'file of the skill has changed since it was added its scripts go to the judge too, told so.',
+  )
   await userEvent.click(screen.getByText('Show scripts/check.py'))
   expect(screen.getByText("print('checked')")).toBeVisible()
   // yes without leave for its scripts
