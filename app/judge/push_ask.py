@@ -755,7 +755,9 @@ def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
     # said its branch was there - a branch it deleted since, or one the tip holds, dropped nothing)
     if not push.get("force") or count <= 0 or drops.get("at") != push.get("at_remote"):
         return ""
-    quoted = [f"'{shown_as(str(one))}'" for one in (drops.get("commits") or [])[:MOST_DROPPED]]
+    # (as JSON, as the question quotes them - k-push-4 review S4: a subject that held a ' closed
+    # the quote, and its words read as KOLONİ's own sentences)
+    quoted = [_json(shown_as(str(one))) for one in (drops.get("commits") or [])[:MOST_DROPPED]]
     more = f" and {count - len(quoted)} more" if quoted and count > len(quoted) else ""
     subjects = (", newest first: " if count > 1 else ": ") + ", ".join(quoted) if quoted else ""
     shallow = drops.get("shallow") is True

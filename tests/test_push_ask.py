@@ -275,10 +275,10 @@ def test_what_a_force_push_dropped_is_said_with_its_newest_subjects():
     fine = {"kind": "risk", "verdict": "fine", "push": push}
     assert push_ask.dropped_lines([(fine, True)]) == [
         "Force pushed main to origin: it dropped 5 commits origin's main held, newest first: "
-        "'one two', 'b', 'c' and 2 more."
+        '"one two", "b", "c" and 2 more.'
     ]
     one = {**push, "drops": {"at": "a1", "count": 1, "commits": ["README: a line"]}}
-    assert push_ask.dropped(one) == "it dropped 1 commit origin's main held: 'README: a line'"
+    assert push_ask.dropped(one) == 'it dropped 1 commit origin\'s main held: "README: a line"'
     # (nothing dropped, no force push, origin's branch gone or elsewhere, not gone, refused: none)
     none = {**push, "drops": {"at": "a1", "count": 0, "commits": []}}
     assert push_ask.dropped(none) == push_ask.dropped({**one, "force": False}) == ""

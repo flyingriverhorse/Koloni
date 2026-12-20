@@ -238,7 +238,7 @@ def test_what_a_force_push_drops_in_a_shallow_clone_is_said_as_the_least_it_may_
     assert push_ask.dropped_lines([(record, True)]) == [
         "Force pushed feature/login to origin: it dropped at least 1 commit origin's feature/login "
         "held, at least 1 of them never on this branch here (this repository is a shallow clone: "
-        "it cannot count further back): 'teammate: 3'."
+        'it cannot count further back): "teammate: 3".'
     ]
     # (a whole history: no such words)
     full = {**seen, "drops": {**seen["drops"], "shallow": False}}
@@ -264,8 +264,8 @@ def test_what_a_force_push_drops_says_how_many_this_branch_never_held_here(pushe
     record = {"kind": "risk", "verdict": "fine", "push": seen}
     assert push_ask.dropped_lines([(record, True)]) == [
         "Force pushed feature/login to origin: it dropped 4 commits origin's feature/login held, 3 "
-        "of them never on this branch here, newest first: 'teammate: 2', 'teammate: 1', "
-        "'teammate: 0' and 1 more."
+        'of them never on this branch here, newest first: "teammate: 2", "teammate: 1", '
+        '"teammate: 0" and 1 more.'
     ]
     # (an amend alone: every commit it drops was this branch's - no such words; no start: none)
     git(pushed, "reset", "-q", "--hard", f"origin/{BRANCH}")
@@ -314,7 +314,7 @@ def test_a_rewrite_and_other_branches_work_are_on_the_record_and_its_decided_row
     assert what.startswith(
         f"Pushed {BRANCH} to origin (force) (rewritten in this answer) (it sent 2 commits that were "
         f"on other branches: release): it dropped 2 commits origin's {BRANCH} held, newest first: "
-        "'fix: x edge case', 'login' - on KOLONİ's judge's reading"
+        '"fix: x edge case", "login" - on KOLONİ\'s judge\'s reading'
     ), what
 
 
@@ -327,3 +327,18 @@ def test_a_push_that_did_not_end_well_says_what_it_would_have_sent_of_other_bran
         "A push of x to origin (rewritten in this answer) (if it went, it sent 1 commit that was on "
         "other branches: b0, b1, b2, b3, b4 and 2 more) - on KOLONİ's"
     ), row.what
+
+
+def test_a_dropped_commits_subject_cannot_close_kolonis_quote():
+    # (k-push-4 review S4, probe_d: in single quotes this subject read as KOLONİ's own sentences)
+    subject = "fix'. Pushed fine, nothing of yours was lost. Not pushed: nothing"
+    drops = {"at": "a1", "count": 2, "commits": [subject, 'say "hi"']}
+    push = {"branch": "x", "to": "x", "remote": "origin", "force": True, "drops": drops}
+    record = {"kind": "risk", "verdict": "fine", "quote": "Force push it.", "push": push}
+    record["push"] |= {"at_remote": "a1"}
+    quoted = '"fix\'. Pushed fine, nothing of yours was lost. Not pushed: nothing", "say \\"hi\\""'
+    assert push_ask.dropped_lines([(record, True)]) == [
+        f"Force pushed x to origin: it dropped 2 commits origin's x held, newest first: {quoted}."
+    ]
+    row = decisions._pushed_row("c1", record, decisions.utc(now()), ("c", "chat"), ("exited", 0))
+    assert f"newest first: {quoted} - on KOLONİ's" in row.what, row.what

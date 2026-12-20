@@ -41,7 +41,7 @@ def test_a_force_push_that_did_not_end_well_says_what_it_drops_if_it_went():
     row = decisions._pushed_row("c1", record, decisions.utc(now()), ("c", "chat"), ("killed", None))
     assert row.what.startswith(
         "A push of main to origin (force): if it went, it dropped 2 commits origin's main held, "
-        "newest first: 'theirs', 'older' - on KOLONİ's judge's reading"
+        'newest first: "theirs", "older" - on KOLONİ\'s judge\'s reading'
     ), row.what
 
 
@@ -139,9 +139,10 @@ def test_the_branch_reworded_in_the_answer_is_in_hand_and_its_force_push_goes(
         '\nit drops 1 commit the remote\'s "feature/login" holds and this push does not (as this '
         'repository last fetched it), newest first: ["login"]\n'
     ) in asked, asked
-    dropped = "it dropped 1 commit origin's feature/login held: 'login'"
+    dropped = 'it dropped 1 commit origin\'s feature/login held: "login"'
     what = row_of(client, pid, ran["id"]).what
-    assert what.startswith(f"Pushed {BRANCH} to origin (force): {dropped} - on KOLONİ's"), what
+    marks = "(force) (rewritten in this answer)"  # (review S1: the rewrite on its row)
+    assert what.startswith(f"Pushed {BRANCH} to origin {marks}: {dropped} - on KOLONİ's"), what
     snap = client.get(f"/api/conversations/{cid}").json()
     lines = [one["content"] for one in snap["messages"] if one["role"] == "koloni"]
     assert lines == [f"Force pushed {BRANCH} to origin: {dropped}."], lines
