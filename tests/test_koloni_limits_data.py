@@ -95,6 +95,9 @@ def test_the_rest_of_the_runtime_root_and_the_names_alone_are_not_its(places, mo
         "sqlite3 --db=./koloni.db .tables",
         'git commit -m "fix the koloni.db path"',
         'find . -name "*.py"',
+        'grep -rn "koloni.db\\|KOLONI_RUNTIME_ROOT" app/',
+        "python -c \"import os; print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
+        "cat <<'EOF' > notes.md\nKOLONI keeps koloni.db in data/\nEOF",
         "ls /*",
         "ls ../..",
     ):

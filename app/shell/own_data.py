@@ -48,6 +48,11 @@ _VARIABLE = re.compile(
     r"|\$koloni_runtime_root(?!\w)"
 )
 _NAMED = re.compile(r"(?i)koloni_runtime_root")
+# ...beside a held folder's name: code that builds a path into one from it.
+_HELD_WORD = re.compile(r"(?i)\b(?:data|cli-homes|agy-home|before-restore|restore|no-hooks)\b")
+_INTERPRETER = r"(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?(?:\.exe)?"
+_FED = re.compile(rf"(?i)(?:^|[\s;&|(]){_INTERPRETER}\b[^\n]*?<<")
+_PIPED = re.compile(rf"(?i)\|\s*{_INTERPRETER}(?:\s|$)")
 # The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
 CODE = re.compile(
     r"""(?is)(?:^|(?<=[\s;&|(]))(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?"""
@@ -143,10 +148,12 @@ def _spellings(word: str, own: str) -> list[str]:
 
 
 def _unread_code(line: str) -> str:
-    """The code in a line KOLONİ does not read as a shell's: an interpreter's inline code (`CODE`)
-    and what follows a here-document (`<<`)."""
+    """The code in a line KOLONİ does not read as a shell's: an interpreter's inline code (`CODE`),
+    a here-document an interpreter is handed (`python - <<'EOF'`), and a whole line piped into one
+    (`echo "…" | python`)."""
     code = [found[1] for found in CODE.finditer(line)]
-    return "\n".join([*code, line[line.find("<<") :] if "<<" in line else ""])
+    fed = _FED.search(line)
+    return "\n".join([*code, line if _PIPED.search(line) else line[fed.end() :] if fed else ""])
 
 
 def reaches(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
@@ -154,13 +161,13 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     this app's `runtime`, else as KOLONI_RUNTIME_ROOT says; and the checkout's own): such a
     folder's path anywhere in its text; a word that, as the shell may open it (`_spellings`) and
     joined to where its part works (`root` and each plain `cd` before it), lands in one; the
-    database's name in a word that is no plain path (`_PLAIN`: a wildcard, a variable), in code
-    the line hands an interpreter (`_unread_code`, KOLONİ's variable's name there too) or beside
-    KOLONİ's variable's name."""
+    database's name in a word that is no plain path (`_PLAIN`: a wildcard, a variable) or in code
+    the line hands an interpreter (`_unread_code`), and KOLONİ's variable's name beside a held
+    folder's there."""
     configured = str(runtime) if runtime else os.environ.get("KOLONI_RUNTIME_ROOT", "")
     roots = _roots(configured)
     code = _unread_code(line)
-    if _DB.search(code) or _NAMED.search(code) or (_DB.search(line) and _NAMED.search(line)):
+    if _DB.search(code) or (_NAMED.search(code) and _HELD_WORD.search(code)):
         return True
     text = line.replace("\\", "/").casefold()
     for top in roots:
