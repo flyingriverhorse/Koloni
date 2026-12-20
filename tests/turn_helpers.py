@@ -295,29 +295,54 @@ class Asked(list):
 
 
 def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
-    """Full auto's judge stood in for each command it would look at (0.2.1: no command card): its
-    record of `verdict` - "refuse" (it looked and refused: its agent is told `risk_judge.REFUSED`,
-    the user can allow it from Not done), "fine", or "unasked" (it could not look: the command
-    runs). `only`: the lines it says so of (each other runs, not judged). KOLONİ's code limits come
-    before it, as in the product (`_limited`). The lines it was asked of, as they came, with the
-    facts it was told (`Asked`)."""
-    from app.agent.risk_judge_mixin import RiskJudgeMixin
-    from app.shell.command_facts import line_facts
-    from app.shell.commands import with_cwd
+    """Full auto's judge MODEL stood in (0.2.1: no command card): one judge, "Fast · quick", whose
+    every request (`_judge_once`) is answered - "refuse": `{"verdict": "risky"}` (refused, its
+    agent told `risk_judge.REFUSED`, the user can allow it from Not done), "fine", or "unasked"
+    (its request fails: it could not look, the command runs). `only`: the lines it says so of; of
+    any other it is asked of it says "fine". All else is KOLONİ's own: which lines reach the judge,
+    the code limits before it, the facts, the turn's cache, the record. The lines it was asked of,
+    as they came, with the facts and folder its prompt told it (`Asked`)."""
+    from dataclasses import replace
+
+    from app.agent.risk_judge_mixin import FAILED, RiskJudgeMixin
+    from app.judge import risk_judge
 
     asked = Asked()
+    lines: dict[str, str] = {}  # (a prompt sent -> the line it asks of)
+    prompt = risk_judge.prompt
 
-    async def says(_self, _ctx, command, cwd, _root, context=(), **more):
-        if more.get("exempt"):
-            return None
-        asked.append(command)
-        asked.facts[command] = [*line_facts(with_cwd(command, cwd)), *context]
-        asked.cwd[command] = cwd
-        if only is not None and command not in only:
-            return None
-        record = {"kind": "risk", "verdict": verdict, "why": why, "model": "Fast · quick"}
-        facts = [one for _kind, one in asked.facts[command]]
-        return {**record, "looked": verdict != "unasked", **({"facts": facts} if facts else {})}
+    def told(said, command, *rest, **more):
+        text = prompt(said, command, *rest, **more)
+        line = command["command"]
+        facts = [(kind, sentence) for kind, sentence in command.get("facts") or ()]
+        assert all(sentence in text for _kind, sentence in facts), text  # (in its block)
+        asked.append(line)
+        asked.facts[line] = facts
+        asked.cwd[line] = None if command["where"] == "not known" else command["where"]
+        lines[text] = line
+        return text
 
-    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", says)
+    real_judges = RiskJudgeMixin._judges_now
+
+    def judges(self, session, ctx, conversation):
+        # (only the command's judge: the read-outside judge's is as the test's app has it)
+        if sys._getframe(1).f_code.co_name != "_risk_asked":
+            return real_judges(self, session, ctx, conversation)
+        return [(replace(ctx, provider="Fast", model_name="quick"), None, "stand-in")], ""
+
+    async def answers(_self, _ctx, _asking, _mode, text, _room=None):
+        if text not in lines:  # (no command's prompt: no answer to go by)
+            return None, FAILED
+        says = verdict if only is None or lines[text] in only else "fine"
+        if says == "unasked":
+            return None, FAILED
+        word = "risky" if says == "refuse" else says
+        return json.dumps({"verdict": word, "why": why}), ""
+
+    # (the real gate, where conftest stood it aside: `judge_only_where_marked`)
+    real = getattr(RiskJudgeMixin, "real_risk_judged", RiskJudgeMixin._risk_judged)
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", real)
+    monkeypatch.setattr(risk_judge, "prompt", told)
+    monkeypatch.setattr(RiskJudgeMixin, "_judges_now", judges)
+    monkeypatch.setattr(RiskJudgeMixin, "_judge_once", answers)
     return asked
