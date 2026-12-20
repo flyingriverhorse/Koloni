@@ -143,19 +143,14 @@ KOLONI_SWEEP = (
 STOPS_KOLONI = "it may stop KOLONİ itself"
 # ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
 SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
-# ...and KOLONİ's own data folder, its runtime root (`own_data.reaches`; A1 of the s3a fix round):
+# ...and KOLONİ's own data folder in its runtime root (`own_data.reaches`; A1 of the s3a fix round):
 # its database holds the judge's switch, the rules, the providers' keys and the whole record.
 KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
 WEB_OFF = (
     "web access is off on the Tools page ({tool} is off), and this reaches the internet: {what}"
 )
 
-# The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
-_CODE = re.compile(
-    r"""(?is)(?:^|(?<=[\s;&|(]))(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?"""
-    r"""(?:\.exe)?\s+(?:-\w+\s+)*?(?:-c|-e|-p|-r|--eval|--print)\s+"""
-    r"""(@'.*?\n'@|@".*?\n"@|"[^"]*"|'[^']*')"""
-)
+_CODE = own_data.CODE  # (the code an interpreter is handed on the line)
 _KOLONI = re.compile(r"(?i)\.koloni(?![\w.-])")
 # A change of folder anywhere in a line (`limit`: a sweep after one is not of the folder's top).
 _CD = re.compile(
@@ -552,9 +547,21 @@ def limit_at(
     if len(command) > MOST_READ and own_data.reaches(with_cwd(command, cwd), root, runtime):
         return KOLONI_DATA  # (the data folder's look is no parser's: the whole line)
     why = limit(with_cwd(read_cut(command), cwd), off, urls, root, runtime)
-    if not why and root is not None and lands_in_koloni(command, cwd, root):
-        return KOLONI_REACH
-    return why
+    if why or root is None:
+        return why
+    if _lands_in_data(command, cwd, root, runtime):
+        return KOLONI_DATA
+    return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
+
+
+def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | None) -> bool:
+    """Whether a path a line names lands, through a link, in KOLONİ's own data (`own_data.held`) - a
+    read too. A look that fails: not so (the judge reads the line). Blocking."""
+    try:
+        landed = link_reads.landings(command, root, cwd or ".", root) or []
+    except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
+        return False
+    return any(os.path.isabs(where) and own_data.held(where, runtime) for _piece, where in landed)
 
 
 def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:

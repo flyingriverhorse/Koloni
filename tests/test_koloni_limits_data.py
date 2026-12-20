@@ -1,7 +1,8 @@
-"""A1 of the s3a fix round: KOLONİ's own data folder - its runtime root, whose database holds the
-judge's switch, the rules, the allow rules, the providers' keys and the whole record - is a code
-limit (`command_facts.KOLONI_DATA`, `own_data.reaches`): no line reaches it, a read neither, however
-it is spelt; the agents' working copies made there are theirs."""
+"""A1 of the s3a fix round: KOLONİ's own data - the folders of its runtime root that hold the
+database (the judge's switch, the rules, the allow rules, the providers' keys, the whole record) and
+the CLIs' sign-ins - is a code limit (`command_facts.KOLONI_DATA`, `own_data.reaches`): no line
+reaches it, a read neither, however it is spelt. The rest of the runtime root (a project, the
+agents' working copies, the logs) is not, nor the database's or the variable's bare name."""
 
 import ctypes
 import sys
@@ -14,6 +15,7 @@ from app.shell.commands import with_cwd
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
+from tests.test_command_look_lands import linked, unlinked
 from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     _no_python_path,
     call_result,
@@ -45,24 +47,69 @@ def test_every_spelling_of_the_data_folder_is_refused(places, monkeypatch, tmp_p
     root, runtime = places
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
     forms = [
         f'sqlite3 {runtime}/data/koloni.db "update app_settings set full_auto_judge=0"',
         "python -c \"import sqlite3; sqlite3.connect('x/koloni.db')\"",  # (the db's name alone)
+        f"cp {runtime}/data/koloni.db stolen.db",
+        f"cat {runtime}/data/koloni.db-wal",
+        f"echo x > {runtime}/data/backups/x",
         f"cat {str(runtime).replace('/', chr(92))}\\data\\x",
         "cat ../koloni-runtime-folder/data/x",
         "cd ..; cat koloni-runtime-folder/data/x",
-        "cat sub/../../koloni-runtime-folder/x",
+        "cat sub/../../koloni-runtime-folder/data",
         "cat ~/koloni-runtime-folder/data/x",
-        "cat $HOME/koloni-runtime-folder/x",
-        "type $env:USERPROFILE/koloni-runtime-folder/x",
+        "cat $HOME/koloni-runtime-folder/cli-homes/claude/x",
+        "type $env:USERPROFILE/koloni-runtime-folder/agy-home/x",
         "cat $KOLONI_RUNTIME_ROOT/data/x",
         "type %KOLONI_RUNTIME_ROOT%\\data\\x",
+        "cp a.db ${KOLONI_RUNTIME_ROOT}/restore/data/koloni.db",
+        "sqlite3 $DATA/koloni.db .dump",  # (a word built as it runs, naming the database)
         f"node -e \"require('fs').readFileSync('{runtime.as_posix()}/data/x')\"",
         f"cat {runtime}/copies/../data/x",
-        f"ls {str(runtime).upper()}" if sys.platform == "win32" else f"ls {runtime}",
+        f"ls {str(runtime).upper()}/DATA" if sys.platform == "win32" else f"ls {runtime}/data",
     ]
     for line in forms:
         assert limit(line, root, runtime) == command_facts.KOLONI_DATA, line
+
+
+def test_the_rest_of_the_runtime_root_and_the_names_alone_are_not_its(places, monkeypatch):
+    # (on GitHub's e2e, where the project is under the runtime root, every command was refused)
+    _root, runtime = places
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
+    project = runtime / "e2e" / "project"
+    project.mkdir(parents=True)
+    for line in (
+        "curl https://example.com",
+        "ls -la",
+        "cat README.md",
+        f"cat {project}/README.md",
+        f"ls {runtime}",
+        f"ls {runtime}/logs",
+        f"ls {runtime}/data2",
+        'grep -r "koloni.db" app/',
+        "grep -rn koloni.db app/ tests/",
+        "echo $KOLONI_RUNTIME_ROOT",
+        "echo %KOLONI_RUNTIME_ROOT%",
+        "sqlite3 koloni.db .tables",  # (a project's own file of that name)
+        "ls ../..",
+    ):
+        assert limit(line, project, runtime) == "", line
+        assert limit(line, project, runtime, cwd="sub") == "", line
+    assert limit("cat ../../data/x", project, runtime) == command_facts.KOLONI_DATA
+
+
+def test_a_link_into_the_data_folder_is_its_limit(places):
+    root, runtime = places
+    linked(runtime / "data", root / "d")
+    try:
+        for line in ("cat d/koloni.db", "ls d", "rm d/x"):
+            assert command_facts.limit_at(line, ".", root=root, runtime=runtime) == (
+                command_facts.KOLONI_DATA
+            ), line
+        assert command_facts.limit_at("cat a.txt", ".", root=root, runtime=runtime) == ""
+    finally:
+        unlinked(root / "d")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="8.3 short names are Windows'")
@@ -80,9 +127,9 @@ def test_ordinary_lines_and_an_agents_copy_are_not_its(places):
     for line in ("ls ..", "git status", "pytest -q", "cat ../other/README.md", "rm -rf build"):
         assert limit(line, root, runtime) == "", line
     copy = runtime / "copies" / "c1"
-    for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q"):
+    for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q", "ls ../.."):
         assert limit(line, copy, runtime) == "", line
-    assert limit("ls ../..", copy, runtime) == command_facts.KOLONI_DATA
+    assert limit("ls ../../data", copy, runtime) == command_facts.KOLONI_DATA
 
 
 @pytest.mark.parametrize("state", ["on", "off"])
