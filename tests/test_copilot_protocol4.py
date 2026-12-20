@@ -206,12 +206,15 @@ def test_scratch_work_runs_unasked_at_full_auto_as_koloni_put_the_command_in_the
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="S3a: .koloni/tmp is free - the limit is being narrowed")
 @pytest.mark.judge
 def test_without_kolonis_own_prefix_its_command_is_not_known_to_start_in_the_project(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
+    # S3a, should (flip at the merge): the line goes to the judge, told where it runs is not
+    # known; its fine runs it (here its default fine: APPROVE and ran, not REJECT), its risky refuses it. Today: NOT_RUN, KOLONI_WRITE.
     scratch(project_dir)
     client, provider = p4(
         copilot_native, [{"shell": SCRATCH_LINE, "hook_shows": "original"}, {"say": "ok"}]
@@ -508,6 +511,7 @@ def test_a_patch_that_moves_a_file_closes_every_card_it_opened(
     ]
 
 
+@pytest.mark.xfail(strict=True, reason="S3a: .koloni/tmp is free - the limit is being narrowed")
 @pytest.mark.judge
 def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
     copilot_native,
@@ -515,6 +519,8 @@ def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
     project_dir,
     monkeypatch,  # noqa: F811
 ):
+    # S3a, should (flip at the merge): the line goes to the judge, told where it runs is not
+    # known; its fine runs it (here its default fine: APPROVE, not REJECT), its risky refuses it. Today: NOT_RUN, KOLONI_WRITE.
     # (Its own request, with no hook's before it: even a version whose shell was measured on the
     # older protocol is not known to start in the project here - only KOLONİ's prefix says so.)
     monkeypatch.setattr(app.llm.model_native, "_hook_answer", lambda params, root: {})
