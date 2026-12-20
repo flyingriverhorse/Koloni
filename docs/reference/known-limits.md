@@ -583,7 +583,7 @@ running each case, in `tests/test_unattended_rules.py`:
   project itself), an edit of an instruction file (`echo … >> AGENTS.md`, `CLAUDE.md`), a POST, git's
   hooks, a delete or an install in an agent's own worktree.
 - **With the judge on**, each of those lines goes to it, told what KOLONİ found: its "fine" runs it, its
-  "risky" refuses it (on Not done) - for an agent working on after its answer and for an answer a report
+  "risky" refuses it - for an agent working on after its answer and for an answer a report
   wakes alike. The judge reads the line, not what the program it starts will do: one that sends something
   off the machine inside the program's own code (`python -c "…urlopen(…)"`) is the judge's alone. **Where it
   cannot look** (no judge model, no answer, every judge's provider out of room), each runs on its agent's

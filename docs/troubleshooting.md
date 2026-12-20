@@ -187,9 +187,10 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 **My agent's command did not run**
 : No command waits on a card since 0.2.1. Its row says which of three it was:
 
-    - **"KOLONİ's judge refused: …"** - Full auto's judge found it risky. Its agent went on without it; the
-      command is a line of the answer's **Not done** on Ready for you, where **Allow and go on** runs it once
-      (a push never: say "push it" in the chat). Telling the Orchestrator in the chat that you want it works too.
+    - **"KOLONİ's judge refused: …"** - Full auto's judge found it risky. Its agent went on without it and its answer
+      says what was not done. To have it run, ask for it again in your own words, naming it ("yes, delete `build/`
+      now"): the judge reads your new message when it looks again ([A refused command](use/permissions.md#not-done-this-turn);
+      a push goes on its own question: say "push it").
     - **"Not run: …"** - one of the few things KOLONİ never runs, whatever anyone says: the internet while web access
       is off on the Tools page, a change of `.koloni/`, a path inside KOLONİ's own data folder, shutting the machine
       or session down, a stop of KOLONİ itself. Nothing lifts it; do it yourself if you mean it.
@@ -271,8 +272,8 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 **At Full auto, why did a read outside the project still ask me?**
 Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
 0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
-and the read is a line of the answer's [Not done](use/permissions.md#not-done-this-turn), where
-**Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
+and you [ask again](use/permissions.md#not-done-this-turn) in your own words, or add the folder to the chat's
+folders. That goes too for a read the judge cannot answer, past 20 in
 an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
 outside the project?** card still comes with Full auto's judge switched off
 and for a store of logins, cookies

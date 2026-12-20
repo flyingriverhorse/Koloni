@@ -15,7 +15,7 @@ way, and where that ends.
 - **No command waits on a card** (since 0.2.1). A command's **line** is read as text: what KOLONİ finds there - a
   path outside the project, a secret's name, something it cannot read, a file that steers agents - it tells
   [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
-  the command, its **risky** refuses it (you can allow it from Not done), and where it cannot look the command runs on
+  the command, its **risky** refuses it (its row says why; you ask again in your own words), and where it cannot look the command runs on
   the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
   ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of `.koloni/`,
   KOLONİ's own data, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
@@ -115,9 +115,9 @@ Three hands are on a command:
   found on its own look ([the facts](../use/permissions.md#what-the-judge-decides-in-place-of-the-list)): a path
   outside the project, a secret's name, a line KOLONİ cannot read, a sub-agent reaching outside its copy, a branch
   another agent's work stands on, a file that steers later answers, a program stopped by name, a CLI asking to leave
-  its sandbox. Its **fine** runs the command; its **risky** refuses it, the agent is told a general reason, and the
-  command waits on **Not done**, where your **Allow and go on** runs it once (a push never: a push has its own
-  question). Where it cannot look - no judge model, a late, failed or unreadable answer, no room, past your token limit
+  its sandbox. Its **fine** runs the command; its **risky** refuses it, the agent is told a general reason, and
+  nothing keeps the command for later: you ask for it again in your own words, and the judge reads them (a push has
+  its own question). Where it cannot look - no judge model, a late, failed or unreadable answer, no room, past your token limit
   - the command runs on the agent's own reading; its row and one line in the chat say so. A look of KOLONİ's own that
   the agent's input breaks (a file made unreadable, a line too long) is no such case: the judge is asked, told so.
   Switched off, it looks at nothing, and a command that harms or that KOLONİ found a fact about says on its row "not
@@ -143,7 +143,7 @@ new rule is made ([rules from before](../use/permissions.md#what-a-rule-never-co
 What that costs, said once: a weak judge can call a harmful line fine, and it runs; where it cannot look, the line
 runs; a push hidden inside a line KOLONİ cannot read is not seen as a push; a script an agent writes and runs is read
 only in part (its first 4 KB, not what it imports); nothing undoes a delete or a send. What you get instead: every
-such command on the record with what KOLONİ saw, Not done for what was refused, and the judge's switch and model in
+such command on the record with what KOLONİ saw and the judge's sentence on what was refused, and the judge's switch and model in
 your hands ([The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall)).
 
 A test line is a command too. The one you wrote on the project map is yours, and runs in its part's folder with
@@ -207,7 +207,7 @@ instruction file - you there or not: that is the accepted cost of turning it off
   in a chat you watch, a read there (a file read, a folder listed or searched) goes to
   [Full auto's judge](../use/permissions.md#a-read-outside-the-project) instead: its "fine" reads with
   no card, listed under Decided for you; since 0.1.13 its "risky", or no answer, is not read - no card,
-  the agent told why, a line of the answer's "Not done". So, there, are a search of your own
+  the agent told why. So, there, are a search of your own
   programs' data, a file that holds a key and a folder too wide to judge (a home folder or one right in
   it, a drive's root or one right in it, what holds the project) - cards in a To-do task's work. A change there with a file tool,
   a store's name in your programs' data, ProgramData, another user's home, another
@@ -444,10 +444,9 @@ What is not framed:
   **Native** it sees only the command the CLI reports. KOLONİ looks at the disk on the way to what a delete names
   before the judge is asked and again before it runs, not inside a folder it deletes. Nothing undoes a delete or a
   send. A refused agent is told a general reason, never the judge's sentence, and after 3 refusals in a row or 20 in
-  an answer the rest of that answer's judge-only commands are refused without asking. Refused lines and reads not
-  read are the answer's "Not done": only your Allow from your own page gives ONE new answer of the chat a one-use
-  allowance of each exact call, spent by that answer's Orchestrator alone, never for a push in any part of a line.
-  What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)). A
+  an answer the rest of that answer's judge-only commands are refused without asking. Nothing runs a refused line
+  or read after all (the "Not done" list and its one-use Allow went in 0.2.1): you ask again in your own words, and the
+  judge looks again with them in sight. What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)). A
   narrow **Always run** rule kept from before lets its very line by unjudged - not a broad one, nor a line that harms,
   that KOLONİ found a fact about, or that runs a program an agent wrote. With the judge switched off, every command
   but a push and what never runs runs unjudged.

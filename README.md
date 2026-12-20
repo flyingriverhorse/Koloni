@@ -104,7 +104,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Control**: no command waits on a card. **Full auto's judge** - a second, small model you choose, on by
   default - looks at each command that is no read nor ordinary work, told what KOLONİ found on its own look (a path
   outside the project, a file named like a secret, a line it cannot read, a file that steers agents): its fine runs
-  it, its risky refuses it and the agent goes on, and the answer's **Not done** lets you allow it once; where it
+  it, its risky refuses it, the agent goes on and its answer says so - ask again in your own words to have it run; where it
   cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
   said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
   word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
