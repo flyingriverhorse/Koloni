@@ -539,7 +539,7 @@ def test_a_command_that_names_a_secret_is_not_given_again_nor_its_id_said(
     assert judge.asked == ["type .env"]
     assert "characters omitted" in ran["result"] and "recall_output" not in ran["result"]
     (asked,) = recall_in(wait_run(client, cid, again(client, model, cid, ran["id"])))
-    assert asked["result"].startswith("error: that was read on the user's word")
+    assert asked["result"].startswith("error: that was read for that once (it names a secret file)")
 
 
 def test_a_flagged_result_keeps_its_note_on_a_later_page(make_client, wait_run, project_dir):

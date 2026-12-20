@@ -247,28 +247,31 @@ def test_the_field_is_offered_beside_background_with_its_words(make_client, wait
     )
 
 
-ORIGIN = {"Origin": "http://127.0.0.1:8790"}
+@pytest.mark.judge
+def test_time_the_judge_takes_is_no_silence(make_client, wait_run, project_dir, monkeypatch):
+    # (0.2.1: no card - a delete goes to Full auto's judge first; the time its answer takes is not
+    # the command's: its minutes start as it runs)
+    from tests.test_steering_cards import held_judge
 
-
-def test_time_on_its_card_is_no_silence(make_client, wait_run, project_dir):
+    asked, release = held_judge(monkeypatch, "fine")
     end = Gate()
     executor = ScriptedExecutor([Script(["x\n"], hold=end)])
     words = [text(f"heard {n}") for n in range(4)]
     client, model = make_client(
         {"Lead": [quiet("rm -rf dist && make build", minutes=3), *words]}, executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto")  # (a delete: it asks first)
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
-    silent_for(client, 6)  # (twice its minutes on its card: no note for that)
-    assert notes(client, run_id) == []
-    asked = snap["commands"][0]["id"]
-    assert client.post(f"/api/commands/{asked}/approve", json={}, headers=ORIGIN).status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_for(lambda: asked)
+    silent_for(client, 6)  # (twice its minutes while the judge looks: no note for that)
+    assert notes(client, run_id) == [] and executor.started == []
+    release.set()  # (its "fine": it runs)
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
     assert notes(client, run_id) == []  # (its minutes start as it runs)
     wait_for(lambda: notes(client, run_id))
     end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert list(asked) == ["rm -rf dist && make build"]
 
 
 def test_two_background_commands_are_each_watched_by_their_own_minutes(

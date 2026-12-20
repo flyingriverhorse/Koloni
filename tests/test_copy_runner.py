@@ -579,7 +579,7 @@ WORKTREE_TOLD = (
     "git worktree on a branch of its own, {branch}: git status, diff, log, show, add and commit "
     "work there with a few plain options, and your commits go onto {branch}. Any other option, "
     "and what reaches the user's own repository - switching branches, stashing, reset, merge, "
-    "push, config - is asked about every time. It is your working folder, in the project's place: "
+    "push, config - goes to KOLONİ's judge every time. It is your working folder, in the project's place: "
     "your report names files by their paths relative to it. Other agents may work at the same "
     "time, each in a folder of its own. Change only the files your task needs. Write, move or "
     "delete nothing outside your folder: another agent's folder, the project folder, another "
@@ -590,7 +590,7 @@ WORKTREE_TOLD = (
     "the project's own, shared with it and with every other agent: your file tools read there and "
     "do not write there; do not install into them, rebuild them or write in them - say in your "
     "report what to install. A command that deletes or writes there reaches the project's: such "
-    "a command is asked about every time. Some files git ignores are not in your folder (deeper "
+    "a command is judged every time. Some files git ignores are not in your folder (deeper "
     "in its folders). Read them in the project by their full paths, under "
 )
 IGNORED_TOLD = (
