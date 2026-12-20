@@ -23,6 +23,9 @@ from app.agent import waiting
 from app.workspace import copies, sha256_text
 
 MOST = 2**20  # (a write's text is kept up to 1 MiB: a bigger file is never built)
+# (the replay's time grows with the square of a file's lines: measured on this project's machine, a
+# write's build and check of a 4000-line file took 0.8 s - 2.4 s where nearly every line repeats)
+MOST_LINES = 4000
 MOST_TRIES = 5000  # (other pairings read for one change: past that it has no one place)
 MOST_OFF = 500  # (lines that differ between two texts `_fewest` pairs: its time and memory grow so)
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
@@ -32,6 +35,7 @@ WHY_FOLDER_LINK = "it is a link in the folder, not a file"
 WHY_LINK = "git holds it as a link or a submodule, not as a file"
 WHY_CONFLICT = "it is in conflict"
 WHY_BIG = "it is over 1 MiB"
+WHY_LONG = f"it is over {MOST_LINES} lines long"
 WHY_TEXT = "it is not text KOLONİ can read line by line"
 WHY_FILTER = "its attributes run the filter {} as it is staged"
 WHY_DIGESTS = "KOLONİ keeps only digests of a write of yours there, not its text"
@@ -545,7 +549,9 @@ def _texts(root: Path, path: str, entry: tuple[str, int] | None) -> tuple[str, s
         index, now = held.decode("utf-8"), disk.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         return WHY_TEXT
-    return WHY_TEXT if "\0" in index or "\0" in now else (index, now)
+    if "\0" in index or "\0" in now:
+        return WHY_TEXT
+    return WHY_LONG if max(index.count("\n"), now.count("\n")) > MOST_LINES else (index, now)
 
 
 def _mode(entry: tuple[str, int] | None, disk: Path) -> str:

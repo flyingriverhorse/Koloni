@@ -224,6 +224,19 @@ def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo
     assert own_stage.not_staged("a", own_stage.WHY_NONE).endswith("beyond what git holds already.")
 
 
+def test_a_file_over_the_lines_it_replays_on_is_refused_before_any_replay(repo, monkeypatch):  # noqa: F811
+    # (review: a 1 MiB JSON or lock file was minutes of replay; a few bytes a line here)
+    many = "x\n" * own_stage.MOST_LINES
+    committed(repo, many)
+    rows = [wrote(repo, many, many + "mine\n")]
+    users(repo, "user\n" + many + "mine\n")
+    replayed = []
+    monkeypatch.setattr(own_stage, "_own", lambda *given: replayed.append(given))
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said == own_stage.not_staged("lib.js", "it is over 4000 lines long"), said
+    assert replayed == [] and index(repo) == many.encode()
+
+
 def test_a_link_in_the_folder_is_said_as_a_link(repo):  # noqa: F811
     committed(repo, HEAD)
     try:
