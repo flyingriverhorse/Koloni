@@ -2603,8 +2603,9 @@ def brief(
     `tools`: those it holds, where they are known - it searches the web only with web_search,
     and asks for a search only with ask_user."""
     where = f"{koloni.FOLDER}/{folder_of(knowledge)}"
-    has = {"recall", "lookup"} if tools is None else set(tools)  # (search: no lookup tile)
-    look = "recall" if {"recall", "lookup"} <= has else "lookup" if "lookup" in has else "search"
+    has = {"recall", "lookup"} if tools is None else set(tools)
+    one = min(has & {"lookup", "search"}, default="read_file")  # (no lookup tile: what it holds)
+    look = "recall" if {"recall", "lookup"} <= has else one
     told = (
         CODE_EXPERT + UNKNOWN
         if is_code(knowledge)
@@ -2646,8 +2647,7 @@ def brief(
         told += f". Its {other}: say so with each answer"
     if record.get("sections"):
         told += SECTIONED.format(where=where, sections=SECTIONS).replace("{look}", look)
-        # The map first, its sections' list in a third of the room at most: neither crowds out
-        # the other (a big source has a hundred sections).
+        # (the map first, its sections' list in a third of the room at most: neither crowds out)
         head, said, listed = text.rpartition(LISTED)
         if said:
             room = min(len(said + listed), MAX_BRIEF // 3)
