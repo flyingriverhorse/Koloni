@@ -549,16 +549,98 @@ def limit_at(
     root: Path | None = None,
     runtime: Path | None = None,
 ) -> str:
-    """`limit` of `command` run in `cwd` of `root` - and, where none, a path it names that lands
-    in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    """`limit` of `command` run in `cwd` of `root` - the whole line, in windows (`_windows`; past
+    MOST_CHECKED characters it is too long to check: `TOO_LONG_TO_CHECK`) - and, where none, a
+    path it names that lands in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`).
+    Blocking."""
+    if len(command) > MOST_CHECKED:
+        return TOO_LONG_TO_CHECK
     if len(command) > MOST_READ and own_data.reaches(with_cwd(command, cwd), root, runtime):
         return KOLONI_DATA  # (the data folder's look is no parser's: the whole line)
-    why = limit(with_cwd(read_cut(command), cwd), off, urls, root, runtime)
-    if why or root is None:
-        return why
+    windows = _windows(command)
+    if windows is None:
+        return TOO_LONG_TO_CHECK
+    for window in windows:
+        if why := limit(with_cwd(window, cwd), off, urls, root, runtime):
+            return why
+    if root is None:
+        return ""
     if _lands_in_data(command, cwd, root, runtime):
         return KOLONI_DATA
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
+
+
+# The most of a line the code limits read (M2 of the security re-check: past MOST_READ they read
+# its windows); a longer line is refused as too long to check - 16 KB was read in 2.3 s at most.
+MOST_CHECKED = 16_000
+TOO_LONG_TO_CHECK = "it is longer than KOLONİ can check for its own limits: split it"
+# A program and its switches before the words of a part longer than a window (`_windows`).
+_HEAD = re.compile(r"\s*\S+(?:\s+[-/]\S*){0,20}")
+
+
+def _windows(command: str) -> list[str] | None:
+    """`command` for the limits in windows of about MOST_READ characters (M2 of the security
+    re-check: padding of 4 KB hid what came after it): whole parts together, cut only where a part
+    ends (its `;`, `&&` or `|` kept), each after every `cd` part before it; a part longer than a
+    window in pieces of its words, each after the part's program and switches (a word longer than
+    a window in overlapping pieces: `_chopped`). None - too long to check - for `cd` parts that
+    fill a quarter of one."""
+    if len(command) <= MOST_READ:
+        return [command]
+    ends = [found.end() for found in _PARTS.finditer(command)]
+    pieces = [
+        command[start:end] for start, end in zip([0, *ends], [*ends, len(command)], strict=True)
+    ]
+    windows: list[str] = []
+    cds, now = "", ""
+    for piece in pieces:
+        for bit in _bits(piece):
+            if now and len(cds) + len(now) + len(bit) > MOST_READ:
+                windows.append(cds + now)
+                cds += "".join(one for one in _parts_of(now) if _CD.search(one))
+                if len(cds) > MOST_READ // 4:
+                    return None
+                now = ""
+            now += bit
+    return [*windows, cds + now] if now else windows
+
+
+def _parts_of(text: str) -> list[str]:
+    """The parts of a window's text, each with its separator (`_windows`' `cd`s carried on)."""
+    ends = [found.end() for found in _PARTS.finditer(text)]
+    return [text[a:b] for a, b in zip([0, *ends], [*ends, len(text)], strict=True)]
+
+
+def _bits(piece: str) -> list[str]:
+    """A part as `_windows` reads it: itself, or - longer than a window - its program and switches
+    before each run of its words that fits beside them, each run ending the part (`;`)."""
+    if len(piece) <= MOST_READ:
+        return [piece]
+    head = _HEAD.match(piece)
+    lead = head[0] if head else ""
+    most = MOST_READ - len(lead) - 2
+    words = [bit for word in piece[len(lead) :].split() for bit in _chopped(word, most)]
+    runs, run = [], ""
+    for word in words:
+        if run and len(lead) + len(run) + len(word) + 1 > MOST_READ:
+            runs.append(f"{lead} {run};")
+            run = ""
+        run = f"{run} {word}" if run else word
+    return [*runs, f"{lead} {run};"] if run else runs
+
+
+# How far each piece of a chopped word reaches into the next (`_chopped`): a name a limit reads
+# (`.koloni`, a program's) is never cut by a seam unseen.
+_OVERLAP = 256
+
+
+def _chopped(word: str, most: int) -> list[str]:
+    """A word in pieces of at most `most` characters, each `_OVERLAP` into the next; itself where it
+    fits."""
+    if len(word) <= most:
+        return [word]
+    step = max(most - _OVERLAP, 1)
+    return [word[at : at + most] for at in range(0, len(word) - _OVERLAP, step)]
 
 
 def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | None) -> bool:
