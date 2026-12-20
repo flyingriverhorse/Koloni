@@ -544,12 +544,20 @@ def _held(
     root: Path, command: str, cwd: str | None, project: str | None
 ) -> tuple[dict, list[tuple[str, str]]]:
     """What a harm names as it is on the disk before the judge is asked (`as_seen`: the gate holds
-    a "fine" to it, K3), and the facts of it: a look an input broke (`_looked`: held as not so - the
-    gate's look then differs, and the line does not run). Blocking."""
+    a "fine" to it, K3), and the facts of it: where a path it names goes through a link, every
+    such landing (`link_reads.landings`: an in-project one too - a scratch path that is a junction
+    to `src` deletes `src`; C2 of the s3a fix round), and a look an input broke (`_looked`: held as
+    not so - the gate's look then differs, and the line does not run). Blocking."""
     told: list[tuple[str, str]] = []
     held = _looked(
         "held", told, {"on_disk": False, "leads_at": ""}, as_seen, root, command, cwd, project
     )
+    if held["on_disk"] is False:
+        top = Path(project) if project else None
+        landed = _looked("held", told, [], link_reads.landings, command, root, cwd or ".", top)
+        named = [f"{piece} lands at {where}" for piece, where in landed or []]
+        if named:
+            told.append(("lands", command_facts.LANDS.format(names=command_facts._said(named))))
     return held, told
 
 

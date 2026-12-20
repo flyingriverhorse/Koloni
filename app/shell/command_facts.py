@@ -47,7 +47,10 @@ from app.workspace import INSTRUCTION_FILES
 # The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut") -
 # each with one sentence of guidance in the judge's prompt, said only with its fact
 # (`risk_judge.GUIDANCE`).
-KINDS = ("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders")
+KINDS = (
+    *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
+    "lands",
+)
 
 SECRET_NAMED = "it names a file named like a secret: {names}"
 KEY_NAMED = "it names where a run's key to KOLONİ's tools is kept (koloni-cli, bridge.json)"
@@ -75,6 +78,10 @@ SCRATCH_NOT_KNOWN = (
     "scratch, from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
+# Where a harm's path goes through a link (C2 of the s3a fix round: measured, so told - a scratch
+# path that is a junction to `src` deletes `src`): `link_reads.landings`, each as "<named> lands at
+# <where>".
+LANDS = "a path it names goes through a link, and lands elsewhere than it reads: {names}"
 # What an agent's input broke of KOLONİ's own look (B1 of the s3a fix round): told, and the line
 # asked - "could not look → runs" is for a judge absent or broken, never for an input that breaks
 # the look.
