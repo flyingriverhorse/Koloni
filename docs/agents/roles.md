@@ -37,8 +37,9 @@ when the user names it in their message or in their answer to a question of your
 Orchestrator's own question card counts too: where it asks "Shall I bring in a translator?" and you
 choose or type "Use the Translator", it opens - the question's own words do not, nor an answer the
 Orchestrator gave for you, one that went on unanswered, or one to an earlier message. Only words you
-typed count: a role's name in text you pasted into the message - a mail, a log - opens nothing. The Orchestrator and the Planner are always on. Every other
-role is yours to switch off, the Coder, Tester, Reviewer, Debugger and Security reviewer too. Beside
+typed count: a role's name in text you pasted into the message - a mail, a log - opens nothing. The Orchestrator is always on. Every other
+role is yours to switch off, the Planner, Coder, Tester, Reviewer, Debugger and Security reviewer too
+(the Planner since 0.2.1; **Plan first** is the Orchestrator's own step, and plans with it off). Beside
 the list, the Orchestrator's own card opens its panel.
 
 To have roles work in an order - a spec first, then the build, then a review - say so in your message,
@@ -78,8 +79,14 @@ Click a role to open its panel. It has four tabs:
   (`create_role`) gets no tool its maker's role lacks. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
+  Two Memory tiles work only for a role that uses a knowledge here (its **Knowledge** tab): **Look up**
+  ("in its knowledge's pages": a question looked up in the pages of the knowledge it uses) and **Learn**
+  ("read its sources again": an expert reads its sources again and writes its guide). They are offered
+  only then; a role given a knowledge gets **Look up** ticked, and **Learn** too in **Full** - untick
+  them as any tile.
 - **Knowledge**: a switch for each Knowledge topic. On, choose **Full** ("its whole guide at each
-  step") or **Map** ("its guide, read when its work touches it").
+  step") or **Map** ("its guide, read when its work touches it"). Any role may use one in **Full**, a
+  built-in one too: it is then an expert in it, and what it may do is still on its tiles.
 
 ## Editing a role
 
@@ -181,7 +188,8 @@ Press **Save**. A built-in role has **Reset to default**; your own has **Delete 
 Orchestrator." Start from:
 
 - **Blank**;
-- **An expert**: it reads only; an expert changes nothing;
+- **An expert**: a role that carries a whole knowledge and can be asked - made with reading, **Ask
+  questions**, **Look up** and **Learn** ticked; give it more tiles as any role's;
 - **A copy** of another role: it gets that role's servers, skills and knowledge.
 
 Press **Create role**. An agent can also propose a role while it works: it is made at once (its **Create this

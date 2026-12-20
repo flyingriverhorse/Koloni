@@ -94,6 +94,11 @@ KOLONİ's own words, as they appear on screen.
 : Several agents talking one question through in rounds, with nobody changing anything meanwhile.
   An agent starts one; it has a token budget.
 
+**Expert**
+: A role that carries a whole knowledge and can be asked: it uses a [knowledge](../knowledge.md#experts)
+  in **Full**, its whole guide at each step. What it may do is on its tiles, as for any role (since 0.2.1);
+  it is made with **Look up** and **Learn** ticked.
+
 **Fact**
 : A short piece of memory that you approved or wrote, usually pointing to lines of a file. It is
   given to an agent whose task names its subject.
@@ -118,7 +123,8 @@ KOLONİ's own words, as they appear on screen.
 **Knowledge**
 : The Memory page's second part, **Sources to look things up in**: expert topics, each read once from
   web pages or project files into pages and a guide. Roles that know a topic use it while they work,
-  and an agent's **Recall** looks in its role's. See [Sources](../knowledge.md).
+  and an agent's **Recall** looks in its role's where the role has its **Look up** tile. See
+  [Sources](../knowledge.md).
 
 **Loop guard**
 : KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same

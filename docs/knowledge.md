@@ -178,14 +178,16 @@ repository's kept code and pages are deleted.
 On the Agents page, open a role and its **Knowledge** tab. Switch a knowledge on, then choose:
 
 - **Map**: "its guide, read when its work touches it". Any role can use Map.
-- **Full**: "its whole guide at each step". Only for your own roles that only read. A role is Full in
+- **Full**: "its whole guide at each step". Any role can use Full, a built-in one too (since 0.2.1). A role is Full in
   one knowledge of a project: choosing Full for another of the same project turns the first one to
   Map. A knowledge of another project, or of every project, stays as it is; where a role is Full in
   both the project's own and one of every project, the project's own is what it is an expert in.
   If the role's description is still the one **Create expert** wrote, it then names the new topic;
   its name stays. Copying a knowledge to a project where the role is already Full gives it Map.
 
-A role with knowledge can look things up in it while it works.
+A role with knowledge can look things up in it while it works, with its **Look up** tile (ticked as it is
+given a knowledge, and on every role that used one before 0.2.1); in **Full** it gets **Learn** ticked too.
+Both tiles work only for a role that uses a knowledge here; untick them as any tile.
 
 The same is on the knowledge's card, under **Used by:**: untick a role and it no longer uses the
 knowledge; choose another role in **+ Role…** and press **Give** to give it the knowledge, as **Map**. A role that is **Full** in it (an expert)
@@ -197,21 +199,23 @@ on the card.
 An agent has one tool to look things up: **Recall**. It looks in the project's
 [memory](memory.md#searching-memory) and earlier messages, and - for a role that uses knowledge here -
 in that knowledge's pages too: the parts that hold most of the question's words, each under its
-topic, page and line, as data. A role whose agent may not read the memory (KOLONİ's own Reviewer)
-looks in its knowledge's pages alone. Until 0.1.10 the pages had a tool of their own, `lookup`: a
-role, a prompt or a guide that still names it keeps working for one release, as it did.
+topic, page and line, as data - where the role has its **Look up** tile. A role with **Look up** and no
+**Recall** looks in its knowledge's pages alone, with `lookup`; one with neither reads the pages with
+**Search** and **Read files**.
 
 ## Experts
 
-An expert is a role that knows one topic and only advises. To make one: Agents → **New role** →
+An expert is a role that carries a whole knowledge and can be asked. To make one: Agents → **New role** →
 **An expert**. Fill in **Knows** (the topic) and its sources, and press **Create expert**. "It reads its
-sources once, writes a short guide in the project, and answers from it: it advises and reads only."
+sources once, writes a short guide in the project, and answers from it when asked."
 
-The role is named "*topic* expert". An expert changes nothing: it reads, and answers from its guide.
+The role is named "*topic* expert". It is made with reading, **Ask questions**, **Look up** and **Learn**
+ticked; what it may do is on its tiles as for any role (since 0.2.1: before, an expert could only read).
 The Orchestrator, or another agent, opens it when a job needs it.
 
 **When its guide has no answer**, an expert with **Agents may search the web when it has no answer**
-on may search the web. Without that option,
+on may search the web - that option of the knowledge's own gives it **Search the web** while it answers, whatever
+its tiles. Without that option, with **Ask questions** ticked,
 it asks whether to search - its question goes to the Orchestrator, which answers it or asks you. After it finds
 something on the web, its answer ends with what to add to the guide; whoever opened or messaged it decides, or asks
 you. Nothing is added by a card any more (0.2.1).
