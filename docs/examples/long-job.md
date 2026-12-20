@@ -25,7 +25,7 @@ limit, and each agent's minutes and hours under Settings › Limits and money.
 ## When you are back
 
 1. Read the chat's last answer: what was done, what waits.
-2. **Work › Ready for you** lists every card that waits - a command an agent asked about, a question -
+2. **Work › Ready for you** lists every card that waits - a question, a file change - and each answer's **Not done** (commands the judge refused),
    and **Decided for you** what was decided while you were gone: **OK** or **Change**.
 3. Answer a card and its agent goes on. Work that waits on its card, **Merge koloni/… into main?**:
    **Merge** or **Discard**.

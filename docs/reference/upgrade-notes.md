@@ -44,12 +44,12 @@ changes a chat's or a project's teams is refused by name: reload it.
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
-judge looks at the rest ([Permission levels](../use/permissions.md)). What still asks is what Full auto asked
-before: a secret file or a command that names one, a file that steers agents (`AGENTS.md` alone does not), `.koloni/`,
-a send off the machine, a delete out of the project, a change outside the project, a read
-outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
-payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
-model and Plan first's plan. A sub-agent's question
+judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below). What
+still asks on a card: a file change that steers agents (`AGENTS.md` alone does not) or writes over a secret file, a
+change outside the project, a read outside it with the judge off (with the judge on, the judge decides), a web
+request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
+the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid model and Plan
+first's plan. A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **A sub-agent
 to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
@@ -59,6 +59,23 @@ and the test line's **Use it?**. KOLONİ's own file tools stay in the project fo
 card - or, for a read, the judge lets it through; a command's line is read as text
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
+
+**No command waits on a card at Full auto.** The command card is gone - **Run once**, **Always run**, **Reject**,
+**Don't ask about this line again here** and **Allow such deletes in every project** with it - and so is Settings ›
+When you're asked › More › **When the judge finds a command risky** (**Refuse and go on** / **Ask me**): a "risky" is
+always refused now. What the card used to ask about - a path outside the project, a file named like a secret, a line
+KOLONİ cannot read, a sub-agent reaching outside its copy, a branch another agent works on, a steering file, git's
+config or a patch written by a command, a program stopped by name, a send off the machine, a CLI asking to leave its
+sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it, and the
+command waits on the answer's **Not done**, where **Allow and go on** runs it (never a push); where it **cannot look**
+(no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
+says so. A few things never run, whatever is said, and their row says "Not run: …": a change of `.koloni/`, a stop of
+KOLONİ itself, KOLONİ's own data, shutting the machine down, the internet with web access off
+([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none
+chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. The **Always run**
+rules you made are kept and still let their very line by; no new one is made - see and remove them on the Project
+page › **Runs without asking**. A page left open from before that still runs or rejects a command's card is told to
+reload. What this costs is said once, plainly, in [The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall).
 
 - **Settings › When you're asked › When you're away** stays, with a new meaning: when you do not answer the
   Orchestrator's own question in its minutes (a new KOLONİ: 5), its question comes back to it - it decides what can
@@ -114,8 +131,8 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **A Reviewer's commands are its Run commands tile.** The built-in Reviewer and Security reviewer come with
   **Run commands** ticked, and the upgrade ticks it on yours (unless you gave the role a tool that writes a
   file); untick it on the role's Tools tab to keep it from running commands. Its commands are no longer held
-  to a list of reads: each is asked about as any agent's where it works, so a Reviewer's `git stash` in
-  another agent's working copy waits on a card, and one Full auto's judge finds harmful too; its git reads
+  to a list of reads: each is judged as any agent's where it works, so a Reviewer's `git stash` in
+  another agent's working copy goes to Full auto's judge, told it reaches outside its copy; its git reads
   are any agent's, where git tracks a secret too. What its command writes in another agent's working copy
   stays on that agent's branch, on its card - nothing puts it back. On Claude Code it has its Bash; Write
   and Edit stay withheld; on Codex its shell in the read-only sandbox, where a read that Codex's own

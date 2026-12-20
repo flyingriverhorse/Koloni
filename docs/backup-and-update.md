@@ -42,10 +42,7 @@ logs, and the CLIs' own sign-ins.
 If the file had no keys, the page lists what needs its key again. A restore is refused while an answer or an agent is at
 work, or if the file is not a KOLONİ export, comes from a newer KOLONİ, or is damaged. If a restore fails
 at the start, your old data is put back, and the page says so. A file from an older KOLONİ is migrated at
-that start like any database: one from before 0.1.11 comes back with **When the judge finds a command
-risky** at **Ask me**, even where it said **Refuse and go on** - choose it again under Settings › When
-you're asked › More (a file with no chat in it comes back at Refuse and go on, a new KOLONİ's default
-since 0.1.13).
+that start like any database (since 0.2.1 no command waits on a card, whatever the file said of a risky command).
 
 ## Updating
 

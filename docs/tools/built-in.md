@@ -13,7 +13,7 @@ heading, once for the three tabs:
 | Cell | Meaning |
 |---|---|
 | Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **asks you first** - on a card: most as the permission level says; a server's tool, a new skill and a folder outside the project at every level |
+| Honey rim, lightly filled | **asks you first** - on a card: a server's tool, a new skill, a folder outside the project, a web request that sends data (a command never: Full auto's judge looks at it) |
 | Empty | **off: given to no agent** |
 | Red-orange, filled | **changed: trust taken back** - a server whose new reading found new or changed tools ([Trust](mcp.md#trust)) |
 

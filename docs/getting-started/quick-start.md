@@ -57,8 +57,9 @@ is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 
-Next to the message box is the permission level, **Full auto**: changes and commands run without asking, harmful
-ones ask, and each file change can be reverted on its row. KOLONİ reads a command's line, it does not wall it in:
+Next to the message box is the permission level, **Full auto**: changes and commands run without asking - a small
+judge model looks at a command first and refuses one that looks risky -, and each file change can be reverted on its
+row. KOLONİ reads a command's line, it does not wall it in:
 see [Permission levels](../use/permissions.md) for what that holds.
 
 Write what you want done, for example "Add a README that explains how to run this project", and
@@ -78,12 +79,9 @@ Orchestrator's next answer. The first message asks you on cards in the chat:
 **Open this sub-agent?** shows the role, the model it runs on, its task and its tools. Press
 **Open agent** to let it start, or **Reject**.
 
-**Run this command?** comes when an agent wants to run a command:
-
-- **Run once** runs it this time.
-- **Always run …** runs it, and keeps a rule so the same kind of command runs without a card in
-  this chat.
-- **Reject** turns it down.
+A command never waits on a card: it runs, or Full auto's judge refuses it and the answer says so. A refused one is
+under **Not done** on Ready for you, where **Allow and go on** runs it ([Full auto's
+judge](../use/permissions.md#full-autos-judge)).
 
 **Merge koloni/coder-… into main?** (with the sub-agent's branch) comes when the sub-agent has
 finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.

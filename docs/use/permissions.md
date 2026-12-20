@@ -136,6 +136,10 @@ shell stands and it goes into `.koloni/tmp` from there, the judge is told so.
 
 A command never does. These still wait for you:
 
+<video src="../videos/approval.webm" poster="../../videos/approval.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: the Orchestrator asks to change .github/AGENTS.md, a file that steers agents, and Approve lets it write"></video>
+
+*An agent asks, you approve: **Approve** on a file change's card, and the answer goes on.*
+
 - **A file change that asks** - a file that steers agents (`.github/AGENTS.md`, `.claude/`, …) or an existing secret
   file, written with a file tool - shows the diff, with **Approve** and **Reject**. After it is written you can still
   **Revert** it.

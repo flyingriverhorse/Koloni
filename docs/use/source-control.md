@@ -395,7 +395,7 @@ What no level and no word of yours opens for the tool:
   cannot look, an ordinary push of the branch goes on the Orchestrator's own reading, said on its row -
   a push to main or another remote does not go then. A push to a branch of another
   name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
-  stash is a card at every level.
+  stash goes to Full auto's judge, as a command that throws work away does.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. A push sends nothing where the branch, its commits or its target changed meanwhile, and
   a branch or remote whose name is not a plain name is yours to push.

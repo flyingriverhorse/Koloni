@@ -184,16 +184,19 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 ## Commands
 
-**You rejected a command, and the same change comes back as a file change**
-: You rejected a command that writes a file or applies a patch. The agent is told "If the change is
-  still needed, make it with edit_file / write_file", so it makes the same change as a file change:
+**My agent's command did not run**
+: No command waits on a card since 0.2.1. Its row says which of three it was:
 
-    - in the chat's own folder, it is written at once, and **Revert** takes it back (a file that steers
-      agents waits on a file-change card with its diff);
-    - from a sub-agent, it comes back with its branch's card (**Merge** or **Discard**).
+    - **"KOLONİ's judge refused: …"** - Full auto's judge found it risky. Its agent went on without it; the
+      command is a line of the answer's **Not done** on Ready for you, where **Allow and go on** runs it once
+      (a push never: say "push it" in the chat). Telling the Orchestrator in the chat that you want it works too.
+    - **"Not run: …"** - one of the few things KOLONİ never runs, whatever anyone says: a change of `.koloni/`, a stop
+      of KOLONİ itself, its own data, a shutdown, the internet while web access is off on the Tools page. Nothing
+      lifts it; do it yourself if you mean it.
+    - **"Not run: what it names changed after KOLONİ's judge looked"** (or "the user wrote while KOLONİ's judge was
+      reading") - the agent was told to run it again if it still needs it.
 
-  If you do not want the change at all, tell the agent so. See
-  [Permission levels](use/permissions.md#the-cards).
+  See [Permission levels](use/permissions.md#what-asks-at-each-level).
 
 ## Taking work in
 
@@ -258,7 +261,8 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 
 **Why can an agent still read `.env` at Full auto?**
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
-names it, or searches the whole folder, is asked about at every level, but when it runs **Native**, Codex
+names it, or searches the whole folder, goes to Full auto's judge, told it names a secret - and the judge's fine runs
+it, where your words ask for that file. When it runs **Native**, Codex
 runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks before a plain read of
 `.env`), and agy reading with its own tools reads it without asking at any level. Only Copilot's sandbox hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
@@ -270,7 +274,7 @@ and the read is a line of the answer's [Not done](use/permissions.md#not-done-th
 **Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
 an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
 outside the project?** card still comes with Full auto's judge switched off
-and, at every level, for a store of logins, cookies
+and for a store of logins, cookies
 or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
 another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
 user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the

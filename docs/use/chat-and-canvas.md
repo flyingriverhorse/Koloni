@@ -331,7 +331,7 @@ another agent or an earlier answer started is yours to stop here. Neither works 
 **Native**, which runs its commands with its own tools.
 What it reads is hidden as any command's output is (secrets), and text in it that tries to give orders
 shows the **Text tried to give orders** card: a server's log holds what any request to it carried.
-What a server whose line names a secret file prints (`node --env-file=.env server.js`, asked about on
-its card at every level) is not read again later, as with any output read on your word for that once.
+What a server whose line names a secret file prints (`node --env-file=.env server.js`, which Full auto's judge looked at, told it names a secret) is not read again
+later.
 
 See [Branches and Take in](workspace.md).

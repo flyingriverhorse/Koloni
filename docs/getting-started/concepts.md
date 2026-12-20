@@ -86,14 +86,15 @@ how they hang together.
   [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 
 **Ready for you (cards)**
-: A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything
+: A card is a box that waits for your answer, such as a file change or a question (never a command since 0.2.1). Everything
   that waits is listed on the **Work** page's **Ready for you** tab (the left rail's **Work**, with
   its count) and in the **Ready for you** panel the chat opens. See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
 : What agents may do without asking: **Full auto**, the one level since 0.2.1.
-  Each chat has its own. Harmful commands, secret files and files that steer agents ask at every level,
-  with a few exceptions for CLIs run with their own tools ([Known limits](../reference/known-limits.md#secrets)).
+  A command waits on no card: Full auto's judge, a small model, looks at one that is no read nor ordinary work and
+  refuses what it finds risky; a few things never run. A file change that steers agents or writes over a secret
+  file still asks.
   See [Permission levels](../use/permissions.md).
 
 ## What it remembers

@@ -21,8 +21,9 @@ KOLONİ's own words, as they appear on screen.
   themselves, not only you.
 
 **Always run**
-: A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
-  without a card next time. See [Permission levels](../use/permissions.md).
+: Until 0.2.1, a button on a command's card that kept a rule for that chat. No new rule is made now; a narrow rule
+  kept from before still lets its very line by unjudged, and is removed on the Project page. See [Permission
+  levels](../use/permissions.md#what-a-rule-never-covers).
 
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
@@ -67,9 +68,9 @@ KOLONİ's own words, as they appear on screen.
   chat](../use/candidates.md).
 
 **Card**
-: A box in the chat that waits for your answer, for example "Run this command?" with
-  **Run once**, **Always run …** and **Reject**. There are cards for file changes, commands, web
-  searches, secret files, opening a sub-agent, plans and more.
+: A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
+  are cards for file changes that ask, web requests that send data, secret files, opening a sub-agent, plans and
+  more - never for a command since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -82,9 +83,9 @@ KOLONİ's own words, as they appear on screen.
 : Where you see what was decided for you - the decisions the Orchestrator took without asking and noted, "Decided: …" (when you
   did not answer its question in Settings' minutes too: **When you're away**; their
   **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
-  commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
-  with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
-  judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
+  commands KOLONİ's judge refused and the reads outside the project that were not read,
+  with **Allow and go on** and **Leave**; an answer's commands that ran where the judge could not look
+  ("KOLONİ's judge could not look …"); the reads outside the project it let
   through at Full auto; the Orchestrator's take-ins
   (`take_in`); an earlier version's cards it answered for you; the tasks it added to or changed on
   To-do; and a push that went on your word. The project's whole list is on Work's Ready

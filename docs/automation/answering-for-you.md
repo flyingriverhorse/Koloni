@@ -84,8 +84,9 @@ asked again reads the same words at once, with no new card - until you write int
 it): then it is a card again. A sub-agent's question it passed on to you comes back the
 same way: it then answers the agent itself.
 
-The minutes count only the Orchestrator's own question. KOLONİ's cards - a command, a sub-agent to open, a push or a
-pull request, a folder, a secret - wait for you at either choice. The same holds in an answer your
+The minutes count only the Orchestrator's own question. KOLONİ's cards - a sub-agent to open, a folder, a secret, a
+file change that asks - wait for you at either choice; a command never waits on a card, and a push goes on [one
+key](../use/permissions.md#two-keys-for-a-push). The same holds in an answer your
 message did not start - a To-do task's, an answer a report woke: its question waits the minutes, then it goes on.
 
 You can also just say it: "I'm going to bed", "don't ask me, just decide". The Orchestrator reads that itself - no

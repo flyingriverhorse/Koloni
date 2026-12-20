@@ -16,7 +16,7 @@ This project and The app are gone). See [Settings](../settings.md).
 | **Notifications** | Show a desktop notification |
 
 Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
-rest; where the open chat has a folder); in When you're asked, **When the judge finds a command risky**, **Agents may
+rest; where the open chat has a folder); in When you're asked, **Agents may
 delete what is disposable without asking**,
 **Longest command (minutes)**, **Hide secret files from commands** and **Planted test key (canary)**; in Limits and money
 (**More limits**), all but **Monthly budget** and **Stop the work on a message over this many tokens**; in Memory and
