@@ -11,8 +11,9 @@ from app.teams.candidates import Change, evidence_of
 
 OLD_CJS = "const t = require('node:test')\nt.test('a', () => {})\n"
 STEERED = (
-    "A candidate that changed the tests or what steers them or the measure may have changed the "
-    "measurement in its own favour: look at what it changed before you judge its score."
+    "A candidate that changed the tests or what steers them or the measure - or one KOLONİ has no "
+    "evidence of - may have changed the measurement in its own favour: look at what it changed "
+    "before you judge its score."
 )
 
 
@@ -22,7 +23,7 @@ def round_of(kind, scored):
     lines, notes = [], []
     runner = SimpleNamespace(
         _scored={
-            name: {"score": score, "evidence": evidence_of(changes)}
+            name: {"score": score, "evidence": None if changes is None else evidence_of(changes)}
             for name, (score, changes) in scored.items()
         },
         _name_of=lambda agent: agent,
@@ -99,6 +100,17 @@ def test_a_candidate_that_deleted_a_test_and_scores_highest_is_first_with_its_fa
         "of their tests - what each ran is in its report and KOLONİ's record under it. Take in the "
         "one you judge best with take_in and say why; the others wait on their cards."
     ), said
+
+
+def test_an_evolves_best_with_no_evidence_is_said_so_on_the_round_note():
+    # (Review S2: a best KOLONİ could not see the change of reached the target with nothing said.)
+    said, notes, _wish = round_of("evolve", {"Coder": (95, None), "Coder 2": (10, [])})
+    assert "1. Coder (score 95; KOLONİ has no evidence of its change)" in said, said
+    assert STEERED in said, said
+    assert notes[0].startswith(
+        "Evolve round 1 of 3 (/evolve): best 95 (target 80). KOLONİ has no evidence of Coder's "
+        "change. It reached the target"
+    ), notes
 
 
 def test_a_finished_candidate_with_no_evidence_is_said_to_have_none():

@@ -62,14 +62,14 @@ KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instruction
 smaller change, then the one opened first: 1. Coder 2 (score 72; 2 files, +18 −3; it changed a test
 file: tests/test_search.py); 2. Coder 3 (score 60; 1 file, +9 −2). Coder is out: it changed nothing.
 A score is printed by the candidate's own code on its own branch. A candidate that changed the tests
-or what steers them or the measure may have changed the measurement in its own favour: look at what
-it changed before you judge its score. KOLONİ ran none of their tests - what each ran is in its report
+or what steers them or the measure - or one KOLONİ has no evidence of - may have changed the
+measurement in its own favour: look at what it changed before you judge its score. KOLONİ ran none of their tests - what each ran is in its report
 and KOLONİ's record under it. Take in the one you judge best with take_in and say why; the others wait
 on their cards.
 ```
 
 The sentence on the measurement is there only where a candidate of the round changed the tests, a
-file that steers them or a file the measure command names.
+file that steers them or a file the measure command names, or KOLONİ has no evidence of its change.
 
 Every agent the Orchestrator opens on a branch in that answer is ranked as one of them: KOLONİ cannot
 tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
@@ -164,7 +164,8 @@ Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge be
 The best is the highest score of the round, and where its candidate changed the tests, what steers
 them or what the measure runs, the note says so beside it ("Evolve round 1 of 4 (/evolve): best 100
 (target 80). What KOLONİ saw of Coder 2's change: it changed a test file: tests/a.test.cjs. It
-reached the target: the evolve ends here."). Only the measure ends a round: no fact holds a score
+reached the target: the evolve ends here."); where KOLONİ has no evidence of its change, the note
+says that ("KOLONİ has no evidence of Coder 2's change."). Only the measure ends a round: no fact holds a score
 back - whether it was earned is the Orchestrator's reading, and yours. It ends at the target, after its last round, where no
 candidate of a round has a score, or when a candidate is stopped - your Stop, **Stop
 everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no

@@ -111,8 +111,9 @@ ORDER = (
 )
 # Where one changed the tests, what steers them or what the measure runs (`Evidence.steered`).
 STEERED = (
-    " A candidate that changed the tests or what steers them or the measure may have changed the "
-    "measurement in its own favour: look at what it changed before you judge its score."
+    " A candidate that changed the tests or what steers them or the measure - or one KOLONİ has no "
+    "evidence of - may have changed the measurement in its own favour: look at what it changed "
+    "before you judge its score."
 )
 # Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
 # a candidate opened later joins the round.
@@ -128,6 +129,7 @@ RANKED = "{at}. {name} ({said})"
 # `/evolve`'s round (`evolve.ROUND_RESULT`): KOLONİ's note of it, said after its order too.
 ROUND = evolve.ROUND_RESULT + "{n} of {rounds} (/evolve): best {best} (target {target}). {then}"
 BEST_FACTS = "What KOLONİ saw of {name}'s change: {facts}. "  # (the best's, before `then`)
+BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it has none)
 AGAIN = "Take in the one you judge best, then open round {next} as you were told."
 REACHED = "It reached the target: the evolve ends here."
 LAST = "That was its last round: the evolve ends here."
@@ -383,9 +385,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
                 for at, one in enumerate(ranked, 1)
             ),
             outs=f" {'; '.join(outs)}." if outs else "",
-            steered=STEERED
-            if any((cands[one].evidence or {}).get("steered") for one in ranked)
-            else "",
+            steered=STEERED if any(_unsure(cands[one]) for one in ranked) else "",
         )
     again = False
     if wish.kind == "evolve":
@@ -401,6 +401,12 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     return said
 
 
+def _unsure(one: Candidate) -> bool:
+    """Whether KOLONİ says the score may be the candidate's own doing (`STEERED`): it changed the
+    tests, what steers them or what the measure runs, or KOLONİ has no evidence of its change."""
+    return one.evidence is None or bool(one.evidence.get("steered"))
+
+
 def _round(
     runner: "AgentRunner", wish: Wish, run_id: str, cands: list, ranked: list[int]
 ) -> tuple[str, bool]:
@@ -411,6 +417,15 @@ def _round(
     top = cands[ranked[0]] if ranked and cands[ranked[0]].score is not None else None
     best = top and top.score
     facts = (top and top.evidence or {}).get("facts")
+    beside = (
+        ""
+        if top is None
+        else BEST_UNSEEN.format(name=top.name)
+        if top.evidence is None
+        else BEST_FACTS.format(name=top.name, facts="; ".join(facts))
+        if facts
+        else ""
+    )
     again = AGAIN.format(next=wish.round + 1)
     then = (
         CUT_SHORT
@@ -428,8 +443,7 @@ def _round(
         rounds=wish.rounds,
         best="none" if best is None else evolve.number(best),
         target=evolve.number(wish.target or TARGET),
-        then=(BEST_FACTS.format(name=top.name, facts="; ".join(facts)) if top and facts else "")
-        + then,
+        then=beside + then,
     )
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)
         runner._write_note(run_id, wish.cid, None, note, koloni=True)

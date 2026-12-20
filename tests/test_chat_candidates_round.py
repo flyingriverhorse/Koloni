@@ -58,8 +58,9 @@ def test_evolves_best_is_the_highest_score_with_its_facts_beside_it(
         "evolve ends here."
     ) in said_, said_
     assert (
-        "A candidate that changed the tests or what steers them or the measure may have changed "
-        "the measurement in its own favour: look at what it changed before you judge its score."
+        "A candidate that changed the tests or what steers them or the measure - or one KOLONİ has "
+        "no evidence of - may have changed the measurement in its own favour: look at what it "
+        "changed before you judge its score."
     ) in lead_saw(model)
 
 
