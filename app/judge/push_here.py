@@ -188,14 +188,42 @@ def drops_here(
     if drops["count"] and _shallow(root, exe):
         drops["shallow"] = True
     # (k-push-4 review S3: after "fetch first" the agent fetches and pushes again in the same
-    # answer - which of what it drops was this branch's here, and which came with the fetch)
-    if drops["count"] and began is not None:
-        here = ("rev-list", "--count", at, f"^{tip}", *([f"^{began}"] if began else []))
-        never = git._said_or_refused(root, exe, None, *here).strip()
+    # answer - which of what it drops was this branch's here, and which came with the fetch; the
+    # re-check's F1: by its own reflog too - the user's commit amended before the answer began was
+    # this branch's - and by HEAD's: a branch deleted and made again lost its own. The branch's
+    # reflog not kept: no such fact, never a false one)
+    held = (
+        _reflog(root, exe, f"refs/heads/{branch}") if drops["count"] and began is not None else None
+    )
+    if held is not None:
+        held |= _reflog(root, exe, "HEAD") or set()
+        fed = "".join(f"^{sha}\n" for sha in sorted({*held, *([began] if began else [])}))
+        here = ("rev-list", "--count", "--ignore-missing", at, f"^{tip}", "--stdin")
+        never = git._said_or_refused(root, exe, fed.encode(), *here).strip()
         if not never.isdigit():
             raise git.Refused("git did not say what the force push drops")
         drops |= {"never": int(never)} if int(never) else {}
     return drops
+
+
+def _reflog(root: Path, exe: str, ref: str) -> set[str] | None:
+    """The commits the reflog of `ref` names (`drops_here`'s `never`); None where it keeps none (a
+    fresh clone's branch, `core.logAllRefUpdates` off) or git does not say."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        *git.NO_GRAPH,
+        "reflog",
+        "show",
+        "--format=%H",
+        ref,
+        "--",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    held = {one for one in out.decode("ascii", "replace").split() if _a_sha(one)}
+    return held if code == 0 and held else None
 
 
 def _shallow(root: Path, exe: str) -> bool:

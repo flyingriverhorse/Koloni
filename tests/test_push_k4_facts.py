@@ -235,8 +235,8 @@ def test_what_a_force_push_drops_in_a_shallow_clone_is_said_as_the_least_it_may_
     assert push_ask._drops(seen) == (
         'it drops at least 1 commit the remote\'s "feature/login" holds and this push does not (as '
         "this repository last fetched it; this repository is a shallow clone: it cannot count "
-        'further back), newest first: ["teammate: 3"]; at least 1 of them were never on this branch '
-        "in this repository as this answer began (someone else's, or fetched since)"
+        'further back), newest first: ["teammate: 3"]; at least 1 of them was never on this branch '
+        "in this repository (someone else's, or fetched since)"
     )
     record = {"kind": "risk", "verdict": "fine", "push": seen}
     assert push_ask.dropped_lines([(record, True)]) == [
@@ -263,7 +263,7 @@ def test_what_a_force_push_drops_says_how_many_this_branch_never_held_here(pushe
     assert (drops["count"], drops["never"], "shallow" in drops) == (4, 3, False), drops
     assert push_ask._drops(seen).endswith(
         '["teammate: 2", "teammate: 1", "teammate: 0", "login"]; 3 of them were never on this '
-        "branch in this repository as this answer began (someone else's, or fetched since)"
+        "branch in this repository (someone else's, or fetched since)"
     ), push_ask._drops(seen)
     record = {"kind": "risk", "verdict": "fine", "push": seen}
     assert push_ask.dropped_lines([(record, True)]) == [
@@ -281,6 +281,33 @@ def test_what_a_force_push_drops_says_how_many_this_branch_never_held_here(pushe
     seen = {}
     assert push_judge.refused(pushed, BRANCH, {**start, "tips": None}, [], seen, True, True) == ""
     assert "never" not in seen["drops"]
+
+
+def test_the_users_own_commit_amended_before_the_answer_is_not_said_never_on_the_branch(pushed):  # noqa: F811
+    # (the re-check's F1, r2_a / r2_d: the user amends by hand, then "force push it" - origin holds
+    # their own commit from before the amend, which this branch held here: by its reflog, none
+    # "never on this branch"; where the branch keeps no reflog, nothing is said of it)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded by hand")
+    start = at_start(pushed)
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
+    assert seen["drops"]["count"] == 1 and "never" not in seen["drops"], seen["drops"]
+    assert "never on this branch" not in push_ask._drops(seen)
+    _teammate(pushed, 1)
+    git(pushed, "fetch", "-q", "origin")
+    seen = {}
+    assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
+    assert (seen["drops"]["count"], seen["drops"]["never"]) == (2, 1), seen["drops"]
+    assert push_ask._drops(seen).endswith(
+        "; 1 of them was never on this branch in this repository (someone else's, or fetched since)"
+    )
+    for log in (pushed / ".git" / "logs" / "refs" / "heads").rglob("*"):
+        if log.is_file():
+            log.write_text("")  # (a branch with no reflog kept)
+    seen = {}
+    assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
+    assert seen["drops"]["count"] == 2 and "never" not in seen["drops"], seen["drops"]
 
 
 def test_a_rewrite_and_other_branches_work_are_on_the_record_and_its_decided_row(

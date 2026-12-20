@@ -1044,9 +1044,10 @@ refuses the push, saying why:
   this repository last fetched it), newest first: ["a teammate's"]" - in a shallow clone, where git
   counts nothing past its edge, "it drops at least 1 commit … (as this repository last fetched it;
   this repository is a shallow clone: it cannot count further back) …" -, and how many of them this
-  branch never held here as the answer began ("…; 3 of them were never on this branch in this
-  repository as this answer began (someone else's, or fetched since)": an agent told to fetch first
-  may fetch and push again in the same answer) - (or "it drops no commit …", or
+  branch never held here - as the answer began, by its own reflog or HEAD's ("…; 3 of them were
+  never on this branch in this repository (someone else's, or fetched since)": an agent told to
+  fetch first may fetch and push again in the same answer; your own commit you amended before
+  asking is not counted, and where the branch keeps no reflog nothing is said) - (or "it drops no commit …", or
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
   the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push

@@ -743,8 +743,8 @@ AT_LEAST = "at least {count}"
 # teammate's commits, or ones the fetch brought): a fact, no rule.
 NEVER_DROPPED = ", {never} of them never on this branch here"
 NEVER_DROPS = (
-    "; {never} of them were never on this branch in this repository as this answer began "
-    "(someone else's, or fetched since)"
+    "; {never} of them {verb} never on this branch in this repository (someone else's, or "
+    "fetched since)"
 )
 
 
@@ -1071,7 +1071,11 @@ def _drops(push: dict) -> str:
         name=name,
         subjects=_json(subjects),
         shallow=SHALLOW_DROPS if shallow else "",
-        never=NEVER_DROPS.format(never=never) if (never := _never(drops, shallow)) else "",
+        never=NEVER_DROPS.format(
+            never=never, verb="was" if never in ("1", AT_LEAST.format(count=1)) else "were"
+        )
+        if (never := _never(drops, shallow))
+        else "",
     )
 
 
