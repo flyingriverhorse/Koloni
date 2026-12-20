@@ -347,7 +347,8 @@ class JudgeMixin:
         name - one rewritten in it says so, `rewritten`: k-push-4 G117, an amend needs a force
         push exactly where its tip no longer holds where it began -, or one made in it at the
         commit it began on or one after it; in a woken answer only the branch its chain's head
-        began on), that branch (`began`), what already went out in this answer (`gone`,
+        began on) and, of such a branch, what it sends of other branches' work as the answer began
+        (`brought`, `push_judge.from_others`), that branch (`began`), what already went out in this answer (`gone`,
         `RiskJudgeMixin._push_goes`), the subjects of the commits it sends (an agent's words,
         masked as its stored messages are) and the files under .github among them
         (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
@@ -360,13 +361,10 @@ class JudgeMixin:
         in_hand = push.get("in_hand")
         tips = (start.get("push") or {}).get("tips")
         known = tips if isinstance(tips, dict) else {}
+        remote = push.get("remote") or "origin"
         if in_hand is None and began:  # (by its name, whatever its tip is now)
             in_hand = True
-            fact = (
-                await asyncio.to_thread(push_judge.rewritten, root, branch, head, tip, known)
-                if head
-                else None
-            )
+            fact = await asyncio.to_thread(push_judge.rewritten, root, head, tip) if head else None
             push = {**push, "rewritten": fact} if fact else push
         elif in_hand is None:
             in_hand = (
@@ -374,6 +372,13 @@ class JudgeMixin:
                 and made_here
                 and await asyncio.to_thread(push_judge.descends, root, head, tip)
             )
+        # (the work in hand by its name or its start: what it sends of other branches' work as the
+        # answer began - a re-point, a merge -, rewritten or not; an unborn start: no such fact)
+        given = "in_hand" in push or push.get("tag") or push.get("delete")
+        if in_hand and head and known and not given:
+            others = push_judge.from_others
+            brought = await asyncio.to_thread(others, root, branch, head, tip, known, remote)
+            push = {**push, "brought": brought} if brought else push
         # (a branch made in this answer, not at the commit its work began on - "make a hotfix
         # branch off main": the branches it was made from, by git's refs as the answer began)
         # (no tips read as the answer began: no such fact)
@@ -385,7 +390,6 @@ class JudgeMixin:
             }
         # (a tag's commit, not HEAD's; a delete sends none)
         sends = "" if push.get("delete") else push.get("sends") or tip
-        remote = push.get("remote") or "origin"
         commits = push.get("commits")
         if commits is None:
             subjects = (

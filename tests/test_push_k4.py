@@ -11,7 +11,6 @@ import pytest
 
 from app.db.models import now
 from app.judge import push_ask, push_judge
-from app.judge.push_judge import at_start
 from app.nights import decisions
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
@@ -173,31 +172,23 @@ def test_a_force_push_where_origin_deleted_the_branch_says_nothing_dropped(
     assert [one for one in snap["messages"] if one["role"] == "koloni"] == []
 
 
-def test_rewritten_says_what_a_branch_lost_and_whose_work_it_holds_now(pushed):
-    # (k-push-4 G117: an amend - one commit no longer on it, nothing of another branch's; a
-    # re-point onto other work - that branch named; a tip that holds the start - no fact)
+def test_rewritten_says_what_a_branch_lost(pushed):  # noqa: F811
+    # (k-push-4 G117: an amend - one commit no longer on it; a re-point onto other work - the same,
+    # whose work it holds now `from_others`' (test_push_k4_facts); a tip that holds the start - none)
     git(pushed, "branch", "release", "main")
     git(pushed, "switch", "-q", "release")
     commit(pushed, "notes.md", "2.0\n", "release: 2.0 notes")
     git(pushed, "switch", "-q", BRANCH)
-    start, tips = git(pushed, "rev-parse", "HEAD"), at_start(pushed)["tips"]
+    start = git(pushed, "rev-parse", "HEAD")
     commit(pushed, "more.py", "x = 1\n", "more")
-    assert (
-        push_judge.rewritten(pushed, BRANCH, start, git(pushed, "rev-parse", "HEAD"), tips) is None
-    )
+    assert push_judge.rewritten(pushed, start, git(pushed, "rev-parse", "HEAD")) is None
     git(pushed, "reset", "-q", "--hard", start)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     amended = git(pushed, "rev-parse", "HEAD")
-    assert push_judge.rewritten(pushed, BRANCH, start, amended, tips) == {
-        "dropped": 1,
-        "brought": [],
-    }
+    assert push_judge.rewritten(pushed, start, amended) == {"dropped": 1}
     git(pushed, "switch", "-q", "-C", BRANCH, "release")  # (the same name, other work)
     again = git(pushed, "rev-parse", "HEAD")
-    assert push_judge.rewritten(pushed, BRANCH, start, again, tips) == {
-        "dropped": 1,
-        "brought": ["release"],
-    }
+    assert push_judge.rewritten(pushed, start, again) == {"dropped": 1}
 
 
 def test_a_finished_agent_told_to_go_on_pushes_from_its_branchs_worktree(

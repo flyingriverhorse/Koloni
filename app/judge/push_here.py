@@ -278,36 +278,47 @@ def descends(root: Path, start: str, tip: str) -> bool:
     return code == 0
 
 
-def rewritten(root: Path, branch: str, head: str, tip: str, tips: dict[str, str]) -> dict | None:
-    """How the branch the answer began on (`branch`, at `head` then) was rewritten in it, where its
-    tip `tip` no longer holds `head` - an amend, a rebase, a reset, a re-point (`git branch -f`,
-    `git checkout -B`): how many commits it held then are not on it now (`dropped`), and the
-    branches whose work as the answer began it holds now and did not then (`brought`: `made_from`
-    of those - [] none of a branch's; None no such fact) - the push question's facts
-    (`JudgeMixin._push_described`, k-push-4 G117: by its name it is the work in hand). None where
-    `tip` holds `head`. git.Refused where git does not say. Blocking."""
+def rewritten(root: Path, head: str, tip: str) -> dict | None:
+    """How the branch the answer began on (at `head` then) was rewritten in it, where its tip `tip`
+    no longer holds `head` - an amend, a rebase, a reset, a re-point (`git branch -f`, `git
+    checkout -B`): how many commits it held then are not on it now (`dropped`) - the push
+    question's fact (`JudgeMixin._push_described`, k-push-4 G117: by its name it is the work in
+    hand; whose work it holds now is `from_others`'). None where `tip` holds `head`. git.Refused
+    where git does not say. Blocking."""
     exe, _folder = git.repository(root)
     if _ancestor(root, exe, head, tip):
         return None
-    code, out, _said = git._in(
-        root,
-        exe,
-        *git.UNASKED,
-        "rev-list",
-        "--count",
-        head,
-        f"^{tip}",
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    if code != 0 or not out.strip().isdigit():
+    out = git._said_or_refused(root, exe, None, "rev-list", "--count", head, f"^{tip}")
+    if not out.strip().isdigit():
         raise git.Refused("git did not say what the branch held as the answer began")
-    # (a branch its start held - the one it was made from - brought nothing new: one look for all,
-    # by the branches as they are now; one moved since is no fact of `made_from`'s either)
-    held = _tips(root, exe, head)
-    others = {
-        name: sha
-        for name, sha in tips.items()
-        if name != branch and _a_sha(sha) and held.get(name) != sha
-    }
-    return {"dropped": int(out), "brought": made_from(root, tip, others) if others else []}
+    return {"dropped": int(out)}
+
+
+def from_others(
+    root: Path, branch: str, head: str, tip: str, tips: dict[str, str], remote: str = "origin"
+) -> dict | None:
+    """Of the commits a push of `branch` at `tip` sends that the work of the answer did not begin
+    on (after `head`, the commit it began on; none any ref of `remote` here holds), how many the
+    OTHER branches held as the answer began (`count`) - by their commit ids then (`tips`,
+    `at_start`'s), whatever they are named or at now: a re-point, a merge, a fast-forward of
+    another branch's work, that branch deleted or moved since -, and the names of those whose
+    commit then is one it sends (`names`). The push question's fact (k-push-4 review S2: under the
+    branch's own name another branch's unpublished work goes): an amend, a squash, a rebase onto
+    work the remote holds bring none. None where none. git.Refused where git does not say.
+    Blocking."""
+    others = {name: sha for name, sha in tips.items() if name != branch and _a_sha(sha)}
+    if not others:
+        return None
+    exe, _folder = git.repository(root)
+    # (`--stdin` before `--not`: git reads what it is fed where it stands, each `^sha` as written)
+    sends = ("rev-list", tip, f"^{head}", "--stdin", "--not", f"--remotes={remote}")
+    sent = set(git._said_or_refused(root, exe, b"", *sends).decode("ascii", "replace").split())
+    if not sent:
+        return None
+    fed = "".join(f"^{sha}\n" for sha in sorted(set(others.values()))).encode()
+    left = git._said_or_refused(root, exe, fed, "rev-list", "--count", *sends[1:])
+    if not left.strip().isdigit():
+        raise git.Refused("git did not say what the push sends of other branches")
+    count = len(sent) - int(left)
+    names = sorted(name for name, sha in others.items() if sha in sent)
+    return {"count": count, "names": names} if count > 0 else None

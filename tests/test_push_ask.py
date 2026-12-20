@@ -292,19 +292,26 @@ def test_what_a_force_push_dropped_is_said_with_its_newest_subjects():
 
 
 def test_a_branch_rewritten_in_the_answer_is_said_so_beside_in_hand():
-    # (k-push-4 G117: said only where it was rewritten; the branches whose work it holds now named)
+    # (k-push-4 G117: said only where it was rewritten; what it sends of other branches' work as the
+    # answer began a line of its own - review S2 -, rewritten or not)
     plain = push_ask.prompt({**PUSH, "began": BRANCH}, typed("Force push the branch."))
-    assert "rewritten in this answer" not in plain
-    fact = {"dropped": 3, "brought": ["release/2.0"]}
-    push = {**PUSH, "began": BRANCH, "rewritten": fact}
+    assert "rewritten in this answer" not in plain and "other branches" not in plain
+    brought = {"count": 2, "names": ["release/2.0", 'x"\u2028y']}
+    push = {**PUSH, "began": BRANCH, "rewritten": {"dropped": 3}, "brought": brought}
     block = push_ask.prompt(push, typed("Force push the branch.")).split("Question:")[0]
     assert (
         '("feature/login"), or one made in that work\nrewritten in this answer: its tip no longer '
-        "holds the commit it began on - 3 commits it held then are not on it now; its tip now holds "
-        'work that was on ["release/2.0"] as this answer began\n'
+        "holds the commit it began on - 3 commits it held then are not on it now\nof the commits it "
+        "sends, 2 were already on other branches of this repository as this answer began: "
+        '["release/2.0", "x\\" y"]\n'
     ) in block, block
-    one = push_ask.prompt({**push, "rewritten": {"dropped": 1, "brought": []}}, typed("x"))
+    one = push_ask.prompt({**push, "rewritten": {"dropped": 1}}, typed("x"))
     assert "- 1 commit it held then is not on it now\n" in one
+    merged = {**PUSH, "began": BRANCH, "brought": {"count": 1, "names": []}}
+    assert (
+        "\nof the commits it sends, 1 was already on other branches of this repository as this "
+        "answer began\n"
+    ) in push_ask.prompt(merged, typed("x"))
 
 
 def test_what_already_went_out_in_this_answer_is_shown_with_its_sentence():

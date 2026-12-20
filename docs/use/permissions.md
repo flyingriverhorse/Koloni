@@ -1088,9 +1088,15 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   the branch the answer began on was rewritten in it (an amend, a squash, a rebase - each needs a
   force push exactly then - or the name re-pointed at other work), a line of its own says so:
   "rewritten in this answer: its tip no longer holds the commit it began on - 1 commit it held then
-  is not on it now", and where its tip now holds what other branches held as the answer began, "; its
-  tip now holds work that was on ["release/2.0"] as this answer began" (before 0.2.1's k-push-4 such
-  a branch was said "in hand: no", and a judge read "force push the branch" after a reword as no) -
+  is not on it now" (before 0.2.1's k-push-4 such a branch was said "in hand: no", and a judge read
+  "force push the branch" after a reword as no). Rewritten or not, where commits the work in hand
+  sends - none origin's refs here hold - were on other branches of this repository as the answer
+  began, it says how many and which branches: "of the commits it sends, 2 were already on other
+  branches of this repository as this answer began: ["release/2.0"]" - the name re-pointed at another
+  branch's work (`git checkout -B feature/x release/2.0`), another branch merged or fast-forwarded in.
+  It is counted by those branches' commits as the answer began, so a branch deleted, renamed or moved
+  since still counts; an amend, a squash, a rebase onto a `main` origin holds count none. A commit
+  cherry-picked from another branch is a new commit: it is not counted -
   or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
   hotfix branch off main and push it": made from "main"; at most 20 named, "and N more") - not said

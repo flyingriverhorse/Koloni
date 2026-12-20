@@ -30,6 +30,7 @@ from app.judge.push_here import (  # noqa: F401  (read here by `push_judge.` too
     count_here,
     descends,
     drops_here,
+    from_others,
     made_from,
     rewritten,
     sent_github,
