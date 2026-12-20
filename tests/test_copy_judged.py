@@ -7,15 +7,16 @@ import pytest
 
 from app.judge.risk_judge import REFUSED
 from app.shell.command_facts import IN_COPY
-from app.shell.commands import OUT_OF_COPY, installs
+from app.shell.commands import OUT_OF_COPY, SHARED_GIT, installs
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import judge_first, looked  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, agent, git_project
+from tests.test_dal_takim import LONG, on_branch, repo, run  # noqa: F401  (`repo`: a fixture)
 from tests.test_full_auto_judge import said as judge_said
 from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401  (a fixture)
-from tests.test_spawn import spawn
+from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import needs_git
 
 
@@ -135,3 +136,30 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
     told_of_copy(judge.calls[0], looked(client, asked["id"]), said_)
     told = next(t for t in snap["tool_calls"] if t["id"] == asked["tool_call_id"])["result"]
     assert told.startswith(REFUSED) and executor.started == []
+
+
+@pytest.mark.judge
+def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_is_judged_with_its_fact(
+    make_client, wait_run, repo, judge_first
+):
+    """Finding 2, agent level: the user's stash is theirs - not taken from the worktree unjudged
+    (0.2.1: no card - the judge is told so; here its "risky" leaves it)."""
+    import json
+
+    from tests.judged_helpers import LineJudge
+
+    (repo / "a.txt").write_text("one\nmine, stashed\n")
+    run(repo, "stash", "-q")
+    judge = judge_first(LineJudge(default="risky"))
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(call("run_command", {"command": "git stash pop"}, "c")), text("A done")],
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (asked,) = snap["commands"]
+    assert asked["status"] == "refused" and judge.asked == ["git stash pop"]
+    # (`SHARED_GIT`, as a fact: without its card's "asked at every level")
+    (fact,) = judge.facts["git stash pop"]
+    assert SHARED_GIT.startswith(json.loads(fact)), fact
+    assert run(repo, "stash", "list") != ""  # (still the user's)
