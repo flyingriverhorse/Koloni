@@ -286,10 +286,11 @@ def test_a_push_that_sent_nothing_is_never_listed_as_gone(
     went = runner._went
 
     def then(ctx, command_id="", call_id=""):
-        went(ctx, command_id, call_id)
+        said = went(ctx, command_id, call_id)  # (an upstream it set: k-push-4)
         if not then.done:  # (the forgotten commit, once the first push ended)
             then.done = True
             commit(pushed, "more.txt", "x\n", "the forgotten commit")
+        return said
 
     then.done = False
     monkeypatch.setattr(runner, "_went", then)
@@ -450,10 +451,11 @@ def test_a_tag_push_is_listed_as_gone_where_origin_holds_a_branch_of_its_name(
     went = runner._went
 
     def then(ctx, command_id="", call_id=""):
-        went(ctx, command_id, call_id)
+        said = went(ctx, command_id, call_id)  # (an upstream it set: k-push-4)
         if not then.done:  # (more work after the tag went, so the second push sends something)
             then.done = True
             commit(pushed, "more.txt", "x\n", "later work")
+        return said
 
     then.done = False
     monkeypatch.setattr(runner, "_went", then)

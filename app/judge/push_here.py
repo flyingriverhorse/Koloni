@@ -1,6 +1,7 @@
 """What a push sends and drops, read off this repository's own refs of the remote with nothing
 reaching it - the push question's facts (`JudgeMixin._push_described`, `push_judge.refused`); split
-from `push_judge` (k-push-3)."""
+from `push_judge` (k-push-3) - and what the branch pushed holds of where the answer began
+(`descends`, `made_from`, `rewritten`: k-push-4, read by `push_judge.` too)."""
 
 import re
 from pathlib import Path
@@ -174,3 +175,137 @@ def drops_here(root: Path, tip: str, branch: str, remote: str = "origin") -> dic
     # (cut as the question cuts them, on the record too)
     commits = [raw.hidden(one)[:SUBJECT_CHARS] for one in subjects]
     return {"at": at, "count": int(out), "commits": commits}
+
+
+def _tips(root: Path, exe: str, merged: str = "") -> dict[str, str]:
+    """The branches and the commit each is at (those `merged` holds, where given); {} where git
+    does not say."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "for-each-ref",
+        "--format=%(objectname) %(refname:lstrip=2)",
+        *([f"--merged={merged}"] if merged else []),
+        "refs/heads/",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    # (by LF alone: a name may hold U+2028 or U+0085, which `splitlines` would part)
+    rows = out.decode("utf-8", "replace").split("\n") if code == 0 else []
+    return {name: sha for sha, _s, name in (row.partition(" ") for row in rows) if name}
+
+
+def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str] | None:
+    """The branches a branch made in this answer was made from (`JudgeMixin._push_described`):
+    of the branches as the answer began (`tips`, `at_start`'s: never one named or moved since),
+    those at a commit `tip` holds that no other of them holds (`merge-base --independent`) - by
+    git's refs as they were, no reflog of the branch's. [] where none; None - no such fact -
+    where git does not say, or a branch there as the answer began is gone and may be the one
+    pushed (renamed, not made in this answer): its commit is in `tip`'s history and nearer to it
+    than any of them - one deleted elsewhere, or at a commit one of them is at, keeps the fact."""
+    try:
+        exe, _folder = git.repository(root)
+        now = _tips(root, exe)
+        gone = {sha for name, sha in tips.items() if name not in now and _a_sha(sha)}
+        mine = {sha for sha in gone if _ancestor(root, exe, sha, tip)}
+        held = {
+            name: sha
+            for name, sha in _tips(root, exe, tip).items()
+            if tips.get(name) == sha and _a_sha(sha)
+        }
+        if not held and not mine:
+            return []
+        code, out, _said = git._in(
+            root,
+            exe,
+            *git.UNASKED,
+            "merge-base",
+            "--independent",
+            *sorted({*held.values(), *mine}),
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
+    except git.Refused:
+        return None
+    nearest = set(out.decode("ascii", "replace").split())
+    if code != 0 or nearest & (mine - set(held.values())):
+        return None
+    return sorted(name for name, sha in held.items() if sha in nearest)
+
+
+def _ancestor(root: Path, exe: str, sha: str, tip: str) -> bool:
+    """Whether commit `sha` is in `tip`'s history (`merge-base --is-ancestor`, `made_from`);
+    git.Refused where git does not say."""
+    code, _out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "merge-base",
+        "--is-ancestor",
+        sha,
+        tip,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code not in (0, 1):
+        raise git.Refused("git did not say whether a commit is in the pushed one's history")
+    return code == 0
+
+
+def _a_sha(word: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", word))
+
+
+def descends(root: Path, start: str, tip: str) -> bool:
+    """Whether `tip` is the commit `start` or one after it (`merge-base --is-ancestor`); False
+    where it is not, or git does not answer."""
+    try:
+        exe, _folder = git.repository(root)
+        code, _out, _said = git._in(
+            root,
+            exe,
+            *git.UNASKED,
+            "merge-base",
+            "--is-ancestor",
+            start,
+            tip,
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
+    except git.Refused:
+        return False
+    return code == 0
+
+
+def rewritten(root: Path, branch: str, head: str, tip: str, tips: dict[str, str]) -> dict | None:
+    """How the branch the answer began on (`branch`, at `head` then) was rewritten in it, where its
+    tip `tip` no longer holds `head` - an amend, a rebase, a reset, a re-point (`git branch -f`,
+    `git checkout -B`): how many commits it held then are not on it now (`dropped`), and the
+    branches whose work as the answer began it holds now and did not then (`brought`: `made_from`
+    of those - [] none of a branch's; None no such fact) - the push question's facts
+    (`JudgeMixin._push_described`, k-push-4 G117: by its name it is the work in hand). None where
+    `tip` holds `head`. git.Refused where git does not say. Blocking."""
+    exe, _folder = git.repository(root)
+    if _ancestor(root, exe, head, tip):
+        return None
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "rev-list",
+        "--count",
+        head,
+        f"^{tip}",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code != 0 or not out.strip().isdigit():
+        raise git.Refused("git did not say what the branch held as the answer began")
+    # (a branch its start held - the one it was made from - brought nothing new)
+    others = {
+        name: sha
+        for name, sha in tips.items()
+        if name != branch and _a_sha(sha) and not _ancestor(root, exe, sha, head)
+    }
+    return {"dropped": int(out), "brought": made_from(root, tip, others) if others else []}

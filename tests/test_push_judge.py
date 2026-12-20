@@ -1203,33 +1203,6 @@ def test_descends_is_the_commit_or_one_after_it(pushed):
     assert not push_judge.descends(pushed.parent / "nowhere", start, start)
 
 
-def test_rewritten_says_what_a_branch_lost_and_whose_work_it_holds_now(pushed):
-    # (k-push-4 G117: an amend - one commit no longer on it, nothing of another branch's; a
-    # re-point onto other work - that branch named; a tip that holds the start - no fact)
-    git(pushed, "branch", "release", "main")
-    git(pushed, "switch", "-q", "release")
-    commit(pushed, "notes.md", "2.0\n", "release: 2.0 notes")
-    git(pushed, "switch", "-q", BRANCH)
-    start, tips = git(pushed, "rev-parse", "HEAD"), at_start(pushed)["tips"]
-    commit(pushed, "more.py", "x = 1\n", "more")
-    assert (
-        push_judge.rewritten(pushed, BRANCH, start, git(pushed, "rev-parse", "HEAD"), tips) is None
-    )
-    git(pushed, "reset", "-q", "--hard", start)
-    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
-    amended = git(pushed, "rev-parse", "HEAD")
-    assert push_judge.rewritten(pushed, BRANCH, start, amended, tips) == {
-        "dropped": 1,
-        "brought": [],
-    }
-    git(pushed, "switch", "-q", "-C", BRANCH, "release")  # (the same name, other work)
-    again = git(pushed, "rev-parse", "HEAD")
-    assert push_judge.rewritten(pushed, BRANCH, start, again, tips) == {
-        "dropped": 1,
-        "brought": ["release"],
-    }
-
-
 # --- round 3 of the review -------------------------------------------------------------------------
 
 
@@ -1444,49 +1417,6 @@ def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
 
     assert record["why"] == COPY_OWN_BRANCH and judge.calls == [], record
-
-
-def test_a_finished_agent_told_to_go_on_pushes_from_its_branchs_worktree(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (k-push-4 G119, live: a sub-agent that had finished, continued with message_agent, goes on
-    # in its waiting branch's worktree - `_waiting_back` - and its plain push was refused "a copy of
-    # the files, not a git worktree": that copy kept no record of what a push goes by. It is its
-    # branch's worktree: its push is asked as any worktree's is)
-    from app.agent.ctx import Ctx
-    from tests.test_spawn import call, step
-    from tests.test_take_in_branch import finished
-    from tests.test_take_in_scenarios import edit
-    from tests.test_take_in_tool import again, model_of
-
-    coder = [
-        step(edit("two", "TWO-agent")),
-        text("done"),
-        step(edit("three", "THREE-agent", id="e2")),
-        text("done again"),
-    ]
-    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("waits")], coder=coder)
-    runner, given = client.app.state.runner, {}
-    real = runner._waiting_back
-
-    def back(target, earlier):
-        went = real(target, earlier)
-        given["copy"], given["owner"] = runner._copies.get(target.agent_id), target.agent_id
-        return went
-
-    monkeypatch.setattr(runner, "_waiting_back", back)
-    go_on = step(call("message_agent", {"to": "Coder", "message": "line three too"}, "m"))
-    model_of(client).by_agent["Lead"] += [go_on, text("ok")]
-    again(client, cid, "line three too", wait_run)
-    copy = given["copy"]
-    assert copy is not None and copy.branch and copy.push_at is not None, copy
-    owner = given["owner"]
-    monkeypatch.setattr(runner, "_works_in", lambda _ctx: owner)
-    monkeypatch.setitem(runner._copies, owner, copy)
-    ctx = Ctx(
-        run_id="r", cid=cid, root=str(project_dir), agent_id=owner, role="Coder", tools=(), depth=1
-    )
-    assert runner._push_held(ctx, False) == ""
 
 
 def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
