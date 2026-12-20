@@ -249,6 +249,9 @@ def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
     return facts
 
 
+_GIT_TOLD = re.compile(r"(?i)\bgit(?:\.exe)?(?:\s+-[^c\s]\S*(?:\s+\S+)?)*\s+-c\s|--config-env")
+
+
 def _steering(plain: str) -> list[tuple[str, str]]:
     """The steering facts of a line (`line_facts`)."""
     named = standing_names(plain) - {".koloni"}
@@ -262,7 +265,8 @@ def _steering(plain: str) -> list[tuple[str, str]]:
         facts.append(("steering", PATCHES))
     if names_koloni(plain) and not _changes_koloni(plain) and not _scratch_only(plain):
         facts.append(("steering", KOLONI_READ))
-    if _sweep(plain) == "config":
+    # (git's own `-c` before its subcommand, or `--config-env`: `git switch -c x` makes a branch)
+    if _sweep(plain) == "config" and _GIT_TOLD.search(plain):
         facts.append(("steering", GIT_TOLD))
     return facts
 

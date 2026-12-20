@@ -53,6 +53,8 @@ def test_a_change_of_the_users_settings_is_told(line):
         "cat src/x.py",
         "git commit -m 'see /etc/hosts'",
         "sed -i '/^import os$/d' src/utils.py",
+        "git switch -c feature/x",  # (a branch made: no git config told - GIT_TOLD is git's own -c)
+        "git log -c",
     ],
 )
 def test_ordinary_lines_and_plain_reads_beside_the_project_carry_none(line):
