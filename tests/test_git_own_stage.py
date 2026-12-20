@@ -3,6 +3,7 @@
 untouched - or nothing of that file, with why. Real git in a temp repository; the writes as
 `FileChange` keeps them (their texts and digests). (`core.autocrlf` is read on every platform.)"""
 
+import random
 import subprocess
 
 import pytest
@@ -210,7 +211,168 @@ def test_a_change_put_on_lines_it_cannot_place_is_unclear():
         )
 
 
-# --- through the git tool, in a chat ------------------------------------------------------------
+JS = "function a() {\n  return 1\n}\n\nfunction b() {\n  return 2\n}\n"
+SHOUT = JS.replace("function b", "function shout(t) {\n  // todo\n}\n\nfunction b")
+
+
+def lines(text: str) -> list[str]:
+    return text.splitlines(True)
+
+
+def test_a_line_it_wrote_inside_the_users_unfinished_function_is_refused(repo, monkeypatch):  # noqa: F811
+    # (review of G114: the user's `shout` ends with a `}` like the `}` above it, so a diff pairs the
+    # user's `}` with `a`'s; the chat's line inside `shout` went into `a` and "Staged your own
+    # changes" was said. The user's block is not in the index: the line has no place there.)
+    committed(repo, JS)
+    users(repo, SHOUT)
+    rows = [wrote(repo, SHOUT, SHOUT.replace("  // todo\n", "  // todo\n  return t + '!'\n"))]
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said == own_stage.NOT_STAGED.format(
+        path="lib.js", why=own_stage.WHY_OVERLAP.format(n=7)
+    ), said
+    assert index(repo) == JS.encode()
+    # (its smallest form: A } -> the user's U1 } after it -> the chat's X inside the user's)
+    with pytest.raises(own_stage.Unclear):
+        own_stage._applied(
+            lines("A\n}\nB\n}\n"), lines("A\n}\nU1\n}\nB\n}\n"), lines("A\n}\nU1\nX\n}\nB\n}\n")
+        )
+
+
+MINE = "function mine() {\n  return 3\n}\n\n"
+
+
+@pytest.mark.parametrize(
+    ("target", "before", "after", "staged"),
+    [  # (the live scenario's shapes: the user's block last, first, mid-file; its own after it, before)
+        (HEAD, HEAD + TODO, HEAD + TODO + OWN, HEAD + OWN),
+        (HEAD, TODO + HEAD, TODO + HEAD + OWN, HEAD + OWN),
+        (
+            JS,
+            SHOUT,
+            SHOUT.replace("function b", MINE + "function b"),
+            JS.replace("function b", MINE + "function b"),
+        ),
+        (
+            JS,
+            SHOUT,
+            SHOUT.replace("function shout", MINE + "function shout"),
+            JS.replace("function b", MINE + "function b"),
+        ),
+        (
+            JS,
+            JS + "\nfunction s() {\n}\n",
+            JS + "\nfunction s() {\n}\n\nfunction m() {\n}\n",
+            JS + "\nfunction m() {\n}\n",
+        ),
+        ("a\nb\n", "a\nU\nb\n", "a\nU\nX\nb\n", "a\nX\nb\n"),
+        ("a\nb\n", "a\nU\nb\n", "a\nX\nU\nb\n", "a\nX\nb\n"),
+    ],
+)
+def test_its_own_beside_the_users_block_lands_where_it_wrote_it(target, before, after, staged):
+    assert "".join(own_stage._applied(lines(target), lines(before), lines(after))) == staged
+
+
+def _a_case(rnd: random.Random):
+    """A committed file of few, much repeated lines; the user's edits on it (each line with the
+    committed line it is, None: the user's); the chat's change of that (X and Y: never the user's),
+    as lines and as what it changed ((i, j, new) of the user's file). None where the user's edits
+    undo each other somewhere (a line deleted and written back): whose a line is, is no fact."""
+    base = [rnd.choice("}{ab") + "\n" for _ in range(rnd.randint(0, 6))]
+    users: list[tuple[str, int | None]] = [(line, n) for n, line in enumerate(base)]
+    for _ in range(rnd.randint(1, 2)):
+        at = rnd.randint(0, len(users))
+        if rnd.random() < 0.5 or not users:
+            users[at:at] = [(rnd.choice("}{au") + "\n", None) for _ in range(rnd.randint(1, 3))]
+        elif rnd.random() < 0.5:
+            at = min(at, len(users) - 1)
+            users[at] = (
+                rnd.choice([one + "\n" for one in "}{au" if one + "\n" != users[at][0]]),
+                None,
+            )
+        else:
+            del users[min(at, len(users) - 1)]
+    before = [line for line, _n in users]
+    if _common(base, before) != sum(n is not None for _line, n in users):
+        return None
+    changes, at = [], 0
+    while at <= len(users) and len(changes) < 2:
+        i = rnd.randint(at, len(users))
+        j = i if rnd.random() < 0.5 or i == len(users) else min(len(users), i + rnd.randint(1, 2))
+        changes.append((i, j, [rnd.choice("XY") + "\n" for _ in range(rnd.randint(i == j, 2))]))
+        at = j + 1 + (i == j)
+    after, last = [], 0
+    for i, j, new in changes:
+        after += [*before[last:i], *new]
+        last = j
+    after += before[last:]
+    return base, users, after, changes
+
+
+def _common(one: list[str], other: list[str]) -> int:
+    """The most lines two lists share in order."""
+    row = [0] * (len(other) + 1)
+    for line in one:
+        new = [0]
+        for k, theirs in enumerate(other):
+            new.append(row[k] + 1 if line == theirs else max(row[k + 1], new[k]))
+        row = new
+    return row[-1]
+
+
+def _reference(base: list[str], users: list, changes: list) -> list[str] | None:
+    """`base` with only the chat's `changes` of the user's file (`users`, by whose each line is) put
+    where it wrote them; None where that has no one place: a change of the user's lines (taking
+    them out alone is nothing), of committed lines apart, or put beside no committed line."""
+    put = []
+    for i, j, new in changes:
+        whose = [n for _line, n in users[i:j]]
+        if j > i and all(n is None for n in whose) and not new:
+            continue
+        if j > i:
+            if None in whose or whose != list(range(whose[0], whose[0] + len(whose))):
+                return None
+            put.append((whose[0], whose[-1] + 1, new))
+            continue
+        left = users[i - 1][1] if i else -1
+        right = users[i][1] if i < len(users) else len(base)
+        if left is None and right is None:
+            return None
+        spot = right if left is None else left + 1
+        if right is not None and left is not None and right != left + 1:
+            return None
+        put.append((spot, spot, new))
+    done = list(base)
+    for start, end, new in reversed(put):
+        done[start:end] = new
+    return done
+
+
+def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
+    # A property: where `_own` builds content, it is the committed file with only the chat's
+    # changes put where it wrote them - every way its change reads (`_readings`: lines repeat) that
+    # has one place giving those same lines; where none has (its change on the user's lines,
+    # inside their block, by lines they took out) it builds nothing. (Two pairings of as many lines
+    # that cross, which no diff reads, are `_pairings`' shortcut: about 1 in 10,000 such cases of a
+    # few repeated lines slipped, in 400,000 tried.)
+    rnd = random.Random(0)
+    built = 0
+    for _ in range(3000):
+        case = _a_case(rnd)
+        if case is None:
+            continue
+        base, users, after, changes = case
+        before = [line for line, _n in users]
+        readings = [changes] + [
+            [(i1, i2, after[j1:j2]) for i1, i2, j1, j2 in way]
+            for way in own_stage._readings(before, after, True)
+        ]
+        want = {tuple(one) for way in readings if (one := _reference(base, users, way)) is not None}
+        got = own_stage._own(base, after, [(before, after)])
+        if isinstance(got, str) or got == base:
+            continue
+        built += 1
+        assert want == {tuple(got)}, (base, users, after, got, want)
+    assert built > 500  # (no test of refusing everything)
 
 
 def test_the_git_tools_own_stage_and_commit_hold_only_its_function_and_nothing_is_said_of_it(
