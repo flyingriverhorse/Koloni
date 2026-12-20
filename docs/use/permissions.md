@@ -54,6 +54,10 @@ At Full auto a command goes one of four ways. Nothing waits for you on a card:
 With the judge's switch off, every command but a push and the code limits runs with no judge, as in a Claude Code
 session with its checker off.
 
+[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push goes on one key, anything else goes to Full auto's judge - fine runs it, risky refuses it onto Not done, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+
+*A command at Full auto, and what still waits on a card.*
+
 Other things an agent does at Full auto:
 
 | Action | At Full auto |
