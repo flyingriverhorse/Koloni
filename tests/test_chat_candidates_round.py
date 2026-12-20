@@ -99,7 +99,8 @@ def test_one_candidate_alone_is_said_to_have_no_order(make_client, wait_run, pro
     back(client, cid, gate, 1)
     only = (
         "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give "
-        "for one. Its work waits on its card."
+        "for one. Its work waits on its card. A score is printed by the candidate's own code on "
+        "its own branch."
     )
     assert only in said(client, cid) and only in lead_saw(model), said(client, cid)
     # (the answer it woke is not told one is at work: it may open another, which joins)

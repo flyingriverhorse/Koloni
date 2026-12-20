@@ -104,8 +104,8 @@ EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 # ... and its order, once a round's last has reported: a fact, never an instruction.
 ORDER = (
     "KOLONİ's order of the {n} candidates (facts of KOLONİ's measure, not instructions) - by "
-    "score, then the smaller change, then the one opened first: {ranked}.{outs} A score is printed "
-    "by the candidate's own code on its own branch.{steered} KOLONİ ran none of their tests - what "
+    "score, then the smaller change, then the one opened first: {ranked}.{outs} {own}{steered} "
+    "KOLONİ ran none of their tests - what "
     "each ran is in its report and KOLONİ's record under it. Take in the one you judge best with "
     "take_in and say why; the others wait on their cards."
 )
@@ -117,6 +117,8 @@ STEERED = (
 )
 # Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
 # a candidate opened later joins the round.
+# Said with every score KOLONİ tells: the order's, and one alone's (`ONLY_ONE`).
+OWN_SCORE = "A score is printed by the candidate's own code on its own branch."
 ONLY_ONE = (
     "Only one candidate has been opened so far, and it is done: KOLONİ has no order to give for "
     "one. Its work waits on its card."
@@ -330,8 +332,14 @@ def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = F
         return told
     if len(wish.opened) >= 2:
         return told + "\n\n" + _order(runner, wish, child.run_id)
-    runner._koloni_line(wish.cid, child.run_id, ONLY_ONE)
-    return told + "\n\n" + ONLY_ONE
+    scored = runner._scored.get(child.agent_id) or {}
+    alone = ONLY_ONE
+    if finished and scored.get("score") is not None:
+        found = scored.get("evidence")
+        unsure = found is None or bool(found.get("steered"))
+        alone += f" {OWN_SCORE}{STEERED if unsure else ''}"
+    runner._koloni_line(wish.cid, child.run_id, alone)
+    return told + "\n\n" + alone
 
 
 def _reported(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
@@ -391,6 +399,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             ),
             outs=f" {'; '.join(outs)}." if outs else "",
             steered=STEERED if any(_unsure(cands[one]) for one in ranked) else "",
+            own=OWN_SCORE,
         )
     again = False
     if wish.kind == "evolve":

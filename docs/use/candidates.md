@@ -74,7 +74,9 @@ file that steers them or a file the measure command names, or KOLONİ has no evi
 Every agent the Orchestrator opens on a branch in that answer is ranked as one of them: KOLONİ cannot
 tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
 is no order, and KOLONİ says so ("Only one candidate has been opened so far, and it is done: KOLONİ has
-no order to give for one. Its work waits on its card."); one opened after it still joins the round.
+no order to give for one. Its work waits on its card." - with a score, also that the candidate's own
+code printed it, and the sentence on the measurement where it applies); one opened after it still
+joins the round.
 
 The answer that report wakes reads them all and **takes in the one it judges best** with `take_in`,
 saying why - often KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
