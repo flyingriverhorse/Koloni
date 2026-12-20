@@ -35,6 +35,10 @@ WHY_TEXT = "it is not text KOLONİ can read line by line"
 WHY_FILTER = "its attributes run the filter {} as it is staged"
 WHY_DIGESTS = "KOLONİ keeps only digests of a write of yours there, not its text"
 WHY_DELETED = "a write of yours there deleted it"
+WHY_WATCHED = (
+    "part of your changes there were recorded by watching the folder while a CLI worked, which can "
+    "hold the user's own save: KOLONİ cannot stage them exactly"
+)
 WHY_ENDS = (
     "its line ends in the folder and in git differ, and git keeps them as they are: whose lines "
     "are whose cannot be told"
@@ -548,18 +552,20 @@ def _first_off(one: list[str], other: list[str]) -> int:
 def _since(root: Path, path: str, rows: list[tuple]) -> list[tuple[str, str]] | str:
     """The chat's own writes of `path` since what HEAD holds of it, as texts (before, after) - those
     before the last that left the file as HEAD has it, or began from that, are in HEAD already; or
-    why they cannot be used (`WHY_DIGESTS`, `WHY_DELETED`)."""
+    why they cannot be used (`WHY_DIGESTS`, `WHY_DELETED`, `WHY_WATCHED`)."""
     start = waiting.held_as(root, "HEAD", path) or set()
     cut = 0
-    for n, (_kind, before_sha, after_sha, _before, _after) in enumerate(rows):
+    for n, (_kind, before_sha, after_sha, *_rest) in enumerate(rows):
         if after_sha in start:
             cut = n + 1
         elif before_sha in start:
             cut = n
     texts = []
-    for kind, before_sha, after_sha, before, after in rows[cut:]:
+    for kind, before_sha, after_sha, before, after, origin in rows[cut:]:
         if kind == "delete":
             return WHY_DELETED
+        if origin == "cli":  # (`whose` may say "probably"; this is a claim of exact lines)
+            return WHY_WATCHED
         if sha256_text(before) != before_sha or sha256_text(after) != after_sha:
             return WHY_DIGESTS
         texts.append((before or "", after))

@@ -41,11 +41,11 @@ def committed(repo, body: str, name="lib.js", autocrlf="false"):  # noqa: F811
     run(repo, "commit", "-qm", name)
 
 
-def wrote(repo, before: str | None, after: str, name="lib.js"):  # noqa: F811
+def wrote(repo, before: str | None, after: str, name="lib.js", origin="koloni"):  # noqa: F811
     """The Orchestrator's write as KOLONİ keeps it (`own_texts`' row), done on disk."""
     (repo / name).write_bytes(after.encode())
     kind = "create" if before is None else "modify"
-    return (kind, sha256_text(before), sha256_text(after), before, after)
+    return (kind, sha256_text(before), sha256_text(after), before, after, origin)
 
 
 def users(repo, now: str, name="lib.js"):  # noqa: F811
@@ -192,6 +192,18 @@ def test_a_file_it_wrote_after_the_users_block_and_the_user_saved_again_is_built
     assert index(repo) == (HEAD + OWN).encode()
 
 
+def test_a_change_recorded_by_watching_a_cli_at_work_is_not_staged_as_its_own(repo, monkeypatch):  # noqa: F811
+    # (review: one look of the watcher while a CLI worked saw the CLI's line and the user's own
+    # `// TODO(me)` save as one row - "origin cli"; the index got the user's line under "Staged
+    # your own changes")
+    committed(repo, "one\ntwo\nthree\n")
+    rows = [wrote(repo, "one\ntwo\nthree\n", "// TODO(me)\none\nTWO\nthree\n", origin="cli")]
+    users(repo, "// TODO(me)\none\nTWO\nthree\nlater\n")
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_WATCHED), said
+    assert index(repo) == b"one\ntwo\nthree\n"
+
+
 def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     rows = [wrote(repo, HEAD, HEAD + OWN)]
@@ -201,8 +213,8 @@ def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
     assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_STAGED), said
     run(repo, "reset", "-q")
-    kind, before, after, _text, _after = rows[0]
-    said = staged_own(repo, monkeypatch, {"lib.js": [(kind, before, after, None, "")]})
+    kind, before, after, _text, _after, origin = rows[0]
+    said = staged_own(repo, monkeypatch, {"lib.js": [(kind, before, after, None, "", origin)]})
     assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_DIGESTS), said
 
 

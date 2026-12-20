@@ -259,14 +259,16 @@ def own_writes(factory, cid: str | None) -> Writes:
 
 
 def own_texts(factory, cid: str, path: str) -> list[tuple]:
-    """`own_writes` of one file, each with its texts as kept: (kind, before, after digests, before,
-    after text), oldest first (`own_stage`)."""
+    """`own_writes` of one file, each with its texts as kept and how it was recorded: (kind, before,
+    after digests, before, after text, origin - "cli": what the watcher saw change while a CLI
+    worked, which can be the user's own save), oldest first (`own_stage`)."""
     columns = (
         FileChange.kind,
         FileChange.before_sha,
         FileChange.after_sha,
         FileChange.before_content,
         FileChange.after_content,
+        FileChange.origin,
     )
     with factory() as session:
         found = session.execute(_own_of(cid, *columns)).tuples()

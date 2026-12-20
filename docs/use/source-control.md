@@ -332,7 +332,9 @@ chat"). Where it cannot be done exactly, nothing of that file is staged and it s
 file is staged already (it unstages it first), a change of its own touches a line you changed too, a line of
 its own stands inside your block or beside it where lines repeat (a `}` like the `}` above it) so that it could
 belong in more than one place in git's copy, a line it wrote was changed again after, the file is not text, a link, in conflict or over 1 MiB, a filter runs on it,
-KOLONİ keeps only digests of a write there, a write of its deleted it, or its line ends in the folder and in git
+KOLONİ keeps only digests of a write there, a write of its deleted it, a write KOLONİ recorded by watching the
+folder while a CLI Orchestrator worked (what it saw change then can hold your own save too: such lines are never
+staged as its own), or its line ends in the folder and in git
 differ where git keeps them as they are (with `core.autocrlf` on, git turns them as it stages: that is done the
 same way) - and then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which
 you are asked about), or a question to you. A commit of what it staged so is no "staged only in part" one, and
