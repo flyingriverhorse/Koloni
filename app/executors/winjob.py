@@ -59,6 +59,24 @@ class _ExtendedLimits(ctypes.Structure):
     ]
 
 
+class _Accounting(ctypes.Structure):
+    """The ctypes mirror of Windows' JOBOBJECT_BASIC_ACCOUNTING_INFORMATION."""
+
+    _fields_ = [
+        ("TotalUserTime", ctypes.c_int64),
+        ("TotalKernelTime", ctypes.c_int64),
+        ("ThisPeriodTotalUserTime", ctypes.c_int64),
+        ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+        ("TotalPageFaultCount", wintypes.DWORD),
+        ("TotalProcesses", wintypes.DWORD),
+        ("ActiveProcesses", wintypes.DWORD),
+        ("TotalTerminatedProcesses", wintypes.DWORD),
+    ]
+
+
+_JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION = 1
+
+
 class Job:
     """A kill-on-close job holding one process tree."""
 
@@ -97,17 +115,42 @@ class Job:
             return None
         return cls(handle)
 
-    def terminate(self) -> None:
-        """End every process in the job and release it. Safe to call again; does nothing off
-        Windows."""
+    def terminate(self, keep: bool = False) -> None:
+        """End every process in the job and release it - `keep`: not yet, so that `alive` can
+        say when they are gone (Windows ends them after this returns). Safe to call again; does
+        nothing off Windows."""
         if self._handle is None or sys.platform != "win32":
             return
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
         kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
         kernel32.TerminateJobObject(self._handle, 1)
-        kernel32.CloseHandle(self._handle)
-        self._handle = None
+        if not keep:
+            kernel32.CloseHandle(self._handle)
+            self._handle = None
+
+    def alive(self) -> int:
+        """How many of the job's processes still run: 0 once released, off Windows, or where
+        Windows does not say."""
+        if self._handle is None or sys.platform != "win32":
+            return 0
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
+        kernel32.QueryInformationJobObject.argtypes = [
+            wintypes.HANDLE,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+        ]
+        info = _Accounting()
+        asked = kernel32.QueryInformationJobObject(
+            self._handle,
+            _JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION,
+            ctypes.byref(info),
+            ctypes.sizeof(info),
+            None,
+        )
+        return int(info.ActiveProcesses) if asked else 0
 
 
 def resume(process_handle: int) -> bool:

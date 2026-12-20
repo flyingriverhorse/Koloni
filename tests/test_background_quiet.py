@@ -7,6 +7,7 @@ record, so whichever step of the Orchestrator a note reaches, nothing waits on i
 
 import json
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -264,10 +265,22 @@ def test_time_the_judge_takes_is_no_silence(make_client, wait_run, project_dir, 
     wait_for(lambda: asked)
     silent_for(client, 6)  # (twice its minutes while the judge looks: no note for that)
     assert notes(client, run_id) == [] and executor.started == []
+    approved = datetime.now(UTC).replace(tzinfo=None)  # (it runs after this, never before)
     release.set()  # (its "fine": it runs)
-    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
-    assert notes(client, run_id) == []  # (its minutes start as it runs)
     wait_for(lambda: notes(client, run_id))
+    # Its minutes start as it runs: its note comes 3 of them after the judge's "fine" at the earliest.
+    # (Read from the record: a look right after it runs came too late once on a slow runner - its
+    # 0.9 s had passed, and the note it was owed was there.)
+    with client.app.state.session_factory() as session:
+        at = session.scalar(
+            select(Message.created_at).where(
+                Message.run_id == run_id, Message.content.like("%has printed nothing%")
+            )
+        )
+    assert at.replace(tzinfo=None) - approved >= timedelta(seconds=3 * MINUTE - 0.05), (
+        at,
+        approved,
+    )
     end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

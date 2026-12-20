@@ -33,8 +33,11 @@ the buttons **All** and **Off** narrow it. Each role has an on / off switch, and
 limit on what the Orchestrator opens: it opens any role that is on, as its judgement says, and a role
 that is off only where your message names it ("have the Translator do it" opens the Translator even
 while it is off; the Orchestrator is told so otherwise: "the Translator role is off: it is opened only
-when the user names it in their message"). Only words you typed count: a role's name in text you
-pasted into the message - a mail, a log - opens nothing. The Orchestrator and the Planner are always on. Every other
+when the user names it in their message or in their answer to a question of yours"). Your answer to the
+Orchestrator's own question card counts too: where it asks "Shall I bring in a translator?" and you
+choose or type "Use the Translator", it opens - the question's own words do not, nor an answer the
+Orchestrator gave for you, one that went on unanswered, or one to an earlier message. Only words you
+typed count: a role's name in text you pasted into the message - a mail, a log - opens nothing. The Orchestrator and the Planner are always on. Every other
 role is yours to switch off, the Coder, Tester, Reviewer, Debugger and Security reviewer too. Beside
 the list, the Orchestrator's own card opens its panel.
 

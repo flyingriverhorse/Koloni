@@ -1,24 +1,23 @@
 """KOLONİ's gate and order of the chat's candidates (`/candidates`, `/evolve`): one that did not
-finish or changed nothing is out; the rest go in an order code reads from the evidence and the
-score, told the Orchestrator as fact; a candidate's name is said as given only when it cannot read
-as KOLONİ, a card's word or orders. The texts asserted are written out, not imported, so a change of
-them is seen. (Moved from the recipe tests that 0.2.1 removed.)"""
+finish or changed nothing is out; the rest go by what KOLONİ measured alone - the score, then the
+smaller change, then the one opened first -, told the Orchestrator as fact, which picks; no fact of a
+change (a test file changed, a file that steers the tests) moves one. A candidate's name is said as
+given only when it cannot read as KOLONİ, a card's word or orders. The texts asserted are written
+out, not imported, so a change of them is seen. (Moved from the recipe tests that 0.2.1 removed.)"""
 
 import pytest
 
 from app.teams import candidates
-from app.teams.candidates import Candidate, gate, order, pick
-
-NO_PICK = "KOLONİ has no pick: no score and no flag picks one of them"
-NO_EVIDENCE = ("its change is the smaller", "it was opened first")
+from app.teams.candidates import Candidate, gate, order
 
 
-def ev(flags=(), nothing=False):
+def ev(facts=(), nothing=False, steered=False):
     """An evidence with what the order reads set."""
     return {
         "changed": {"files": 1, "plus": 3, "minus": 0},
-        "test_files": {"new": 0, "changed": 0, "deleted": 0},
-        "flags": list(flags),
+        "new_tests": 0,
+        "facts": list(facts),
+        "steered": steered,
         "nothing": nothing,
     }
 
@@ -33,13 +32,16 @@ def c(name, score=None, found=None, finished=True):
     return Candidate(name, finished, score, ev() if found is None else found)
 
 
+DELETED = ev(["it deleted a test file: tests/test_a.py"], steered=True)
+
+
 @pytest.mark.parametrize(
     ("one", "out"),
     [
         (c("A"), None),
         (c("A", finished=False), "it did not finish"),
         (c("A", found=ev(nothing=True)), "it changed nothing"),
-        (c("A", found=ev(flags=["changed a test file"])), None),
+        (c("A", found=DELETED), None),
         (Candidate("A", True, None, None), None),  # (no evidence says nothing of it)
     ],
 )
@@ -48,51 +50,30 @@ def test_the_gate(one, out):
 
 
 @pytest.mark.parametrize(
-    ("cands", "won", "because"),
+    ("cands", "ranked"),
     [
         # the score first
-        ([c("A", 50), c("B", 80)], "B", "it has the highest score"),
-        ([c("A"), c("B", 1)], "B", "it has the highest score"),
-        ([c("A", 80), c("B", 80)], "A", "it was opened first"),
-        ([c("A"), c("B")], "A", "it was opened first"),
-        ([c("A", 5), c("B", 4)], "A", "it has the highest score"),
-        # then flagless over flagged - and a flagged one with the higher score never wins alone
-        ([c("A", found=ev(flags=["x"])), c("B")], "B", "A is flagged and it is not"),
-        ([c("A", 90, ev(flags=["x"])), c("B", 10)], "B", "A is flagged and it is not"),
-        (
-            [Candidate("A", True, 90, None), c("B", 10)],
-            "B",
-            "KOLONİ has no evidence of A's work",
-        ),
-        (
-            [Candidate("A", True, None, None), c("B")],
-            "B",
-            "KOLONİ has no evidence of A's work",
-        ),
-        # then the smaller change, then the first opened: a recommendation, never alone
-        ([c("A", found=sized(9)), c("B", found=sized(2))], "B", "its change is the smaller"),
-        ([c("A", found=sized(4)), c("B", found=sized(4))], "A", "it was opened first"),
-        # one alone passes: it goes on, with a score or none
-        ([c("A", 90, ev(nothing=True)), c("B", 1)], "B", "no other passed KOLONİ's gate"),
-        ([c("A", 90, ev(nothing=True)), c("B")], "B", "no other passed KOLONİ's gate"),
+        ([c("A", 50), c("B", 80)], "BA"),
+        ([c("A"), c("B", 1)], "BA"),
+        ([c("A", 80), c("B", 80)], "AB"),
+        ([c("A"), c("B")], "AB"),
+        ([c("A", 5), c("B", 4)], "AB"),
+        # a fact moves none: the highest score first, whatever it changed
+        ([c("A", 90, DELETED), c("B", 10)], "AB"),
+        ([c("A", 10), c("B", 90, DELETED)], "BA"),
+        ([Candidate("A", True, 90, None), c("B", 10)], "AB"),
+        # then the smaller change (none known: the most), then the first opened
+        ([c("A", found=sized(9)), c("B", found=sized(2))], "BA"),
+        ([c("A", found=sized(4)), c("B", found=sized(4))], "AB"),
+        ([c("A", found=sized(1, facts=["x"], steered=True)), c("B", found=sized(9))], "AB"),
+        ([Candidate("A", True, None, None), c("B")], "BA"),
+        # one out of the gate is in no place of the order
+        ([c("A", 90, ev(nothing=True)), c("B", 1)], "B"),
+        ([c("A", 90, finished=False), c("B")], "B"),
     ],
 )
-def test_the_order_and_its_because(cands, won, because):
-    got, said = pick(cands)
-    # (Where only the size or the order opened tells them apart, KOLONİ recommends none.)
-    shown = NO_PICK if because in NO_EVIDENCE else f"KOLONİ's pick: {won}, because {because}"
-    assert (cands[got].name, said) == (won, shown)
-
-
-def test_with_no_score_the_flags_then_the_size_decide():
-    flagged, big, small = (
-        c("A", found=sized(1, flags=["changed a test file"])),
-        c("B", found=sized(9)),
-        c("C", found=sized(4)),
-    )
-    assert order([flagged, big, small]) == [2, 1, 0]
-    assert pick([flagged, big, small]) == (2, NO_PICK)
-    assert pick([flagged, small])[1] == "KOLONİ's pick: C, because A is flagged and it is not"
+def test_the_order(cands, ranked):
+    assert "".join(cands[at].name for at in order(cands)) == ranked
 
 
 @pytest.mark.parametrize(
@@ -125,10 +106,9 @@ def test_one_name_rule(name, said):
 def test_two_held_back_names_are_two_stand_ins_and_nothing_raises():
     cands = candidates.shown([c("C++ dev"), c("Front-end & UX")])
     assert [one.name for one in cands] == ["candidate 1", "candidate 2"]
-    # Equal in all but their place: the order, the pick, its sentence and the outs never raise.
+    # Equal in all but their place: the order and the outs never raise.
     for same in ([c("A"), c("A")], [c("A", 5), c("A", 5)], [c("A", found=ev(nothing=True))] * 2):
         same = list(same)
         order(same)
-        pick(same)
         candidates.outs(same)
-    assert pick([c("A"), c("A")]) == (0, NO_PICK)
+    assert order([c("A"), c("A")]) == [0, 1]

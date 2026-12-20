@@ -4,7 +4,6 @@ is kept or pushed. Fails closed. Part of `app.git`."""
 import math
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from time import monotonic
 
 from app import git as core
 
@@ -16,8 +15,8 @@ class OutOfTime(core.Refused):
 
 def _in_time(deadline: float) -> None:
     """OutOfTime once `deadline` (`time.monotonic`'s) has come."""
-    if monotonic() >= deadline:
-        raise OutOfTime("the look for a secret did not finish in time")
+    if core.time.monotonic() >= deadline:
+        raise core.OutOfTime("the look for a secret did not finish in time")
 
 
 def holding(
@@ -36,7 +35,7 @@ def holding(
     git, _folder = core.repository(project)
     found = []
     for path in paths if needles else ():
-        _in_time(deadline)
+        core._in_time(deadline)
         code, out, _said = core._in(
             project,
             git,
@@ -114,7 +113,7 @@ def held_since(
     if code != 0:
         return True
     for commit in out.decode("ascii", "replace").split():
-        _in_time(deadline)
+        core._in_time(deadline)
         code, raw, _said = core._in(
             project,
             git,

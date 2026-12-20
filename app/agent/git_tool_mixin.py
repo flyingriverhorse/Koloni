@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git
-from app.agent import waiting
+from app.agent import own_stage, waiting
 from app.agent.chain import branch_held
 from app.agent.ctx import Ctx
 from app.agent.take_in_texts import (
@@ -42,6 +42,7 @@ from app.agent.take_in_texts import (
     COMMITTED_UNSEEN,
     PR_SHOWN,
     STAGED_NOT_YOURS,
+    STAGED_OWN_FIRST,
 )
 from app.db.models import Command, Conversation, Project, now
 from app.judge import injection, push_judge
@@ -111,6 +112,16 @@ MESSAGE_MOST = 20_000
 # What of a commit's first line is shown on its line: letters, digits and plain punctuation - of
 # ASCII no other sign, beyond it anything printable (`_shown_or_not`).
 _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
+
+
+def _left_out(paths: list[str]) -> str:
+    """What a stage said of the files it left out ("" for none)."""
+    if not paths:
+        return ""
+    return (
+        f"\nLeft out, as each may hold a secret (by its name, or a hard link): {', '.join(paths)} "
+        f"- {THE_USERS}."
+    )
 
 
 def _line(*words: str) -> str:
@@ -579,7 +590,9 @@ class GitToolMixin:
         (`git.sorted_to_stage`), and is refused where none is left. A filter the files'
         attributes name is asked about at every level, and nothing is staged where the filters
         changed by the time it runs. What it staged that is not wholly the chat Orchestrator's own
-        writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal."""
+        writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of a file that holds
+        its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With `own` (G114): only
+        the chat's own changes of each file (`own_stage.staged`)."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -609,31 +622,46 @@ class GitToolMixin:
         # of the user's settings an agent's `.gitattributes` can point at: asked at every level, its
         # card says why (never staged without it: an LFS file would go in as its whole bytes).
         # The add runs with those alone: every other driver off (`git.stage`'s `filters`).
-        filters = git.staging_filters(root, take)
+        own = args.get("own") is True  # (G114: its own changes alone - `own_stage`)
+        # (with own, a file staged by parts is refused under a filter: only one staged whole asks)
+        whole = own_stage.whole(self._factory, cid, root, take) if own else take
+        filters = git.staging_filters(root, whole)
+        why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
+        no_hooks = self.settings.runtime_root / "no-hooks"
+        if own:
+
+            def own_parts() -> str:
+                # (the files staged whole as it runs: one that became wholly its own meanwhile
+                # may run a filter nobody was asked about)
+                now = own_stage.whole(self._factory, cid, root, take)
+                if git.staging_filters(root, now) != filters:
+                    raise git.Refused("a filter would run on staging now: call stage again")
+                said, later = own_stage.staged(
+                    self._factory, cid, root, take, filters, no_hooks, now
+                )
+                return (said or "Nothing was staged.") + _left_out([*left, *later])
+
+            # (its line as `git add` reads it: a stage of parts of the files, the index alone)
+            return _line("git", "add", "--patch", "--", *take), why, own_parts
 
         def stage() -> str:
             # (one an attribute or a setting named meanwhile, that nobody was asked about: not run)
             if git.staging_filters(root, take) != filters:
                 raise git.Refused("a filter would run on staging now: call stage again")
             # (`later`: one that became a secret's link meanwhile)
-            no_hooks = self.settings.runtime_root / "no-hooks"
             later = git.stage(root, take, no_hooks=no_hooks, filters=filters)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
-            out = [*left, *later]
             others = waiting.not_yours(self._factory, cid, root, taken)
+            files = waiting.paths_said([path for path, _whose in others])
+            mixed = waiting.paths_said([path for path, whose in others if whose == "mixed"])
             return (
                 said
-                + (
-                    f"\nLeft out, as each may hold a secret (by its name, or a hard link): "
-                    f"{', '.join(out)} - {THE_USERS}."
-                    if out
-                    else ""
-                )
-                + (STAGED_NOT_YOURS.format(files=waiting.paths_said(others)) if others else "")
+                + _left_out([*left, *later])
+                + (STAGED_NOT_YOURS.format(files=files) if others else "")
+                + (STAGED_OWN_FIRST.format(files=mixed) if mixed else "")
             )
 
-        why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
         return _line("git", "add", "--", *take), why, stage
 
     def _git_commit(
@@ -663,10 +691,17 @@ class GitToolMixin:
             if now_staged is None or any(one["secret"] for one in now_staged["staged"]):
                 raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
             staged = [one["path"] for one in now_staged["staged"]]
-            others = waiting.not_yours(self._factory, ctx.cid if ctx else None, root, staged)
+            cid = ctx.cid if ctx else None
+            others = [one for one, _ in waiting.not_yours(self._factory, cid, root, staged)]
             partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
-            unseen = [path for path in staged if waiting.path_key(path) in partly]
+            # (one whose own changes alone the tool staged is no part whose lines are not known)
+            unseen = [
+                path
+                for path in staged
+                if waiting.path_key(path) in partly and not own_stage.ours(root, path)
+            ]
             made = git.commit_own(root, message, signoff=signoff)
+            own_stage.forget(root, staged)
             said = [
                 *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
                 *([COMMITTED_UNSEEN.format(files=waiting.paths_said(unseen))] if unseen else []),
