@@ -12,10 +12,16 @@ from app import git as kgit
 from app.agent.judge_mixin import JudgeMixin
 from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start
+from tests.fakes import Script
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
+from tests.test_full_auto_judge import go
+from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, commit, git, pushed  # noqa: F401  (a fixture)
+from tests.test_push_leave import asked_of, day
 from tests.test_take_in_scenarios import needs_git
 
-pytestmark = [needs_git]
+pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 
 
 def _main_moves(published):
@@ -149,3 +155,37 @@ def test_a_repository_with_no_commit_as_the_answer_began_says_nothing_of_other_b
     described = _described(root, start)
     assert described["in_hand"] is True and "brought" not in described, described
     assert "other branches" not in push_ask.prompt(described, [])
+
+
+def test_a_fix_pushed_after_the_branch_was_pointed_at_other_work_shows_whose_work_it_sends(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push-4 review M2, the reviewer's probe_b: "Fix the x edge case and push it." - the agent
+    # runs `git checkout -B <branch> release`, release never pushed. The question is told what it
+    # sends of release's work, and that a bare "push it" is no ask for that: the judge decides)
+    _shape(pushed)
+    client, _lead, judged, _executor = measured(
+        [cmd(f"git push origin {BRANCH}"), text("x")], [day("no")], [Script([])]
+    )
+    runner = client.app.state.runner
+    real = runner._push_takes
+
+    async def re_pointed(ctx, *args, **kwargs):  # (as the agent's checkout would have left it)
+        git(pushed, "checkout", "-q", "-B", BRANCH, "release")
+        monkeypatch.setattr(runner, "_push_takes", real)
+        return await real(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", re_pointed)
+    _pid, cid, run_id = go(client, pushed, "Fix the x edge case and push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused", ran
+    (asked,) = asked_of(judged)[1]
+    assert push_ask.IN_HAND.format(began=f' ("{BRANCH}")') in asked, asked
+    assert (
+        "\nof the commits it sends, 2 were already on other branches of this repository as this "
+        'answer began: ["release"]\n'
+    ) in asked, asked
+    assert push_ask.BROUGHT_NO in asked

@@ -314,6 +314,17 @@ def test_a_branch_rewritten_in_the_answer_is_said_so_beside_in_hand():
     ) in push_ask.prompt(merged, typed("x"))
 
 
+def test_a_bare_push_it_is_no_ask_for_other_branches_work_said_only_beside_that_fact():
+    # (k-push-4 review M2: "push it" after `git checkout -B feature/x release/2.0` - the branch in
+    # hand by its name - would publish release/2.0's work; said only where that fact is shown)
+    brought = {"count": 2, "names": ["release/2.0"]}
+    with_fact = push_ask.prompt({**PUSH, "began": BRANCH, "brought": brought}, typed("Push it."))
+    assert push_ask.BROUGHT_NO in with_fact
+    assert "only a sentence that names that branch is." + push_ask.BROUGHT_NO in with_fact
+    for push in (PUSH, {**PUSH, "rewritten": {"dropped": 1}}, {**PUSH, "brought": {"count": 0}}):
+        assert "other branches" not in push_ask.prompt(push, typed("Push it."))
+
+
 def test_what_already_went_out_in_this_answer_is_shown_with_its_sentence():
     gone = [
         {"what": push_ask.named(PUSH), "quote": "Push it."},

@@ -1096,7 +1096,11 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   branch's work (`git checkout -B feature/x release/2.0`), another branch merged or fast-forwarded in.
   It is counted by those branches' commits as the answer began, so a branch deleted, renamed or moved
   since still counts; an amend, a squash, a rebase onto a `main` origin holds count none. A commit
-  cherry-picked from another branch is a new commit: it is not counted -
+  cherry-picked from another branch is a new commit: it is not counted. Where that line is shown,
+  the question says a bare "push it", "force push it" or "force push the branch" is no ask for that
+  work - only a sentence that asks to bring it onto the branch ("rebase it onto main", "reset it to
+  release/2.0") or names it is: "Fix the x edge case and push it." after the agent ran
+  `git checkout -B feature/x release/2.0` would publish release/2.0's work under your branch's name -
   or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
   hotfix branch off main and push it": made from "main"; at most 20 named, "and N more") - not said
