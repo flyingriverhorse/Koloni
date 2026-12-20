@@ -269,8 +269,8 @@ IN_THE_WAY_BOTH = (
 IN_THE_WAY_MIXED = (
     "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
     "record of you making: commit only your own lines - look at the diff first; the git tool "
-    "stages whole files, so stage a patch of your lines with a command (git apply --cached - the "
-    "user is asked about a patch) - or ask the user what to do with theirs"
+    "stages whole files, so stage a patch of your lines with a command (git apply --cached - "
+    "KOLONİ's judge looks at a patch) - or ask the user what to do with theirs"
 )
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
 # what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
@@ -278,7 +278,7 @@ STAGED_NOT_YOURS = (
     "\nIn {files} there are uncommitted changes KOLONİ has no record of you making - they may be "
     "the user's unfinished work: look at the diff (git diff --cached) before you commit. To "
     "commit only your own lines, unstage it (the git tool) and stage a patch of them with a "
-    "command (git apply --cached - the user is asked about a patch), or ask the user."
+    "command (git apply --cached - KOLONİ's judge looks at a patch), or ask the user."
 )
 COMMITTED_NOT_YOURS = (
     "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "

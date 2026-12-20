@@ -301,7 +301,7 @@ STILL_AT_WORK = (
 # run_command in the background - its answer at once, the note at its end, and
 # what is refused over the chat's ceiling (its spawn_max_parallel).
 COMMAND_LATER = (
-    "Command {id} started in the background (a card may ask the user first). Read it with "
+    "Command {id} started in the background (KOLONİ's gate may refuse it first). Read it with "
     'command_output(id="{id}"); you are told when it ends.'
 )
 COMMAND_ENDED = (

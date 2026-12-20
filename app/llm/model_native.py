@@ -4404,7 +4404,7 @@ class CopilotNativeClient(CodexNativeClient):
     rules = NATIVE_RULES + (
         "\n\nTo change a file, use your own file tool: create and edit, or apply_patch where that "
         "is yours (KOLONİ's write_file / edit_file where you have them). A patch run as a shell "
-        "command (git apply, a patch piped into apply_patch in the shell) is asked about as a "
+        "command (git apply, a patch piped into apply_patch in the shell) is judged as a "
         "command, and may be refused."
     )
 
