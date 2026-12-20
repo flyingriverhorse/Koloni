@@ -133,12 +133,6 @@ NOT_ASKED_LINE = (
     "Full auto's judge could not be asked in this answer: {why}. Each command it would look at "
     "runs on the agent's own reading; its row says so."
 )
-#  ...and of each other reason a command ran where it could not look (a late, unreadable or failed
-# answer, KOLONİ's own look failing): said once an answer for each (R1 of the s3a fix round).
-UNLOOKED_LINE = (
-    "KOLONİ's judge could not look at a command of this answer ({why}): it ran on the agent's own "
-    "reading; its row says so."
-)
 CHANGED = "the program it runs changed while it was looked at"
 # (its "fine" was to words of the user's that changed while it read them - asked once more)
 WORDS_MOVED_RISK = "the user wrote while KOLONİ's judge was reading"
@@ -561,6 +555,11 @@ def _held(
     return held, told
 
 
+def _roots(root: Path, ctx: Ctx) -> list[Path]:
+    """Where a line works and the project it is of (a working copy's: both are no place outside)."""
+    return [root, *([Path(ctx.root)] if ctx.root else [])]
+
+
 def _facts_of(facts: Sequence[tuple[str, str]]) -> dict:
     """What a record keeps of the facts the judge was told: their sentences ("KOLONİ saw")."""
     return {"facts": [sentence for _kind, sentence in facts]} if facts else {}
@@ -670,10 +669,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         try:
             unread: list[tuple[str, str]] = []
             line = with_cwd(command, cwd)
-            found = _looked("words", unread, [], command_facts.line_facts, line)
+            found = await asyncio.to_thread(
+                _looked, "words", unread, [], command_facts.line_facts, line, _roots(root, ctx)
+            )
             facts = [*found, *unread, *context]
+            # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(
-                ctx, command, cwd, root, known, facts, spends, scratch, bool(context or unread)
+                ctx, command, cwd, root, known, facts, spends, scratch, bool(facts)
             )
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
@@ -686,11 +688,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
     def _unlooked(self: "AgentRunner", ctx: Ctx, record: dict, why: str, say: bool = True) -> dict:
         """A line the judge could not look at (`why`), as it runs: on its agent's own reading, its
         record "unasked" saying so (`UNLOOKED`; `unjudged`: `why` alone, for the lines that count
-        such commands, `no_room.unlooked_why`) - never kept for the turn -, and said in the chat
-        once an answer for each reason (`UNLOOKED_LINE`; `say` False: said already as
-        `NOT_ASKED_LINE`)."""
+        such commands, `no_room.unlooked_why`) - never kept for the turn -, and said in the chat:
+        the answer's one line of such commands, each reason once (`_unasked_said`; R1 of the s3a
+        fix round - a late, unreadable or failed answer, KOLONİ's own look failing, as no room;
+        `say` False: said already as `NOT_ASKED_LINE`)."""
         if say:
-            self._koloni_line(ctx.cid, ctx.run_id, UNLOOKED_LINE.format(why=why))
+            self._unasked_said(ctx.cid, ctx.run_id, why)
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
 

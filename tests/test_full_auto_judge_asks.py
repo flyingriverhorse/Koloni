@@ -9,7 +9,6 @@ import pytest
 from app.agent.risk_judge_mixin import (
     NO_MODEL,
     NOT_ASKED_LINE,
-    UNLOOKED_LINE,
     UNREAD,
     WORDS_MOVED_RISK,
 )
@@ -28,6 +27,7 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     go,
     koloni_lines,
     said,
+    said_once,
     unlooked,
 )
 from tests.test_judge_measured import written_meanwhile
@@ -328,7 +328,7 @@ def test_a_command_run_where_the_judge_could_not_look_ends_a_row_of_refusals(
     assert snap["commands"][1]["judged"]["verdict"] == "unasked"
     assert told(client, cid, "k4", "k5") == [REFUSED, STOPPED]
     # (the one it could not look at is said in the chat - R1 of the s3a fix round)
-    assert koloni_lines(client, cid) == [UNLOOKED_LINE.format(why=UNREAD)]
+    assert said_once(client, cid, UNREAD, 1)
     assert len(executor.started) == 1
 
 

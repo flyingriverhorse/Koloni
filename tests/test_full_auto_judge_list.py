@@ -115,7 +115,7 @@ def test_a_plain_harm_in_the_folder_is_judged_told_no_fact_but_a_stop(line):
 ASKED_BEFORE = [
     ("rm -rf ../x", ["outside"]),
     ("rm -rf /tmp/x", ["outside"]),
-    ("rm -rf $HOME/x", ["unread"]),
+    ("rm -rf $HOME/x", ["outside", "unread"]),  # (a home's place: C1 of the s3a fix round)
     ('bash -c "rm -rf ../x"', ["outside", "unread"]),
     ("rm -rf .", command_facts.KOLONI_SWEEP),
     ("rm -rf *", command_facts.KOLONI_SWEEP),

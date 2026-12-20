@@ -18,8 +18,8 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     _no_python_path,
     call_result,
     go,
-    koloni_lines,
     said,
+    said_once,
 )
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 
@@ -114,5 +114,4 @@ def test_a_bug_in_koloni_s_own_look_runs_the_line_and_says_so_in_the_chat(
     _, cid, run_id = go(client, project_dir)
     ran = wait_run(client, cid, run_id)["commands"]
     assert [one["judged"]["verdict"] for one in ran] == ["unasked"] * 2 and judge.calls == []
-    line = risk_judge_mixin.UNLOOKED_LINE.format(why=risk_judge_mixin.NOT_LOOKED)
-    assert koloni_lines(client, cid) == [line]  # (once an answer for its reason)
+    assert said_once(client, cid, risk_judge_mixin.NOT_LOOKED, 2)  # (once an answer)

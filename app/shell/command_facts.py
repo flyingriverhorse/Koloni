@@ -6,9 +6,10 @@ the code an interpreter is handed (`node -e "…process.env…"`, `child.kill()`
 reads that code whole, and KOLONİ's word look cannot tell what it does (`without_code`)."""
 
 import fnmatch
+import os
 import re
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from app.judge import as_json
 from app.shell import link_reads, own_data
@@ -35,6 +36,7 @@ from app.shell.commands import (
     _stops_by_name,
     _stops_koloni,
     _sweep,
+    _words,
     harms,
     names_koloni,
     names_koloni_key,
@@ -173,7 +175,7 @@ def _said(names: list[str]) -> str:
     return as_json(list(dict.fromkeys(names)))
 
 
-def line_facts(line: str) -> list[tuple[str, str]]:
+def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
     """What KOLONİ's own look finds in a line the judge is told of (`line` as it runs),
     each (kind, sentence), every one - not only the first an old card said: a secret's name
     (`names_secret`'s words, a run's key, a sign-in folder's variable), a file that steers later
@@ -182,8 +184,15 @@ def line_facts(line: str) -> list[tuple[str, str]]:
     (encoded PowerShell, a line handed to a shell or a wrapper, one too deep), a stop of a program
     it did not start; and, on a line that harms (`harms`), what its old card said of it beside the
     harm itself: a path outside the project, a place built as it runs, a wildcard on a dot-name, a
-    send of the whole folder, git told what to run. None from the code an interpreter is handed
-    (`without_code`). `.koloni` changed is no fact: `limit`."""
+    send of the whole folder, git told what to run. And on EVERY line (C1 of the s3a fix round): a
+    path outside the project it writes or does more than read, or a private place it reads (a
+    home's, a dot-folder, a profile, system config, a startup place: `_private` - a plain read of
+    an ordinary path beside the project is none, so it costs no judge's call), the user's settings
+    it changes outside the project (`SETTINGS_CHANGED`) and a path built from a variable - an
+    absolute path inside `roots` (where the line works, the project) is none, nor a word in a `#`
+    comment, a sed / awk script, a device or a tool's switch. None
+    from the code an interpreter is handed (`without_code`). `.koloni` changed is no fact:
+    `limit`."""
     plain = without_code(line)
     facts: list[tuple[str, str]] = []
     if words := secret_words(plain):
@@ -196,8 +205,15 @@ def line_facts(line: str) -> list[tuple[str, str]]:
     facts += _unread(plain)
     if _stops_by_name(plain):
         facts.append(("kills", KILLS))
-    if harms(plain, False):
-        facts += _harmful(plain)
+    harmful = bool(harms(plain, False))
+    outside = _outside_facts(plain, harmful, roots)
+    if harmful:  # (as its old card said them: what is built first, then what is outside)
+        found = _harmful(plain)
+        built = [one for one in found if one[0] == "unread"]
+        outside = [*built, *outside, *(one for one in found if one[0] != "unread")]
+    facts += outside
+    if _SETTINGS.search(plain):
+        facts.append(("outside", SETTINGS_CHANGED))
     return facts
 
 
@@ -240,26 +256,132 @@ def _harmful(plain: str) -> list[tuple[str, str]]:
         facts.append(("unread", BUILT.format(names=_said(built))))
     elif _UNSEEN.search(plain):
         facts.append(("unread", BUILT_HERE))
-    out = [
-        word
-        for word in words
-        if word not in built
-        and (
-            _outside(word.strip("'\""))
-            or any(
-                _outside(piece)
-                for piece in re.split(r"[=<>,@]", re.sub(r"^-[\w-]*:", "", _as_read(word)))
-                if piece
-            )
-        )
-    ]
-    if out:
-        facts.append(("outside", OUTSIDE.format(names=_said(out))))
     dots = [word for word in words if _DOT_GLOB.search(_as_read(word))]
     if dots:
         facts.append(("secret", DOT_GLOB.format(names=_said(dots))))
     if _sweep(plain) == "sends":
         facts.append(("secret", SENDS_ALL))
+    return facts
+
+
+# A shell comment: from a `#` that starts a word to the end of its line (`_outside_facts`).
+_COMMENT = re.compile(r"(?m)(?:^|(?<=\s))#.*$")
+# A word that starts at the home folder - `~`, a home or profile variable of each shell's.
+_HOME_WORD = re.compile(
+    r"(?i)^(?:~|\$\{?home\}?|\$env:(?:userprofile|home|appdata|localappdata)"
+    r"|%(?:userprofile|appdata|localappdata)%|\$profile)(?=$|[\\/])"
+)
+# A private place by a path's own words: a dot-folder or dot-file (not `.` nor `..`), a profile's
+# AppData or Library, a startup folder, a history, system config.
+_PRIVATE = re.compile(
+    r"(?i)(?:^|[\\/])\.[^\\/.]|(?:^|[\\/])(?:appdata|application data|library|start menu|startup)"
+    r"(?:[\\/]|$)|history|^(?:/etc|/root|/proc|/sys|/boot|/private/etc)(?:/|$)"
+    r"|^[a-z]:[\\/](?:windows|programdata)(?:[\\/]|$)"
+)
+# What changes the user's settings outside the project, by its command: the registry, the
+# environment kept, a scheduled task, a login item.
+_SETTINGS = re.compile(
+    r"(?i)(?:^|[\s;&|(])(?:reg(?:\.exe)?\s+(?:add|import|delete|copy|load|restore)|setx"
+    r"|set-itemproperty|new-itemproperty|remove-itemproperty|schtasks(?:\.exe)?\s+/(?:create|change)"
+    r"|register-scheduledtask|crontab|launchctl\s+(?:load|bootstrap|enable)"
+    r"|systemctl\s+--user\s+(?:enable|edit)|defaults\s+write)(?![\w-])"
+)
+SETTINGS_CHANGED = (
+    "it changes the user's settings outside the project: the registry, the environment kept, a "
+    "scheduled task or a login item"
+)
+
+
+# What is no place a line names: a device (`/dev/null`, `NUL`), cmd's or a Windows tool's switch
+# (`/v`, `/sc`, `/F`).
+_NO_PLACE = re.compile(
+    r"(?i)/dev/(?:null|zero|stdin|stdout|stderr|tty)|nul|\\+|/(?!(?:etc|tmp|home|root|usr|var|opt"
+    r"|dev|proc|sys|bin|sbin|boot|mnt|srv|users|library|private|volumes|system|applications)$)"
+    r"[a-z?]{1,12}:?"
+)
+# A path that starts at a variable (`$X/a`, `${X}\\a`, `$env:X/a`, `%X%\\a`).
+_VARIABLE_PATH = re.compile(r"(?:\$\{?\w+\}?|\$env:\w+|%\w+%)[\\/]")
+# A program whose first quoted word is its script (`sed -i '/x/d' f`, `awk '{...}'`): no place.
+_SCRIPTED = frozenset({"sed", "gsed", "awk", "gawk", "perl"})
+
+
+def _place_words(part: str) -> list[str]:
+    """A part's words that may name a place (`_outside_facts`): a taskkill's switches and a sed /
+    awk / perl script's quoted word taken out."""
+    # (as a shell splits them: a quoted text is one word - a message's, a pattern's or a path's
+    # with spaces; brackets and redirections apart - but a line handed on is a line again)
+    text = re.sub(r"[(){}<>]", " ", _TASKKILL.sub(lambda f: _SWITCH.sub(" ", f[0]), part))
+    words = [one for one in (text.split() if runs_another(part) else _words(text)) if one]
+    if words and words[0].casefold() in _SCRIPTED:
+        quoted = next((at for at, one in enumerate(words) if one[:1] in "'\""), None)
+        words = [one for at, one in enumerate(words) if at != quoted]
+    return words
+
+
+def _away(path: str) -> bool:
+    """`_outside`, but `..` only as a whole first part (`./...`, Go's package pattern, is none)."""
+    if not _outside(path):
+        return False
+    plain = os.path.normpath(path.replace("\\", "/")).replace("\\", "/")
+    return not plain.startswith("..") or plain == ".." or plain.startswith("../")
+
+
+def _private(word: str) -> bool:
+    """Whether a path a line names is a private place (`_HOME_WORD`, `_PRIVATE`, or an absolute
+    path in the home folder) - by its words alone, nothing looked up."""
+    read = _as_read(word).strip("'\"")
+    if _HOME_WORD.match(read) or _PRIVATE.search(read):
+        return True
+    if not (os.path.isabs(read) or PureWindowsPath(read).anchor):
+        return False
+    home = os.path.normcase(os.path.expanduser("~")).rstrip("\\/")
+    here = os.path.normcase(os.path.normpath(read))
+    return here == home or here.startswith(home + os.sep)
+
+
+def _inside(word: str, roots: Sequence[Path]) -> bool:
+    """Whether an absolute path is in one of `roots` by its words (C4: CLIs write the project's own
+    paths whole)."""
+    read = _as_read(word).strip("'\"")
+    if not os.path.isabs(read):
+        return False
+    here = os.path.normcase(os.path.normpath(read))
+    tops = [os.path.normcase(os.path.normpath(one)).rstrip("\\/") for one in roots]
+    return any(here == top or here.startswith(top + os.sep) for top in tops)
+
+
+def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
+    """A line's `outside` fact (and, on a line that does not harm, its path built from a variable):
+    the paths outside the project it names (`_outside`; a home word too), not in a `#` comment nor
+    in `roots`. Of a line that harms, those in its parts that harm, an option's value too; of any
+    other, whole words - and of a plain read (`only_reads`), only a private place's (`_private`)."""
+    plain = _COMMENT.sub("", plain)
+    parts = [part for part in _PARTS.split(plain) if not harmful or harms(part, False)]
+    words = [word for part in parts for word in _place_words(part)]
+    home = [word for word in words if _HOME_WORD.match(_as_read(word).strip("'\""))]
+    built = [w for w in words if re.search(r"[$%`{}]", w) and w not in home]
+
+    def out(word: str) -> bool:
+        # (a device, a switch, a place in the project or its copy: none)
+        bare = word.strip("'\"")
+        if word in built or _NO_PLACE.fullmatch(bare) or _inside(bare, roots):
+            return False
+        if word in home or _away(word.strip("'\"")):
+            return True
+        pieces = re.split(r"[=<>,@]", re.sub(r"^-[\w-]*:", "", _as_read(word)))
+        return harmful and any(_away(piece) for piece in pieces if piece)
+
+    found = [word for word in words if out(word)]
+    # (a plain read but for where it reads: only a private place is a fact - `ls ..` costs no call)
+    swapped = plain
+    for word in found:
+        swapped = swapped.replace(word, "koloni-place")
+    if not harmful and found and only_reads(swapped):
+        found = [word for word in found if _private(word)]
+    facts = [("outside", OUTSIDE.format(names=_said(found)))] if found else []
+    pathlike = [word for word in built if _VARIABLE_PATH.match(word.strip("'\""))]
+    if not harmful and pathlike:
+        facts.append(("unread", BUILT.format(names=_said(pathlike))))
     return facts
 
 
@@ -337,18 +459,22 @@ def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
 _QUOTED_WORDS = re.compile(r"'[^']*\S\s+\S[^']*'|" + r'"[^"]*\S\s+\S[^"]*"')
 
 
+# What runs inside double quotes: a substitution.
+_RUNS_IN = re.compile(r"\$\(|`")
+
+
 def as_shell_splits(line: str) -> str:
     """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
-    quoted text with words in it (`_QUOTED_WORDS`) an empty argument - `commands._parts` splits
+    quoted text with words in it (`_QUOTED_WORDS`) one plain argument - `commands._parts` splits
     inside quotes, as a line handed on is split, which fails closed for the judge, never for a
     limit: `git commit -m 'Add a file; rm -rf / ...'` is a commit, no sweep. As it is where a part
     hands a line on (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`_CODE`),
-    or PowerShell an encoded one: there quoted text runs.
+    or PowerShell an encoded one, or the line holds a substitution: there quoted text runs.
     shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
     alone (it harms: asked) - read such a path's words if one is seen."""
-    if runs_another(line) or _CODE.search(line) or _ENCODED.search(line):
+    if runs_another(line) or _CODE.search(line) or _ENCODED.search(line) or _RUNS_IN.search(line):
         return line
-    return _QUOTED_WORDS.sub('""', line)
+    return _QUOTED_WORDS.sub("'words'", line)  # (a word of its own: `killall "a b"` names one)
 
 
 def _changes_koloni(line: str) -> str:

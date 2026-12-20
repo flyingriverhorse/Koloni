@@ -21,7 +21,6 @@ from app.agent.risk_judge_mixin import (
     NOT_LOOKED,
     OVER_LIMIT,
     UNLOOKED,
-    UNLOOKED_LINE,
     UNREAD,
     _digest,
 )
@@ -87,6 +86,16 @@ def settled(client, cid, run_id):
         return run["status"] in TERMINAL and snap
 
     return until(over, scaled(20))
+
+
+def said_once(client, cid, why, count):
+    """Whether the chat holds the answer's one line of commands run where the judge could not look,
+    saying `why` and `count` (`no_room.UNASKED_SAID`; R1 of the s3a fix round)."""
+    (line,) = koloni_lines(client, cid)
+    ran = "1 command" if count == 1 else f"{count} commands"
+    return line.startswith("KOLONİ's judge could not look ") and line.endswith(
+        f"({why}): {ran} ran on the agent's own reading."
+    )
 
 
 def koloni_lines(client, cid):
@@ -913,7 +922,7 @@ def test_no_answer_to_go_by_runs_on_the_agents_reading_and_says_so(
     assert ran["status"] == "exited" and [one[0] for one in executor.started] == ["python a.py"]
     assert (ran["judged"]["verdict"], ran["judged"]["why"]) == ("unasked", unlooked(why))
     # (said in the chat once an answer for its reason - R1 of the s3a fix round)
-    assert len(judge.calls) == 2 and koloni_lines(client, cid) == [UNLOOKED_LINE.format(why=why)]
+    assert len(judge.calls) == 2 and said_once(client, cid, why, 1)
 
 
 def test_unreadable_answers_run_unasked_every_time_and_never_stand_the_judge_aside(
@@ -933,7 +942,7 @@ def test_unreadable_answers_run_unasked_every_time_and_never_stand_the_judge_asi
     snap = wait_run(client, cid, run_id)
     assert [one["judged"]["why"] for one in snap["commands"]] == [unlooked(UNREAD)] * 3
     assert len(executor.started) == 3 and len(judge.calls) == 6
-    assert koloni_lines(client, cid) == [UNLOOKED_LINE.format(why=UNREAD)]  # (once an answer)
+    assert said_once(client, cid, UNREAD, 3)  # (once an answer, all three counted)
 
 
 def test_a_failure_in_the_gate_itself_runs_it_unasked(judging, wait_run, project_dir, monkeypatch):

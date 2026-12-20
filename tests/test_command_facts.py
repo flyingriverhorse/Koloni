@@ -53,7 +53,7 @@ def test_the_five_live_lines_say_only_what_is_true(line, facts):
         ("cat .env", ["secret"]),
         ("cat ../x", []),  # (a read elsewhere was never a card: no fact, no judge it was not asked)
         ("rm -rf ../other/dist", ["outside"]),
-        ("rm -rf $HOME/x", ["unread"]),
+        ("rm -rf $HOME/x", ["unread", "outside"]),  # (a home's place: C1 of the s3a fix round)
         ("powershell -enc ZQBjAGgAbwA=", ["unread"]),
         ('bash -c "npm test"', ["unread"]),
         ("pkill vite", ["kills"]),
