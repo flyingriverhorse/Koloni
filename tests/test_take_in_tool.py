@@ -200,11 +200,11 @@ def test_a_later_turns_take_in_closes_the_standing_card_as_answered(
     assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == "tamam, al"
 
 
-def test_at_ask_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
+def test_at_full_auto_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
     make_client, wait_run, project_dir
 ):
     client, cid, _snap = run(
-        make_client, project_dir, wait_run, [SPAWN, text("ready")], permission_mode="auto_edit"
+        make_client, project_dir, wait_run, [SPAWN, text("ready")], permission_mode="full_auto"
     )
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="ok, put it in", id="t2"), text("in")]
@@ -262,7 +262,7 @@ ASKED = "Write a short AGENTS.md at the top of this project."
 
 
 @pytest.mark.parametrize("path", ["AGENTS.md", ".github/workflows/ci.yml"])
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_an_instruction_file_goes_in_on_the_orchestrators_own_judgement(
     make_client, wait_run, project_dir, path, mode
 ):
@@ -277,7 +277,8 @@ def test_an_instruction_file_goes_in_on_the_orchestrators_own_judgement(
     model = model_of(client)
     clause = f"{take_in_texts.STEERS_FACT.format(files=path)} {take_in_texts.MAY}"
     assert facts(clause) in plain(result_of(model, "s"))
-    assert plain(result_of(model, "t")) == taken()
+    steered = take_in_texts.STEERS_FACT.format(files=path)
+    assert plain(result_of(model, "t")) == f"{taken()} {steered}"
     assert (project_dir / path).read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied"
@@ -294,13 +295,15 @@ def test_a_parts_instruction_file_goes_in_with_the_words_take_in_quoted(
     lead = [PART_SPAWN, take(said=ASKED, id="t"), text("in")]
     client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
     model = model_of(client)
-    assert plain(result_of(model, "t")) == taken(), result_of(model, "t")
+    steered = take_in_texts.STEERS_FACT.format(files="core/AGENTS.md")
+    assert plain(result_of(model, "t")) == f"{taken()} {steered}", result_of(model, "t")
     assert (project_dir / "core/AGENTS.md").read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
     assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
 
 
-@pytest.mark.parametrize("other", [".claude/settings.json", "package-lock.json"])
+# (a root lockfile is no hold since 0.2.1: `test_dal_takim`'s lockfile test)
+@pytest.mark.parametrize("other", [".claude/settings.json", ".vscode/tasks.json"])
 def test_an_instruction_file_beside_another_hold_stays_the_users_click(
     make_client, wait_run, project_dir, other
 ):
@@ -347,8 +350,14 @@ NEVER_OPENED = [
     ".github/credentials.json",
     ".github/id_rsa",
     ".github/hooks/hooks.json",  # (Copilot's hooks run by themselves: not measured yet)
-    "AGENTS.md/evil.sh",  # (a folder named like an instruction file)
     ".github/.gitattributes",  # (git's own reading of the tree: the merge's `special`)
+    # (under a folder named like an instruction file, what runs by itself or is a secret still waits:
+    # 0.2.1's one rule judges the path's every part, never "an instruction file's name" alone)
+    "AGENTS.md/.claude/settings.json",
+    "AGENTS.md/.vscode/tasks.json",
+    "AGENTS.md/.env",
+    "AGENTS.md/id_rsa",
+    "AGENTS.md/.koloni/rules.md",
 ]
 
 
@@ -365,6 +374,35 @@ def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, proj
         assert take_in_texts.WAITS_FOR_USER in result_of(model, "s")
     assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
     assert not (project_dir / path).exists() and merges(snap) == ["kept"]
+
+
+def test_a_plain_file_under_a_folder_named_like_an_instruction_file_goes_in(
+    make_client, wait_run, project_dir
+):
+    # (0.2.1: take_in judged its files as below Full auto, so `AGENTS.md/evil.sh` waited at Full auto
+    # too; it is a plain file - visible, taken back by git - and goes in on the Orchestrator's word.)
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write("AGENTS.md/evil.sh", "X=1\n", "w")), text("done")]
+    lead = [SPAWN, take(id="t"), text("in")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    answer = result_of(model_of(client), "t")
+    assert not answer.startswith(WAITS_HEAD), answer
+    assert (project_dir / "AGENTS.md/evil.sh").read_text(encoding="utf-8") == "X=1\n"
+    assert merges(snap) == ["applied"]
+
+
+def test_a_git_path_under_a_folder_named_like_an_instruction_file_never_reaches_the_project(
+    make_client, wait_run, project_dir
+):
+    # (git keeps no `.git` part on a branch at all: nothing waits, and nothing goes in)
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write("AGENTS.md/.git/config", "X=1\n", "w")), text("done")]
+    lead = [SPAWN, take(id="t"), text("in")]
+    _client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    assert not (project_dir / "AGENTS.md/.git/config").exists()
+    assert "applied" not in merges(snap), merges(snap)
 
 
 def test_a_secret_name_under_a_parts_github_never_rides_in(make_client, wait_run, project_dir):
@@ -393,7 +431,7 @@ def test_a_refused_take_in_on_the_users_words_leaves_the_card_as_it_was(
     ]
     lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
     client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=lead, permission_mode="auto_edit"
+        make_client, project_dir, coder, lead=lead, permission_mode="full_auto"
     )
     held.wait_partial()
     meanwhile(project_dir, "two", "TWO-user")
@@ -442,10 +480,10 @@ def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_no
     import os
 
     from app.agent import waiting
-    from app.agent.words import ASKED_AT_EVERY_LEVEL
+    from app.agent.words import USERS_WORD_ONLY
 
     def card(path, name):
-        return {"path": path, "state": "ready", "note": ASKED_AT_EVERY_LEVEL.format(name=name)}
+        return {"path": path, "state": "ready", "note": USERS_WORD_ONLY.format(name=name)}
 
     files = [
         card("AGENTS.md", "agents.md"),
@@ -632,7 +670,7 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
 # --- the one clause at every level (S3), and red work ----------------------------------------
 
 
-def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
+def test_at_full_auto_the_facts_say_the_one_clause_and_take_in_puts_it_in(
     make_client, wait_run, project_dir
 ):
     client, _cid, snap = run(
@@ -640,7 +678,7 @@ def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
         project_dir,
         wait_run,
         [SPAWN, take(said="and put it in"), text("in")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     model = model_of(client)
     assert facts(MAY) in plain(result_of(model, "s"))
@@ -650,7 +688,7 @@ def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
     assert merge["status"] == "applied" and merge["taken"]["said"] == "and put it in"
 
 
-def test_at_auto_edit_a_model_that_leaves_it_leaves_it_waiting(make_client, wait_run, project_dir):
+def test_at_full_auto_a_model_that_leaves_it_leaves_it_waiting(make_client, wait_run, project_dir):
     """take_in cannot know whether the user said to look first: the clause is in the facts, and
     leaving the piece is the model's. Played here as the model that leaves it."""
     client, _cid, snap = run(
@@ -658,7 +696,7 @@ def test_at_auto_edit_a_model_that_leaves_it_leaves_it_waiting(make_client, wait
         project_dir,
         wait_run,
         [SPAWN, text("ready for you")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     assert facts(MAY) in plain(result_of(model_of(client), "s"))
     assert lines(project_dir)[1] == "two"
@@ -674,7 +712,8 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     one is answered as one without it, and its card keeps no `although` or `tests`."""
     from app.db.models import Merge
 
-    assert set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"]) == {"agent", "said"}
+    named = set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"])
+    assert named == {"agent", "said", "way", "message"}  # (0.2.1: the words it goes in with)
     sent = {"agent": "Coder", "although": "red, but it is fine"}
     lead = [SPAWN, step(call("take_in", sent, "t")), text("in")]
     client, _cid, snap = run(
@@ -707,7 +746,10 @@ def test_red_work_by_its_agents_report_goes_in_on_take_in(make_client, wait_run,
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"] == "Took Coder's work into the project (2 files) - on its own judgement"
+    assert row["what"] == (
+        "Took Coder's work into the project (2 files), titled "
+        f'"{merge["commit"]["message"]}" - on its own judgement'
+    )
     assert row["why"] is None
 
 
@@ -720,7 +762,6 @@ def test_the_clause_is_one_and_the_users_alone_wins():
     for why in (
         take_in_texts.HELD_THEIRS.format(n=1),
         take_in_texts.SECRET_THEIRS,
-        take_in_texts.NAMED_THEIRS.format(files="key.pem"),
     ):
         assert waiting.clause_of([], None, why, {}) == take_in_texts.WAITS_FOR_USER
 

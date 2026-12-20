@@ -1,10 +1,9 @@
 """Slice 81b's edges: what the acceptance set (tests/test_agents_teams_scenarios.py) leaves open -
-what the Lead is told of the roles it may open, the record the Agents page draws, and teams."""
+what the Lead is told of the roles it may open, and the record the Agents page draws."""
 
+from tests.kept_helpers import WHY, patch_role, spawn
 from tests.keyed import NO_ORIGIN
-from tests.test_agents_teams_scenarios import WHY, patch_role, spawn
 from tests.test_chat_flow import not_the_users, text
-from tests.test_chat_teams_scenarios import no_recipe
 from tests.test_spawn import begin, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered
@@ -24,24 +23,20 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     project_dir,  # noqa: F811
 ):
     client, default, _fast = team([text("done")])
-    web = no_recipe(client, "Web app")["Web app"]
     assert patch_role(client, "Coder", tier_max="balanced").status_code == 200
     assert patch_role(client, "Tester", tier="fast").status_code == 200
-    # (Karar 5: a core role - the Reviewer - is never off; the Refactorer may be.)
     assert patch_role(client, "Refactorer", enabled=False).status_code == 200
-    cid, run_id = begin(client, project_dir, teams_mode="manual", teams=[{"team_id": web["id"]}])
+    cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
     listed = spawn_tool(default)["description"]
     assert "- Coder — Writes and changes code. (fast to balanced)" in listed
     assert (
         "- Tester — Runs the tests and reports what passes and what fails. (always fast)" in listed
     )
-    assert "- Planner —" in listed and "- Debugger —" in listed  # always there; in the team
-    assert "Refactorer —" not in listed and "Translator —" not in listed  # off; not in the team
+    assert "- Planner —" in listed and "- Debugger —" in listed
+    assert "Refactorer —" not in listed  # off
     tier = spawn_tool(default)["parameters"]["properties"]["tier"]["description"]
     assert "Pick the tier for the job" in tier
-    # (Live, R59: the Lead opened team leads with a tier first, was refused, and tried again.)
-    assert "Never for a team's lead, which runs on the conversation's model" in tier
 
 
 def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa: F811
@@ -69,37 +64,9 @@ def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa:
     )  # what was said, or that it was not
 
 
-def test_teams_are_renamed_and_deleted_from_the_own_page_and_a_conversation_follows(
-    team,
-    project_dir,  # noqa: F811
-):
+def test_the_lead_is_never_off(team):  # noqa: F811
     client, _default, _fast = team([])
-    made = client.post("/api/teams", json={"name": "  Game  "}, headers=OWN).json()
-    assert (made["name"], made["roles"]) == ("Game", [])
-    assert client.post("/api/teams", json={"name": "web APP"}, headers=OWN).status_code == 409
-    assert client.post("/api/teams", json={"name": "‮"}, headers=OWN).status_code == 422
-    assert client.patch(f"/api/teams/{made['id']}", json={"name": "Games"}).status_code == 403
-    assert (
-        client.patch(f"/api/teams/{made['id']}", json={"name": "Games"}, headers=OWN).json()["name"]
-        == "Games"
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    picked = {"teams_mode": "manual", "teams": [{"team_id": made["id"]}]}
-    assert (
-        client.patch(f"/api/conversations/{cid}", json=picked, headers=OWN).json()["teams"][0][
-            "team_id"
-        ]
-        == made["id"]
-    )
-    assert client.delete(f"/api/teams/{made['id']}", headers=OWN).status_code == 204
-    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["teams"] == []
-
-
-def test_the_lead_and_the_planner_are_never_off(team):  # noqa: F811
-    client, _default, _fast = team([])
-    for name in ("Lead", "Planner"):
-        assert patch_role(client, name, enabled=False).status_code == 422, name
+    assert patch_role(client, "Lead", enabled=False).status_code == 422
     assert (
         client.patch(
             f"/api/roles/{next(r['id'] for r in client.get('/api/roles').json() if r['name'] == 'Translator')}",
@@ -110,7 +77,7 @@ def test_the_lead_and_the_planner_are_never_off(team):  # noqa: F811
     )  # the user's, from the own page
 
 
-def test_a_role_the_lead_makes_joins_no_team_and_is_opened_that_turn_only_without_teams(
+def test_a_role_the_lead_makes_is_opened_that_turn(
     team,
     wait_run,
     project_dir,  # noqa: F811
@@ -123,40 +90,6 @@ def test_a_role_the_lead_makes_joins_no_team_and_is_opened_that_turn_only_withou
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Forager"]
-    scout = next(r for r in client.get("/api/roles").json() if r["name"] == "Forager")
-    assert scout["teams"] == []
-
-
-def test_a_role_the_lead_makes_in_a_chat_with_teams_stays_out_of_them(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from tests.test_spawn import new_role
-
-    # (Slice 84b: else the Lead would make itself a role with any tools inside the user's team.)
-    client, _default, _fast = team(
-        [new_role("Coder 2", ["write_file", "run_command"]), step(spawn("Coder 2")), text("done")]
-    )
-    web = next(t for t in client.get("/api/teams").json() if t["name"] == "Web app")
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"]}],
-    )
-    snap = wait_run(client, cid, run_id)
-    made = next(t for t in snap["tool_calls"] if t["name"] == "create_role")
-    assert "in no team" in made["result"]
-    ((status, said),) = results(snap)
-    assert status == "failed" and "Web app" in said
-    assert next(r for r in client.get("/api/roles").json() if r["name"] == "Coder 2")["teams"] == []
-    assert (
-        web["roles"]
-        == next(t for t in client.get("/api/teams").json() if t["name"] == "Web app")["roles"]
-    )
 
 
 # --- the door, after review --------------------------------------------------------------------
@@ -212,7 +145,6 @@ def test_an_earlier_agent_in_a_role_now_off_is_not_gone_on_with(make_client, wai
         turn,
     )
 
-    # (Karar 5: the Coder is never off - a Refactorer in its place.)
     spawn_one = step(call("spawn_agent", {"role": "Refactorer", "task": OLD_TASK}, "s1"))
     go_on = step(call("message_agent", {"to": "Refactorer", "message": MORE}, "m1"))
     scripts = {
@@ -315,3 +247,138 @@ def test_a_role_can_run_on_the_conversations_model_as_before(team, wait_run, pro
     assert second == "failed" and "conversation's model" in said
     rows = {row["role"]: row for row in client.get("/api/roles/models").json()}
     assert (rows["Coder"]["source"], rows["Coder"]["tier"]) == ("default", None)
+
+
+# --- G115: the user's answer to the Orchestrator's own question names a role too ----------------
+
+
+def _translator_off(client):
+    translator = next(r for r in client.get("/api/roles").json() if r["name"] == "Translator")
+    off = client.patch(f"/api/roles/{translator['id']}", json={"enabled": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+
+
+def test_an_off_role_opens_where_the_users_answer_to_its_question_names_it(
+    make_client, wait_run, project_dir
+):
+    # G115 (live): Translator off, a message that does not name it - refused; the Orchestrator
+    # asked on its question card, the user chose "Use the Translator" - and it was refused again.
+    from tests.conftest import answer_question, asks_user
+    from tests.test_parallel import until
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(spawn("Translator", id="s1")),
+                asks_user("q1", "Shall I bring in a translator for this?"),
+                step(spawn("Translator", id="s2")),
+                text("done"),
+            ],
+            "Translator": [text("bonjour")],
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, spawn_approval="never", content="make it French")
+    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    answer_question(client, cid, "Use the Translator")
+    snap = wait_run(client, cid, run_id)
+    (first, second) = results(snap)
+    assert first[0] == "failed" and (
+        "the Translator role is off: it is opened only when the user names it in their message "
+        "or in their answer to a question of yours" in first[1]
+    ), first
+    assert second[0] == "succeeded", second
+    assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Translator"]
+
+
+def test_only_the_users_own_answer_in_this_chain_names_a_role(make_client, wait_run, project_dir):
+    # (the question's own words are the model's; an answer that went on unanswered, one the
+    # Orchestrator gave for them, or one of an earlier message's answer names nothing)
+    from app.agent.spawn_mixin import SpawnMixin
+    from app.db.models import Agent, Question
+
+    client, _model = make_client([text("one"), text("two")])
+    cid, first = begin(client, project_dir, content="hello")
+    wait_run(client, cid, first)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN
+    )
+    run_id = posted.json()["run"]["id"]
+    wait_run(client, cid, run_id)
+    factory = client.app.state.session_factory
+
+    def named(run, **asked) -> frozenset:
+        with factory() as session:
+            lead = session.query(Agent).filter(Agent.run_id == run, Agent.depth == 0).one()
+            row = {"question": "Use the Translator?", "options": [], "status": "answered", **asked}
+            session.add(Question(run_id=run, agent_id=lead.id, **row))
+            session.commit()
+            found = SpawnMixin._named(session, run_id)
+            session.query(Question).delete()
+            session.commit()
+            return found
+
+    assert "translator" in named(run_id, answer="Use the Translator")
+    assert "translator" not in named(run_id, answer="No")  # (the question named it, not they)
+    assert "translator" not in named(run_id, answer="Translator", status="went_on")
+    lead_said = {"answer": "Translator", "lead_why": "the user is away"}
+    assert "translator" not in named(run_id, **lead_said)
+    assert "translator" not in named(first, answer="Use the Translator")  # (an earlier message's)
+
+
+def test_an_agent_whose_role_is_gone_says_it_will_not_come_back(make_client, wait_run, project_dir):
+    # (live: "its role, Web app lead, no longer exists" - and the model offered the user to wait for
+    # the team to be restored)
+    from app.db.models import Role
+    from tests.test_spawn import call
+    from tests.test_topic_scenarios import FIRST, MORE, SECOND, calls_of, setup, turn
+
+    go_on = step(call("message_agent", {"to": "Scribe", "message": MORE}, "m1"))
+    made = {"name": "Scribe", "description": "Writes notes.", "tools": ["read_file"]}
+    scripts = {
+        "Lead": [step(spawn("Scribe")), text("made"), go_on, text("done")],
+        "Scribe": [text("noted"), text("must not be asked")],
+    }
+    client, _model, _pid, cid = setup(make_client, project_dir, scripts)
+    assert client.post("/api/roles", json=made, headers=OWN).status_code in (200, 201)
+    turn(client, wait_run, cid, FIRST)
+    with client.app.state.session_factory() as session:
+        session.query(Role).filter(Role.name == "Scribe").delete()
+        session.commit()
+    snap, second = turn(client, wait_run, cid, SECOND)
+    ((status, said),) = calls_of(snap, second["id"], "message_agent")
+    assert status == "failed" and said.endswith(
+        "Scribe cannot be gone on with: its role, Scribe, no longer exists - it will not come "
+        "back: open a sub-agent in a role that exists with spawn_agent and tell it what it needs "
+        "to know."
+    ), said
+
+
+def test_the_planner_switched_off_is_not_offered_and_opens_where_the_user_names_it(
+    make_client, wait_run, project_dir
+):
+    # k-uzman-kutucuk: the Planner has the switch every role has; off, it is opened only where the
+    # user's own message names it (`roles.closed`) - as any role that is off.
+    client, model = make_client(
+        {
+            "Lead": [
+                step(spawn("Planner", id="p1")),
+                text("refused"),
+                step(spawn("Planner", id="p2")),
+                text("done"),
+            ],
+            "Planner": [text("1. read 2. change")],
+        }
+    )
+    assert patch_role(client, "Planner", enabled=False).status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = results(snap)
+    assert status == "failed" and "Planner role is off" in said, said
+    assert "- Planner —" not in spawn_tool(model)["description"]
+    cid, run_id = begin(
+        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Planner"
+    )
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = results(snap)
+    assert status == "succeeded" and "1. read 2. change" in said, said

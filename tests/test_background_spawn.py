@@ -157,10 +157,10 @@ def test_a_background_childs_card_reaches_the_user(make_client, wait_run, projec
     client, model = make_client(
         {
             "Lead": [step(bg("Coder", "run the tests", "s1")), text("asked"), text("read")],
-            "Coder": [cmd("pytest -q"), text("ran them")],
+            "Coder": [cmd("rm -rf build"), text("ran them")],  # (a delete: its card)
         }
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     # The Lead went on and waits; the Coder's command waits on the user's card meanwhile.
     snap = until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")

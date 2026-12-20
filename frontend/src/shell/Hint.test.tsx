@@ -67,21 +67,14 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   measure_command: null,
-  tests_found: {},
   test_commands: {},
-  test_runs: [],
   memory_links: [],
   also_in: [],
   read_in: [],
-  teams_mode: 'none',
-  teams: [],
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 
 test('a note with a hint loses nothing: its first sentence stands, the rest is behind ⓘ, and its field points at both for its description', async () => {

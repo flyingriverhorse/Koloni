@@ -17,8 +17,6 @@ function shellSaid(shell: string | null | undefined, shellNote: string | null | 
 }
 
 export interface Where {
-  dockerAvailable: boolean
-  dockerError: string | null
   shell?: string | null
   shellNote?: string | null
 }
@@ -42,20 +40,20 @@ export function useCommands(settings: AppSettings) {
   }
 }
 
-/** The Project page › Commands (0.1.11): where its commands run, and the secret variables they may see. The three of
- *  where they run are sent together, whole, with any change of the two - as the Commands section's Save did. */
+/** The Project page › Commands (0.1.11): where its commands run - this machine, since 0.2.1 the only place - and the
+ *  secret variables they may see. */
 export function useProjectCommands(project: Project, where: Where) {
-  const runOn = useRunOn(project, where)
   const passEnv = usePassEnv(project)
-  const changed = runOn.moved || Object.keys(passEnv.patch).length > 0
   return part(
-    { ...(changed && runOn.patch), ...passEnv.patch },
-    runOn.valid,
+    passEnv.patch,
+    true,
     <>
-      {runOn.view}
+      <p className="choice-note">
+        Commands run on this machine, as you, with the project's own tools: KOLONİ does not isolate them.
+        {shellSaid(where.shell, where.shellNote)}
+      </p>
       {passEnv.view}
     </>,
-    { take: runOn.take },
   )
 }
 
@@ -101,84 +99,6 @@ function useLongest(settings: AppSettings) {
   }
 }
 
-/** Where commands run: this machine, or a Docker container with its image and network. */
-function useRunOn(project: Project, where: Where) {
-  const kept = project.docker_image ?? ''
-  const [location, setLocation] = useState(project.exec_location)
-  const [image, setImage] = useState(kept)
-  const [network, setNetwork] = useState(project.docker_network)
-  // Already on Docker: keep the option selectable so the choice stays visible.
-  const dockerSelectable = where.dockerAvailable || project.exec_location === 'docker'
-  return {
-    patch: { exec_location: location, docker_image: image.trim() || null, docker_network: network },
-    valid: location === 'host' || image.trim() !== '',
-    moved: location !== project.exec_location || image.trim() !== kept || network !== project.docker_network,
-    take: (now: Project) => {
-      setLocation(now.exec_location)
-      setImage(now.docker_image ?? '')
-      setNetwork(now.docker_network)
-    },
-    view: (
-      <>
-        <Marked from={fromOf(location, project.exec_location, USUAL.exec_location)}>
-          <h4>Run commands on</h4>
-        </Marked>
-        <label className="choice">
-          <input type="radio" name="exec-location" checked={location === 'host'} onChange={() => setLocation('host')} />
-          <span>
-            This machine
-            <span className="choice-note">
-              Uses the project's own tools as they are. Commands are not isolated.
-              {shellSaid(where.shell, where.shellNote)}
-            </span>
-          </span>
-        </label>
-        <label className={`choice${dockerSelectable ? '' : ' choice-disabled'}`}>
-          <input
-            type="radio"
-            name="exec-location"
-            checked={location === 'docker'}
-            disabled={!dockerSelectable}
-            onChange={() => setLocation('docker')}
-          />
-          <span>
-            Docker container
-            <span className="choice-note">
-              A fresh container per command with this folder mounted. Only the folder is kept.
-            </span>
-          </span>
-        </label>
-        {/* One line under the choice; what Docker itself said is a click away. */}
-        {!where.dockerAvailable && where.dockerError && (
-          <div className="alert docker-down">
-            <span>Docker is not running: a container cannot be chosen.</span>
-            <Hint doc={GUIDE.projectCommands}>{where.dockerError}</Hint>
-          </div>
-        )}
-        {location === 'docker' && (
-          <>
-            <Row label="Image" htmlFor="docker-image" from={fromOf(image.trim(), kept, '')}>
-              <input
-                id="docker-image"
-                className="input mono"
-                value={image}
-                onChange={e => setImage(e.target.value)}
-                placeholder="python:3.12"
-              />
-            </Row>
-            <Marked from={fromOf(network, project.docker_network, USUAL.docker_network)}>
-              <label className="choice">
-                <input type="checkbox" checked={network} onChange={e => setNetwork(e.target.checked)} />
-                <span>Allow network access</span>
-              </label>
-            </Marked>
-          </>
-        )}
-      </>
-    ),
-  }
-}
-
 /** What of your secret files commands see, and the planted test key: each sent only when changed. */
 function useSecrets(settings: AppSettings) {
   const hidden = settings.hide_secrets
@@ -199,8 +119,8 @@ function useSecrets(settings: AppSettings) {
             <span>
               Hide secret files from commands
               <span className="choice-note">
-                In Docker and in Copilot’s sandbox, commands see secret files (.env, keys) as empty or blocked.
-                Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.
+                In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, an agent’s read or
+                search of one asks you first. Turn off only if a command must read one.
               </span>
             </span>
           </label>

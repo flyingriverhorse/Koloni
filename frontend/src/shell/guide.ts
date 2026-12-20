@@ -9,12 +9,11 @@ export const GUIDE = {
   newChat: 'settings/#a-new-chat-starts-with',
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
-  settingsTestRuns: 'settings/#test-runs',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
   projectCommands: 'use/project-page/#commands',
   projectTests: 'use/project-page/#tests-and-git',
-  answeringForYou: 'automation/answering-for-you/#switching-it-on',
+  answeringForYou: 'automation/answering-for-you/#when-you-are-not-at-the-screen',
   discussionsEnd: 'agents/discussions/#when-it-ends',
   secrets: 'security/model/#secrets',
   providerModels: 'models/providers/#the-models-of-a-provider',
@@ -41,7 +40,6 @@ export const GUIDE = {
   neverOpened: 'security/model/#places-agents-never-open',
   planMeters: 'money/usage/#plan-meters',
   prices: 'money/usage/#where-the-money-comes-from',
-  checked: 'use/checked/',
   fullAutoJudge: 'use/permissions/#full-autos-judge',
 } as const
 

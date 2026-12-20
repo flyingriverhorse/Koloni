@@ -145,31 +145,6 @@ def test_in_full_auto_a_search_runs_unasked_where_the_project_holds_none(
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-def test_where_the_project_holds_no_secret_a_searchs_card_says_nothing_of_one(
-    make_client, wait_run, project_dir
-):
-    # (B-44: the line once showed on every search card at Ask)
-    client, _ = make_client([cmd("rg TODO"), text("done")], executor=ScriptedExecutor([]))
-    cid, run_id = start(client, project_dir)
-    asked = waiting(client, cid, 1)[0]
-    assert asked["danger"] == ""
-    # (nor where nobody looked: the answer to a decision does not say it either)
-    assert client.post(f"/api/commands/{asked['id']}/reject").json()["danger"] == ""
-    wait_run(client, cid, run_id)
-
-
-def test_where_the_project_holds_no_secret_a_clis_search_card_says_nothing_of_one(
-    claude_app, wait_run, project_dir
-):  # noqa: F811
-    bash = {"tool": "Bash", "ask": True, "input": {"command": "rg TODO"}, "result": "x"}
-    client, provider, _ = claude_app([bash, {"say": "done"}])
-    cid, run_id = start_claude(client, project_dir, provider, "auto_edit")
-    asked = waiting(client, cid, 1)[0]
-    assert asked["origin"] == "cli" and asked["danger"] == ""
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-
-
 def test_an_always_run_rule_does_not_cover_a_search_while_the_project_holds_a_secret(
     make_client, wait_run, project_dir
 ):
@@ -208,7 +183,7 @@ def test_a_secret_installed_in_node_modules_or_venv_or_in_git_is_not_counted(tmp
     for kept in ("node_modules/pkg/.env", ".venv/lib/x.pem", ".git/config", "src/.env.example"):
         (tmp_path / kept).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / kept).write_text("x", encoding="utf-8")
-    assert workspace.secret_held(tmp_path.resolve()) is None
+    assert not commands.secret_files(tmp_path.resolve())
     assert commands.search_reason("rg KEY", tmp_path.resolve()) == ""
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / ".env").write_text("x", encoding="utf-8")

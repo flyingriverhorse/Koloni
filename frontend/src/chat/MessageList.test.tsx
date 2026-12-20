@@ -92,36 +92,35 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
   expect(text.indexOf('Fixed, tests pass.')).toBeLessThan(text.indexOf('Not in the project yet'))
 })
 
-test('a checked message is not drawn as a KOLONİ line above the answer', () => {
-  const rows = [
-    {
-      kind: 'tests',
-      state: 'passed' as const,
-      text: 'Tests passed: pytest -q - 4 passed',
-      command: 'pytest -q',
-      started_at: null,
-    },
-  ]
+test('an old chat (from before Checked was removed): its checked message is drawn nowhere, its KOLONİ test run stays a row of the record, nothing breaks', () => {
   const checked: Message = {
     ...assistantMessage('k', 'r', '✓ Tests passed: pytest -q - 4 passed'),
     role: 'checked',
     agent_id: null,
-    checked: rows,
   }
-  render(
+  const { container } = render(
     <MessageList
       {...handlers}
       state={convState({
         runs: [run('r', 'completed')],
         agents: [agent('r', 'completed')],
         messages: [userMessage('r', 'fix it'), assistantMessage('m', 'r', 'Fixed, tests pass.'), checked],
+        // (KOLONİ's own test run at the answer's end, as an older version recorded it.)
+        toolCalls: [
+          toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest -q"}', {
+            provider_call_id: 'koloni_proof_p',
+            result: '4 passed',
+          }),
+        ],
       })}
     />,
   )
   expect(screen.queryByRole('note')).toBeNull()
-  // (Once, in the turn's Checked section under the answer.)
-  expect(screen.getAllByText('Tests passed: pytest -q - 4 passed')).toHaveLength(1)
-  expect(screen.getByRole('region', { name: 'Checked' })).toBeInTheDocument()
+  expect(screen.queryByText(/Tests passed/)).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Checked' })).toBeNull()
+  expect(screen.getByText('Fixed, tests pass.')).toBeInTheDocument()
+  // (Its command's row is the record of what ran, as any command's: kept.)
+  expect(within(container).getByText('run_command')).toBeInTheDocument()
 })
 
 test('a queued message is labelled and can be removed', async () => {
@@ -410,16 +409,10 @@ test('a spawn call is one row with its approval card, and both report back', asy
 // (under its call), or a team's lead (with what its team asks).
 test.each([
   [
-    'an Ask me step',
-    'Web app: Build it is done. Go on with the Feature recipe?',
-    ['Go on', 'Stop'],
-    'Go on with the recipe?',
-  ],
-  [
     'a step that failed',
     'Web app: Test it failed (Tester). Try it again, skip it, or stop the Feature recipe?',
     ['Try again', 'Skip', 'Stop'],
-    'A recipe step did not finish',
+    'KOLONİ needs your word',
   ],
   [
     'a role that cannot run',
@@ -479,214 +472,6 @@ test.each([
     }
   },
 )
-
-test('K-hazir-satir: the teams’ Ready for you card is one line in the chat - what each team changed, its choices, and the way to the card in full', async () => {
-  const onAnswer = vi.fn().mockResolvedValue(undefined)
-  const row = (team_id: string, team: string, agents: string[], recipe = '') => ({
-    team_id,
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team,
-      recipe,
-      status: 'ready' as const,
-      why: null,
-      steps: [],
-      agents,
-      ended_ready: false,
-      passes: [],
-    },
-  })
-  const asked = question('q', 'r', {
-    tool_call_id: '1',
-    question: 'Ready for you: Web app (Feature): ready; Docs (no recipe): done. Take the work into the project?',
-    options: ['Take in', 'Ask for changes'],
-    leave: true,
-  })
-  const base = convState()
-  const state = convState({
-    conversation: {
-      ...base.conversation,
-      teams_mode: 'manual',
-      teams: [row('web', 'Web app', ['c'], 'Feature'), row('docs', 'Docs', ['d'])],
-    },
-    runs: [run('r', 'waiting_approval')],
-    agents: [
-      agent('r', 'waiting'),
-      agent('r', 'completed', {
-        id: 'c',
-        parent_agent_id: 'r',
-        tool_call_id: '1',
-        role_name: 'Coder',
-        task: 't',
-        depth: 1,
-      }),
-    ],
-    messages: [userMessage('r', 'x'), assistantMessage('m', 'r', '')],
-    toolCalls: [toolCall('1', 'r', 'spawn_agent', 'running', '{"role":"Coder"}', { message_id: 'm' })],
-    fileChanges: ['a.py', 'b.py', 'a.py', 'c.py']
-      .map((path, at) => fileChange(`f${at}`, 'r', { agent_id: 'c', path }))
-      .concat(fileChange('f9', 'r', { agent_id: 'd', path: 'README.md' })),
-    questions: [asked],
-  })
-  const { rerender } = render(<MessageList {...handlers} state={state} onAnswer={onAnswer} />)
-  expect(screen.getByText("Teams' work is ready · Web app 3 files · Docs 1 file, kept apart")).toBeInTheDocument()
-  expect(screen.queryByText(/Ready for you/)).not.toBeInTheDocument()
-  expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
-  // details →: Ready for you's panel, at this card (tek-ev §1).
-  const { useApp } = await import('../state/store')
-  await userEvent.click(screen.getByRole('button', { name: 'details →' }))
-  expect(useApp.getState().readyPanel).toEqual({ open: true, at: 'waiting-q' })
-  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  expect(onAnswer).toHaveBeenCalledWith('q', 'Take in')
-  // Answered - here or on the list, the one question: the line and the answer, still not titled Ready for you.
-  rerender(
-    <MessageList
-      {...handlers}
-      state={{ ...state, questions: [{ ...asked, status: 'answered', answer: 'Take in' }] }}
-      onAnswer={onAnswer}
-    />,
-  )
-  expect(screen.getByText("Teams' work is ready · Web app 3 files · Docs 1 file, kept apart")).toBeInTheDocument()
-  expect(screen.getByText('Take in')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Take in' })).not.toBeInTheDocument()
-  expect(screen.queryByText(/Ready for you/)).not.toBeInTheDocument()
-})
-
-test('the ready line says what changes what Take in does: a row not at its end and why, what one that stopped left that comes in, one kept apart', () => {
-  // (The review of K-hazir-satir, M1: the line said less than the card, and Take in could be pressed thinking Docs' file comes in.)
-  const row = (team_id: string, team: string, agents: string[], more: object) => ({
-    team_id,
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team,
-      recipe: 'Feature',
-      status: 'ready' as const,
-      why: null,
-      steps: [],
-      agents,
-      ended_ready: false,
-      passes: [],
-      ...more,
-    },
-  })
-  const base = convState()
-  const asked = question('q', 'r', {
-    tool_call_id: '1',
-    question: 'Ready for you: … Take the work into the project?',
-    options: ['Take in', 'Ask for changes'],
-    leave: true,
-    created_at: '2026-10-05T10:05:00Z',
-  })
-  const state = convState({
-    conversation: {
-      ...base.conversation,
-      teams_mode: 'manual',
-      teams: [
-        row('web', 'Web app', ['c'], { status: 'stopped', why: 'Stopped by you' }),
-        row('api', 'Backend', ['b'], {}),
-        row('docs', 'Docs', ['d'], { recipe: '', status: 'done' }),
-        row('qa', 'Quality', ['t'], { recipe: '', status: 'done' }),
-      ],
-    },
-    runs: [run('r', 'waiting_approval')],
-    agents: [
-      agent('r', 'waiting'),
-      agent('r', 'completed', {
-        id: 'c',
-        parent_agent_id: 'r',
-        tool_call_id: '1',
-        role_name: 'Coder',
-        task: 't',
-        depth: 1,
-      }),
-    ],
-    messages: [userMessage('r', 'x'), assistantMessage('m', 'r', '')],
-    toolCalls: [toolCall('1', 'r', 'spawn_agent', 'running', '{"role":"Coder"}', { message_id: 'm' })],
-    fileChanges: [
-      fileChange('f1', 'r', { agent_id: 'c', path: 'a.py', status: 'in_copy' }),
-      fileChange('f2', 'r', { agent_id: 'b', path: 'api.py' }),
-      fileChange('f3', 'r', { agent_id: 'd', path: 'README.md' }),
-    ],
-    questions: [asked],
-  })
-  const { rerender } = render(<MessageList {...handlers} state={state} />)
-  // K-r152: a team stopped, so no "Teams' work is ready": each team says its own state.
-  const line =
-    'Web app stopped: Stopped by you (1 file) · Backend is at its end (1 file) · Docs is at its end (1 file, kept apart) · Quality is at its end (nothing to take in)'
-  expect(screen.getByText(`${line} · The card also takes in what Web app left before it stopped.`)).toBeInTheDocument()
-  // Answered: counted as it was asked - a file changed later is not in it - and what came of it is the answer's.
-  const later = fileChange('f4', 'r', { agent_id: 'b', path: 'more.py', created_at: '2026-10-05T10:09:00Z' })
-  rerender(
-    <MessageList
-      {...handlers}
-      state={{
-        ...state,
-        fileChanges: [...state.fileChanges, later],
-        questions: [{ ...asked, status: 'answered', answer: 'Take in' }],
-      }}
-    />,
-  )
-  expect(
-    screen.getByText(
-      'Web app stopped (1 file) · Backend is at its end (1 file) · Docs is at its end (1 file, kept apart) · Quality is at its end (nothing to take in)',
-    ),
-  ).toBeInTheDocument()
-})
-
-test('K-r152: a team whose lead failed at once is not "ready" in the line', () => {
-  const row = (team_id: string, team: string, agents: string[]) => ({
-    team_id,
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team,
-      recipe: 'Feature',
-      status: 'ready' as const,
-      why: null,
-      steps: [],
-      agents,
-      ended_ready: false,
-      passes: [],
-    },
-  })
-  const base = convState()
-  const asked = question('q', 'r', {
-    tool_call_id: '1',
-    question: 'Ready for you: … Take the work into the project?',
-    options: ['Take in'],
-    leave: true,
-  })
-  const state = convState({
-    conversation: {
-      ...base.conversation,
-      teams_mode: 'manual',
-      teams: [row('docs', 'Docs', ['d']), row('web', 'Web app', ['w'])],
-    },
-    runs: [run('r', 'waiting_approval')],
-    agents: [
-      agent('r', 'waiting'),
-      agent('r', 'completed', { id: 'd', parent_agent_id: 'r', role_name: 'Docs lead', depth: 1 }),
-      agent('r', 'failed', { id: 'w', parent_agent_id: 'r', role_name: 'Web app lead', depth: 1 }),
-    ],
-    messages: [userMessage('r', 'x'), assistantMessage('m', 'r', '')],
-    toolCalls: [toolCall('1', 'r', 'spawn_agent', 'running', '{"role":"Coder"}', { message_id: 'm' })],
-    fileChanges: [fileChange('f1', 'r', { agent_id: 'd', path: 'README.md' })],
-    questions: [asked],
-  })
-  render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByText('Docs is at its end (1 file) · Web app failed (0 files)')).toBeInTheDocument()
-})
 
 test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ’s record under it; KOLONİ’s frame of it is not shown', async () => {
   const report =
@@ -801,22 +586,30 @@ test('a recipe’s question, put in the call that opened its step’s agent, is 
     questions: [
       question('q', 'r', {
         tool_call_id: '1',
-        question: 'Web app: Write the spec is done. Go on with the Feature recipe?',
-        options: ['Go on', 'Stop'],
+        question: 'Web app: Write the spec failed (Spec writer). Try it again, skip it, or stop the Feature recipe?',
+        options: ['Try again', 'Skip', 'Stop'],
         leave: true,
       }),
     ],
   })
   const { rerender } = render(<MessageList {...handlers} state={state} onAnswer={onAnswer} />)
   expect(screen.getByRole('button', { name: /Spec writer.*Write the spec/ })).toBeInTheDocument()
-  expect(screen.getByText('Go on with the recipe?')).toHaveClass('cmd-approval-kicker')
-  expect(screen.getByText('Web app: Write the spec is done. Go on with the Feature recipe?')).toHaveClass('card-said')
-  await userEvent.click(screen.getByRole('button', { name: 'Go on' }))
-  expect(onAnswer).toHaveBeenCalledWith('q', 'Go on')
+  expect(screen.getByText('KOLONİ needs your word')).toHaveClass('cmd-approval-kicker')
+  expect(
+    screen.getByText(
+      'Web app: Write the spec failed (Spec writer). Try it again, skip it, or stop the Feature recipe?',
+    ),
+  ).toHaveClass('card-said')
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  expect(onAnswer).toHaveBeenCalledWith('q', 'Skip')
   // answered: what was asked and said stays, and no card
-  const answered = { ...state.questions[0], status: 'answered' as const, answer: 'Go on' }
+  const answered = { ...state.questions[0], status: 'answered' as const, answer: 'Skip' }
   rerender(<MessageList {...handlers} state={{ ...state, questions: [answered] }} onAnswer={onAnswer} />)
-  expect(screen.getByText('Web app: Write the spec is done. Go on with the Feature recipe?')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Web app: Write the spec failed (Spec writer). Try it again, skip it, or stop the Feature recipe?',
+    ),
+  ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   // the recipe's next question, in the same call: under the first, and answered there
   const takeIn = question('q2', 'r', {
@@ -840,50 +633,6 @@ test('a spawn that never opened an agent stays an ordinary tool row', () => {
   render(<MessageList {...handlers} state={state} />)
   expect(screen.getByRole('button', { name: /spawn_agent Nobody/ })).toBeInTheDocument()
   expect(screen.queryByText('Open this sub-agent?')).not.toBeInTheDocument()
-})
-
-test('the Lead’s pick of teams stands in the chat as its own line, not folded into a run (slice 84b)', () => {
-  const state = convState({
-    runs: [run('r', 'completed')],
-    agents: [agent('r', 'completed')],
-    messages: [userMessage('r', 'x'), assistantMessage('m', 'r', '')],
-    toolCalls: [
-      toolCall('1', 'r', 'read_file', 'succeeded', '{"path":"a.py"}', { message_id: 'm' }),
-      toolCall('2', 'r', 'read_file', 'succeeded', '{"path":"b.py"}', { message_id: 'm' }),
-      toolCall('3', 'r', 'pick_teams', 'succeeded', '{"teams":[{"team":"Docs","why":"it is words"}]}', {
-        message_id: 'm',
-      }),
-    ],
-  })
-  render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByRole('button', { name: /pick_teams Docs: it is words/ })).toBeVisible()
-})
-
-test('a role an agent wants to create is asked for under its call', async () => {
-  const onDecideRole = vi.fn().mockResolvedValue(undefined)
-  const state = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [agent('r')],
-    messages: [userMessage('r', 'x'), assistantMessage('m', 'r', '')],
-    toolCalls: [
-      toolCall('1', 'r', 'create_role', 'running', '{"name":"Documenter","tools":["read_file"]}', { message_id: 'm' }),
-    ],
-    pendingRoles: [
-      {
-        tool_call_id: '1',
-        run_id: 'r',
-        agent_id: 'r',
-        name: 'Documenter',
-        description: '',
-        instructions: '',
-        tools: ['read_file'],
-      },
-    ],
-  })
-  render(<MessageList {...handlers} state={state} onDecideRole={onDecideRole} />)
-  expect(screen.getByRole('button', { name: /create_role Documenter/ })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
-  expect(onDecideRole).toHaveBeenCalledWith('1', 'approve')
 })
 
 // A lead that opened a Planner, which opened a Coder; each of them asks for something.
@@ -918,17 +667,6 @@ const asking = convState({
   ],
   messages: [userMessage('r', 'go'), assistantMessage('m', 'r', '')],
   toolCalls: [toolCall('1', 'r', 'spawn_agent', 'running', '{"role":"Planner"}', { message_id: 'm' })],
-  pendingRoles: [
-    {
-      tool_call_id: '9',
-      run_id: 'r',
-      agent_id: 'planner',
-      name: 'Documenter',
-      description: '',
-      instructions: '',
-      tools: ['read_file'],
-    },
-  ],
   commands: [
     command('k1', 'r', {
       agent_id: 'coder',
@@ -957,10 +695,8 @@ test('what sub-agents ask for is answered in the chat, each request naming who a
       onDecideSpawn={onDecideSpawn}
     />,
   )
-  expect(screen.getAllByText('Planner asks')).toHaveLength(2) // its role, and the Tester it wants
+  expect(screen.getAllByText('Planner asks')).toHaveLength(1) // the Tester it wants
   expect(screen.getAllByText('Coder asks')).toHaveLength(2) // its command and its file change
-  await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
-  expect(onDecideRole).toHaveBeenCalledWith('9', 'approve')
   await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
   expect(onDecideCommand).toHaveBeenCalledWith('k1', 'once')
   await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
@@ -992,7 +728,6 @@ test('a sub-agent’s command card says why it is asked, as its call’s record 
 test('requests that were answered leave the chat', () => {
   const settled = {
     ...asking,
-    pendingRoles: [],
     commands: [command('k1', 'r', { agent_id: 'coder' })],
     fileChanges: [fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' })],
     agents: asking.agents.map(a => (a.id === 'tester' ? { ...a, status: 'running' as const } : a)),
@@ -1167,7 +902,6 @@ test('a question from two levels down is still answered in the chat', async () =
   const onAnswer = vi.fn().mockResolvedValue(undefined)
   const state = {
     ...asking,
-    pendingRoles: [],
     commands: [],
     fileChanges: [],
     questions: [
@@ -1469,7 +1203,7 @@ test('slice 107: a message taken off the queue has no ⋯ and a click draws noth
   expect(screen.getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual(['Copy'])
 })
 
-test('a lead opened for another team’s request is the request’s card; a command approved but not started says it waits for a place', () => {
+test('an old chat’s lead opened for another team’s request is a plain row; a command approved but not started says it waits for a place', () => {
   const state = convState({
     runs: [run('r')],
     messages: [userMessage('r', 'go'), assistantMessage('m', 'r', '')],
@@ -1510,11 +1244,8 @@ test('a lead opened for another team’s request is the request’s card; a comm
     ],
   })
   const { container } = render(<MessageList {...handlers} state={state} />)
-  const card = container.querySelector('.request-card')
-  expect(card).toHaveTextContent('→ Backend')
-  expect(card).toHaveTextContent('GET /items')
-  expect(card).not.toHaveTextContent('in pages')
-  expect(container.querySelector('.request-card-line')).toHaveAttribute('title', 'Show its lead on the canvas')
+  expect(container.querySelector('.request-card')).toBeNull()
+  expect(screen.getByText('Backend lead')).toBeInTheDocument()
   expect(screen.getByText(/^Approved — it starts once its agent has a place among the agents at work/)).toHaveAttribute(
     'role',
     'note',
@@ -2087,6 +1818,86 @@ test('at a turn’s end everything before the answer is one closed "Completed N 
   expect(fold).not.toContainElement(screen.getByText('It greets twice.'))
   expect(fold).not.toContainElement(container.querySelector('footer.turn-foot') as HTMLElement)
   expect(fold.closest('article')).toHaveClass('turn')
+})
+
+test('an old chat’s KOLONİ line that a recipe was not used folds as an ordinary line of its does', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const unused = "Web app's Feature recipe was not used in this answer: the Orchestrator opened Coder, Tester itself."
+  const { container } = render(
+    <MessageList
+      {...handlers}
+      state={{ ...state, messages: [...state.messages, said('k1', unused), said('k2', 'Tester was not opened.')] }}
+    />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(within(fold).getByText(unused)).toBeInTheDocument()
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
+test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, and of the Orchestrator’s word on an /evolve stay in sight beside the fold', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
+  const inReply =
+    'Coder asked while the Orchestrator waited for its reply: "Strict or lenient?" - it was told to ask in its reply.'
+  const [again, ended] = ['Evolve: round 2 of 3 opened by the Orchestrator - why.', 'Evolve ended after round 1 of 3.']
+  const lines = [unanswered, inReply, 'Tester was not opened.', again, ended].map((one, at) => said(`k${at}`, one))
+  const { container } = render(
+    <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  for (const line of [unanswered, inReply, again, ended]) expect(fold).not.toContainElement(screen.getByText(line))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
+test('KOLONİ’s lines that a commit or a merge went over changes it has no record of the Orchestrator making stay in sight beside the fold (G109)', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const commit =
+    'The commit 3f2a91c0d1e2 (Add lastWord) also holds uncommitted changes that were in lib/text.js and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, git reset --soft 3f2a91c0d1e2~1 takes this commit and any after it back, with no change lost.'
+  const merged =
+    "Merged Coder's work over changes in lib/text.js that were not committed when it began - by KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert 3f2a91c0d1e2 takes the merge back."
+  const lines = [said('k1', commit), said('k2', merged), said('k3', 'Tester was not opened.')]
+  const { container } = render(
+    <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(commit))
+  expect(fold).not.toContainElement(screen.getByText(merged))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
+test('KOLONİ’s line that you did not answer the Orchestrator’s question in its minutes stays in sight beside the fold (k-soru-2)', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const went =
+    'You did not answer the Orchestrator\'s question in 5 minutes: "Strict or lenient?" - it went on without your answer, deciding what can be undone itself; its answer says what it decided and what waits for you.'
+  const { container } = render(
+    <MessageList
+      {...handlers}
+      state={{ ...state, messages: [...state.messages, said('k1', went), said('k2', 'Tester was not opened.')] }}
+    />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(went))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
 test('under two steps before the answer nothing folds', () => {

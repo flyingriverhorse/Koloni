@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sentAt, topicOf } from '../canvas/thread.fixtures'
-import type { Project, Provider } from '../api/types'
+import type { Provider } from '../api/types'
 import {
   agent,
   assistantMessage,
@@ -161,14 +161,12 @@ test('the window says which of KOLONİ’s rules nobody watches the way its CLI 
     'reading secret files (.env, keys): its read-only commands run without asking',
     'reading files outside the project, the same way',
   ]
-  const here = 'its commands run on this machine, not in the project’s Docker'
   useApp.setState({
     providers: [
       {
         name: 'Codex',
         kind: 'codex_cli',
         not_watched: { native: rules },
-        not_watched_in_docker: { native: [...rules, here] },
       },
     ] as unknown as Provider[],
   })
@@ -189,15 +187,8 @@ test('the window says which of KOLONİ’s rules nobody watches the way its CLI 
         .getAllByRole('listitem')
         .map(item => item.textContent),
     ).toEqual(rules)
-    cleanup()
-    // Its project runs its commands in Docker: its CLI's own run on this machine, and it says so.
-    useApp.setState({ projects: [{ id: 'p', exec_location: 'docker' }] as Project[], projectId: 'p' })
-    render(
-      <AgentWindow state={fresh} agentId="lead" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
-    )
-    expect(screen.getByText(here)).toBeInTheDocument()
   } finally {
-    useApp.setState({ providers: [], projects: [], projectId: null })
+    useApp.setState({ providers: [] })
   }
 })
 

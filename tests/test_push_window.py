@@ -35,7 +35,7 @@ def test_a_take_back_answered_on_a_card_never_falls_out_while_the_standing_word_
     # (the review: answers were cut to the newest 6 alone - six more answers after "Stop pushing"
     # pushed it out while the standing word stayed quotable)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     run_id = _sent(client, cid, STANDING)
     with client.app.state.session_factory() as session:
         agent = session.scalar(select(Agent.id).where(Agent.run_id == run_id))
@@ -55,31 +55,67 @@ def test_a_take_back_answered_on_a_card_never_falls_out_while_the_standing_word_
             )
         session.commit()
         said = push_words.timeline(session, cid)
-        words = push_words.typed_words(session, cid, run_id)
-    # (one window: the newest `MOST_MESSAGES` of all their words - the standing word is older)
-    assert len(said) == judge.MOST_MESSAGES and not any(one.asks for one in said), said
-    assert words == []
+    # (one window: the newest `MOST_MESSAGES` of all their words - the standing word is older. An
+    # answer to the Orchestrator's own question is one of them, its question shown beside it -
+    # k-push-2 G103 - and counted nothing: six answers, six questions)
+    answers = [one for one in said if not one.asked]
+    assert len(answers) == judge.MOST_MESSAGES and all(one.answer for one in answers), said
+    assert [one.text for one in said if one.asked] == ["?"] * judge.MOST_MESSAGES, said
     assert "Stop pushing" not in " ".join(one.text for one in said)
+
+
+def test_answered_questions_never_push_a_typed_take_back_or_the_standing_word_out(
+    make_client, project_dir
+):
+    # (k-push-2 G103: each answered question of the Orchestrator's adds its question's lines - a
+    # model's words, counted nothing: four long ones after "Stop pushing" leave it and the
+    # standing word in, where counted they would cut the window by characters)
+    client, _model = make_client([text("ok"), text("ok")])
+    cid = chat_at(client, project_dir)
+    _sent(client, cid, STANDING)
+    stop = "Stop pushing for now."
+    run_id = _sent(client, cid, stop)
+    long = "\n".join(["Which of these? " + "q" * 300] * 20)
+    with client.app.state.session_factory() as session:
+        agent = session.scalar(select(Agent.id).where(Agent.run_id == run_id))
+        at = now()
+        for n in range(4):
+            session.add(
+                Question(
+                    run_id=run_id,
+                    agent_id=agent,
+                    question=long,
+                    options=[],
+                    status="answered",
+                    answer=f"Option {n}",
+                    answered_at=at + timedelta(seconds=n + 1),
+                )
+            )
+        session.commit()
+        said = push_words.timeline(session, cid)
+    typed = [one.text for one in said if one.asks and not one.answer]
+    assert typed == [STANDING, stop], said
+    assert [one.text for one in said if one.answer] == [f"Option {n}" for n in range(4)], said
 
 
 def test_the_window_is_cut_by_characters_too_and_an_ask_older_than_it_is_gone(
     make_client, project_dir
 ):
     client, _model = make_client([text("ok"), text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     _sent(client, cid, "Push it.")
     second = _sent(client, cid, "Fix the footer. " + "x" * (judge.MOST_CHARS - 20))
     with client.app.state.session_factory() as session:
         said = push_words.timeline(session, cid)
         assert [one.asks for one in said] == [True] and "Push it." not in said[0].text
-        words = push_words.typed_words(session, cid, second)
-        assert [one.now for one in words] == [True] and "Push it." not in words[0].text
+        (now,) = push_words.read(session, cid, second)[0]
+        assert now.when == "now" and "Push it." not in now.text, now
 
 
 def test_a_word_queued_after_this_turn_can_take_back(make_client, project_dir):
     # (the review: "Wait - do not push yet." sent After this turn never reached the question)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     run_id = _sent(client, cid, "Fix the footer. Push it.")
     with client.app.state.session_factory() as session:
         turn = session.get_one(Run, run_id)
@@ -102,7 +138,7 @@ def test_a_word_queued_after_this_turn_can_take_back(make_client, project_dir):
         session.commit()
         said = push_words.timeline(session, cid)
         assert [(one.asks, one.text) for one in said][-1] == (False, wait), said
-        assert [one.text for one in push_words.typed_words(session, cid, run_id)] == [
+        assert [one.text for one in push_words.read(session, cid, run_id)[0] if one.asks] == [
             "Fix the footer. Push it."
         ]
 
@@ -111,7 +147,7 @@ def test_fix_it_s_reply_by_its_own_route_can_take_back(make_client, project_dir)
     # (`app/api/runs.py` held fix: a turn KOLONİ starts with the user's reply in it - not theirs to
     # quote, theirs to take back with)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     run_id = _sent(client, cid, "Fix the footer. Push it.")
     with client.app.state.session_factory() as session:
         turn = session.get_one(Run, run_id)
@@ -142,7 +178,7 @@ NO = "No, don't push it yet."
 def _planned(make_client, project_dir):
     """A plan's request, the planner's question answered "no", then its work on the user's click."""
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     plan = _sent(client, cid, REQUEST)
     with client.app.state.session_factory() as session:
         agent = session.scalar(select(Agent.id).where(Agent.run_id == plan))
@@ -179,14 +215,25 @@ def _planned(make_client, project_dir):
 def test_a_no_to_the_planners_question_before_approval_still_holds(make_client, project_dir):
     client, cid, work = _planned(make_client, project_dir)
     with client.app.state.session_factory() as session:
-        _words, said, _short = push_words.read(session, cid, work)
-    # (the request where it was typed, the "no" after it: never asked again by the approval)
-    assert [one.text for one in said] == [REQUEST, NO], said
+        said, _short = push_words.read(session, cid, work)
+    # (the request where it was typed, the "no" after it: never asked again by the approval. The
+    # planner is the Orchestrator of the plan's turn: the "no" is the user's own word beside its
+    # question - k-push-2 G103 - of the same request's work, as the request is: being answered)
+    assert [(one.text, one.when) for one in said] == [
+        (REQUEST, "now"),
+        ("Push it too?", ""),
+        (NO, "now"),
+    ], said
+    assert [one.answer for one in said] == [False, False, True] and said[1].asked, said
 
 
 def test_the_plans_request_is_read_once(make_client, project_dir):
     client, cid, work = _planned(make_client, project_dir)
     with client.app.state.session_factory() as session:
-        words, said, _short = push_words.read(session, cid, work)
-    assert [(one.text, one.now) for one in words] == [(REQUEST, True)], words
+        said, _short = push_words.read(session, cid, work)
+    # (the request once - neither the plan's message beside the work's, nor inside the question)
+    assert [(one.text, one.when) for one in said if one.asks and not one.answer] == [
+        (REQUEST, "now")
+    ], said
     assert [one.text for one in said].count(REQUEST) == 1, said
+    assert not any(REQUEST in one.text for one in said if one.asked or one.answer), said

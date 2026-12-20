@@ -497,7 +497,7 @@ def test_a_number_that_is_not_one_keeps_no_tool_and_fails_no_step(
         ), name
     assert client.get("/api/mcp-servers").status_code == 200  # and the page still comes
     give(client, "Lead", "odd")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"})
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -583,7 +583,7 @@ def test_the_question_is_kolonis_own_and_shows_what_is_sent(
     client, _ = make_client([step(call("fake__echo", sent)), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert question["leave"] is True and question["options"] == ["Allow", "Deny"]
     # what does not show is written out; other letters are left to be read

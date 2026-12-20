@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AgentWindow } from '../agents/AgentWindow'
 import { ROLE_TOOLS } from '../agents/roleTools'
-import { chatColours } from '../agents/teamRun'
 import { ApiError } from '../api/client'
 import { EVENT_TYPES } from '../api/sse'
 import type { ChannelMessage } from '../api/types'
@@ -72,11 +71,14 @@ test('a role can be given the two notebook tools', () => {
   const hints = Object.fromEntries(ROLE_TOOLS.map(tool => [tool.name, tool.hint]))
   expect(hints.post_note).toBe('leave notes on the shared notebook')
   expect(hints.read_notes).toBe('read the shared notebook')
-  // in the order the server keeps them: the backlog's tiles (63b) before the notebook, the two memory tools after (slice 17)
-  expect(ROLE_TOOLS.map(tool => tool.name).slice(-7)).toEqual([
+  // in the order the server keeps them: the backlog's tiles (63b), a knowledge's two (k-uzman-kutucuk) before the
+  // notebook, the two memory tools after (slice 17)
+  expect(ROLE_TOOLS.map(tool => tool.name).slice(-9)).toEqual([
     'read_backlog',
     'add_task',
     'change_task',
+    'learn',
+    'lookup',
     'post_note',
     'read_notes',
     'remember',
@@ -393,28 +395,15 @@ test('a note’s row opens the Notes tab at that note, on its own turn’s noteb
   expect(screen.queryByText('Later.')).not.toBeInTheDocument()
 })
 
-// --- a notebook per team, and KOLONİ's note (K-not-oda) ----------------------------------
+// --- one notebook a turn, and KOLONİ's note (K-not-oda) ----------------------------------
 
-test('a turn with teams has a notebook per team, each in its colour; a note for every team says so; KOLONİ’s note stands apart', () => {
-  const rows = [
-    { team_id: 'web', recipe_id: null, no_recipe: false, picked_by: 'user' as const, why: null, state: null },
-    { team_id: 'docs', recipe_id: null, no_recipe: false, picked_by: 'user' as const, why: null, state: null },
-  ]
+test('a turn’s notes are one notebook; KOLONİ’s note stands apart', () => {
   const teamed = convState({
-    conversation: { ...state.conversation, teams_mode: 'manual', teams: rows },
     runs: [{ ...run('r', 'completed'), ended_at: '2026-10-05T10:09:00Z' }],
     agents: state.agents,
     boardPosts: [
-      note('n1', 'r', { agent_id: 'coder', content: 'web/app.js is mine', team_id: 'web', team: 'Web app' }),
-      note('n2', 'r', {
-        agent_id: 'tester',
-        content: 'the API is /v2',
-        team_id: 'web',
-        team: 'Web app',
-        everyone: true,
-      }),
+      note('n1', 'r', { agent_id: 'coder', content: 'web/app.js is mine' }),
       note('n3', 'r', { agent_id: 'lead', content: 'Docs: wait for the API' }),
-      note('n4', 'r', { agent_id: 'coder', content: 'b.md says /v2', team_id: 'docs', team: 'Docs' }),
       note('n5', 'r', {
         agent_id: null,
         koloni: true,
@@ -424,66 +413,14 @@ test('a turn with teams has a notebook per team, each in its colour; a note for 
     ],
   })
   render(<NotesPanel state={teamed} onWrite={async () => {}} />)
-  const groups = screen.getAllByRole('region')
-  expect(groups.map(g => g.getAttribute('aria-label'))).toEqual(['For every team', 'Web app notes', 'Docs notes'])
-  // the whole turn's first, then each team's, in the order the notes were written
-  expect(groups[1]).toHaveTextContent('web/app.js is mine')
-  expect(groups[1]).toHaveTextContent('the API is /v2')
-  expect(groups[2]).toHaveTextContent('b.md says /v2')
-  const colours = chatColours(teamed)
-  const dot = (group: HTMLElement) => (group.querySelector('.team-dot') as HTMLElement).style.background
-  expect([dot(groups[1]), dot(groups[2])]).toEqual([colours.get('web'), colours.get('docs')].map(c => toCss(c!)))
-  expect(dot(groups[1])).not.toBe(dot(groups[2]))
-  // a team lead's note for every team is marked
-  expect(within(groups[1]).getByText('for every team')).toBeInTheDocument()
-  expect(within(groups[2]).queryByText('for every team')).not.toBeInTheDocument()
+  expect(screen.queryAllByRole('region')).toEqual([])
+  expect(screen.queryByText(/for every team|Web app/)).toBeNull()
   // KOLONİ's note: who wrote it, told apart, and for the next turn
-  const koloni = within(groups[0]).getByText('This turn is done. Done: Coder.').closest('.channel-message')!
+  const koloni = screen.getByText('This turn is done. Done: Coder.').closest('.channel-message')!
   expect(koloni).toHaveClass('note-koloni')
   expect(koloni).toHaveTextContent('KOLONİ')
   expect(koloni).toHaveTextContent('written as this work ended, for the next answer')
-  expect(within(groups[0]).getByText('Docs: wait for the API').closest('.channel-message')).not.toHaveClass(
-    'note-koloni',
-  )
+  expect(screen.getByText('Docs: wait for the API').closest('.channel-message')).not.toHaveClass('note-koloni')
+  // A note is for every agent of its turn.
+  expect(readLine(teamed, teamed.boardPosts[0])).toBe('handed to 0 of 2 · not yet to Orchestrator, Tester')
 })
-
-test('a team’s own note is for its agents and the Lead: another team’s agent is not waited for', () => {
-  const web = { team_id: 'web', recipe_id: null, no_recipe: false, picked_by: 'user' as const, why: null }
-  const ran = {
-    run_id: 'r',
-    team: 'Web app',
-    recipe: '',
-    status: 'running' as const,
-    steps: [],
-    passes: [],
-    agents: ['coder', 'tester'],
-  }
-  const writer = agent('r', 'running', {
-    id: 'docs-writer',
-    parent_agent_id: 'lead',
-    role_name: 'Docs writer',
-    depth: 1,
-  })
-  const teamed = {
-    ...state,
-    conversation: { ...state.conversation, teams_mode: 'manual' as const, teams: [{ ...web, state: ran }] },
-    agents: [...state.agents, writer],
-  }
-  const own = note('n7', 'r', { agent_id: 'tester', team_id: 'web', team: 'Web app' })
-  expect(readLine(teamed, own)).toBe('handed to 0 of 2 · not yet to Orchestrator, Coder')
-  // a team with no recipe: who is in it is the canvas's guess by roles, so only those handed it are named
-  const byRoles = { ...teamed, conversation: { ...teamed.conversation, teams: [{ ...web, state: null }] } }
-  expect(readLine(byRoles, own)).toBe('for Web app only · handed to nobody yet')
-  const handed = { ...byRoles, messages: [...byRoles.messages, handedNote(own, 'coder')] }
-  expect(readLine(handed, own)).toBe('handed to 1 of 1')
-  // for every team: every agent of the turn
-  expect(readLine(teamed, { ...own, everyone: true })).toBe(
-    'handed to 0 of 3 · not yet to Orchestrator, Coder, Docs writer',
-  )
-})
-
-function toCss(colour: string): string {
-  const probe = document.createElement('span')
-  probe.style.background = colour
-  return probe.style.background
-}

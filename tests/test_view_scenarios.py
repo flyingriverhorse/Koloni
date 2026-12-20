@@ -130,7 +130,7 @@ def test_the_page_applied_reads_as_applied_and_its_newest_text_is_shown(
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")  # changes are applied
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")  # changes are applied
     wait_run(client, cid, run_id)
     (view,) = views(client, cid)  # one line for one file
     assert view["status"] == "applied"

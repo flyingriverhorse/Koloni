@@ -142,7 +142,7 @@ class StoryBranchMixin:
 
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
-            mode, project_id = conversation.permission_mode, conversation.project_id
+            project_id = conversation.project_id
         branch, start = copy.branch or "", copy.start
         held, secrets = self._held_before(branch, project_id)
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))
@@ -152,7 +152,7 @@ class StoryBranchMixin:
             return gone  # (a secret given this turn: never kept on a card a later click merges)
         files: dict[str, dict] = {}
         if look is not None and look["tip"]:
-            files = await asyncio.to_thread(_branch_files, copy, look, mode, None)
+            files = await asyncio.to_thread(_branch_files, copy, look, None)
         # (Named as a secret in its agent's own commits: said first on the card, as `_branch_ready`
         # says it - its Merge is the user's word on it.)
         named = _named_in((look or {}).get("files") or {})
@@ -173,6 +173,7 @@ class StoryBranchMixin:
             "held": held,
             "secrets": secrets,
             "named": named,
+            "config": copy.config_at,  # (git's settings as its work first began: `_pr_held`)
         }
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, why, (files, state))
@@ -260,7 +261,7 @@ class StoryBranchMixin:
                     .limit(1)
                 )
         first = ((task or "").strip().splitlines() or [copy.branch or ""])[0]
-        return pr_words.titled(first, copy.every_secret())[:COMMIT_LINE]
+        return pr_words.within(pr_words.titled(first, copy.every_secret()), COMMIT_LINE)
 
     def _merge_asks(
         self: "AgentRunner",
@@ -289,10 +290,12 @@ class StoryBranchMixin:
         yours, said_too = self._branch_notes(copy, look, project_id)
         # (What the share changes of what the user had not committed when it began.)
         over = look.get("over") and BRANCH_OVER_YOURS.format(files=paths_said(look["over"]))
+        # (but those take_in found the chat Orchestrator's own: `waiting.lead_look`'s "own_over")
+        let_go = set(look.get("own_over") or ())
         asks = bool(
             look["drift"]
             or special
-            or over
+            or set(look.get("over") or ()) - let_go
             or any(one["note"] for one in files.values() if one["state"] == "ready")
         )
         return blocked, yours or look["drift"] or special or over or None, asks, said_too

@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
 from app.agent.ctx import Ctx, announce_memory
-from app.agent.proof_mixin import PROOF_CALL
 from app.agent.summary import (
     _compacted,
     _in_words,
@@ -32,7 +31,6 @@ from app.agent.summary import (
     _trim_to_budget,
     compact_at,
 )
-from app.agent.take_in_texts import PR_WAY_TOLD
 from app.agent.words import (
     FINDING_KINDS,
     FROM,
@@ -41,9 +39,12 @@ from app.agent.words import (
     IMAGE_SHOWN,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
+    REVIEW_YOURS,
+    TESTS_YOURS,
     UNFINISHED,
 )
 from app.checked import ledger
+from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     BoardPost,
@@ -65,7 +66,7 @@ from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import LEARN, find_role, shown_name, tools_off
+from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
 from app.teams.team import guide, quoted
 from app.todo import stories, topics
 from app.toolbox import browser, web
@@ -116,30 +117,18 @@ LANGUAGE_PROMPT = (
 )
 # With "Answer in" set, every agent is told to write in it (`kept.write_in`, in the Orchestrator's
 # place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
-# "Nothing" is said in English words (`summary.NOTHING_CHECKED`, `NO_FINDINGS`): told exactly.
+# "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.
 # shortcut: what is read off free words in English (`handoff._ERROR`) goes unseen in another
-# language; COULD_NOT knows Turkish too. Add that language's words where a missed one is met.
+# language. Add that language's words where a missed one is met.
 KEPT_ENGLISH = (
     "`## Findings`, a finding's `| kind: <kind> | role: <role> | blocking` (or `| suggestion`) "
-    f"with its kind ({', '.join(FINDING_KINDS)}) and the role's name as given, `Checked:`, "
+    f"with its kind ({', '.join(FINDING_KINDS)}) and the role's name as given, "
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
     + f", `{stories.STORY_NOTE}`, "
     f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
-    "found or nothing checked write exactly `Findings: none` or `Checked: none`"
-)
-# Told to the Orchestrator only, while its conversation has it hand code to sub-agents:
-# it is not given the tools that write files, and "Do small jobs yourself" is not for those.
-HANDS_CODE_PROMPT = (
-    "Hand every change to files to a sub-agent (a Coder for code; a Reviewer to review): "
-    "you are not given the tools that write files, and do not write them through commands "
-    "either. Read, plan, ask and check yourself."
-)
-# Told to the Orchestrator only, while its conversation has it decide: it keeps its write tools.
-DECIDES_PROMPT = (
-    "Make a small change to files yourself (one or two files, a few lines). "
-    "Hand bigger work to a sub-agent (a Coder for code; a Reviewer to review)."
+    "found write exactly `Findings: none`"
 )
 # Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
 SAY_PROMPT = (
@@ -157,13 +146,22 @@ ASK_PROMPT = (
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
 # has ASK_NOT_REPORT). Deciding comes first, the card only where the decision is the user's: a
 # model takes the first way it reads, and this is no call to ask more. A turn that ends on a
-# question is not forbidden, but not offered either: a recipe's Orchestrator may never end its
-# turn to ask (RECIPE_RULES), and a night job's question waits for nobody.
+# question is not forbidden, but not offered either: a night job's question waits for nobody.
 ASKED_IN_WORDS = (
     "Never write a question to the user and then carry on in the same turn as if it were "
     "answered: decide yourself and say what you decided, or, where the decision is theirs, ask "
     "with ask_user and wait. Never tell another agent the user approved or chose anything they "
     "did not say themselves."
+)
+# The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
+# main session reads "I'm off to bed": no detector, no setting, no state of KOLONİ's (k-soru-2).
+# Its own question left unanswered in Settings' minutes comes back the same way (`AWAY_LEFT`);
+# {record} as there (`_record_where`: note_decision only where it is offered and shown).
+USER_AWAY = (
+    'If the user said they are away, or not to be asked ("I\'m going to bed", "don\'t ask me, '
+    'just decide"), do not ask and wait: decide what can be undone yourself and record it '
+    "{record}, leave what is outward or cannot be undone for them, and say so in your "
+    "answer. Their later word that they are back undoes that."
 )
 SUB_AGENT_PROMPT = (
     "Your name here is {name}. Your task comes from the {parent} (your opener). When you are "
@@ -171,8 +169,8 @@ SUB_AGENT_PROMPT = (
 )
 # Seen live: a Codex Coder asked in its report and ended; after it, to one that has ask_user.
 ASK_NOT_REPORT = (
-    "A question for the user goes in ask_user, never in your report: once you "
-    "report, your work is over and nobody answers it."
+    "A question goes in ask_user, never in your report: the Orchestrator answers it or asks "
+    "the user. Once you report, your work is over and nobody answers it."
 )
 # After it, to one that has post_note (once, in a three-team run, nobody wrote on the notebook).
 NOTE_PROMPT = (
@@ -192,7 +190,7 @@ FINDINGS_PROMPT = (
     "no finding: say it on a line of its own before that section, `Already failing before: "
     "<what>`."
 )
-# ...and what it is told in place of FINDINGS_PROMPT and CHECKED_PROMPT.
+# ...and what it is told in place of FINDINGS_PROMPT.
 SCHEMA_FINDINGS_PROMPT = (
     "Hand your report in with StructuredOutput. `report` is your report in words, with no "
     "finding in it: each finding goes in `findings` only - what it is, its kind (one of "
@@ -202,21 +200,6 @@ SCHEMA_FINDINGS_PROMPT = (
     "a nicety, style or idea is not blocking. With nothing found, `findings` is empty. A finding "
     "is about the work you were given to check; what was already failing before it (an old "
     "broken test, say) is no finding: it goes in `failing_before`."
-)
-SCHEMA_CHECKED_PROMPT = (
-    "Say what you checked in `checked`: the files you read, the commands you ran and what they "
-    "gave. A review that says nothing was found but not what it checked does not pass."
-)
-# Told after it to an agent of a recipe's review step - a pass needs what was checked.
-CHECKED_PROMPT = (
-    "Before that section, say what you checked in one line: `Checked: <the files you read, the "
-    "commands you ran and what they gave>`. A review that says nothing was found but not what "
-    "it checked does not pass."
-)
-# ...and to one whose step goes on to a step that runs only if a problem was found (a fix).
-FIX_AFTER_PROMPT = (
-    "Here every test or command that fails is a finding, failing before or not: the step after "
-    "yours fixes what you find. Never end with `Findings: none` while one fails."
 )
 
 # The line `ledger.did` adds under a report, said to whoever reads reports.
@@ -235,8 +218,7 @@ HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings, each for a role: hand each blocking finding "
     "to the role it names, by opening that role with spawn_agent and findings_from set to the "
     "agent that found it - one about what the user asked for; tell the user of the others and "
-    "of every suggestion, do not have them done. In a recipe, its loop's findings are handed "
-    "on as it goes back. "
+    "of every suggestion, do not have them done. "
     # Seen live: "Coder waits for your answer" of a Coder that had finished
     "A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "
@@ -248,6 +230,13 @@ BRIEF_PROMPT = (
     "A question or a lookup you answer yourself, and work that would end in about three tool "
     "calls you do yourself: no sub-agent for those. A comparison, or a review from different "
     "angles, takes two to four sub-agents."
+)
+# G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
+# Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
+# to a role that opens agents and has none of the write tiles (`_history_head`).
+NO_WRITES_PROMPT = (
+    "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
+    "that needs no leave from the user - and do not make the change yourself through a command."
 )
 # Seen live: an Orchestrator woken for each sub-agent's report wrote its whole Done /
 # In progress / Not verified report each time, five in one turn. Said to one that opens sub-agents.
@@ -379,25 +368,49 @@ MCP_PROMPT = (
     "them, so give them full paths. The folder you work in has the full path {root}"
 )
 # Said to a CLI in a project that is a git repository, as git was when the turn
-# began: the branch is the repository's, and quoted.
-GIT_PROMPT = (
-    "Git: the project is a git repository, on {branch}. {where} Don't switch branches, open "
-    "worktrees, commit or merge - KOLONİ does that. If you must, ask the user first, and say "
-    "why and which branch it should be merged into.{report}"
-)
+# began: the branch is the repository's, and quoted. Only what is so for where it works: until
+# 0.2.1 every CLI was told "Don't ... commit or merge - KOLONİ does that. If you must, ask first
+# with ask_user" - untrue for the Orchestrator, which commits its own work (no commit is made for
+# it), and G98 (live): one asked the user for leave to commit its own edit.
+GIT_PROMPT = "Git: the project is a git repository, on {branch}. {where}{report}"
 GIT_IN_PROJECT = "You work in the project itself."
-GIT_IN_COPY = (
-    "You work in a copy of it, which is not a git repository: KOLONİ takes your changes "
-    "into the project when your work is over."
+# ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
+# another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
+GIT_TAKE_IN = (
+    " Commit your own work with git where the work calls for it - that needs no leave from the "
+    "user. Another agent's work comes in with take_in, not with a merge of your own."
 )
-GIT_REPORT = " If you did any of it, call report_git right after."
+# ...to one in its branch's worktree: KOLONİ commits there at its end (`_commit_line`), from that
+# branch alone (`git.commit_branch` refuses a worktree switched to another).
+GIT_ON_BRANCH = (
+    "You work in a worktree of it on its branch {own}: KOLONİ commits what you changed there when "
+    "your work ends, and your own commits there go with it. Stay on that branch - KOLONİ commits "
+    "from it - and merge nothing: your work is taken in from its card."
+)
+GIT_IN_COPY = (
+    "You work in a copy of it, which is not a git repository: when your work is over, your changes "
+    "are taken into the project from its card."
+)
+GIT_REPORT = (
+    " If you switch a branch, open a worktree, commit or merge with your own git, call report_git "
+    "right after."
+)
 
 
-def git_prompt(branch: str, in_copy: bool, reports: bool) -> str:
-    """The git section of a CLI's instructions."""
+def git_prompt(
+    branch: str, in_copy: bool, reports: bool, own: str = "", takes_in: bool = False
+) -> str:
+    """The git section of a CLI's instructions: `own`, the branch of the worktree it works in;
+    `takes_in`, offered take_in."""
+    if own:
+        where = GIT_ON_BRANCH.format(own=quoted(own))
+    elif in_copy:
+        where = GIT_IN_COPY
+    else:
+        where = GIT_IN_PROJECT + (GIT_TAKE_IN if takes_in else "")
     return GIT_PROMPT.format(
         branch=f"branch {quoted(branch)}" if branch else "no branch (a detached HEAD)",
-        where=GIT_IN_COPY if in_copy else GIT_IN_PROJECT,
+        where=where,
         report=GIT_REPORT if reports else "",
     )
 
@@ -442,13 +455,8 @@ STARTED_BY = (
 LEDGERS_KEPT = 500  # turns' records held in memory (`AgentRunner._ledgers`)
 
 
-def shell_note(location: str, image: str | None) -> str:
+def shell_note() -> str:
     """One sentence telling the model where its commands run and in which shell."""
-    if location == "docker":
-        return (
-            f"Commands run with sh in a fresh Docker container ({image}) that has the project "
-            "folder mounted at /workspace; nothing outside that folder is kept between commands."
-        )
     return (
         f"Commands run on this machine in {shell_name()}, starting in the project folder."
         + shell_writes()
@@ -824,7 +832,7 @@ class ContextMixin:
 
     def _alone(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a turn's Orchestrator worked alone: no other agent of the turn on record (a
-        sub-agent, one in a discussion - at work or back), no recipe's row.
+        sub-agent, one in a discussion - at work or back).
         Only such an Orchestrator is started again by itself (`_summarised_again`): nothing of its
         turn is left open for a second start to lose or do twice.
         shortcut: the narrow first version - an Orchestrator whose sub-agents are all back, say, is
@@ -835,7 +843,7 @@ class ContextMixin:
                 .where(Agent.run_id == ctx.run_id, Agent.id != ctx.agent_id)
                 .limit(1)
             )
-        return others is None and not self._in_a_recipe(ctx)
+        return others is None
 
     async def _summarised_again(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> bool:
         """An Orchestrator refused for its size, about to be started again (`_loop_again`): its
@@ -1269,9 +1277,9 @@ class ContextMixin:
                 .where(ToolCall.message_id.in_(ids[at : at + 900]))
                 .order_by(ToolCall.seq)
             ):
-                # (Not KOLONİ's own end-of-turn test run, put on an answer after the fact: that
-                # answer is sent back as it was given - its thinking too. `ProofMixin`,
-                # `PROOF_CALL`.)
+                # (Not an old chat's KOLONİ test run, put on an answer after the fact - run_checks'
+                # or an end check's, before 0.2.1: that answer is sent back as it was given - its
+                # thinking too. `PROOF_CALL`.)
                 if not call.provider_call_id.startswith(PROOF_CALL):
                     calls.setdefault(call.message_id, []).append(call)
         return calls
@@ -1288,7 +1296,7 @@ class ContextMixin:
             .join(Conversation, Conversation.project_id == Project.id)
             .where(Conversation.id == cid)
         )
-        where = shell_note(project.exec_location, project.docker_image) if project else ""
+        where = shell_note() if project else ""
         reads = PLAIN_READS_PROMPT if "read_file" in has else ""
         # Where it works right now, said again at each step: its copy's folder from the
         # step after the copy is made - the project's path would lead into the project.
@@ -1315,17 +1323,27 @@ class ContextMixin:
                 if turn.spoken.get("style"):
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
-            system += "\n\n" + ASK_PROMPT + (" " + ASKED_IN_WORDS if ctx.depth == 0 else "")
+            system += "\n\n" + ASK_PROMPT
+            away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
+            system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)
+            # (its tiles, not what is offered: a CLI that writes with its own tools is offered none;
+            # not where nobody writes - a chat with no folder, a plan answer)
+            writes = any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM))
+            if not (writes or root is None or (turn is not None and turn.plan_turn)):
+                system += "\n\n" + NO_WRITES_PROMPT
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)
             system += "\n\n" + MCP_PROMPT.format(root=here)
         if (seen := self._git_of(ctx)) is not None:
-            system += "\n\n" + git_prompt(seen["branch"], copy is not None, self._reports_git(ctx))
+            own = (copy.branch or "") if copy is not None else ""
+            reports, takes_in = self._reports_git(ctx), "take_in" in has
+            told = git_prompt(seen["branch"], copy is not None, reports, own, takes_in)
+            system += "\n\n" + told
             # A CLI told of git: one of the turn's, named for what git shows at its end.
             self._git_clis.setdefault(ctx.run_id, {})[ctx.agent_id] = ctx.provider or "A CLI"
         return system, write_in
@@ -1385,17 +1403,12 @@ class ContextMixin:
                 f"\n\nYou are the {self._titled(session, cid, ctx.role, 'agent')}. "
                 f"{ctx.instructions}"
             )
-        if kept_work := self._kept_recipes(session, ctx):
-            system += "\n\n" + kept_work
         if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
             system += "\n\n" + still
+        if noted := self._noted_told(session, ctx, has):  # (decisions of earlier answers, G101)
+            system += "\n\n" + noted
         if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
             system += "\n\n" + woken
-        work = self._lead_work(ctx)
-        if work == "delegates":
-            system += "\n\n" + HANDS_CODE_PROMPT
-        elif work == "decides":
-            system += "\n\n" + DECIDES_PROMPT
         if others:
             system += "\n\n" + others
         project_id = session.get_one(Conversation, cid).project_id
@@ -1404,27 +1417,23 @@ class ContextMixin:
             session, find_role(session, ctx.role), project_id, ctx.root, has, ctx.tools
         ):
             system += "\n\n" + mapped
-        system += self._project_told(session.get(Project, project_id) if project_id else None, ctx)
+        system += self._project_told(session.get(Project, project_id) if project_id else None)
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + self._proof_lead(ctx)  # (what the checks are, and whose)
+            system += "\n\n" + TESTS_YOURS + " " + REVIEW_YOURS  # (whose tests, whose review)
         return system
 
-    def _project_told(self: "AgentRunner", project: Project | None, ctx: Ctx) -> str:
-        """The project's notes - and, where it had chosen pull requests (the Project page's row,
-        gone in 0.2.0) and the turn offers take_in, that choice as a sentence (`PR_WAY_TOLD`)."""
-        told = ""
-        if notes := project_notes.told(project):
-            told += "\n\n" + notes
-        if project and project.finish_way == "pull_request" and self._take_in_here(ctx):
-            told += "\n\n" + PR_WAY_TOLD
-        return told
+    def _project_told(self: "AgentRunner", project: Project | None) -> str:
+        """The project's notes. (A stored `finish_way` is no longer read, 0.2.1: no screen showed
+        it - the user's message says how work goes out.)"""
+        notes = project_notes.told(project)
+        return "\n\n" + notes if notes else ""
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether the turn's agents are told of the checks: in every project (After a change,
-        gone in 0.2.0, no longer says otherwise) - decided once a turn, so its agents' words stay
-        the same (a chat moved into a folder mid-answer is told from its next answer)."""
+        """Whether the turn's agents are told whose tests are whose (`TESTS_YOURS`, `OWN_TESTS`): in
+        every project - decided once a turn, so its agents' words stay the same (a chat moved into
+        a folder mid-answer is told from its next answer)."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1467,31 +1476,24 @@ class ContextMixin:
             system += "\n\n" + mapped
         if about := self._about.get(ctx.agent_id):
             system += "\n\n" + about
-        # One that writes and runs code runs the tests near its change - not a recipe's
-        # check, held to run its check (`RUN_TO_PASS`).
+        # One that writes and runs code runs the tests near its change.
         if (
             "run_command" in ctx.tools
             and WRITE_TOOLS & set(ctx.tools)
-            and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
-            # (the whole suite is the Orchestrator's run_checks)
+            # (the whole suite is the Orchestrator's to run)
             system += "\n\n" + OWN_TESTS
-        if ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
-            system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer: where its tests run)
+        if (
+            ctx.agent_id in self._review_commands
+            and "run_command" in ctx.tools
+            and self._copy_owner(ctx) is None
+        ):
+            system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer in the project: where tests run)
         if self._tells_findings(session, ctx):
             schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
-            system += (
-                " "
-                + (SCHEMA_FINDINGS_PROMPT if schema else FINDINGS_PROMPT).format(
-                    roles=", ".join(self._open_roles(session, ctx))
-                )
-                + (
-                    " " + (SCHEMA_CHECKED_PROMPT if schema else CHECKED_PROMPT)
-                    if ctx.agent_id in self._reviews
-                    else ""
-                )
-                + (" " + FIX_AFTER_PROMPT if ctx.agent_id in self._before_fix else "")
+            system += " " + (SCHEMA_FINDINGS_PROMPT if schema else FINDINGS_PROMPT).format(
+                roles=", ".join(self._open_roles(session, ctx))
             )
         if links:
             # Unless it goes on from an earlier agent: then its history begins
@@ -1740,9 +1742,7 @@ class ContextMixin:
                 {
                     "role": "user",
                     "content": board.handed(
-                        board.labelled(family.get(writer, ("another agent", None))[0], post)
-                        if writer
-                        else None,
+                        family.get(writer, ("another agent", None))[0] if writer else None,
                         self._note_from(ctx, writer, post),
                         row.content,
                         post.koloni,

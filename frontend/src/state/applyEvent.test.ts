@@ -7,7 +7,7 @@ const conversation: Conversation = {
   id: 'c',
   project_id: 'p',
   title: 'New conversation',
-  permission_mode: 'auto_edit',
+  permission_mode: 'full_auto',
   provider_id: null,
   model_id: null,
   plan_first: false,
@@ -18,8 +18,6 @@ const conversation: Conversation = {
   part: null,
   created_at: 't',
   updated_at: 't',
-  teams_mode: 'none',
-  teams: [],
   archived_at: null,
 }
 const run: Run = {
@@ -71,7 +69,6 @@ const snapshot: Snapshot = {
   allowed_web: [],
   agents: [],
   channel_messages: [],
-  pending_roles: [],
   pending_skills: [],
   questions: [],
   discussions: [],
@@ -339,19 +336,6 @@ test('channel messages are kept and a role request comes and goes', () => {
   let s = applyEvent(base(), 1, 'channel.created', message)
   s = applyEvent(s, 1, 'channel.created', message)
   expect(s.channelMessages).toEqual([message])
-  const request = {
-    tool_call_id: 't1',
-    run_id: 'r',
-    agent_id: 'a',
-    name: 'Documenter',
-    description: '',
-    instructions: '',
-    tools: ['read_file'],
-  }
-  s = applyEvent(s, 2, 'role_request.created', request)
-  expect(s.pendingRoles).toEqual([request])
-  s = applyEvent(s, 3, 'role_request.resolved', { tool_call_id: 't1' })
-  expect(s.pendingRoles).toEqual([])
 })
 
 test('a question arrives pending and is updated when answered', () => {
@@ -561,12 +545,9 @@ test('a turn’s, a message’s and a command’s events change their own slices
   expect(applyEvent(ran, null, 'command.updated', { ...update, output: 'all' }).commands[0].output).toBe('all')
 })
 
-test('requests for a role or a skill, files taken off, warnings, what was shown and who holds what', () => {
+test('requests for a skill, files taken off, warnings, what was shown and who holds what', () => {
   const s = base()
-  for (const [kind, key] of [
-    ['role_request', 'pendingRoles'],
-    ['skill_request', 'pendingSkills'],
-  ] as const) {
+  for (const [kind, key] of [['skill_request', 'pendingSkills']] as const) {
     let now = applyEvent(s, 1, `${kind}.created`, { tool_call_id: 't1', name: 'A' })
     now = applyEvent(now, 2, `${kind}.created`, { tool_call_id: 't2', name: 'B' })
     // Asked again by the same call: its request once, the newest, at the end.
@@ -612,26 +593,13 @@ test('requests for a role or a skill, files taken off, warnings, what was shown 
   }
 })
 
-test('conversation.updated: a turn keeps its teams’ rows as last seen; a turn none of the rows is of stays the very record', () => {
-  const state = {
-    run_id: 'r',
-    team: 'Web app',
-    recipe: 'Feature',
-    status: 'running' as const,
-    why: null,
-    steps: [],
-    agents: [],
-    ended_ready: null,
-    passes: [],
-  }
+test('conversation.updated: only the chat changes - no turn is touched', () => {
   const other = { ...run, id: 'q' }
   const s = { ...base(), runs: [run, other] }
-  const teams = [{ team_id: 'web', recipe_id: null, no_recipe: false, picked_by: 'user' as const, why: null, state }]
-  const now = applyEvent(s, null, 'conversation.updated', { ...conversation, teams })
-  expect(changed(s, now)).toEqual(['conversation', 'runs'])
-  expect(now.runs[0]).toEqual({ ...run, teams })
+  const now = applyEvent(s, null, 'conversation.updated', { ...conversation, title: 'renamed' })
+  expect(changed(s, now)).toEqual(['conversation'])
+  expect(now.runs[0]).toBe(run)
   expect(now.runs[1]).toBe(other)
-  expect(now.conversation.teams).toBe(teams)
   const live = applyEvent(s, null, 'agent.live', {
     agent_id: 'a',
     context: { used: 1, window: 2 },

@@ -10,21 +10,14 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:\\work\\demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   measure_command: null,
-  tests_found: {},
   test_commands: {},
-  test_runs: [],
   memory_links: [],
-  teams_mode: 'none',
-  teams: [],
   also_in: [],
   read_in: ['D:\\notes'],
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const shared: Folders = { never: [{ path: 'C:\\Users\\me\\.ssh', why: "it holds the user's settings and secrets" }] }
 

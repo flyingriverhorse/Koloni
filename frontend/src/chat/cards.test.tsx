@@ -171,7 +171,7 @@ test('a path outside the project asks with a question for a title, and its no is
   expect(folded(/lets this conversation read there from now on/)).toBeNull()
   // (0.1.12: at Full auto a plain read is the judge's; a change is asked, a secret outside never opened)
   expect(screen.getByText(/at Full auto, while you watch, a plain read is the judge's/)).toHaveTextContent(
-    /a change outside is asked at every level, and a secret file there is never opened/,
+    /a change outside is always asked, and a secret file there is never opened/,
   )
 })
 

@@ -26,7 +26,7 @@ REDO = (
 )
 NOTHING = "the Orchestrator decided nothing by that id in this project"
 CHANGED = "you changed this decision already"
-AGENT_AT_WORK = "the agent that asked is at work: Change it instead"
+AGENT_AT_WORK = decisions.AT_WORK
 CHAT_AT_WORK = "an answer in its chat is at work: try again once it is over"
 NOT_AN_OPTION = "change it to another of its options"
 
@@ -81,7 +81,7 @@ def _allowed(session: Session, project_id: str, question: Question, chat: str, n
     at_work = asker is not None and asker.status not in AGENT_TERMINAL
     undo, why = decisions.card_undo(question, at_work, lambda: gone)
     if undo != "change_and_redo":
-        raise Refused(409, AGENT_AT_WORK if undo == "change" else why or NOTHING)
+        raise Refused(409, why or NOTHING)
     if session.scalar(
         select(Run.id).where(Run.conversation_id == chat, Run.status.not_in(backlog.ENDED)).limit(1)
     ):

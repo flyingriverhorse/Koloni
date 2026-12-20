@@ -1,11 +1,11 @@
 """KOLONİ's agent runner: `AgentRunner` runs each agent's turn - model steps, tools, copies,
-recipes, discussions and the cards the user answers.
+discussions and the cards the user answers.
 
 What is here, by module (what other code takes from them is importable from `app.agent` too):
 - `__init__` (this file): the constants, `AgentRunner`, and the helpers not moved out yet.
 - `ctx`: `Ctx`, a turn's transcript and watch state objects, `TERMINAL`, `announce`.
 - `words`: words and limits more than one module reads.
-- `cards`: card and permission helpers (`needs_full_auto`, `lead_pick`).
+- `cards`: card and permission helpers (`sandbox_denied`).
 - `merge`: a copy's files against the project's: merge, Take in, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
@@ -25,18 +25,17 @@ What is here, by module (what other code takes from them is importable from `app
   - `native_mixin`: a CLI working with its own tools, and the tests it must pass to finish.
   - `approvals_mixin`: a CLI asking leave for a tool of its own (`_approve`), `_ask_leave`.
   - `talk_mixin`: agents talking to each other, offers and hand-ons, the shared notebook.
-  - `outside_mixin`: the web and MCP tools, folders outside the project, the teams picked.
+  - `outside_mixin`: the web and MCP tools, folders outside the project.
   - `observe_mixin`: watching what changes, and putting it on record.
   - `context_mixin`: the history a step is sent, compaction and summaries, what a turn found.
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
-  - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
-  - `candidates_mixin`: a step of Candidates - the ones opened beside, models, measure, pick.
+  - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run.
+  - `candidates_mixin`: a candidate of `/candidates` measured, and its evidence.
+  - `chat_rows_mixin`: what the chat calls a role, and the turns that asked for candidates.
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
-  - run_checks' pass: `proof_mixin`, `check_runs_mixin`, `found_mixin`, `before_mixin`,
-    `coverage_mixin`, `test_ask_mixin`, `kinds_mixin`; a Reviewer's commands: `review_mixin`;
-    at Full auto, `judge_mixin` and `risk_judge_mixin`.
-  - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
-    `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
+  - a Reviewer's commands: `review_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
+  - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`), `status_tool_mixin`;
+    `at_work_mixin`: while its agents are at work;
     `story_branch_mixin`: a branch kept or dropped.
 
 A test that patches a module-level name patches the module whose code reads it.
@@ -52,10 +51,9 @@ import sys
 import threading
 import time
 import uuid
-from collections import Counter
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -63,14 +61,7 @@ from sqlalchemy import and_, func, literal_column, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app import memory as kept
-from app.agent import (
-    candidates_pick,
-    candidates_plans,
-    card_closed,
-    chat_rows_mixin,
-    reproduce_step,
-)
+from app.agent import candidates_plans, card_closed, lead_questions
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -80,36 +71,17 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.before_mixin import BeforeMixin
 from app.agent.browser_mixin import BrowserMixin
-from app.agent.candidates_mixin import CANDIDATE_KEPT as CANDIDATE_KEPT
-from app.agent.candidates_mixin import CANDIDATE_STOPPED as CANDIDATE_STOPPED
-from app.agent.candidates_mixin import IN_A_CANDIDATE as IN_A_CANDIDATE
-from app.agent.candidates_mixin import KEPT_WORK as KEPT_WORK
-from app.agent.candidates_mixin import MEASURE_AS_IS as MEASURE_AS_IS
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
-from app.agent.candidates_mixin import NO_CANDIDATE_COPY as NO_CANDIDATE_COPY
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
-from app.agent.candidates_mixin import NOT_BROUGHT as NOT_BROUGHT
 from app.agent.candidates_mixin import CandidatesMixin
-from app.agent.candidates_pick import BEST_SO_FAR as BEST_SO_FAR
-from app.agent.candidates_pick import PICK_LINE as PICK_LINE
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
-from app.agent.cards import (
-    _cant_card,
-    _handed,
-    _links_in_copy,
-    _on,
-)
+from app.agent.cards import _handed, _links_in_copy
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
-from app.agent.cards import lead_pick as lead_pick
-from app.agent.cards import needs_full_auto as needs_full_auto
 from app.agent.cards import sandbox_denied as sandbox_denied
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
-from app.agent.check_runs_mixin import Check, CheckRunsMixin, Slots
-from app.agent.checks_tool_mixin import ChecksToolMixin
 from app.agent.claims_mixin import ClaimsMixin
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
 from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
@@ -131,7 +103,6 @@ from app.agent.context_mixin import ContextMixin
 from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
-from app.agent.coverage_mixin import CoverageMixin
 from app.agent.ctx import (
     NO_FOLDER,
     Ctx,
@@ -140,14 +111,12 @@ from app.agent.ctx import (
     _NobodyToAsk,
     _Slow,
     _Watch,
-    announce_memory,
 )
 from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
+from app.agent.ctx import announce_memory as announce_memory
 from app.agent.discussions_mixin import DiscussionsMixin
-from app.agent.found_mixin import FoundMixin
 from app.agent.judge_mixin import JudgeMixin
-from app.agent.kinds_mixin import KindsMixin
 from app.agent.lead_tools_mixin import LeadToolsMixin
 from app.agent.limits_mixin import BUDGET_NEAR as BUDGET_NEAR
 from app.agent.limits_mixin import OVER_LIMIT as OVER_LIMIT
@@ -162,7 +131,6 @@ from app.agent.loop_mixin import LoopMixin
 from app.agent.memory_mixin import MemoryMixin
 from app.agent.merge import (
     _as_branch,
-    _cli,
     _digest_now,
     _few,
     _forget_secrets,
@@ -178,13 +146,11 @@ from app.agent.merge import (
     _moved,
     _no_diff_no_trust,
     _prune_taken_back,
-    _root_lock,
     _secret_forms,
     _secret_in,
     _show_kept,
     _shown_again,
     _text_of,
-    keep_turn,
     kept_on_record,
     prune_commit_sides,
 )
@@ -193,26 +159,19 @@ from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
 from app.agent.merge import recover_interrupted as recover_interrupted
-from app.agent.merge import running_docker_commands as running_docker_commands
 from app.agent.merge import unchosen as unchosen
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
-from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.proof_mixin import Proof, ProofMixin
-from app.agent.questions_mixin import DELEGABLE as DELEGABLE
-from app.agent.questions_mixin import LEAD_ANSWERED as LEAD_ANSWERED
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
-from app.agent.questions_mixin import USER_CHANGED as USER_CHANGED
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
 from app.agent.record_mixin import RecordMixin
 from app.agent.review_mixin import ReviewMixin
 from app.agent.risk_judge_mixin import RiskJudgeMixin
-from app.agent.rooms_mixin import CODEX_NATIVE_NO_RECIPE as CODEX_NATIVE_NO_RECIPE
 from app.agent.rooms_mixin import RoomsMixin
 from app.agent.skills_mixin import SkillsMixin
 from app.agent.slots_mixin import SlotsMixin
@@ -220,21 +179,14 @@ from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
 from app.agent.spawn_mixin import _said_from_here as _said_from_here
+from app.agent.status_tool_mixin import StatusToolMixin
 from app.agent.story_branch_mixin import StoryBranchMixin
 from app.agent.summary import COMPACT_FLAG as COMPACT_FLAG
 from app.agent.summary import STATE as STATE
 from app.agent.summary import THEIRS as THEIRS
 from app.agent.summary import TRIMMED as TRIMMED
 from app.agent.summary import TRIMMED_TAIL as TRIMMED_TAIL
-from app.agent.summary import (
-    _blocking,
-    _checked,
-    _failing_before,
-    _findings,
-    _hand_on,
-    _handed_findings,
-    _Summary,
-)
+from app.agent.summary import _blocking, _failing_before, _findings, _handed_findings, _Summary
 from app.agent.summary import _carried as _carried
 from app.agent.summary import _compacted as _compacted
 from app.agent.summary import _in_words as _in_words
@@ -248,36 +200,24 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
+from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
 from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
 from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
 from app.agent.talk_mixin import TalkMixin
-from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.tiers_mixin import TiersMixin
 from app.agent.words import (
     AGENT_TERMINAL,
     CANARY_REFUSED,
     CANARY_STOPPED,
     CHANGE_REJECTED,
-    GO_ON_AT,
-    HANDED,
-    HANDS_CODE_REFUSED,
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
     NOT_ON_BRANCH_AGAIN,
-    NOT_WORK,
     OPEN,
-    OUTRUN,
-    OUTRUN_TOLD,
-    RAN_NOTHING,
-    RECONNECT,
-    REPRODUCE_FIRST,
-    RUN_THERE,
-    RUN_TO_PASS,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
-    UNCHECKED,
 )
 from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
@@ -292,16 +232,13 @@ from app.db.models import (
     Agent,
     Command,
     Conversation,
-    ConversationTeam,
     FileChange,
     Merge,
     Message,
     Project,
     Provider,
-    Question,
     Role,
     Run,
-    Team,
     ToolCall,
     now,
     project_of,
@@ -314,17 +251,14 @@ from app.git import pr_words
 from app.judge import injection, push_judge
 from app.judge.outside_read import too_wide
 from app.llm import raw
-from app.llm.limits import at_limit
 from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
 from app.llm.providers import Providers
 from app.memory import knowledge
-from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates, WhoRole
 from app.shapes.serialize import (
     conversation_out,
     file_change_out,
     merge_out,
-    question_out,
     tool_call_out,
 )
 from app.shell import disposable
@@ -345,8 +279,7 @@ from app.shell.commands import (
     spellings_of,
     web_off_reason,
 )
-from app.teams import handoff, recipe_run, team_requests
-from app.teams.recipes import problems
+from app.teams import handoff
 from app.teams.roles import (
     ALL_TOOLS,
     LEAD,
@@ -355,9 +288,7 @@ from app.teams.roles import (
     READ,
     WEB,
     find_role,
-    list_roles,
     shown_name,
-    team_roles,
     tools_off,
 )
 from app.teams.team import Entry, only_in_project, quoted, would_run
@@ -392,9 +323,9 @@ from app.workspace import (
     listed_folder,
     project_map,
     project_view,
-    secret_in_branch,
     secret_named,
     sha256_text,
+    standing_asks,
     stands_over_later_turns,
     unified_diff,
     views,
@@ -407,38 +338,11 @@ log = logging.getLogger(__name__)
 # (`_disposable`'s shell where the command is KOLONİ's own: `_own_shell` says which.)
 OWN_SHELL = "own"
 
-# A step's agent the turn's end cut, said beside why its team stopped (`_end_runs`).
-CUT_BY_END = "{name} {how}: the answer ended at {at}"
-# What the agent is told when it goes on (its card's words: `GO_ON_AT`, `RECONNECT`).
-GO_ON_WORDS = "KOLONİ: your provider can be used again: go on with your task where you left off."
-RESET_MARGIN = 5  # seconds
-# "Who checks?": its choice before Stop, after the role(s) that did the work.
-ITSELF, THEMSELVES = " checks it itself", " check it themselves"
-# An Ask me step's card: anything the user says but Go on or Stop asks for changes.
-ASK_ME = ["Go on", "Ask for changes", "Stop"]
-# A failed step's plain card, which at Full auto is KOLONİ's own word
-# (`_on_row`) - said to the step's opener, as nobody is asked.
-FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
-FULL_AUTO_STEP = (
-    "\n\nFull auto: no card (a failed step: tried once more, then skipped). KOLONİ's word on "
-    "{card!r}: {word}."
-)
-# Its card again, where the files of its step changed after the user said Go on.
-CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "
-# The user's Ask for changes at a recipe's card reaches its runner as a message of the
-# user's (`_nudge`) - in a tool's result a Lead took it for injected text - and its words the
-# step's agents with their task; the result itself says only where the recipe goes.
-CARD_ANSWER = "{who} answered KOLONİ's card ({card}): {word}"
-LEAD_ASK_ME = ASK_ME[:2]  # (Stop is the user's)
-# Why the Lead answers, as a card says it (`LETS_AWAY`, `LETS_FULL_AUTO`: `questions_mixin`).
-HOW_AWAY, HOW_FULL_AUTO = "who did not answer in time", "at Full auto, by their rule"
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
-# Who answered a card the Lead answered for the user (`CARD_ANSWER`; `how`: `HOW_AWAY`...).
-LEAD_FOR_USER = "The Orchestrator, for the user {how},"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
-CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "run_checks"))
+CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
 # An agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
     "The user has written to you; read their message first - their own word: {words} "
@@ -452,21 +356,6 @@ CARD_DECIDES = (
     "still waits for them or they already decided it - an answer here takes nothing "
     "in. Ask only what that card does not ask, without those options"
 )
-# Seen live: a team's lead, with no tool that writes, asked the user to route its file work
-# to a Coder step - while its recipe runs that work is its step's roles', and the user is the
-# Orchestrator's to ask.
-LEAD_ASKS_NOT = (
-    "A team's lead does not ask the user while its recipe runs: {where}. Its roles "
-    "do the work, with the tools you are not given (writing files, running "
-    "commands) - open them for it, with spawn_agent. A question for the user is "
-    "the role's to ask - or, where the step cannot go on without the user, end your "
-    "turn and say why in your report"
-)
-GOES_AGAIN = "Ask for changes at the card: {step} goes again. Open {roles} again for it{told}."
-WORDS_TOLD = " - KOLONİ adds the user's words to its task"
-OUTRUN_REOPEN = "{role} is not opened: {step} was its branch, and " + OUTRUN_TOLD
-# How a turn ends that keeps a candidate's work (Stop too).
-KEEPS = ("completed", "failed", "cancelled")
 # Why a sub-agent's copy is kept when it did not finish - or, finished, where it waits on no
 # branch card (`_into_project`: none in a turn that takes work in).
 STOPPED_KEPT = "its agent stopped before it finished"
@@ -477,17 +366,6 @@ KEPT_APART = (
     "\n\nYour earlier changes are not here: {files} went to the user on a card of "
     "their own, at Ready for you (it may wait there still, or be decided). Here those files are "
     "as in the project: read them before you change them."
-)
-# A lead's report that says it could not do the work itself (seen live: "I have no write tool").
-COULD_NOT = re.compile(
-    r"\b(?:no|without|lack(?:s|ing)?|(?:do|does|did)\s*n[o']t\s+have|cannot|"
-    r"can't|can\s+not|unable\s+to|not\s+able\s+to)\b[^.\n]{0,40}?"
-    r"\b(?:write|writing|edit|tools?)\b"
-    # A lead told to write Turkish ("yazamıyorum", "yazma aracım
-    # yok"), as FAILS reads "hata".
-    r"|\b(?:yazam|düzenleyem)\w*|\b(?:yazma|düzenleme)\s+(?:ara[çc]|yetki)\w*"
-    r"[^.\n]{0,20}?\b(?:yok|bulunmuyor|verilmedi)\b",
-    re.IGNORECASE,
 )
 
 
@@ -545,13 +423,11 @@ FILE_WHERE = {
     # (what a server printed holds what any request to it carried)
     "command_output": "a running command's output",
 }
-# A file KOLONİ's commit on an agent's branch leaves out for its name alone (`_commit_line`).
-NAMED_HELD = "named as a secret: written in its worktree only, not committed"
 
 
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
-PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
+PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall", LOOKUP)  # (lookup: a knowledge's reads)
 # What an agent of a plain chat may use: nothing that needs a folder - listed as
 # PLAN_TOOLS is. Not add_skill: it reads a skill's folder from disk; nor recall, remember,
 # the backlog or notify: those are a project's. A file or folder by its full path is read on
@@ -577,15 +453,8 @@ PART_GONE = (
 PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan the user will approve, edit or turn down: the "
-    "steps in order, the files that will change, which team and recipe will do the work "
-    "where this chat has teams (by name), which role should do which part, and the "
+    "steps in order, the files that will change, which role should do which part, and the "
     "risks. The work itself starts in a later turn, once the user has approved the plan."
-)  # (team and recipe: once a plan named neither)
-# Added where the chat's Lead hands the files on ("delegates", `_lead_work`): its plan said
-# "I will append…" and the work turn could not (seen live).
-PLAN_DELEGATES = (
-    "In the work turn you change no files yourself: sub-agents do. For each change, say which "
-    "sub-agent or role makes it."
 )
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).
@@ -601,10 +470,6 @@ NO_PLAN_ON = (
     "run commands without asking, and cannot be started with them off. Choose another model "
     "for this conversation, give a model the strongest tier, or turn Plan first off."
 )
-# Seen live (five teams given, Quality never opened, nobody told): a team the user gave the
-# chat that a turn did not open - to the Orchestrator once before its end, and to the user.
-UNOPENED = "{team} was not opened: open {what} with spawn_agent, or say why not"
-NOT_OPENED_LINE = "{teams} {was} not opened in this answer."
 # On an ask_folder card of a CLI that works with its own tools, for a folder it would be
 # handed (`_handed`): there its own Read and commands are not held as in the project.
 NATIVE_FOLDER_CARD = (
@@ -665,8 +530,7 @@ ALONGSIDE = (
     "machine. A server or test you start listens on a free port, never a fixed one."
 )
 # Its {git}: a copy has no `.git`. A branch's worktree has the user's repository - what an agent
-# runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`); not in
-# Docker, where the worktree's `.git` names a folder of this machine's, not the container's.
+# runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`).
 NO_GIT = "git does not work in the copy."
 GIT_ON_BRANCH = (
     "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
@@ -747,7 +611,9 @@ BRANCH_ON_YOURS = (
     "commit yours, then Merge - nothing is merged or sent over them"
 )
 # ... and where its work changes what the user had not committed when it began - committed since:
-# never merged unasked (an agent that took the snapshot off its branch would take that back).
+# never merged unasked (an agent that took the snapshot off its branch would take that back) - but
+# where KOLONİ's record says it was the chat Orchestrator's own: take_in lets that go, and says so
+# (`waiting.lead_look`, `MERGED_OVER`).
 BRANCH_OVER_YOURS = (
     "{files}: the agent changed what you had not committed when it began - look "
     "at what Merge brings into them before you merge"
@@ -781,21 +647,44 @@ RESOLVE_WORDS = (
     "git. Say in a sentence what you did."
 )
 BRANCH_KEPT_TOLD = "The branch {branch} is kept, as you asked"
+# ...after take_in's pull request, which keeps it unasked (origin holds one squash commit of it).
+BRANCH_KEPT_HERE = "The branch {branch} is kept here"
 BRANCH_NOT_KEPT = (
     "The branch {branch} was not kept: one of its agents' commits holds a secret KOLONİ knows - "
     "or could not be read to tell"
 )
 BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not known"
 # (its body: `pr_words.team_pr_body`)
+# (`push_judge.config_digest`: every scope git reads - system, global, the repository's, a
+# worktree's, includes - not .git/config alone)
 PR_CONFIG = (
-    ".git/config changed since this work began - a push runs what it names (an address, a "
-    "credential helper, an ssh command): look at it, then Open pull request"
+    "git's settings for this project (.git/config, or a wider file git reads) changed since this "
+    "work began - a push runs what they name (an address, a credential helper, an ssh command): "
+    "the user looks at them and opens the pull request from its card"
+)
+# ... where no digest of them as the work began is on record (an older card, git gave none then).
+PR_CONFIG_UNKNOWN = (
+    "KOLONİ has no record of git's settings for this project (.git/config, or a wider file git "
+    "reads) as they were when this work began, so it cannot say they are unchanged - a push runs "
+    "what they name (an address, a credential helper, an ssh command): the user looks at them and "
+    "opens the pull request from its card"
 )
 PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your click"
 # ... and where the user holds commits origin does not, or a stash: what an agent copied of them
 # into a commit of its own (a squash, a pick, an amend) its history does not show - always asked.
 PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_name`)
     "you have {commits} not on {where} yet: before a push, check its files are the agent's work"
+)
+# ...on the card where take_in's look said it, which reads no origin (`_pr_asks`'s `here`)...
+PR_FETCHED_NOTE = " (as this repository last fetched origin)"
+# ...and to take_in itself: the reason, then the way out last - G72 (live, 0.2.1): "fetch first"
+# alone sent a model off to fetch, and the reason never reached the user; with the fetch last a
+# model fetched, asked again and told the user only "it waits" (`WAITS` ends on the way out).
+PR_AS_FETCHED = (
+    "the user has {commits} not on {where} yet, and an agent's commit may carry some of them. "
+    "That is as this repository last fetched origin: only if you judge that fetch may be old, "
+    "fetch with the git tool and call take_in again. Else the user can push them first, "
+    "or press Open pull request on its card, which shows its files"
 )
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):
 # by its folder, and one deleted by hand is still git's until it is pruned.
@@ -864,21 +753,6 @@ def _project_key(project: Path | str) -> str:
     return os.path.normcase(str(Path(project).resolve()))
 
 
-# The recipe steps whose job is running the tests - by the
-# ready recipes' ids. shortcut: a step of a user's own recipe is known by these ids alone (or by
-# its Tester); give steps a kind in the editor if users' own test steps are to be held so.
-TEST_STEPS = frozenset({"test", "tests"})
-
-
-def _held_to_run(role: Role | None, step: str, tools) -> bool:
-    """Whether a recipe's check passes only on a command it ran - one whose job is running
-    checks: the built-in Tester, or any role at a test step (`TEST_STEPS`), that may run commands.
-    A Data analyst or a Performance engineer reading a change is not."""
-    return "run_command" in tools and (
-        step in TEST_STEPS or (role is not None and role.builtin and role.name == "Tester")
-    )
-
-
 class AgentRunner(
     RoomsMixin,
     SpawnMixin,
@@ -903,16 +777,9 @@ class AgentRunner(
     BrowserMixin,
     JudgeMixin,
     RiskJudgeMixin,
-    ProofMixin,
-    FoundMixin,
-    CheckRunsMixin,
     ReviewMixin,
-    TestAskMixin,
-    KindsMixin,
-    BeforeMixin,
-    CoverageMixin,
     StoryBranchMixin,
-    ChecksToolMixin,
+    StatusToolMixin,
     AtWorkMixin,
     LeadToolsMixin,
     CandidatesMixin,
@@ -927,7 +794,7 @@ class AgentRunner(
         session_factory,
         bus,
         providers: Providers,
-        executors: Callable[[str, Project, bool], Executor] | None = None,
+        executors: Callable[[Project], Executor] | None = None,
     ):
         self.settings = settings
         project_view.RUNTIME = settings.runtime_root  # (not walked for standing files)
@@ -959,11 +826,6 @@ class AgentRunner(
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
-        # ...and the questions the Lead answers at once for them (Full auto): not told
-        self._lead_taking: set[asyncio.Future] = set()
-        # Question id -> the loop's time the user last typed its answer (`typing`), let go as
-        # its card stands down.
-        self._typing_at: dict[str, float] = {}
         # proposed agent id -> future resolved with "approve" or "reject"
         self._spawn_decisions: dict[str, asyncio.Future[str]] = {}
         # PAID_SWITCH: (turn, provider id) -> the user's word on a move onto it; and a proposed
@@ -971,9 +833,7 @@ class AgentRunner(
         # its word comes (`_paid_heard`).
         self._paid_word: dict[tuple[str, str], bool] = {}
         self._paid_asked: dict[str, tuple[tuple[str, str], bool]] = {}
-        # create_role tool call id -> (conversation id, proposed role, decision future)
-        self._role_requests: dict[str, tuple[str, dict, asyncio.Future[str]]] = {}
-        # (turn, expert's folder) learned in that turn: once a turn.
+        # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
         # add_skill tool call id -> (conversation id, proposed skill, decision future)
         self._skill_requests: dict[str, tuple[str, dict, asyncio.Future[str]]] = {}
@@ -1035,11 +895,6 @@ class AgentRunner(
         # agent id -> why its model just failed, as its provider said, and when that
         # limit resets: put on its record with the error it belongs to (`_set_agent`).
         self._failed: dict[str, tuple[str, str, datetime | None]] = {}
-        # (run id, role name folded) -> the provider id, model, why and how they are said, that
-        # the user said Run there to on a recipe step's card: the next agent of that role
-        # in the run is opened there, and not asked about again.
-        # shortcut: kept in memory, as the run's own agents are; a restart ends the run.
-        self._run_there: dict[tuple[str, str], tuple[str, str | None, str, str]] = {}
         # (conversation id, copy owner or None: the project) -> held by the one agent working
         # with tools of its own there (`_native_place`), and the watches kept on such agents
         self._native_turn: dict[tuple[str, str | None], asyncio.Lock] = {}
@@ -1106,7 +961,7 @@ class AgentRunner(
         self._touched: dict[str, float] = {}
         # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
-        # What a turn's agents are told KOLONİ checks (`_checks_told`): the turn's checks on.
+        # Whether a turn's agents are told whose tests are whose (`_checks_told`): once a turn.
         self._checks_said: dict[str, frozenset[str]] = {}
         # (run id, whose work: None for the whole turn) -> what a turn that is over did
         # (`ledger.of_turn`): made once, so every later step is given the same words; the
@@ -1120,6 +975,7 @@ class AgentRunner(
         # brief as the Lead's first step found it (`_map_told`).
         self._map_tasks: dict[str, asyncio.Task] = {}
         self._maps: dict[str, str | None] = {}
+        self._noted_said: dict[str, str] = {}  # (`_noted_told`, once a turn)
         self._git_clis: dict[str, dict[str, str]] = {}
         self._git_said: dict[str, list[tuple[str, dict]]] = {}
         # agent id -> the facts in that briefing which, as far as it has been told, still
@@ -1135,7 +991,8 @@ class AgentRunner(
         # ...and those taken out of it, still at their last look (`_native_work_last_look`).
         self._last_looks: list[_Watch] = []
         # run id -> git's hooks and config (`_git_parts`) when an agent first worked in its
-        # project in that turn: a pull request's push asks where its config changed.
+        # project in that turn: a new branch's `Copy.config_at` ("all"), what a pull request's push
+        # asks where its config changed.
         # shortcut: one small entry per turn, never dropped; and none after a restart (that
         # turn's commit then asks nothing); keep it on the run if that matters.
         self._git_at_start: dict[str, dict[str, str]] = {}
@@ -1173,7 +1030,7 @@ class AgentRunner(
         # Orchestrator's `on_branch`) - or the whole name of the one it stopped on, `koloni/x`, to
         # go on there (`_branch_again`), with what its record holds of that branch ("branch",
         # "start", "tip"; "at": its last message, where it is told if not); project folder -> its
-        # merges, one at a time (two teams finish at once).
+        # merges, one at a time (two agents finish at once).
         self._on_branch: dict[str, str] = {}
         self._left_on: dict[str, dict] = {}
         self._merging_in: dict[str, asyncio.Lock] = {}
@@ -1205,16 +1062,9 @@ class AgentRunner(
         self._mcp_asking: dict[str, dict[str, asyncio.Lock]] = {}
         self._mcp_said: dict[str, dict[str, tuple[dict, bool]]] = {}
         # The turns on a task's words (`Run.task_id`) - its chat's in all but two things: it ends
-        # where nothing moves (`_arm_todo_deadline`), and it waits for its checks before its end
+        # where nothing moves (`_arm_todo_deadline`), and nobody waits for its answer
         # (`_answer_waits`).
         self._todo_turns: set[str] = set()
-        self._lead_slots: dict[str, asyncio.Semaphore] = {}  # (`LEAD_AT_ONCE` a turn)
-        self._lead_spent: dict[str, int] = {}  # (`LEAD_CLI_MOST` a turn)
-        # run -> (agent, question, options) -> the answer, and the Lead's why (None: the
-        # user's own, by Change).
-        self._lead_said: dict[
-            str, dict[tuple[str, str, tuple[str, ...]], tuple[str, str | None]]
-        ] = {}
         # run -> (agent, question, options) -> how often it was asked, and its answer.
         self._asked_again: dict[str, dict[tuple[str, str, tuple[str, ...]], tuple[int, str]]] = {}
         # Full auto's judge: run -> a line's key -> its record or "approved"; -> why it stood aside
@@ -1227,86 +1077,23 @@ class AgentRunner(
         self._worked_below: dict[str, datetime] = {}
         # run id -> a watched turn's Orchestrator whose model is asked (`_slow`)
         self._slow_turns: dict[str, _Slow] = {}
-        # The turns a chat team's recipe started in (`_in_a_recipe`).
-        self._recipe_turns: set[str] = set()
-        # run id -> the team lead whose worktree a recipe's Candidates step is seeded from and
-        # brought into (`CandidatesMixin._candidate_copy`). shortcut: T4's holdout, one a turn - set
-        # as each candidate starts, so two teams' Candidates steps at once in one turn share the
-        # latest one's lead; key it by the lead in T4.
-        self._recipe_copy: dict[str, str] = {}
-        # The agents opened for a step of a recipe, or to run one (a team's lead).
-        self._in_recipe: set[str] = set()
         self._at_work_init()
         self._living_init()
-        # The Reviewers whose commands `_review_runs` judges (`_runs_held`'s).
+        # The Reviewers that look where the work is, no copy of their own (`_looks_in_place`).
         self._review_commands: set[str] = set()
-        # The agents opened as a step's candidates - each in a copy of its own until one
-        # is picked (`_pick`); what its measure gave, till its step hears of its end; and, by run,
-        # a pick's candidates (name -> agent id) while it waits for its word - built and taken in
-        # one go (`_step_over`): two teams' picks of a turn do not cross.
-        self._candidates: set[str] = set()
+        # What a chat candidate's measure gave (`chat_candidates.measured`), till its order is said;
+        # and its copy as it was once it began: what it changed since (`_evidence`).
         self._scored: dict[str, dict] = {}
-        self._pick_names: dict[str, dict[str, str]] = {}
-        # ... and its round, as `_pick` reads it (`candidates_pick.card` says what it holds).
-        self._round_scores: dict[
-            str, tuple[dict, dict, int, str, dict | None, dict, dict, list]
-        ] = {}
-        # ... and each candidate's copy and the recipe's, as they were once it was seeded: what
-        # the winner changed, and what the recipe's copy changed meanwhile (`_pick`).
         self._seeded: dict[str, tuple[dict, dict]] = {}
-        # ... and, by run, the measure commands the user said yes to on a card, and the measure
-        # whose card is waiting for that word (`_measure`).
-        self._measure_yes: dict[str, set[str]] = {}
-        self._measure_asking: dict[str, asyncio.Future[str]] = {}
-        # By run, what run_checks' passes found (`_run_checks`); and KOLONİ's own test
-        # runs, held app-wide (this machine once failed under test load).
-        self._proofs: dict[str, Proof] = {}
-        self._test_slot = Slots()  # (as many at once as Settings say)
-        # Each of KOLONİ's test runs while it runs.
-        self._checks: dict[asyncio.Future, Check] = {}
-        # (one snapshot - run - put back at a time in a copy, by root: `_copy_lock`)
-        self._copy_locks: dict[str, asyncio.Lock] = {}
-        # Where the coverage flags failed a whole suite - (project, folder, command) -> its
-        # coverage settings then (`coverage.config_mark`): not tried again till they change, or
-        # KOLONİ starts again (it was run twice each turn).
-        self._coverage_off: dict[tuple[str, str, str], str] = {}
         # A spawn call of a reply's several -> the reply's calls not opened yet, and
         # the event their agents start on (`_run_tools`, `_arrive`). (Not `_opening`, below.)
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
-        # The agents opened for a review step (done when no findings), each with its step's id:
-        # told the findings' format and read for them, whatever their role's kind of work.
-        self._reviews: dict[str, str] = {}
-        # A check whose command the user declined - why its step
-        # stops at Ready for you, not checked (`_ran_held`, `_after_step`).
-        self._not_checked: dict[str, str] = {}
         # The report each agent last handed back in REPORT_SCHEMA, valid (`_found`).
         self._schema_reports: dict[str, dict] = {}
-        # Those of them whose step goes on to one that runs only if a problem was found
-        # (`recipe_run.fixed_next`): every failing test is a finding there (FIX_AFTER_PROMPT).
-        self._before_fix: set[str] = set()
-        # A turn -> the findings its last fixer disputed, with why: the next review's.
-        self._disputed: dict[str, list[str]] = {}
-        # A team's lead at work -> its role's own tools: what it is offered of the Lead's.
-        self._leads: dict[str, tuple[str, ...]] = {}
-        # A lead that ended with its step's agents at work -> how it ended (`_after_step`)
-        self._leads_gone: dict[str, bool] = {}
-        # The agents of a team the user stopped - or of a branch another was done before:
-        # each stops at its next step, saying why (`_halt`).
+        # The agents stopped with their helpers (`_halt`: Stop on one, say): each stops at its next
+        # step, saying why.
         self._halted: set[str] = set()
         self._halt_why: dict[str, str] = {}
-        # In `_spawn_on`: a branch's step whose next KOLONİ is opening, as (run, step);
-        # the spawn calls it made for it (none opens others beside it); each one's branch's first
-        # task, and the row and step done it opens the next step after (`_still_next`).
-        self._chaining: set[tuple[str, str]] = set()
-        self._chained: set[str] = set()
-        self._branch_tasks: dict[str, tuple[str, str, str]] = {}
-        # An agent whose step waits for its limit's reset -> what ends the wait early.
-        self._at_reset: dict[str, asyncio.Event] = {}
-        # The turns whose run_checks (or try_changes_together) runs: one at a time.
-        self._readying: set[str] = set()
-        # An agent that ended with a recipe's step or a picked team not run is
-        # told so - how often, by what it was told of - and the words, after its message.
-        self._told_left: dict[str, Counter] = {}
         # An agent told this turn that Codex's own tools are off (`CODEX_TOOLS_OFF`) -> its
         # steps in a row since that tried them and asked for none of KOLONİ's.
         self._codex_tries: dict[str, int] = {}
@@ -1319,29 +1106,21 @@ class AgentRunner(
         self._heard_later: dict[str, list[str]] = {}
         # agent id -> the user's queued messages it was handed instead of asking
         self._read_first: dict[str, set[str]] = {}
-        # The questions whose Change is on its way to the agent, and the agents a `steer` is on
-        # its way to (one at a time; ids of both are uuids, never the same).
+        # The agents a `steer` is on its way to (one at a time).
         self._changing: set[str] = set()
-        # (turn, question id) of KOLONİ's cards answered by KOLONİ itself (`_close_cards`).
-        self._closed_cards: set[tuple[str, str]] = set()
-        # An agent at wait_for_team -> (turn, its team id, the team id it waits on).
-        self._waiting_on: dict[str, tuple[str, str, str]] = {}
-        # The Lead -> the teams' leads (casefolded) asked for in its turn, by its own
-        # message or opened by KOLONİ beside one: none is opened twice by `_leads_beside`.
-        self._asked_leads: dict[str, set[str]] = {}
-        # ...and those of them KOLONİ opened, each with the call opening it (None: not yet
-        # on record, or ended) and how that call ended (None: not yet).
-        self._beside: dict[str, dict[str, tuple[str | None, str | None]]] = {}
-        # `app.teams.team_requests`: a turn -> its requests between teams being answered, (asking
-        # team, asked team); an agent -> those it asked and did not wait for, and the answers of
-        # those it was handed to read in a step more (a turn -> those whose asker ended first, the
-        # Lead's at its end); a lead -> the requests handed to it at work (`_to_lead_at_work`).
-        self._asks_open: dict[str, list[tuple[str, str]]] = {}
-        self._asked_at_work: dict[str, list[tuple]] = {}
+        # An agent -> the answers it did not wait for, and those it was handed to read in a step
+        # more; a turn -> those whose asker ended first, the Orchestrator's at its end
+        # (`answers_out`).
         self._answers_out: dict[str, list[asyncio.Future]] = {}
+        self._answers_read: dict[str, list[tuple[str, str, str]]] = {}
+        self._asks_late: dict[str, list[asyncio.Future]] = {}
         # A CLI's spawn_agent over MCP -> what it is answered at once (`_run_from_cli`); a
         # turn -> its openers and the work of each such call, stopped with them (`_end_later`).
         self._opening: dict[str, asyncio.Future[str]] = {}
+        # ...the CLI's own spawn_agent calls (not the leads opened beside them), True for one whose
+        # agent works in the Orchestrator's own place, both CLIs with tools of their own: waited for
+        # till a question comes (`lead_questions.opening`, `one_place`).
+        self._one_place: dict[str, bool] = {}
         self._slot_lent: set[str] = set()  # (`_lend_slot`)
         # (project as it resolves, path) -> the digest of what KOLONİ wrote there for an agent
         # (None: removed), until it is seen to hold anything else (`_seen_by_watchers`) or no
@@ -1350,28 +1129,22 @@ class AgentRunner(
         self._native_in: dict[str, int] = {}  # (`_native_looks`)
         # Sub-agents whose opener went on beside them (`_see_through`), until the turn's end.
         self._went_on: set[str] = set()
+        # The agents the Orchestrator waits for now in a call no question lets go of (a reply turn
+        # of a CLI's, a spawn in an answer's call: `lead_questions.hears`); a sub-agent's question
+        # with the Orchestrator, by its asker (`lead_questions`).
+        self._waited_on: set[str] = set()
+        self._to_lead: dict[str, lead_questions._Asked] = {}
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
         self._noting: set[asyncio.Future] = set()  # the Scout's proposals (`_propose_tasks`)
-        self._telling: set[asyncio.Future] = set()  # `_tell_hands_on`'s
-        self._answers_read: dict[str, list[tuple[str, str, str]]] = {}
-        self._asks_late: dict[str, list[asyncio.Future]] = {}
-        # The turns the Lead picked teams in (`pick_teams`).
-        self._picked: set[str] = set()
+        self._telling: set[asyncio.Future] = set()  # what an agent is told unawaited
         # The turns whose Lead gave its last answer: no agent is opened in them after.
         self._answered: set[str] = set()
-        # A turn -> the roles a recipe's step refused it: said with spawn_agent from then on.
-        self._refused_roles: dict[str, set[str]] = {}
         # A turn -> a role refused on a model closed to agents -> what the user is told,
         # at the turn's end, where no agent of that role was opened after all.
         self._closed_said: dict[str, dict[str, str]] = {}
         self._closing = False
-        # (Docker's empty file and folder in this app's runtime: `executor_for`.)
         self.commands = CommandRunner(
-            session_factory,
-            bus,
-            executors
-            or (lambda at, project, hide: executor_for(at, project, settings.runtime_root, hide)),
-            self._update_run,
+            session_factory, bus, executors or executor_for, self._update_run
         )
         # A yes in a turn taken on a message waited for that turn's own lock - "approved",
         # never run, its sender waiting for good.
@@ -1449,10 +1222,6 @@ class AgentRunner(
         return {self.settings.port} | {
             port for url in urls if is_local(url) and (port := port_of(url))
         }
-
-    def pending_roles(self, conversation_id: str) -> list[dict]:
-        """Roles agents of this conversation asked to create and nobody decided yet."""
-        return [role for cid, role, _ in self._role_requests.values() if cid == conversation_id]
 
     def pending_skills(self, conversation_id: str) -> list[dict]:
         """Skills agents of this conversation asked to add and nobody decided yet."""
@@ -1544,6 +1313,7 @@ class AgentRunner(
                 self.start_next(t.cid)
         finally:
             self._shut_door(run_id, t.cid)  # (a word no step read goes on in its own turn)
+            lead_questions.turn_over(self, run_id, t.cid)  # (a question it held: unanswered)
             ended_later = [*t.later, *self._forget_turn(run_id, t.cid)]
             if t.idle is not None:
                 t.idle.set()
@@ -1622,7 +1392,7 @@ class AgentRunner(
             # shortcut: the Lead's own move onto a provider paid per token is not asked
             # (PAID_SWITCH), only shown on the turn by this line; ask before the turn if felt.
             moved = would.moved if would.source == "tier" else None
-            # A plan is written by the team's strongest model where there is one (one a
+            # A plan is written by the team guide's strongest model where there is one (one a
             # pick could open with the plan's tools), else the conversation's own.
             t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
             if t.strongest:
@@ -1687,15 +1457,8 @@ class AgentRunner(
         # shortcut: only a turn the user's message started plans (`post_message`).
         planning = run.plan_turn
         if planning:
-            # (As `_lead_work` reads it for the work turn: a Lead that may open sub-agents.)
-            delegates = (
-                project is not None
-                and "spawn_agent" in lead_tools
-                and app_settings(session).lead_work == "delegates"
-            )
             lead_tools = candidates_plans.lead_tools(self, run.id, lead_tools)
-            plan = f"{PLAN_TURN} {PLAN_DELEGATES}" if delegates else PLAN_TURN
-            instructions = f"{instructions}\n\n{plan}".strip()
+            instructions = f"{instructions}\n\n{PLAN_TURN}".strip()
         if part_gone:
             instructions = f"{instructions}\n\n{PART_GONE.format(part=quoted(part_gone))}"
         return lead, lead_tools, instructions, planning
@@ -1716,19 +1479,14 @@ class AgentRunner(
                     self._roles_not_opened(run_id, cid, ctx)
                 except Exception as exc:  # (it fails nothing of the turn)
                     log.warning("run %s: roles named not checked: %r", run_id, exc)
-        if status in ("completed", "failed") and not t.planning:
-            with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
-                if said := self._teams_not_opened(ctx):
-                    self._koloni_line(cid, run_id, said)
-        self._end_runs(ctx, status)  # (a recipe it left at work)
         return status, error
 
     async def _lead_after(
         self, run_id: str, cid: str, t: _LeadTurn, ctx: Ctx, status: str, error: str | None
     ) -> None:
         """The end of `execute`'s turn: put on record, then what is done after it."""
-        if status == "completed":
-            self._mark_not_run(ctx)
+        with contextlib.suppress(Exception):  # (a push refused in it and not sent after)
+            await self._not_pushed_said(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)
@@ -1741,8 +1499,6 @@ class AgentRunner(
                 log.warning("agent %s: no summary after its turn: %r", ctx.agent_id, exc)
             if full and t.idle is not None:
                 error = f"{error}{SUMMARISED_FOR_NEXT}"
-        # What was checked at its end, under the answer.
-        self._say_checked(cid, run_id, bool(t.root) and not t.planning, status)
         # Where its work is, under the answer - before the turn is over, its copies kept.
         # (Not of a plan: its work waits aside.)
         self._say_landed(cid, run_id, bool(t.root) and not t.planning)
@@ -1758,20 +1514,16 @@ class AgentRunner(
 
     def _copy_owner(self, ctx: Ctx) -> str | None:
         """The agent in whose working copy this agent changes files: itself, or the highest of
-        the agents it works for that works in one (in a recipe, its team's lead, on whose branch
-        the recipe's work waits). None for an agent that works in
-        the project: the lead, and a CLI with tools of its own that is not started in a copy
-        (`only_in_project`). A candidate's line has the candidate's own copy.
+        the agents it works for that works in one. None for an agent that works in
+        the project: the lead, a CLI with tools of its own that is not started in a copy
+        (`only_in_project`), and a Reviewer it opens on no branch that runs commands
+        (`_review_commands`: it looks at the work where it is - one that runs none makes no copy,
+        and its answer need not wait for it).
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
-        # A candidate's line works in the candidate's own copy, first and always (none
-        # is opened where a turn has a copy of its own kind: `_start_runs`).
-        above = ctx
-        while above is not None:
-            if above.agent_id in self._candidates:
-                return above.agent_id
-            above = self._ctxs.get(above.parent_id or "")
         if ctx.depth == 0 or only_in_project(ctx.model, ctx.tools):
+            return None
+        if ctx.depth == 1 and ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
             return None
         owner = ctx
         while owner.parent_id is not None:
@@ -1795,7 +1547,7 @@ class AgentRunner(
     def _ws(self, ctx: Ctx) -> Workspace:
         """Where this agent's file tools and commands work right now: the working copy
         of its line once there is one (`_works_in`), the project until then - and, answering a
-        message, the copy its line's work was kept in, set aside: what its team did is there."""
+        message, the copy its line's work was kept in, set aside: what its line did is there."""
         copy = self._copies.get(self._works_in(ctx) or "")
         if copy is not None:
             return copy.workspace()
@@ -1854,7 +1606,7 @@ class AgentRunner(
     def _no_branch_here(self, ctx: Ctx) -> str | None:
         """Why this agent may not name the git branch one works on (spawn_agent's `on_branch`);
         None where it may - the Orchestrator of a turn not on a branch already, where git holds one
-        (`_git_holds`) - a recipe's lead too: its branch is the one named."""
+        (`_git_holds`)."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
         seen = self._git_at.get(ctx.run_id)
@@ -1923,6 +1675,7 @@ class AgentRunner(
                 "snapshot": record.get("snapshot"),
                 "from_head": record.get("from_head"),
                 "not_taken": record.get("not_taken"),
+                "config": record.get("config"),
             }
 
     async def _copy_record(
@@ -1942,7 +1695,7 @@ class AgentRunner(
         # began (`_git_start`); an agent's own switch earlier in it is not seen.
         if made is not None and (seen := self._git_at.get(ctx.run_id)):
             where["branch"] = seen["branch"] or None
-        if made is not None and made.branch:  # (the git map names its team)
+        if made is not None and made.branch:  # (the git map names its agent)
             # (And where it was made from, and - opened again - where it stopped: `_branch_again`.)
             where["on_branch"], where["start"] = made.branch, made.start
             # (The snapshot of the user's folder it began from, or why from a commit.)
@@ -1960,9 +1713,14 @@ class AgentRunner(
             # (...in every scope: a global one, a worktree's)
             mine = await asyncio.to_thread(push_judge.config_digest, made.project)
             self._git_at_start[ctx.run_id].setdefault("all", mine or "")
+            # (A branch opened again: as its work FIRST began - a change in the pause is asked.)
+            began = left.get("config") if left else self._git_at_start[ctx.run_id]["all"]
+            made.config_at = where["config"] = began or None
+            # (what a push from it goes by, read in it: `_push_takes`)
+            made.push_at = await asyncio.to_thread(push_judge.at_start, made.root)
         elif left:
             # Its branch not opened again, and still there: a later go-on tries it again
-            # (not `on_branch`: the git map would name this copy's agent its team).
+            # (not `on_branch`: the git map would name this copy's agent its owner).
             where.update(
                 left_on=left["branch"],
                 start=left["start"],
@@ -1970,6 +1728,7 @@ class AgentRunner(
                 snapshot=left.get("snapshot"),
                 from_head=left.get("from_head"),
                 not_taken=left.get("not_taken"),
+                config=left.get("config"),
             )
         return where
 
@@ -1977,7 +1736,7 @@ class AgentRunner(
         """The working copy an agent is about to change a file or run a command in, made now if
         this is the first of its line. None where there is none - a project too big to copy or
         one that could not be copied (its record says which): the agent works in the project as
-        before, but a side, a job while the user is away, a recipe and a candidate do not start."""
+        before, but a side, a job while the user is away and a candidate do not start."""
         async with self._copying.setdefault(owner, asyncio.Lock()):
             if owner not in self._copies:
                 started = now()
@@ -2128,21 +1887,14 @@ class AgentRunner(
         name, mine, copy = self._name_of(owner), owner == ctx.agent_id, self._copies.get(owner)
         held = copy and copy.branch and self._held_for_lead(self._ctxs.get(owner, ctx), copy)
         taken = (
-            IN_A_CANDIDATE + self._measure_as_is(ctx)
-            if owner in self._candidates
-            else BRANCH_WAITS.format(branch=copy and copy.branch)
+            BRANCH_WAITS.format(branch=copy and copy.branch)
             if held
             else TAKEN_LATER.format(when="your" if mine else f"{name}'s")
         )
         # shortcut: by the model of the agent it was made for, as when it was made; put
         # it on the copy if an agent is ever seen to change provider with a copy in hand.
         linked = owner not in self._ctxs or _links_in_copy(self._ctxs[owner].model)
-        said_of_git = NO_GIT
-        if copy is not None and copy.branch:
-            with self._factory() as session:
-                project = self._project(session, ctx.cid)
-            if project is None or project.exec_location != "docker":
-                said_of_git = GIT_ON_BRANCH.format(branch=copy.branch)
+        said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) if copy and copy.branch else NO_GIT
         return (
             "\n\n"
             + IN_A_COPY.format(
@@ -2522,8 +2274,6 @@ class AgentRunner(
             self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
         applied, payloads = self._kept_closed(ctx, merge_id, decision, files, asked, left)
         self._kept_said(ctx, payloads)  # (its line of where its work is, too)
-        if applied and ctx.depth:
-            self._own_copy_in(ctx)
         return True
 
     async def _take_in(self, ctx: Ctx, status: str, ended: Callable[[], None]) -> str:
@@ -2539,10 +2289,7 @@ class AgentRunner(
         the agent is not shown at work while it waits for them.
 
         No copy, or one another agent of its line works in still (`_line_at_work`): nothing is
-        taken here. A candidate's finished copy stays for its step's pick; one that did not finish
-        is left on disk with no card, said where (K3b-1: `_leave_copy`) - none is left where it
-        changed nothing (`_candidate_unchanged`). A branch copy waits on its card
-        (`_into_project`)."""
+        taken here. A branch copy waits on its card (`_into_project`)."""
         owner = self._ctxs.get(self._copy_owner(ctx) or "")
         copy = self._copies.get(owner.agent_id) if owner is not None else None
         if owner is not None and copy is not None and self._line_at_work(owner, ctx):
@@ -2550,15 +2297,6 @@ class AgentRunner(
         if owner is None or copy is None:
             ended()  # it worked in the project - or nowhere: `_no_place_told`
             return self._no_place_told(ctx, owner)
-        if owner.agent_id in self._candidates:
-            ended()  # (finished: its copy stays for the pick; else out of it, left on disk)
-            if status == "completed":
-                return ""
-            if await asyncio.to_thread(self._candidate_unchanged, owner.agent_id, copy):
-                self._drop_copy(owner.agent_id)  # (looked at: nothing of its own to leave)
-                return ""
-            said = {owner.agent_id: candidates_pick.candidates.shown_name(owner.name, 0)}
-            return candidates_pick.left(self, said, owner).strip()  # (in the chat too)
         stays = copies.left_in(copy.root)  # (read before the copy is gone)
         left_out = await self._into_project(owner, copy, status, ended)
         if stays:  # (the user is told too, whether its opener passes it on or not)
@@ -2615,10 +2353,10 @@ class AgentRunner(
         copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
         `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
         brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
-        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`),
-        a file named as a secret (`workspace.secret_in_branch`: .env, id_rsa, .env.sample,
-        api_keys.json - the second review of 0.2.0: its merge put a new .env into `git log -p
-        main`; its deletion goes in, and one the agent committed itself is its branch's).
+        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`).
+        A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
+        names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
+        `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
         `git.Refused` as `git.commit_branch`."""
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
@@ -2637,7 +2375,7 @@ class AgentRunner(
                 if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
             }
         )
-        # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file, a secret's name.
+        # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
         held = {
             path: SECRET_IN_COPY
             for path in changed
@@ -2647,11 +2385,6 @@ class AgentRunner(
             for path, kind, state in found
             if kind == "new" and state == "conflict"
         }
-        held = {
-            path: NAMED_HELD
-            for path in changed
-            if secret_in_branch(path) and (place := copy.here(path)) and place.is_file()
-        } | held
         await asyncio.to_thread(
             git.commit_branch,
             copy.root,
@@ -2676,7 +2409,8 @@ class AgentRunner(
         ):
             return [BRANCH_NOT_KEPT.format(branch=copy.branch)]
         self._keep_branches.add(copy.branch or "")
-        return [BRANCH_KEPT_TOLD.format(branch=copy.branch)]
+        kept = BRANCH_KEPT_HERE if said.get("take_in") else BRANCH_KEPT_TOLD
+        return [kept.format(branch=copy.branch)]
 
     async def _pull_request(
         self,
@@ -2687,6 +2421,7 @@ class AgentRunner(
         first: str,
         sent: dict[str, str],
         seen: str | None,
+        words: tuple[str, str] | None = None,
     ) -> dict:
         """A finished branch goes as a pull request (the user's click of Open pull request, their
         consent to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ
@@ -2695,15 +2430,22 @@ class AgentRunner(
         secret KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
         merged here. Returns the card's commit step. `git.Refused`, with why: git's config changed
         since the click's look (`seen`, its digest); what the branch was made from is not known;
-        `_sent` or the push refuses; no pull request opened."""
+        `_sent` or the push refuses; no pull request opened. `words`: the title and body take_in's
+        card showed (`pr_shown`) - sent as they were shown. The step keeps the body as sent (0.2.1,
+        gate (f)), and where its push went in an earlier try (`sent`) with another title, that one
+        (`pushed_title`: the pushed commit keeps it, gate (j))."""
         branch = copy.branch or ""
-        with self._factory() as session:
-            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
-        known = copy.every_secret()  # (its files' names too)
-        body = pr_words.team_pr_body(first, ctx.name, branch, look["files"], notes, known)
-        title = pr_words.titled(first, known)  # (a secret by its shape alone too)
+        # (take_in's `words` as its card showed them - masked again of what KOLONİ knows now: a
+        # secret given since)
+        title, body = (
+            (pr_words.masked(one, copy.every_secret()) for one in words)
+            if words
+            else self._pr_words(ctx, copy, look, first)
+        )
+        kept = None
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
+            kept = sent.get("title") if sent.get("title") not in (None, title) else None
         else:
             # Looked again right before the push (`seen`: git's config as read before the lock).
             config = await asyncio.to_thread(push_judge.config_digest, copy.project)
@@ -2725,7 +2467,7 @@ class AgentRunner(
                 copy.snapshot_sha,
                 under=copies.folders(self.settings.runtime_root),
             )
-            sent.update(tip=look["tip"], sha=sha)
+            sent.update(tip=look["tip"], sha=sha, title=title)
         try:
             url = await asyncio.to_thread(
                 git.open_pr,
@@ -2742,23 +2484,58 @@ class AgentRunner(
         return {
             "state": "pull_request",
             "message": title,
+            "body": body,
+            **({"pushed_title": kept} if kept else {}),
             "sha": sha,
             "url": url,
             "pushed": f"origin/{branch}",
         }
 
-    async def _pr_asks(self, copy: copies.Copy) -> str | None:
+    def _pr_words(
+        self, ctx: Ctx, copy: copies.Copy, look: dict, first: str, message: str | None = None
+    ) -> tuple[str, str]:
+        """A branch's pull request's title and body (`_pull_request`; take_in's ask shows them):
+        the task, its files and what its agent's report says it did and met (its Done and Known
+        problems - not its Open work, which spoke of its work waiting here), each secret KOLONİ
+        knows masked - in the title by its shape too. `message`: take_in's - its first line the
+        title, the rest the body, under the facts only KOLONİ knows (`pr_words.PR_FACTS`). Masked
+        whole as it is made (`pr_words.masked`): its card shows what is sent."""
+        known = copy.every_secret()  # (its files' names too)
+        if message:
+            title, _line, rest = message.partition("\n")
+            told = pr_words.masked(rest.strip(), known)
+            body = pr_words.team_pr_body(
+                "", ctx.name, copy.branch or "", look["files"], "", known, told
+            )
+            return pr_words.masked(" ".join(title.split()), known), body
+        with self._factory() as session:
+            report = handoff.parse(session.get_one(Agent, ctx.agent_id).report)
+        notes = "\n".join(
+            f"{head}: {said}"
+            for head, said in (("Done", report.done), ("Known problems", report.known_problems))
+            if said
+        )
+        body = pr_words.team_pr_body(
+            first, ctx.name, copy.branch or "", look["files"], notes, known
+        )
+        return pr_words.masked(pr_words.titled(first, known), known), body
+
+    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> tuple[str, str] | None:
         """Why a pull request of this branch waits for a click at every level, Full auto too - an
         agent may have copied the user's work into a commit of its own, which its history does not
         show: origin did not answer (`PR_NO_ORIGIN`); the user has commits origin lacks, or a stash
         (`git.unpushed_count`; where git does not say, one commit) - not the agent's own commits a
         worktree of theirs holds - with the worktrees that hold them (`PR_UNPUSHED`); or the branch
-        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so."""
+        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so; else
+        what the card says, and what take_in is told (`here`: `PR_AS_FETCHED`, the model's)."""
         under = copies.folders(self.settings.runtime_root)
         try:  # (origin asked once, for both)
-            origin = await asyncio.to_thread(git.origin_held, copy.project)
+            # (`here`: what this repository last fetched of origin - nothing reaches out)
+            held = origin_here if here else git.origin_held
+            origin = await asyncio.to_thread(held, copy.project)
         except git.Refused as exc:
-            return PR_NO_ORIGIN.format(why=exc)
+            said = PR_NO_ORIGIN.format(why=exc)
+            return said, said
         try:
             commits, stashes = await asyncio.to_thread(
                 git.unpushed_count, copy.project, under, copy.branch, origin
@@ -2784,8 +2561,10 @@ class AgentRunner(
         said += ["a stash" if stashes == 1 else f"{stashes} stashes"] if stashes else []
         if said:
             where = await asyncio.to_thread(pr_words.origin_name, copy.project)
-            return PR_UNPUSHED.format(commits=" and ".join(said), where=where)
-        return PR_SNAPSHOT if copy.snapshot_sha else None
+            words = {"commits": " and ".join(said), "where": where}
+            note = PR_UNPUSHED.format(**words) + (PR_FETCHED_NOTE if here else "")
+            return note, (PR_AS_FETCHED.format(**words) if here else note)
+        return (PR_SNAPSHOT, PR_SNAPSHOT) if copy.snapshot_sha else None
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:
         """What a branch's pull request pushes (`git.push_one`): its tip - or, of a branch that
@@ -2876,38 +2655,25 @@ class AgentRunner(
         command: str,
         call_id: str,
         ask: bool = False,
-        once: set[str] | None = None,
-        cwd: str = ".",
-        seconds: int | None = None,
-        where: Callable[[dict], Awaitable[Workspace]] | None = None,
-        env: Mapping[str, str] | None = None,
-        keep_running: bool = False,
-        judged: tuple[str, dict | None] = ("", None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, without the level's card -
         whoever calls this has the leave; `ask`: asked about as an agent's command is (a
-        candidate's measure, the end gate's runs). It passes what an agent's own `run_command`
+        candidate's measure). It runs from the root, and passes what an agent's own `run_command`
         passes: one asked at every level - what may empty the project's linked dependency folders,
         names the project, moves its branch, or harms (`copy_reason`, `_branch_asks`,
         `_harm_asks`) - is asked where `ask`, else not run. Not run, or declined on its card:
         `_GateRefused` - as where that card has no call to go under (`call_id` None: the Lead's
         own copy), never run unasked so (`_card_on`); the caller says why. What it changes is
         changed, a file that steers agents as any other.
-        `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
-        in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
-        app's Longest command (None: that setting alone - no limit unless it is set); `where`: as
-        `commands.run`'s, given the run's arguments, which it may change (its time limit) -
-        awaited once it may start; `env`: what its environment gets besides (KOLONİ's test runs:
-        their processes). `judged`: `_tests_judged`'s reason (a card at every level) and record.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
         and how its record ended (None: no record - it never started). A ToolError, or Stop,
         reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
         why = (
-            (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, cwd) if in_copy else "")
+            (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, ".") if in_copy else "")
             or self._branch_asks(ctx, command, in_copy)
-            or (self._harm_asks(ctx, command, None, str(ws.root)) or judged[0])
+            or self._harm_asks(ctx, command, None, str(ws.root))
         )
         asks = bool(why) and ask
         if why and not asks:
@@ -2922,12 +2688,7 @@ class AgentRunner(
             self._set_call(ctx.cid, own, status="running", started_at=now())
         if asks:  # (on its card: why it is asked at every level)
             self._set_call(ctx.cid, own, why_asked=why)
-        args = {
-            "command": command,
-            **({"timeout_seconds": self._own_limit(ctx, seconds)} if seconds else {}),
-            "cwd": cwd,
-            **({"keep_running": True} if keep_running else {}),
-        }  # (keep_running: a dev server)
+        args = {"command": command, "cwd": "."}
         try:
             status, said = await self.commands.run(
                 ctx.run_id,
@@ -2938,10 +2699,6 @@ class AgentRunner(
                 args,
                 ask=ask or asks,
                 always=asks,
-                once=once,
-                where=(lambda: where(args)) if where else None,
-                env=env,
-                judgement=judged[1],
             )
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
@@ -2994,10 +2751,8 @@ class AgentRunner(
             _shown_again(one, _merge_file(copy, path))
             return False
         # Nobody watched its turn: what no trigger lets such a turn change stays refused.
-        name = stands_over_later_turns(ws, path) if unattended else None
-        lock = _root_lock(copy, path) if unattended else None
-        if name or lock:
-            one["state"], one["note"] = "refused", lock or NO_TRIGGER_ALLOWS.format(name=name)
+        if unattended and (name := stands_over_later_turns(ws, path)):
+            one["state"], one["note"] = "refused", NO_TRIGGER_ALLOWS.format(name=name)
             return False
         return True
 
@@ -3008,10 +2763,10 @@ class AgentRunner(
         Take in all): a file that is as the card showed it, in the project and in the copy (its
         "shown": the two digests its diff was made from) - never a conflict (`_taken_now`). Not
         taken, and marked so: a file that is not as it was shown; one whose path leads out of
-        the project through a link; and, of a turn nobody watched (`unattended`), a lockfile at
-        the project root (`_root_lock`) or a file that tells later turns what they may do
-        (`stands_over_later_turns`), each with its reason. A file the copy no longer changes
-        leaves the list: nothing of it was taken. A file that could not be written - one holding
+        the project through a link; and, of a turn nobody watched (`unattended`), a file that
+        tells later turns what they may do (`stands_over_later_turns`), with its reason. A file
+        the copy no longer changes leaves the list: nothing of it was taken. A file that could
+        not be written - one holding
         a secret too (`_apply_file`) - stays to be taken, with why. Nothing here waits. Returns
         the paths written."""
         ws = Workspace(ctx.folder)
@@ -3179,44 +2934,19 @@ class AgentRunner(
             return tools_off(session)
 
     def _caps(self, ctx: Ctx) -> tuple[str, ...]:
-        """What this agent's sub-agents are capped by: its tools - a team's lead's, those of the
-        Orchestrator that opened it, so its team's agents can do their work; any other sub-agent's,
-        the Orchestrator's (an Architect, which cannot write, opens Coders that can), or its own
-        where its opener is gone.
-        shortcut: a core role's locked tools (`roles.CORE`) lock its role, not its agents - an
-        Orchestrator without run_command caps every Tester's, and a check held to a command it
-        ran then holds none of them (`_held_to_run`); lock the Orchestrator's tools a core role
-        needs too if that is met."""
-        while (
-            ctx.agent_id not in self._leads
-            and ctx.depth > 0
-            and (above := self._ctxs.get(ctx.parent_id or "")) is not None
-        ):
-            ctx = above
-        return self._leads.get(ctx.agent_id, tuple(ctx.tools))
-
-    def _lead_work(self, ctx: Ctx) -> str:
-        """Who changes the files (the app's `lead_work`), for an Orchestrator that can hand work
-        on: it may open sub-agents, in a project. Any other agent: "itself". Read each time: what
-        the user switches applies at the next step."""
-        # (Nor a plain chat's: it has no file to change.)
-        if ctx.depth != 0 or "spawn_agent" not in ctx.tools or ctx.root is None:
-            return "itself"
+        """What a sub-agent this agent opens may be given at most: its own role's tiles within the
+        turn's - every tool; a chat with no folder's (`PLAIN_TOOLS`), no notification where they
+        are off (`_lead_tools`), a turn of plans' candidates' reads (`candidates_plans`). Never its
+        opener's tiles: the Orchestrator's say only what it is offered itself. A tool switched off
+        on the Tools page is taken off where tools are offered and called (`_offered`)."""
+        tools = ALL_TOOLS if ctx.root is not None else PLAIN_TOOLS
+        if candidates_plans.of(self, ctx.run_id):
+            reads = (*PLAN_TOOLS, *candidates_plans.WEB_READS)
+            tools = tuple(tool for tool in tools if tool in reads)
         with self._factory() as session:
-            return app_settings(session).lead_work
-
-    def _hands_code(self, ctx: Ctx) -> bool:
-        """Whether this is an Orchestrator that hands every change to files to a sub-agent."""
-        return self._lead_work(ctx) == "delegates"
-
-    def _own_writes_refused(self, ctx: Ctx, watch: "_Watch | None") -> bool:
-        """Whether a CLI's own writes are refused as such an Orchestrator's: not one that can't be
-        handed spawn_agent (agy without KOLONİ's bridge): it can hand nothing on, and writes."""
-        return (
-            self._hands_code(ctx)
-            and getattr(ctx.model, "collaborates", True)
-            and not (watch is not None and watch.unbridged)
-        )
+            if ctx.root is not None and not app_settings(session).notify_desktop:
+                tools = tuple(tool for tool in tools if tool != "notify")
+        return tuple(tools)
 
     def _waiting_for(self, agent_id: str, path: str) -> dict:
         """Where an agent waits for a file another agent holds, perhaps behind another chat's
@@ -3262,11 +2992,8 @@ class AgentRunner(
         `hold`: the place of a CLI working with its own tools, given up for the wait. `began`:
         called once, when the wait begins."""
         line = self._line(ctx)
-        # A candidate holds its files in its own copy - candidates write the same files, each in
-        # its own.
         own = self._copy_owner(ctx) or ""
-        apart_copy = self._copies.get(own) if own in self._candidates else None
-        folder = str(apart_copy.root) if apart_copy is not None else ctx.folder
+        folder = ctx.folder
         # A branch's agents hold its files apart (they meet at the merge); in the project, turns.
         apart = own if getattr(self._copies.get(own), "branch", 0) else ""
         holder = self.claims.take(folder, path, ctx.agent_id, line, apart)
@@ -3457,7 +3184,6 @@ class AgentRunner(
         if hidden := self.given_spellings(ctx.run_id):
             output = raw.hide(output, hidden)
         self._set_call(ctx.cid, call_id, status=status, result=output, ended_at=now())
-        await reproduce_step.ran(self, call_id)  # (a reproduce step's red: before it is answered)
         return status, output
 
     def _copy_linked(self, ctx: Ctx, owner: str | None) -> bool:
@@ -3502,8 +3228,8 @@ class AgentRunner(
         """What of a delete is disposable (`disposable.what`) - run in `cwd` of `root` (the project,
         or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's own command's by
         default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and whether it goes
-        without a card (`allowed`): the chat has a project, the app's settings allow them, it is at
-        Auto-edit or Full auto. None for no such
+        without a card (`allowed`): the chat has a project, the app's settings allow them. None for
+        no such
         delete, where the look fails, or where it runs is not known (either None: a copy not made
         yet, a CLI's folder not known or its model's word)."""
         if (
@@ -3537,12 +3263,9 @@ class AgentRunner(
         return {"what": what, "allowed": project is not None and on}
 
     def _own_shell(self, ctx: Ctx) -> str:
-        """The shell KOLONİ's own command runs in (`executors.host.shell_argv`): PowerShell on
-        this machine where it is Windows, sh elsewhere and in a project's Docker container."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-        docker = project is not None and project.exec_location == "docker"
-        return POWERSHELL if sys.platform == "win32" and not docker else POSIX
+        """The shell KOLONİ's own command runs in (`executors.host.shell_argv`): PowerShell
+        where this machine is Windows, sh elsewhere."""
+        return POWERSHELL if sys.platform == "win32" else POSIX
 
     async def _looked_again(
         self,
@@ -3586,16 +3309,12 @@ class AgentRunner(
         unasked = False
         if request.name == "run_skill_script":
             args, unasked = self._skill_script(ctx, args)
-        # A Reviewer runs where it reads - no working copy made for it.
-        review = ctx.agent_id in self._review_commands
         # Where it runs in a working copy, why it is asked at every level there
         # (`_in_copy_asks`) - for one this command makes, with the links it will have.
-        owner = None if review else self._works_in(ctx)
+        owner = self._works_in(ctx)
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
-        # (a Reviewer: only what reads, or the approved tests, unasked - else refused)
-        unasked = await self._review_runs(ctx, ws.root, planned) if review else unasked
         # (Web off first: its card offers no rule, which would not cover it.)
         web_off = web_off_reason(planned.command, self._off())
         # A disposable delete the user allowed is asked neither for the copy's
@@ -3630,7 +3349,6 @@ class AgentRunner(
             shell=self._own_shell(ctx),
         )
         in_a_copy = in_a_copy or night
-        self._never_asked(review, planned.command, in_a_copy)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, in_a_copy, judged)
         # A sub-agent's first command gets it its working copy as its first
         # change does - once the command may run, not for one that is refused.
@@ -3649,46 +3367,34 @@ class AgentRunner(
             ctx, call_id, planned.command, place, planned.cwd_rel, bool(owner), found, in_a_copy
         )
         started_ns = time.time_ns()
-        moved = (
-            None
-            if unasked
-            else await self._own_measure(ctx, owner, planned.command, planned.cwd_rel)
-        )
         try:
-            async with (
-                self._measure_once(ctx, planned.command, moved)
-                if (moved is not None)
-                else contextlib.nullcontext() as once,
-                # (a look's own command in the copy of the work it looks at - put back after)
-                self._look_kept(ctx, review) as left,
-            ):
-                status, output = await self.commands.run(
-                    run_id,
-                    cid,
-                    ctx.agent_id,
-                    ws,
-                    call_id,
-                    args,
-                    ask=not unasked,
-                    where=in_copy if owner else None,
-                    always=bool(in_a_copy),
-                    web_off=bool(web_off),
-                    once=once,
-                    judgement=judged,
-                    disposable=found,
-                    seen=made.root if made else None,  # (the copy the judge looked at, made)
-                )
+            status, output = await self.commands.run(
+                run_id,
+                cid,
+                ctx.agent_id,
+                ws,
+                call_id,
+                args,
+                ask=not unasked,
+                where=in_copy if owner else None,
+                always=bool(in_a_copy),
+                web_off=bool(web_off),
+                judgement=judged,
+                disposable=found,
+                seen=made.root if made else None,  # (the copy the judge looked at, made)
+            )
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
-        output += "".join(left)
+        if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
+            output += await self._upstream_said(self._went(ctx, call_id=call_id))
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
-        # command or a Take in at the same moment is put down to it too (and in Docker,
-        # by the VM's clock); a server (keep_running) is looked at once it is up.
+        # command or a Take in at the same moment is put down to it too; a server
+        # (keep_running) is looked at once it is up.
         # Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
-        if status != "denied" and not review and (made_in is not None or not owner):
+        if status != "denied" and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root
             await self._record_made(
                 ctx, root, await asyncio.to_thread(views.made_since, root, started_ns), made_in
@@ -3718,8 +3424,6 @@ class AgentRunner(
             status, output = await self._ask_folder(ctx, call_id, args)
         elif request.name == "ask_secret":
             status, output = await self._ask_secret(ctx, call_id, args)
-        elif request.name == "pick_teams":
-            status, output = "succeeded", self._pick_teams(ctx, args)
         else:
             status, output = await self._tool_call_2(ctx, call_id, ws, request, args)
         return status, output
@@ -3734,24 +3438,14 @@ class AgentRunner(
         elif request.name == "ask_user" and not ctx.depth and self._card_decides(ctx, args):
             # (Only the Orchestrator's own question is the user's card, not a sub-agent's.)
             status, output = "denied", CARD_DECIDES
-        elif request.name == "ask_user" and (refused := self._lead_asks_not(ctx)):
-            status, output = "denied", refused
         elif request.name == "ask_user":
             # The Orchestrator's own question waits for the user; the Orchestrator answers only
-            # its sub-agents' (a team lead's too).
+            # its sub-agents'.
             status, output = await self._agents_question(ctx, call_id, args)
         elif request.name == "message_agent":
             status, output = await self._message(ctx, call_id, args)
         elif request.name == "discuss":
             status, output = await self._discuss(ctx, call_id, args)
-        elif request.name == "request_work":
-            status, output = await team_requests.request_work(self, ctx, call_id, args)
-        elif request.name == "wait_for_team":
-            status, output = "succeeded", await team_requests.wait_for_team(self, ctx, args)
-        elif request.name == "read_shared":
-            status, output = "succeeded", team_requests.read_shared(self, ctx, call_id, args)
-        elif request.name == "write_shared":
-            status, output = "succeeded", team_requests.write_shared(self, ctx, args)
         else:
             status, output = await self._tool_call_3(ctx, call_id, ws, request, args)
         return status, output
@@ -3789,8 +3483,8 @@ class AgentRunner(
         """`_tool_call`, its part 4."""
         if request.name == "recall_output":
             status, output = "succeeded", self._recall_output(ctx, args)
-        elif request.name in ("run_checks", "read_status"):  # (the Orchestrator's own)
-            status, output = "succeeded", await self._own_tool(ctx, call_id, request.name, args)
+        elif request.name == "read_status":  # (the Orchestrator's own)
+            status, output = "succeeded", await self._read_status(ctx)
         elif request.name in SERVING_TOOLS:
             status, output = "succeeded", await self._serving_call(ctx, request.name, args)
         elif request.name in AT_WORK_TOOLS:  # (beside the turn's agents)
@@ -3817,7 +3511,6 @@ class AgentRunner(
         if ctx.root is None and request.name not in (
             *PLAIN_TOOLS,
             "use_skill",
-            "pick_teams",
             "read_attachment",
             "recall_output",
         ):
@@ -3832,7 +3525,7 @@ class AgentRunner(
         self._review_refuses(ctx, request.name)  # (a plan's candidate only reads)
         # The turn's canary, looked for before anything is asked or run. (Its output is not
         # looked at: reading the environment is no sending out, and the key is hidden there as any
-        # secret is.) The test lines run_checks is told are commands KOLONİ will run - read as one.
+        # secret is.)
         if (
             (canary := self._canaries.get(run_id))
             and (request.name in CANARY_WATCHED | CANARY_COMMANDS or "__" in request.name)
@@ -3864,14 +3557,12 @@ class AgentRunner(
                 "remember is not available in a turn taken on another agent's "
                 "message: nothing is written into the memory there"
             )
-        # (show is every agent's at its own work: a role's list does not grant it)
-        role_tool = request.name in ALL_TOOLS and request.name != "show"
+        # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
+        role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
             raise ToolError(f"{request.name} is not available to the {ctx.role} role")
         if request.name in self._off():  # (offered before it was switched off)
             raise ToolError(f"{request.name} is not available")
-        if request.name in HANDED and self._hands_code(ctx):
-            raise ToolError(HANDS_CODE_REFUSED.format(tool=request.name))
         return args
 
     async def _call_where(
@@ -4041,442 +3732,11 @@ class AgentRunner(
             self._stuck[ctx.agent_id] = signs.circling(why)
             self._circling[ctx.agent_id] = call_id
 
-    @staticmethod
-    def _live_state(row: ConversationTeam, run_id: str) -> dict | None:
-        """The row's recipe run in this turn, as a copy to change and save (`_save_row`); None:
-        not started in it (one only shown waiting is not), or no recipe's (`_apart_state`)."""
-        return (
-            json.loads(json.dumps(row.state))
-            if row.state
-            and row.state.get("run_id") == run_id
-            and row.state.get("graph")
-            and row.state.get("status") != recipe_run.WAITING
-            else None
-        )
-
-    @staticmethod
-    def _apart_state(row: ConversationTeam, run_id: str) -> dict | None:
-        """The state in this turn of a row with no recipe (`_apart`); None: none, or waiting."""
-        return (
-            dict(row.state)
-            if row.state
-            and row.state.get("run_id") == run_id
-            and not (row.state.get("graph"))
-            and row.state.get("status") != recipe_run.WAITING
-            else None
-        )
-
-    def _apart(
-        self,
-        cid: str,
-        run_id: str,
-        how: Callable[[ConversationTeam, Team, Role, dict | None], dict | None],
-    ) -> None:
-        """Move on the rows no recipe moves: where a row of the chat runs a recipe, a team with
-        none that its lead runs has a row too, on the canvas and at Ready for you. `how` gives
-        each such row's new state (None: as it is), from its state in this turn (`_apart_state`)."""
-        with self._factory() as session:
-            rows = self._rows(session, cid)
-            if not any(self._recipe_of(session, row, team) for row, team, _lead in rows):
-                return
-            changed = False
-            for row, team, lead in rows:
-                if lead is None or self._recipe_of(session, row, team) is not None:
-                    continue
-                new = how(row, team, lead, self._apart_state(row, run_id))
-                if new is not None:
-                    row.state, changed = new, True
-                    keep_turn(row)
-            if not changed:
-                return
-            session.commit()
-            payload = conversation_out(session.get_one(Conversation, cid))
-        self.bus.emit(cid, None, "conversation.updated", payload)
-
-    @staticmethod
-    def _runs_it(ctx: Ctx, lead: Role | None, state: dict | None) -> bool:
-        """Whether this agent runs the row: the Orchestrator runs a row no lead runs - one with No
-        recipe, or whose team has none (`NO_LEAD` refuses it): a recipe's row is its team's lead's
-        (`_own_rows`); an agent of the row's run in this turn (its lead among them) runs it."""
-        return (ctx.depth == 0 and lead is None) or (
-            state is not None and ctx.agent_id in state["agents"]
-        )
-
-    def _teams_of_turn(self, session, ctx: Ctx) -> bool:
-        """Whether the chat's teams were picked for this message: in Manual, or by the
-        Orchestrator in this turn - not rows left from an earlier turn's `pick_teams`."""
-        return session.get_one(Conversation, ctx.cid).teams_mode == "manual" or (
-            ctx.run_id in self._picked
-        )
-
-    def _teams_for(self, session, ctx: Ctx) -> set[str]:
-        """The ids of the chat's teams that have to work on this message: every one, where the
-        Orchestrator picked them in this turn (`pick_teams`, refused in Manual). Else none: in
-        Manual the
-        user's teams are those the Orchestrator may use - it opens the ones the message
-        concerns, or none and answers itself."""
-        if ctx.run_id in self._picked:
-            return {team.id for _r, team, _l in self._rows(session, ctx.cid)}
-        return set()
-
-    def _teams_not_opened(self, ctx: Ctx) -> str:
-        """The line that tells the user of the teams they gave the chat that the turn did not
-        open (`_teams_unopened`); "" where there are none."""
-        with self._factory() as session:
-            names = [team.name for _r, team, _w in self._teams_unopened(session, ctx)]
-        return (
-            NOT_OPENED_LINE.format(teams=", ".join(names), was="was" if len(names) == 1 else "were")
-            if names
-            else ""
-        )
-
-    def _teams_unopened(self, session, ctx: Ctx) -> list[tuple[ConversationTeam, Team, str]]:
-        """In Manual, of the teams the user gave the chat, the ones a turn that did work did not
-        start (`_not_run`), where another of them started or is held; none where none did (it
-        answered itself), and none outside Manual."""
-        if session.get_one(Conversation, ctx.cid).teams_mode != "manual":
-            return []
-        rows = self._rows(session, ctx.cid)
-        left = self._not_run(session, ctx, {team.id for _r, team, _l in rows})
-        return left if len(left) < len(rows) else []
-
-    def _not_run(
-        self, session, ctx: Ctx, wanted: set[str] | None = None
-    ) -> list[tuple[ConversationTeam, Team, str]]:
-        """The chat's teams that have to work in this turn (`_teams_for`, or `wanted`) and did not
-        start, each with what to open; none where the turn picked no teams and did no work. A
-        recipe's team started when its run did; one with none when its
-        lead (no lead: one of its roles) was opened - or the user declined it: theirs is the no,
-        not to be asked again - unless that lead ended without its work (`_without_its_work`)."""
-        rows = self._rows(session, ctx.cid)
-        wanted = self._teams_for(session, ctx) if wanted is None else wanted
-        if not wanted or not (ctx.run_id in self._picked or self._worked(session, ctx.run_id)):
-            return []  # (a "thanks" is no work any team has to do)
-        opened = set(
-            session.scalars(
-                select(Agent.role_name).where(Agent.run_id == ctx.run_id, Agent.depth > 0)
-            )
-        )
-        left = []
-        for row, team, lead in rows:
-            if team.id not in wanted:
-                continue
-            roles = team_roles(session, team)
-            if self._recipe_of(session, row, team) is not None:
-                if self._live_state(row, ctx.run_id):
-                    continue
-            elif opened & ({lead.name} if lead else set(roles)) and not (
-                lead and self._without_its_work(session, ctx.run_id, lead.name)
-            ):
-                continue
-            left.append((row, team, lead.name if lead else self._to_open(roles)))
-        return left
-
-    def _left_to_do(self, ctx: Ctx) -> str | None:
-        """What an agent that runs a recipe's row, or the Orchestrator, is told as it gives its
-        answer with work of the chat's teams left: its row's next step; a team that has to work
-        and did not start (`_not_run`); in Manual, a team it did not open beside one it did
-        (`_teams_unopened`); or - where the Orchestrator picks the teams, picked none and the turn
-        did work - why no team. Each at most twice (the last two once): then its answer stands.
-        None: nothing left, or a turn not held to the teams (`_holds_teams`)."""
-        told, said = self._told_left.setdefault(ctx.agent_id, Counter()), []
-        with self._factory() as session:
-            if not self._holds_teams(session, ctx):
-                return None
-            for row, _team in self._runs(session, ctx):
-                state = self._live_state(row, ctx.run_id)
-                if state is None or state["status"] != recipe_run.RUNNING or told[row.id] >= 2:
-                    continue
-                graph, at = recipe_run.graph_of(state), state["at"]
-                said.append(
-                    f"the {state['recipe']} recipe's next step is "
-                    f"{recipe_run.name_of(graph, at)} "
-                    f"({', '.join(recipe_run.open_to(state))}): open it with spawn_agent "
-                    "(or say why it cannot run)"
-                )
-                told[row.id] += 1
-            if ctx.depth == 0:
-                for row, team, what in self._not_run(session, ctx):
-                    if told[row.id] < 2:
-                        said.append(
-                            f"the {team.name} team has to work on this message and did "
-                            f"not: open {what} with spawn_agent (or say why it cannot)"
-                        )
-                        told[row.id] += 1
-                for row, team, what in self._teams_unopened(session, ctx):  # (once)
-                    if not told[f"unopened {row.id}"]:
-                        said.append(UNOPENED.format(team=team.name, what=what))
-                        told[f"unopened {row.id}"] += 1
-                conversation = session.get_one(Conversation, ctx.cid)
-                if (
-                    conversation.teams_mode == "lead"
-                    and not (conversation.teams or self._wish_turn(ctx))
-                    and (self._worked(session, ctx.run_id))
-                    and not told["no team"]
-                ):
-                    said.append(
-                        "you picked no team for this message, which asked for work: say "
-                        "in one line why no team works on it"
-                    )
-                    told["no team"] += 1
-        return f"Not the end yet: {'; '.join(said)}." if said else None
-
-    def _holds_teams(self, session, ctx: Ctx) -> bool:
-        """Whether this agent's turn is held to the chat's teams' work: it opens a step's agents
-        (`_gives_slots`), and is not an answer, a discussion, nor a plan turn."""
-        return not (
-            ctx.answering
-            or ctx.discussion
-            or not self._gives_slots(ctx)
-            or session.get_one(Run, ctx.run_id).plan_turn
-        )
-
-    @staticmethod
-    def _without_its_work(session, run_id: str, lead: str) -> bool:
-        """Whether a team's lead (`lead`, by name) was opened in this turn, every one of it
-        answered having opened nobody and changed nothing, and one said it could not (seen live:
-        "I have no write tool"): its team's work is not done. One that answered that its team had
-        nothing to do did its work.
-        shortcut: what it said is read in English and Turkish words (`COULD_NOT`); add others if a
-        lead is seen to say it otherwise."""
-        mine = [
-            one
-            for one in session.scalars(
-                select(Agent).where(Agent.run_id == run_id, Agent.depth == 1)
-            )
-            if one.role_name.casefold() == lead.casefold()
-        ]
-        ids = [one.id for one in mine]
-        # (Only one that answered: a failed one is said so, a declined one is the user's no.)
-        return (
-            bool(ids)
-            and all(one.status == "completed" for one in mine)
-            and any(COULD_NOT.search(one.report or "") for one in mine)
-            and session.scalar(select(Agent.id).where(Agent.parent_agent_id.in_(ids)).limit(1))
-            is None
-            and (
-                session.scalar(select(FileChange.id).where(FileChange.agent_id.in_(ids)).limit(1))
-                is None
-            )
-        )
-
-    @staticmethod
-    def _worked(session, run_id: str) -> bool:
-        """Whether the turn did work: made a call that is more than reading or talking."""
-        return (
-            session.scalar(
-                select(ToolCall.id)
-                .where(
-                    ToolCall.run_id == run_id,
-                    ToolCall.name.not_in(
-                        READ_TOOLS | NOT_WORK | {"pick_teams", "read_backlog", "view_image", LOOKUP}
-                    ),
-                )
-                .limit(1)
-            )
-            is not None
-        )
-
-    def _mark_not_run(self, ctx: Ctx) -> None:
-        """The Orchestrator's turn completed with a team that had to work and did not start
-        (`_not_run`): its row says so in this turn (Ready for you names it) - not over an
-        earlier turn's row whose work is kept for the user's Take in or Discard."""
-        with self._factory() as session:
-            if not self._holds_teams(session, ctx):
-                return
-            changed = False
-            for row, team, _what in self._not_run(session, ctx):
-                if (row.state or {}).get("run_id") == ctx.run_id:
-                    continue  # (shown waiting since another team started)
-                if row.state and session.scalar(
-                    select(Merge.id)
-                    .where(
-                        Merge.run_id == row.state.get("run_id"),
-                        Merge.status == "interrupted",
-                        Merge.kept_in.is_not(None),
-                    )
-                    .limit(1)
-                ):
-                    continue
-                found = self._recipe_of(session, row, team)
-                row.state = {
-                    "run_id": ctx.run_id,
-                    "team": team.name,
-                    "recipe": found[0] if found else "",
-                    "status": recipe_run.WAITING,
-                    "why": None,
-                    "steps": [],
-                    "agents": [],
-                    **self._carried(session, row, found, ctx.run_id),
-                }
-                keep_turn(row)
-                changed = True
-            if not changed:
-                return
-            session.commit()
-            payload = conversation_out(session.get_one(Conversation, ctx.cid))
-        self.bus.emit(ctx.cid, None, "conversation.updated", payload)
-
-    @staticmethod
-    def _carried(
-        session, row: ConversationTeam, found: tuple[str, RecipeGraph] | None, run_id: str
-    ) -> dict:
-        """What a row's run begun anew in turn `run_id` keeps of its earlier one
-        (`recipe_run.carried`): only in the same topic, the work that turn went on with ({} else).
-        shortcut: a message about other work in the same topic gets them too; tell them apart
-        if that is seen."""
-        old = session.get(Run, (row.state or {}).get("run_id") or "")
-        same = old is not None and old.topic_id == session.get_one(Run, run_id).topic_id
-        return recipe_run.carried(row.state, found) if same else {}
-
-    def _runs(self, session, ctx: Ctx) -> list[tuple[ConversationTeam, Team]]:
-        """The chat's rows this agent runs in this turn (`_runs_it`)."""
-        return [
-            (row, team)
-            for row, team, lead in self._rows(session, ctx.cid)
-            if self._runs_it(ctx, lead, self._live_state(row, ctx.run_id))
-        ]
-
-    def _where(self, team: str, state: dict, cli: bool = False) -> str:
-        """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
-        branch's next steps itself (`_spawn_on`)."""
-        if state["status"] != recipe_run.RUNNING:
-            why = f" ({recipe_run.told(state['why'])})" if state.get("why") else ""
-            return f"the {state['recipe']} recipe of {team} is {state['status']}{why}"
-        graph, at = recipe_run.graph_of(state), state["at"]
-        roles, most = recipe_run.open_to(state), recipe_run.size(graph, state["slots"], at)
-        # (Not a branch's later step, not open yet.)
-        did = recipe_run.writers(state)
-        wrote = [
-            role
-            for role in recipe_run.roles_at(state, at)
-            if role not in roles and role.casefold() in did
-        ]
-        mine = (
-            f" (not {', '.join(wrote)}: who did the work does not pass its check)" if wrote else ""
-        )
-        # How many of a role, up to what its step draws, is the opener's to say.
-        split = "".join(
-            f" - up to {s.who.most} {s.who.role}: where the work splits into independent parts "
-            "(separate files or modules), one each, asked for in one reply, never the same "
-            "file to two; a small job gets one"
-            for s in recipe_run.steps_of(graph, at)
-            if isinstance(s.who, WhoRole) and (s.who.most or 1) > 1
-        )
-        # Candidates do not split it - each does all of it, its own way.
-        split += "".join(
-            f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
-            + "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
-            "each as it finishes, and the best one's work goes on"
-            + (  # (whose their models are; then what the step can cost, the recipe's numbers)
-                ". Their models are yours to choose where spawn_agent takes tier or provider: the "
-                "same for all, or each its own, with why, in each call; left out, the role's own"
-                if s.who.models == "auto"
-                else ". All run on the role's own model: leave provider, model and tier out"
-                if s.who.models == "same"
-                else ". The recipe gives each its model: leave provider, model and tier out"
-            )
-            + f". {candidates_pick.cost(s, graph)[:-1]}"
-            for s in recipe_run.steps_of(graph, at)
-            if isinstance(s.who, WhoCandidates)
-        )
-        # A group's branches, each a line of steps; "first": one done is enough.
-        lines, names = recipe_run.branches(graph, at), {s.id: s.name for s in graph.steps}
-        first = recipe_run.races(graph, at)
-        if first or any(line[1:] for line in lines):
-            split += (
-                " - its branches run at once, each step once the one before it is done: "
-                + "; ".join(" → ".join(names[s] for s in line) for line in lines)
-                + (
-                    ". Open the first step of each, then each next one yourself as the one "
-                    "before it is done"
-                    if cli
-                    else ". Open the first step of each: KOLONİ "
-                    "opens each next one as the one before it is done, its report with that "
-                    "call's"
-                )
-            ) + (
-                ". The first branch done ends the step: KOLONİ stops the others"
-                if first == [at]
-                else "".join(
-                    f". The first branch of {recipe_run.name_of(graph, one)} done ends "
-                    "that group: KOLONİ stops its others"
-                    for one in first
-                )
-            )
-        # KOLONİ opens no step the Orchestrator picks a role for - the Orchestrator once watched
-        # the first group and opened them only after it was done.
-        if picks := recipe_run.lead_picks(state):
-            split += (
-                f". Open these now, beside the rest - not after them: {'; '.join(picks)} - "
-                "each one agent of a role you pick; KOLONİ opens none of them"
-            )
-        return (
-            f"the {state['recipe']} recipe of {team} is at its "
-            f"{recipe_run.name_of(graph, at)} step, for {', '.join(roles) or 'no role'}"
-            f"{mine}: it draws {most} agent{'' if most == 1 else 's'}, "
-            f"{recipe_run.cap(graph, state['slots'])} in all for the run{split}"
-        )
-
-    def _outrun_role(self, session, ctx: Ctx, role: Role) -> str | None:
-        """Why a role whose branch of a "first" group KOLONİ stopped is not opened again in this
-        turn - once the group is decided, and after the recipe ended too (else it is opened again
-        as a follow-up outside it, `_door`); None: it may be. Not a role another step of that
-        group has, nor one the recipe opens now (its group come to again).
-        shortcut: a step "the Orchestrator picks" names no role, and is not held so; hold its
-        roles if a stopped one is seen opened again."""
-        if not self._gives_slots(ctx):
-            return None
-        wanted = role.name.casefold()
-        for row, _team in self._runs(session, ctx):
-            state = self._live_state(row, ctx.run_id)
-            if state is None:
-                continue
-            graph = recipe_run.graph_of(state)
-            gone = (recipe_run.lost(state) if state["status"] == recipe_run.RUNNING else set()) | {
-                one for steps in state.get("outrun", {}).values() for one in steps
-            }
-            parts = {recipe_run.part_of(graph, one) for one in gone}
-            others = {
-                (recipe_run.role_of(s) or "").casefold()
-                for s in graph.steps
-                if s.id not in gone and recipe_run.part_of(graph, s.id) in parts
-            }
-            step = next(
-                (
-                    s
-                    for s in graph.steps
-                    if s.id in gone and (recipe_run.role_of(s) or "").casefold() == wanted
-                ),
-                None,
-            )
-            if step is not None and wanted not in others | recipe_run.allowed(state):
-                return OUTRUN_REOPEN.format(role=role.name, step=step.name)
-        return None
-
-    def _team_lead(self, session, ctx: Ctx, wanted: str) -> Role | None:
-        """A row's lead named `wanted`, for the Orchestrator to open; else None."""
-        if ctx.depth:
-            return None
-        return next(
-            (
-                lead
-                for _r, _t, lead in self._rows(session, ctx.cid)
-                if lead and lead.name.casefold() == " ".join(wanted.split()).casefold()
-            ),
-            None,
-        )
-
-    def _in_a_recipe(self, ctx: Ctx) -> bool:
-        """Whether a recipe of the chat started in this turn, however it stands (its lead may
-        outlive the answer: `_outlives`)."""
-        return ctx.run_id in self._recipe_turns
-
     def _not_in_yet(self, session, ctx: Ctx) -> list[str]:
         """The agents this one opened whose work waits in a copy of its own, not in the
         project yet - changed there (the copy is made at its first change), its call not
         returned: at work, or its Take in to come. Only the Orchestrator's helpers each have
-        one; where the Orchestrator works in a copy (`_works_in`: a recipe's, a side's, a branch's,
+        one; where the Orchestrator works in a copy (`_works_in`: a side's, a branch's,
         a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
         (Opened together in one reply, none has changed anything yet: they work at once.)
         A check opened meanwhile is told them, and where a finished one's work is read
@@ -4498,1340 +3758,52 @@ class AgentRunner(
             if self._copies.get(agent_id) is not None
         ]
 
-    def _to_start(
-        self, session, ctx: Ctx, role: Role | None
-    ) -> list[tuple[ConversationTeam, Team]]:
-        """The rows this agent's opening of `role` starts: those it runs, and that lead's row."""
-        return self._runs(session, ctx) + [
-            (row, team)
-            for row, team, lead in self._rows(session, ctx.cid)
-            if lead is not None and role is not None and lead.id == role.id
-        ]
-
-    def _start_runs(self, session, ctx: Ctx, role: Role | None) -> None:
-        """Before this agent opens one: each row it runs, and the row of a lead it opens, starts its
-        recipe in this turn - refused with why where `problems` finds a fault now (such as a role or
-        team renamed or deleted, a model a candidate cannot run on), a step no role that is on can
-        do, or a step of candidates in a branch's turn."""
-        started = False
-        for row, team in self._to_start(session, ctx, role):
-            found = self._recipe_of(session, row, team)
-            if found is None or self._live_state(row, ctx.run_id):
-                continue
-            if self._held_elsewhere(session, row, team, ctx.run_id, role):  # (raises for its lead)
-                continue
-            if not ctx.depth and session.get(Role, team.lead_role_id or "") is None:
-                raise ToolError(chat_rows_mixin.NO_LEAD.format(team=team.name))  # (none to run it)
-            name, graph = found
-            state = recipe_run.begin(
-                graph, ctx.run_id, name, self._slots_of(session, team, ctx.root, ctx.cid)
-            )
-            wrong = [one["msg"] for one in problems(session, graph, self.providers)] + [
-                f"{step.name}: no role that is on to open"
-                for step in graph.steps
-                if any(
-                    at == step.id and not roles
-                    for slots in state["slots"].values()
-                    for at, roles in slots
-                )
-            ]
-            if wrong:
-                raise ToolError(
-                    f"the {name} recipe of {team.name} cannot run: {'; '.join(wrong)}. The "
-                    "user changes it on the Agents page (Recipes or Roles)"
-                )
-            # (The user's Ask for changes words, a turn ended before their part ran again: kept
-            # for it, and given its agents once this run is there - `_spawn_one`.)
-            carried = self._carried(session, row, found, ctx.run_id)
-            self._save_row(row, team, {**state, **carried})
-            if carried:  # (to the Orchestrator as the user's own, not as KOLONİ's claim of them)
-                _part, words, name = carried["carried"]
-                self._users_card(ctx, f"an earlier turn, for {name}", f"Ask for changes: {words}")
-            started = True
-        if started:
-            # The chat's other teams are shown waiting in this turn till they start.
-            for row, team, _lead in self._rows(session, ctx.cid):
-                if self._shown_waiting(row.state, ctx.run_id) and (
-                    found := self._recipe_of(session, row, team)
-                ):
-                    waiting = recipe_run.begin(
-                        found[1],
-                        ctx.run_id,
-                        found[0],
-                        self._slots_of(session, team, ctx.root, ctx.cid),
-                    )
-                    self._save_row(
-                        row,
-                        team,
-                        {
-                            **waiting,
-                            **self._carried(session, row, found, ctx.run_id),
-                            "status": recipe_run.WAITING,
-                            "at": None,
-                        },
-                    )
-            self._recipe_turns.add(ctx.run_id)
-            self._rows_changed(session, ctx.cid)
-
-    def _lead_asks_not(self, ctx: Ctx) -> str | None:
-        """Why a team's lead's ask_user is refused - a recipe of its runs, and where it is
-        (`LEAD_ASKS_NOT`). None: not a team's lead, or none of its recipes runs."""
-        if ctx.agent_id not in self._leads:
-            return None
-        with self._factory() as session:
-            where = next(
-                (
-                    self._where(team.name, state)
-                    for row, team in self._runs(session, ctx)
-                    if (state := self._live_state(row, ctx.run_id))
-                    and state["status"] == recipe_run.RUNNING
-                ),
-                None,
-            )
-        return None if where is None else LEAD_ASKS_NOT.format(where=where)
-
-    def _step_says(self, ctx: Ctx, role: Role) -> str:
-        """What the step an agent of `role` is opened for tells it under its task:
-        `REPRODUCE_FIRST` at a step with the id "reproduce" (the ready Bugfix recipe's first), and
-        `FIX_IN` at the step after it where it changed more than tests (`reproduce_step`);
-        `RUN_TO_PASS` at a review step it is held to run a check in (`_held_to_run`); ""
-        anywhere else, and for a helper a step's agent opens.
-        shortcut: keyed by the ready recipes' step ids; give recipe steps a note field in the
-        editor if users' own recipes want the same."""
-        if not self._gives_slots(ctx):
-            return ""
-        with self._factory() as session:
-            for row, _team in self._runs(session, ctx):
-                state = self._live_state(row, ctx.run_id)
-                step = recipe_run.fills(state, role.name) if state else None
-                if step == "reproduce":
-                    return "\n\n" + REPRODUCE_FIRST
-                if state and step and (fixed := reproduce_step.fixed_before(session, state, step)):
-                    return "\n\n" + fixed
-                if (
-                    state
-                    and step
-                    and recipe_run.fills_review(state, role.name)
-                    and _held_to_run(role, step, role.tools)
-                ):
-                    return "\n\n" + RUN_TO_PASS
-        return ""
-
     def _tells_findings(self, session, ctx: Ctx) -> bool:
         """Whether a sub-agent is told to end its report with findings (`FINDINGS_PROMPT`; on
-        Claude Code, to hand it back in REPORT_SCHEMA): of a check role or a recipe's review
-        step, at its task - not in a turn on a message, whose report is not read."""
+        Claude Code, to hand it back in REPORT_SCHEMA): of a check role, at its task - not in a
+        turn on a message, whose report is not read."""
         kind_of = find_role(session, ctx.role)
-        return (
-            ctx.depth > 0
-            and not ctx.in_turn
-            and kind_of is not None
-            and (kind_of.kind == "check" or ctx.agent_id in self._reviews)
-        )
+        return ctx.depth > 0 and not ctx.in_turn and kind_of is not None and kind_of.kind == "check"
 
     def _found(self, child: Ctx, report: str | None) -> list | None:
-        """The findings in an agent's report: of a check role, of an agent of a recipe's review step
-        whatever its role, or of a reproduce step's; None: none were looked for, or the report gave
+        """The findings in a check role's report; None: none were looked for, or the report gave
         none to read (empty, or no Findings section) and nothing on record holds it."""
         given = self._schema_reports.get(child.agent_id)  # (handed back in its schema)
         if not report and given is None:
             return None
         with self._factory() as session:
             kind_of = find_role(session, child.role)
-            # (a reproduce step's agent too, `reproduce_step.held`)
-            if (
-                kind_of is not None
-                and kind_of.kind == "check"
-                or (child.agent_id in self._reviews)
-                or self._in_step(session, child, "reproduce")
-            ):
-                roles = self._open_roles(session, child)
-                agents = {
-                    agent.name.casefold(): shown_name(agent.role_name)
-                    for agent in session.scalars(select(Agent).where(Agent.run_id == child.run_id))
-                }
-                found, checked, before = (
-                    _handed_findings(given, roles, agents)
-                    if given is not None
-                    else (
-                        _findings(report or "", roles, agents),
-                        _checked(report or ""),
-                        _failing_before(report or ""),
-                    )
-                )
-                held = self._on_record(session, child, found, before)
-                # A recipe's review with nothing found (suggestions at most) and nothing
-                # checked is no pass.
-                if (
-                    found is not None
-                    and not _blocking(found)
-                    and (child.agent_id in self._reviews and not checked)
-                ):
-                    found = [*found, UNCHECKED]
-                # Before a step that fixes, what was failing before is its to fix too.
-                failing = (
-                    [
-                        {
-                            "what": f"already failing before: {what}",
-                            "kind": "test",
-                            "role": None,
-                            "blocking": True,
-                        }
-                        for what in before
-                    ]
-                    if child.agent_id in self._before_fix
-                    else []
-                )
-                # ...and a test run that failed, whatever its report says (a pass deletes none).
-                if child.agent_id in self._before_fix and (
-                    ran := ledger.failed_tests(session, child.agent_id)
-                ):
-                    failing.append(
-                        {
-                            "what": ledger.failed_line(ran),
-                            "kind": "test",
-                            "role": None,
-                            "blocking": True,
-                        }
-                    )
-                failing += held
-                return [*(found or []), *failing] if failing else found
-        return None
-
-    def _on_record(self, session, child: Ctx, found: list | None, before: list[str]) -> list[dict]:
-        """For `_found`: what KOLONİ's record holds against a check whose report gave no
-        blocking finding (`_failing_held`, `_ran_held`, `reproduce_step.held`)."""
-        if _blocking(found):
-            return []
-        return [
-            *self._failing_held(session, child, before),
-            *self._ran_held(session, child, found),
-            *reproduce_step.held(self, session, child),
-        ]
+            if kind_of is None or kind_of.kind != "check":
+                return None
+            roles = self._open_roles(session, child)
+            agents = {
+                agent.name.casefold(): shown_name(agent.role_name)
+                for agent in session.scalars(select(Agent).where(Agent.run_id == child.run_id))
+            }
+            found, before = (
+                _handed_findings(given, roles, agents)
+                if given is not None
+                else (_findings(report or "", roles, agents), _failing_before(report or ""))
+            )
+            held = [] if _blocking(found) else self._failing_held(session, child, before)
+            return [*(found or []), *held] if held else found
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:
         """A test run of its own that failed (and no later pass of that line or whole run of its
         tool cleared: `ledger.failed_tests`) is a blocking finding - unless every test it names as
-        failing is one the report says was failing before (`ledger.covered`) - and none the run's
-        reproduce step showed failing (`_reproduced`: that is the bug). Not before a step that
-        fixes, where every failing run is handed on already; nor in the step that reproduces the
-        bug, where the failing test is the work - said so, as no blocking finding."""
-        ran = (
-            None
-            if child.agent_id in self._before_fix
-            else ledger.failed_tests(session, child.agent_id)
-        )
-        if ran is None or ledger.covered(ran, before, self._reproduced(session, child)):
+        failing is one the report says was failing before (`ledger.covered`)."""
+        ran = ledger.failed_tests(session, child.agent_id)
+        if ran is None or ledger.covered(ran, before):
             return []
-        if self._in_step(session, child, "reproduce"):
-            return [
-                {
-                    "what": f"fails as it should: {ledger.failing_shown(ran)}",
-                    "kind": "test",
-                    "role": None,
-                    "blocking": False,
-                }
-            ]
         return [{"what": ledger.failed_line(ran), "kind": "test", "role": None, "blocking": True}]
-
-    def _ran_held(self, session, child: Ctx, found: list | None) -> list[dict]:
-        """A recipe's check whose job is running checks (`_held_to_run`) that ran no command on
-        record that started and checks something - no mere read, no `echo` or `python -c "pass"`; on
-        code where the project's tests are known (`ledger.test_lines`), no command but a test run
-        that really ran tests (`ledger.ran_check`) - does not pass (`RAN_NOTHING`) - not one whose
-        report has no Findings section (no pass already), nor where its CLI's work is not seen
-        (`handoff.counted_on`: a command it ran may not be on record). Where the user declined its
-        command, or a rule of theirs refused it, it checked nothing for a fixer to act on: its step
-        stops at Ready for you, not checked (`_not_checked`, `_after_step`)."""
-        step = self._reviews.get(child.agent_id)
-        if (
-            found is None
-            or step is None
-            or not handoff.counted_on(child.model)
-            or not (_held_to_run(find_role(session, child.role), step, child.tools))
-            or (
-                ledger.ran_check(
-                    session,
-                    child.agent_id,
-                    ledger.test_lines(session, child.run_id, self._project(session, child.cid)),
-                )
-            )
-        ):
-            return []
-        if (command := ledger.declined(session, child.agent_id)) is None:
-            return [RAN_NOTHING]
-        self._not_checked[child.agent_id] = f"Not checked: you declined {command}"
-        return [
-            {
-                "what": f"not checked: you declined {command}",
-                "kind": "test",
-                "role": None,
-                "blocking": True,
-            }
-        ]
-
-    def _reproduced(self, session, child: Ctx) -> set[str]:
-        """The tests the agents of this run's step with the id "reproduce" showed failing
-        (`ledger.failing_of`) - the bug itself, never "already failing before" later in the run.
-        shortcut: by its part's passes - a reproduce step drawn in a group counts the group's
-        other agents' failing tests too (`_failing_held` then holds more); keep each agent's
-        step on the pass if that is met."""
-        agents = [
-            agent
-            for row, _team, _lead in self._rows(session, child.cid)
-            if (state := self._live_state(row, child.run_id))
-            and any(s.id == "reproduce" for s in recipe_run.graph_of(state).steps)
-            for one in state.get("passes", [])
-            if one["part"] == recipe_run.part_of(recipe_run.graph_of(state), "reproduce")
-            for agent in one["agents"]
-        ]
-        return ledger.failing_of(session, agents)
-
-    def _in_step(self, session, child: Ctx, step_id: str) -> bool:
-        """Whether `child`, or an agent above it, is at work for a recipe step of this id."""
-        chain, at = set(), child
-        while at is not None:
-            chain.add(at.agent_id)
-            at = self._ctxs.get(at.parent_id) if at.parent_id else None
-        return any(
-            e["step"] == step_id and e["agent"] in chain
-            for row, _team, _lead in self._rows(session, child.cid)
-            if (state := self._live_state(row, child.run_id))
-            for e in state["here"]
-        )
-
-    def _level(self, ctx: Ctx) -> int:
-        """How many levels below the Orchestrator an agent is, for the chat's limit on them: under a
-        team's lead (a recipe's, or beside another team) counted from that lead, which is to its
-        team what the Orchestrator is to a chat - so a step's agent may open helpers."""
-        at: Ctx | None = ctx
-        while at is not None:
-            if at.agent_id in self._leads:
-                return ctx.depth - at.depth
-            at = self._ctxs.get(at.parent_id) if at.parent_id else None
-        return ctx.depth
-
-    def _gives_slots(self, ctx: Ctx) -> bool:
-        """Whether this agent opens a step's agents: the Orchestrator, or a team's lead - not a
-        step's agent, at any depth, whose own agents only help it."""
-        return ctx.depth == 0 or ctx.agent_id in self._leads
-
-    def _recipe_count(
-        self, session, ctx: Ctx, role: Role, most: int
-    ) -> tuple[int, int, str] | None:
-        """While a recipe runs, the agents opened so far for what `role` would be opened for, the
-        most there may be, and what is said once they are: for a step, in this round (an "all at
-        once" group is one), as many as it draws (not the chat's own limit) - one that failed gives
-        its place back; for an agent of the row, its own helpers, and for the Orchestrator the
-        teams' leads, by the chat's limit. None: it is for no recipe, and the turn's count holds.
-        shortcut: a run is held to its drawing step by step - its loops by their rounds - not by a
-        count of all it opened (`recipe_run.cap` is told); Try again and Ask for changes, the user's
-        word, open a step's agents anew."""
-        for row, _team, lead in self._rows(session, ctx.cid):
-            state = self._live_state(row, ctx.run_id)
-            if state is None:
-                continue
-            if (
-                self._runs_it(ctx, lead, state)
-                and self._gives_slots(ctx)
-                and (role.name.casefold() in recipe_run.allowed(state))
-            ):
-                graph, at = recipe_run.graph_of(state), state["at"]
-                most = recipe_run.size(graph, state["slots"], at)
-                count = len([e for e in recipe_run.at_work(state) if e["ok"] is not False])
-                # The one already at work named (KOLONİ may have opened it beside
-                # another of a group), and what to do in place of opening it again.
-                mine = [
-                    (
-                        session.get_one(Agent, e["agent"]).name,
-                        e["ok"],
-                        e["agent"] in self._spawn_decisions,
-                    )
-                    for e in recipe_run.at_work(state)
-                    if e["ok"] is not False and e["role"].casefold() == role.name.casefold()
-                ]
-                # One whose card waits for the user is not at work yet - nor given up on.
-                # shortcut: one of the same reply whose card is not up yet is still said at work;
-                # tell it apart (by its proposed status) if a model is seen to give up on that.
-                asked = " and ".join(name for name, ok, card in mine if ok is None and card)
-                busy = " and ".join(name for name, ok, card in mine if ok is None and not card)
-                did = " and ".join(name for name, ok, _card in mine if ok)
-                there = (
-                    (
-                        f" {asked} waits for the user's approval of its card: do not open it "
-                        "again, nor give up on the step - wait for it."
-                        if asked
-                        else ""
-                    )
-                    + (
-                        f" {busy} is already at work on it: do not open it again - wait for "
-                        "its report, or message it with message_agent."
-                        if busy
-                        else ""
-                    )
-                    + (
-                        f" {did} already did it: its report is its spawn_agent result - do not "
-                        "open it again."
-                        if did
-                        else ""
-                    )
-                )
-                if count < most and not recipe_run.has_room(state, role.name):
-                    # (One more of a role is not the part's missing other role: "Reviewer 3".)
-                    return (
-                        most,
-                        most,
-                        f"the {recipe_run.name_of(graph, at)} step of the "
-                        f"{state['recipe']} recipe has its {role.name}: open the roles it "
-                        f"still waits for, or wait for those at work.{there}",
-                    )
-                return (
-                    count,
-                    most,
-                    f"the {recipe_run.name_of(graph, at)} step of the {state['recipe']} "
-                    f"recipe draws {most} agent{'' if most == 1 else 's'}, and has them: "
-                    f"ask for at most {most} in one reply; do this part yourself or give "
-                    "it to one of them. The user draws more on the Agents page "
-                    f"(Recipes).{there}",
-                )
-            if ctx.agent_id in state["agents"]:
-                count = (
-                    session.scalar(
-                        select(func.count())
-                        .select_from(Agent)
-                        .where(Agent.parent_agent_id == ctx.agent_id, Agent.status != "rejected")
-                    )
-                    or 0
-                )
-            elif lead is not None and lead.id == role.id and ctx.depth == 0:
-                count = len(recipe_run.at_work(state)) + sum(
-                    agent in self._leads for agent in state["agents"]
-                )
-            else:
-                continue
-            return (
-                count,
-                most,
-                (
-                    f"limit of {most} sub-agents per agent of the "
-                    f"{state['recipe']} recipe reached. Do the rest yourself."
-                ),
-            )
-        return None
-
-    def _row_taken_over(self, ctx: Ctx, state: dict) -> None:
-        """For `_in_run`: a team's lead the Orchestrator opens again owns its row's end - not a
-        lead before it that ended with its step's agents at work (`_lead_ended`)."""
-        if not ctx.depth:
-            for one in state["agents"]:
-                self._leads_gone.pop(one, None)
-
-    def _in_run(self, ctx: Ctx, child: Ctx, role: Role) -> None:
-        """An agent was opened: in the row whose step it is for - a slot of it, where the
-        Orchestrator or a team's lead opened it (one opened by an agent of the step only helps
-        that one) - or, a team's lead, in its row; from here on it works in the recipe's copy."""
-
-        def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-            mine = self._runs_it(ctx, lead, state)
-            if child.agent_id in self._in_recipe:
-                return False
-            if (
-                mine
-                and self._gives_slots(ctx)
-                and role.name.casefold() in recipe_run.allowed(state)
-            ):
-                # By the first agent its part opens, where the user chose it.
-                if not recipe_run.at_work(state) and role.name.casefold() in (
-                    chosen := self._chosen(ctx, state)
-                ):
-                    recipe_run.narrow(state, chosen)
-                step = recipe_run.opened(state, child.agent_id, role.name)["step"]
-                if any(
-                    s.id == step and isinstance(s.who, WhoCandidates)
-                    for s in recipe_run.graph_of(state).steps
-                ):
-                    self._candidates.add(child.agent_id)
-                if any(
-                    s.id == step and s.done_when == "no_findings"
-                    for s in recipe_run.graph_of(state).steps
-                ):
-                    self._reviews[child.agent_id] = step
-                    if recipe_run.fixed_next(state):
-                        self._before_fix.add(child.agent_id)
-            elif (mine and ctx.depth) or (
-                lead is not None and lead.id == role.id and not ctx.depth
-            ):
-                self._row_taken_over(ctx, state)
-                state["agents"].append(child.agent_id)
-            else:
-                return False
-            self._in_recipe.add(child.agent_id)
-            return True
-
-        def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            if lead.id == role.id and not ctx.depth:  # (opened again: with what it did before)
-                return {
-                    "run_id": ctx.run_id,
-                    "team": team.name,
-                    "recipe": "",
-                    "status": recipe_run.RUNNING,
-                    "why": None,
-                    "steps": [],
-                    "agents": [*(state or {}).get("agents", ()), child.agent_id],
-                }
-            if state is not None and ctx.agent_id in state["agents"]:
-                return {**state, "agents": [*state["agents"], child.agent_id]}
-            return None
-
-        self._change_rows(ctx.cid, ctx.run_id, how)
-        self._apart(ctx.cid, ctx.run_id, apart)
-
-    async def _declined(self, ctx: Ctx, child: Ctx) -> str:
-        """An agent the user declined never ran: its step's allowance is not used up by it, and
-        a step it was the last to wait for goes on - to Ready for you too."""
-
-        def gone(state: dict, entry: dict) -> None:
-            entry["gone"] = True
-            state["agents"].remove(child.agent_id)
-            if any(
-                s.id == entry["step"] and isinstance(s.who, WhoCandidates)
-                for s in recipe_run.graph_of(state).steps
-            ):  # (said on its pick card)
-                state.setdefault("unopened", {}).setdefault(entry["step"], []).append(
-                    f"{child.name or child.role} was not opened: it was declined"
-                )
-
-        said = await self._step_over(ctx, child, gone)
-        self._out_of_run(child)  # (one that held no slot: off its row too)
-        return said
-
-    def _out_of_run(self, child: Ctx) -> None:
-        """A declined agent off its row - one with no recipe it led is stopped (`_declined`)."""
-
-        def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-            if child.agent_id not in state["agents"]:
-                return False
-            state["agents"].remove(child.agent_id)
-            state["here"] = [e for e in state["here"] if e["agent"] != child.agent_id]
-            return True
-
-        def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            if state is None or child.agent_id not in state["agents"]:
-                return None
-            # (Its lead declined, a team with no recipe beside one did not run: not at work.)
-            declined = child.agent_id in self._leads and state["status"] == recipe_run.RUNNING
-            stopped = (
-                {"status": recipe_run.STOPPED, "why": "the user declined its lead"}
-                if declined
-                else {}
-            )
-            return {
-                **state,
-                **stopped,
-                "agents": [one for one in state["agents"] if one != child.agent_id],
-            }
-
-        self._change_rows(child.cid, child.run_id, how)
-        self._apart(child.cid, child.run_id, apart)
-        self._in_recipe.discard(child.agent_id)
-
-    def _failure_card(
-        self,
-        child: Ctx,
-        team: Team,
-        step: RecipeStep,
-        state: dict,
-        offer: tuple[str, Provider, str | None] | None,
-        cant: tuple[str, str | None, datetime | None] | None,
-        full: bool,
-    ) -> tuple | None:
-        """The card of a row's step that failed (`_row_on`); None where nobody is asked. At Full
-        auto (`full`) a plain one is one option, KOLONİ's word: Try again once, then Skip - but a
-        check step is never skipped so: no card, the row is ready for the user, unchecked."""
-        ask = (
-            _cant_card(team.name, step.name, child, cant, offer)
-            if cant
-            else (
-                f"{team.name}: {step.name} failed ({child.name}). Try it again, skip it, "
-                f"or stop the {state['recipe']} recipe?",
-                ["Try again", "Skip", "Stop"],
-            )
-        )
-        if full and set(ask[1]) <= FAILED_WORDS:
-            # Where it could run elsewhere (money), at a reset or signed in again:
-            # the card, as at any level (`_cant_card`); Stop is the user's.
-            again = "Try again" in ask[1] and step.id not in state.get("retried", [])
-            if again or step.done_when != "no_findings":
-                ask = (ask[0], ["Try again" if again else "Skip"])
-            else:
-                # A check (review, tests...) is never skipped by KOLONİ's word: the
-                # row ends there, unchecked, as with findings left (`advance`) - its lead's report
-                # and KOLONİ's line beside it say so (`_row_end_told`); the Orchestrator decides.
-                ask = None
-                state["status"], state["unchecked"] = recipe_run.DONE, True
-                state["why"] = f"{step.name} failed ({child.name}), and nothing was checked"
-        return ask
-
-    def _part_over(self, child: Ctx, state: dict, left: list, next_part: dict) -> str:
-        """A row's part is done and nobody is asked: it moves on (`_row_on`), after `child`."""
-        # (No other role to check it: its writer does, said on its node.)
-        for slot, _at, _roles in left:
-            recipe_run.checks(state, next_part["at"], slot, None)
-        state.pop("approved", None)
-        state.pop("words", None)  # (the user's for the part done: `_spawn_one`)
-        if (state.get("carried") or [None])[0] == state["at"]:
-            del state["carried"]
-        lead = self._copies.get(self._lead_copy_of(child.agent_id, child.run_id))  # (its opener's)
-        return recipe_run.advance(state, bool(lead and lead.branch))
-
-    def _row_on(
-        self,
-        child: Ctx,
-        team: Team,
-        state: dict,
-        entry: dict,
-        step: RecipeStep,
-        graph: RecipeGraph,
-        there: tuple | None,
-        offer: tuple[str, Provider, str | None] | None,
-        cant: tuple[str, str | None, datetime | None] | None,
-        full: bool,
-    ) -> tuple[str, tuple | None]:
-        """A row moved on as far as it goes without the user (`_on_row`, its state heard
-        already): what the child's opener is told of it, and the card to ask."""
-        said, ask = "", None
-        # (A failure where another agent filled its slot is no failure of the step, nor is
-        # one of a branch another was done before, or may still be: `gives_up`.)
-        failed = (
-            entry["ok"] is False
-            and entry in state["here"]
-            and not any(e["slot"] == entry["slot"] and e["ok"] for e in state["here"])
-            and not (
-                isinstance(step.who, WhoCandidates)
-                and any(e["ok"] is None and e["step"] == step.id for e in recipe_run.at_work(state))
-            )
-            and step.id not in recipe_run.lost(state)
-            and not recipe_run.gives_up(state, step.id)
-        )
-        if state["status"] != recipe_run.RUNNING:
-            pass
-        elif entry not in state["here"] and entry["ok"] is False:
-            said = f"Open {child.role} again for {step.name}." + (
-                f" KOLONİ opens it on {quoted(there[3])}, as the user chose: leave provider, "
-                "model and tier out."
-                if there
-                else ""
-            )
-        elif failed and step.if_fails == "stop":
-            state["status"] = recipe_run.FAILED
-            state["why"] = f"{step.name}: {child.name} failed"
-        elif failed:
-            ask = self._failure_card(child, team, step, state, offer, cant, full)
-        elif (words := state.pop("changes", None)) is not None:
-            # The user's own words at its Ask me - its step again, with them (their
-            # latest answer's alone: `_spawn_one`; a turn ended first, the next run's
-            # agents of this part: `recipe_run.carried`).
-            state.pop("carried", None)
-            if words:
-                state["words"] = words
-            else:
-                state.pop("words", None)
-            said = GOES_AGAIN.format(
-                step=recipe_run.name_of(graph, state["at"]),
-                roles=", ".join(recipe_run.open_to(state)),
-                told=WORDS_TOLD if words else "",
-            )
-        elif (
-            (cand := recipe_run.pick_due(state)) is not None
-            and entry["step"] == cand.id
-            and (ask := self._pick_card(child.run_id, team.name, cand, state)) is not None
-        ):
-            pass  # (In a branch too, before the step after it opens; None: on, none picked.)
-        elif not recipe_run.complete(state):
-            said = (
-                "Its branch is done first: KOLONİ stops the others' agents, and the step "
-                "goes on once they have stopped."
-                if recipe_run.lost(state)
-                else "The step goes on once its other agents are done."
-            )
-        elif state.get("approved") != state["at"] and (
-            (unshown := reproduce_step.unshown(state))
-            or any(s.ask_me for s in recipe_run.steps_of(graph, state["at"]))
-        ):
-            # (With the part's agents: their files are what the card's yes is bound to.)
-            ask = (
-                reproduce_step.card(team.name, state, unshown)
-                if unshown
-                else f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
-                f"with the {state['recipe']} recipe?",
-                ASK_ME,
-                [e["agent"] for e in state["here"]],
-            )
-        elif (left := recipe_run.unchecked(next_part := recipe_run.ahead(state))) and (
-            checkers := self._checkers(next_part)
-        ):
-            # (In place of the writer passing its own check unasked.)
-            _slot, at, roles = left[0]
-            writers = " and ".join([", ".join(roles[:-1]), roles[-1]] if roles[1:] else roles)
-            # (A card holds six choices; the rest the user may write.)
-            more = f" Or write one of: {', '.join(checkers[4:])}." if checkers[4:] else ""
-            ask = (
-                f"{team.name}: {recipe_run.name_of(graph, at)}: nobody but {writers}, "
-                f"who did the work, can check it. Who checks?{more}",
-                [*checkers[:4], writers + (ITSELF if len(roles) == 1 else THEMSELVES), "Stop"],
-            )
-        else:
-            said = self._part_over(child, state, left, next_part)
-        return said, ask
-
-    def _on_row(
-        self,
-        child: Ctx,
-        heard: Callable[[dict, dict], None],
-        offer: tuple[str, Provider, str | None] | None = None,
-        cant: tuple[str, str | None, datetime | None] | None = None,
-        full: bool = False,
-    ) -> tuple[str, tuple | None]:
-        """Read the row whose step `child` was opened for, let `heard` change its state (the child's
-        end, the user's word), and move the row on as far as it goes without the user. Returns what
-        the child's opener is told, and the card to ask where the step waits for the user (its text
-        and options); ("", None) for an agent of no step. `offer`: where the step could run instead
-        (`_elsewhere`), asked on its failure's card; `cant`: why it could not run on its provider
-        (`_cant_run`), which that card says. `full` (Full auto): a card of one option, KOLONİ's word
-        - a failed step's plain card Try again once, then Skip (a failed check is never skipped: no
-        card, the row left unchecked for the user) - `_failure_card`; a candidates' pick is KOLONİ's
-        word at every level (`_pick_card`)."""
-        out: list = ["", None]
-
-        def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-            entry = recipe_run.entry_of(state, child.agent_id)
-            if entry is None:
-                return False
-            graph = recipe_run.graph_of(state)
-            step = next(s for s in graph.steps if s.id == entry["step"])
-            heard(state, entry)
-            there = self._run_there.get((child.run_id, child.role.casefold()))
-            # A "first" group's branch is done - the others' agents are stopped, and
-            # the group goes on once none is at work (`complete`): what they wrote stays in the
-            # recipe's copy (only a candidate has a copy of its own, kept as a card: `_take_in`).
-            # shortcut: one stops at its next model step - a long command, or a card it waits on
-            # (a command's yes), holds the group till then, as at `stop_team`; cancel its call if
-            # that is felt.
-            if state["status"] == recipe_run.RUNNING:
-                halt.extend(recipe_run.outrun(state))
-                # (One of them that failed: a card it waits on is closed, to no effect.)
-                gone = recipe_run.lost(state)
-                closing.extend(
-                    e["agent"]
-                    for e in recipe_run.at_work(state)
-                    if e["ok"] is False and e["step"] in gone
-                )
-            said, ask = self._row_on(
-                child, team, state, entry, step, graph, there, offer, cant, full
-            )
-            opener = self._ctxs.get(child.parent_id or "")
-            out[:] = [
-                f"\n\n{self._where(team.name, state, bool(opener and _cli(opener)))}. "
-                f"{said}".rstrip(),
-                ask,
-            ]
-            return True
-
-        halt: list[str] = []
-        closing: list[str] = []
-        self._change_rows(child.cid, child.run_id, how)
-        # ("Skip", not Stop: a lost branch's card stops no recipe.)
-        self._halt(child.run_id, halt, OUTRUN, "Skip")
-        self._close_cards(child.run_id, closing, "Skip")
-        return out[0] + self._none_picked(child), out[1]
-
-    def _checkers(self, state: dict) -> list[str]:
-        """Who may check a row's work in place of its writer ("Who checks?"): the roles that
-        are on whose kind is to check and that did not do the work, as the Roles page lists
-        them - not a team's lead (`list_roles`), never opened for a step."""
-        wrote = recipe_run.writers(state)
-        with self._factory() as session:
-            return [
-                role.name
-                for role in list_roles(session)
-                if role.enabled and role.kind == "check" and role.name.casefold() not in wrote
-            ]
-
-    def _work_digest(self, ctx: Ctx, agents: list[str]) -> dict[str, str | None]:
-        """Each file a step's agents - and the agents they opened - changed in the turn, with a
-        digest of it as it is now where the recipe's work is: its copy, or the project - and in the
-        recipe's copy every file it changes (one a command wrote is on no record; without it, the
-        card is not asked again), but those any other agent of the turn has on record.
-        shortcut: the copy is gone through on the event loop, at the card and at its Go on; hand it
-        to a thread if a large copy is felt."""
-        with self._factory() as session:
-            parents = dict(
-                session.execute(
-                    select(Agent.id, Agent.parent_agent_id).where(Agent.run_id == ctx.run_id)
-                )
-                .tuples()
-                .all()
-            )
-            line, more = set(agents), set(agents)
-            while more:
-                more = {one for one, parent in parents.items() if parent in more} - line
-                line |= more
-            paths = set(
-                session.scalars(
-                    select(FileChange.path).where(
-                        FileChange.run_id == ctx.run_id, FileChange.agent_id.in_(line)
-                    )
-                )
-            )
-            # (The copy is the turn's, every team's: a file another row's agents have on record
-            # is theirs - their writes would supersede this card's Go on again and again.)
-            # shortcut: a file another team's command wrote is on no record, and still counts.
-            theirs = (
-                set(
-                    session.scalars(
-                        select(FileChange.path).where(
-                            FileChange.run_id == ctx.run_id, FileChange.agent_id.not_in(line)
-                        )
-                    )
-                )
-                - paths
-            )
-        copy = self._copy_of(ctx)
-        if copy is not None:
-            paths |= {path for path, _kind, _state in copy.changes()} - theirs
-        paths = sorted(paths)
-        ws = self._ws(ctx)
-
-        def now(path: str) -> str | None:
-            try:
-                return copies.digest(ws.resolve(path), follow=True)
-            except WorkspaceError:
-                return "unreadable"
-
-        return {path: now(path) for path in paths}
-
-    def _supersede(self, ctx: Ctx, question_id: str) -> None:
-        """An Ask me card answered Go on whose work changed since it asked: no longer current."""
-        with self._factory() as session:
-            question = session.get_one(Question, question_id)
-            question.status = "superseded"
-            session.commit()
-            payload = question_out(question)
-        self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
-
-    def _checker_heard(self, state: dict, word: str | None, options: list[str]) -> None:
-        """The word at "Who checks?": the role named - or the writer - checks the part ahead."""
-        next_part = recipe_run.ahead(state)
-        left = recipe_run.unchecked(next_part)
-        picked = next(
-            (
-                one
-                for one in self._checkers(next_part)
-                if word and one.casefold() == word.strip().casefold()
-            ),
-            None,
-        )
-        # (Nobody to ask: the writer checks - said on its node.)
-        if left and (word in (None, options[-2]) or picked):
-            recipe_run.checks(state, next_part["at"], left[0][0], picked)
-
-    def _word_heard(
-        self,
-        child: Ctx,
-        state: dict,
-        entry: dict,
-        word: str | None,
-        options: list[str],
-        offer: tuple | None,
-        changes: list[tuple[str, str]],
-    ) -> None:
-        """The word at a row's card (`_step_over`), taken into the row's state (a pick's:
-        `candidates_pick.heard`). `changes`: the user's Ask for changes goes in, with its step."""
-        if candidates_pick.heard(self, child, state, word, options):  # (or not running)
-            return
-        if options[1:] and options[-2].endswith((ITSELF, THEMSELVES)) and word != "Stop":
-            self._checker_heard(state, word, options)
-        elif word is None:
-            state["status"], state["why"] = recipe_run.STOPPED, "nobody was there to ask"
-        elif word == "Stop":
-            state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
-        elif entry["ok"] is False and word == "Try again":
-            state.setdefault("retried", []).append(entry["step"])  # (for `_failure_card`)
-            state["here"].remove(entry)
-        elif entry["ok"] is False and word == RUN_THERE and offer:
-            # (The user's yes to that model: its next agent of the run is opened there.)
-            why, provider, model = offer
-            self._run_there[(child.run_id, child.role.casefold())] = (
-                provider.id,
-                model,
-                f"the user's choice: it could not run on {child.provider} ({why})",
-                _on(provider, model),
-            )
-            state["here"].remove(entry)
-        elif entry["ok"] is False and word == "Skip":
-            # (A check skipped found nothing - nor checked: a step after it that runs
-            # only on a problem says so, `recipe_run.NOT_CHECKED`.)
-            entry["ok"], entry["found"], entry["unchecked"] = True, False, True
-        elif entry["ok"] is not False and word == "Go on":
-            state["approved"] = state["at"]
-            if unshown := reproduce_step.unshown(state):  # (no bug shown: not taken in unasked)
-                state["unchecked"], state["why"] = True, unshown
-        elif entry["ok"] is not False and options == ASK_ME:
-            # (A reasoned "no" is no question asked again: it is Ask for changes.)
-            state["here"] = []
-            state["changes"] = word.removeprefix("Ask for changes").lstrip(":").strip()
-            changes.append((recipe_run.name_of(recipe_run.graph_of(state), state["at"]), word))
-
-    async def _gone_on(
-        self, ctx: Ctx, child: Ctx, word: str, cant: tuple[str, str | None, datetime | None] | None
-    ) -> tuple[tuple[bool, str] | None, list | None, str]:
-        """Go on or Reconnect at a failure's card: the same agent goes on (`_go_on_again`).
-        What came of that, the findings it left, and what its opener is told of it."""
-        gone = await self._go_on_again(ctx, child, None if word == RECONNECT else cant and cant[2])
-        if gone is None:
-            return gone, None, ""
-        with self._factory() as session:
-            report = session.get_one(Agent, child.agent_id).report
-        await reproduce_step.at_end(self, child)  # (its tests now, off the event loop)
-        found = self._found(child, report) if gone[0] else None
-        if found is not None:
-            self._set_agent(ctx.cid, child.agent_id, findings=found)
-        return gone, found, f"\n\n{gone[1]}{_hand_on(found)}"
-
-    async def _step_over(self, ctx: Ctx, child: Ctx, first: Callable[[dict, dict], None]) -> str:
-        """A sub-agent of a row's step is done: the row moves on - back along a loop, to the
-        next step, or to its end - and its opener is told where the recipe is. Where the step
-        asks the user (Ask me, a failure that asks, a candidates' pick, "Who checks?"), the card
-        is put in the call that finished it, and the row waits for the word: at Ask me any other
-        word is Ask for changes, at "Who checks?" a check role written is taken too; else only
-        one of its own choices is, anything else is asked again. With nobody to ask the row
-        stops ("Who checks?": the writer checks). At Full auto a card with one option is KOLONİ's
-        word, asked of nobody (`_on_row`). A review's report that could not be read is no pass:
-        it counts as findings left. `first`: what became of the agent. Go on or Reconnect on a
-        failure's card has the same agent go on (`_go_on_again`), its step heard from again."""
-        offer, cant = self._elsewhere(child), self._cant_run(child)
-        full = self._full_auto(ctx)
-        said, ask = self._on_row(child, first, offer, cant, full)
-        went = ""
-        changes: list[tuple[str, str]] = []  # (the user's Ask for changes, as `heard` took it)
-        changed = ""
-        while ask is not None:
-            if ask[1] == [candidates_pick.JUDGE_DUE]:  # (the Judge asked, the card built again)
-                full = await self._judge_now(ctx, child)  # (the level read again after it)
-                said, ask = self._on_row(child, lambda _state, _entry: None, offer, cant, full)
-                continue
-            held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
-            ids: list[str] = []
-            if candidates_pick.no_card(self, child.run_id, full, ask[1]):
-                # (KOLONİ's one word on a pick, its line told; on a failed step at Full auto.)
-                word = ask[1][0]
-                said = f"\n\n{ask[0]}" if child.run_id in self._pick_names else ""
-                went += said or (FULL_AUTO_STEP.format(card=ask[0], word=word) if full else "")
-            else:
-                # (Of a row's cards the Orchestrator may answer Ask me for the user while they
-                # are away; at Full auto "Who checks?" too. Ask me where the user said not to ask
-                # them is no card: `_ask_row`.)
-                word = await self._ask_row(
-                    ctx,
-                    child,
-                    changed + ask[0],
-                    ask[1],
-                    ids,
-                    kind="ask_me"
-                    if ask[1] == ASK_ME
-                    else "checker"
-                    if ask[1][1:] and ask[1][-2].endswith((ITSELF, THEMSELVES))
-                    else None,
-                )
-            changed = ""
-            now = self._work_digest(ctx, ask[2]) if ask[2:] and word == "Go on" and ids else held
-            if moved := sorted(
-                path for path in held.keys() | now.keys() if held.get(path) != now.get(path)
-            ):
-                # A yes is to the work as the card showed it - changed since, asked again.
-                self._supersede(ctx, ids[0])
-                changed = CHANGED_SINCE.format(files=", ".join(moved))
-                continue
-            if word and word in ask[1] and (word == RECONNECT or word.startswith(GO_ON_AT)):
-                gone, found, more = await self._gone_on(ctx, child, word, cant)
-                went += more
-
-                def again(
-                    state: dict, entry: dict, gone: tuple | None = gone, found: list | None = found
-                ) -> None:
-                    if gone is not None:
-                        entry["ok"], entry["found"] = (
-                            gone[0],
-                            found is None or bool(_blocking(found)),
-                        )
-                        entry["findings"] = bool(_blocking(found))
-
-                offer, cant = self._elsewhere(child), self._cant_run(child)
-                said, ask = self._on_row(child, again, offer, cant, full)
-                continue
-
-            went += await self._pick_taken(ctx, child, word, ask[1])
-
-            def heard(
-                state: dict,
-                entry: dict,
-                word: str | None = word,
-                options: list[str] = ask[1],
-                offer: tuple | None = offer,
-            ) -> None:
-                self._word_heard(child, state, entry, word, options, offer, changes)
-
-            said, ask = self._on_row(child, heard, offer, cant, full)
-            if changes:
-                step, given = changes.pop()
-                self._users_card(
-                    ctx, f"Ask me: {step}", given, self._who_answered(ctx, ids), role=child.role
-                )
-        # The last agent at work of a lead that ended may be back now - its opener's, or a
-        # lead opened again after it, which owns the row (`_row_taken_over`).
-        for gone in [
-            one
-            for one in self._ctxs.values()
-            if one.run_id == ctx.run_id and one.agent_id in self._leads_gone
-        ]:
-            self._lead_ended(gone, self._leads_gone[gone.agent_id])
-            self._row_end_note(gone)
-        return went + said
-
-    def _users_card(
-        self, ctx: Ctx, card: str, word: str, who: str = "The user", role: str | None = None
-    ) -> None:
-        """The user's Ask for changes at a recipe's card (`card`: which, "Ask me: <its step>" or
-        Ready for you), to its runner as the user's own message - from its next step on, and a CLI's
-        next session - not only in a tool's result; told afresh what is left, as at a new start
-        (`_left_to_do`). `role`: the role whose work the card asked about, given at a fresh card:
-        the user's own words there go into the project's memory (`_feedback`) - not words carried
-        from an earlier turn, which went in then, nor the Orchestrator's for the user."""
-        self._tell(ctx, CARD_ANSWER.format(who=who, card=card, word=word))
-        self._told_left.pop(ctx.agent_id, None)
-        words = word.removeprefix("Ask for changes").lstrip(":").strip()
-        if role and who == "The user" and word.startswith("Ask for changes") and words:
-            self._feedback(ctx, words, role)
-
-    def _feedback(self, ctx: Ctx, words: str, role: str) -> None:
-        """The user's words at a card asking for changes go into the core as a fact of their
-        own - on the first file the turn's agents changed, else on the role asked about - so
-        that the next agent on that file or role is given them (`app.memory.briefing`) and does
-        not do again what the user corrected; none in a chat with no project. Nothing is read
-        into the words: every Ask for changes with words is one. Their words as they are,
-        cut to a record's size, never refused for what they say.
-        shortcut: the subject is the turn's first changed file, not the step's, and the
-        other files are on no fact; take the step's files (`_work_digest`) if a correction
-        is seen to miss its file."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None:
-                return
-            first = session.scalar(
-                select(FileChange.path)
-                .where(FileChange.run_id == ctx.run_id)
-                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-                .limit(1)
-            )
-            try:
-                kept.keep_fact(
-                    session,
-                    project.id,
-                    kept.one_line(words)[: kept.MAX_TEXT],
-                    (kept.FEEDBACK + (first or role))[: kept.MAX_ABOUT],
-                    how="feedback",
-                )
-            except kept.Refused as exc:
-                # (The same words are on record already, or the core is full.)
-                # shortcut: the user is not told on the card when the core is full and their
-                # words were not kept; say it on the card if that is met.
-                log.info(
-                    "run %s: the user's words at the card were not kept in memory: %s",
-                    ctx.run_id,
-                    exc,
-                )
-                return
-            project_id = project.id
-        self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
-        announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
-
-    def _who_answered(self, ctx: Ctx, ids: list[str]) -> str:
-        """Who answered KOLONİ's card whose question is in `ids` (`_ask_user`): the user, or
-        the Orchestrator for them (while they are away, or at Full auto) - or KOLONİ, which
-        closed it as its agent was stopped (`_close_cards`)."""
-        if ids and (ctx.run_id, ids[0]) in self._closed_cards:
-            return "KOLONİ"
-        with self._factory() as session:
-            by_lead = ids and session.get_one(Question, ids[0]).lead_why is not None
-        return LEAD_FOR_USER.format(how=self._how_lead(ctx)) if by_lead else "The user"
-
-    def _how_lead(self, ctx: Ctx) -> str:
-        """Why the Orchestrator answers for the user, as the agents are told it: at Full auto by
-        the user's rule, or while they are away."""
-        return HOW_FULL_AUTO if self._full_auto(ctx) else HOW_AWAY
-
-    def _tell(self, ctx: Ctx, words: str) -> None:
-        """`words` to an agent from its next step on (`_nudge`) - and, where it is a sub-agent
-        (a team's lead that runs a row), to the Orchestrator too, as theirs."""
-        self._nudge(ctx, words)
-        if ctx.depth and (lead := self._lead_of(ctx.run_id)) is not None:
-            self._nudge(lead, words)
-
-    async def _go_on_again(
-        self, ctx: Ctx, child: Ctx, resets: datetime | None
-    ) -> tuple[bool, str] | None:
-        """The user's Go on at a step's limit's reset (`resets`), or Reconnect (None): the
-        same agent goes on once, on the same model - never another. Go on waits for the reset;
-        its team's Stop or Finish now ends the wait (`_at_reset`); a limit still reached then is
-        not tried. Whether it ended well and what its opener is told; None: it did not go on.
-        shortcut: the wait is in memory only - a restart ends it, and the row says it was
-        interrupted, its work kept for Take in; keep it on record if a long wait is lost."""
-
-        def say(now: str | None, was: str | None) -> None:
-            """Its row's why while it waits (the canvas and the chat row show it)."""
-
-            def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-                if (
-                    child.agent_id not in state["agents"]
-                    or state["status"] != recipe_run.RUNNING
-                    or state.get("why") != was
-                ):
-                    return False
-                state["why"] = now
-                return True
-
-            self._change_rows(child.cid, child.run_id, how)
-
-        async with self._handing_over(ctx), self._turn_of(child.agent_id):
-            if resets is not None and child.agent_id not in self._halted:
-                woken = self._at_reset[child.agent_id] = asyncio.Event()
-                waits = f"waits till {resets.astimezone():%H:%M} for {child.name}'s limit"
-                say(waits, None)
-                try:
-                    with contextlib.suppress(TimeoutError):
-                        # (A few seconds past it: the wait is on another clock than the reset.)
-                        await asyncio.wait_for(
-                            woken.wait(),
-                            (resets - datetime.now(UTC)).total_seconds() + RESET_MARGIN,
-                        )
-                finally:
-                    self._at_reset.pop(child.agent_id, None)
-                    say(None, waits)
-                with self._factory() as session:
-                    provider = session.get(Provider, child.provider_id or "")
-                    if (
-                        woken.is_set()
-                        or provider is not None
-                        and at_limit(self.providers.limits.last(provider), child.model_name)
-                    ):
-                        return None
-            if child.agent_id in self._halted:
-                return None
-            status, told = await self._reply_turn(ctx, child, "continue", GO_ON_WORDS, koloni=True)
-        return status == "succeeded", told
 
     @staticmethod
     async def _changed_nothing(made: copies.Copy) -> bool:
-        """Whether a recipe's copy holds no change; False where it cannot be read (a card asks)."""
+        """Whether a candidate's copy holds no change; False where it cannot be read."""
         try:
             return not await asyncio.to_thread(made.changes, dict(made.base), dict(made.names))
         except OSError:
             return False
-
-    def _end_runs(self, ctx: Ctx, status: str, lead_id: str | None = None) -> None:
-        """The turn is over - or `lead_id`, a lead that outlived it (`_lives`): a row of it still at
-        work is stopped, saying where (a recipe's row is interrupted as KOLONİ closes); what its
-        agents did stays on its lead's branch card. A row whose lead outlives the answer is not."""
-
-        def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
-            why = "Stopped" if status == ("cancelled") else "the answer ended"
-            on = state and state["status"] == recipe_run.RUNNING and self._ends_with(state, lead_id)
-            return {**state, "status": recipe_run.STOPPED, "why": why} if state and on else None
-
-        if ctx.depth:
-            return
-        self._apart(ctx.cid, ctx.run_id, apart)
-        if not self._in_a_recipe(ctx):
-            return
-        # A step's agent the end cut - "Tester never ran" - is said beside the why.
-        with self._factory() as session:
-            agents = {
-                one.id: (one.name, one.started_at is not None)
-                for one in session.scalars(select(Agent).where(Agent.run_id == ctx.run_id))
-            }
-        at_end = f"{now().astimezone():%H:%M:%S}"
-
-        def cut(state: dict) -> str:
-            return "; ".join(
-                CUT_BY_END.format(
-                    name=agents[one["agent"]][0],
-                    at=at_end,
-                    how="did not finish" if agents[one["agent"]][1] else "never ran",
-                )
-                for one in recipe_run.at_work(state)
-                if one["ok"] is None and one["agent"] in agents
-            )
-
-        def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-            lost = "" if self._closing else cut(state)
-            if not self._ends_with(state, lead_id):
-                return False
-            if state["status"] != recipe_run.RUNNING:
-                # (Stopped already - its lead ended with its group open: who the end cut, too.)
-                if (
-                    state["status"] != recipe_run.STOPPED
-                    or not lost
-                    or lost in (state.get("why") or "")
-                ):
-                    return False
-                state["why"] = "; ".join(filter(None, [state.get("why"), lost]))
-                return True
-            if self._closing:  # (KOLONİ closed is no Stop)
-                state["status"], state["why"] = recipe_run.INTERRUPTED, recipe_run.RESTARTED
-                return True
-            at = next((s["name"] for s in state.get("steps", []) if s["state"] == "now"), "its")
-            # (Sent back for findings and ended there, with findings left - not a rule broken.)
-            found = recipe_run.found_left(state) if status == "completed" else None
-            # (The Orchestrator's answer, told twice what was left, skipped what was.)
-            state["why"] = (
-                "Stopped"
-                if status == "cancelled"
-                else found or recipe_run.skip(state)
-                if status == "completed"
-                else f"the answer ended at its {at} step"
-            )
-            state["why"] = "; ".join(filter(None, [state["why"], lost]))
-            # (Not a team that ended before its end: what is said of those leaves it out.)
-            state["ended_ready"] = found is not None
-            state["status"] = recipe_run.STOPPED
-            return True
-
-        self._change_rows(ctx.cid, ctx.run_id, how)
-        if status in KEEPS:
-            # Each candidate's a pick never came to - the would-be winner's too - is kept.
-            for one in [
-                a
-                for a in self._candidates
-                if a in self._copies and self._left_at_end(a, ctx.run_id, lead_id)
-            ]:
-                self._set_aside(one, CANDIDATE_KEPT)
-
-    def _own_copy_in(self, ctx: Ctx) -> None:
-        """A team's own kept copy (a team with no recipe), applied from its card, puts its row in
-        the project."""
-
-        def how(
-            _row: ConversationTeam, _team: Team, _lead: Role, state: dict | None
-        ) -> dict | None:
-            if state is None or ctx.agent_id not in state["agents"]:
-                return None
-            ended = (recipe_run.DONE, recipe_run.FAILED, recipe_run.STOPPED)
-            return {**state, "status": recipe_run.IN} if state["status"] in ended else None
-
-        self._apart(ctx.cid, ctx.run_id, how)
-
-    def _lead_ended(self, lead_ctx: Ctx, ok: bool) -> None:
-        """For `_after_step`: a team's lead ended with its row still at work - the row stops (it
-        answered: what was left is skipped) or fails (it broke). A lead whose session KOLONİ
-        stopped leaves its step's agents at work - the row ends once the last of them is back
-        (`_step_over`), at the step they came to: their work is the row's, offered at Ready for
-        you - unless a lead opened again owns the row by then (`_in_run`)."""
-
-        def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
-            if lead_ctx.agent_id not in state["agents"]:
-                return False
-            if state["status"] == recipe_run.RUNNING and any(
-                e["ok"] is None for e in recipe_run.at_work(state)
-            ):
-                self._leads_gone[lead_ctx.agent_id] = ok
-                return False
-            self._leads_gone.pop(lead_ctx.agent_id, None)
-            if state["status"] != recipe_run.RUNNING:
-                return False
-            state["status"] = recipe_run.STOPPED if ok else recipe_run.FAILED
-            state["why"] = f"{lead_ctx.name} ended before its end" + (
-                f": {recipe_run.found_left(state) or recipe_run.skip(state)}" if ok else ""
-            )
-            return True
-
-        self._change_rows(lead_ctx.cid, lead_ctx.run_id, how)
-
-    async def _after_step(self, ctx: Ctx, child: Ctx, ok: bool, found: list | None) -> str:
-        """What its opener is told of the chat's recipes as `child` ends: its step's row moved
-        on; a team's lead that ended with its row at work leaves it stopped, or failed where it
-        failed (`_lead_ended`; a row with no recipe done, or stopped without its work); and, to
-        the Orchestrator, "Ready for you" once every row is at its end."""
-        # Whether it, or a helper it opened, changed a file - a report recipe's work is
-        # then the user's to take in. shortcut: by the change records - a file only a
-        # command of KOLONİ's own wrote is on none; and helpers one level down only.
-        helpers = [c.agent_id for c in self._ctxs.values() if c.parent_id == child.agent_id]
-        with self._factory() as session:
-            changed = (
-                session.scalar(
-                    select(FileChange.id)
-                    .where(
-                        FileChange.run_id == child.run_id,
-                        FileChange.agent_id.in_([child.agent_id, *helpers]),
-                    )
-                    .limit(1)
-                )
-                is not None
-            )
-
-        score = (
-            self._scored.pop(child.agent_id, None) or {"score": None, "why": CANDIDATE_STOPPED}
-            if child.agent_id in self._candidates
-            else None
-        )
-        declined = self._not_checked.pop(child.agent_id, None)  # (`_ran_held`, `reproduce_step`)
-
-        def ended(state: dict, entry: dict) -> None:
-            # (A suggestion sends no work back - it is the user's, on the card.)
-            entry["ok"], entry["found"] = ok, found is None or bool(_blocking(found))
-            entry["findings"] = bool(_blocking(found))  # (some to hand on with findings_from)
-            entry["changed"] = changed
-            recipe_run.not_checked(state, declined, entry)
-            if score is not None:  # (with its end, so no pick is made without it)
-                # (Its name, model and round, for the card and the strip.)
-                state.setdefault("scores", {})[child.agent_id] = {
-                    **score,
-                    "part": state["at"],
-                    "name": child.name,
-                    "model": child.model_name or child.provider,
-                    # (Its round as the strip counts it: a loop back from a later part too.)
-                    "round": recipe_run.round_at(state, recipe_run.graph_of(state), state["at"]),
-                }
-
-        said = await self._step_over(ctx, child, ended)
-        if child.agent_id in self._leads:
-            self._lead_ended(child, ok)
-            said += self._row_end_told(child)
-
-            def apart(
-                row: ConversationTeam, team: Team, lead: Role, state: dict | None
-            ) -> dict | None:
-                if (
-                    state is None
-                    or child.agent_id not in state["agents"]
-                    or state["status"] != recipe_run.RUNNING
-                ):
-                    return None
-                if ok and idle:  # (not done - the Orchestrator is told to open it again)
-                    return {
-                        **state,
-                        "status": recipe_run.STOPPED,
-                        "why": f"{child.name} ended without its work",
-                    }
-                return {
-                    **state,
-                    "status": recipe_run.DONE if ok else recipe_run.FAILED,
-                    "why": None if ok else f"{child.name} failed",
-                }
-
-            with self._factory() as session:
-                idle = self._without_its_work(session, child.run_id, child.role)
-            self._apart(child.cid, child.run_id, apart)
-        return said
 
     async def _ask_folder(self, ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """An agent asks, with why, for a folder outside the project to read in or to read and write
@@ -6091,8 +4063,8 @@ class AgentRunner(
         self, ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict
     ) -> tuple[str, str]:
         """Record a file change, get it decided and apply it: asked where the file stands over
-        later turns, at every level but an instruction file at Full auto
-        (`standing_asks`) - never in a working copy, asked when it is taken in. Returns the
+        later turns, but an instruction file (`standing_asks`) - never in a working copy, asked
+        when it is taken in. Returns the
         tool call's final status and the result text for the model."""
         run_id, cid = ctx.run_id, ctx.cid
         standing = stands_over_later_turns(ws, args.get("path"))
@@ -6107,7 +4079,7 @@ class AgentRunner(
         waited = await self._claim(ctx, planned.path)
         # A sub-agent changes files in a working copy, made at the first change of its
         # line (`app.workspace.copies`): there no change is asked about - the user is asked once,
-        # for all of it, when the copy is taken into the project. (So does a recipe's Orchestrator.)
+        # for all of it, when the copy is taken into the project.
         owner = self._works_in(ctx)
         copy = await self._working_copy(ctx, owner) if owner and not outside else None
         if copy is not None:
@@ -6144,16 +4116,14 @@ class AgentRunner(
             session.add(change)
             session.commit()
             change_id, payload = change.id, file_change_out(change)
-            mode = session.get_one(Conversation, cid).permission_mode
         self.bus.emit(cid, run_id, "file_change.created", payload)
 
         decision = "approve"
-        # Such a file is asked about at every level, as a secret is (in a copy: when the
-        # copy is taken, `_apply`) - but an instruction file alone at Full auto
-        # (`standing_asks`).
-        # shortcut: its card is the plain diff card and does not say why it is asked at
-        # Full auto (FileChange has no reason field), add one if users are puzzled by it.
-        if self._standing_asks(run_id, standing, mode) and copy is None:
+        # Such a file is asked about, as a secret is (in a copy: when the copy is taken, `_apply`)
+        # - but an instruction file alone (`standing_asks`).
+        # shortcut: its card is the plain diff card and does not say why it is asked
+        # (FileChange has no reason field), add one if users are puzzled by it.
+        if standing_asks(standing) and copy is None:
             future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
             self._decisions[change_id] = future
             self._update_run(run_id, cid, status="waiting_approval")

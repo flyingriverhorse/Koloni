@@ -163,7 +163,8 @@ export function CliFields(props: CliProps) {
             Use my own Claude Code setup
             <span className="choice-note">
               Off: only the project's own .claude settings are loaded — none of your personal skills, plugins, hooks or
-              MCP servers. On: the agent starts with your own setup, which KOLONİ neither shows nor approves.
+              MCP servers. On: the agent starts with your own setup, which KOLONİ neither shows nor approves: your MCP
+              servers' tools, skills, plugins and hooks run as you set them up.
             </span>
           </span>
         </label>
@@ -370,7 +371,7 @@ function ToolsHint({ kind, runs }: Pick<CliProps, 'kind' | 'runs'>) {
         'Each model step is a separate run of the CLI, so it is slower and the answer arrives all at once.'}
       {kind === 'codex_cli' &&
         runs === 'session' &&
-        " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: To-do, While you're away, recipe steps and comparisons. Tried on short work so far."}
+        " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: To-do and While you're away. Tried on short work so far."}
     </Hint>
   )
 }
@@ -390,8 +391,8 @@ function CliNotes(props: CliProps) {
           Native: Claude Code works with its own file and shell tools, its own sub-agents and the project's own .claude
           settings. Skills, commands, your personal plugins, hooks and MCP servers come in only with “Use my own Claude
           Code setup” on. It asks KOLONİ before every tool of its own, its reads too. A change shows as a diff to
-          approve and a command as a command to approve, as the permission level says. A secret file is asked about at
-          every level; an ordinary read in the project is not. A read-only role stays read-only. {NATIVE_COPY}
+          approve and a command as a command to approve, as the permission level says. A secret file is always asked
+          about; an ordinary read in the project is not. A read-only role stays read-only. {NATIVE_COPY}
         </p>
       )}
       <AgyNotes agy={agy} runs={runs} />
@@ -431,9 +432,9 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
         <p role="note" className="composer-warning provider-note">
           Reads only: agy works in the project folder with its own reading tools. It is started without leave to do
           more, so agy itself refuses to write a file or run a command; KOLONİ records such a step as refused, and its
-          reads as its own tools. With nothing to ask, it runs at every permission level and for every role; a role’s
-          write and command tools do not apply here. KOLONİ does not enforce this itself: permission rules in your own
-          agy settings can allow more. {AGY_TOOLS}
+          reads as its own tools. Its reads are not asked about, for every role; a role’s write and command tools do not
+          apply here. KOLONİ does not enforce this itself: permission rules in your own agy settings can allow more.{' '}
+          {AGY_TOOLS}
         </p>
       )}
       {agy && runs === 'native' && (

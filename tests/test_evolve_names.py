@@ -1,18 +1,14 @@
-"""Which changed files a measure command names (`evolve.names_one`): the flag "changed what the
-measure runs" and the measure's yes asked again rest on it. A path or a file name the command
+"""Which changed files a measure command names (`evolve.names_one`): the fact "it changed a file
+the measure command names" and the measure's yes asked again rest on it. A path or a file name the command
 gives, a module after -m, a test's node id, the program a shell or an interpreter runs, and the
 file a wrapper runs a script from - never a bare word of the command that is none of these.
 Pure: the same on every platform (no disk, no shell)."""
 
-import asyncio
-import contextlib
-import inspect
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent import candidates_judged
-from app.agent.candidates_mixin import CandidatesMixin
+from app.agent import candidates_mixin
 from app.teams.evolve import names_one
 
 FLAG = [
@@ -66,7 +62,7 @@ FLAG = [
     ("python -m measure shipping", "shipping.py"),  # (-m: no script file before it)
     ("bash measure", "measure.sh"),  # (no script file: a stem)
     ("python measure.py", "measure.pyc"),  # (a stem)
-    # The review's shapes the command's shape alone missed: a rewritten scorer is still flagged.
+    # The review's shapes the command's shape alone missed: a rewritten scorer is still named.
     ('python -c "from tools.measure import main; main()"', "tools/measure.py"),
     ('python -c "import tools.measure as m; print(m.run())"', "tools/measure.py"),
     ("python -um tools.measure", "tools/measure.py"),
@@ -120,7 +116,7 @@ PASS = [
     ('pytest -k "cart and not slow"', "cart.py"),
     ("pytest tests -k checkout", "checkout.py"),
     ("pytest tests/test_cart.py::test_total", "cart.py"),
-    ("python -m pytest -q", "conftest.py"),  # (the gate's own flag says that one)
+    ("python -m pytest -q", "conftest.py"),  # (the steering fact says that one)
     ("python bench.py orders", "orders.py"),
     ("python bench.py orders", "orders/models.py"),
     ("python bench.py --target orders", "orders/__init__.py"),
@@ -139,13 +135,13 @@ PASS = [
     ("pnpm run measure -- cart", "cart.ts"),
     # THE ACCEPTED COST of the argument rule, pinned so nobody reads it as covered: a script that
     # imports what its argument names - run.py importing measure - is not seen (an argument is
-    # read by its exact name alone); the gate's other flags and the card stand for it.
+    # read by its exact name alone); the other facts and the change stand for it.
     ("python run.py measure", "measure.py"),
 ]
 
 
 @pytest.mark.parametrize(("command", "path"), FLAG)
-def test_a_file_the_measure_command_names_is_flagged(command, path):
+def test_a_file_the_measure_command_names_is_named(command, path):
     assert names_one(command, [path])
 
 
@@ -160,28 +156,13 @@ def test_the_table_holds_twenty_of_each():
 
 @pytest.mark.parametrize(("command", "path"), FLAG)
 def test_a_remembered_yes_is_not_reused_where_the_command_names_a_changed_file(command, path):
-    """The three readers of `names_one` (the measure's remembered yes, the candidate's flag, a
-    test line's remembered yes) ask again / flag for every must-flag row, as at d9c03a65."""
-    asyncio.run(_measured_once_is_none(command, path))
+    """The reader of `names_one` left (the candidate's fact) names every must-name row, as at
+    d9c03a65 (the measure's remembered yes went with Auto-edit, 0.2.1)."""
     assert _flagged_measured(command, path)
 
 
 class _Runner(SimpleNamespace):
-    """The least of a runner the measure's yes and the candidate's flag read."""
-
-    def _full_auto(self, _ctx):
-        return True
-
-    @contextlib.asynccontextmanager
-    async def _handing_over(self, _ctx):
-        yield
-
-
-async def _measured_once_is_none(command: str, path: str) -> None:
-    runner = _Runner(_measure_yes={"r": {command.strip()}}, _measure_asking={})
-    ctx = SimpleNamespace(run_id="r")
-    async with CandidatesMixin._measure_once(runner, ctx, command, [path]) as once:  # type: ignore
-        assert once is None, (command, path)  # (the yes given is not reused: asked again)
+    """The least of a runner the candidate's fact reads."""
 
 
 def _flagged_measured(command: str, path: str) -> bool:
@@ -196,15 +177,7 @@ def _flagged_measured(command: str, path: str) -> bool:
         _changes_of=lambda *_a: [],
         _factory=Session,
         _project=lambda _s, _c: SimpleNamespace(measure_command=command),
-        _candidates_round=lambda _c: None,
     )
     child = SimpleNamespace(run_id="r", cid="c", agent_id="a1")
-    _changes, measured, _since, _asked = candidates_judged.changes_of(
-        runner, child, None, {}, [path]
-    )
+    _changes, measured, _asked = candidates_mixin.changes_of(runner, child, None, {}, [path])
     return measured == (path,)
-
-
-def test_the_test_lines_yes_reads_the_same_rule():
-    # (the third reader, deep in `_tests_in`: a line whose command names a changed file is asked)
-    assert "evolve.names_one(line.command, moved)" in inspect.getsource(CandidatesMixin._tests_in)

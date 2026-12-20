@@ -123,7 +123,7 @@ def test_auto_mode_writes_immediately_and_can_be_reverted(make_client, wait_run,
     assert again.status_code == 409 and "only an applied change" in again.json()["detail"]
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 @pytest.mark.parametrize("path", [".claude/settings.json", ".venv/Lib/site-packages/x.pth"])
 def test_a_file_that_stands_over_later_turns_is_asked_about_at_every_level(
     make_client, wait_run, project_dir, mode, path
@@ -143,7 +143,7 @@ def test_a_file_that_stands_over_later_turns_is_asked_about_at_every_level(
     assert read(project_dir, path) == "{}"
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_an_instruction_file_is_written_unasked_at_full_auto_alone(
     make_client, wait_run, project_dir, mode
 ):
@@ -207,7 +207,7 @@ def test_a_standing_file_behind_an_instruction_files_name_is_still_a_card_at_ful
 def test_edit_keeps_the_files_line_endings(make_client, wait_run, project_dir):
     (project_dir / "win.txt").write_bytes(b"one\r\ntwo\r\n")
     client, _ = make_client([edit("win.txt", "two", "2"), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     change = wait_run(client, cid, run_id)["file_changes"][0]
     assert (project_dir / "win.txt").read_bytes() == b"one\r\n2\r\n"
     client.post(f"/api/file-changes/{change['id']}/revert")
@@ -216,7 +216,7 @@ def test_edit_keeps_the_files_line_endings(make_client, wait_run, project_dir):
 
 def test_revert_refuses_when_the_file_moved_on(make_client, wait_run, project_dir):
     client, _ = make_client([edit(), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     change = wait_run(client, cid, run_id)["file_changes"][0]
     (project_dir / "hello.py").write_bytes(b"print('later edit')\n")
     r = client.post(f"/api/file-changes/{change['id']}/revert")
@@ -247,7 +247,7 @@ def test_edit_requires_exactly_one_match(make_client, wait_run, project_dir):
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     results = [t["result"] for t in snap["tool_calls"]]
     assert "matches 2 times in 'dup.txt' (at lines 1, 2)" in results[0]
@@ -285,7 +285,7 @@ def test_an_edit_ignores_line_endings_and_writes_the_files_own(make_client, wait
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["result"].startswith("applied: calc.py")
     assert (project_dir / "calc.py").read_bytes() == (
@@ -296,7 +296,7 @@ def test_an_edit_ignores_line_endings_and_writes_the_files_own(make_client, wait
 def test_a_whole_write_keeps_the_files_crlf_and_bom(make_client, wait_run, project_dir):
     (project_dir / "win.txt").write_bytes(b"\xef\xbb\xbfone\r\ntwo\r\n")
     client, _ = make_client([write("win.txt", "one\nthree\n"), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     assert (project_dir / "win.txt").read_bytes() == b"\xef\xbb\xbfone\r\nthree\r\n"
 
@@ -305,7 +305,7 @@ def test_an_edit_already_made_is_no_failure(make_client, wait_run, project_dir):
     """G4.2: the new text is there and the old is not - nothing written, nothing failed."""
     client, _ = make_client([edit(old="print('hi')", new="print('hey')"), text("ok")])
     (project_dir / "hello.py").write_bytes(b"print('hey')\n")
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     (call,) = snap["tool_calls"]
     assert call["status"] == "succeeded" and call["result"].startswith("already applied")
@@ -326,7 +326,7 @@ def test_an_edit_not_found_shows_the_nearest_lines_and_a_third_miss_says_what_to
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     results = [t["result"] for t in wait_run(client, cid, run_id)["tool_calls"]]
     # (a tab where the model wrote spaces: the copy's fault, shown)
     assert "    1| def f():\n    2| →return 1" in results[0]
@@ -349,7 +349,7 @@ def test_a_loose_match_is_taken_only_where_it_is_the_one_place(make_client, wait
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     first, second = snap["tool_calls"]
     assert first["status"] == "succeeded" and "quote marks differing" in first["result"]
@@ -375,7 +375,7 @@ def test_a_write_that_does_not_read_back_is_a_failure_and_is_undone(
 
     monkeypatch.setattr(app.workspace, "write_bytes", short)
     client, _ = make_client([edit(), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["file_changes"][0]["status"] == "failed"
     said = snap["tool_calls"][0]["result"]
@@ -400,7 +400,7 @@ def test_a_deletion_or_a_typo_not_found_is_no_edit_already_made(make_client, wai
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     calls = wait_run(client, cid, run_id)["tool_calls"]
     assert [t["status"] for t in calls] == ["failed", "failed", "failed"]
     assert all("was not found" in t["result"] for t in calls)
@@ -468,7 +468,7 @@ def test_new_lines_end_as_the_line_they_are_on_and_a_whole_write_as_most_lines_d
 def test_write_outside_the_project_is_refused(make_client, wait_run, project_dir, tmp_path):
     # (into a drive's root: never opened - another folder outside is asked about)
     client, _ = make_client([write("../" * 40 + "escaped.txt", "x"), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert "never opened" in snap["tool_calls"][0]["result"]
     assert snap["file_changes"] == [] and not (Path(tmp_path.anchor) / "escaped.txt").exists()
@@ -476,7 +476,7 @@ def test_write_outside_the_project_is_refused(make_client, wait_run, project_dir
 
 def test_identical_content_is_not_a_change(make_client, wait_run, project_dir):
     client, _ = make_client([write("hello.py", "print('hi')\n"), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["file_changes"] == []
     assert "already has this content" in snap["tool_calls"][0]["result"]
@@ -497,29 +497,6 @@ def test_cancel_while_waiting_rejects_the_pending_change(make_client, wait_run, 
     assert "'hi'" in read(project_dir, STANDING)
 
 
-def test_a_level_raised_mid_run_applies_later_edits_directly(make_client, wait_run, project_dir):
-    # (The level is read at each write: AGENTS.md waits at Auto-edit, not at Full auto.)
-    (project_dir / "AGENTS.md").write_bytes(b"print('hi')\n")
-    client, _ = make_client(
-        [
-            edit("AGENTS.md", new="one", id="a"),
-            edit("AGENTS.md", old="one", new="two", id="b"),
-            text("done"),
-        ]
-    )
-    cid, run_id = start(client, project_dir)
-    first = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto"},
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )
-    client.post(f"/api/file-changes/{first['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert [c["status"] for c in snap["file_changes"]] == ["applied", "applied"]
-    assert read(project_dir, "AGENTS.md") == "print('two')\n"
-
-
 def test_decisions_on_unknown_changes_are_404(make_client):
     client, _ = make_client([])
     for action in ("approve", "reject", "revert"):
@@ -528,7 +505,7 @@ def test_decisions_on_unknown_changes_are_404(make_client):
 
 def test_change_events_are_replayable(make_client, wait_run, project_dir):
     client, _ = make_client([edit(), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     with client.stream("GET", f"/api/conversations/{cid}/events?after=0&once=1") as r:
         types = [line[7:] for line in r.read().decode().splitlines() if line.startswith("event: ")]

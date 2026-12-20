@@ -321,7 +321,7 @@ for (const theme of ['light', 'dark'] as const)
   test(`the message box reads at 4.5 or more, in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    await level(page, 'auto_edit')
+    await level(page, 'full_auto')
     expect((await page.locator('.composer').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   })
 

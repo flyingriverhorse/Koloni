@@ -23,13 +23,12 @@ from app.agent.words import (
     MAX_WHY,
     MINUTE,
     STEPS_STOP,
-    TEAM_STOPPED,
+    STOPPED_BY,
 )
 from app.api.usage import month_spend
 from app.db.models import (
     Agent,
     Command,
-    Conversation,
     FileChange,
     Flag,
     Merge,
@@ -48,7 +47,6 @@ from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
 from app.teams.roles import find_role, shown_name
 from app.toolbox import signs, web
-from app.workspace import standing_asks
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -299,21 +297,20 @@ class LimitsMixin:
             raise asyncio.CancelledError
 
     def _hold_to_role(self: "AgentRunner", ctx: Ctx) -> None:
-        """Before a model step, or a CLI, is started: an agent that has spent what its role
-        lets one agent use stops here - that agent, not the turn (OwnStop: a rule of KOLONİ's
-        own, so no class of failure and no advice about other providers). Tokens: all the agent
-        has reported, as the turn's token limit counts them - a model that reports nothing is
-        not held. A CLI session is held at each message it writes (`_Transcript`); one at work
-        with its own tools reports what it spent when it ends: it is held before it starts, a
-        first or a later time. An agent `_halt` marked (its team
-        stopped by the user, say) stops here too, with its why. An agent KOLONİ stopped that
-        takes a step again - a reply turn on a message - is no longer marked as stopped by it: a
-        stop of it after this is a new one, counted (`_koloni_stop`). Its last step after the
-        loop guard's stop does not come here."""
+        """Before a model step, or a CLI, is started: an agent that has spent what its role lets one
+        agent use stops here - that agent, not the turn (OwnStop: a rule of KOLONİ's own, so no
+        class of failure and no advice about other providers). Tokens: all the agent has reported,
+        as the turn's token limit counts them - a model that reports nothing is not held. A CLI
+        session is held at each message it writes (`_Transcript`); one at work with its own tools
+        reports what it spent when it ends: it is held before it starts, a first or a later time. An
+        agent `_halt` marked (one the user or the Orchestrator stopped, and its helpers) stops here
+        too, with its why. An agent KOLONİ stopped that takes a step again - a reply turn on a
+        message - is no longer marked as stopped by it: a stop of it after this is a new one,
+        counted (`_koloni_stop`). Its last step after the loop guard's stop does not come here."""
         self._koloni_stopped.pop(ctx.agent_id, None)
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
-            raise OwnStop(self._halt_why.get(ctx.agent_id, TEAM_STOPPED))
+            raise OwnStop(self._halt_why.get(ctx.agent_id, STOPPED_BY.format(who="the user")))
         if ctx.role_tokens is None:
             return
         with self._factory() as session:
@@ -493,10 +490,10 @@ class LimitsMixin:
         opener is told to try another way (`_try_another_way`), and the loop guard's stop takes
         its last step (`_last_step_due`). The stop is also counted against its role in the turn
         (`_third_opening`), once while it stays marked (a call beside the one that stopped it may
-        stop it again) - but not for an agent of a step of a team's recipe, nor one KOLONİ's own
-        look opened (a `koloni_` call): what they open is theirs."""
+        stop it again) - but not for one KOLONİ's own look opened (a `koloni_` call): what it opens
+        is its own."""
         self._set_agent(cid, agent_id, stopped_by_koloni=True)
-        counts = agent_id not in self._koloni_stopped and agent_id not in self._in_recipe
+        counts = agent_id not in self._koloni_stopped
         self._koloni_stopped[agent_id] = why
         ctx = self._ctxs.get(agent_id)
         with self._factory() as session:
@@ -508,7 +505,7 @@ class LimitsMixin:
     def _try_another_way(self: "AgentRunner", child: Ctx, error: str | None) -> str:
         """`_see_through_failed`'s last words of an agent KOLONİ stopped (`_koloni_stop`) whose
         end on record is that stop itself: the rule, TRY_ANOTHER_WAY. "" for any other end - its
-        result stays as it is - and for an agent `_halt` marked (its team stopped, say): no
+        result stays as it is - and for an agent `_halt` marked (one the user stopped, say): no
         try-again advice after a halt."""
         if child.agent_id in self._halted or self._koloni_stopped.get(child.agent_id) != error:
             return ""
@@ -527,17 +524,14 @@ class LimitsMixin:
             return STOPPED_CIRCLING.format(name=name, why=error)
         return ""
 
-    def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str, recipe: bool) -> str:
+    def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str) -> str:
         """`_propose`, before an agent of `role` is opened (spawn_agent, a go on): where KOLONİ
         stopped STOPPED_TWICE of the role's agents in this turn (`_koloni_stop`), it is opened only
         on the user's word: the spawn's own card asks it, whatever "Ask before opening" says, with
         THIRD_ASKED as its reason (`chosen_why`; the Orchestrator never answers that card for the
         user: `_spawn_word`). "": no such opening - fewer
-        stops, a step of a team's recipe (`recipe`), or a call of KOLONİ's own."""
-        if (
-            recipe
-            or self._stopped_roles.get(ctx.run_id, Counter())[role.casefold()] < STOPPED_TWICE
-        ):
+        stops, or a call of KOLONİ's own."""
+        if self._stopped_roles.get(ctx.run_id, Counter())[role.casefold()] < STOPPED_TWICE:
             return ""
         with self._factory() as session:
             call = session.get(ToolCall, call_id)
@@ -565,8 +559,8 @@ class LimitsMixin:
         just stopped (`_koloni_stop`'s mark, with this why), working in KOLONİ's loop or a CLI
         session - not where its role's tokens or the turn's are spent already (the step would go
         past them). Never after the user's Stop or the Orchestrator's, a limit, its provider's
-        failure (none of them comes here), a Stop of its team (`_halt`: it stops at its next
-        step), nor for the Orchestrator (its end is the turn's)."""
+        failure (none of them comes here), a Stop of the agent it works for (`_halt`: it stops at
+        its next step), nor for the Orchestrator (its end is the turn's)."""
         if not (
             ctx.depth
             and end[0] == "failed"
@@ -840,8 +834,7 @@ class LimitsMixin:
         user (`_waits_for_user`), a command of it runs that does not keep running (a server's
         does not count) or a model step is under way (a command has no time limit unless the
         app's Longest command is set - the turn's ceiling of hours, where one is set, ends one
-        that hangs), a test run of its end check is at work or waits
-        for the machine or for a copy another of KOLONİ's runs holds (`checking`), an agent below
+        that hangs), an agent below
         the Orchestrator moved within those minutes - a call of its work brought something new,
         or its work moved (`_worked_below`, `_agent_moved`; not an answer to a message: an
         exchange of messages alone does not keep it going) - or within those minutes a file of it
@@ -854,7 +847,6 @@ class LimitsMixin:
             since = now() - timedelta(minutes=minutes)
             busy = (
                 self._waits_for_user(session, run_id)
-                or self.checking(run_id)
                 or (self._worked_below.get(run_id, since) > since)
                 or any(
                     session.scalar(query.limit(1)) is not None
@@ -953,7 +945,7 @@ class LimitsMixin:
         with why (AGENT_IDLE), which its opener hears as of any agent that failed; the turn goes
         on. A CLI session is busy while it is heard from (`last_event_at`: a word or a call),
         which is all that shows of its model's time.
-        shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
+        shortcut: one `stop_agent` cannot stop - one not opened by
         spawn_agent, a turn on a message - is told, then left to its loop guard and the turn's
         clocks; its clock ends here. Stop those too if one is seen idle.
         shortcut: no last step after the idle clock's stop: it cancels the agent's task; end it at
@@ -1128,21 +1120,6 @@ class LimitsMixin:
             who=f"{provider} · {model}" if model else provider, minutes=WATCHED_SLOW_MINUTES
         )
         self._koloni_line(ctx.cid, run_id, said)
-
-    def _full_auto(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the turn runs at Full auto: its chat's level is Full auto (a To-do task's turn
-        counts). What that changes is decided where it is read: a command's checks, and which of
-        KOLONİ's cards the Orchestrator answers for the user (`_decide_after`): Full auto alone
-        never lets it answer a sub-agent's opening - the app's away setting after its minutes
-        does.
-        shortcut: a session per call, at every command look too; cache it per run once a
-        turn is seen to feel it (the level may change mid-turn: read it then)."""
-        with self._factory() as session:
-            return session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
-
-    def _standing_asks(self: "AgentRunner", run_id: str, standing: str | None, level: str) -> bool:
-        """`standing_asks` at the turn's level (a To-do task's turn too)."""
-        return standing_asks(standing, level)
 
     @staticmethod
     def _cannot_be_held(model: ModelClient | None, provider: Provider | None = None) -> bool:

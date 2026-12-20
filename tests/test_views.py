@@ -84,7 +84,7 @@ def test_a_page_written_and_then_shown_is_one_line_with_the_note(
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert (line["status"], line["note"], line["kind"]) == ("applied", "the page", "html")
@@ -96,7 +96,7 @@ def test_a_view_file_carries_only_its_own_policy_and_other_answers_keep_theirs(
 ):
     (project_dir / "a.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
     client, _model = make_client([step(call("show", {"path": "a.svg"}, "v1")), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     page = client.get(line["url"])
@@ -152,6 +152,7 @@ def copy_that_shows(make_client, project_dir, gate, monkeypatch, note=None):
     return made
 
 
+@pytest.mark.usefixtures("this_python_first")  # (MADE runs `python` through the shell)
 def test_a_picture_a_sub_agent_makes_and_shows_in_its_copy_is_served_from_there_then_from_the_project(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -176,6 +177,7 @@ def test_a_picture_a_sub_agent_makes_and_shows_in_its_copy_is_served_from_there_
     assert client.get(line["url"]).content == NEW
 
 
+@pytest.mark.usefixtures("this_python_first")  # (MADE runs `python` through the shell)
 def test_a_picture_shown_from_a_copy_that_was_stopped_is_the_projects_again(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -387,7 +389,7 @@ def test_a_pdf_is_shown_and_served_for_the_browsers_viewer_by_both_ways(
     pdf = b"%PDF-1.4\n%%EOF\n"
     (project_dir / "report.pdf").write_bytes(pdf)
     client, _model = make_client([step(call("show", {"path": "report.pdf"}, "v1")), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert line["kind"] == "pdf"
@@ -412,7 +414,7 @@ def test_a_document_is_shown_and_served_as_its_own_type_under_a_views_policy(
     it is, sandboxed as any view, and only with the page's key."""
     (project_dir / "plan.docx").write_bytes(b"PK\x03\x04 a docx")
     client, _model = make_client([step(call("show", {"path": "plan.docx"}, "v1")), text("ok")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
     assert line["kind"] == "docx"

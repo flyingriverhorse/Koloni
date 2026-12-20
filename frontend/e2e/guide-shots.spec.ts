@@ -20,7 +20,6 @@ import {
   putAppBack,
   repoProject,
 } from './helpers'
-import { judgedTurn } from './judge-turn'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -112,7 +111,7 @@ test('an approval card in Ready for you', async ({ page }) => {
   const id = await openFreshConversation(page)
   expect(
     (
-      await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })
+      await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
     ).ok(),
   ).toBe(true)
   await page.getByLabel('Message', { exact: true }).fill('run the tests')
@@ -136,85 +135,6 @@ test('an approval card in Ready for you', async ({ page }) => {
   await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Run once' }).click()
   await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
 })
-
-// (0.2.0: no Ready for you at a team's end - the e2e project is a folder inside the checkout's repository, where git holds
-// no branch: the lead works in the project itself, as 84b2. take-in.png and videos/take-in.* wait for the branch card's
-// own picture.)
-test('a team on the canvas', async ({ page, request }) => {
-  test.setTimeout(60_000)
-  const id = await openFreshConversation(page, { leadWrites: false })
-  // One step, by the Coder, then "ask me, then in" (as 84b2-recipe-run).
-  const RECIPE = 'Build only (guide)'
-  const graph = {
-    version: 1,
-    steps: [{ id: 'build', name: 'Build it', who: { role: 'Coder' } }],
-    ends: [{ id: 'end', then: 'in' }],
-    arrows: [
-      { from: 'start', to: 'build' },
-      { from: 'build', to: 'end' },
-    ],
-  }
-  await request.post('/api/recipes', { headers: OWN, data: { name: RECIPE, graph } })
-  const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
-    r => r.name === RECIPE,
-  )
-  const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
-    t => t.name === 'Web app',
-  )
-  await setProject(page, { spawn_approval: 'never' })
-  const set = await request.patch(`/api/conversations/${id}`, {
-    headers: OWN,
-    data: { permission_mode: 'auto_edit', teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
-  })
-  expect(set.ok()).toBe(true)
-  const file = path.join(PROJECT_DIR, 'recipe84-guide.txt')
-  try {
-    await page.getByLabel('Message', { exact: true }).fill('build it by the recipe, 84b2 guide')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const frame = page.locator('.team-frame')
-    await expect(frame.getByRole('list', { name: `${RECIPE}: its steps` })).toContainText('Build it ✓', {
-      timeout: 20_000,
-    })
-    // (The chat put away, and the turn drawn larger: it fits to a width where its words are too small to read.)
-    await page.getByRole('button', { name: 'Hide chat' }).click()
-    await settled(page)
-    for (let times = 0; times < 3; times++) await page.locator('.react-flow__controls-zoomin').click()
-    await settled(page)
-    await picture(page, 'team-canvas')
-  } finally {
-    rmSync(file, { force: true })
-  }
-})
-
-/** The fake model the Fast tier's first while `then` runs, as on a machine set up: Full auto's judge has a model to
- *  ask, and Settings says so. */
-async function withFastJudge(page: Page, then: () => Promise<void>) {
-  type Local = { id: string; models: { name: string }[] }
-  const local: Local = (await (await page.request.get('/api/providers')).json()).find(
-    (one: { name: string }) => one.name === 'Local',
-  )
-  const tiered = [...local.models.filter(one => one.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }]
-  const models = async (data: unknown[]) =>
-    expect(
-      (await page.request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: data } })).ok(),
-    ).toBe(true)
-  await models(tiered)
-  try {
-    await then()
-  } finally {
-    await models(local.models)
-  }
-}
-
-/** A Settings section's More opened, `shown` in it: clicked again while it is not open (a click as the section is drawn
- *  again was lost once). */
-async function openMore(form: Locator, shown: Locator) {
-  const more = form.getByRole('button', { name: /^More( limits)? ·/ })
-  await expect(async () => {
-    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
-    await expect(shown).toBeVisible({ timeout: 1000 })
-  }).toPass()
-}
 
 test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
   await openFreshConversation(page)
@@ -359,7 +279,7 @@ test('Stop on a running command’s row', async ({ page }) => {
   await page.getByLabel('Message', { exact: true }).fill('run slow.py')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   try {
-    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py', exact: true })
+    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py .env', exact: true })
     await expect(stop).toBeVisible({ timeout: 15_000 })
     await expect(chat.locator('.tool-row-detail')).toContainText('tick 2')
     await settled(page)
@@ -391,7 +311,7 @@ test('the Project page, opened by ⚙ beside the folder button', async ({ page }
   // the picture.)
   await shown.locator('.settings-head .settings-order').evaluate(el => (el.textContent = '~/code/project'))
   // (Scrolled to New chats here start with, its head still in sight: Commands lists the variables held back from this
-  // machine's environment and says whether Docker runs, Tests and git whether gh answers - none the same elsewhere.)
+  // machine's environment and names its shell, Tests and git whether gh answers - none the same elsewhere.)
   await form
     .getByRole('heading', { name: 'New chats here start with', exact: true })
     .evaluate(el => el.scrollIntoView())
@@ -533,7 +453,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await name(done, 'Review the greeting')
   const asks = await openFreshConversation(page)
   expect(
-    (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })).ok(),
+    (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'full_auto' } })).ok(),
   ).toBe(true)
   await say(page, 'run the tests', 'Run this command?')
   await name(asks, 'Run the tests')
@@ -559,9 +479,9 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   const sent = await request.post(`/api/conversations/${hello}/messages`, { headers: OWN, data: { content: 'hello' } })
   expect(sent.ok()).toBe(true)
   await expect(list.getByRole('button', { name: /^Say hello/ })).toContainText('Done · not seen', { timeout: 20_000 })
-  const now = list.getByRole('complementary', { name: 'Now every folder' })
+  const now = list.getByRole('complementary', { name: 'Now this project' })
   await expect(now).toContainText('1 thing waits for your word')
-  // (\d: a chat of a spec before, its turn ended after its page closed - the team's Take in -, is not seen either.)
+  // (\d: a chat of a spec before, its turn ended after its page closed, is not seen either.)
   await expect(now).toContainText(/\d chats? ended where you have not looked since\./)
   // (Its "Done" on the bell first: the picture the same each time.)
   await expect(page.locator('.topbar').getByRole('button', { name: /^Notifications, \d+ new$/ })).toBeVisible({
@@ -572,26 +492,6 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await list.getByRole('button', { name: /^Run the tests/ }).click()
   await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
-})
-
-test('the “Use it?” card of a test command the Orchestrator named (k-use-it)', async ({ page }) => {
-  test.setTimeout(300_000)
-  await openFreshConversation(page)
-  await setProject(page, { check_command: '', forget_tests_found: true })
-  await level(page, 'auto_edit')
-  await page.getByLabel('Message', { exact: true }).fill('write the file, k-use-it')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const chat = page.getByRole('region', { name: 'Chat' })
-  const card = chat.locator('.cmd-approval').filter({ hasText: 'Use it?' })
-  await expect(card).toBeVisible({ timeout: 120_000 })
-  await picture(card, 'use-it-card')
-  // (Not this: what was named is turned down - then forgotten, as the specs after it want no test command)
-  await card.getByRole('button', { name: 'Not this', exact: true }).click()
-  await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('you turned down', {
-    timeout: 120_000,
-  })
-  rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
-  await setProject(page, { check_command: '', forget_tests_found: true })
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
@@ -754,7 +654,7 @@ test.describe('the guide’s videos', () => {
     const id = await openFreshConversation(page)
     expect(
       (
-        await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })
+        await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
       ).ok(),
     ).toBe(true)
     await video(browser, 'approval', async (shown, poster) => {
@@ -770,65 +670,13 @@ test.describe('the guide’s videos', () => {
     })
   })
 
-  test('a team at work on the canvas', async ({ page, browser, request }) => {
-    test.setTimeout(90_000)
-    const id = await openFreshConversation(page, { leadWrites: false })
-    const RECIPE = 'Build only (guide)'
-    const graph = {
-      version: 1,
-      steps: [{ id: 'build', name: 'Build it', who: { role: 'Coder' } }],
-      ends: [{ id: 'end', then: 'in' }],
-      arrows: [
-        { from: 'start', to: 'build' },
-        { from: 'build', to: 'end' },
-      ],
-    }
-    await request.post('/api/recipes', { headers: OWN, data: { name: RECIPE, graph } })
-    const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
-      r => r.name === RECIPE,
-    )
-    const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
-      t => t.name === 'Web app',
-    )
-    await setProject(page, { spawn_approval: 'never' })
-    const set = await request.patch(`/api/conversations/${id}`, {
-      headers: OWN,
-      data: {
-        permission_mode: 'auto_edit',
-        teams_mode: 'manual',
-        teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
-      },
-    })
-    expect(set.ok()).toBe(true)
-    // (take-in's video waits for the branch card's own: no Ready for you at the end here, as 'a team on the canvas'.)
-    try {
-      await video(browser, 'team', async (shown, poster) => {
-        await beat(shown, 500)
-        await shown
-          .getByLabel('Message', { exact: true })
-          .pressSequentially('build it by the recipe, 84b2 video', { delay: 40 })
-        await shown.getByRole('button', { name: 'Send', exact: true }).click()
-        await beat(shown, 500)
-        await shown.getByRole('button', { name: 'Hide chat' }).click()
-        await expect(shown.locator('.team-frame').getByRole('list', { name: `${RECIPE}: its steps` })).toContainText(
-          'Build it ✓',
-          { timeout: 20_000 },
-        )
-        await settled(shown)
-        await poster()
-      })
-    } finally {
-      rmSync(path.join(PROJECT_DIR, 'recipe84-video.txt'), { force: true })
-    }
-  })
-
   test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
     test.setTimeout(90_000)
     for (const words of ['run the tests, the shop', 'run the tests, the blog']) {
       const id = await openFreshConversation(page)
       expect(
         (
-          await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'auto_edit' } })
+          await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
         ).ok(),
       ).toBe(true)
       await say(page, words, 'Run this command?')
@@ -859,50 +707,9 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.6, proven finish: what KOLONİ checks after a change, where it is set, and what it says --------------------------
-// (The backend is shared: what these set and write in the e2e project is put back after each.)
-// (The e2e project's own check.py and slow.py: the Checks node names a command by its script.)
-const PASSING = 'python check.py'
-const SLOW = 'python slow.py'
-const WRITTEN = [
-  'kanit.py',
-  'runby.py',
-  'sayi.py',
-  'count_tests.py',
-  ...['a', 'b', 'c', 'd'].map(one => `rehber_${one}.py`),
-  // (The Checks loop's turn: its three Coders' modules - fake-model.mjs `LOOPED_WORK`.)
-  ...[
-    'runner',
-    'runner_cli',
-    'runner_log',
-    'runner_conf',
-    'runner_util',
-    'auth_check',
-    'auth_rules',
-    'auth_util',
-    'netcheck',
-    'netcheck_cli',
-    'netcheck_util',
-  ].map(one => `${one}.py`),
-]
-const WORKFLOW =
-  'name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: python -m pytest -q\n'
-
-/** The project's test command `command`, and the page read again (0.2.0: no After a change to turn on). */
-async function checksOn(page: Page, command: string) {
-  await setProject(page, { check_command: command })
-  await page.reload()
-  await page.getByLabel('Message', { exact: true }).waitFor()
-}
-
+// --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings ------------------------------------------
 test.describe('proven finish (0.1.6)', () => {
-  test.afterEach(async ({ page }) => {
-    for (const name of WRITTEN) rmSync(path.join(PROJECT_DIR, name), { force: true })
-    rmSync(path.join(PROJECT_DIR, '.github'), { recursive: true, force: true })
-    await setProject(page, { check_command: '' })
-  })
-
-  test('Settings: Check by kind of work and the app’s test runs where they are; the level menu', async ({ page }) => {
+  test('the level menu; what The app’s Agents had, where it is', async ({ page }) => {
     await openFreshConversation(page)
     // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused, a new
     // KOLONİ's since 0.1.13.)
@@ -922,8 +729,8 @@ test.describe('proven finish (0.1.6)', () => {
     await page.keyboard.press('Escape')
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
     // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
-    // model, New preferences from your words and (0.2.0) Check by kind of work under How agents work's More; KOLONİ's
-    // test runs at once and the test processes each may use under Limits and money's More limits (0.2.0) - the picture.
+    // model and New preferences from your words under How agents work's More (Check by kind of work and the app's
+    // test runs, gone with Checked).
     await withFastJudge(page, async () => {
       const sections = page.getByRole('navigation', { name: 'Settings sections' })
       const asked = await appSettings(page, 'When you’re asked')
@@ -936,111 +743,7 @@ test.describe('proven finish (0.1.6)', () => {
       await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
       await expect(agents.getByLabel('Advisor model')).toBeVisible()
       await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
-      await expect(agents.getByRole('group', { name: 'Check by kind of work' })).toBeVisible()
-      await sections.getByRole('button', { name: 'Limits and money', exact: true }).click()
-      const checks = page.getByRole('form', { name: 'Limits and money' })
-      const runs = checks.getByLabel('KOLONİ’s test runs at once')
-      await openMore(checks, runs)
-      await runs.scrollIntoViewIfNeeded()
-      await expect(runs).toBeInViewport()
-      await expect(checks.getByLabel('Test processes per run')).toBeInViewport()
-      await picture(page, 'settings-app-test-runs')
     })
-  })
-
-  test('Checked under the answer, and the Checks node with its ⋯ menu', async ({ page }) => {
-    await openFreshConversation(page)
-    await checksOn(page, PASSING)
-    await level(page, 'auto_edit') // (the write is applied; the user's own command runs unasked)
-    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed`, { timeout: 20_000 })
-    await picture(checked, 'checked-section')
-    await settled(page)
-    // (The node's lines: in checks-running with its ⋯ menu.)
-    await page.getByRole('button', { name: 'Checks: more' }).click()
-    await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
-  })
-
-  // 0.2.0: the Orchestrator ran the user's tests after its last change - the end takes that run, its count beside who ran it.
-  // shortcut: fixme - on 16 Dec 2026 its Checked read "Not checked: no check ran after this answer's change (run_checks was not
-  // called)", though checked.md and the CHANGELOG still say a run_command test run counts; no page shows checked-run-by.png.
-  // Back on once that is decided.
-  test.fixme('Checked: a test run the Orchestrator made after the last change, its count kept', async ({ page }) => {
-    await openFreshConversation(page)
-    await checksOn(page, PASSING)
-    await level(page, 'auto_edit')
-    await say(page, 'write and test it, k-runby', 'Wrote runby.py; its tests pass.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed, run by`, { timeout: 20_000 })
-    await picture(checked, 'checked-run-by')
-  })
-
-  // 16 Dec 2026: a whole suite that passes with fewer tests than at the last passing run stays green and says so - a fact
-  // for the Orchestrator and you to judge, no button; that run is the last passing one from then on.
-  test('Checked: fewer tests than at the last passing run, said as a fact', async ({ page }) => {
-    test.setTimeout(120_000)
-    // (3 tests until kanit.py is written, then 2: the k-kanit answer's drop.)
-    writeFileSync(
-      path.join(PROJECT_DIR, 'count_tests.py'),
-      "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
-    )
-    await openFreshConversation(page)
-    await checksOn(page, 'python count_tests.py')
-    await level(page, 'auto_edit')
-    await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('3 passed', { timeout: 20_000 })
-    await settled(page)
-    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-    const checked = chat.getByRole('region', { name: 'Checked' }).last()
-    await expect(checked).toContainText('3 → 2: 1 fewer tests ran than at the last passing run', { timeout: 60_000 })
-    await expect(checked.getByRole('button', { name: /as the count/ })).toHaveCount(0)
-    await expect(checked.locator('[data-state="failed"]')).toHaveCount(0)
-    await picture(checked, 'checked-fewer-tests')
-  })
-
-  test('a check at work: the node runs, its ⋯ menu stops it', async ({ page }) => {
-    await openFreshConversation(page)
-    await checksOn(page, SLOW)
-    await level(page, 'auto_edit')
-    await page.getByLabel('Message', { exact: true }).fill('write the checked file, k-kanit')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.locator('.react-flow__node-checks')).toContainText('slow.py', { timeout: 20_000 })
-    await settled(page)
-    await page.getByRole('button', { name: 'Checks: more' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Stop this check' })).toBeVisible()
-    await expect(page.getByPlaceholder('Write to the Orchestrator - it reads it while it answers…')).toBeVisible()
-    await picture(page, 'checks-running')
-    await page.getByRole('menuitem', { name: 'Stop this check' }).click()
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText('stopped by you at', { timeout: 20_000 })
-    await picture(checked, 'checked-stopped')
-  })
-
-  test('your CI’s lines offered under the answer: Run these', async ({ page }) => {
-    mkdirSync(path.join(PROJECT_DIR, '.github', 'workflows'), { recursive: true })
-    writeFileSync(path.join(PROJECT_DIR, '.github', 'workflows', 'guide.yml'), WORKFLOW)
-    await openFreshConversation(page)
-    await checksOn(page, '')
-    await level(page, 'auto_edit')
-    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked.getByRole('button', { name: 'Run these' })).toBeVisible({ timeout: 20_000 })
-    await picture(checked, 'checked-ci-offer')
-  })
-
-  test('the recipe editor: Evolve attached to a step - its comb chosen, its panel open', async ({ page }) => {
-    await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await page.getByRole('tab', { name: 'Recipes' }).click()
-    await page
-      .locator('.recipe-list')
-      .getByRole('button', { name: /^Evolve/ })
-      .click()
-    await page.getByRole('button', { name: /^Evolve on Try it three ways:/ }).click()
-    await expect(page.getByRole('complementary', { name: 'Evolve on Try it three ways' })).toBeVisible()
-    await picture(page, 'recipe-evolve-attached')
   })
 })
 
@@ -1075,23 +778,8 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await settled(page)
     await picture(page, 'candidates-order')
   })
-
-  test('the Judge on the canvas: asked at a pick no number separates', async ({ page, request }) => {
-    test.setTimeout(120_000)
-    const putBack = await judgedTurn(page, request)
-    try {
-      await page.getByRole('button', { name: 'Hide chat' }).click()
-      await settled(page)
-      for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
-      await settled(page)
-      await picture(page, 'candidates-judge')
-    } finally {
-      await putBack()
-    }
-  })
 })
 
-// (Last: its project, a repository in a temp folder, is listed on the Project page and Memory of the pictures before it.)
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
   // (0.2.0, as 92: the Coder goes on after the answer on a git branch of its own - in a project that is a repository)
   const root = repoProject('shots-92')

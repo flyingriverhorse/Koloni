@@ -27,8 +27,7 @@ tasks**: the **Hive keeper** - the role that keeps the To-do list - splits it. A
 that role would: tasks that go on together as a story, and each task with a title, detail, done when,
 priority and whether it is a task or a bug. A
 story may come with a few notes for its notebook. A small note stays a single story or a single task;
-at most 4 stories and 12 tasks in all. It is asked once, with no tools, as **Or write it** asks (see
-[Recipes](../agents/recipes.md)) - your fast models first, then the other tiers', then the
+at most 4 stories and 12 tasks in all. It is asked once, with no tools - your fast models first, then the other tiers', then the
 Orchestrator's model in the chat you are in, then your newest chat's. One that does not answer passes it
 on in the same press; with none answering, the message names each one asked and why, and how to fix it.
 The line under the buttons says which model is asked first and whether the request costs money.
@@ -38,7 +37,7 @@ stand alone. A story's **Add** adds that story; **✕** drops a task; **Add
 all** adds the rest. The tasks are yours and to do, as if you had typed them. Nothing is saved until you
 add it. **Plan it in a chat** works the other way: it opens a chat in the project whose first message
 asks for the Hive keeper. The Hive keeper reads the project and adds tasks to the list, each a row of
-Decided for you. That chat starts at Auto-edit files, whatever Settings say - its first message is KOLONİ's,
+Decided for you. That chat starts at Full auto, the lowest level, whatever Settings say - its first message is KOLONİ's,
 sent for you - with Plan first and model as Settings › How agents work ›
 [A new chat starts with](../settings.md#a-new-chat-starts-with) say.
 
@@ -75,11 +74,10 @@ made after an answer. Each task added, and each change, is a row of **Decided fo
 [Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
 **The task** to find it here.
 
-A task you deleted is not remembered: the Orchestrator can add the same work again. At most 10 tasks are
-added (or proposed, below) in one answer; the next is refused, and the Orchestrator is told to name the
-rest in its answer. One that looks like a task still open is added all the same, and the Orchestrator is
-told which task it looks like - it is never refused for that. One whose words - title, detail, "done
-when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
+A task you deleted is not remembered: the Orchestrator can add the same work again, and it adds as many
+tasks in one answer as it judges there are. One that looks like a task still open is added all the
+same, and the Orchestrator is told which task it looks like - it is never refused for that. One whose
+words - title, detail, "done when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
 that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
 you, as for the Scout's proposals before. A change whose new title, detail, "done when" or evidence
 reads like orders is not made, and the chat warns you.
@@ -182,7 +180,7 @@ answers go on from. Each note is one line - a **decision**, a **file**, a **resu
 - The **Hive keeper** adds its notes as it drafts a story.
 - A **note** left for the whole answer on the chat's shared notebook - the
   [Notes](../use/chat-and-canvas.md) tab - goes in too: yours, and an agent's `post_note`, at most three
-  of the agents' an answer (a team's note to its own team stays the answer's). The agent is told whether it
+  of the agents' an answer. The agent is told whether it
   went in.
 
 ![A chat working through a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)

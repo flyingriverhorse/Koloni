@@ -58,7 +58,6 @@ def test_only_what_reached_the_project_is_a_changed_file(make_client, wait_run, 
     client, _model, pid, cid = began(
         make_client, project_dir, [write("a.txt", "one\n"), text("made a")]
     )
-    client.patch(f"/api/conversations/{cid}", json={"lead_hands_code": False})
     run = turn(client, wait_run, cid, "make a")
     agent = client.get(f"/api/conversations/{cid}").json()["agents"][0]["id"]
     with client.app.state.session_factory() as session:

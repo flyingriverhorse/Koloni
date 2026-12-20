@@ -16,10 +16,6 @@ class AppSettings(Base):
 
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # How agents work: who changes the files - "delegates", "decides", "itself".
-    lead_work: Mapped[str] = mapped_column(
-        String(9), default="delegates", server_default="delegates"
-    )
     # The Scout's follow-up tasks after a turn, and from which tier: no longer read or written
     # since 0.2.0 (the Orchestrator proposes what is left with add_task; no migration).
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
@@ -36,11 +32,10 @@ class AppSettings(Base):
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
     away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
-    # A delete KOLONİ checked is disposable goes without a card (Auto-edit,
-    # Full auto, a watched turn). Off until the user allows it.
+    # A delete KOLONİ checked is disposable goes without a card (a watched turn). Off until the
+    # user allows it.
     disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The longest a command (KOLONİ's own test runs too) may take, 1 to 1440 minutes; 0 (the
-    # default): no limit.
+    # The longest a command may take, 1 to 1440 minutes; 0 (the default): no limit.
     longest_command: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
@@ -56,8 +51,8 @@ class AppSettings(Base):
     # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
     # kept for old databases, never read - no migration; the field left the API.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
-    # is on, but `proof.OFF_UNLESS_TICKED` ("ui"), off.
+    # Which kinds of work KOLONİ checked after a turn wrote them (Check by kind of work, gone in
+    # 0.2.1): kept for old databases, never read - no migration; the field left the API.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
     # said): never read since 0.2.0.
@@ -80,7 +75,7 @@ class AppSettings(Base):
     spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
     discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
     # The most candidates the Orchestrator may open when a chat asks for Candidates (2 to 5), and
-    # a new Evolve's rounds in all (2 to 6; a recipe's part keeps its own): a message's wish for
+    # a new Evolve's rounds in all (2 to 6): a message's wish for
     # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
@@ -98,12 +93,12 @@ class AppSettings(Base):
     # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
     # since 0.2.0 (the summary is gone; the column stays, no migration).
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
-    # A new chat starts with (`app.db.models.new_chat`): its permission level ("auto_edit",
-    # "full_auto" - only where the user opened it from the app's own page), Plan first (a plain
+    # A new chat starts with (`app.db.models.new_chat`): its permission level ("full_auto", the
+    # one since 0228 - only where the user opened it from the app's own page), Plan first (a plain
     # chat plans once moved into a folder), its model (None: the Models page's first; one that
     # cannot be used now is none). A chat then keeps its own.
     new_chat_mode: Mapped[str] = mapped_column(
-        String(12), default="auto_edit", server_default="auto_edit"
+        String(12), default="full_auto", server_default="full_auto"
     )
     new_chat_plan_first: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()

@@ -24,7 +24,6 @@ import type { ConvState } from './state/applyEvent'
 /** The app's settings as a new KOLONİ has them (0.1.11: How agents work - what a new chat starts with too - to
  *  Notifications). */
 export const appSettings: AppSettings = {
-  lead_work: 'delegates',
   full_auto_judge: true,
   judge_risky: 'refuse',
   when_away: 'lead',
@@ -34,7 +33,6 @@ export const appSettings: AppSettings = {
   longest_command: 0,
   hide_secrets: true,
   canary: true,
-  check_kinds: {},
   monthly_budget: null,
   turn_token_limit: null,
   max_agents: null,
@@ -48,7 +46,7 @@ export const appSettings: AppSettings = {
   search_order: 'builtin',
   search_agy: false,
   notify_desktop: false,
-  new_chat_mode: 'auto_edit',
+  new_chat_mode: 'full_auto',
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
@@ -58,7 +56,7 @@ export const conversation: Conversation = {
   id: 'c',
   project_id: 'p',
   title: 'Fix greeting',
-  permission_mode: 'auto_edit',
+  permission_mode: 'full_auto',
   provider_id: null,
   model_id: null,
   plan_first: false,
@@ -69,8 +67,6 @@ export const conversation: Conversation = {
   part: null,
   created_at: '2026-10-05T10:00:00Z',
   updated_at: '2026-10-05T10:00:00Z',
-  teams_mode: 'none',
-  teams: [],
   archived_at: null,
 }
 
@@ -239,7 +235,6 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
     keep_running: false,
     preview_url: null,
     keeps_line: false,
-    use_it: false,
     created_at: '2026-10-05T10:00:02Z',
     started_at: '2026-10-05T10:00:03Z',
     ended_at: '2026-10-05T10:00:05Z',
@@ -328,9 +323,6 @@ export function note(id: string, runId: string, over: Partial<BoardPost> = {}): 
     seq: Number(id.replace(/\D/g, '')) || 1,
     created_at: '2026-10-05T10:00:03Z',
     read_by: [],
-    team_id: null,
-    team: null,
-    everyone: false,
     koloni: false,
     ...over,
   }
@@ -362,7 +354,6 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     allowedWeb: [],
     agents: [],
     channelMessages: [],
-    pendingRoles: [],
     pendingSkills: [],
     questions: [],
     discussions: [],

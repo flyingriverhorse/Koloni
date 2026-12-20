@@ -57,9 +57,9 @@ is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 
-Next to the message box, check the permission level. Keep **Auto-edit files** for now:
-commands that do more than read wait for you, and each file change can be reverted on its row.
-See [Permission levels](../use/permissions.md).
+Next to the message box is the permission level, **Full auto**: changes and commands run without asking, harmful
+ones ask, and each file change can be reverted on its row. KOLONİ reads a command's line, it does not wall it in:
+see [Permission levels](../use/permissions.md) for what that holds.
 
 Write what you want done, for example "Add a README that explains how to run this project", and
 send it.
@@ -69,8 +69,9 @@ answer: each agent as a box with its tools, commands and files.
 
 ## 5. Answer the cards
 
-In a new project the Orchestrator plans, asks and checks, and hands every change to files to a
-sub-agent (for code, a Coder). The sub-agent works on a git branch of its own, not in your folder. The
+In a new project the Orchestrator plans, asks and checks, does a small job itself and hands bigger work to
+a sub-agent (for code, a Coder); untick its write tiles on the Agents page and it hands every change on. A
+sub-agent works on a git branch of its own, not in your folder. The
 Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
 Orchestrator's next answer. The first message asks you on cards in the chat:
 
@@ -88,14 +89,14 @@ Orchestrator's next answer. The first message asks you on cards in the chat:
 finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
 The Orchestrator takes the work in when it judges it ready, unless you said you want to look first ("I'll
 look first"); or press **Merge** to bring the changes into your project, or **Discard** to throw the
-branch away. Once the work is in, the Orchestrator runs your tests with `run_checks` where it judges
-them worth running - say "run the tests" to have them run: **Checked** under the answer says what
-passed, what failed and what was not run. See
+branch away. Once the work is in, the Orchestrator runs your tests itself where it judges
+them worth running - say "run the tests" to have them run: its answer says what ran, how it ended
+and what was not run, and each command's row shows how it ended. See
 [Working copies and Take in](../use/workspace.md).
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who
 changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
-project), each change goes into your folder as it is written - at **Auto-edit files** with no card, except for a
+project), each change goes into your folder as it is written - with no card, except for a
 file that steers agents (`AGENTS.md`, `.github/`, …) - and **Revert** on its row in **Changes** puts it
 back.
 

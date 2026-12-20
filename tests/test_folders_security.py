@@ -14,17 +14,15 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from alembic import command
-from sqlalchemy import select
 
 from app import workspace
 from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen
-from app.checked import test_found
 from app.config import REPO_ROOT
-from app.db.models import Project
 from app.llm import model_native
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
+from tests.conftest import set_settings
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -349,7 +347,7 @@ def test_a_file_named_in_a_folder_to_read_in_does_not_make_it_writable(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
         headers=ORIGIN,
     )
     client.post(
@@ -421,7 +419,6 @@ def test_a_claude_code_command_that_names_a_folder_to_read_in_is_asked_for_at_fu
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
     )
     client.post(f"/api/conversations/{cid}/messages", json={"content": "read the notes"})
@@ -437,8 +434,11 @@ def test_a_reads_card_opens_the_folder_to_read_only(make_client, project_dir, tm
         [read(other / "notes.md"), write(str(other / "out.md"), "x\n", id="w"), text("ok")]
     )
     pid = project(client, project_dir)
-    # (Auto-edit: at Full auto in a chat watched a read outside asks nobody since 0.1.13 - not read)
-    cid, _run_id = start(client, pid, mode="auto_edit")
+    # (at Full auto in a chat watched a read outside is the judge's since 0.1.13: off, a card)
+    set_settings(
+        client, full_auto_judge=False
+    )  # (at watched Full auto a read outside is the judge's: off, its card)
+    cid, _run_id = start(client, pid, mode="full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
     client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
     snap = wait_status(client, cid, "waiting_approval")  # the write is asked about still
@@ -750,28 +750,6 @@ def test_a_far_folder_approved_on_its_card_is_never_looked_up_nor_kept_as_the_te
         client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
     )
     assert looked == [], looked
-    assert client.get("/api/projects").json()[0]["tests_found"] == {}
-
-
-def test_a_far_test_folder_an_older_save_kept_is_never_looked_up(
-    native_app,  # noqa: F811
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    looked = far_looks(monkeypatch, "koloni-far-dev")
-    client, provider, _ = native_app([{"say": "ok"}])
-    cid, run_id = codex_start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    old = {"command": "python -m pytest -q", "from": "agent", "at": "2026-11-28T00:00:00+00:00"}
-    with client.app.state.session_factory() as session:
-        (one,) = session.scalars(select(Project)).all()
-        one.tests_found = {test_found.folder_key(FAR_HERE): old}  # (as one was kept then)
-        session.commit()
-    again(
-        client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
-    )
-    assert looked == [], looked
 
 
 # A far file a line runs, by its own path (the local device form on Windows; `//host/...` else).
@@ -821,18 +799,6 @@ def test_full_auto_s_judge_never_looks_up_a_far_file_a_line_runs(
     settled(client, cid, run_id)
     assert looked == [], looked
     assert len(judge.calls) == 1 and executor.started == [], judge.calls
-
-
-def test_a_far_folder_the_orchestrator_names_for_its_tests_is_refused_by_its_name(
-    tmp_path, monkeypatch
-):
-    # (slice 3a: `run_checks`' `tests`, or its answer to the app's question - never kept, never
-    # looked at)
-    looked = far_looks(monkeypatch, "koloni-far-dev")
-    for far in (FAR_HERE, FAR_HERE.replace("\\", "/")):
-        taken, left = test_found.named([{"command": "pytest", "folder": far}], tmp_path)
-        assert (taken, left) == ([], [('"pytest"', test_found.NOT_INSIDE)])
-    assert looked == [], looked
 
 
 def test_migration_0060_goes_up_and_down(tmp_path):

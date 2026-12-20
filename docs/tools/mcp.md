@@ -93,8 +93,8 @@ with a ✓. A choice changes only when you press another: arrow keys move nowher
 
 | Choice | What it does |
 |---|---|
-| **Runs without asking** | For a trusted server, it runs at every level, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still asks, and is not green. |
-| **Ask** | A card asks you first, at every level, Full auto too. |
+| **Runs without asking** | For a trusted server, it runs always, Full auto too, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still asks, and is not green. |
+| **Ask** | A card asks you first, Full auto too. |
 | **Off** | No agent is given it. |
 
 A choice is saved as it is made. New tools come in as **Ask**. A tool whose description or inputs change goes back from **Runs without
@@ -102,13 +102,14 @@ asking** to **Ask**. **Set all to Ask** and **Set all to Off** change every tool
 
 ## Giving a server to roles
 
-Under **Roles that may use it**, tick the roles whose agents get its tools. Every tool's description is
+Under **Roles that may use it**, tick the roles whose agents get its tools. An agent is given a server only
+where the agent that opens it has it too (the Orchestrator, which nobody opens, has its role's): unlike tools,
+whose tiles are each role's own. Every tool's description is
 sent to the model at every step, so a server with many tools makes each step bigger: the page says by
 about how much.
 
 No server's tool - one that runs without asking neither - is offered to CLIs that work with their own
-tools, in projects whose commands run in Docker, or to an agent that works
-only to answer another agent's message.
+tools, or to an agent that works only to answer another agent's message.
 
 ## Switching off and deleting
 

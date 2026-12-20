@@ -112,7 +112,7 @@ def test_koloni_s_own_command_that_changes_agents_md_unnamed_leaves_it_as_any_fi
     written = {"AGENTS.md": "be loud\n", "a.py": "x = 1\n", WORKFLOW: "on: push\n"}
     executor = ScriptedExecutor([Script(["ok\n"], writes=written)])
     client, _model = make_client([cmd("python gen.py"), text("done")], executor=executor)
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
 
     def yes_to_its_card(snap) -> bool:  # (the command's own card at this level)
         for asked in [c for c in snap["commands"] if c["status"] == "proposed"]:

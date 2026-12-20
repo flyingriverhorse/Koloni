@@ -15,13 +15,10 @@ import pytest
 
 from app import git
 from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL
-from app.agent.merge import ROOT_LOCK_ASKED
 from app.agent.take_in_texts import (
-    CLICK_ONLY,
     CONFLICTED,
     HELD_CARD,
     HELD_THEIRS,
-    STORED_WORD,
     WAITS,
 )
 from app.llm.model_client import ModelUnavailable
@@ -289,7 +286,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), held.step(text("A done"))],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     started(held)
     held.wait_partial()
@@ -316,7 +313,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
     assert len(worktrees(repo)) == 1 and (repo / "notes.txt").read_text() == "mine\n"
 
 
-def test_below_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
+def test_at_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
@@ -324,7 +321,7 @@ def test_below_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_o
         repo,
         [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("A done")],
         project=root_runs(f"{RUNS} -s"),  # (-s: what check.py prints is in its output)
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     wait_run(client, cid, run_id, timeout=LONG)  # (the turn ends: its card waits)
     merge = card(client, cid, "kept")
@@ -357,20 +354,35 @@ def test_on_branch_is_refused_with_why_where_the_project_has_no_git(
     assert tool["status"] == "failed" and "not the top folder of a git" in tool["result"]
 
 
-def test_on_branch_names_the_branch_of_a_lead_that_runs_a_recipe(
-    make_client, wait_run, repo, monkeypatch
+def test_on_branch_names_the_branch_its_agent_and_the_helpers_it_opens_work_on(
+    make_client, wait_run, repo
 ):
-    # B-367 (live) was a refusal "on_branch is not for a recipe's turn"; since T2 a recipe's work
-    # is its lead's branch, and the name the Orchestrator gives is that branch's.
+    # B-367 (live) was a refusal of on_branch where the agent opened would open its own helpers
+    # (then a recipe's lead); the name the Orchestrator gives is the branch of that agent's line,
+    # which its helpers write on too (0.2.1: a Planner opened by the Orchestrator).
     from app.db.models import Merge
-    from tests.test_recipe_ends_scenarios import SCRIPTS, rows_of
-    from tests.test_recipe_run_scenarios import manual
 
     lead = step(
-        call("spawn_agent", {"role": "Web app lead", "task": "the page", "on_branch": "web"}, "l1")
+        call("spawn_agent", {"role": "Planner", "task": "the page", "on_branch": "web"}, "l1")
     )
-    client, _model = make_client({"Lead": [lead, text("done")], **SCRIPTS})
-    cid, run_id = manual(client, repo, rows_of(client, False)[0])
+    client, _model = make_client(
+        {
+            "Lead": [lead, text("done")],
+            "Planner": [
+                step(call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "p1")),
+                text("planned"),
+            ],
+            "Coder": [step(write("a.py", "a")), text("written")],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
     snap = wait_run(client, cid, run_id, timeout=LONG)
     spawned = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert {t["status"] for t in spawned} == {"succeeded"}, [t["result"] for t in spawned]
@@ -437,9 +449,13 @@ def test_nothing_is_committed_onto_another_branch_an_agent_switched_its_worktree
     assert run(repo, "log", "-1", "--format=%s", "feature") == "as it was"
 
 
-def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
+def test_a_root_lockfile_on_the_branch_goes_in_on_take_in_and_its_fact_is_told(
     make_client, wait_run, repo
 ):
+    """0.2.1 (k-take-in-way): once a hold "taken only on the user's word", a root lockfile is
+    taken in on the Orchestrator's judgement - the fact of it said after MERGED."""
+    from app.agent.take_in_texts import LOCK_FACT
+
     client, cid, run_id = on_branch(
         make_client,
         repo,
@@ -448,17 +464,10 @@ def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    head = run(repo, "rev-parse", "HEAD")
-    assert merge["status"] == "kept"
-    assert "a lockfile at the project root" in of(merge, "uv.lock")["note"]
-    answer = result_of(model_of(client), "t")  # (no take_in takes it: the user's click alone)
-    said = ROOT_LOCK_ASKED.format(path="uv.lock").replace(STORED_WORD, CLICK_ONLY)
-    assert answer.startswith("WAITS: uv.lock: ") and answer.endswith(said + WAITS_TAIL), answer
-    assert lines(repo)[1] == "two" and not (repo / "uv.lock").exists()
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    assert run(repo, "rev-parse", "HEAD~1") == head and (repo / "uv.lock").exists()
+    assert merge["status"] == "applied" and of(merge, "uv.lock")["note"] is None, merge
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith("MERGED ") and LOCK_FACT.format(files="uv.lock") in answer, answer
+    assert lines(repo)[1].rstrip("\r") == "TWO-agent" and (repo / "uv.lock").exists()
 
 
 def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(repo, runtime):
@@ -471,9 +480,7 @@ def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(r
     (copy.root / "b.txt").write_text("plain\n")
     assert _secret_in(copy, "a.txt") and not _secret_in(copy, "b.txt")
     git.commit_branch(copy.root, copy.branch, ["b.txt"], "m", runtime / "no-hooks")
-    files = _branch_files(
-        copy, git.branch_look(repo, copy.branch), "full_auto", {"a.txt": SECRET_IN_COPY}
-    )
+    files = _branch_files(copy, git.branch_look(repo, copy.branch), {"a.txt": SECRET_IN_COPY})
     assert files["a.txt"]["state"] == "refused" and files["a.txt"]["note"] == SECRET_IN_COPY
     assert files["b.txt"]["state"] == "ready" and files["b.txt"]["note"] is None
 
@@ -680,28 +687,17 @@ def test_no_hook_of_the_repository_runs_for_an_agents_own_commit_on_its_branch(
     assert lines(repo)[1] == "TWO-agent" and not marker.exists()
 
 
-@pytest.mark.parametrize("docker", [False, True])
-def test_an_agent_on_a_branch_is_told_git_works_in_its_worktree_but_not_in_docker(
-    make_client, wait_run, repo, docker
-):
+def test_an_agent_on_a_branch_is_told_git_works_in_its_worktree(make_client, wait_run, repo):
     from app.agent import GIT_ON_BRANCH, NO_GIT
 
     models: list = []
-    # (In Docker the worktree's .git names a folder of this machine's: git fails in the container.)
-    project = (
-        {"project": {"exec_location": "docker", "docker_image": "python:3.12"}} if docker else {}
-    )
     client, cid, run_id = on_branch(
-        keeping(make_client, models),
-        repo,
-        [step(edit("two", "TWO-agent")), text("A done")],
-        **project,
+        keeping(make_client, models), repo, [step(edit("two", "TWO-agent")), text("A done")]
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     said = "\n".join(str(m.get("content")) for m in models[0].calls_of["Coder"][-1])
-    assert (GIT_ON_BRANCH.format(branch="koloni/fix") in said) is not docker
-    assert (NO_GIT in said) is docker
+    assert GIT_ON_BRANCH.format(branch="koloni/fix") in said and NO_GIT not in said
 
 
 def test_a_secret_is_found_in_a_file_that_is_not_utf8(repo, runtime):
@@ -1589,7 +1585,7 @@ def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     assert (
@@ -1615,7 +1611,7 @@ def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     assert (
@@ -1711,7 +1707,7 @@ def test_a_github_branch_card_offers_open_pull_request_and_its_click_pushes_it(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     assert merge["branch"]["pr_offered"] is True and gh_calls(log) == []  # (git's config alone)
@@ -1738,7 +1734,7 @@ def test_a_github_branch_card_offers_open_pull_request_and_its_click_pushes_it(
     assert "--head=koloni/fix" in create and "--base=main" in create
     assert "--title=fix two" in create and "--repo=owner/repo" in create
     body = log.with_name("gh.log.body").read_text(encoding="utf-8")
-    assert "```\nlines.txt (M)\n```" in body and "```\nA done\n```" in body  # (L-3: fenced)
+    assert "```\nlines.txt (M)\n```" in body and "```\nDone: A done\n```" in body  # (L-3: fenced)
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
     assert "finish_way" not in client.get("/api/projects").json()[0]  # (nothing saved)
 
@@ -1776,10 +1772,8 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
     merge = kept(client, cid, wait_run, run_id)
     first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409, first.text
-    assert ".git/config changed since this work began" in first.text
-    assert (
-        ".git/config changed since this work began" in card(client, cid, "kept")["branch"]["note"]
-    )
+    assert "changed since this work began" in first.text
+    assert "changed since this work began" in card(client, cid, "kept")["branch"]["note"]
     assert run(bare, "branch", "--list", "koloni/*") == ""
     went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text
@@ -1804,7 +1798,7 @@ def test_the_click_that_says_the_config_changed_asks_neither_gh_nor_origin(
     merge = kept(client, cid, wait_run, run_id)
     gh_before = len(gh_calls(log))
     first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
-    assert first.status_code == 409 and ".git/config changed" in first.text, first.text
+    assert first.status_code == 409 and "changed since this work began" in first.text, first.text
     assert asked == [] and len(gh_calls(log)) == gh_before
     went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text
@@ -1968,7 +1962,7 @@ def test_open_pull_request_where_gh_cannot_open_one_pushes_nothing_and_says_why(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     pushed_main(repo)

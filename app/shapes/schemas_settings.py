@@ -8,9 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
-    CheckKind,
     JudgeRisky,
-    LeadWork,
     Out,
     PermissionMode,
     SpawnApproval,
@@ -39,8 +37,6 @@ class AppSettingsOut(Out):
     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
     starts with."""
 
-    # How agents work: who changes the files.
-    lead_work: LeadWork
     # When you're asked: Full auto's judge, and its "risky".
     full_auto_judge: bool
     judge_risky: JudgeRisky
@@ -50,15 +46,13 @@ class AppSettingsOut(Out):
     spawn_approval: SpawnApproval
     # Whether a delete KOLONİ checked is disposable goes without a card.
     disposable_deletes: bool
-    # The longest a command (KOLONİ's own test runs too) may take, in minutes; 0: no limit.
+    # The longest a command may take, in minutes; 0: no limit.
     longest_command: int
     # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool
     canary: bool
-    # Check by kind of work (How agents work › More; `app.checked.proof`) - {kind: on}, left out:
-    # on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds, After a change and Save each sub-agent's work
-    # as a git commit, gone in 0.2.0, stay in the database, read by nothing.)
-    check_kinds: dict[str, bool] = {}
+    # (Fix rounds, After a change and Save each sub-agent's work as a git commit, gone in 0.2.0,
+    # and Check by kind of work, gone in 0.2.1, stay in the database, read by nothing.)
     # Limits and money: what this calendar month's messages may cost in every project and in chats
     # with no folder, in the prices' currency; the most tokens a turn's agents may report before
     # it is stopped; the most agents at work at once in all of KOLONİ; a turn's sub-agents - at
@@ -117,7 +111,6 @@ class AppSettingsPatch(BaseModel):
             )
         return data
 
-    lead_work: LeadWork | None = None
     full_auto_judge: bool | None = None
     judge_risky: JudgeRisky | None = None
     when_away: WhenAway | None = None
@@ -129,8 +122,6 @@ class AppSettingsPatch(BaseModel):
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
     canary: bool | None = None
-    # The kinds switched, merged into what is saved (a kind left out keeps its switch).
-    check_kinds: dict[CheckKind, bool] | None = None
     # A number as such: not `true`, not "5".
     monthly_budget: float | None = Field(
         default=None, gt=0, le=2**53, allow_inf_nan=False, strict=True
@@ -192,9 +183,33 @@ WAY_GONE_SAID = (
     "gone in 0.2.0 - the Orchestrator merges a finished branch; a card's Open pull request opens "
     "one, and a message of yours can ask for either (reload a page left open from before)"
 )
+# The Project page's "Run commands on" (Docker, its image and network), gone in 0.2.1: a page left
+# open from before must not be told it set a container that nothing runs in.
+DOCKER_GONE = frozenset({"exec_location", "docker_image", "docker_network"})
+DOCKER_GONE_SAID = (
+    "gone in 0.2.1 - an agent's commands run on this machine, as you; nothing runs them in Docker "
+    "(reload a page left open from before)"
+)
+# How agents work's "Who changes the files", gone in 0.2.1: the Orchestrator's Tools tiles say
+# whether it writes, as any role's.
+LEAD_WORK_GONE = frozenset({"lead_work"})
+LEAD_WORK_GONE_SAID = (
+    "gone in 0.2.1 - the Orchestrator's Tools tiles say whether it changes files, as any role's: "
+    "untick its write tiles on the Agents page to have it hand every change on (reload a page "
+    "left open from before)"
+)
+# A chat's or a project's teams, gone in 0.2.1 with recipes and team leads.
+TEAMS_GONE = frozenset({"teams", "teams_mode"})
+TEAMS_GONE_SAID = (
+    "gone in 0.2.1 - recipes and teams are gone: the Orchestrator opens the roles that are on "
+    "(reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
     (COMMIT_GONE, COMMIT_GONE_SAID),
     (WAY_GONE, WAY_GONE_SAID),
+    (DOCKER_GONE, DOCKER_GONE_SAID),
+    (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
+    (TEAMS_GONE, TEAMS_GONE_SAID),
 )

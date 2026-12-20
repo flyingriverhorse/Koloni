@@ -6,7 +6,7 @@ Every call is asked about unless the user marked the tool as running without ask
 level is Full auto; the server is started in an empty folder of KOLONİ's own - never in the
 project, whose files could then decide what is run - without KOLONİ's own settings, and
 ended with the agent's work. What it says is data; what it asks of KOLONİ is refused; its
-secrets go nowhere. Not in a turn nobody watches, not in a Docker project. Only the app's
+secrets go nowhere. Not in a turn nobody watches. Only the app's
 own page gives a role a server, and only it answers when a call is asked about.
 """
 
@@ -303,7 +303,7 @@ def test_a_call_is_asked_about_and_the_server_starts_only_after_the_yes(
     client, model = make_client([step(call("fake__echo", {"text": "hi there"})), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert question["options"] == ["Allow", "Deny"]
     for shown in ("fake", "echo", "hi there"):  # the server, the tool, what it is given
@@ -336,7 +336,7 @@ def test_a_no_leaves_the_call_denied_and_nothing_started(
     client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")  # asked there too, as a command
+    cid, run_id = begin(client, project_dir, mode="full_auto")  # asked there too, as a command
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Deny"})
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -345,7 +345,7 @@ def test_a_no_leaves_the_call_denied_and_nothing_started(
     assert events(record, "start") == [] and events(record, "call") == []
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_a_tool_the_user_marked_runs_unasked_at_every_level(
     make_client, wait_run, project_dir, tmp_path, mode
 ):
@@ -511,34 +511,3 @@ def test_stop_ends_a_call_that_does_not_come_back_and_leaves_nothing_running(
     assert snap["runs"][0]["status"] == "cancelled"
     assert calls(snap)["fake__hang"][0] != "succeeded"
     assert gone([e["pid"] for e in events(record, "start")])
-
-
-# --- where no server's tool is to be had ------------------------------------------------------
-
-
-def test_no_servers_tool_in_a_project_that_runs_its_commands_in_docker(
-    make_client, wait_run, project_dir, tmp_path
-):
-    client, model = make_client([step(call("fake__echo", {"text": "hi"})), text("could not")])
-    _made, record, _ = server(client, tmp_path)
-    give(client, "Lead", "fake")
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "alpine"}
-        ).status_code
-        == 200
-    )
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    # the server would run on this machine, outside the container the user chose
-    assert not [n for n in names(model.tool_args[0]) if n.startswith("fake__")]
-    assert calls(snap)["fake__echo"][0] != "succeeded"
-    assert events(record, "start") == [] and events(record, "call") == []

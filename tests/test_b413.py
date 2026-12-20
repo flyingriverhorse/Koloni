@@ -1,7 +1,7 @@
 """B-413 (REA's R219-R220, PLAN-T112-05: three teams, a room, messages between leads; the
 Orchestrator ended on `step_limit` after the work was in the project): it had the app's 25 and
 B-398's 8 for each led team - 49 - and spent them on its own work no count per team covers, with
-no Continue card at depth 0. The Orchestrator now counts no steps of its own, anywhere: its loop
+no Continue card at depth 0. (Teams went in 0.2.1; the Orchestrator's long turn is checked alone.) The Orchestrator now counts no steps of its own, anywhere: its loop
 guard stops it (the same failure `signs.STOP_AT` times, `signs.IDLE_STOP` calls in a row that
 bring nothing new), and the tokens and money the user set still hold (no agent counts steps
 since 0.2.0). In a turn
@@ -21,25 +21,21 @@ from app.agent.limits_mixin import CIRCLING_WAIT
 from app.config import load_settings
 from app.main import create_app
 from app.toolbox import signs
-from tests.conftest import scaled
+from tests.conftest import answer_question, asks_user, scaled
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent, answer, asked
 from tests.keyed import TestClient
 from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
 from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_chat_teams_scenarios import former
 from tests.test_claim_scenarios import write
-from tests.test_lead_decides import fire, lead_timers
 from tests.test_parallel import SPAWN_BOTH, until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_team_requests_scenarios import agent
-from tests.turn_helpers import HeldClock
+from tests.turn_helpers import HeldClock, fire, lead_timers
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-THREE = ("Backend / API", "Web app", "Docs")
 CIRCLES = f"{signs.CIRCLING}{signs.IDLE.format(count=signs.IDLE_STOP)}"
 LOOP = signs.IDLE_STOP + 1  # (the first call is new; the next IDLE_STOP repeat it)
 NUDGE = (
@@ -47,17 +43,6 @@ NUDGE = (
     "result, and nothing moved in between. Try a different approach, or report what you "
     "did and end."
 )
-
-
-def three_teams(client, project_dir, mode="auto_edit"):
-    teams = former(client, *THREE)  # (Backend / API: a ready team until 0.1.10)
-    return begin(
-        client,
-        project_dir,
-        mode=mode,
-        teams_mode="manual",
-        teams=[{"team_id": teams[name]["id"]} for name in THREE],
-    )
 
 
 def looks(n, start=0):  # (each another call: none is the same as one before it)
@@ -73,11 +58,9 @@ def circles(n, start=0):  # (the same call, with the same result, again and agai
 # --- a long, honest turn: no count of steps ------------------------------------------------------
 
 
-def test_the_orchestrator_of_three_led_teams_takes_60_steps_and_ends(
-    make_client, wait_run, project_dir
-):
+def test_the_orchestrator_takes_60_steps_and_ends(make_client, wait_run, project_dir):
     client, model = make_client([*looks(60), text("looked everywhere")])
-    cid, run_id = three_teams(client, project_dir)
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert agent(snap, "Lead")["status"] == "completed", agent(snap, "Lead")["error"]
     assert len(model.calls) == 61
@@ -111,15 +94,13 @@ class Looking(ScriptedModel):
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
-def test_a_session_orchestrator_of_three_led_teams_takes_60_steps_and_ends(
-    settings_env, wait_run, project_dir
-):
+def test_a_session_orchestrator_takes_60_steps_and_ends(settings_env, wait_run, project_dir):
     cli = Looking()
     with TestClient(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
     ) as client:
         client.headers["Origin"] = OWN["Origin"]
-        cid, run_id = three_teams(client, project_dir)
+        cid, run_id = begin(client, project_dir)
         snap = wait_run(client, cid, run_id, timeout=30)
     assert (snap["runs"][0]["status"], cli.looked) == ("completed", 60), snap["runs"][0]["error"]
 
@@ -272,7 +253,7 @@ def test_what_counts_as_a_repeat():
     assert counts.idle == 0
     counts.heard("list_dir", "{}", "hello.py", step="m2")
     assert counts.idle == 1
-    to_lead = json.dumps({"to": "Web app lead", "message": "how far?"})
+    to_lead = json.dumps({"to": "Coder", "message": "how far?"})
     counts.wrote_to(to_lead)  # (to one it had not written to: a move)
     assert counts.idle == 0
     counts.heard("list_dir", "{}", "hello.py")
@@ -587,16 +568,13 @@ def test_the_same_words_before_different_work_are_not_a_loop(make_client, wait_r
 def test_its_end_after_work_landed_waits_for_nothing_and_asks_nothing_more(
     make_client, wait_run, project_dir, how
 ):
-    # (teams_mode "lead": "no team picked" would send it back for a step more; and nothing
-    # resets its counts, so a second card would come)
+    # (nothing resets its counts, so a second card would come)
     wrote = step(call("write_file", {"path": "notes.txt", "content": "done"}, "w1"))
     client, model = make_client(
         [wrote, *circles(LOOP), *circles(LOOP, LOOP), *circles(5, 50), text("never said")]
     )
     clock = client.app.state.runner.call_later = HeldClock()
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", lead_hands_code=False, teams_mode="lead"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     card = asked(until(client, cid, asked, timeout=20))
     calls = len(model.calls)
     if how == "stop_here":
@@ -677,7 +655,6 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
         make_client, project_dir, monkeypatch, *writes, text("all four parts"), text("two done")
     )
     full_auto(client, pid)
-    assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 200
     auto(client, pid, True)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
     stuck = [t for t in clock.set if t.delay == 30 * 60]
@@ -822,37 +799,6 @@ def test_what_is_under_way_keeps_its_clock_from_ending_it(silent_todo, wait_run,
     client.post(f"/api/runs/{run_id}/cancel")
 
 
-def test_its_end_check_waiting_for_the_machine_keeps_its_clock_from_ending_it(
-    silent_todo, wait_run
-):
-    """0.1.11: a command has no limit, so another chat's suite may hold KOLONİ's test-run slot
-    for hours: this turn's end check waiting for it (or for a copy another run holds) is no turn
-    stuck - a check not done is under way (`checking`). Once it is done, nothing is."""
-    from concurrent.futures import Future
-    from types import SimpleNamespace
-
-    from app.agent.limits_mixin import NO_PROGRESS
-
-    client, clock, pid = silent_todo(hangs=1)
-    auto(client, pid, True)
-    cid, run_id = idle_run(client, clock, pid)
-    runner = client.app.state.runner
-    waiting = Future()  # (its task: waiting for the machine, not done)
-    runner._checks[waiting] = SimpleNamespace(run_id=run_id, project_id=pid, call_id=None)
-    (timer,) = lead_timers(clock, 30 * 60.0)
-    fire(client, timer)
-    run = next(
-        r for r in client.get(f"/api/conversations/{cid}").json()["runs"] if r["id"] == run_id
-    )
-    assert run["status"] == "running"
-    waiting.set_result(None)  # (it got the machine and ended: nothing under way now)
-    runner._checks.pop(waiting)
-    timer = lead_timers(clock, 30 * 60.0)[-1]  # (its clock again)
-    fire(client, timer)
-    run = next(r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id)
-    assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
-
-
 def test_a_slow_model_step_keeps_its_clock_from_ending_it(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -872,7 +818,7 @@ def test_a_slow_model_step_keeps_its_clock_from_ending_it(
 def test_a_todo_task_that_waits_for_the_user_is_spared_by_its_ceiling_too(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    asks = step(call("run_command", {"command": "cmd /c echo hi"}, "k1"))  # (asked at Ask)
+    asks = asks_user()  # (its turn waits for the user)
     client, clock, pid = todo_held(
         make_client, project_dir, monkeypatch, asks, text("one done"), text("two done")
     )
@@ -886,16 +832,15 @@ def test_a_todo_task_that_waits_for_the_user_is_spared_by_its_ceiling_too(
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][-1]["status"] == "waiting_approval"
     assert lead_timers(clock, 60.0)  # (looked at again a minute later)
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    answer_question(client, cid)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
 
 
 def test_a_todo_task_that_waits_for_the_user_is_not_stuck(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (a To-do task's card waits for the user, as its chat's level asks)
-    asks = step(call("run_command", {"command": "cmd /c echo hi"}, "k1"))  # (asked at Ask)
+    # (a To-do task's question waits for the user)
+    asks = asks_user()  # (its turn waits for the user)
     client, clock, pid = todo_held(
         make_client, project_dir, monkeypatch, asks, text("one done"), text("two done")
     )
@@ -909,8 +854,7 @@ def test_a_todo_task_that_waits_for_the_user_is_not_stuck(
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][-1]["status"] == "waiting_approval"
     assert lead_timers(clock, 30 * 60.0)  # (its clock starts again)
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    answer_question(client, cid)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
 
 

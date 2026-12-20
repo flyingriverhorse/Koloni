@@ -200,16 +200,16 @@ def test_agents_at_work_says_it(make_client, wait_run, project_dir):
                 text("back"),
                 text("spare"),
             ],
-            "Coder": [cmd("echo hi"), text("done")],
+            "Coder": [cmd("rm -rf build"), text("done")],  # (a delete: its card)
         },
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     then.release()
     until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 3)
     told = tool_result(model.calls_of["Lead"][2], "w1")
     (row,) = [one for one in told.splitlines() if one.startswith("- Coder ")]
-    assert '; waits for: the user\'s yes on its command "echo hi" (a card); last said: ' in row
+    assert '; waits for: the user\'s yes on its command "rm -rf build" (a card); last said: ' in row
     (asked,) = snap["commands"]
     client.post(f"/api/commands/{asked['id']}/reject")
     snap = wait_run(client, cid, run_id)

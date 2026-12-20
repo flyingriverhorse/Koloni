@@ -1,8 +1,7 @@
 """A model's answer to KOLONİ's own question, read strictly (`whole_object`): one JSON object
-that is the whole answer. Full auto's judge (`risk_judge.verdict`), the Orchestrator's pick on a
-card (`cards.lead_pick`) and the candidates' judge (`candidates_judge.read`) read so - what they
-are shown holds agents' words, and an object an answer only quotes (a path, a file name, a diff
-can hold a whole answer) is never its own."""
+that is the whole answer. Full auto's judge (`risk_judge.verdict`) and the candidates' judge
+(`candidates_judge.read`) read so - what they are shown holds agents' words, and an object an
+answer only quotes (a path, a file name, a diff can hold a whole answer) is never its own."""
 
 import json
 import re

@@ -24,7 +24,6 @@ from tests.test_agent_writes import wait_status
 from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
-from tests.test_lead_decides import fire
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
 from tests.test_parallel import until
@@ -33,7 +32,7 @@ from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
-from tests.turn_helpers import HeldClock
+from tests.turn_helpers import HeldClock, fire
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 
@@ -83,13 +82,11 @@ def wait_run(wait_run):
 def start(client, project_dir, provider, mode="full_auto", content="fix the greeting"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (and Codex is the Lead that writes here: K-48 refuses one that hands code on)
     client.patch(
         f"/api/conversations/{cid}",
         json={
             "permission_mode": mode,
             "provider_id": provider["id"] if provider else None,
-            "lead_hands_code": False,
         },
         headers={"Origin": "http://127.0.0.1:8790"},
     )  # a level is raised from the app's page
@@ -116,7 +113,7 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
     snap = wait_run(client, cid, run_id)
 
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (Not what KOLONİ checked at the turn's end: in the turn's foot, `test_proof_end_scenarios`.)
+    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
     assert [
         m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
     ] == [
@@ -200,10 +197,10 @@ def test_a_change_codex_made_can_be_reverted(native_app, wait_run, project_dir):
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
 
 
-def test_native_codex_runs_below_full_auto_now_that_it_asks(native_app, wait_run, project_dir):
+def test_native_codex_runs_at_full_auto_now_that_it_asks(native_app, wait_run, project_dir):
     # (At Ask its change is shown first: tests/test_codex_app_server_scenarios.py.)
     client, provider, _ = native_app([{"write": "hello.py", "content": "x"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
@@ -253,7 +250,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "add_task",
         "change_task",
         "assess_task",
-        *("run_checks", "read_status"),  # (0.1.9; notify only where the project notifies, 0.1.8)
+        "read_status",  # (0.1.9; notify only where the project notifies, 0.1.8)
         "post_note",
         "read_notes",
         "remember",
@@ -676,7 +673,7 @@ def test_the_level_can_be_lowered_under_native_codex_at_work_now_that_it_asks(
         if client.get(f"/api/conversations/{cid}").json()["commands"]:
             break
         time.sleep(0.02)
-    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
+    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
     assert lowered.status_code == 200, lowered.text
     assert wait_run(client, cid, run_id, timeout=30)["runs"][0]["status"] == "completed"
 
@@ -1547,93 +1544,6 @@ def test_codexs_own_command_failing_the_same_way_is_counted_as_koloni_s_are(
         runner._counted(lead, "x", same, "failed", "exit code 1", own=True)
     said = runner._counted(lead, "x", same, "failed", "exit code 1")
     assert "Counted by KOLONİ" not in said and lead.agent_id not in runner._stuck
-
-
-def test_r179_a_codex_lead_in_native_mode_at_a_chat_with_a_recipe_is_said_once_a_chat(
-    native_app, wait_run, project_dir
-):
-    from app.agent import CODEX_NATIVE_NO_RECIPE
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_recipe_run_scenarios import made
-    from tests.test_recipes_scenarios import SMALL
-
-    client, provider, _ = native_app([{"say": "Done."}])
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert not [m for m in snap["messages"] if m["role"] == "koloni"]  # (no recipe: not said)
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={
-                "teams_mode": "manual",
-                "teams": [
-                    {
-                        "team_id": teams_of(client)["Web app"]["id"],
-                        "recipe_id": made(client, "Small", SMALL)["id"],
-                    }
-                ],
-            },
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    for _ in range(2):
-        run_id = client.post(
-            f"/api/conversations/{cid}/messages", json={"content": "again"}
-        ).json()["run"]["id"]
-        snap = wait_run(client, cid, run_id)
-    assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
-        CODEX_NATIVE_NO_RECIPE
-    ]
-
-
-def test_r188_a_codex_lead_in_native_mode_that_opens_the_teams_role_runs_its_recipe(
-    native_app, wait_run, project_dir
-):
-    # R188 (live): its Docs recipe ran - the line says "often", not never. (T1: under its lead.)
-    from app.agent import CODEX_NATIVE_NO_RECIPE
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_recipe_run_scenarios import made, row
-    from tests.test_recipes_scenarios import SMALL
-
-    client, provider, _ = native_app(
-        [
-            {"koloni": "spawn_agent", "args": {"role": "Web app lead", "task": "build it"}},
-            {"say": "Started."},
-        ],
-        default_steps=[spawn("Coder", "build it", "c1"), text("built"), text("its lead reports")],
-        later_script=[{"say": "Done."}],
-        later_when="Message from Web app lead",
-    )
-    local = client.get("/api/providers").json()[0]
-    for role in (role_id(client, "Coder"), teams_of(client)["Web app"]["lead"]["id"]):
-        client.patch(f"/api/roles/{role}", json={"provider_id": local["id"]})
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={
-                "permission_mode": "full_auto",
-                "provider_id": provider["id"],
-                "teams_mode": "manual",
-                "teams": [
-                    {
-                        "team_id": teams_of(client)["Web app"]["id"],
-                        "recipe_id": made(client, "Small", SMALL)["id"],
-                    }
-                ],
-            },
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "build it"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, run_id)
-    assert CODEX_NATIVE_NO_RECIPE in [m["content"] for m in snap["messages"]]
-    assert row(snap)["steps"][0]["state"] == "done"  # (the recipe's first step, by its Coder)
 
 
 def test_a_codex_that_crashes_while_its_command_runs_fails_the_turn_at_once(

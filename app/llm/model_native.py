@@ -97,7 +97,7 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
-- ask_user asks the user a question and waits for the answer;
+- ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
 - create_role adds a role agents can be opened in.
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
@@ -131,15 +131,15 @@ ASKS_USER = "item/tool/requestUserInput"
 # (Where ask_user refuses too - a trigger's turn, the user's message waiting - it decides: else
 # it would go back to its own tool, and a session stop on it.)
 ASK_WITH_KOLONI = (
-    "ask the user only with the koloni server's ask_user tool, which waits for "
-    "their answer; where that tool is not offered or refuses, decide yourself "
-    "and say what you decided."
+    "ask only with the koloni server's ask_user tool, which waits for the answer (the "
+    "user's, or the Orchestrator's for an agent under it); where it is not offered or refuses, "
+    "decide yourself and say what you decided."
 )
 # ...and its row in the chat, native (a session keeps no row of a CLI's own requests). A tool's
 # result, replayed to models later: "the user", not "you".
 ASKED_ON_CARD = (
     "KOLONİ declined {label}'s own way to ask the user and told it to ask with "
-    "ask_user, on KOLONİ's card"
+    "KOLONİ's ask_user instead"
 )
 
 
@@ -277,7 +277,7 @@ def _files(changes: object) -> list[tuple[str, str, object]]:
 
 
 # Seen live: Codex sent its patch as a command, `apply_patch <<'EOF'` with the patch in a
-# heredoc, and it came as a command card at Auto-edit. Only the whole command is one: the
+# heredoc, and it came as a command card. Only the whole command is one: the
 # delimiter quoted (nothing in it is expanded), no line of the patch ending the heredoc early,
 # nothing before or after it, and every path in the folder it runs in (none whole, none up).
 # Seen live: Copilot native in PowerShell sent its patch as a single-quoted here-string
@@ -1039,10 +1039,10 @@ class CodexNativeClient(CliStepClient):
         skills of its own (Claude Code, `claude_plugin`). `skills_told`: what its instructions say
         of them where it does not (`AgentRunner._skills_told`): Claude Code's, given as its own, are
         only named there.
-        `withheld`: what the agent may not do ("write", "run"; "unasked": whatever would have to be
-        asked about, in a turn nobody is watching), for a CLI that can be told to leave such tools
-        of its own alone. `linked`: where `root` is a working copy, the project's folders that are
-        linked into it, by where they really are - for a CLI that has to be told it may read there.
+        `withheld`: what the agent may not do ("write", "run", …: `NativeMixin._native_work`), for a
+        CLI that can be told to leave such tools of its own alone. `linked`: where `root` is a
+        working copy, the project's folders that are linked into it, by where they really are -
+        for a CLI that has to be told it may read there.
         `git_env`: there too, what git is given, from the CLI's environment: how far up it may look
         for a repository, and no hook of the one it finds (`app.workspace.copy_git.git_env`).
         `also`: outside a copy, the folders outside the project it also works in. `pass_env`: the
@@ -2382,11 +2382,11 @@ Do the work in this project folder with your own tools, as you normally would. K
 shows the user what you do, and the user may be asked before a change or a command: a
 refusal is their decision, not an error to work around.
 
-The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent
-and discuss reach the other agents of this turn, ask_user asks the user, create_role adds
-a role, post_note and read_notes write and read the turn's shared notebook. Notes the
-others leave reach you only with the result of one of these tools. Use them when the
-instructions call for it.
+The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
+discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
+other agent, the Orchestrator), create_role adds a role, post_note and read_notes write and
+read the turn's shared notebook. Notes the others leave reach you only with the result of
+one of these tools. Use them when the instructions call for it.
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 
@@ -2597,9 +2597,6 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
         without += CLAUDE_SHELLS
     if "agents" in withheld:  # (its model is closed to agents)
         without += CLAUDE_AGENTS
-    if "unasked" in withheld:
-        # A turn nobody is watching, where nobody could be asked: none of its tools that reach out.
-        without += CLAUDE_REACHES
     # KOLONİ's web_search or http_request switched off on the Tools page.
     return without + [
         tool
@@ -2939,10 +2936,9 @@ class ClaudeNativeClient(CodexNativeClient):
             # setting sources above - a cloned repo's would. This keeps them off; KOLONİ's own
             # hook comes over `initialize` and still holds every tool (measured the same day).
             arguments += ["--settings", json.dumps({"disableAllHooks": True})]
-        # A turn nobody is watching, where nobody could be asked: no MCP server but KOLONİ's
-        # (`claude_without`: none of its tools that reach out). (Its hook is asked first all the
+        # Not the user's own setup: no MCP server but KOLONİ's. (Its hook is asked first all the
         # same: measured on 2.1.310, a project's allow rules do not pass it by.)
-        if not self._own_setup or "unasked" in withheld:
+        if not self._own_setup:
             arguments.append("--strict-mcp-config")  # only the server of --mcp-config
         arguments += ["--disallowedTools", ",".join(claude_without(withheld))]
         # KOLONİ's own tools need no leave.
@@ -2997,12 +2993,13 @@ class ClaudeNativeClient(CodexNativeClient):
         replies: dict[str, asyncio.Future] = {}  # the ids of KOLONİ's requests -> answers
         answering: dict[object, asyncio.Future] = {}  # its requests' ids -> their answering
         writing = asyncio.Lock()
-        ours = {PREFIX + name for name in self._offered}  # KOLONİ's tools it was given
+        # KOLONİ's tools this run gave it: its tool server's, never the client's shared `_offered`.
+        ours = frozenset(PREFIX + tool["name"] for tool in server.describe())
         asked: set[str] = set()  # the tool uses KOLONİ was asked about
         roles_of: dict[str, str] = {}  # tool uses inside a sub-agent of its -> its kind
         # Its tools at work, and its requests KOLONİ is answering: none of it is silence.
         busy: set[str] = set()
-        translate = self._translator()
+        translate = self._translator(ours)
         heard = time.monotonic()
         said = False
         usage: dict | None = None
@@ -3427,7 +3424,7 @@ class ClaudeNativeClient(CodexNativeClient):
         request: dict,
         call_tool: CallTool,
         on_item: OnItem,
-        ours: set[str],
+        ours: frozenset[str],
         ours_skills: set[str],
         plugin: str | None,
         roles_of: dict[str, str],
@@ -3562,7 +3559,9 @@ class ClaudeNativeClient(CodexNativeClient):
             # its report - those of its answer before stand)
         return await self._heard(kind, item, said, busy, on_text, on_item)
 
-    def _translator(self) -> Callable[[dict], list[dict]]:
+    def _translator(self, ours: frozenset[str] = frozenset()) -> Callable[[dict], list[dict]]:
+        """`ours`: KOLONİ's tools this run gave it (`_control`), recorded where they run; another
+        under KOLONİ's server name is a server of the user's, recorded as any of the CLI's own."""
         using: dict[str, dict] = {}  # tool_use id -> the tool_use block, until its result
         # Its own sub-agents, by the id of the Agent tool use that started each: whether
         # KOLONİ has been told it started, whether it has been seen at work, and the last
@@ -3583,7 +3582,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "system" and event.get("subtype") == "task_notification":
                 return _task_notified(event, subs, inside, ended)
             if kind == "assistant":
-                return _assistant(event, using, subs, inside, ended)
+                return _assistant(event, using, subs, inside, ended, ours)
             if kind == "user":
                 return _tool_results(event, using, subs, inside, ended)
             if kind == "result":
@@ -3766,6 +3765,7 @@ def _assistant(
     subs: dict[str, dict],
     inside: dict[str, str],
     ended: set[str],
+    ours: frozenset[str],
 ) -> list[dict]:
     # One of Claude Code's own sub-agents speaking: not this agent's words.
     inner = bool(event.get("parent_tool_use_id"))
@@ -3786,7 +3786,7 @@ def _assistant(
         elif block.get("type") == "tool_use" and block.get("id"):
             if block.get("name") == ClaudeCliClient.OWN_TOOL and not inner:
                 continue  # its report, handed back: read off its result
-            if str(block.get("name", "")).startswith(PREFIX):
+            if block.get("name") in ours:
                 # KOLONİ's own tool: recorded where it is run.
                 told.append(
                     {"type": "item.completed", "item": {"type": "mcp_tool_call", "server": SERVER}}
@@ -4285,7 +4285,7 @@ def _says_more(request: dict) -> bool:
     """Whether a request of Copilot's says more than a hook's request showed (protocol 4): it
     asks to leave its sandbox, or, of a command, what it may reach or write to - then it is judged
     again, whatever was answered at the hook. (Its word that a part is not read-only is not more:
-    KOLONİ's own read of a command, `reads_here`, is stricter.)"""
+    KOLONİ's own read of a command, `only_reads`, is stricter.)"""
     return (
         bool(request.get("requestSandboxBypass"))
         or request.get("kind") == "shell"

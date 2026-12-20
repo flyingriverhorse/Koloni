@@ -2,7 +2,6 @@
 found, each pinned where it was met - in a git project, as `test_dal_takim`'s `repo` makes one, or
 in a plain folder where the agent works in the project itself."""
 
-import asyncio
 import contextlib
 from types import SimpleNamespace
 
@@ -10,14 +9,15 @@ import pytest
 
 import app.toolbox.web
 import app.workspace.copies
-from app.agent import AgentRunner, branch_rows, reproduce_step, waiting
-from app.checked import ledger, proof
+from app.agent import AgentRunner, branch_rows, waiting
+from app.checked import ledger
 from app.config import load_settings
 from app.db.models import Agent, FileChange
 from app.main import create_app
 from app.toolbox import signs
-from tests.conftest import scaled
+from tests.conftest import answer_question, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
+from tests.kept_helpers import asked
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -25,7 +25,6 @@ from tests.test_claim_scenarios import write
 from tests.test_copy_later_scenarios import again
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LONG, git, needs_git
 from tests.test_take_in_tool import take
@@ -141,8 +140,7 @@ def test_a_file_a_command_made_on_the_branch_is_on_record_once_taken_in(
     repo,  # noqa: F811
 ):
     """F4 (B-324 for a branch): side.txt, made by the Coder's command, reaches the project in the
-    merge - and now on a change record of its own, "merged" as the line's others, so the turn's
-    changes (`proof.changes`, what `run_checks` checks) hold it too."""
+    merge - and now on a change record of its own, "merged" as the line's others."""
     coder = [
         cmd("python make.py", "k"),
         step(write("made.txt", "new\n", "w")),
@@ -157,10 +155,6 @@ def test_a_file_a_command_made_on_the_branch_is_on_record_once_taken_in(
     by = {a["id"]: a["name"] for a in snap["agents"]}
     rows = {(c["path"], c["status"], by[c["agent_id"]]) for c in snap["file_changes"]}
     assert rows == {("made.txt", "merged", "Coder"), ("side.txt", "merged", "Coder")}, rows
-    with client.app.state.session_factory() as session:
-        lead = next(a["id"] for a in snap["agents"] if a["name"] == "Lead")
-        found = {one.path for one in proof.changes(session, run_id, lead)}
-    assert found == {"made.txt", "side.txt"}
 
 
 # --- 3. NO_CHANGE where the agent works in the project itself -----------------------------------
@@ -204,7 +198,7 @@ def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
     coder = [step(write("notes.txt", "A")), text("A done")]
     first, *rest = circles(LOOP)
     lead = [SPAWN, held.step(first), *rest, *circles(LOOP, LOOP), text("never said")]
-    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="auto_edit")
+    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="full_auto")
     seen = []
 
     def kept_card():
@@ -224,7 +218,7 @@ def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
     with contextlib.suppress(AssertionError):
         until_true(lambda: asked(stood(client, cid, seen)), "the question", scaled(3 * LONG))
     assert asked(seen[0]), said_of(seen[0])
-    answer(client, asked(seen[0]), "Stop here")
+    answer_question(client, cid, "Stop here")
     snap = wait_run(client, cid, run_id, timeout=3 * LONG)
     assert (repo / "notes.txt").read_text(encoding="utf-8") == "A"
     assert [m["status"] for m in snap["merges"]] == ["applied"]
@@ -249,7 +243,7 @@ def kept_at_close(settings_env, project_dir):
         client.headers["Origin"] = ORIGIN
         pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"permission_mode": "auto_edit", "spawn_approval": "never"}
+        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
         assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
         until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], 3 * LONG)
@@ -392,36 +386,6 @@ def test_a_branch_agent_lists_and_searches_what_git_ignores_in_a_folder_it_holds
     assert read != "succeeded" and "TOKEN" not in secret, secret
     # (A secret's name is never searched in: as the Orchestrator's own search of data/ finds it.)
     assert "TOKEN=x" not in token and "TOKEN=x" not in (own["result"] or ""), (token, own)
-
-
-# --- 8. Reproduce: no record at an agent's second end is never its first end's ------------------
-
-
-def test_an_end_with_no_record_drops_an_earlier_ends(monkeypatch):
-    """A Reproduce agent that ends a second time with no record of its tests then (too big, a
-    folder gone) is not held to the record of its first end: `held` asks."""
-
-    @contextlib.contextmanager
-    def factory():
-        yield None
-
-    runner = SimpleNamespace(
-        _factory=factory,
-        _in_step=lambda session, ctx, step_id: True,
-        _rows=lambda session, cid: [("row", None, None)],
-        _live_state=lambda row, run_id: {"reds": {"command": {"tests/test_x.py": "a"}}},
-        _works_in=lambda ctx: None,
-        _copies={},
-    )
-    runner.__dict__["_tests_at_end"] = {"debugger": {"tests/test_x.py": "a"}}
-    child = SimpleNamespace(agent_id="debugger", cid="c", run_id="r", root="nowhere")
-
-    async def nothing(place):
-        return None
-
-    monkeypatch.setattr(reproduce_step, "_kept", nothing)
-    asyncio.run(reproduce_step.at_end(runner, child))
-    assert "debugger" not in runner.__dict__["_tests_at_end"]
 
 
 # --- 9. a worktree that cannot be read is kept on its card, and the turn goes on -----------------

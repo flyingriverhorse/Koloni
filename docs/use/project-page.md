@@ -19,9 +19,9 @@ chat; what is behind it stays as it was. A chat with no folder has no Project pa
 - Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
   New chats start with** and **Project › Runs without asking**, which open it at that part ("Commands and secrets"
   also lists **When you're asked › Commands and secrets**, for what of it stayed in Settings).
-- The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). Another
-  folder's opens that folder's last chat first, since the page is the open chat's project's; the open chat's folder's
-  leaves the chat open. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
+- The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). The open
+  chat's folder's leaves the chat open. Another folder's, listed under **All projects**, opens that folder's last chat
+  first, since the page is the open chat's project's. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
   first, then the page.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
 
@@ -31,7 +31,7 @@ a field of its **Save**, or a part's test command or a site typed and not added 
 without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
 click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
-![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - New chats' teams and Other folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
+![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - its folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
 
 A link in it to Settings, Ctrl+K's **Settings** or a section of it
 shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
@@ -39,23 +39,18 @@ shows Settings in its place and keeps the window hidden: what you typed and did 
 project…** the window closes with its project. Opening a chat of another folder (Ctrl+K, Back) closes the window;
 what you had not saved in it is not kept.
 
-## When the folder's settings differ
+## What the folder says
 
-A few of a project's settings are also kept in the folder's `.koloni/settings.json`, so that they travel with it in
-git (see [Settings kept in the folder](../settings.md#settings-kept-in-the-folder)). When the file says something else
-than KOLONİ has saved - after a `git pull` from another machine, for example - the top of the page asks: "This
-folder's settings ask to run commands in Docker image python:3.12 — use them?", with **Use them** and **Not now**.
-Nothing of it is used by itself. Above it, the page says a `.koloni/` file it could not read, and another project's
-agent instructions found below this folder (CLI agents load those by themselves).
+At the top, the page says a `.koloni/` file it could not read, and another project's agent instructions found below
+this folder (CLI agents load those by themselves).
 
 ## Commands
 
-**Run commands on** is one of two:
+An agent's commands run on this machine, as you, with the project's own tools as they are: KOLONİ does not isolate
+them. The page says which shell they run in. (Until 0.2.1 they could run in a Docker container instead.)
 
 | Setting | What it does |
 |---|---|
-| **This machine** | Commands use the project's own tools as they are. They are not isolated. The page also says which shell commands run in. |
-| **Docker container** | A fresh container for each command, with this folder mounted. Only the folder is kept. Needs Docker running; where it is not, one line under the choice says so. Then: **Image** (for example `python:3.12`, never pulled for you) and **Allow network access**. On Linux and macOS a command runs as your user, not as root, so the files it makes are yours, except under rootless Docker. |
 | **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
 
 How long a command may take, whether secret files are hidden from commands and the planted test key stay in
@@ -71,12 +66,14 @@ the same on your click ([Source Control](source-control.md)).
 
 | Setting | What it does |
 |---|---|
-| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator is asked for it again; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "the Orchestrator names one when it checks", or shows the command kept for it (marked **named**, the Orchestrator's - **turned down** where you said Not this on its card -, or **kept**, KOLONİ's own of before 0.1.11): KOLONİ never guesses one from the files (since 0.1.11). Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands ([Which tests](checked.md#which-tests)). Each row is saved on its own, not by the page's Save. |
-| **Named by the Orchestrator** | Shown only where a test command is kept: each, by folder, with whose it is ("named by the Orchestrator", or "kept by KOLONİ before 0.1.11") and when - a "No tests" too, and "turned down by you (Not this)" where you said Not this on its card: not run. **Forget it** clears them, a line you turned down too; the Orchestrator is asked again at the next change. Yours (a part's test command on the map) always wins. See [Checked](checked.md#named-by-the-orchestrator). |
-| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). Empty: an Evolve runs one round, the built-in Judge picking once - a small model's reading ([Candidates](candidates.md#with-no-measure-command-one-round)). |
+| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
+| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. KOLONİ scores each of `/candidates`' and `/evolve`'s candidates with it and tells the Orchestrator their order ([Candidates](candidates.md)). Empty: an Evolve runs one round ([Evolve](candidates.md#evolve)). |
 
-What KOLONİ checks is the Orchestrator's `run_checks`, when it judges it worth running
-([Checked](checked.md#what-run_checks-runs)); Settings' When the work is done is gone since 0.2.0.
+Your test commands here are what the Orchestrator is told to run the project's tests with - from the first step of
+an answer, in a project of one part too. It runs them itself, with **Run commands**, when the work is together and it
+judges them worth running, and says in its answer what ran and how it ended: KOLONİ runs, counts and reports no tests
+of its own since 0.2.1 ([The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools)). Settings'
+When the work is done is gone since 0.2.0.
 
 ## New chats here start with
 
@@ -86,7 +83,6 @@ and model are Settings › How agents work ›
 
 | Setting | What it does |
 |---|---|
-| **New chats' teams** | **Orchestrator decides**, **Manual** or **No teams**. With Manual, the teams a chat kept with **Use for new chats in this project** (its Teams panel). |
 | **Other folders** | The folders a new chat starts with, besides the project. Remove one here; add one from a chat's folder button with **Keep for this project**. |
 
 ## Memory
@@ -118,9 +114,8 @@ See [Permission levels](permissions.md) for what a rule can and cannot cover.
 ## Saving
 
 The page has one **Save**, in a bar at its foot, there only while something on it is changed. The bar says what - "2
-changes not saved: Secret variables commands may see, Measure command" - or that a value cannot be saved yet (Docker
-chosen with no image), with **Save** off until it is fixed. After saving, the bar goes and "Saved" stays in its line;
-the first save that puts a setting into the folder's `.koloni/` says "Saved in .koloni/ in this folder (kept in git)".
+changes not saved: Secret variables commands may see, Measure command" - or that a value cannot be saved yet, with
+**Save** off until it is fixed. After saving, the bar goes and "Saved" stays in its line.
 The cells beside the settings mean what they mean in [Settings](../settings.md#how-a-section-reads).
 
 ## Delete project

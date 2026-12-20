@@ -42,7 +42,7 @@ for (const theme of ['light', 'dark'] as const) {
     const coder = await one(request, 'Coder')
     await expect(panel.getByText(/^May use/)).toContainText(
       // (36 until 0.1.10 took propose_trigger and open_room away)
-      /^May use \d+ of 35 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
+      /^May use \d+ of 37 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
     )
     await expect(panel.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'true')
     await expect(panel.getByRole('button', { name: 'Write files' })).toContainText('asks')
@@ -56,7 +56,7 @@ for (const theme of ['light', 'dark'] as const) {
     await web.click()
     await expect(panel.getByRole('status')).toHaveText('Search the web: on, saved.')
     await expect.poll(async () => (await one(request, 'Coder')).tools).toContain('web_search')
-    await expect(web).toContainText('asks')
+    await expect(web).not.toContainText('asks') // (a search runs unasked at Full auto, 0.2.1)
     await shot(panel, `81d-tools-on-${theme}`)
     await web.focus()
     await page.keyboard.press('Space')

@@ -77,7 +77,7 @@ def test_writing_under_a_file_is_refused_before_any_change_is_recorded(
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     assert snap["tool_calls"][0]["status"] == "failed"
@@ -94,8 +94,10 @@ def test_a_write_the_disk_refuses_fails_the_change_and_tells_the_model(
     monkeypatch.setattr(Workspace, "_write_bytes", refuse)
     client, model = make_client(
         [
-            # (a file that steers agents: its write waits on its card at Auto-edit)
-            StepResult("", [call("write_file", {"path": "AGENTS.md", "content": "x"})], 1, 1),
+            # (a file that steers agents in .github/: its write waits on its card at Full auto)
+            StepResult(
+                "", [call("write_file", {"path": ".github/AGENTS.md", "content": "x"})], 1, 1
+            ),
             text("I could not write it."),
         ]
     )
@@ -112,7 +114,7 @@ def test_a_write_the_disk_refuses_fails_the_change_and_tells_the_model(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     assert snap["tool_calls"][0]["status"] == "failed"
-    assert model.calls[1][-1]["content"].startswith("error: could not write AGENTS.md")
+    assert model.calls[1][-1]["content"].startswith("error: could not write .github/AGENTS.md")
     assert "Permission denied" in model.calls[1][-1]["content"]
 
 

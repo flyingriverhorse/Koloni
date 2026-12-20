@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { appSettings, conversation, run, userMessage } from '../test-fixtures'
+import { agent, appSettings, conversation, fileChange, run, userMessage } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
@@ -38,6 +38,7 @@ const snapshot = (id: string) => ({
   runs: [],
   tool_calls: [],
   file_changes: [],
+  agents: [],
   board_posts: [],
   last_event_id: 3,
 })
@@ -346,12 +347,54 @@ test('the Changes window opens when a run stops to ask about a file change, not 
   // A run that waits for a command decision has no change to show.
   source.emit('run.updated', waiting, '6')
   expect(useApp.getState().filesOpen).toBe(false)
+  // (nor an agent's direct edit in its copy while the run waits on another card - e2e 19b / 70: the Workspace came
+  // up on a Coder's write while the run waited on Open agent, and the spec's own click closed it)
+  source.emit('file_change.created', { ...change, id: 'd1', status: 'proposed' }, '6a')
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('file_change.updated', { ...change, id: 'd1', status: 'applied' }, '6b')
 
-  // A run that waits on a proposed change brings that change up.
+  // A run that waits on a proposed change brings that change up - as the run's event for it comes, after the change.
   source.emit('file_change.created', { ...change, id: 'f2', status: 'proposed' }, '7')
+  expect(useApp.getState().filesOpen).toBe(false)
   source.emit('run.updated', waiting, '8')
   expect(useApp.getState().filesOpen).toBe(true)
   expect(useApp.getState().filesAt.key).toBe('a.py')
+
+  // Once: closed by you, a later event of the same wait does not bring it up again (CI: it came back after ✕).
+  useApp.getState().closeFiles()
+  source.emit('run.updated', { ...waiting, input_tokens: 5 }, '9')
+  expect(useApp.getState().filesOpen).toBe(false)
+  // The next change it stops to ask about is brought up, the run's event first this time.
+  source.emit('run.updated', { ...waiting, status: 'running' }, '10')
+  source.emit('file_change.created', { ...change, id: 'f3', path: 'b.py', status: 'proposed' }, '11')
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('run.updated', waiting, '12')
+  expect(useApp.getState().filesOpen).toBe(true)
+  expect(useApp.getState().filesAt.key).toBe('b.py')
+})
+
+test('a background agent that outlived its answer and stops to ask about a change brings it up; its direct edits do not', async () => {
+  // (review: its run is over - the backend keeps an over run's status, so no run.updated says it waits - and the
+  // Workspace never showed the change; the card still asked in the chat)
+  await useApp.getState().openConversation('a')
+  const source = FakeEventSource.open()[0]
+  source.emit('run.updated', { id: 'r', conversation_id: 'a', status: 'completed' }, '4')
+  const coder = agent('r', 'running', { id: 'coder', depth: 1 })
+  source.emit('agent.created', coder, '5')
+  // (a direct edit in its copy: proposed as it comes, applied at once)
+  source.emit('file_change.created', fileChange('f1', 'r', { agent_id: 'coder', status: 'proposed' }), '6')
+  source.emit('file_change.updated', fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' }), '7')
+  expect(useApp.getState().filesOpen).toBe(false)
+  // (one it asks about: it waits on it)
+  source.emit(
+    'file_change.created',
+    fileChange('f2', 'r', { agent_id: 'coder', status: 'proposed', path: 'b.py' }),
+    '8',
+  )
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('agent.updated', { ...coder, status: 'waiting' }, '9')
+  expect(useApp.getState().filesOpen).toBe(true)
+  expect(useApp.getState().filesAt.key).toBe('b.py')
 })
 
 test('B-127: See the changes of a file new in a copy shows its diff, not the project file it is not yet', async () => {
@@ -424,7 +467,7 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
     '{"project_id":"p"}',
     '{"project_id":"q"}',
     '{"project_id":null}',
-    '{"project_id":null,"permission_mode":"auto_edit","plan_first":false}',
+    '{"project_id":null,"permission_mode":"full_auto","plan_first":false}',
   ])
 })
 
@@ -569,7 +612,7 @@ test('the chat’s folder is changed by the server: the chat and the folder foll
   expect(sent).toEqual(['{"project_id":"q"}', '{"project_id":null}', '{"project_id":"p"}'])
 })
 
-test('a project setting saved without the Commands section keeps the Docker image; the Commands section can still take it away', async () => {
+test('a project setting is sent as it is: what is left out is kept', async () => {
   const bodies: unknown[] = []
   vi.stubGlobal(
     'fetch',
@@ -580,11 +623,8 @@ test('a project setting saved without the Commands section keeps the Docker imag
   )
   useApp.setState({ projectId: 'p', projects: [] })
   await useApp.getState().saveProjectSettings({ measure_command: 'score' })
-  await useApp.getState().saveProjectSettings({ exec_location: 'host', docker_image: null, docker_network: false })
-  expect(bodies).toEqual([
-    { measure_command: 'score' },
-    { exec_location: 'host', docker_image: '', docker_network: false },
-  ])
+  await useApp.getState().saveProjectSettings({ pass_env: '' })
+  expect(bodies).toEqual([{ measure_command: 'score' }, { pass_env: '' }])
 })
 
 test('no agent’s window opens by itself, on any provider - a Lead or a sub-agent; the user opens it', async () => {
@@ -598,7 +638,6 @@ test('no agent’s window opens by itself, on any provider - a Lead or a sub-age
             messages: [],
             agents: [],
             channel_messages: [],
-            pending_roles: [],
             questions: [],
             commands: [],
             allowed_commands: [],
@@ -706,22 +745,6 @@ test('a note written on the shared notebook reaches the open conversation', asyn
   }
   source.emit('board.posted', written, '4')
   expect(useApp.getState().conv?.boardPosts).toEqual([written])
-})
-
-test('a project the Orchestrator named a test command for is read again, so Settings shows it at once (CL-316)', async () => {
-  const found = { '.': { command: 'python -m pytest -q', from: 'orchestrator', at: 't' } }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      if (url.endsWith('/projects/p'))
-        return new Response(JSON.stringify({ id: 'p', name: 'demo', tests_found: found }), { status: 200 })
-      return new Response(JSON.stringify(snapshot('a')), { status: 200 })
-    }),
-  )
-  useApp.setState({ projectId: 'p', projects: [{ id: 'p', name: 'demo', tests_found: {} } as never] })
-  await useApp.getState().openConversation('a')
-  FakeEventSource.open()[0].emit('project.changed', { project_id: 'p' }, '9')
-  await vi.waitFor(() => expect(useApp.getState().projects[0].tests_found).toEqual(found))
 })
 
 test('the memory is read when asked for, and again when it changes - not before it was looked at', async () => {
@@ -857,9 +880,9 @@ test('a message is sent to the topic it is said to go to, or as a new one; a top
   await useApp.getState().send('something else', { new_topic: true })
   await useApp.getState().send('hello')
   expect(sent).toEqual([
-    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1', shown_level: 'auto_edit' }],
-    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true, shown_level: 'auto_edit' }],
-    ['POST', '/api/conversations/a/messages', { content: 'hello', shown_level: 'auto_edit' }],
+    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1', shown_level: 'full_auto' }],
+    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true, shown_level: 'full_auto' }],
+    ['POST', '/api/conversations/a/messages', { content: 'hello', shown_level: 'full_auto' }],
   ])
   await useApp.getState().renameTopic('t1', 'The greeting')
   expect(sent.at(-1)).toEqual(['PATCH', '/api/topics/t1', { title: 'The greeting' }])
@@ -889,7 +912,7 @@ test('a message sent again once KOLONİ restarted is the newest turn: last in th
   )
   await useApp.getState().openConversation('a')
   await useApp.getState().sendAgain('q')
-  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false, shown_level: 'auto_edit' }]]) // (its turn in the open chat)
+  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false, shown_level: 'full_auto' }]]) // (its turn in the open chat)
   const conv = useApp.getState().conv!
   expect(conv.runs.map(r => [r.id, r.status])).toEqual([
     ['b', 'completed'],
@@ -1132,8 +1155,8 @@ test("the top bar's readings are of the providers the chat's roles would run on:
     { role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null },
   ]
   const roles = [
-    { name: 'Lead', builtin: true, enabled: true, teams: [] },
-    { name: 'Coder', builtin: false, enabled: true, teams: [] },
+    { name: 'Lead', builtin: true, enabled: true },
+    { name: 'Coder', builtin: false, enabled: true },
   ]
   const providers = [
     { id: 'p-local', name: 'Local' },
@@ -1142,7 +1165,6 @@ test("the top bar's readings are of the providers the chat's roles would run on:
   ]
   const said: Record<string, unknown> = {
     '/api/roles': roles,
-    '/api/teams': [],
     '/api/categories': [],
     '/api/providers': providers,
     [`/api/roles/models?conversation_id=${conversation.id}`]: rows,
@@ -1178,8 +1200,7 @@ test("the top bar's readings are of the providers the chat's roles would run on:
 test('another chat opened on providers read already asks /health nothing: the reading on show is its; the poll and another provider ask', async () => {
   const rows = [{ role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null }]
   const said: Record<string, unknown> = {
-    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true, teams: [] }],
-    '/api/teams': [],
+    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true }],
     '/api/categories': [],
     '/api/providers': [
       { id: 'p-local', name: 'Local' },
@@ -1227,8 +1248,7 @@ test('another chat opened on providers read already asks /health nothing: the re
 test("a provider's reading that fails keeps its last one; an older loadHealth answered late does not put its readings over a newer one's", async () => {
   const rows = [{ role: 'Lead', provider_name: 'Copilot', asks_how_hard: null, cannot_run: null }]
   const said: Record<string, unknown> = {
-    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true, teams: [] }],
-    '/api/teams': [],
+    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true }],
     '/api/categories': [],
     '/api/providers': [
       { id: 'p-local', name: 'Local' },
@@ -1330,7 +1350,7 @@ test('what an event of the open chat has the page read again, in the order it as
     return at
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
-  const roles = ['GET /api/roles', 'GET /api/teams', 'GET /api/categories']
+  const roles = ['GET /api/roles', 'GET /api/categories']
   const rest = [...board, 'GET /api/conversations']
   expect(await on('role.created')).toEqual(roles)
   expect(await on('skill.created')).toEqual([...roles, 'GET /api/skills'])
@@ -1386,28 +1406,16 @@ test('0.1.8: the stories are read with the backlog, and each change of one reads
   ])
 })
 
-test('k-tarif-model: a draft - Or write it, the Hive keeper’s - names the chat the page is open on, whose model is asked too', async () => {
+test('k-tarif-model: the Hive keeper’s draft names the chat the page is open on, whose model is asked too', async () => {
   const asked: string[] = []
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     asked.push(`${init?.method ?? 'GET'} ${String(url)}${init?.body ? ` ${String(init.body)}` : ''}`)
-    return new Response(
-      JSON.stringify({ recipes: [], broken: [], writer: { why: null, asks: null }, tasks: [], by: 'x' }),
-      { status: 200 },
-    )
+    return new Response(JSON.stringify({ tasks: [], by: 'x' }), { status: 200 })
   })
   useApp.setState({ projectId: 'p', conv: { conversation: { ...conversation, id: 'c1' } } as never })
-  await useApp.getState().draftRecipe('spec, then code')
-  await useApp.getState().recipes('p')
-  await useApp.getState().recipes(null)
   await useApp.getState().draftTasks('a note')
-  useApp.setState({ conv: null })
-  await useApp.getState().draftRecipe('again')
   expect(asked).toEqual([
-    `POST /api/recipes/draft ${JSON.stringify({ text: 'spec, then code', conversation_id: 'c1' })}`,
-    'GET /api/recipes?project_id=p&conversation_id=c1',
-    'GET /api/recipes?conversation_id=c1',
     `POST /api/projects/p/backlog/draft ${JSON.stringify({ text: 'a note', conversation_id: 'c1' })}`,
-    `POST /api/recipes/draft ${JSON.stringify({ text: 'again', conversation_id: null })}`,
   ])
 })
 

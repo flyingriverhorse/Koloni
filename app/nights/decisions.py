@@ -11,12 +11,13 @@ changed or hidden by an agent. The judge's "fine" on a command is counted, not l
 push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
 models' words are masked, cut and marked where they read like orders (`said`); they are shown,
 never given to an agent as orders.
-shortcut: read from the records, a row leaves the log where its record changes - the user's own
-Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.change`,
-`app.nights.redo`), and a task you turned down - one it added, by its row's Change; one it turned
+shortcut: read from the records, a row leaves the log where its record changes - the user's
+Change and redo clears the Orchestrator's why (`app.nights.redo`; an earlier version's Change
+did too), and a task you turned down - one it added, by its row's Change; one it turned
 down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
 the log must keep those."""
 
+import json
 import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -114,16 +115,18 @@ def utc(at: datetime) -> datetime:
 
 
 def offered(question: Question) -> list[str]:
-    """The other answers a card's row offers for Change and for Change and redo, each as it is
-    kept: only one shown as it is, none masked, cut or marked. Change and redo takes nothing else
-    (`redo._allowed`); Change itself (`app.api.questions.change`) takes any other of its
-    options, or any words where it has none."""
+    """The other answers a card's row offers for Change and redo, each as it is kept: only one
+    shown as it is, none masked, cut or marked. Change and redo takes nothing else
+    (`redo._allowed`)."""
     return [one for one in question.options or [] if one != question.answer and said(one) == one]
 
 
 # Why Change and redo cannot go on with the work of the turn an answer was given in (`work`).
 TAKEN_IN = "its work was taken in"
 DISCARDED = "its work was discarded"
+# ...a waiting card withdrawn as its agent went on with its work (`_waiting_back`: discarded, no
+# files, no folder - `waiting.nothing_in`'s way) - its work is on a later card, maybe in (G86).
+WENT_ON = "its agent went on with its work later"
 WAITS_TAKE_IN = "its work waits for your Take in in its chat"
 # ...and in a ☾ Away job's chat (0.2.0: nothing of an old night runs - its kept work never lands
 # through a click here).
@@ -185,7 +188,14 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     state = case((each.c.type == "object", func.json_extract(each.c.value, "$.state")))
     taken = exists().select_from(each).where(each.c.type == "object", state == "applied")
     found = session.execute(
-        select(Merge.id, Merge.status, Merge.kept_in, taken)
+        select(
+            Merge.id,
+            Merge.status,
+            Merge.kept_in,
+            taken,
+            func.json_array_length(Merge.files),
+            func.json_extract(Merge.taken, "$.waits"),
+        )
         .join(Run, Run.id == Merge.run_id)
         .where(
             Run.conversation_id == turn.conversation_id,
@@ -199,15 +209,20 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     ).first()
     if found is None:
         return None, None
-    merge_id, status, kept_in, some_taken = found
+    merge_id, status, kept_in, some_taken, files, waited = found
     if status == "applied" or some_taken:
         return merge_id, TAKEN_IN
     if status == "pending":
         return merge_id, WAITS_TAKE_IN
+    if status == "discarded" and waited and not (files or kept_in):
+        return merge_id, WENT_ON
     return merge_id, None if status == "interrupted" and kept_in else DISCARDED
 
 
 Undo = Literal["change", "change_and_redo", "none"]
+
+# Why an old answer's row is not redone while the agent that asked works (`card_undo`).
+AT_WORK = "the agent that asked is still at work"
 
 
 def card_undo(
@@ -215,13 +230,12 @@ def card_undo(
 ) -> tuple[Undo, str | None]:
     """What still undoes the Orchestrator's answer on a card, and why nothing does where nothing
     does: nothing for a card with `leave` set, one the user said OK to, one with no other answer,
-    or one whose other answers all hold words masked here (`offered`). Else today's Change while
-    the agent that asked works (`app.api.questions.change`); once it has finished, Change and redo
-    (`app.nights.redo`) - not where its work was taken in, discarded or waits for a Take in
-    (`gone`: why, asked only then). The row and Change and redo's own click go by this; that
-    click also checks the rest (`redo._allowed`).
-    shortcut: Change not where its agent is a CLI that hears nothing more (`steer`) - known only
-    to the runner at work; the Change says so when pressed."""
+    or one whose other answers all hold words masked here (`offered`), nor while the agent that
+    asked works (k-soru-2: no Change into its work - the Orchestrator answers for the user no
+    more; such a row is an old one). Once it has finished, Change and redo (`app.nights.redo`) -
+    not where its work was taken in, discarded or waits for a Take in (`gone`: why, asked only
+    then). The row and Change and redo's own click go by this; that click also checks the rest
+    (`redo._allowed`)."""
     if question.leave:
         return "none", "the next step ran"
     if question.seen_at is not None:
@@ -231,7 +245,7 @@ def card_undo(
     if not offered(question):
         return "none", "its other answers hold words masked here"
     if at_work:
-        return "change", None
+        return "none", AT_WORK
     why = gone()
     return ("none", why) if why else ("change_and_redo", None)
 
@@ -360,11 +374,12 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         judged = judged or {}
         risk = judged.get("kind") == "risk"
         # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
-        if _pushed_on_your_word(judged, status):
+        if _pushed_on_your_word(judged, status, line):
             build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
             rows.append((utc(at), None, build))
             continue
-        if risk and judged.get("verdict") == "fine":
+        # (a pull request let go on the push question is no "fine" of the judge's)
+        if risk and judged.get("verdict") == "fine" and not judged.get("pr"):
             fine += 1
         # (run as with the judge off, every judge refused for room: one row a turn, below - not
         # one refused for another reason, an agent's program with nobody to ask)
@@ -376,18 +391,33 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     return rows, fine
 
 
-# A push Full auto's judge called fine that went on the second key, the user's own sentence
-# (`RiskJudgeMixin._push_goes`): the branch, the remote, and that sentence - none of it to OK or
-# undo; one whose command then failed, timed out or was stopped - it may have left all the same -
-# and one let go whose command never said how it ended (its start never reported: a CLI's).
-PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
-# A push on your word: KOLONİ's record of the tests its judge model was shown (`tests_fact`).
-PUSH_ON_TESTS = " - the tests as KOLONİ had them then: {tests}"
-PUSH_ENDED_ON = (
-    "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
+# A push that went on the push question's yes, the sentence of the user's the judge quoted
+# (`RiskJudgeMixin._push_goes`): the branch, the remote, that sentence and the judge's why - none
+# of it to OK or undo; one whose command then failed, timed out or was stopped - it may have left
+# all the same - and one let go whose command never said how it ended (its start never reported:
+# a CLI's). One that went where the judge could not look (`unjudged`) says so instead of a
+# sentence (`ON_ITS_OWN`).
+PUSHED_ON = "Pushed {branch} to {remote}{marks} - {on}"
+PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {ended}"
+ON_YOUR_WORD = "on KOLONİ's judge's reading - it quoted: '{quote}'"
+# ...a yes of the judge's that quoted no sentence (an answer whose first word is yes).
+ON_JUDGES_YES = "on KOLONİ's judge's yes - it quoted no sentence of yours"
+JUDGE_WHY = " (judge: {why})"
+ON_ITS_OWN = (
+    "KOLONİ's judge could not look at this {what} ({why}): it went on the Orchestrator's own "
+    "reading of your words"
 )
+# ...a pull request let go on it (`RiskJudgeMixin._pr_judged`): the git tool's, take_in's - on its
+# `gh pr create` line's row alone (take_in's push line carries the same record).
+PR_ON = "Opened a pull request of {branch} into {into} - {on}"
+PR_ENDED_ON = "A pull request of {branch} into {into} - {on} - its command {ended}"
+# ...what a force push dropped of the remote's branch, said after its marks (`push_ask.DROPPED`:
+# "Pushed main to origin (force): it dropped 1 commit origin's main held: '...'"); one whose
+# command did not end well says what it drops if it went (`push_ask.DROPPED_IF`).
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
+# ...a pull request whose push went and whose `gh` did not (`take_in_ways._pr_failed`).
+PR_PUSHED = "; {branch} itself reached origin - only the pull request was not opened"
 # How a row says a let-go push's command ended badly, by its status (`Command.status`); any status
 # not here but "exited": it did not say how it ended. And the statuses of one never let go.
 _NOT_LET = ("refused", "rejected", "proposed", "parked")
@@ -399,15 +429,19 @@ _RAN = {
 }
 
 
-def _pushed_on_your_word(judged: dict, status: str | None) -> bool:
-    """Whether a command's record is a push let go on the judge's "fine" and a sentence of the
-    user's (`quote`, beside what it looked at, `push`) - from the moment it was let go, whatever
-    came of it (a record kept on a card that asked holds none of these: `_kept`)."""
+def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bool:
+    """Whether a command's record is a push let go on the push question - a sentence of the
+    user's (`quote`), or where its judge could not look (`unjudged`) - beside what it looked at
+    (`push`; a pull request's `pr`, on its `gh pr create` line), from the moment it was let go,
+    whatever came of it (a record kept on a card that asked holds none of these: `_kept`)."""
+    sent = isinstance(judged.get("push"), dict) or (
+        isinstance(judged.get("pr"), dict) and line.startswith("gh pr create")
+    )
     return (
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
-        and isinstance(judged.get("push"), dict)
-        and bool(judged.get("quote"))
+        and sent
+        and bool(judged.get("quote") or judged.get("source") == "message" or judged.get("unjudged"))
         and status not in _NOT_LET
     )
 
@@ -419,12 +453,15 @@ def _pushed_row(
     chat: tuple[str, str],
     end: tuple[str, int | None],
 ) -> Decision:
-    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted,
-    what of it was forced or a standing word's, and the tests' fact its judge model was shown
-    (`push_ask.tests_fact`). One whose command did not exit 0
+    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted
+    with the judge's why - or why its judge could not look -, and what of it was forced or a
+    standing word's. One whose command did not exit 0
     says so, and whether the repository's own ref of the remote's branch holds the commit it sent
     (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
-    pushed, (status, code) = judged["push"], end
+    status, code = end
+    if not isinstance(judged.get("push"), dict):
+        return _pr_row(command_id, judged, at, chat, end)
+    pushed = judged["push"]
     branch = said(str(pushed.get("branch") or "")) or "the branch"
     if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
         what = "the tag" if pushed.get("tag") else "a delete of"
@@ -436,16 +473,20 @@ def _pushed_row(
             ("force", pushed.get("force")),
             ("standing", judged.get("standing")),
             ("in an answer nobody typed for", judged.get("woken")),
+            (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
+            (f"sending files named like secrets: {_secret_names(judged)}", judged.get("secrets")),
+            (REWRITTEN_MARK, isinstance(pushed.get("rewritten"), dict)),
         )
         if on
     )
-    words = {
-        "branch": branch,
-        "remote": remote,
-        "marks": marks,
-        "quote": said(str(judged["quote"])) or "",
-    }
-    if status == "exited" and code == 0:
+    # (what a force push dropped of the remote's branch - k-push-4 G118: on its record alone)
+    went = status == "exited" and code == 0
+    marks += _brought_mark(pushed, went)
+    form = push_ask.DROPPED if went else push_ask.DROPPED_IF
+    drops = push_ask.dropped(pushed, lambda one: said(one) or "", form)
+    marks += f": {drops}" if drops else ""
+    words = {"branch": branch, "remote": remote, "marks": marks, "on": _went_on(judged, "push")}
+    if went:
         what = PUSHED_ON.format(**words)
     else:
         ended = (
@@ -455,8 +496,82 @@ def _pushed_row(
         )
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
-    if judged.get("tests"):  # (the tests' fact the judge model was shown, whatever it read)
-        what += PUSH_ON_TESTS.format(tests=said(push_ask.tests_said(str(judged["tests"]))))
+    return _sent_row(command_id, what, at, chat)
+
+
+# What a push's record says it was shown of git's facts (`JudgeMixin.KEPT_FACTS`; k-push-4 review
+# S1): the branch the answer began on rewritten in it, and what it sent of other branches' work as
+# the answer began (`push_ask.BROUGHT`) - "would send" where its command did not end well.
+REWRITTEN_MARK = "rewritten in this answer"
+BROUGHT_MARK = " ({sent} {count} {commits} that {verb} on other branches{names})"
+
+
+def _brought_mark(pushed: dict, went: bool) -> str:
+    """`BROUGHT_MARK` of a push's record ("" none): the first 5 branches named, how many more."""
+    count = push_ask.brought(pushed)[0]
+    if not count:
+        return ""
+    listed = push_ask.brought_names(pushed, said)
+    return BROUGHT_MARK.format(
+        sent="it sent" if went else "if it went, it sent",
+        count=count,
+        commits="commit" if count == 1 else "commits",
+        verb="was" if count == 1 else "were",
+        names=f": {listed}" if listed else "",
+    )
+
+
+def _secret_names(judged: dict) -> str:
+    """The files named like secrets a push sent, as its row names them (`_pushed_row`, `_pr_row`,
+    `_taken_row`): the first 5, and how many more."""
+    names = judged.get("secrets")
+    if not isinstance(names, list):
+        return ""
+    more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+    return ", ".join(said(str(one)) or "" for one in names[:5]) + more
+
+
+def _secrets_mark(names: object) -> str:
+    """A row's mark of the files named like secrets it sent or took in ("" for none)."""
+    shown = _secret_names({"secrets": names})
+    return f" (files named like secrets: {shown})" if names and shown else ""
+
+
+def _went_on(judged: dict, what: str) -> str:
+    """What a push or a pull request let go went on (`_pushed_row`): the user's sentence, with the
+    judge's why - or why its judge could not look."""
+    why = said(str(judged.get("why") or ""))
+    if judged.get("quote") or judged.get("source") == "message":
+        quote = said(str(judged.get("quote") or ""))
+        quoted = ON_YOUR_WORD.format(quote=quote) if quote else ON_JUDGES_YES
+        return quoted + (JUDGE_WHY.format(why=why) if why else "")
+    return ON_ITS_OWN.format(what=what, why=said(str(judged["unjudged"])))
+
+
+def _pr_row(
+    command_id: str,
+    judged: dict,
+    at: datetime,
+    chat: tuple[str, str],
+    end: tuple[str, int | None],
+) -> Decision:
+    """The row of a pull request let go on the push question (`_pushed_row`'s, of a `pr`)."""
+    pr, (status, code) = judged["pr"], end
+    branch = said(str(pr.get("branch") or "")) or "the branch"
+    into = said(str(pr.get("into") or "")) or "its base"
+    words = {"branch": branch, "into": into, "on": _went_on(judged, "pull request")}
+    words["into"] += _secrets_mark(judged.get("secrets"))
+    if status == "exited" and code == 0:
+        what = PR_ON.format(**words)
+    else:
+        ended = _RAN.get(status, "has not said how it ended") if status != "exited" else ""
+        what = PR_ENDED_ON.format(**words, ended=ended or f"failed (exit {code})")
+        what += PR_PUSHED.format(branch=branch) if judged.get("pushed") else ""
+    return _sent_row(command_id, what, at, chat)
+
+
+def _sent_row(command_id: str, what: str, at: datetime, chat: tuple[str, str]) -> Decision:
+    """A push's or a pull request's row (`_pushed_row`): none of it to OK or undo."""
     return Decision(
         id=f"command:{command_id}",
         at=at,
@@ -749,13 +864,19 @@ def _noted(session: Session, project_id: str, window: Window) -> list[Later]:
         .where(Conversation.project_id == project_id, *window(NotedDecision.created_at))
     ).all()
     return [
-        (utc(one.created_at), one.seen_at is not None, partial(_noted_row, one, cid, title))
+        (utc(one.created_at), _noted_seen(one), partial(_noted_row, one, cid, title))
         for one, cid, title in found
     ]
 
 
+def _noted_seen(one: NotedDecision) -> bool:
+    """Whether a noted decision waits for your OK no more: seen, or replaced by a later one."""
+    return one.seen_at is not None or one.replaced_by is not None
+
+
 def _noted_row(one: NotedDecision, cid: str, title: str) -> Decision:
-    """A row of a decision the Orchestrator noted: Change is always open on it."""
+    """A row of a decision the Orchestrator noted: Change is open on it - not on one a later
+    decision replaced (`REPLACED`)."""
     return Decision(
         id=f"noted:{one.id}",
         at=utc(one.created_at),
@@ -767,10 +888,14 @@ def _noted_row(one: NotedDecision, cid: str, title: str) -> Decision:
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="noted", id=one.id),
-        undo="change",
-        undo_reason=None,
-        seen=one.seen_at is not None,
+        undo="none" if one.replaced_by else "change",
+        undo_reason=REPLACED if one.replaced_by else None,
+        seen=_noted_seen(one),
     )
+
+
+# A noted decision's row where the Orchestrator noted a later one in its place (the user's word).
+REPLACED = "replaced by a later decision"
 
 
 # What an agent did that the judge let through, as a row's sentence (`_reads`).
@@ -785,7 +910,7 @@ PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo her
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
     and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
-    KOLONİ picked with no card on the Judge's reading (`PICK`): KOLONİ's sentence of it, the
+    a recipe's Judge picked with no card (`PICK`, before 0.2.1): KOLONİ's sentence of it, the
     Judge's on its work."""
     found = session.execute(
         select(
@@ -863,11 +988,23 @@ def _taken_undo(merge: Merge) -> str:
     """What takes a take-in back out: the user's Revert of each change where it is not committed,
     the git tool's revert of a merged branch's commit - none where its squash brought nothing (no
     commit on its card)."""
+    if merge.status == "discarded":
+        left = (merge.taken or {}).get("left")
+        # (G69: said as it was then - its agent may have gone on there since, and merged it)
+        branch = (merge.branch or {}).get("name")
+        kept = f"it was left on branch {branch} when it was discarded" if merge.branch else ""
+        return "; ".join(filter(None, [kept, left and f"its folder stays in {left}"])) or "-"
+    if (merge.commit or {}).get("state") == "pull_request":
+        return "the pull request is on GitHub: close it there"
     if not merge.branch:
         return "not committed: each change's own Revert under Changes takes it back"
     if sha := (merge.commit or {}).get("sha"):
         return f"it is commit {sha[:12]}: ask the Orchestrator to revert it"
     return "the project held all of it already: no commit was made for it"
+
+
+# The most of a pull request's body a take-in's row says (its card shows all of it).
+BODY_SHOWN = 300
 
 
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
@@ -884,12 +1021,41 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     alone = "on the plan you approved" if taken.get("plan") else "on its own judgement"
     how = "quoting words it gave as yours" if words else alone
     n = f"{files} file{'' if files == 1 else 's'}"
+    # (0.2.1: its way is the card's - a pull request sent, or a discard that left it on its branch)
+    commit, branch = merge.commit or {}, (merge.branch or {}).get("name")
+    # (the title it went in with: its commit's - the Orchestrator's message, or KOLONİ's)
+    named = said((commit.get("message") or "").partition("\n")[0]) if commit.get("sha") else None
+    # (a pull request's body as it was sent, and the title its pushed commit kept from a first try)
+    body = said(" ".join(str(commit.get("body") or "").split()))
+    kept = said(str(commit.get("pushed_title") or ""))
+    did = (
+        f"Discarded {name}'s work" + (f", left on branch {branch}" if branch else "")
+        if merge.status == "discarded"
+        else f"Sent {name}'s work as a pull request ({commit.get('url')})"
+        if commit.get("state") == "pull_request"
+        else f"Took {name}'s work into the project ({n})"
+    ) + (
+        f", titled {json.dumps(named, ensure_ascii=False)}"
+        if named and merge.status == "applied"
+        else ""
+    )
+    # (what it was told of files named like secrets at the tip it went at: `_told_once`)
+    told, tip = (merge.branch or {}).get("named_told"), (merge.branch or {}).get("tip")
+    went = merge.status == "applied" and isinstance(told, list) and told[1:2] == [tip]
+    did += _secrets_mark(told[0]) if went and isinstance(told, list) else ""
+    if commit.get("state") == "pull_request" and merge.status == "applied":
+        did += f", its text {json.dumps(body[:BODY_SHOWN], ensure_ascii=False)}" if body else ""
+        did += (
+            f" (its pushed commit keeps the title {json.dumps(kept, ensure_ascii=False)})"
+            if kept
+            else ""
+        )
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),
         kind="take_in",
         who="orchestrator",
-        what=f"Took {name}'s work into the project ({n}) - {how}",
+        what=f"{did} - {how}",
         quote=said(words),
         why=None,
         conversation_id=cid,

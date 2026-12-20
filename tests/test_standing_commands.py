@@ -271,9 +271,9 @@ def test_b307_at_full_auto_native_codexs_live_lines(native_app, wait_run, projec
     wait_run(client, cid, run_id)
 
 
-@pytest.mark.parametrize(
-    "mode, name", [("full_auto", ".github\\x.yml"), ("auto_edit", "AGENTS.md")]
-)
+# (its Auto-edit case, a line that writes AGENTS.md, went with that level: at Full auto it runs -
+# test_at_full_auto_a_command_naming_an_instruction_file_alone_runs_unasked)
+@pytest.mark.parametrize("mode, name", [("full_auto", ".github\\x.yml")])
 def test_b307_one_that_writes_one_still_waits(make_client, wait_run, project_dir, mode, name):
     executor = ScriptedExecutor([])
     line = f'powershell -Command "Get-Location; Set-Content {name} x"'
@@ -676,8 +676,8 @@ def test_at_full_auto_an_ordinary_command_is_not_asked(make_client, wait_run, pr
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-@pytest.mark.parametrize("mode", ["auto_edit"])
-def test_below_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
+@pytest.mark.parametrize("mode", ["full_auto"])
+def test_at_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     make_client, wait_run, project_dir, mode
 ):
     executor = ScriptedExecutor([Script(["x\n"])])

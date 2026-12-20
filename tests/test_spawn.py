@@ -19,11 +19,10 @@ from tests.test_chat_flow import text
 READ = ["list_dir", "read_file", "search", "view_image"]  # (28e)
 NOTEBOOK = ["post_note", "read_notes"]
 MEMORY = ["remember", "recall"]
-# An opened Reviewer: its role's tools and run_command, held to reads and the approved tests as
-# KOLONİ's own Reviewer's (`ReviewMixin._runs_held`).
+# An opened Reviewer: its role's tools - run_command among them, its tile (k-dokum-21).
 REVIEWER = [*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
 # What it is offered: show too, after the file tools - every agent's at its own work (slice 39) -
-# and ask_secret, which comes with run_command.
+# and ask_secret, command_output and stop_command, which come with run_command.
 OFFERED_REVIEWER = [
     *READ,
     "run_command",
@@ -32,6 +31,8 @@ OFFERED_REVIEWER = [
     "ask_secret",
     *REVIEWER[6:],
     "recall_output",
+    "command_output",
+    "stop_command",
 ]
 # The roles a new database has: six, five more since 28a, nine since 43, one 33b, two 52, five and
 # two experts of the user's own (K-takim-duzen, 0103), the Designer (K-belge-ciktilari), three for a
@@ -92,7 +93,7 @@ def new_role(name, tools, id="r1", **more):
     return step(call("create_role", {"name": name, "tools": tools, **more}, id))
 
 
-def begin(client, project_dir, mode="auto_edit", content="please check my greeting", **settings):
+def begin(client, project_dir, mode="full_auto", content="please check my greeting", **settings):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (a level is raised only from the app's own page: this request says it is from there)
@@ -125,6 +126,13 @@ def names(tools):
 
 def role_id(client, name):
     return next(r["id"] for r in client.get("/api/roles").json() if r["name"] == name)
+
+
+def reads_only(client, name="Reviewer"):
+    """The role's tools with Run commands unticked: a role that only reads (the Reviewer was one
+    as it came, before 0.2.1 gave it the tile)."""
+    tools = next(r["tools"] for r in client.get("/api/roles").json() if r["name"] == name)
+    return [tool for tool in tools if tool != "run_command"]
 
 
 def test_a_role_the_lead_names_but_never_opened_is_said_so_under_its_answer(
@@ -221,7 +229,7 @@ def test_a_step_loads_only_the_tool_calls_of_the_messages_it_sends(
     from sqlalchemy import event, select
 
     from app.agent import AgentRunner
-    from app.agent.proof_mixin import PROOF_CALL
+    from app.checked.proof import PROOF_CALL
     from app.db.models import Run, ToolCall
 
     client, _model = make_client(
@@ -358,10 +366,11 @@ def test_child_tools_are_the_intersection(make_client, wait_run, project_dir):
     assert not (project_dir / "x.txt").exists()
 
 
-def test_a_grandchild_has_its_roles_tools_capped_by_the_orchestrators_not_its_openers(
+def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
     make_client, wait_run, project_dir
 ):
-    # B-333: the Planner cannot write, the Coder it opens can; the Lead's lack still holds.
+    # B-333: the Planner cannot write, the Coder it opens can; 0.2.1 (k-rol-2): the Lead's lack of
+    # a tile is its own, not a cap on the agents under it.
     client, model = make_client(
         [spawn("Planner"), spawn("Coder", id="s2"), text("coded"), text("planned"), text("led")]
     )
@@ -370,7 +379,7 @@ def test_a_grandchild_has_its_roles_tools_capped_by_the_orchestrators_not_its_op
         f"/api/roles/{role_id(client, 'Lead')}",
         json={"tools": [t for t in lead_tools if t != "run_command"]},
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     lead, planner, coder = snap["agents"]
     assert planner["tools"] == [
@@ -384,10 +393,8 @@ def test_a_grandchild_has_its_roles_tools_capped_by_the_orchestrators_not_its_op
         *NOTEBOOK,
         *MEMORY,
     ]
-    assert coder["tools"] == [
-        t for t in effective_tools(BUILTIN_ROLES["Coder"].tools, None) if t != "run_command"
-    ]
-    assert "write_file" in coder["tools"]
+    assert coder["tools"] == effective_tools(BUILTIN_ROLES["Coder"].tools, None)
+    assert {"write_file", "run_command"} <= set(coder["tools"])
     assert (coder["depth"], coder["parent_agent_id"]) == (2, planner["id"])
     assert "Your task comes from the Planner" in model.calls[2][0]["content"]
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
@@ -397,7 +404,6 @@ def test_editing_a_role_does_not_change_an_agent_already_opened(make_client, wai
     client, model = make_client([spawn("Reviewer"), text("r"), text("l")])
     cid, run_id = begin(client, project_dir, spawn_approval="always")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    # (Karar 5: the Reviewer keeps its reading tools - the edit takes away the rest.)
     edited = client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*READ, "ask_user"]}
     )
@@ -558,13 +564,8 @@ def test_a_role_with_no_usable_tools_cannot_be_spawned(make_client, wait_run, pr
     client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*READ, "spawn_agent"]}
     )
-    # (Capped by what the Orchestrator may hand on, B-333: the Lead runs nothing here.)
-    lead_tools = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")["tools"]
-    client.patch(
-        f"/api/roles/{role_id(client, 'Lead')}",
-        json={"tools": [t for t in lead_tools if t != "run_command"]},
-    )
-    created = client.post("/api/roles", json={"name": "Runner", "tools": ["run_command"]})
+    # (Within the turn's tools: no notification while they are off - a new KOLONİ's - in a turn.)
+    created = client.post("/api/roles", json={"name": "Runner", "tools": ["notify"]})
     assert created.status_code == 201
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
@@ -583,7 +584,7 @@ def test_auto_asks_only_when_it_matters(make_client, wait_run, project_dir):
     test_tier_order_scenarios); an agent on its role's own model opens unasked, one that can
     change things too (0.2.0). The card itself, here where every opening is asked (Always ask)."""
     client, model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     snap = wait_status(client, cid, "waiting_approval")
     kid = snap["agents"][1]
     assert kid["status"] == "proposed" and kid["started_at"] is None
@@ -596,7 +597,7 @@ def test_auto_asks_only_when_it_matters(make_client, wait_run, project_dir):
 
     for role in ("Reviewer", "Coder"):
         client, _ = make_client([spawn(role), text("r"), text("l")])
-        cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="auto")
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
         kid = wait_run(client, cid, run_id)["agents"][1]
         assert (kid["status"], kid["chosen"]) == ("completed", False), kid
 
@@ -609,13 +610,13 @@ def test_always_and_never(make_client, wait_run, project_dir):
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
     client, _ = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
 
 def test_reject_returns_the_users_decision(make_client, wait_run, project_dir):
     client, model = make_client([spawn("Coder"), text("understood")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     rejected = client.post(f"/api/agents/{kid['id']}/reject")
     assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
@@ -689,7 +690,7 @@ def test_stop_cancels_the_whole_tree(make_client, wait_run, project_dir, gate):
 
 def test_stop_while_a_spawn_waits_for_approval(make_client, wait_run, project_dir):
     client, _ = make_client([spawn("Coder")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
@@ -701,24 +702,24 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("write_file", {"path": "AGENTS.md", "content": "new\n"})),
+            step(call("write_file", {"path": ".github/AGENTS.md", "content": "new\n"})),
             text("written"),
             text("l"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
     # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
-    # AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
+    # .github/AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
     # on a branch it waits in its worktree for take_in: tests/test_copy_scenarios.py)
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     assert change["status"] == "proposed" and change["agent_id"] == snap["agents"][1]["id"]
-    assert not (project_dir / "AGENTS.md").exists() and snap["merges"] == []
+    assert not (project_dir / ".github/AGENTS.md").exists() and snap["merges"] == []
     client.headers["Origin"] = "http://127.0.0.1:8790"
     assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "AGENTS.md").read_bytes() == b"new\n"
+    assert (project_dir / ".github/AGENTS.md").read_bytes() == b"new\n"
     assert snap["file_changes"][0]["status"] == "applied"
 
 
@@ -795,12 +796,8 @@ def test_tokens_are_kept_per_agent(make_client, wait_run, project_dir):
 # --- create_role --------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
-def test_an_agent_creates_a_role_and_uses_it_in_the_same_turn(
-    make_client, wait_run, project_dir, mode
-):
-    """Below Full auto the role waits on its card (a role is instructions later agents run
-    under, as a file that steers agents is); at Full auto it is made at once."""
+def test_an_agent_creates_a_role_and_uses_it_in_the_same_turn(make_client, wait_run, project_dir):
+    """The role is made at once (its card went with Auto-edit, 0.2.1)."""
     client, model = make_client(
         [
             new_role(
@@ -814,10 +811,7 @@ def test_an_agent_creates_a_role_and_uses_it_in_the_same_turn(
             text("all done"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode=mode)
-    if mode == "auto_edit":
-        (asked,) = wait_status(client, cid, "waiting_approval")["pending_roles"]
-        assert client.post(f"/api/tool-calls/{asked['tool_call_id']}/approve").status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
 
     role = next(r for r in client.get("/api/roles").json() if r["name"] == "Documenter")
@@ -837,7 +831,6 @@ def test_an_agent_creates_a_role_and_uses_it_in_the_same_turn(
     assert "Documenter — Writes the docs." in roles_offered(model.tool_args[1])
     assert snap["agents"][1]["tools"] == ["read_file", "write_file"]
     assert "Keep it short." in model.calls[2][0]["content"]
-    assert snap["pending_roles"] == []
 
 
 def test_create_role_refuses_a_taken_name_and_unknown_tools(make_client, wait_run, project_dir):
@@ -852,7 +845,7 @@ def test_create_role_refuses_a_taken_name_and_unknown_tools(make_client, wait_ru
             text("ok"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     taken, unknown, empty, nameless = wait_run(client, cid, run_id)["tool_calls"]
     assert {taken["status"], unknown["status"], empty["status"], nameless["status"]} == {"failed"}
     assert "already a role named Reviewer" in taken["result"]
@@ -862,62 +855,11 @@ def test_create_role_refuses_a_taken_name_and_unknown_tools(make_client, wait_ru
     assert len(client.get("/api/roles").json()) == BUILT_IN
 
 
-def test_create_role_asks_first_in_ask_mode(make_client, wait_run, project_dir):
-    client, _ = make_client(
-        [new_role("Documenter", ["read_file", "write_file"], description="Docs."), text("made")]
-    )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert all(r["name"] != "Documenter" for r in client.get("/api/roles").json())
-    pending = snap["pending_roles"]
-    call_id = snap["tool_calls"][0]["id"]
-    assert pending == [
-        {
-            "tool_call_id": call_id,
-            "run_id": run_id,
-            "agent_id": snap["agents"][0]["id"],
-            "name": "Documenter",
-            "description": "Docs.",
-            "instructions": "",
-            "tools": ["read_file", "write_file"],
-            "knowledge": None,
-        }
-    ]
-    assert client.post("/api/tool-calls/nope/approve").status_code == 404
-    assert client.post(f"/api/tool-calls/{call_id}/approve").status_code == 200
-    assert client.post(f"/api/tool-calls/{call_id}/approve").status_code == 409
-    snap = wait_run(client, cid, run_id)
-    assert any(r["name"] == "Documenter" for r in client.get("/api/roles").json())
-    assert snap["pending_roles"] == [] and snap["tool_calls"][0]["status"] == "succeeded"
-
-
-def test_rejecting_a_role_creates_nothing(make_client, wait_run, project_dir):
-    client, _ = make_client([new_role("Documenter", ["read_file"]), text("fine")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
-    snap = wait_status(client, cid, "waiting_approval")
-    client.post(f"/api/tool-calls/{snap['tool_calls'][0]['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert snap["tool_calls"][0]["status"] == "denied"
-    assert "not a tool error" in snap["tool_calls"][0]["result"]
-    assert len(client.get("/api/roles").json()) == BUILT_IN and snap["pending_roles"] == []
-
-
-def test_stopping_while_a_role_waits_creates_nothing(make_client, wait_run, project_dir):
-    client, _ = make_client([new_role("Documenter", ["read_file"])])
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
-    snap = wait_status(client, cid, "waiting_approval")
-    client.post(f"/api/runs/{run_id}/cancel")
-    after = wait_run(client, cid, run_id)
-    assert after["pending_roles"] == [] and len(client.get("/api/roles").json()) == BUILT_IN
-    call_id = snap["tool_calls"][0]["id"]
-    assert client.post(f"/api/tool-calls/{call_id}/approve").status_code == 409
-
-
 def test_a_role_without_create_role_cannot_create_roles(make_client, wait_run, project_dir):
     client, _ = make_client(
         [spawn("Coder"), new_role("Helper", ["read_file"]), text("c"), text("l")]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     refused = snap["tool_calls"][1]
     assert refused["status"] == "failed"
@@ -925,39 +867,21 @@ def test_a_role_without_create_role_cannot_create_roles(make_client, wait_run, p
     assert len(client.get("/api/roles").json()) == BUILT_IN
 
 
-def test_a_created_role_cannot_grant_more_than_the_orchestrator_has(
-    make_client, wait_run, project_dir
-):
+def test_a_created_role_cannot_grant_more_than_its_maker_has(make_client, wait_run, project_dir):
+    # (0.2.1, k-rol-2: an agent opened in a role is no longer capped by the Orchestrator's tiles -
+    # so a role a model makes is held to its maker's role's tiles as it is made.)
     everything = [*READ, "write_file", "edit_file", "run_command", "spawn_agent", "create_role"]
-    client, _ = make_client(
-        [
-            spawn("Reviewer"),
-            new_role("Omni", everything),
-            spawn("Omni", id="s2"),
-            text("o"),
-            text("r"),
-            text("l"),
-        ]
-    )
+    client, _ = make_client([spawn("Reviewer"), new_role("Omni", everything), text("r"), text("l")])
     client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}",
         json={"tools": [*READ, "spawn_agent", "create_role"]},
     )
-    lead_tools = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")["tools"]
-    client.patch(
-        f"/api/roles/{role_id(client, 'Lead')}",
-        json={
-            "tools": [t for t in lead_tools if t not in ("write_file", "edit_file", "run_command")]
-        },
-    )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
-    # (A role is a card below Full auto: the user says yes to Omni as asked.)
-    asked = wait_status(client, cid, "waiting_approval")["pending_roles"][0]
-    assert client.post(f"/api/tool-calls/{asked['tool_call_id']}/approve").status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    omni = snap["agents"][2]
-    assert omni["role_name"] == "Omni"
-    assert omni["tools"] == [*READ, "spawn_agent", "create_role"]
+    refused = next(t for t in snap["tool_calls"] if t["name"] == "create_role")
+    assert refused["status"] == "failed", refused
+    assert "has no write_file, edit_file, run_command" in refused["result"]
+    assert "Omni" not in [r["name"] for r in client.get("/api/roles").json()]
 
 
 # --- review fixes -------------------------------------------------------------
@@ -1015,17 +939,17 @@ def test_a_rejected_sub_agent_does_not_use_up_the_limit(make_client, wait_run, p
 
 
 def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):
-    # (0.2.0: no git here - the child works in the project itself and its write of AGENTS.md
+    # (0.2.0: no git here - the child works in the project itself and its write of .github/AGENTS.md
     # waits on the change's own card; Stop closes that card and every call. A branch's half work
     # kept at a Stop: tests/test_copy_scenarios.py)
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("write_file", {"path": "AGENTS.md", "content": "new\n"})),
+            step(call("write_file", {"path": ".github/AGENTS.md", "content": "new\n"})),
             text("written"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_status(client, cid, "waiting_approval")
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     client.post(f"/api/runs/{run_id}/cancel")
@@ -1037,20 +961,7 @@ def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_ru
         "spawn_agent": "interrupted",
         "write_file": "interrupted",
     }
-    assert not (project_dir / "AGENTS.md").exists()
-
-
-def test_a_sub_agents_role_request_waits_under_its_own_name(make_client, wait_run, project_dir):
-    client, _ = make_client(
-        [spawn("Planner"), new_role("Documenter", ["read_file"]), text("planned"), text("led")]
-    )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
-    snap = wait_status(client, cid, "waiting_approval")
-    planner = snap["agents"][1]
-    assert [r["agent_id"] for r in snap["pending_roles"]] == [planner["id"]]
-    client.post(f"/api/tool-calls/{snap['pending_roles'][0]['tool_call_id']}/approve")
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert any(r["name"] == "Documenter" for r in client.get("/api/roles").json())
+    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_a_folder_in_a_task_is_made_relative_only_where_it_is_that_folder_whole():

@@ -30,7 +30,6 @@ from app.db.models import (
     Role,
     Run,
     Skill,
-    Team,
     now,
 )
 from app.llm.model_client import EFFORTS, ModelUnavailable, OwnStop
@@ -62,12 +61,9 @@ from app.shapes.schemas import (
     Tier,
 )
 from app.teams import roles, team
-from app.teams.candidates_chat import CANDIDATES_TEAM
 from app.teams.roles import BUILTIN_ROLES, shown_name
 from app.teams.team import (
-    ONLY_IN_THE_PROJECT,
     ClosedToAgents,
-    only_in_project,
     would_run,
 )
 
@@ -90,14 +86,6 @@ def clean_tools(tools: list[str]) -> list[str]:
     """A role's tools, checked (422 says why not)."""
     try:
         return roles.check_tools(tools)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-
-
-def clean_expert(role: Role) -> None:
-    """422 where the role's tools do not suit an expert (a role that uses knowledge in full)."""
-    try:
-        roles.expert_tools(role.tools, knows.in_full(role) or None)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -163,26 +151,15 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
 
 
 def apply_place(session: Session, request: Request, role: Role, body) -> None:
-    """Set a role's kind of work, tier rule, on / off and teams from what the request sent.
+    """Set a role's kind of work, tier rule and on / off from what the request sent.
     All of these are the user's to change from the app's own page - not a
-    command's an agent runs against the app's address; and the Lead and the Planner are
-    never off."""
+    command's an agent runs against the app's address; and the Lead is never off."""
     sent = body.model_fields_set
-    # A team's lead is its team's: it keeps its kind, is in no team, and is on or off
-    # with its team's switch. (Its form sends them unchanged.)
-    if roles.is_team_lead(session, role) and (
-        ("kind" in sent and body.kind not in (None, role.kind))
-        or ("enabled" in sent and body.enabled is not None and not body.enabled)
-        or ("teams" in sent and body.teams)
-    ):
-        raise HTTPException(
-            422, "a team's lead keeps its kind, is in no team, and is turned on or off on its team"
-        )
     for field in ("kind", "tier", "tier_min", "tier_max"):
         if field in sent and (field != "kind" or body.kind is not None):
             if getattr(body, field) != getattr(role, field):
                 require_own_origin(request)
-                # A role's kind is one of the categories; a lead's, unchanged, is none.
+                # A role's kind is one of the categories.
                 if field == "kind" and session.get(Category, body.kind) is None:
                     raise HTTPException(422, "unknown category")
             setattr(role, field, getattr(body, field))
@@ -203,12 +180,6 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
     ):
         require_own_origin(request)
         role.inside_cli = body.inside_cli
-    if "teams" in sent and body.teams is not None and set(body.teams) != {t.id for t in role.teams}:
-        require_own_origin(request)
-        teams = [session.get(Team, team_id) for team_id in dict.fromkeys(body.teams)]
-        if None in teams:
-            raise HTTPException(422, "unknown team")
-        role.teams = cast(list[Team], teams)
 
 
 def own_if_limited(request: Request, role: Role) -> None:
@@ -270,19 +241,11 @@ def activity(session: Session = Depends(get_session)):
     return RolesActivityOut(last=last, running=running)
 
 
-# How a job or a team's run ended, in the History's three colours; anything else is in progress.
+# How a job ended, in the History's three colours; anything else is in progress.
 AGENT_ENDS = {
     "completed": "done",
     "failed": "failed",
     "cancelled": "failed",
-    "interrupted": "failed",
-}
-TEAM_ENDS = {
-    "in": "done",
-    "ready": "done",
-    "done": "done",
-    "failed": "failed",
-    "stopped": "failed",
     "interrupted": "failed",
 }
 HISTORY_JOBS = 200
@@ -295,7 +258,7 @@ def _counted(counts: dict[str, HistoryCount], name: str, end: str, n: int = 1) -
 
 
 def _most_first(counts: dict[str, HistoryCount]) -> list[HistoryCount]:
-    """The counts, the role or team with the most jobs first."""
+    """The counts, the role with the most jobs first."""
     return sorted(counts.values(), key=lambda one: -(one.done + one.failed + one.running))
 
 
@@ -303,28 +266,6 @@ def _most_first(counts: dict[str, HistoryCount]) -> list[HistoryCount]:
 def history(days: int = Query(DAYS, ge=1, le=DAYS), session: Session = Depends(get_session)):
     """The Agents page's History, read from the record as it is: no new table, nothing guessed."""
     since = now() - timedelta(days=days)
-    teams: dict[str, HistoryCount] = {}
-    recipes: dict[str, HistoryCount] = {}
-    of: dict[str, tuple[list[str], list[str]]] = {}  # agent id -> its teams, its recipes
-    named = dict(session.execute(select(Team.id, Team.name)).tuples().all())
-    for kept in session.scalars(
-        select(Run.teams).where(Run.created_at >= since, Run.teams.is_not(None))
-    ):
-        for row in kept or []:
-            state = row.get("state")
-            # (picked, never run; or a message's Candidates: no team nor recipe of the user's)
-            if not state or row["team_id"] == CANDIDATES_TEAM:
-                continue
-            end = TEAM_ENDS.get(state["status"], "running")
-            team_name = state.get("team") or named.get(row["team_id"]) or "a team no longer kept"
-            _counted(teams, team_name, end)
-            if state.get("recipe"):  # "" for a team with no recipe
-                _counted(recipes, state["recipe"], end)
-            for agent_id in state.get("agents", []):
-                mine = of.setdefault(agent_id, ([], []))
-                mine[0].append(team_name)
-                if state.get("recipe"):
-                    mine[1].append(state["recipe"])
     # One clock for both halves: the turn's start (a job is of the turn it was opened in).
     ran = [Agent.status.not_in(NEVER_RAN), Run.created_at >= since]
     by_role: dict[str, HistoryCount] = {}
@@ -367,8 +308,6 @@ def history(days: int = Query(DAYS, ge=1, le=DAYS), session: Session = Depends(g
         lead_turns=lead_turns,
         jobs_limit=HISTORY_JOBS,
         roles=_most_first(by_role),
-        teams=_most_first(teams),
-        recipes=_most_first(recipes),
         jobs=[
             HistoryJob(
                 id=row.agent_id,
@@ -379,8 +318,6 @@ def history(days: int = Query(DAYS, ge=1, le=DAYS), session: Session = Depends(g
                 provider_name=row.provider_name,
                 model_id=row.model_id,
                 created_at=row.created_at,
-                teams=of.get(row.agent_id, ([], []))[0],
-                recipes=of.get(row.agent_id, ([], []))[1],
             )
             for row in jobs
         ],
@@ -490,8 +427,7 @@ async def role_models(
 def _run_on(session: Session, providers) -> list[tuple[str, RunOn, object]]:
     """Every provider, by its shown name, with the model an agent given it would run with: its
     default, else the first of its listed models it may run (`allowed`); none where it may run
-    with neither. And its client: whether a role's agent could be a step there is the role's
-    (`only_in_project` with its tools)."""
+    with neither. And its client."""
     found = []
     for provider in list_providers(session):
         for model in [provider.default_model, *(m["name"] for m in provider.models or [])]:
@@ -503,11 +439,7 @@ def _run_on(session: Session, providers) -> list[tuple[str, RunOn, object]]:
             found.append(
                 (
                     shown_name(provider.name),
-                    RunOn(
-                        provider_id=provider.id,
-                        model_id=model,
-                        step=not only_in_project(client),
-                    ),
+                    RunOn(provider_id=provider.id, model_id=model),
                     client,
                 )
             )
@@ -550,21 +482,8 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                 would = replace(would, model_id=model, refused=off, moved=took or would.moved)
             client = request.app.state.providers.client(would.provider, would.model_id)
             clients.append(client)
-            on = shown_name(would.provider.name)
-            cannot_step = None
-            if only_in_project(client, role.tools):
-                # As a recipe's step it is moved to the next provider that can be one
-                # (`would_run`'s `step`), where there is one: said with where, and why.
-                stepped = would_run(session, role, conversation, step=request.app.state.providers)
-                cannot_step = ONLY_IN_THE_PROJECT.format(provider=on) + (
-                    f". As a step it runs on {shown_name(stepped.provider.name)} · "
-                    f"{stepped.model_id or 'its default'} ({stepped.moved})"
-                    if stepped.moved and stepped.provider.id != would.provider.id
-                    else ""
-                )
             told.append(
                 RoleModelOut(
-                    cannot_step=cannot_step,
                     role=role.name,
                     provider_name=would.provider.name,
                     model_id=would.model_id,
@@ -581,11 +500,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                     else would.cannot_open,
                     cannot_pick=would.cannot_pick,
                     # (less those an agent of it could not be opened on in this chat)
-                    run_on=[
-                        one.model_copy(update={"step": not only_in_project(its, role.tools)})
-                        for name, one, its in run_on
-                        if name not in would.cannot_pick
-                    ],
+                    run_on=[one for name, one, _its in run_on if name not in would.cannot_pick],
                 )
             )
     return told, clients
@@ -630,12 +545,10 @@ def new_role(session: Session, request: Request, body: RoleIn) -> Role:
         tools=clean_tools(body.tools),
         kind=roles.landing_kind(session, roles.LANDING_KIND),
     )
-    clean_expert(role)
     apply_choice(session, role, body)
     apply_place(session, request, role, body)
     apply_limits(session, request, role, body)
     session.add(role)
-    roles.place_in_stages(session)  # (its teams' stages)
     return role
 
 
@@ -676,18 +589,6 @@ def apply_skills(session: Session, request: Request, role: Role, body: RolePatch
         role.skills = [name for name in kept if name in wanted]
 
 
-def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> None:
-    """A core role (`roles.CORE`) keeps its locked tools and is never switched off (422)."""
-    if left := [one for one in roles.locked_tools(role) if tools is not None and one not in tools]:
-        raise HTTPException(
-            422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's ready recipes need them"
-        )
-    if enabled is False and roles.locked_tools(role):
-        raise HTTPException(
-            422, f"the {role.name} role is always on: KOLONİ's ready recipes use it"
-        )
-
-
 # A role's words are its agents' instructions, its tools and model what they may use and run on:
 # the user's to change, from the app's own page - not a command's that an agent runs against
 # the app's address (the whole route, every field).
@@ -695,16 +596,13 @@ def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> Non
 def patch_role(
     role_id: str, body: RolePatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a role: its name, words, tools, model, limits, kind, tier rule, teams, MCP servers
+    """Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
     and skills. Every field is the user's to change, from the app's own page. 422 for anything
     refused; 409 for a name already taken."""
     role = _role(session, role_id)
-    check_core(role, body.tools, body.enabled)
     if body.name is not None and clean_name(body.name, role.name) != role.name:
         if role.builtin:
             raise HTTPException(422, "built-in roles keep their name")
-        if roles.is_team_lead(session, role):
-            raise HTTPException(422, "a team's lead is named after its team: rename the team")
         own_if_limited(request, role)
         name = clean_name(body.name)
         other = find_by_name(session, name)
@@ -717,7 +615,6 @@ def patch_role(
         role.instructions = body.instructions.strip()
     if body.tools is not None and body.tools != role.tools:
         role.tools = clean_tools(body.tools)
-    clean_expert(role)
     apply_choice(session, role, body)
     # (The tier rule and the kind under the same guard as the role's model: the route's.)
     apply_place(session, request, role, body)
@@ -725,19 +622,16 @@ def patch_role(
     apply_skills(session, request, role, body)
     apply_limits(session, request, role, body)
     role.updated_at = now()
-    roles.place_in_stages(session)  # (its stage in a team it was put in)
     session.commit()
     return role
 
 
 @router.delete("/{role_id}", status_code=204, dependencies=[Depends(require_own_origin)])
 def delete_role(role_id: str, request: Request, session: Session = Depends(get_session)):
-    """Delete a role of the user's; 409 for a built-in role or a team's lead."""
+    """Delete a role of the user's; 409 for a built-in role."""
     role = _role(session, role_id)
     if role.builtin:
         raise HTTPException(409, "built-in roles cannot be deleted")
-    if roles.is_team_lead(session, role):
-        raise HTTPException(409, "a team's lead goes only with its team")
     own_if_limited(request, role)
     session.delete(role)
     session.commit()
@@ -754,7 +648,9 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
         raise HTTPException(409, "only built-in roles can be reset")
     own_if_limited(request, role)
     role.description, role.instructions = spec.description, spec.instructions
-    role.tools = list(spec.tools)
+    # (with the tiles its knowledge needs, as `knowledge_page.use` ticks them)
+    used = [roles.LOOKUP] if role.knows else []
+    role.tools = [*spec.tools, *used, *([roles.LEARN] if knows.in_full(role) else [])]
     role.provider_id, role.model_id, role.models = None, None, None
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest

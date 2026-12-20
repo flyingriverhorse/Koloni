@@ -8,7 +8,6 @@ export type AppSettings = Schemas['AppSettingsOut']
 export type AppSettingsPatch = Schemas['AppSettingsPatch']
 export type ProjectDeletePreview = Schemas['ProjectDeletePreviewOut']
 export type Health = Schemas['HealthOut']
-export type SharedFile = Schemas['SharedFileOut']
 export type Conversation = Schemas['ConversationOut']
 /** What the page picked for a new chat before it was made (0.1.11): each in place of Settings'. */
 export type NewChat = Schemas['NewChatIn']
@@ -59,34 +58,12 @@ export const EFFORTS: Record<Effort, string> = {
 }
 /** What an agent of a role would run on now, where that comes from, and which providers may be picked for it. */
 export type RoleModel = Schemas['RoleModelOut']
-/** A group of roles (slice 62): a chat working with some opens only their roles (84b) - where the Orchestrator decides, any built-in role too. */
-export type Team = Schemas['TeamOut']
 /** A label roles are found by on the Agents page (slice 63b): a role's kind is its key. */
 export type Category = Schemas['CategoryOut']
 export type Colour = Category['colour']
-/** Who picks a chat's teams (slice 84b): the Lead, the user, or nobody (any role). */
-export type TeamsMode = Conversation['teams_mode']
-/** A team a chat works with, and its recipe (null: the team's default); the user's or the Lead's, with its reason. */
-export type ChatTeam = Schemas['ChatTeamOut']
-/** Where a row's recipe is in a turn (slice 84b-2): its steps done, now and next, and how it stands. */
-export type ChatTeamState = Schemas['ChatTeamState']
-/** A row as the user picks it. */
-export type ChatTeamIn = Schemas['ChatTeamIn']
-/** A recipe (slice 84a): the steps of a piece of work, KOLONİ's own (three ready) or a folder's, as its graph is kept. */
-export type Recipe = Schemas['RecipeOut']
-export type RecipeGraph = Schemas['RecipeGraph']
-export type RecipeStep = Schemas['RecipeStep']
-/** K-evrim-model: the user's model for one candidate of a step - a provider and one of its models (null: its default). */
-export type CandidateModel = Schemas['CandidateModel']
-/** The recipes, the folder's files that are not read, and why "Or write it" cannot ask now (null: it can). */
-export type Recipes = Schemas['RecipesOut']
-/** The ready recipes added by More ready recipes, and each asked for that was not, with why in a sentence. */
-export type ReadyAdded = Schemas['ReadyAdded']
-/** A model's draft of a recipe, saved nowhere. */
-export type RecipeDraft = Schemas['RecipeDraftOut']
 /** What the Agents page draws from the record: each role's last agent, and who is at work. */
 export type RolesActivity = Schemas['RolesActivityOut']
-/** The Agents page's History: jobs by role, teams' and recipes' runs, the latest jobs (`/roles/history`). */
+/** The Agents page's History: jobs by role and the latest jobs (`/roles/history`). */
 export type RolesHistory = Schemas['RolesHistoryOut']
 export type Agent = Schemas['AgentOut']
 /** A count of an agent's own tool calls or messages: the same failure, result or message, so many times. A fact, not a judgement. */
@@ -161,7 +138,6 @@ export type DayWords = Schemas['DayWordsOut']
 /** The decision log (karar defteri): what was decided for you in a project, by whom and why, newest first. */
 export type DecisionLog = Schemas['DecisionLog']
 export type Decision = Schemas['Decision']
-export type PendingRole = Schemas['PendingRoleOut']
 /** Text from outside that read like orders to an agent (93-A4): the rule and where, never the text. */
 export type InjectionWarning = Schemas['WarningOut']
 /** A skill KOLONİ keeps (a SKILL.md and files beside it), and one as it is read from a folder before it is kept. */
@@ -178,6 +154,7 @@ export type PendingSkill = Schemas['PendingSkillOut']
 export type Question = Schemas['QuestionOut']
 export type Discussion = Schemas['DiscussionOut']
 export type DiscussionPost = Schemas['DiscussionPostOut']
+/** A note of the notebook: one per answer. */
 export type BoardPost = Schemas['BoardPostOut']
 /** A file of the conversation to be seen beside the chat: one an agent wrote, or put before the user with `show`. */
 export type View = Schemas['ViewOut']

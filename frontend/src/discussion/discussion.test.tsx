@@ -2,12 +2,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { AgentWindow } from '../agents/AgentWindow'
-import type { Discussion, DiscussionPost, Team } from '../api/types'
+import type { Discussion, DiscussionPost } from '../api/types'
 import { deriveGraph } from '../canvas/deriveGraph'
 import { MessageList } from '../chat/MessageList'
 import { Inspector } from '../inspector/Inspector'
 import { applyEvent } from '../state/applyEvent'
-import { useApp } from '../state/store'
 import { agent, assistantMessage, convState, openAgentFold, run, toolCall, userMessage } from '../test-fixtures'
 import { DiscussionWindow } from './DiscussionWindow'
 
@@ -160,6 +159,22 @@ test('while it runs, its opener and the members opened for it say what they wait
   expect(doing({ ...talking, discussions: [talk({ status: 'ended', outcome: 'agreed' })] }, 'rev')).toBe(
     'Waiting for a sub-agent',
   )
+  // Two at once: the second one's opener and member say so too, the first one's as before.
+  const second = talk({
+    id: 'd2',
+    agent_id: 'coder',
+    members: [
+      { agent_id: 'doc', status: 'in', opened_here: true },
+      { agent_id: 'coder', status: 'in', opened_here: false },
+    ],
+  })
+  const both = { ...talking, discussions: [talk(), second] }
+  expect(['lead', 'rev', 'coder', 'doc'].map(id => doing(both, id))).toEqual([
+    'Waiting for the discussion',
+    'Waiting for its turn to speak',
+    'Waiting for the discussion',
+    'Waiting for its turn to speak',
+  ])
 })
 
 test('an ended discussion says how it ended', () => {
@@ -310,23 +325,14 @@ test('the raw steps of an agent leave out what it said in a discussion', async (
   expect(screen.queryByText('Tests first.')).not.toBeInTheDocument()
 })
 
-test('a team’s lead in a discussion is “<Team> lead” in the side panel and its window, as on the discussion’s card', () => {
-  const docs = { id: 'docs', name: 'Documentation', roles: [], lead: { name: 'Docs lead' } } as unknown as Team
+test('an old chat’s team lead in a discussion is called by its name in the side panel and its window', () => {
   const s = { ...state, agents: state.agents.map(a => (a.id === 'coder' ? { ...a, name: 'Docs lead' } : a)) }
-  // (The store is reset for each file, not each test: its teams put back.)
-  const before = useApp.getState().teams
-  useApp.setState({ teams: [docs] })
-  try {
-    const { unmount } = render(<Inspector state={s} selectedId="discussion:d" onClose={() => {}} />)
-    expect(screen.getByText('Documentation lead · Reviewer · Orchestrator')).toBeInTheDocument()
-    expect(screen.getByText('Documentation lead:')).toBeInTheDocument()
-    unmount()
-    render(
-      <DiscussionWindow state={s} discussionId="d" onClose={() => {}} onSay={async () => {}} onEnd={async () => {}} />,
-    )
-    expect(screen.getByText('Documentation lead · Reviewer · Orchestrator')).toBeInTheDocument()
-    expect(screen.queryByText(/Docs lead/)).toBeNull()
-  } finally {
-    useApp.setState({ teams: before })
-  }
+  const { unmount } = render(<Inspector state={s} selectedId="discussion:d" onClose={() => {}} />)
+  expect(screen.getByText('Docs lead · Reviewer · Orchestrator')).toBeInTheDocument()
+  expect(screen.getByText('Docs lead:')).toBeInTheDocument()
+  unmount()
+  render(
+    <DiscussionWindow state={s} discussionId="d" onClose={() => {}} onSay={async () => {}} onEnd={async () => {}} />,
+  )
+  expect(screen.getByText('Docs lead · Reviewer · Orchestrator')).toBeInTheDocument()
 })

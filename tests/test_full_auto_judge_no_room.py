@@ -24,7 +24,7 @@ from app.agent.limits_mixin import LimitsMixin
 from app.agent.risk_judge_mixin import NO_MODEL, OVER_LIMIT
 from app.config import load_settings
 from app.db.models import Command, Message, Provider
-from app.judge import no_room, risk_judge
+from app.judge import no_room
 from app.llm.limits import BY_SESSION, Limits, account, of_session
 from app.llm.model_cli import RESULT_TEXT, ClaudeCliClient
 from app.llm.model_client import ModelUnavailable
@@ -64,16 +64,17 @@ BROKE = ModelUnavailable("model server returned 400: Your credit balance is too 
 LIMIT_WORDS = "You've hit your usage limit. Rate limit reached: 100% of the 5-hour window used"
 
 
-def windows_full(client, full=None):
+def windows_full(client, full=None, credits=None):
     """Every provider's window as KOLONİ read it all used (`limits.last`, its reset an hour off) -
-    while `full["on"]`, where given. A reading: never a reason not to ask the judge (0.1.13)."""
+    while `full["on"]`, where given - its account's `credits` as Codex says them, where given. A
+    reading: never a reason not to ask the judge (0.1.13)."""
     limits = client.app.state.runner.providers.limits
     last, later = limits.last, datetime.now(UTC) + timedelta(hours=1)
     window = {"name": None, "minutes": 300, "used_percent": 100, "resets_at": later, "stale": False}
 
     def read(provider):
         if full is None or full["on"]:
-            return {"read_at": datetime.now(UTC), "windows": [window]}
+            return {"read_at": datetime.now(UTC), "windows": [window], "credits": credits}
         return last(provider)
 
     limits.last = read
@@ -335,9 +336,9 @@ def test_the_lists_own_card_stays_a_card_when_every_judge_refused(
     assert koloni_lines(client, cid) == []
 
 
-@pytest.mark.parametrize(
-    "line", ["cat .env", "rm .claude/settings.json", "rm -rf ../x", "git push --force origin main"]
-)
+# (a push is no line of this judge's since 0.2.1: one KOLONİ cannot read - `git push --force origin
+# main` - is refused unasked, `test_full_auto_judge_classes`)
+@pytest.mark.parametrize("line", ["cat .env", "rm .claude/settings.json", "rm -rf ../x"])
 def test_what_asks_at_every_level_is_a_card_when_every_judge_refused(
     chained, wait_run, project_dir, line
 ):
@@ -400,35 +401,20 @@ def test_nothing_is_kept_of_a_line_run_unasked(chained, wait_run, project_dir):
     assert [one for one, _cwd in executor.started] == [line]
 
 
-def test_a_force_push_is_asked_of_its_measured_judge_alone(
-    chained, wait_run, project_dir, monkeypatch
-):
-    # (`lock`: no judge stands in for the one measured for it - where it refuses, the list's card)
+def test_the_judges_asked_are_the_picked_one_and_the_chain_after_it(chained, wait_run, project_dir):
+    # (0.2.1: no lock to a measured model - a force push is no line of this judge's any more)
     from app.agent.ctx import Ctx
     from app.db.models import Conversation
 
-    monkeypatch.setattr(risk_judge_mixin, "_measured_pick", lambda *_a: True)
     client, _lead, _models, _executor = chained([text("hi")], {"Fast": [], "Spare": []}, [])
     _, cid, run_id = go(client, project_dir)
     wait_run(client, cid, run_id)
     runner = client.app.state.runner
     ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
               tools=(), depth=0)  # fmt: skip
-    lock = risk_judge.MEASURED_FOR["force_push"]
     with client.app.state.session_factory() as session:
-        chat = session.get_one(Conversation, cid)
-        locked, _why = runner._judges_now(session, ctx, chat, lock)
-        free, _why = runner._judges_now(session, ctx, chat, None)
-    assert [one[0].provider for one in locked] == ["Fast"]
-    assert [one[0].provider for one in free] == ["Fast", "Spare"]
-
-
-def test_auto_edit_asks_as_before(chained, wait_run, project_dir):
-    client, _lead, models, executor = chained([cmd(LOOKED[0]), text("left")], {"Fast": [FULL]}, [])
-    _, cid, run_id = go(client, project_dir, mode="auto_edit")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["judged"] is None and executor.started == [] and calls(models) == {"Fast": 0}
+        free, why = runner._judges_now(session, ctx, session.get_one(Conversation, cid))
+    assert [one[0].provider for one in free] == ["Fast", "Spare"] and why == ""
 
 
 # --- rule 4: an answer with no verdict - the same judge once more, then the card -----------------
@@ -682,6 +668,21 @@ def test_the_advisor_tells_the_agent_no_reason_for_no_room(chained, wait_run, pr
     assert "The advisor could not be asked this turn: Fast has no room for it now." in (
         koloni_lines(client, cid)
     )
+
+
+@pytest.mark.parametrize("credits", [{"has_credits": True}, {"unlimited": True}])
+def test_the_advisor_is_asked_at_a_full_window_with_credits_to_run_on(
+    chained, wait_run, project_dir, credits
+):
+    # (17 Dec 2026, `plan_holds`: what the user types runs on the account's credits; so does this)
+    client, lead, models, _ = chained(
+        [step(ask("a1")), text("went on")], {"Fast": [text("Do X.")]}, []
+    )
+    windows_full(client, credits=credits)
+    _pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert calls(models) == {"Fast": 1}, tool_result(lead.calls[1], "a1")
+    assert not any("could not be asked" in line for line in koloni_lines(client, cid))
 
 
 def test_the_chats_line_is_one_record_a_turn(chained, wait_run, project_dir):

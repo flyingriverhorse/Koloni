@@ -7,6 +7,7 @@ record, so whichever step of the Orchestrator a note reaches, nothing waits on i
 
 import json
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -255,17 +256,29 @@ def test_time_on_its_card_is_no_silence(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["x\n"], hold=end)])
     words = [text(f"heard {n}") for n in range(4)]
     client, model = make_client(
-        {"Lead": [quiet("make build", minutes=3), *words]}, executor=executor
+        {"Lead": [quiet("rm -rf dist && make build", minutes=3), *words]}, executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")  # (below Full auto: it asks first)
+    cid, run_id = begin(client, project_dir, mode="full_auto")  # (a delete: it asks first)
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     silent_for(client, 6)  # (twice its minutes on its card: no note for that)
     assert notes(client, run_id) == []
     asked = snap["commands"][0]["id"]
+    approved = datetime.now(UTC).replace(tzinfo=None)  # (it runs after this, never before)
     assert client.post(f"/api/commands/{asked}/approve", json={}, headers=ORIGIN).status_code == 200
-    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
-    assert notes(client, run_id) == []  # (its minutes start as it runs)
     wait_for(lambda: notes(client, run_id))
+    # Its minutes start as it runs: its note comes 3 of them after the approval at the earliest.
+    # (Read from the record: a look right after it runs came too late once on a slow runner - its
+    # 0.9 s had passed, and the note it was owed was there.)
+    with client.app.state.session_factory() as session:
+        at = session.scalar(
+            select(Message.created_at).where(
+                Message.run_id == run_id, Message.content.like("%has printed nothing%")
+            )
+        )
+    assert at.replace(tzinfo=None) - approved >= timedelta(seconds=3 * MINUTE - 0.05), (
+        at,
+        approved,
+    )
     end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

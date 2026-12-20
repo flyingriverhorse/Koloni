@@ -1,7 +1,4 @@
 import { ChatsCircle, FileText, ListChecks, Robot, TerminalWindow, User, Wrench, X } from '@phosphor-icons/react'
-import { loopOf } from '../canvas/checksLoop'
-import { checksNode, stripOf } from '../canvas/checksNode'
-import { ChecksPanel } from './ChecksPanel'
 import { discussionLine, nameIn } from '../discussion/discussionText'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
@@ -21,11 +18,9 @@ import type {
   FileChange,
   Merge,
   Message,
-  PendingRole,
   Provider,
   Question,
   Run,
-  Team,
   ToolCall,
 } from '../api/types'
 import { commandSeconds, commandStatus, placeLabel, timeLimit, TONE_COLOR } from '../commands/commandStatus'
@@ -58,8 +53,6 @@ interface Props {
   renderSpawnApproval?: (agent: Agent) => ReactNode
   /** Rendered for what the selected agent changed in its working copy, while you are asked about it. */
   renderMerge?: (merge: Merge, agent: Agent) => ReactNode
-  /** Rendered for a role the selected agent asked to create. */
-  renderRoleApproval?: (role: PendingRole) => ReactNode
   /** Rendered for a question the selected agent is waiting on. */
   renderQuestion?: (question: Question) => ReactNode
 }
@@ -99,7 +92,6 @@ interface Shown extends Omit<Props, 'state' | 'selectedId'> {
   refId: string | undefined
   /** The inspector's own close: the focus goes back to what opened it. */
   onClose: () => void
-  teams: Team[]
   /** The agent whose window is open, if any. */
   windowed: string | null
   subAgents: Set<string>
@@ -172,7 +164,6 @@ function agentPanel({
   kind,
   agent,
   run,
-  teams,
   windowed,
   onClose,
   onOpenAgent,
@@ -182,7 +173,6 @@ function agentPanel({
   onSelect,
   renderSpawnApproval,
   renderMerge,
-  renderRoleApproval,
   renderQuestion,
   renderCommandApproval,
 }: Shown): ReactNode {
@@ -192,7 +182,7 @@ function agentPanel({
     <>
       <Header
         icon={<Robot size={16} />}
-        title={titleOf(agent.name || agent.role_name, teams)}
+        title={titleOf(agent.name || agent.role_name)}
         sub={
           // (Under its name, which the panel's width leaves whole: its window has them on one line.)
           <>
@@ -222,7 +212,6 @@ function agentPanel({
             onSelectAgent={id => onSelect?.(`agent:${id}`)}
             renderSpawnApproval={renderSpawnApproval}
             renderMerge={renderMerge}
-            renderRoleApproval={renderRoleApproval}
             renderQuestion={renderQuestion}
             renderCommandApproval={renderCommandApproval}
           />
@@ -233,7 +222,7 @@ function agentPanel({
 }
 
 /** A discussion: its topic, who is in it and what was said last. */
-function discussionPanel({ state, kind, refId, teams, onClose, onOpenDiscussion }: Shown): ReactNode {
+function discussionPanel({ state, kind, refId, onClose, onOpenDiscussion }: Shown): ReactNode {
   if (!(kind === 'discussion' && state.discussions.some(d => d.id === refId))) return null
   const discussion = state.discussions.find(d => d.id === refId)!
   const said = state.discussionPosts.filter(p => p.discussion_id === discussion.id && p.kind === 'said' && !p.passed)
@@ -255,12 +244,12 @@ function discussionPanel({ state, kind, refId, teams, onClose, onOpenDiscussion 
       <div className="insp-body">
         <p className="insp-request">{discussion.topic}</p>
         <div className="kicker">In it</div>
-        <p className="mono">{discussion.members.map(m => nameIn(state, m.agent_id, teams)).join(' · ')}</p>
+        <p className="mono">{discussion.members.map(m => nameIn(state, m.agent_id)).join(' · ')}</p>
         <div className="kicker">Said last</div>
         {said.length === 0 && <p className="muted">Nothing yet.</p>}
         {said.slice(-3).map(p => (
           <p key={p.id}>
-            <span className="mono">{nameIn(state, p.agent_id, teams)}:</span> {p.content}
+            <span className="mono">{nameIn(state, p.agent_id)}:</span> {p.content}
           </p>
         ))}
       </div>
@@ -558,32 +547,7 @@ function filePanel({ kind, change, roleOf, onClose, renderChange }: Shown): Reac
 }
 
 /** Each kind of node's panel, in the order they are tried. */
-/** The Checks node (tuval-kontrol-dongusu F): its rounds, as `ChecksPanel` lists them; the canvas stays as it is. */
-function checksPanel({ state, kind, refId, onClose, openWindow }: Shown): ReactNode {
-  const run = kind === 'checks' ? state.runs.find(r => r.id === refId) : undefined
-  const data = run && checksNode(state, run, [], [])
-  if (!run || !data) return null
-  const loop = loopOf(state, run, data)
-  return (
-    <>
-      <Header
-        icon={<ListChecks size={16} />}
-        title="Checks"
-        // (Its rounds counted as the panel lists them - a pass each -, not the fix rounds the Orchestrator's strip counts.)
-        sub={
-          (loop?.tone === 'run' && loop.status) ||
-          stripOf(loop?.rounds.length ? { ...data, rounds: loop.rounds.length } : data) ||
-          'KOLONİ'
-        }
-        onClose={onClose}
-      />
-      <ChecksPanel state={state} run={run} loop={loop} openWindow={openWindow} />
-    </>
-  )
-}
-
 const PANELS = [
-  checksPanel,
   requestPanel,
   attachmentPanel,
   filesPanel,
@@ -615,7 +579,6 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
   // What had the focus when the inspector opened: it has it back when it is closed.
   const opener = useRef<Element | null>(null)
   const windowed = useApp(s => s.agentWindowId)
-  const teams = useApp(s => s.teams)
   const aside = useRef<HTMLElement>(null)
   const open = selectedId !== null
   useEffect(() => {
@@ -653,8 +616,8 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
-  // (Each agent called as its node calls it: the Lead the Orchestrator, a team's lead "<Team> lead".)
-  const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown', teams)
+  // (Each agent called as its node calls it: the Lead the Orchestrator.)
+  const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown')
   // The approved plan over a work turn's Lead (`planned:<plan's turn>`) opens as the plan turn's own node does.
   const [kind, refId] = selectedId ? selectedId.replace(/^planned:/, 'plan:').split(/:(.*)/s) : []
   // Agent and Tools nodes point at an agent; its turn is the run it belongs to.
@@ -680,7 +643,6 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
       refId,
       onClose,
       onOpenAgent,
-      teams,
       windowed,
       subAgents,
       subAgent,

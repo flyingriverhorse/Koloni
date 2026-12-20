@@ -4,15 +4,12 @@ import { useLooking } from './api/looking'
 import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
-import { ChatTeams } from './agents/ChatTeams'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
-import { RoleApproval } from './agents/RoleApproval'
 import { SpawnApproval } from './agents/SpawnApproval'
 import { staysOn } from './agents/staysOn'
-import { keptNote, turnTeams } from './agents/teamRun'
 import { CanvasView } from './canvas/CanvasView'
 import { DiscussionWindow } from './discussion/DiscussionWindow'
 import { ChangeActions } from './changes/ChangeActions'
@@ -50,7 +47,7 @@ import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
 import { loadSettings } from './state/settings'
-import { useApp } from './state/store'
+import { scopeOf, useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
 import { continuesFrom } from './topics/topics'
@@ -149,9 +146,10 @@ export function App() {
   const loadError = useApp(s => s.loadError)
   const projects = useApp(s => s.projects)
   const projectId = useApp(s => s.projectId)
+  // (The project Chats shows: followed here, so picking All projects shows at once.)
+  const scope = useApp(scopeOf)
   const conversations = useApp(s => s.conversations)
   const roles = useApp(s => s.roles)
-  const teams = useApp(s => s.teams)
   const categories = useApp(s => s.categories)
   const skills = useApp(s => s.skills)
   const providers = useApp(s => s.providers)
@@ -186,7 +184,7 @@ export function App() {
   const drafter = useApp(s => s.drafter)
   const stories = useApp(s => s.stories)
   const chatList = useApp(s => s.conversations)
-  // What waits for your word anywhere (tek-ev §1): the rail's badge, the panel and the page.
+  // What waits for your word in the project shown (tek-ev §1; `scopeOf`): the rail's badge, the panel and the page.
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
   const readyChats = useApp(s => s.readyChats)
@@ -309,6 +307,9 @@ export function App() {
   useEffect(() => {
     if (projectId) void useApp.getState().loadBacklog()
   }, [projectId, backlogWaiting])
+  // The waiting chats of the project now shown (another project opened, All projects picked) read at once, not at the
+  // Board's next reading: Ready for you reads only those shown (`loadReadyChats`).
+  useEffect(() => void useApp.getState().loadReadyChats(), [scope])
   // ...and the memory again as a turn of the folder ends - in any chat: what it put forward waits on Ready for you.
   const turnsEnded = turnsEndedOf(board)
   useEffect(() => {
@@ -499,7 +500,6 @@ export function App() {
             merge={merge}
             name={agent.name || agent.role_name}
             unfinished={agent.status === 'failed'}
-            also={agent.depth === 0 ? keptNote(turnTeams(conv, merge.run_id), conv.fileChanges, merge.run_id) : ''}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
           />
         ),
@@ -517,13 +517,6 @@ export function App() {
             command={command}
             why={conv.toolCalls.find(t => t.id === command.tool_call_id)?.why_asked}
             onDecide={decision => useApp.getState().decideCommand(command.id, decision)}
-          />
-        ),
-        renderRoleApproval: role => (
-          <RoleApproval
-            key={role.tool_call_id}
-            role={role}
-            onDecide={decision => useApp.getState().decideRole(role.tool_call_id, decision)}
           />
         ),
       }
@@ -569,7 +562,6 @@ export function App() {
       }
       git={project && <GitStatus projectId={project.id} />}
       title={conv?.conversation.title ?? 'New conversation'}
-      location={project?.exec_location}
       turns={view === 'canvas' && !settingsOpen ? setTurnsIn : undefined}
     >
       <PlanUse
@@ -667,12 +659,9 @@ export function App() {
           ? { id: conv.conversation.id, title: conv.conversation.title }
           : undefined
       }
-      dockerAvailable={health?.docker_available ?? false}
-      dockerError={health?.docker_error ?? null}
       shell={health?.shell ?? null}
       shellNote={health?.shell_note ?? null}
       onSave={useApp.getState().saveProjectSettings}
-      onUseKoloni={useApp.getState().takeKoloniSettings}
     />
   )
 
@@ -682,7 +671,6 @@ export function App() {
       key={picked('agents')?.n}
       picked={picked('agents')?.id}
       roles={roles}
-      teams={teams}
       providers={providers}
       skills={skills}
       onOpenSkills={name => go('tools', name ? `skill:${name}` : 'skills')}
@@ -691,11 +679,9 @@ export function App() {
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
       onPatch={useApp.getState().patchRole}
-      // (The store's own team and category methods, by their names.)
-      teamActions={useApp.getState()}
       categories={categories}
+      // (The store's own category methods, by their names.)
       categoryActions={useApp.getState()}
-      recipeActions={useApp.getState()}
       knowledgeActions={useApp.getState()}
       knowledge={knowledge ?? undefined}
       onOpenKnowledge={() => setView('knowledge')}
@@ -824,8 +810,8 @@ export function App() {
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
         onPlan={async (message, typed, pasted) => {
-          // (KOLONİ's words, sent unshown: its chat at Auto-edit files, the lowest level, as one KOLONİ opens itself - and into it)
-          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'auto_edit' })
+          // (KOLONİ's words, sent unshown: its chat at Full auto, the lowest level, as one KOLONİ opens itself - and into it)
+          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'full_auto' })
           // (what the user typed of it is theirs: KOLONİ's words around it are not - `Message.typed`)
           await useApp.getState().send(message, { typed, pasted }, id)
           setView('canvas')
@@ -944,6 +930,7 @@ export function App() {
       conversations={conversations}
       projects={projects}
       board={everywhere}
+      scope={scope}
       onArchive={useApp.getState().archiveConversation}
       onDelete={useApp.getState().deleteConversations}
       currentId={conv?.conversation.id ?? null}
@@ -990,40 +977,6 @@ export function App() {
       onSaysProvider={setStepsSayProvider}
     />
   )
-  /** The open chat's teams, over the canvas. */
-  const chatTeams = () =>
-    conv && (
-      <ChatTeams
-        conversation={conv.conversation}
-        agents={conv.agents}
-        runs={conv.runs}
-        onStop={useApp.getState().stopTeam}
-        onFinish={useApp.getState().finishTeam}
-        teams={teams}
-        onRecipes={() =>
-          useApp
-            .getState()
-            .recipes(null)
-            .then(read => read.recipes)
-        }
-        onChange={useApp.getState().setChatTeams}
-        project={project && conv.conversation.project_id === project.id ? project : null}
-        onDefault={useApp.getState().saveProjectSettings}
-        roles={roles}
-        providers={providers}
-        onRoleModels={() => useApp.getState().roleModels(conv.conversation.id)}
-        // (The role's own model, as "A model of its own" on its card sets it: no tier left to pick another.)
-        onRunOn={(roleId, providerId, modelId) =>
-          useApp.getState().patchRole(roleId, {
-            provider_id: providerId,
-            model_id: modelId,
-            tier: null,
-            tier_min: null,
-            tier_max: null,
-          })
-        }
-      />
-    )
   const canvasPage = () => (
     <>
       {/* The canvas fills the stage; the chat lies over its left edge, open, or its bottom left corner, closed. */}
@@ -1050,11 +1003,7 @@ export function App() {
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)
             if (kind === 'memory') setView('memory')
           }}
-          onStopTeam={useApp.getState().stopTeam}
-          onFinishTeam={useApp.getState().finishTeam}
-          teams={teams}
         />
-        {chatTeams()}
         {conv && agentWindowId && (
           <AgentWindow
             state={conv}

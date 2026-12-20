@@ -26,7 +26,6 @@ from app.api.deps import (
 )
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
-from app.api.teams import chat_rows
 from app.api.usage import over_budget
 from app.db.models import (
     Agent,
@@ -40,7 +39,6 @@ from app.db.models import (
     Command,
     Compare,
     Conversation,
-    ConversationTeam,
     Discussion,
     DiscussionPost,
     FileChange,
@@ -101,10 +99,10 @@ from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
 
 router = APIRouter(prefix="/api", tags=["conversations"])
-# The permission levels, from the one that asks most to the one that asks nothing.
-LEVELS = ("auto_edit", "full_auto")
+# The permission levels, from the narrowest up (one since 0.2.1: Auto-edit is gone).
+LEVELS = ("full_auto",)
 # Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
-LEVEL_NAMES = {"auto_edit": "Auto-edit files", "full_auto": "Full auto"}
+LEVEL_NAMES = {"full_auto": "Full auto"}
 # A chat above the level the box showed as the user acted (`refuse_above_shown`).
 ABOVE_SHOWN = (
     "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
@@ -190,9 +188,9 @@ def _made(
     """A new chat as Settings › How agents work › A new chat starts with says (`new_chat`) - its
     level only where the request is from the app's own page: one that says nothing of where it
     is from (a command an agent runs against the app's address) is not the user's, and its chat
-    starts at Auto-edit files (raising a chat's level is the user's alone, `patch_conversation`;
-    a message, too, `post_message`). What the page picked for it (`NewChatIn`) is taken in place
-    of Settings'; from elsewhere only Plan first on, which narrows."""
+    starts at the lowest level, Full auto (raising a chat's level is the user's alone,
+    `patch_conversation`; a message, too, `post_message`). What the page picked for it (`NewChatIn`)
+    is taken in place of Settings'; from elsewhere only Plan first on, which narrows."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
@@ -499,7 +497,6 @@ async def snapshot(
         "allowed_web": [allowed_web_out(rule) for rule in web_rules],
         "agents": [agent_out(agent) for agent in agents],
         "channel_messages": [channel_message_out(message) for message in channel],
-        "pending_roles": request.app.state.runner.pending_roles(conversation_id),
         "pending_skills": request.app.state.runner.pending_skills(conversation_id),
         "questions": [question_out(question) for question in questions],
         "discussions": [discussion_out(session, talk) for talk in discussions],
@@ -740,25 +737,6 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
         conversation.page_scripts = body.page_scripts
 
 
-def _change_teams(
-    session: Session, request: Request, conversation: Conversation, body: ConversationPatch
-) -> None:
-    """Apply the teams a patch picks (the user's, from the app's own page)."""
-    if body.teams_mode is not None or body.teams is not None:
-        # Which roles its agents may open: the user's to say, from the app's own page.
-        require_own_origin(request)
-        mode = body.teams_mode or conversation.teams_mode
-        rows = chat_rows(session, mode, body.teams)
-        if mode not in ("manual", conversation.teams_mode):
-            conversation.teams = []  # (going to Manual, the Lead's picks stay, to be changed)
-        conversation.teams_mode = mode
-        if rows is not None:
-            conversation.teams = [
-                ConversationTeam(**row, picked_by="user", position=at)
-                for at, row in enumerate(rows)
-            ]
-
-
 def _change_effort(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     """Apply the Lead's effort level (the user's, from the app's own page)."""
     if "lead_effort" in body.model_fields_set:  # null: the Lead role's level
@@ -839,8 +817,7 @@ async def patch_conversation(
     """Change a chat's title, folder, permission level, settings, archived mark or model.
     From a request that does not say it is from the app's own page only the title, a lower
     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
-    change is 403 from there. A level other than Full auto is 409 while an agent works with its
-    own tools."""
+    change is 403 from there."""
     conversation = _conversation(session, conversation_id)
     # (put away while an agent of it works on: stop it first, as for a move or a delete)
     if body.archived and (why := outlived(session, Run.conversation_id == conversation.id)):
@@ -858,16 +835,8 @@ async def patch_conversation(
             # of an MCP server's tool neither: the user's to give from the app's own
             # page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
-        lowering = body.permission_mode != "full_auto"
-        if lowering and request.app.state.runner.native_active(conversation_id):
-            raise HTTPException(
-                409,
-                "An agent is working with its own tools, which KOLONİ cannot stop to ask "
-                "about. Stop the turn before lowering the permission level.",
-            )
         conversation.permission_mode = body.permission_mode
     _change_switches(request, conversation, body)
-    _change_teams(session, request, conversation, body)
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
@@ -892,23 +861,6 @@ async def patch_conversation(
 
 
 @router.post(
-    "/conversations/{conversation_id}/teams/{team_id}/stop",
-    response_model=ConversationOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def stop_team(
-    conversation_id: str, team_id: str, request: Request, session: Session = Depends(get_session)
-):
-    """The user's Stop on one of a chat's teams: its agents stop at their next
-    step, its row says so; the other teams go on."""
-    _conversation(session, conversation_id)
-    if why := request.app.state.runner.stop_team(conversation_id, team_id):
-        raise HTTPException(409, why)
-    session.expire_all()
-    return conversation_out(_conversation(session, conversation_id))
-
-
-@router.post(
     "/conversations/{conversation_id}/warnings/{warning_id}/false-alarm",
     response_model=WarningOut,
     dependencies=[Depends(require_own_origin)],
@@ -920,23 +872,6 @@ def false_alarm(conversation_id: str, warning_id: int, session: Session = Depend
     if warning is None:
         raise HTTPException(404, "no such warning in this conversation")
     return warning
-
-
-@router.post(
-    "/conversations/{conversation_id}/teams/{team_id}/finish",
-    response_model=ConversationOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def finish_team(
-    conversation_id: str, team_id: str, request: Request, session: Session = Depends(get_session)
-):
-    """The user's Finish now on a chat team's running recipe: its loop goes round no
-    more, and its work is at Ready for you with what was found so far."""
-    _conversation(session, conversation_id)
-    if why := request.app.state.runner.stop_team(conversation_id, team_id, finish=True):
-        raise HTTPException(409, why)
-    session.expire_all()
-    return conversation_out(_conversation(session, conversation_id))
 
 
 @router.patch("/topics/{topic_id}", response_model=TopicOut, dependencies=[Depends(require_origin)])
@@ -1044,7 +979,7 @@ def _users_own_message(
         conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
     # The user writes in it again, from the app's own page: it is back.
     conversation.archived_at = None
-    # A role named here is the user's word for it, though off or out of the team.
+    # A role named here is the user's word for it, though off.
     run.by_user = True
 
 

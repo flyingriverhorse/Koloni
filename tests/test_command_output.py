@@ -19,9 +19,8 @@ from app.main import create_app
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_backlog import run_todo
-from tests.test_chat_flow import start_in_mode, text
+from tests.test_chat_flow import start_in_mode, text, until
 from tests.test_keep_running import serve, snap
-from tests.test_proof_background_scenarios import until
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 
@@ -187,7 +186,8 @@ def test_a_server_that_names_a_secret_file_is_read_for_that_once_only(
 def test_a_to_do_task_s_turn_reads_and_stops_the_server_it_started(
     make_client, wait_run, project_dir, gate
 ):
-    """A To-do task's turn is one the user watches (they said yes to its server's card)."""
+    """A To-do task's turn - one nobody watches - reads and stops the server it started (an
+    ordinary command: it starts with no card)."""
     executor = ScriptedExecutor([Script(LOG[:2], hold=gate)])
     client, model = make_client([serve()], executor=executor)
     model.steps.extend(
@@ -196,10 +196,6 @@ def test_a_to_do_task_s_turn_reads_and_stops_the_server_it_started(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     client.post(f"/api/projects/{pid}/backlog", json={"title": "serve it"}, headers=ORIGIN)
     cid = run_todo(client, pid)["conversation_id"]  # (a turn on the task's words)
-    (asked,) = until(
-        lambda: [c for c in snap(client, cid)["commands"] if c["status"] == "proposed"]
-    )
-    client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=ORIGIN)
     done = wait_run(client, cid, snap(client, cid)["runs"][0]["id"])
     ((status, said),) = results(done, "command_output")
     assert status == "succeeded" and "GET / 500 boom in handler" in said, said

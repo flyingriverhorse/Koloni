@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './deriveGraph'
 import { foldAll, foldGraph } from './foldGraph'
-import { COL_GAP, FILES_HEAD, FOUND_GAP, NODE_H, NODE_W, ROW_GAP, keepInside, layoutGraph } from './layout'
+import { COL_GAP, FILES_HEAD, FOUND_GAP, NODE_H, NODE_W, ROW_GAP, bendOf, keepInside, layoutGraph } from './layout'
 import { topicOf } from './thread.fixtures'
 import { oneTurn } from './turns'
 
@@ -521,38 +521,15 @@ test('an approved plan stands over the Lead of its work turn, the request level 
   expect(pos['request:a']).toEqual({ x: 0, y: 2 * row })
 })
 
-/** The Checks node of lines as the browser draws it (canvas.css): head 30, body padding 2 × 6, a line 11.5 px × 1.45, gap 4. */
-const drawnH = (rows: number) => Math.max(NODE_H, 30 + 12 + rows * 11.5 * 1.45 + (rows - 1) * 4)
-
-// 30 Nov (the user's picture): a turn's Checks with four lines was laid out as a node of two, and covered what stood under it.
-test.each([
-  [1, false],
-  [2, false],
-  [4, false],
-  [4, true],
-  [6, false],
-])('the Checks node of %i lines (running: %s) takes its room: the next turn stands under it', (n, live) => {
-  const lines = Array.from({ length: n }, (_, i) => ({ state: 'passed', text: `check ${i}` }))
-  const running = live ? { command: 'python -m pytest', since: null } : null
-  const checks = node('checks:a', 'checks', 'a', undefined, { runId: 'a', leadId: 'a', running, lines, rounds: 0 })
-  const placed = rects([node('request:a', 'request', 'a'), agentNode('a'), checks, node('request:b', 'request', 'b')])
-  const [box, next] = [placed.get('checks:a')!, placed.get('request:b')!]
-  const row = NODE_H + ROW_GAP
-  expect(box).toMatchObject({ x: FIRST, y: row })
-  expect(box.h).toBeGreaterThanOrEqual(drawnH(n + (live ? 1 : 0)))
-  expect(next.y).toBeGreaterThanOrEqual(box.y + box.h + ROW_GAP)
-  // (One or two lines: a node's height, as before - nothing of an ordinary turn moves.)
-  if (n <= 2 && !live) expect(next.y).toBe(2 * row)
-})
-
 test('21 Nov: a compare turn’s second Everyone card stands beside its own Orchestrator, as the first does', () => {
   // (Its card keeps its own run's id: it was laid out as an agent's card, one column further right on a long line.)
   const state = convState({
     runs: [run('s1', 'completed', { compare_id: 'cmp' }), run('s2', 'completed', { compare_id: 'cmp' })],
     messages: [userMessage('s1', 'compare it'), { ...userMessage('s2', 'compare it'), id: 'm-s2' }],
-    agents: [agent('s1', 'completed'), agent('s2', 'completed')],
+    // (Each Lead was given a fact from the memory: each side has an Everyone card.)
+    agents: [agent('s1', 'completed', { facts_given: ['f'] }), agent('s2', 'completed', { facts_given: ['f'] })],
   })
-  const g = foldGraph(oneTurn(deriveGraph(state, [], [{ path: 'notes.md', at: '2026-10-05T10:00:00Z' }]), 's1'), {})
+  const g = foldGraph(oneTurn(deriveGraph(state), 's1'), {})
   expect(g.nodes.filter(n => n.kind === 'shared').map(n => n.id)).toEqual(['shared:s1:top', 'shared:s2:top'])
   const { positions: pos, lines } = layoutGraph(g.nodes, g.edges)
   for (const side of ['s1', 's2']) {
@@ -563,4 +540,11 @@ test('21 Nov: a compare turn’s second Everyone card stands beside its own Orch
     expect(lines[`shared:shared:${side}:top`], side).toBeDefined()
   }
   expectSound(g.nodes)
+})
+
+test('a line close to the box it goes to is bent half way; farther, just left of that box; leftward, never under the cards', () => {
+  // (React Flow's 20 px stubs crossed and stepped back where the two were about 21 px apart.)
+  expect(bendOf(514, 535)).toEqual({ centerX: 524.5, offset: 0 })
+  expect(bendOf(500, 545)).toEqual({ centerX: 525 })
+  expect(bendOf(600, 300)).toEqual({ centerX: 280 })
 })

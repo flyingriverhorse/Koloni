@@ -1,7 +1,8 @@
 """Full auto's judge, its gate (`RiskJudgeMixin`): at Full auto, before a command the list does not
 stop runs, a small model is asked once whether it is risky (`app.judge.risk_judge`). Some of the
 list's own cards are put to it too, in place of the card: a plain delete, emptying, throw-away or
-stop by name in the folder, and a push of the feature branch (`_risk_takes`, `_push_takes`)."""
+stop by name in the folder (`_risk_takes`). A push is not its: it goes on one key, the push
+question (0.2.1, `_push_goes`) - run, or refused and its agent told why, never a card."""
 
 import asyncio
 import hashlib
@@ -14,11 +15,10 @@ from typing import TYPE_CHECKING, NamedTuple
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import git, judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.judge_room_mixin import JudgeRoomMixin
-from app.checked import ledger, proof, proof_style
+from app.checked import ledger, proof
 from app.db.judge_models import JudgeAllowed
 from app.db.models import (
     Command,
@@ -31,12 +31,12 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import no_room, push_ask, push_judge, risk_judge
+from app.judge import masking, no_room, push_ask, push_judge, risk_judge
+from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (named here too)
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
-from app.memory import one_line
-from app.shell import commands, secret_set
+from app.shell import commands, link_reads, planted, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _BLOCKS,
@@ -76,27 +76,70 @@ NO_MODEL = (
     "model the Fast tier"
 )
 NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' Judge's)
-# What the list's own card of a force push adds where the model that would answer was not
-# measured for it (`risk_judge.MEASURED_FOR`) - true of a model asked as the chosen one could not
-# be too.
-NOT_MEASURED = (
-    "Full auto's judge does not decide a force push with the model it would ask now: that needs a "
-    "model measured for it - Claude Code's haiku, or Codex's gpt-6-luna run as a session, on its "
-    "own service - as your Judge model (Settings › When you’re asked) or, none chosen, the Fast "
-    "tier's first, and that model able to answer."
-)
 OVER_LIMIT = "the work on this message is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
-# A push both keys let go whose user's words changed while they were read (`_push_goes`).
-WORDS_MOVED_PUSH = "your words changed while KOLONİ read them for this push"
+# A push refused (0.2.1: no card) - what its agent is told: `push_judge.PUSH_NO` (the push
+# question's no) or `PUSH_HELD` (a hold of KOLONİ's own). The holds (`_push_held`, `_push_takes`,
+# `_push_goes`):
+CLI_PUSH = (
+    "a CLI's own shell sends a push KOLONİ cannot hold to what was looked at - use KOLONİ's git "
+    "tool, action push"
+)
+# A push from an agent's working copy is asked as the Orchestrator's is (0.2.1, the owner): its pin,
+# its config's look and what it sends are read in its branch's worktree. Where there is none, git
+# has nothing of its work to push - mechanics, said as they are:
+COPY_NOT_MADE = (
+    "this agent has no working copy yet, so none of its work is committed to push - a push now "
+    "would send the project's branch, not its work"
+)
+COPY_NO_GIT = (
+    "this agent's working copy is a copy of the files, not a git worktree of the project: there "
+    "is no branch of its work to push from it - its work goes out by take_in"
+)
+# A push from a working copy of another branch than its own (`_push_takes`: `Copy.branch`) - the
+# owner opened another branch's push for his chat with the Orchestrator, not a sub-agent's
+# (k-push-3).
+COPY_OWN_BRANCH = (
+    "an agent's working copy pushes only its own branch: the Orchestrator pushes the project's "
+    "branches"
+)
+# ...said with the forms `push_judge.read` reads, exactly (k-push-2 G106).
+NOT_READ_PUSH = (
+    "KOLONİ reads only one plain push line, alone, run at the project's top folder: `git push`, "
+    "`git push origin`, `git push [-u] origin <branch>` (any branch of the project's by name, "
+    "main or master too), `git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or "
+    "-f, --force; main or master too), `git push [-u] [--force-with-lease] <remote> <branch>` "
+    "(the branch checked out; main never forced there), `git push <remote> --delete <branch>`, "
+    "`git push <remote> tag <tag>` - or the git tool's push, which never forces - where no form "
+    "fits, say in your answer what was not pushed"
+)
+# The git tool's own push of a branch whose upstream has another name (`feature:develop`): a line
+# `push_judge.read` does not read - KOLONİ sends a branch under its own name alone.
+# shortcut: read `<branch>:<other>` (the pin already sends `<sha>:refs/heads/<name>`) once a user
+# needs such a push at Full auto; `refused`'s upstream and origin looks hold to one name today.
+NOT_READ_TOOL_PUSH = (
+    "the git tool's push here sends the branch to its upstream, a branch of another name, and "
+    "KOLONİ sends a branch at Full auto only under its own name - so nothing was sent: the user "
+    "can push it themselves"
+)
+PUSH_FAILED = "KOLONİ's look at this push failed (on its log)"
+WORDS_MOVED_PUSH = (
+    "the user wrote while KOLONİ read their words for this push - the same push may be asked again"
+)
+# A push that went where the judge could not look (`_push_goes`): on the record and its row, said
+# plainly (the owner, 19 Dec 2026).
+NOT_LOOKED_PUSH = (
+    "KOLONİ's judge could not look at this push ({why}): it went on the Orchestrator's own "
+    "reading of the user's words"
+)
 # ...and said once a turn in the chat, as such cards may come one after another.
 NOT_ASKED_LINE = (
     "Full auto's judge could not be asked in this answer: {why}. Each command it would look at "
     "asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
-# A check's command that asks where no card can be put up (the Lead's own copy - a recipe's at
-# Ready for you, its branch, Close the story): not run, and the way to have it run said.
+# A check's command that asks where no card can be put up (the Lead's own copy - its branch,
+# Close the story): not run, and the way to have it run said.
 NO_CARD_HERE = "no card can be shown here"
 MAKE_IT_YOURS = (
     "make it your own test command on the project map (Project page › Tests and git) to have it run"
@@ -174,7 +217,7 @@ class _Files(NamedTuple):
     found is all the line runs *by name* (`exact`: no option that loads more, no shell's code
     around it, no settings of the folder's its runner loads first). What that program imports in
     turn - even a file of the folder's beside it shadowing a standard module (`json.py` beside
-    `x.py`) - is not hashed (a known limit of the judge's: `planted_program`'s shortcut)."""
+    `x.py`) - is not hashed (a known limit of the judge's)."""
 
     names: list[str]
     exact: bool
@@ -263,7 +306,7 @@ def _plain_tool(words: list[str]) -> _Files:
     other option or form - another folder or project (`-C`, `--prefix`, `-w`, another context),
     `npx`, `npm exec`, `yarn node` - is _NONE: its file is not the one it runs.
     shortcut: what a makefile's recipe, a package script or a Dockerfile runs besides is not
-    hashed, as what a program imports is not (`planted_program`'s shortcut)."""
+    hashed, as what a program imports is not."""
     program, rest = _program(words[0]), words[1:]
     if program == "make":
         named = rest[1:2] if rest[:1] == ["-f"] else []
@@ -395,15 +438,12 @@ def _only_fetches(program: str, words: list[str]) -> bool:
     return True
 
 
-def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> bool:
+def _agents(factory, cid: str, root: Path, path: Path) -> bool:
     """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
-    turn of the project's, still stands (`proof_style.still_written`: not only the newest - E
+    turn of the project's, still stands (`planted.still_written`: not only the newest - E
     written, committed on a branch, E2 written on another and the first checked out again is E,
-    the agent's) - or, with `scratch`, in the agents' scratch, theirs whoever wrote it there
-    (`workspace.in_scratch`)."""
+    the agent's)."""
     rel = path.relative_to(root.resolve()).as_posix()
-    if scratch and in_scratch(rel):
-        return True
     with factory() as session:
         found = session.execute(
             select(FileChange.path, FileChange.after_sha)
@@ -417,17 +457,7 @@ def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> 
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
-    return bool(proof_style.still_written(root, found))
-
-
-def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:
-    """The file `command` runs by its name (`_named_file`) where an agent wrote it (`_agents`):
-    its full path. None: no such file, one out of `root`, or the user's own (none on record, or
-    changed since). Blocking: off the event loop.
-    shortcut: by the line's first file alone - one it imports, or a tool an agent changed but
-    did not write, is not seen (the judge's known limits)."""
-    path = _named_file(root, command, cwd)[0]
-    return path if path is not None and _agents(factory, cid, root, path) else None
+    return bool(planted.still_written(root, found))
 
 
 def _digest(path: Path) -> str:
@@ -462,31 +492,6 @@ def _builds_and_runs(command: str) -> bool:
     return len(words) > 1 and (_program(words[0]), words[1].lower()) in _BUILDS_AND_RUNS
 
 
-def _measured_pick(session, picked, lock: frozenset[tuple[str, str]]) -> bool:
-    """Whether the judge model picked to answer (`judge_pick`'s) is one of `lock`'s, run as it was
-    measured (`judge.measured`: on its own service, a session or Claude Code natively, no setup or
-    environment of the user's that points it elsewhere) - and the user's own pick, or with none
-    made the Fast tier's first: never one asked as the chosen one could not be (`_judge_model`)."""
-    chosen = judge_chosen(session)
-    fallback = chosen is not None and (picked[0].provider_id, picked[1]) != chosen
-    provider = session.get_one(Provider, picked[0].provider_id)
-    return not fallback and judge.measured(provider, picked[1], lock)
-
-
-def _lock(pushed: dict | None) -> frozenset[tuple[str, str]] | None:
-    """The judge models a line put to the judge may be asked of (`_risk_asked`): a force push's
-    (`_push_takes`' look: `force`), those measured for it; None - any - for every other line (a
-    push to main is guarded by the day's question alone, `judge.DAY_MEASURED`: one set)."""
-    return risk_judge.MEASURED_FOR["force_push"] if (pushed or {}).get("force") else None
-
-
-def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str, dict | None]:
-    """The list's own card given back (`_risk_judged`), its sentence as it is - and where the judge
-    was not asked as its model was not measured for a force push, that said after it."""
-    unmeasured = (record or {}).get("why") == NOT_MEASURED
-    return (f"{found[0]} {NOT_MEASURED}" if unmeasured else found[0]), found[1]
-
-
 def _never_allowed(command: str, line: str, blind: bool = False) -> bool:
     """Whether a line may never run on the user's Allow on "Not done this turn": a push (forced
     too), a send off this machine (`harms` but no delete or overwrite: `danger`), anything asked at
@@ -509,11 +514,13 @@ def _never_one(command: str, line: str, blind: bool) -> bool:
 
 
 def _refused(judged: object) -> bool:
-    """Whether a command's record of the judge is its refusal (Refuse and go on)."""
+    """Whether a command's record of the judge is its refusal (Refuse and go on) - not a push's
+    (`not_pushed`: the push question's, or KOLONİ's hold), which no cap counts."""
     return (
         isinstance(judged, dict)
         and judged.get("kind") == "risk"
         and judged.get("verdict") == "refuse"
+        and not judged.get("not_pushed")
     )
 
 
@@ -529,22 +536,15 @@ class _Seen(NamedTuple):
     program: tuple[str, str | None, int] | None
     digest: str
     earlier: list[str]
+    leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
+    links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
 
 
-def _named_in(root: Path, push: dict) -> str:
-    """Why a push both keys let go is its card after all, "" for none: the git tool's last look
-    (`_looked_again`) of the very commit pinned - a secret by its name in what it brings in, by
-    what the remote itself holds, or that look not read. A delete sends no commit."""
-    from app.agent.git_tool_mixin import _looked_again  # (a cycle: by `app.agent`)
-
-    if push.get("delete"):
-        return ""
-    to = {"remote": push.get("remote") or "origin", "to": push["to"], "publish": False}
-    try:
-        _looked_again(root, to, push.get("sends") or push["tip"], then="")
-    except git.Refused as refused:  # (git's words, or the remote's: one line, cut)
-        return one_line(str(refused))[:600] or "what the push would send could not be read"
-    return ""
+def _pinned(digest: str, links: str) -> str:
+    """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
+    Run or "don't ask again" kept for a line does not cover it once a link is re-pointed. As it
+    was where there are none: a kept key of before holds."""
+    return hashlib.sha256(f"{digest}\0{links}".encode()).hexdigest() if links else digest
 
 
 class RiskJudgeMixin(JudgeRoomMixin):
@@ -553,38 +553,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     def _card_on(self: "AgentRunner", call_id: str | None, why: str) -> str:
         """The message a card of KOLONİ's own run goes under (`_run_in_copy`): its agent's spawn
-        call's. The Lead has none - its own copy, a recipe's at Ready for you - nor has a call
+        call's. The Lead has none - its own copy - nor has a call
         whose row is gone: the command is not run, never unasked (`_GateRefused`)."""
         with self._factory() as session:
             call = session.get(ToolCall, call_id) if call_id else None
             if call is not None:
                 return call.message_id
         raise _GateRefused(NO_CALL_FOR_CARD.format(why=why))
-
-    async def _tests_judged(
-        self: "AgentRunner", ctx: Ctx, run: proof.TestRun, line: str, root: Path
-    ) -> tuple[str, dict | None]:
-        """KOLONİ's own run of a test line that is not the user's - one the Orchestrator named -
-        judged as an agent's own `run_command` is (`_command_call`): Full auto's judge on it in
-        `run.cwd` of `root` (`_risk_judged`: its switch, places, prompt and cache; whatever
-        fails, its card), its reason - a card, at every level (`_run_in_copy`'s `why`) -, its
-        record. The line judged:
-        `run.command` where that is ordinary work (the coverage flags KOLONİ adds to `line` are
-        its own, no other work); else `line`, as it will run - so its verdict, cache and a Run on
-        its card are of one line.
-        The user's own line and an approved CI line are not judged when KOLONİ runs them
-        (("", None)); an agent's `run_command` of the user's own line is, where it runs a
-        program an agent wrote (`_risk_judging`)."""
-        if run.yours or run.ci:
-            return "", None
-        # (where it runs and the project's own root, as `_risk_line` reads it: its venv's Python)
-        here = (root / run.cwd, Path(ctx.root)) if ctx.root else None
-        plain = await asyncio.to_thread(risk_judge.ordinary, run.command, True, here)
-        judged = run.command if plain else line
-        reason, record = await self._risk_judged(
-            ctx, judged, run.cwd, root, ("", None), exempt=False, shell=self._own_shell(ctx)
-        )
-        return reason, record
 
     async def _risk_judged(
         self: "AgentRunner",
@@ -607,8 +582,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         is). ("", record) - it runs, its record "fine";
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
-        Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's too); not judged:
-        any other turn, a line the user lets
+        Judged in any turn (a To-do task's too); not judged: a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
         (`AppSettings.full_auto_judge`, read at each command; every judge refused for want of
@@ -621,62 +595,67 @@ class RiskJudgeMixin(JudgeRoomMixin):
         the project's root in a turn that is no job's nor a To-do task's (`_risk_line`: never a
         broad one, `risk_judge.broad_rule`, nor one that runs a program an agent wrote), one they
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
-        card unasked:
-        `risk_judge.risky_unasked`; one with no model to ask, `_risk_asked`.
-        `tool`: the git tool's line - its push looks again as it runs (`_git_pinned`).
+        read, an ordinary line or a ruled one is judged all the same, whatever its words, where
+        git tracks a link in the folder that leads out of the project or onto a secret or
+        `.koloni` in it (`link_reads.tracked_away`) - or, where no git says what the folder holds,
+        where a path it names lands so (`link_reads.leads_away`, a best effort); the judge is told
+        the list ("links") and where a path it names lands ("leads") of any line, and a key kept
+        for its line holds only while the list is the same. A card unasked:
+        `risk_judge.risky_unasked` (of the list and where a link leads too: `LEADS_UNASKED`); one
+        with no model to ask, `_risk_asked`.
+        `tool`: the git tool's line - its push looks again as it runs (`_git_pinned`). `cli`: a
+        CLI's own shell's line.
         `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
         never spends its Lead's allowance (`_not_asked`).
         `known`: False where `cwd` is no fact (a CLI's folder not known, or its model's word):
         then no program is read. Nothing is kept for such a line - neither its verdict, nor a Run
         on its card -, nor for one but where the file it runs was found, hashed, and is all it
         runs (`_named_file`), or it runs none of the folder's code (`_no_local_code`): what it
-        runs may change unseen, the same words in another folder be another line. `shell`: the
-        one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no escape).
+        runs may change unseen, the same words in another folder be another line. A line judged
+        only for the links git tracks keeps its verdict for the turn all the same, its folder known
+        or not (by its words, the list and where its path leads: never a Run on its card).
+        `shell`: the one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no
+        escape).
         In a turn at Full auto that is no job's its own "risky" may be refused instead
-        (`_risk_refuses`), never a push's.
+        (`_risk_refuses`).
         Whatever goes wrong in it but a Stop is its card, never a run nor a refusal.
         As Claude Code's auto mode does, the list's own card that is the judge's to decide
         (`_risk_takes`: a plain delete, emptying, throw-away or stop by name in the folder, in a
-        watched turn; `_push_takes`: a plain push of the feature branch) is put to it too - its
-        "risky" kept for the turn, never its "fine" nor a Run on its card -, and runs only on the
-        model's own "fine", what it names looked at again (`risk_judge.on_disk`, `_push_takes`);
-        any other answer but its "risky" (no verdict, not asked, the switch off) gives the card
-        back - and a push's "fine" runs only where a sentence of the user's asks for it besides
-        (`_push_goes`: the second key; else its card). So is a force push of the feature branch
-        (`_push_takes`) - asked only of a model measured for it (`_lock`, `_risk_asked`); on
-        another its card says so (`NOT_MEASURED`).
+        watched turn) is put to it too - its "risky" kept for the turn, never its "fine" nor a Run
+        on its card -, and runs only on the model's own "fine", what it names looked at again
+        (`risk_judge.on_disk`); any other answer but its "risky" (no verdict, not asked, the switch
+        off) gives the card back.
+        A push (`push_judge.pushes`) is not the judge's (0.2.1): in a chat with a project, whatever
+        the judge's switch says (`_push_judged_on`), it goes on one key, the push question
+        (`_push_goes`) - run, or refused and its agent told why (`_push_refused`), never a card; a
+        CLI's own push, and one from a working copy git holds no branch of, are refused first,
+        whatever else asks (`_push_held`). A reason of KOLONİ's own (`exempt`: one asked at every
+        level - Web off, a branch's, a secret's) keeps its card.
         A sub-agent's "fine" in a watched turn holds only in its copy, made before the
         judge looked (`CommandRunner.run`'s `seen`; none made yet: its card)."""
+        pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
+        if pushes and (held := self._push_held(ctx, cli)):
+            return self._push_refused(held)
         if exempt:
             return found
+        if pushes:
+            try:
+                return await self._push_goes(ctx, command, cwd, (root, known), found, tool)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.warning("run %s: KOLONİ's look at a push failed", ctx.run_id, exc_info=True)
+                return self._push_refused(PUSH_FAILED)
         try:
             # (the list's own card stays one where the look at it fails: below)
             takes = self._risk_takes(ctx, command, cwd, root, found, known, shell)
-            # (a CLI's own shell runs its push by name - KOLONİ cannot pin it: never on a word)
-            skip = takes or cli
-            pushed = None if skip else await self._push_takes(ctx, command, cwd, root, found, known)
-            pushes = pushed is not None
-            takes = takes or pushes
             if found != ("", None) and not takes:
                 return found
-            watched = self._full_auto(ctx)
-            if not watched:
-                return found if takes else ("", None)  # (a level changed meanwhile: its card)
-            lock = _lock(pushed)
-            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock, spends)
+            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, spends)
             if takes and not (judged[1] or {}).get("looked"):
-                return _the_lists(found, judged[1])
-            # (a push it calls risky: its card, never refused, nor counted among its refusals -
-            # `_risk_refuses` - saying why as its own card does, `CARD` with its sentence masked)
-            if pushes and judged[0]:
-                return judged[0], found[1] or judged[1]
+                return found
             # (what it names looked at again once the judge said fine - a link may have been
-            # made meanwhile, a push's repository moved; KOLONİ's own command is looked at once
-            # more as it runs: `_gate_open`, and a push's branch and commit: `push_judge.moved`)
-            if pushed is not None:  # (its "fine": the second key, `_push_goes`)
-                return await self._push_goes(
-                    ctx, command, cwd, (root, known), found, judged, pushed, tool
-                )
+            # made meanwhile; KOLONİ's own command is looked at once more as it runs: `_gate_open`)
             if (
                 takes
                 and not judged[0]
@@ -704,9 +683,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """Whether the list's own card (`found`: its reason, and no record) is Full auto's judge's
         to decide: each harm of the line
         one it takes (`risk_judge.judges`), where it runs a fact (`known`), in a turn the user
-        watches at Full auto - not a To-do task's -, and what it names on the disk where it is
-        written (`risk_judge.on_disk`, under `root`). Auto-edit and every other turn nobody
-        watches keep the list as it is. `push`: a push's, whose line and
+        watches - not a To-do task's -, and what it names on the disk where it is written
+        (`risk_judge.on_disk`, under `root`). Every turn nobody watches keeps the list as it is.
+        `push`: a push's, whose line and
         repository `_push_takes` reads - the turn alone is looked at here."""
         reason, record = found
         line = with_cwd(command, cwd)
@@ -716,16 +695,56 @@ class RiskJudgeMixin(JudgeRoomMixin):
             and record is None
             and ctx.run_id not in self._todo_turns
             and (push or risk_judge.judges(line, shell))
-            and self._full_auto(ctx)
             and (push or risk_judge.on_disk(root, line))
         ):
             return False
         return self._watched(ctx)
 
     def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the user watches this turn at Full auto: not a To-do task's - where the judge
-        decides in place of a card (the list's own, a read outside the project)."""
-        return ctx.run_id not in self._todo_turns and self._full_auto(ctx)
+        """Whether the user watches this turn: not a To-do task's - where the judge decides in
+        place of a card (the list's own, a read outside the project)."""
+        return ctx.run_id not in self._todo_turns
+
+    def _push_judged_on(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether a push in `ctx`'s turn goes the push question's way (`_push_goes`): in a chat
+        with a project - whatever Full auto's judge's switch says (the push question is a push's
+        own key, never the judge's: 0.2.1)."""
+        with self._factory() as session:
+            conversation = session.get(Conversation, ctx.cid)
+            return conversation is not None and project_of(session, conversation) is not None
+
+    def _push_held(self: "AgentRunner", ctx: Ctx, cli: bool) -> str:
+        """Why a push is refused whatever else is said of it, "" for none: a CLI's own shell's
+        (`CLI_PUSH`: KOLONİ cannot hold what it sends to what was looked at); one from a working
+        copy not made yet (`COPY_NOT_MADE`) or made of files, no branch's worktree (`COPY_NO_GIT`)
+        - mechanics: git there holds nothing of its work. A push from a branch's worktree is asked
+        as any push is (`_push_takes` reads it there)."""
+        if cli:
+            return CLI_PUSH
+        if (owner := self._works_in(ctx)) is None:
+            return ""
+        copy = self._copies.get(owner)
+        if copy is None:
+            return COPY_NOT_MADE
+        return "" if copy.branch and copy.push_at is not None else COPY_NO_GIT
+
+    @staticmethod
+    def _push_refused(
+        why: str,
+        model: str = "",
+        no: bool = False,
+        pr: bool = False,
+        push: dict | None = None,
+        said: dict | None = None,
+    ) -> tuple[str, dict]:
+        """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
+        (`no`, `model` answered it; `said`: its own fields, kept as `judge_said`) or KOLONİ's hold,
+        told as one that says how to send it where its why does (`push_judge.tells_a_way`, a line
+        not read, a CLI's own); `pr`: a pull request's; `push`: what was looked at, for the
+        answer's end line (`_not_pushed_said`)."""
+        again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
+        record = push_judge.refusal(why, model, no, pr, again, push)
+        return "", {**record, "judge_said": said} if said else record
 
     async def _push_takes(
         self: "AgentRunner",
@@ -736,51 +755,40 @@ class RiskJudgeMixin(JudgeRoomMixin):
         found: tuple[str, dict | None],
         known: bool,
         remote: bool = False,
-    ) -> dict | None:
-        """Whether a plain push of the branch checked out to its own origin (`push_judge.read`)
-        is Full auto's judge's to decide, in a watched turn (`_risk_takes`) - the list's card (the
-        judge reads the user's words too; a push it does not take keeps that card) -, run at the
-        project's own top (not a
-        copy) on this machine (not in Docker: its git is another's), and its repository as
-        `push_judge.refused` reads it against the turn's start (`_git_start`: none recorded, its
-        card), the turn's secrets looked for in what it sends: what was looked at (the root, the
-        branch, its commit - `push_judge.moved` compares them as it runs), None for its card.
-        shortcut: the judge reads the line and what the agent did before it, not the branch a bare
-        push sends; add it to what it is shown if the measurement finds that it needs it.
-        A force push of the branch to origin too (the measured `force_push` class, on a model
-        measured for it alone - `_lock`), and a push of main, master or origin's default branch
-        (`main`: the question asks for it by name, `push_ask`) - and a delete, a tag or a branch
-        to another remote (`push_judge.special`, `refused_special`), all three only where a model
-        may be asked the day's question (`_day_eligible`). `remote`: origin itself asked too
-        (`push_judge.refused`'s) - only once both keys hold (`_push_goes`): before, nothing
-        reaches origin, and with no model measured for the day's question nothing ever does."""
+        tool: bool = False,
+        held: dict | None = None,
+    ) -> dict | str:
+        """What a push line is, as the push question names it and KOLONİ pins it
+        (`push_judge.read`: a plain push of the branch checked out, a force push of it, main by
+        name; `special`: a delete, a tag, a branch to another remote), run at the top of where its
+        agent works - the project, or its branch's worktree (`_push_held`) -, its repository as
+        `push_judge.refused` (`refused_special`) reads it against the start there (the answer's,
+        `_git_start`; a worktree's own, `Copy.push_at`), the answer's secrets looked for in what it
+        sends: what was looked at (the root, the branch, its commit - `push_judge.moved` compares
+        them as it runs). Else why it is refused, in KOLONİ's words: a line it cannot read
+        (`NOT_READ_PUSH`; the git tool's own, `NOT_READ_TOOL_PUSH`), a hold of `refused`'s.
+        `remote`: origin itself asked too (`push_judge.refused`'s) - only once the question said
+        yes, or could not look (`_push_goes`): before, nothing reaches origin. `held` gets, of a
+        push refused after its ref was read, that ref (its refusal's line names it)."""
         read = push_judge.read(command)
-        reason, record = found
-        special = read is not None and (read.remote != "origin" or bool(read.tag) or read.delete)
-        # (a delete, a tag, another remote: only where a model may be asked the user's words for
-        # it - else its card at once, as before, nothing more looked at)
-        if special and not self._day_eligible(ctx):
-            return None
+        copy = self._copies.get(self._works_in(ctx) or "")
+        top = str(copy.root) if copy is not None else ctx.root
         if (
             read is None
+            or not known
             or cwd not in ("", ".")
-            or ctx.root is None
-            or self._works_in(ctx)  # (a copy's, made or not yet: its first command makes it)
-            or os.path.normcase(os.path.realpath(root))
-            != os.path.normcase(os.path.realpath(ctx.root))
-            or record is not None
-            or not self._risk_takes(ctx, command, cwd, root, (reason, None), known, push=True)
+            or top is None
+            or found[1] is not None
+            or os.path.normcase(os.path.realpath(root)) != os.path.normcase(os.path.realpath(top))
         ):
-            return None
-        with self._factory() as session:
-            project = project_of(session, session.get_one(Conversation, ctx.cid))
-            if project is None or project.exec_location != "host":
-                return None
-        start = (self._git_at.get(ctx.run_id) or {}).get("push")
+            return NOT_READ_TOOL_PUSH if tool and read is None else NOT_READ_PUSH
+        start = (
+            copy.push_at if copy is not None else (self._git_at.get(ctx.run_id) or {}).get("push")
+        )
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))
         needles = [form for one in secrets for form in (one.encode(), one.encode("utf-16-le"))]
         seen: dict = {}
-        if special:
+        if read.remote != "origin" or bool(read.tag) or read.delete:
             why = await asyncio.to_thread(
                 push_judge.refused_special, root, read, start, needles, seen, remote
             )
@@ -793,14 +801,23 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 needles,
                 seen,
                 read.force,
-                # (main, master or the default: only where a model may be asked the user's words
-                # for it - else its card at once, as before 0.2.0, nothing more read or asked)
-                self._day_eligible(ctx),
                 remote,
+                read.lease,
             )
+        if not why and copy is not None:  # (and the project's git as the answer began)
+            at = (self._git_at.get(ctx.run_id) or {}).get("push")
+            why = await asyncio.to_thread(push_judge.project_moved, copy.project, at)
+        # (its own branch, by making - whatever HEAD is on there, and whatever else held it: never
+        # told as a way. A copy of files, with no branch, never gets here: `_push_held`)
+        if copy is not None and copy.branch and seen.get("branch", copy.branch) != copy.branch:
+            why = COPY_OWN_BRANCH
         if why:
-            log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
-            return None
+            log.info("run %s: a push is refused: %s", ctx.run_id, why)
+            if held is not None and seen.get("to"):
+                held.update(seen)
+            return why
+        if copy is not None and seen.get("branch") == copy.branch:  # (its own, by making)
+            seen["in_hand"] = True
         # (another remote is one more fact the question names - its name and the address git
         # resolves -, and the user's sentence must name it: no list of addresses run before, as
         # in the owner's own session. An agent that re-points a remote in an earlier answer is not
@@ -814,62 +831,105 @@ class RiskJudgeMixin(JudgeRoomMixin):
         cwd: str | None,
         place: tuple[Path, bool],
         found: tuple[str, dict | None],
-        judged: tuple[str, dict | None],
-        pushed: dict,
         tool: bool = False,
-    ) -> tuple[str, dict | None]:
-        """A push Full auto's judge called fine (`judged`) goes with no card only on a second key
-        (0.2.0): a sentence of the user's own typed words that asks for this very push
-        (`pushed`: what `_push_takes` looked at), as the day's question finds it (`_push_leave`) -
-        asked after the judge, never in place of it. Without one, its card, saying why. With both,
-        what it
-        sends is looked at again (`_push_takes`: the judge and the question may take seconds; it
-        must be the push asked of; only now is origin asked) and for a secret by its name in what
-        it brings in (`_named_in`: the git tool's last look; `tool`: its own push, which takes it
-        as it runs), their words looked at after that
-        last look (`_push_words_still`: a "don't" sent meanwhile stops it), and the sentence
-        claimed for this push - a sentence that is no standing word carries one push
-        (`push_ask.USED`). Their sentence goes on its record (`quote`, `source`, `word`,
-        `standing`, and the tests' fact the question stated: `tests`): the decision
-        log's row of it (`decisions._pushed_row`). `place`: where it
-        runs, and whether that is a fact."""
+    ) -> tuple[str, dict]:
+        """A push at Full auto on one key (0.2.1, "as it is in a Claude Code session"): what it is
+        (`_push_takes`; else refused, saying why), then the push question - the judge model's
+        reading of whether the user's own words ask for this very push (`_push_leave`). Its no:
+        refused, the agent told why and not to try it again another way in this answer
+        (`push_judge.PUSH_NO`) - where the judge could not look, so is a force push, main, a tag, a
+        delete, another remote or another branch than the one open. Its yes, or no look at all at
+        an ordinary push of the branch open (no judge model,
+        a failed or late request, an empty answer or one that says neither: it goes on the
+        Orchestrator's own reading of the user's words, and its record says so - `unjudged`,
+        `NOT_LOOKED_PUSH`): what it sends is looked at again (`_push_takes`: the question may take
+        seconds; it must be the push asked of; only now is origin asked) - the files named like
+        secrets it sends are shown to the judge and on its record, never refused in code (the
+        owner, 21 Dec 2026); on a yes their words are looked at after that last look
+        (`_push_words_still`: a "don't" sent meanwhile stops it). What went is kept for the answer
+        once its command ended well (`_went`: the next push's question shows it, with the sentence
+        it went on). Its record
+        keeps what was looked at (`push`), who pushed (`by`: a sub-agent from its worktree), and
+        on a yes the judge's quote and why (`quote`, `source`, `standing`, `why`, `named`): the
+        decision log's row of it
+        (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
         root, known = place
-        leave, why, digest = await self._push_leave(ctx, pushed)
-        if leave is None:
-            log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
-            return why, found[1]
-        again = await self._push_takes(ctx, command, cwd, root, found, known, remote=True)
-        sent = (
-            "branch",
-            "tip",
-            "force",
-            "main",
-            "remote",
-            "address",
-            "to",
-            "tag",
-            "delete",
-            "sends",
+        held: dict = {}
+        pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool, held=held)
+        if isinstance(pushed, str):
+            return self._push_refused(pushed, push=held or None)
+        asked = await self._push_leave(ctx, pushed)
+        if asked.no:
+            log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
+            no = not asked.held
+            return self._push_refused(asked.no, asked.model, no, push=pushed, said=asked.said)
+        again = await self._push_takes(
+            ctx, command, cwd, root, found, known, remote=True, tool=tool
         )
-        if again is None or any(again.get(one) != pushed.get(one) for one in sent):
-            return found
-        if not tool and (named := await asyncio.to_thread(_named_in, root, again)):
-            return named, found[1]
-        # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own start
-        # there is a moment no look covers - a word typed then, or a ref moved, is not seen
-        if not self._push_words_still(ctx, digest):
-            return WORDS_MOVED_PUSH, found[1]
-        # (claimed with no await between the look and the claim: two agents may push at once)
-        start, woken = self._words_start(ctx)
-        used = start.setdefault("pushed_on", set()) if isinstance(start, dict) else None
-        if used is None or leave.word in used and not leave.standing:
-            return push_ask.USED, found[1]
-        used.add(leave.word)
-        said = {"quote": leave.quote, "source": "message", "word": leave.word, "woken": woken}
-        said |= {"tests": leave.tests} if leave.tests else {}  # (the tests' fact it was shown)
-        record = {**(judged[1] or {}), "push": again, **said, "standing": leave.standing}
+        if isinstance(again, str):
+            return self._push_refused(again, push=pushed)
+        sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
+        if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops", "open")):
+            return self._push_refused(MOVED_PUSH, push=pushed)
+        push = {**again, **(asked.facts or {})}  # (what it was shown, kept: its row says it)
+        record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": push}
+        record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
+        record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
+        if (leave := asked.leave) is None:
+            record |= {"why": "", "looked": False, "unjudged": asked.not_looked}
+            log.info("run %s: a push goes unjudged: %s", ctx.run_id, asked.not_looked)
+        else:
+            # shortcut: between this look (and `push_judge.moved`'s as it starts) and git's own
+            # start there is a moment no look covers - a word typed then, or a ref moved, is not
+            # seen
+            if not self._push_words_still(ctx, asked.digest):
+                return self._push_refused(WORDS_MOVED_PUSH, push=pushed)
+            record |= self._judges_yes(ctx, leave)
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}
+
+    def _judges_yes(self: "AgentRunner", ctx: Ctx, leave: push_ask.Leave) -> dict:
+        """A push's or a pull request's record of the judge's yes (`_push_goes`, `_pr_judged`): its
+        quote and why as it gave them (a model's words: masked, cut), whether a standing word, the
+        kinds it said the sentence names (`named`), and whether the answer is a woken one."""
+        woken = self._words_start(ctx)[1]
+        return {
+            "quote": masking.masked(leave.quote)[: risk_judge.WHY_CHARS],
+            "source": "message",
+            "woken": woken,
+            "standing": leave.standing,
+            "why": masking.masked(leave.why)[: risk_judge.WHY_CHARS],
+            "named": list(leave.named),
+            "looked": True,
+        }
+
+    async def _pr_judged(self: "AgentRunner", ctx: Ctx, push: dict) -> tuple[str, dict] | None:
+        """A pull request at Full auto on one key (0.2.1) - take_in's, whose push is KOLONİ's own
+        `git.push_one` of the card's work, and the git tool's, of a branch pushed already: the push
+        question of `push` (its `pr`, `commits` and `github` given - what is sent, never a pinned
+        push of a line's). Its no: refused (`_push_refused`, in a pull request's words). Its yes,
+        or no look: what the gate lets run, on record - the judge's quote and why, or why it could
+        not look (`unjudged`) - as `pr` (`push_judge.moved` holds no pin to it); kept for the
+        answer as gone once it went (`_went`). Whatever Full auto's judge's switch says; None only
+        in a chat with no project (`_push_judged_on`): the gate goes as before 0.2.1."""
+        if not self._push_judged_on(ctx):
+            return None
+        if held := self._push_held(ctx, False):
+            return self._push_refused(held, pr=True)
+        asked = await self._push_leave(ctx, push)
+        if asked.no:
+            no = not asked.held
+            return self._push_refused(asked.no, asked.model, no, True, push, asked.said)
+        pr = {"branch": push["branch"], "into": push["pr"]}
+        record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
+        record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
+        if (leave := asked.leave) is None:
+            record |= {"why": "", "looked": False, "unjudged": asked.not_looked}
+        elif not self._push_words_still(ctx, asked.digest):
+            return self._push_refused(WORDS_MOVED_PUSH, pr=True, push=push)
+        else:
+            record |= self._judges_yes(ctx, leave)
+        return "", record
 
     def _risk_line(
         self: "AgentRunner",
@@ -880,6 +940,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         ruled: bool = False,
         below: bool = False,
+        judged: bool = False,
     ) -> tuple[bool, Path | None, tuple[str, str | None, int] | None, str, bool]:
         """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or
         by a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program
@@ -890,7 +951,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         program as the judge is shown it where an agent wrote it (`_agents`) - its text only where
         a write of an agent's on record made it, never one in the scratch it did not (a command's
         output, a fetched page; text None) -; its digest whoever wrote it ("": no file found); and
-        whether that file is all the line runs (`_Files.exact`). Blocking."""
+        whether that file is all the line runs (`_Files.exact`). `judged`: an ordinary line judged
+        all the same (for the links git tracks): its file is found too, as `_risk_moved` finds it
+        once the judge answered. Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
@@ -904,7 +967,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             and not (npm and _planted(self._factory, ctx.cid, root, "npx -", cwd))
         )
         path, exact = (
-            (None, False) if plain and ordinary or not known else _named_file(root, command, cwd)
+            (None, False)
+            if plain and ordinary and not judged or not known
+            else _named_file(root, command, cwd)
         )
         if path is None:
             # (a ruled interpreter's or runner's line whose file is not found - `uv run python
@@ -914,7 +979,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             unknown = ruled and not ordinary and (_hands_on(command) or _builds_and_runs(command))
             return plain and not unknown, None, None, "", False
         shown, digest = _program_read(path, root)
-        written = _agents(self._factory, ctx.cid, root, path, scratch=False)
+        written = _agents(self._factory, ctx.cid, root, path)
         if not (written or in_scratch(shown[0])):
             return plain, path, None, digest, exact
         # (a ruled line that runs an agent's program is judged: no rule covers what an agent wrote)
@@ -928,26 +993,31 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path,
         known: bool,
         takes: bool = False,
-        lock: frozenset[tuple[str, str]] | None = None,
         spends: bool = True,
     ) -> tuple[str, dict | None]:
         """`_risk_judged`'s work, which may raise. `takes`: the list's own card put to the judge -
         no Run on its card nor "don't ask again" is kept for its line, nor its "fine" (what the
-        turn did before it changes); its "risky" is, as any line's: not asked again and again.
-        `lock`: the judge models measured for it (`_lock`, `_risk_asked`)."""
+        turn did before it changes); its "risky" is, as any line's: not asked again and again."""
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
+        reads = only_reads(command) and not below
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            project = project_of(session, conversation)
             if (
-                project is None
+                project_of(session, conversation) is None
                 or not app_settings(session).full_auto_judge
-                or (only_reads(command) and not below)
                 or names_secret(line)
                 or standing_asked(line, False)
             ):
+                return "", None
+        links, led, pin = await asyncio.to_thread(self._risk_links, ctx, command, cwd, root, known)
+        if reads and not (links or led):
+            return "", None
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            if project is None:
                 return "", None
             # (a narrow "Always run" rule lets a line by as Claude Code's auto
             # mode does - in a turn the user watches, its folder known; a broad one never)
@@ -972,12 +1042,17 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
         plain, path, program, digest, exact = await asyncio.to_thread(
-            self._risk_line, ctx, command, cwd or ".", root, known, ruled, below
+            self._risk_line, ctx, command, cwd or ".", root, known, ruled, below, bool(links or led)
         )
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
-        if plain or own and program is None:
+        if plain and not (links or led) or own and program is None:
             return "", None
+        # (judged only for the links: its verdict kept for the turn by its words and the list -
+        # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
+        # run as with the judge off where there is no judge model: `_not_asked`, `_risk_asked`)
+        listed = reads or plain
+        pin = hashlib.sha256(f"{pin}\0{led}".encode()).hexdigest() if led else pin
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
         # hashed, all of it - never a chain, pipe, redirection or substitution after it (`python
@@ -995,10 +1070,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             (
                 " ".join(_words(command.strip())) if takes else command.strip(),
                 cwd or "",
-                digest if hashed else "",
+                _pinned(digest if hashed else "", pin),
                 str(root),
             )
-            if kept or takes
+            if kept or takes or listed
             else None
         )
         if (
@@ -1014,14 +1089,45 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # "looked": False until the model's verdict is had - no fields of `schemas.Judged`)
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
         # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
-        record |= {"program": digest if key and not takes else None, "root": str(root)}
+        record |= {"program": _pinned(digest, pin) if kept and not takes else None}
+        record["root"] = str(root)
         record["file"] = digest
-        if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
+        why = risk_judge.risky_unasked(command, program[1] if program else None, earlier)
+        # (the list and where a link leads are the judge's to read too - a repository names its
+        # links and where they lead as it likes)
+        if not why and (links or led) and risk_judge.risky_unasked(f"{links}\n{led}", None):
+            why = risk_judge.LEADS_UNASKED
+        if why:
             return CARD.format(why=why), {**record, "why": why}
-        if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
+        settled = self._not_asked(ctx, command, cwd, takes, record, spends, capped=not listed)
+        if settled is not None:
             return settled
-        seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
-        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
+        seen = _Seen(
+            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
+        )
+        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, listed=listed)
+
+    @staticmethod
+    def _risk_links(
+        ctx: Ctx, command: str, cwd: str | None, root: Path, known: bool
+    ) -> tuple[str, str, str]:
+        """What the judge is told of links where a line is judged (`_risk_judging`): the links git
+        tracks in `root` that lead away (`link_reads.tracked_away`: "" none) and the digest that
+        pins a key to them, and where a path the line names lands (`leads_away` - only in such a
+        tree, or as the best-effort look where no git says what the tree holds). Blocking.
+        shortcut: where its folder is no fact, paths are followed from the root - a CLI's `cd`
+        first is not read."""
+        project = Path(ctx.root) if ctx.root else None
+        try:
+            tree = link_reads.tracked_away(root, project)
+        except Exception:  # (fails closed: an index or a `.git` that cannot be read)
+            log.warning("run %s: the links git tracks were not read", ctx.run_id, exc_info=True)
+            tree = link_reads.closed("the links git tracks here could not be read: none followed")
+        if tree is not None and not (tree.said and tree.follow):
+            return tree.said, "", tree.digest
+        here = (cwd or ".") if known else "."
+        led = link_reads.leads_away(command, root, here, project)
+        return (tree.said, led, tree.digest) if tree else ("", led, "")
 
     @staticmethod
     def _risk_earlier(session, ctx: Ctx) -> list[str]:
@@ -1065,13 +1171,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         takes: bool,
         record: dict,
         spends: bool = True,
+        capped: bool = True,
     ) -> tuple[str, dict | None] | None:
         """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
         this very turn, once, of this line in this folder running this very file (`_allowed_once`:
         a file changed since is judged as any line) - it runs, its record says by whom; a watched
         turn past the judge's refusal limits (`_turn_refusals`) - each judge-only line refused
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
-        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance."""
+        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance.
+        Not `capped`: a line judged only for the links git tracks (`_risk_judging`) - asked each
+        time, neither refused unasked nor let by for the turn's refusals."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push, a send or what asks at every level never runs on an allowance - it goes
         # its own way, as with none, whatever the user allowed; the list never holds one anyway)
@@ -1080,7 +1189,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}
-        if (self._turn_refusals(ctx) or (0, 0, False))[2]:
+        if capped and (self._turn_refusals(ctx) or (0, 0, False))[2]:
             return "", record if takes else {
                 **record,
                 "verdict": "refuse",
@@ -1090,9 +1199,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     def _turn_refusals(self: "AgentRunner", ctx: Ctx) -> tuple[int, int, bool] | None:
         """`risk_judge.refusals` of this turn's records, by all its agents - in a turn the user
-        watches at Full auto where they chose Refuse and go on (read at each command); None else."""
-        if not self._full_auto(ctx):
-            return None
+        watches where they chose Refuse and go on (read at each command); None else."""
         with self._factory() as session:
             if app_settings(session).judge_risky != "refuse":
                 return None
@@ -1148,28 +1255,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
         session,
         ctx: Ctx,
         conversation: Conversation,
-        lock: frozenset[tuple[str, str]] | None,
     ) -> tuple[list[tuple[Ctx, str | None, str]], str]:
         """Full auto's judges to ask now, in order, each (as it is asked, its mode, its provider's
-        id): the one `judge_pick` picks and after it `no_room.chain`'s - none after it for a force
-        push (`lock`: a model measured for it alone, `_measured_pick`). Or none, and why: no model
-        (`NO_MODEL`), the one picked not measured for a force push (`NOT_MEASURED`), the turn past
-        its token limit (`OVER_LIMIT`). No reading of a provider's room nor the month's budget
-        holds it back (the owner's word, 10 Dec 2026): at a full window it spends as agents do."""
+        id): the one `judge_pick` picks and after it `no_room.chain`'s. Or none, and why: no model
+        (`NO_MODEL`), the turn past its token limit (`OVER_LIMIT`). No reading of a provider's room
+        nor the month's budget holds it back (the owner's word, 10 Dec 2026): at a full window it
+        spends as agents do."""
         would = would_run(session, find_role(session, LEAD), conversation)
         picked = judge_pick(session, would, self.providers, judge_chosen(session))
         if picked is None:
             return [], NO_MODEL
-        if lock is not None and not _measured_pick(session, picked, lock):
-            return [], NOT_MEASURED
         limit = app_settings(session).turn_token_limit
         if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
             return [], OVER_LIMIT
-        models = (
-            [picked]
-            if lock is not None
-            else no_room.chain(picked, judge_choices(session, would, self.providers))
-        )
+        models = no_room.chain(picked, judge_choices(session, would, self.providers))
         return [(*self._on(session, ctx, *one), one[0].provider_id) for one in models], ""
 
     async def _risk_asked(
@@ -1182,7 +1281,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record: dict,
         takes: bool = False,
         again: bool = False,
-        lock: frozenset[tuple[str, str]] | None = None,
+        listed: bool = False,
     ) -> tuple[str, dict | None]:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, the list's own card: its "fine" never kept) -, what it reads masked
@@ -1197,9 +1296,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         `instead_of`). A "fine" runs nothing where
         the user's words, gathered again once it answered, are not those it was shown
         (`_words_still`) - it is asked once more of the words now (`again`), and where they
-        changed again, its card (`WORDS_MOVED_RISK`). `lock` (a force push's): the model picked
-        to answer is asked only where it is one of these, run as measured (`_measured_pick`) -
-        else its card, not looked at (`NOT_MEASURED`), and nothing said in the chat."""
+        changed again, its card (`WORDS_MOVED_RISK`). `listed`: a line judged only for the links
+        git tracks, which runs where there is no judge model (`NO_MODEL`), as with the judge
+        off."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
@@ -1213,9 +1312,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if isinstance(found, dict) and not (takes and found["verdict"] == "fine"):
                 why = found["why"] or NO_REASON
                 return ("" if found["verdict"] == "fine" else CARD.format(why=why)), found
-            judges, why = self._judges_now(session, ctx, conversation, lock)
-            if why == NOT_MEASURED:
-                return CARD.format(why=NOT_MEASURED), {**record, "why": NOT_MEASURED}
+            judges, why = self._judges_now(session, ctx, conversation)
+            if why == NO_MODEL and listed:
+                return "", None
             if why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
                 why = NOT_ASKED.format(why=why)
@@ -1227,6 +1326,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 "command": raw.hidden(command),
                 "where": raw.hidden(cwd) if cwd else "not known",
                 "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+                **({"links": raw.hidden(seen.links)} if seen.links else {}),
+                **({"leads": raw.hidden(seen.leads)} if seen.leads else {}),
             },
             seen.earlier,
             (raw.hidden(program[0]), program[1] and raw.hidden(program[1]), program[2])
@@ -1243,7 +1344,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if again:  # (as a card it could not look for: "looked" False, never kept)
                 return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
             return await self._risk_asked(
-                ctx, command, cwd, seen, key, record, takes, again=True, lock=lock
+                ctx, command, cwd, seen, key, record, takes, again=True, listed=listed
             )
         # ("looked": the model's own verdict on the line as it is - the one record a Run on its card
         # may keep the line for: `risk_judge.kept`)
@@ -1289,13 +1390,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked: str,
         room: dict | None = None,
     ) -> tuple[str | None, str]:
-        """One request of a judge of KOLONİ's - Full auto's, the Judge at a pick
-        (`candidates_judged`) -, with no tools, in the turn's usage (`_own_request`), bounded
-        (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking taken off, or None and
-        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop. Into `room`: where
-        its provider refused this very request for want of room (`no_room.refused_for_room`: the
-        client's own class of that answer), "refused" - the reset it named (None: none); where it
-        said to ask again in a moment (`ModelUnavailable.retry_in`), "retry_in" - its seconds."""
+        """One request of a judge of KOLONİ's - Full auto's -, with no tools, in the turn's usage
+        (`_own_request`), bounded (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking
+        taken off, or None and why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as
+        Stop. Into `room`: where its provider refused this very request for want of room
+        (`no_room.refused_for_room`: the client's own class of that answer), "refused" - the reset
+        it named (None: none); where it said to ask again in a moment (`ModelUnavailable.retry_in`),
+        "retry_in" - its seconds."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS

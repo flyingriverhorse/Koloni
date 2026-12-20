@@ -13,8 +13,8 @@ from typing import Any
 from app.db.models import Command
 from app.shell.commands import for_model
 
-# How a command ended: its status, exit code, output, and why it failed to start.
-Ended = tuple[str, int | None, str, str | None]
+# How a command ended: its status, exit code and output.
+Ended = tuple[str, int | None, str]
 # How one its row's Stop ended is said (`told`), and what is added to its record's output.
 BY_USER = "stopped_by_user"
 # (Its first words are `told`'s for any stopped command's: "the command was stopped".)
@@ -32,7 +32,7 @@ class Foreground:
         """`work` (its watch to its end, `CommandRunner._through`: how it ended) in a task its
         row's Stop can cancel alone. Started at once (eagerly): a Stop never finds it not yet
         begun, which would end it before its own end - its kill and its record - ran. Where that
-        Stop ended it ("killed" on record): (BY_USER, None, its output, None), its record's output
+        Stop ended it ("killed" on record): (BY_USER, None, its output), its record's output
         marked; where it had ended by itself meanwhile, how it did, as on its record. The turn's
         Stop goes through as ever."""
         task = asyncio.Task(work, loop=asyncio.get_running_loop(), eager_start=True)
@@ -50,9 +50,9 @@ class Foreground:
             ended = session.get_one(Command, command_id)
             status, code, output = ended.status, ended.exit_code, ended.output or ""
         if status != "killed":  # (it ended by itself as the Stop came: said as it ended)
-            return status, code, output, None
+            return status, code, output
         self._set(cid, command_id, output=output + STOPPED_NOTE)
-        return BY_USER, None, output, None
+        return BY_USER, None, output
 
     def stop(self, command_id: str) -> bool:
         """Its row's Stop: the command ends alone; False where none such runs. A Stop again while
@@ -70,7 +70,6 @@ def told(
     status: str,
     code: int | None,
     output: str,
-    failure: str | None,
     timeout: int | None,
     seconds: float,
     call_id: str | None = None,
@@ -81,8 +80,6 @@ def told(
     shortcut: not a server's (`_first_words`): it goes on printing; pass its id there if
     an agent is seen to need a server's whole output."""
     shown = for_model(output, call_id)
-    if failure:
-        return "failed", f"error: {failure}\n{shown}"
     if status == "timed_out":
         return "failed", f"error: timed out after {timeout} seconds and was stopped\n{shown}"
     if status == BY_USER:

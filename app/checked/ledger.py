@@ -4,22 +4,20 @@ Every agent that reads that turn again gets it (`AgentRunner._history`); `gist` 
 tool result is cut down to when the history is over its budget. No model writes either, and neither
 changes once its turn is over: a prompt cache keeps what stands before it."""
 
-import ast
 import json
 import os
 import posixpath
 import re
 import shlex
-import sys
-from collections.abc import Collection, Iterator, Mapping
-from typing import Literal, NamedTuple
+from collections.abc import Collection, Iterator
+from typing import NamedTuple
 
 from sqlalchemy import literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.checked.finish_tests import did_not_start
-from app.db.models import Agent, Command, FileChange, Merge, Project, ShownFile, ToolCall
-from app.shell.commands import RECALL_HINT, OutputMask, only_reads, plain, recallable, secret_values
+from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
+from app.shell.commands import RECALL_HINT, OutputMask, plain, recallable, secret_values
 from app.workspace import in_scratch, unified_diff
 
 HEAD = (
@@ -37,17 +35,13 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# A Checked row's code (`proof.Row`): Fix it's words go by it. "on_hold": a look still holds the
-# work; "kinds": a kind's check still fails; "undone": a fix round undid the request;
-# "left_alone": the user asked that the tests be left alone (no round ran). (The fix ladder's
-# codes went with it in 0.2.0, and "removed" - fewer tests ran - when a drop became a fact, 16 Dec
-# 2026: an old row's reads as none.)
-Reason = Literal["on_hold", "kinds", "undone", "left_alone"]
-# A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn, or of
-# agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
-# call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
-# was run on that work takes it (`on_the_work`).
+# A test run of KOLONİ's made aside before 0.2.1 - in a throwaway copy of the code before the
+# turn, or of agents' work not taken in - is on record under its own kind of KOLONİ's call
+# (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what was
+# run on that work takes it (`on_the_work`). An old chat's rows are read so still.
 ASIDE_CALL = "koloni_proof_aside_"
+# KOLONİ's measure of a candidate (`_measure`), on record under it: no run of its (`on_the_work`).
+MEASURE_CALL = "koloni_measure_"
 # The tools that read one file, by the argument that names it: KOLONİ's own and Claude Code's.
 # shortcut: Codex reads with commands, Copilot's and agy's reads are not named here; add them by
 # their recorded names when they are measured.
@@ -114,14 +108,18 @@ def calls_named(prefix: str):
 
 
 def on_the_work():
-    """A query's condition: a command not run aside (`ASIDE_CALL`) - one with no call is not."""
-    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(calls_named(ASIDE_CALL)))
+    """A query's condition: a command not run aside (`ASIDE_CALL`) nor KOLONİ's measure of a
+    candidate (`MEASURE_CALL`) - one with no call is neither."""
+    return or_(
+        Command.tool_call_id.is_(None),
+        Command.tool_call_id.not_in(calls_named(ASIDE_CALL))
+        & Command.tool_call_id.not_in(calls_named(MEASURE_CALL)),
+    )
 
 
 def agents_own():
     """A query's condition: a command none of KOLONİ's own checks ran (`proof.PROOF_CALL`, aside
-    or not) - what those write is no agent's work: put back in a copy (`_tests_put_back`), said in
-    the project in Checked's "Changed while" row, with Put back (`Proof.changed_row`)."""
+    or not; an old chat's, before 0.2.1) - what those wrote was no agent's work."""
     koloni = calls_named(ASIDE_CALL.removesuffix("aside_"))
     return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 
@@ -382,30 +380,6 @@ def written_to(line: str) -> list[str]:
         ):
             found.append(target)
     return found
-
-
-# The lines KOLONİ's `git` tool writes for its actions that change no file of the project
-# (`GitToolMixin`): staging, unstaging, a commit, a new branch where the project stands, a fetch,
-# a push, a pull request.
-_GIT_TOOL_KEEPS = (
-    "git add ",
-    "git restore --staged ",
-    "git commit ",
-    "git switch -c ",
-    "git fetch",
-    "git push ",
-    "gh pr create ",
-)
-
-
-def tool_wrote_nothing(tool: str, origin: str, line: str) -> bool:
-    """Whether a command on record is an action of KOLONİ's own `git` tool that changes no file of
-    the project (`_GIT_TOOL_KEEPS`; its line is KOLONİ's own words). Its switch to a branch that
-    was there (`git switch x`) and its pull rewrite them, and so may an action it is given later:
-    those, an agent's own command and a CLI's own tool of that name (`origin`) are `may_write`'s.
-    shortcut: a file a commit's or a push's hook wrote (a formatter's) is not seen; count them if
-    a hook's change goes unchecked."""
-    return tool == "git" and origin == "koloni" and line.startswith(_GIT_TOOL_KEEPS)
 
 
 def _split(line: str) -> list[tuple[list[str], str]]:
@@ -888,12 +862,6 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
     return None
 
 
-def failed_runs(session: Session, agent_id: str) -> list[Command]:
-    """Every test run of an agent and the agents it opened that failed, latest first - one a later
-    pass cleared too (`failed_tests` is the one that stands)."""
-    return [one for one, _test, failed in _test_runs(session, agent_id) if failed]
-
-
 def _test_runs(session: Session, agent_id: str) -> Iterator[tuple[Command, _Test, bool]]:
     """The test runs of an agent and the agents it opened that gave a verdict (`_verdict`; True:
     failed), latest first."""
@@ -989,204 +957,8 @@ def covered(one: Command, before: list[str], never: Collection[str] = ()) -> boo
     )
 
 
-def failing_of(session: Session, agent_ids: Collection[str]) -> set[str]:
-    """The tests the test runs of these agents, and of the agents they opened, named failing."""
-    named: set[str] = set()
-    for agent_id in agent_ids:
-        run_id, ids = _family(session, agent_id)
-        for command, output in session.execute(
-            select(Command.command, Command.output).where(
-                Command.run_id == run_id,
-                Command.agent_id.in_(ids),
-                Command.status.in_(("exited", "timed_out")),
-                on_the_work(),
-            )
-        ):
-            if read_test(command) is not None:
-                named.update(failing_named(tail(output)))
-    return named
-
-
-def failing_shown(one: Command) -> str:
-    """A failed run said by the tests it names as failing; else by its command, keys hidden."""
-    named = failing_named(tail(one.output))
-    return (
-        ", ".join(named)[:200]
-        if named
-        else OutputMask(secret_values(os.environ)).hide(one.command)[:60]
-    )
-
-
-# What counts as a check that ran - a command that started (asked and not run,
-# blocked, failed to start: not), is no mere read (`commands.only_reads`: `ls`, `cat`) and checks
-# something (`_checks_nothing`).
+# The statuses of a command that started (asked and not run, blocked, failed to start: not).
 STARTED = ("exited", "running", "timed_out", "killed")
-# What checks nothing - a part that prints, waits, does nothing, says who or changes folder;
-# inline code that only passes, imports the standard library or prints a literal; a version or
-# help.
-_IDLE = frozenset(
-    {
-        "echo",
-        "printf",
-        "write-host",
-        "write-output",
-        "true",
-        ":",
-        "exit",
-        "rem",
-        "sleep",
-        "start-sleep",
-        "whoami",
-        *_CDS,
-    }
-)
-_ABOUT = frozenset({"--version", "-V", "--help"})
-
-
-def _idle(words: list[str], ran_none: bool = False) -> bool:
-    """Whether a part of a line (its words from its program) checks nothing, as R3 counts a check
-    that ran: a test run by its words, or where it ran none (`ran_none`, by its output)."""
-    if not words or _name(words[0]) in _IDLE or only_reads(" ".join(words)):
-        return True
-    if (line := _handed_on(words)) is not None:
-        return _checks_nothing(line, ran_none)
-    if (tool := _tool(words)) is not None:
-        return ran_none or _runs_none(*tool)
-    return words[1:] == ["-v"] or bool(_ABOUT & set(words[1:])) or _idle_code(words)
-
-
-def _idle_code(words: list[str]) -> bool:
-    """Whether a `-c` / `-e` line's inline code checks nothing: node's empty `-e ""`; Python's `-c`
-    of `pass`, literals and sums of them, `print` of those, imports of the standard library."""
-    if len(words) != 3 or words[1] not in ("-c", "-e", "--eval"):
-        return False
-    quoted = len(words[2]) > 1 and words[2][0] == words[2][-1] and words[2][0] in "'\""
-    code, name = words[2][1:-1] if quoted else words[2], _name(words[0])
-    if name == "node":
-        return not code.strip()
-    try:  # (read, never run)
-        tree = ast.parse(code) if _PYTHON.fullmatch(name) and words[1] == "-c" else None
-        return tree is not None and all(_idle_statement(one) for one in tree.body)
-    except (SyntaxError, ValueError, MemoryError, RecursionError):
-        return False
-
-
-def _idle_statement(node: ast.stmt) -> bool:
-    """Whether a statement of `-c` code checks nothing: a standard-library import, `pass`, a
-    literal, or `print` of literals."""
-    if isinstance(node, ast.Import | ast.ImportFrom):
-        names = (
-            [one.name for one in node.names]
-            if isinstance(node, ast.Import)
-            else [node.module or ""]
-        )
-        return all(name.split(".")[0] in sys.stdlib_module_names for name in names)
-    if not isinstance(node, ast.Expr):
-        return isinstance(node, ast.Pass)
-    value = node.value
-    if (
-        isinstance(value, ast.Call)
-        and isinstance(value.func, ast.Name)
-        and (value.func.id == "print")
-        and not value.keywords
-    ):
-        return all(map(_literal, value.args))
-    return _literal(value)
-
-
-def _literal(node: ast.expr) -> bool:
-    """Whether a node is a literal, or sums and signs of them (`1+1`, `-2`)."""
-    if isinstance(node, ast.BinOp):
-        return _literal(node.left) and _literal(node.right)
-    if isinstance(node, ast.UnaryOp):
-        return _literal(node.operand)
-    try:
-        ast.literal_eval(node)
-    except (ValueError, TypeError, SyntaxError):
-        return False
-    return True
-
-
-def _checks_nothing(command: str, ran_none: bool = False) -> bool:
-    """Whether every part of a line only reads or checks nothing (`_idle`), as R3 counts it:
-    `echo ok`, `true`, `:`, `cd .`, `python -c "pass"`, `python --version`, `pytest --collect-only`,
-    `git status`, `cmd /c rem`; a test run that ran none (`ran_none`)."""
-    return all(_idle(_past_leads(words), ran_none) for words, _after in _split(command))
-
-
-def _ran_tests(one: Command, own: Mapping[str, bool]) -> bool:
-    """Whether a command is a test run (a test tool's, or the project's own line) that really ran
-    tests, as R3 counts it for code. Its runner counted some passed or failed; with no count known,
-    an exit code and output (the project's own line: its exit code alone; one the Orchestrator
-    named, never). Never one that ran none or never started (`did_not_start`)."""
-    from app.checked.test_found import counts  # (here: test_found imports this module)
-
-    test = _test_of(one.command)
-    mine = own.get(" ".join(one.command.split()))
-    if (
-        (test is None and mine is None)
-        or (test is not None and _ran_none(one, test))
-        or (did_not_start(one.exit_code, one.output))
-    ):
-        return False
-    counted = counts(one.output, one.command)
-    if counted is not None:
-        return counted.ran
-    return one.exit_code is not None and (mine or mine is None and bool(one.output.strip()))
-
-
-def ran_check(session: Session, agent_id: str, tests: Mapping[str, bool] | None = None) -> bool:
-    """Whether an agent, or an agent it opened, ran a command that started and checks something
-    (`_checks_nothing`, a test run by its output too). `tests` (`test_lines`: a check of code where
-    the project's tests are known): only a test run that really ran tests is one (`_ran_tests`)."""
-    run_id, ids = _family(session, agent_id)
-    ran = session.scalars(
-        select(Command).where(
-            Command.run_id == run_id,
-            Command.agent_id.in_(ids),
-            Command.status.in_(STARTED),
-            on_the_work(),
-        )
-    ).all()
-    if tests is not None:
-        return any(_ran_tests(one, tests) for one in ran)
-    return any(not _checks_nothing(one.command, _ran_no_test(one)) for one in ran)
-
-
-def kept_paths(session: Session, run_id: str) -> list[str]:
-    """The paths a turn changed and kept, in the project or a copy."""
-    return list(
-        session.scalars(
-            select(FileChange.path).where(FileChange.run_id == run_id, FileChange.status.in_(KEPT))
-        )
-    )
-
-
-def test_lines(session: Session, run_id: str, project: Project | None) -> dict[str, bool] | None:
-    """The project's test lines a check of this run must run one of (R3), each with whether its exit
-    code is enough.
-    They are the one list's lines that are the project's own (`proof.test_runs`, "own": the user's
-    map commands beside the CI's), each as one spaced line. The user's own and one an earlier
-    version of KOLONİ found itself, yes; one the Orchestrator named, no, only what it counted
-    (`_ran_tests`); a line that is both is the user's (exit code enough). A CI line only where it is
-    a test tool's (`test_line`).
-    None where there is no such line, or where the run changed only documents, diagrams, data or
-    slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
-    from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
-
-    if project is None:
-        return None
-    changed, lines = kept_paths(session, run_id), {}
-    for run in test_runs(project, None, changed, "own"):
-        if not run.ci or test_line(run.command):
-            key = " ".join(run.command.split())
-            lines[key] = lines.get(key, False) or not run.named
-    return lines if lines and (not changed or needs_tests(changed)) else None
-
-
-def test_line(command: str) -> bool:
-    """Whether a line is a test tool's run (`_test_of`): of the CI's, never a lint or build line."""
-    return _test_of(command) is not None
 
 
 def declined(session: Session, agent_id: str) -> str | None:
@@ -1214,12 +986,20 @@ def failed_line(one: Command) -> str:
 
 
 def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
-    """One line of what an agent and the agents it opened did, counted from KOLONİ's record (no
-    model), so that its opener can tell what its report claims from what was done. "wrote": each
-    file it wrote, and where not all of them stand, how many are kept (a candidate not picked:
-    none) - never "wrote 0" of work let go after.
-    `seen`: its reads and web calls are on record (`handoff.counted_on`); where they are not, only
-    what it is known to have done is said (no zero), and None where that is nothing.
+    """One line of what an agent and those it opened did, from KOLONİ's record (`did_parts`, no
+    model): its opener tells what its report claims from what was done. None: nothing to say."""
+    parts = did_parts(session, agent_id, seen)
+    under = parts.pop("under", "")
+    return DID.format(under=under) + ", ".join(parts.values()) + "." if parts else None
+
+
+def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, str]:
+    """`did`'s parts by what each says - "read", "wrote", "ran", "test" (its last test run and how
+    it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
+    to say. "wrote": each file
+    it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
+    "wrote 0" of work let go after. `seen`: its reads and web calls are on record
+    (`handoff.counted_on`); where not, only what it is known to have done is said (no zero).
     shortcut: `seen` is the agent's own model's; an agent under it on a CLI whose reads KOLONİ does
     not see adds none. Judge each by its own model if that is seen to mislead."""
     run_id, ids = _family(session, agent_id)
@@ -1282,18 +1062,18 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         and (TESTS.search(one.command) or read_test(one.command))
         and not _ran_no_test(one)
     ]
-    parts = []
+    parts: dict[str, str] = {}
     if seen or read:
-        parts.append("read " + _many(len(read), "file"))
+        parts["read"] = "read " + _many(len(read), "file")
     if seen or changed:
         more = f", +{len(changed) - NAMED} more" if len(changed) > NAMED else ""
-        parts.append(
+        parts["wrote"] = (
             f"wrote {len(changed)}"
             + (f" ({', '.join(map(_quoted, changed[:NAMED]))}{more})" if changed else "")
             + ("" if kept == len(changed) else f", {kept or 'none'} kept")
         )
     if seen or commands:
-        parts.append(
+        parts["ran"] = (
             "ran " + _many(len(commands), "command") + (f" ({failed} failed)" if failed else "")
         )
     if tests:
@@ -1311,11 +1091,14 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
             )
             .limit(1)
         )
-        parts.append(grades.last_test(last, since is not None))
+        parts["test"] = grades.last_test(last, since is not None)
     if seen or web:
-        parts.append(f"{web} web")
-    under = "" if len(ids) == 1 else f" (with the {_many(len(ids) - 1, 'agent')} it opened)"
-    return DID.format(under=under) + ", ".join(parts) + "." if parts else None
+        parts["web"] = f"{web} web"
+    if parts:
+        parts["under"] = (
+            "" if len(ids) == 1 else f" (with the {_many(len(ids) - 1, 'agent')} it opened)"
+        )
+    return parts
 
 
 # Seen live (24 Nov): a Coder said it was done having changed nothing, and its opener passed that
@@ -1462,21 +1245,3 @@ def gist(name: str, arguments: str, result: str) -> str | None:
     if name == "list_dir":
         return f"listed {_short(argument(arguments, 'path') or '.')}"
     return None
-
-
-def of_turns(run_id: str, also: Collection, merged: str):
-    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and of `also`
-    (run_checks' scope, `ChecksToolMixin._checked_scope`) those in the project: of a turn by its
-    id, all; of a card, (turn, agent, paths), its agent's changes to those paths alone."""
-    own = (FileChange.run_id == run_id) & FileChange.status.in_((*KEPT, merged))
-    turns = [one for one in also if isinstance(one, str)]
-    cards = [one for one in also if not isinstance(one, str)]
-    if not also:
-        return own
-    went = FileChange.status.in_(("applied", merged))
-    some = [FileChange.run_id.in_(turns)] if turns else []
-    some += [
-        (FileChange.run_id == run) & (FileChange.agent_id == agent) & FileChange.path.in_(paths)
-        for run, agent, paths in cards
-    ]
-    return own | (went & or_(*some))

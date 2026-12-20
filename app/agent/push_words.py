@@ -1,22 +1,24 @@
-"""What of the user's words the day's push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
+"""What of the user's words the push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
 of who typed which characters, read from the records; what they mean is the question's.
 
-`typed_words`: the user's messages of this chat as they typed them (`Message.typed`, written for
-each message the app's own page sends: the whole message, or - where the page wrote it around
-their words, Fix it - those words alone), each line that holds a character the page marked as
-pasted taken out (`Message.pasted`, `push_ask.cut`). A row with no `typed`, or not marked, is not
-quotable; nor is a message of a turn that has not started (a queued one). `timeline`: all their
-words in this chat, oldest first, as the question shows them - those typed lines, which may ask,
-and the words that can only take an ask back, never make one: such a row's message, the lines they
-pasted into, their answers to questions, their words to an agent at work - each where it came."""
+`timeline`: all their words in this chat, oldest first, as the question shows them - the lines
+they typed into a message (`Message.typed`, written for each message the app's own page sends: the
+whole message, or - where the page wrote it around their words, Fix it - those words alone), which
+may ask, each line that holds a character the page marked as pasted (`Message.pasted`) apart; and
+the words that can only take an ask back, never make one: a row with no `typed` or not marked, a
+message of a turn that has not started (a queued one), the lines they pasted, their answers to
+KOLONİ's own cards, their words to an agent at work - each where it came. Their answer on the page
+to a question the Orchestrator asked them on its own card is their word, which may ask, shown with
+that question (k-push-2 G103: `_others`)."""
 
 import hashlib
 import json
+from collections.abc import Sequence
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import and_, literal_column, or_, select
 
 from app import judge
-from app.db.models import Message, Question, Run
+from app.db.models import Agent, Message, Question, Run
 from app.judge import push_ask
 from app.llm import raw
 
@@ -67,60 +69,77 @@ def _rows(session, cid: str) -> list:
 
 
 def read(
-    session, cid: str, run_id: str, woken: bool = False
-) -> tuple[list[push_ask.Word], list[push_ask.Said], bool]:
-    """What the question reads of chat `cid` (`JudgeMixin._push_words`): the messages a yes may
-    rest on (`typed_words`), all their words in one timeline (`timeline`) - both of ONE window,
+    session, cid: str, run_id: str, woken: bool = False, chain: Sequence[str] = ()
+) -> tuple[list[push_ask.Said], bool]:
+    """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
+    timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
     the newest of all their words merged by time and cut by count and by characters
-    (`judge.MOST_MESSAGES`, `MOST_CHARS`): nothing later than an ask it shows is ever missing, an
-    ask older than it does not exist - and whether their newest words alone were too long.
+    (`judge.MOST_MESSAGES`, `MOST_CHARS`; the newest, where it cannot ask, counts no characters):
+    nothing later than an ask it shows is ever missing, an
+    ask older than it does not exist - and whether what they typed of their newest message alone
+    was too long.
     `woken`: for an answer an agent's report started, `run_id` its chain's head - only that
-    message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`)."""
-    items = _once(
+    message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`) -
+    but the user's answer to the Orchestrator's own question, which may ask wherever it stands
+    (`push_ask.answered`), of the message being answered where it was given in `run_id`'s answer
+    or in one of `chain` (a woken answer's chain: its head, each answer its reports woke -
+    `JudgeMixin._push_words`) - or in the plan whose request `run_id` (or one of `chain`) carries
+    (`_once`: the request reads as typed in that plan's turn, so do the answers given in it)."""
+    items, planned = _once(
         [
-            (at, id_, _parts_of(typed, pasted, content, bool(by_user) and status != "queued"), row)
+            (
+                at,
+                id_,
+                _parts_of(
+                    typed,
+                    pasted,
+                    content,
+                    bool(by_user) and status != "queued",
+                    _when(status, turn == run_id),
+                ),
+                row,
+            )
             for row in _rows(session, cid)
-            for id_, _t, typed, pasted, content, status, at, by_user, _click in [row]
-        ]
+            for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
+        ],
+        {run_id, *chain},
     )
-    items += [
-        (at, id_, [push_ask.Said(False, text or "")], None)
-        for at, id_, text in _others(session, cid)
-    ]
+    now = [*chain, *planned]
+    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, now)]
     kept, size, short = [], 0, False
     for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
-        chars = sum(len(part.text) for part in item[2] if part.text.strip())
+        # (the Orchestrator's question beside their answer is a model's words: it counts nothing)
+        chars = sum(len(part.text) for part in item[2] if part.text.strip() and not part.asked)
         if not chars:
             continue
-        if len(kept) == judge.MOST_MESSAGES or size + chars > judge.MOST_CHARS:
+        # (their newest message is kept whole but where what they typed of it is too long: what
+        # they pasted or showed in it is shown cut - `push_ask.parts` - never makes it so)
+        full = len(kept) == judge.MOST_MESSAGES or size + chars > judge.MOST_CHARS
+        if full and (kept or _typed_chars(item[2]) > judge.MOST_CHARS):
             short = not kept
             break
         kept.append(item)
-        size += chars
-    words = [
-        push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, turn == run_id)
-        for *_k, row in kept
-        if row is not None and row[7] and row[5] != "queued"
-        for id_, turn, typed, pasted, _c, status, _at, _b, _click in [row]
-        if (text := _typed_of(typed, pasted)).strip() and (turn == run_id or not woken)
-    ]
+        # (a newest word that cannot ask - a card's answer, a word to an agent - is shown cut and
+        # counts nothing: it never pushes the message that asks out of the window)
+        size += chars if len(kept) > 1 or _typed_chars(item[2]) else 0
     said = [
-        push_ask.Said(
-            part.asks, raw.hidden(part.text), woken and row is not None and row[1] == run_id
+        part._replace(
+            text=raw.hidden(part.text), head=woken and row is not None and row[1] == run_id
         )
         for _at, _id, parts, row in reversed(kept)
         for part in parts
         if part.text.strip()
     ]
-    return words, said, short
+    return said, short
 
 
-def _once(items: list) -> list:
+def _once(items: list, turns: set[str]) -> tuple[list, list[str]]:
     """`read`'s messages with an approved plan's work's (`Run.users_click`: its `typed` the request
     the plan answers, `runs.start_work`) read once, where the request was typed: at the time of the
     newest message of a turn of theirs before it that says the same - that one left out -, so what
-    they answered the planner after it ("no, don't push") stays after it, as it came."""
-    out, gone = list(items), set()
+    they answered the planner after it ("no, don't push") stays after it, as it came. And the
+    turns of the messages left out for a work of `turns`: the plans whose request it carries."""
+    out, gone, planned = list(items), set(), []
     for i, (at, id_, parts, row) in enumerate(items):
         if row is None or not row[8] or row[2] is None:
             continue
@@ -139,15 +158,8 @@ def _once(items: list) -> list:
         if asked:
             when, j = max(asked)
             out[i], gone = (when, id_, parts, row), gone | {j}
-    return [one for j, one in enumerate(out) if j not in gone]
-
-
-def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
-    """The messages a yes may rest on, newest first (`read`'s window): what the user typed, its
-    pasted lines taken out, masked, each with whether its turn gives leave and is `run_id`'s. A
-    row with no `typed` (one written before 0.2.0, or by no page), none marked (`pasted` None:
-    an older page), queued or of a turn KOLONİ started is not one."""
-    return read(session, cid, run_id)[0]
+            planned += [items[j][3][1]] if row[1] in turns else []
+    return [one for j, one in enumerate(out) if j not in gone], planned
 
 
 def timeline(session, cid: str) -> list[push_ask.Said]:
@@ -155,17 +167,30 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     `read`'s window): what they typed of each message, which may ask, and their words that can
     only take an ask back - a message of theirs not quotable (queued, of a turn KOLONİ started,
     not marked), the lines they pasted, each in the order it stands in its message
-    (`_parts_of`), their answers to questions (not the Orchestrator's for them), and their words
-    to an agent at work."""
-    return read(session, cid, "")[1]
+    (`_parts_of`), their answers to questions (not the Orchestrator's for them; one to the
+    Orchestrator's own question may ask: `_others`), and their words to an agent at work."""
+    return read(session, cid, "")[0]
 
 
-def _others(session, cid: str) -> list:
+def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
-    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, text)."""
+    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, the parts
+    the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
+    asked on its card (`_users_own`) is shown with that question, as their own word, which may
+    ask (`push_ask.answered`, of `run_id`'s message or one answered earlier: `_when`); any other
+    answer - to KOLONİ's own card - and a word to an agent can only take back."""
     answers = session.execute(
-        select(Question.answered_at, Question.id, Question.answer)
+        select(
+            Question.answered_at,
+            Question.id,
+            Question.answer,
+            Question.question,
+            _users_own(),
+            Question.run_id,
+            Run.status,
+        )
         .join(Run, Run.id == Question.run_id)
+        .join(Agent, Agent.id == Question.agent_id)
         .where(
             Run.conversation_id == cid,
             Question.answer.is_not(None),
@@ -185,33 +210,88 @@ def _others(session, cid: str) -> list:
         .order_by(Message.created_at.desc())
         .limit(judge.MOST_MESSAGES)
     ).all()
-    return [*answers, *told]
+    return [
+        *(
+            (
+                at,
+                id_,
+                push_ask.answered(
+                    asked, text or "", _when(status, turn == run_id or turn in chain)
+                ),
+            )
+            if own
+            else (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
+            for at, id_, text, asked, own, turn, status in answers
+        ),
+        *(
+            (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
+            for at, id_, text in told
+        ),
+    ]
 
 
-def digest(words: list[push_ask.Word], said: list[push_ask.Said], also: str) -> str:
-    """One digest of what the question was asked on - the rows' ids and texts, which give leave,
-    which are this turn's, the timeline the question shows - and `also` (`_words_read`'s)."""
-    shown = [[one.id, one.text, one.leave, one.now] for one in words]
-    return hashlib.sha256(json.dumps([shown, said, also]).encode()).hexdigest()
+def _users_own():
+    """Whether a question's answer is the user's own word to the Orchestrator's own question
+    (k-push-2 G103), by what its record can tell: asked by the Orchestrator itself (its agent at
+    depth 0 - a sub-agent's question is a note to the Orchestrator, never a card: `lead_questions`),
+    not KOLONİ's own card (`leave`: may a tool run, a step's Stop), answered - not one that went on
+    unanswered (`went_on`), nor asked again (`superseded`) - and the answer the page sent
+    (`api/questions.answer`, the app's own page alone: `require_own_origin`), never one the
+    Orchestrator gave for them (`lead_why`, left out above) nor one a Change and redo put in
+    (`seen_at`: that click is never their word)."""
+    return and_(
+        Agent.depth == 0,
+        Question.leave.is_(False),
+        Question.status == "answered",
+        Question.seen_at.is_(None),
+    )
+
+
+def digest(said: list[push_ask.Said], also: str) -> str:
+    """One digest of what the question was asked on - the timeline it shows, each line with which
+    message it is of and whether it may ask - and `also` (`_words_read`'s)."""
+    return hashlib.sha256(json.dumps([said, also]).encode()).hexdigest()
+
+
+def _typed_chars(parts: list[push_ask.Said]) -> int:
+    """How long a message is as what may ask (`read`): its typed lines - none of what they pasted
+    or showed, nor any word that can only take back (shown cut: `push_ask.cut_words`)."""
+    return sum(len(one.text) for one in parts if one.asks and one.text.strip())
+
+
+def _when(status: str, now: bool) -> str:
+    """Which message a row is for the question (`push_ask.WHEN`): of an answer stopped or failed,
+    the one being answered (`now`), or one answered earlier."""
+    return "stopped" if status in NO_LEAVE else "now" if now else "earlier"
 
 
 def _parts_of(
-    typed: str | None, pasted: list | None, content: str, may: bool = True
+    typed: str | None, pasted: list | None, content: str, may: bool = True, when: str = ""
 ) -> list[push_ask.Said]:
     """A message of theirs in the timeline (`read`): one with no `typed` whole, which can only
     take an ask back (it may hold a model's words); one not marked (`pasted` None: an older page)
-    whole too; else its typed lines, which may ask - but where not `may` (queued, of a turn
-    KOLONİ started) - and the lines that hold what they pasted, in the order they stand
+    whole too; else its typed lines, which may ask (of `when`'s message, `_when`) - but where not
+    `may` (queued, of an answer KOLONİ started) -, the typed lines it shows inside a fence, a
+    quote or an indented block, and the lines that hold what they pasted, in the order they stand
     (`push_ask.parts`)."""
     if typed is None:
-        return [push_ask.Said(False, content)]
+        return [push_ask.Said(False, push_ask.cut_words(content))]
     if not typed:
         return []
-    parts = [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted)
-    return parts if may else [push_ask.Said(False, one.text) for one in parts]
-
-
-def _typed_of(typed: str | None, pasted: list | None) -> str:
-    """What of a message they typed may ask (`push_ask.cut`): none of a row with no `typed` or
-    none marked (`pasted` None: an older page)."""
-    return push_ask.cut(typed, pasted)[0] if typed and pasted is not None else ""
+    if pasted is None:
+        parts = [push_ask.Said(False, push_ask.cut_words(typed))]
+    else:
+        parts = push_ask.parts(typed, pasted, when)
+    # (a shown run of a message that may not ask: words that can only take back, never typed)
+    return (
+        parts
+        if may
+        else [
+            push_ask.Said(
+                False,
+                push_ask.cut_words(one.text) if one.asks else one.text,
+                pasted=one.pasted or one.shown,
+            )
+            for one in parts
+        ]
+    )

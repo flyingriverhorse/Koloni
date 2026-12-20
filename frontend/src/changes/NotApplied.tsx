@@ -5,8 +5,30 @@ import { isKept } from './copies'
 function whyNot(merge: Merge, file: MergeFile): string {
   // Whatever stood on the card: what keeps it out of the project is your no.
   if (merge.status === 'rejected') return 'you discarded it'
+  if (merge.status === 'discarded' && merge.taken?.by === 'orchestrator') return 'the Orchestrator discarded it'
   if (file.note) return file.note
   return file.state === 'conflict' ? 'changed in the project meanwhile' : 'not taken'
+}
+
+/**
+ * Whether a later card of the same branch merged it into the project (G85: a card discarded, its branch gone on with
+ * and taken in later) - then what this card did not bring in is no longer "not in the project". A pull request is not;
+ * nor a card you turned down: your Discard deleted its branch, and a later one of its name is another (`_branch_again`).
+ */
+export function takenInLater(merge: Merge, merges: Merge[]): boolean {
+  // shortcut: a branch deleted by hand and made again under the same name would hide a true note, key on the branch's first commit if that is ever seen
+  const branch = merge.branch?.name
+  return (
+    !!branch &&
+    merge.status === 'discarded' &&
+    merges.some(
+      m =>
+        m.branch?.name === branch &&
+        m.created_at > merge.created_at &&
+        m.status === 'applied' &&
+        m.commit?.state !== 'pull_request',
+    )
+  )
 }
 
 /**

@@ -12,19 +12,13 @@ type AppNow<K extends keyof AppSettings> = Pick<AppSettings, K>
 
 export const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-const LEAD: Record<AppSettings['lead_work'], string> = {
-  delegates: 'The Orchestrator plans, asks and checks; sub-agents change the files.',
-  decides: 'The Orchestrator makes a small change itself; bigger work goes to a sub-agent.',
-  itself: 'The Orchestrator changes the files itself.',
-}
 /** Settings › How agents work (0.1.11). (What a new chat starts with is said after it: `NewChatStart.newChatSaid`; its
- *  teams and folders are the Project page's.) `answer_in`: the language agents write in, '' Auto - left out until read. */
-export function agentsSaid(now: AppNow<'lead_work'> & { answer_in?: string }) {
-  const language =
-    now.answer_in === undefined
-      ? ''
-      : ` Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
-  return `${LEAD[now.lead_work] ?? ''}${language}`
+ *  teams and folders are the Project page's; whether the Orchestrator writes, its Tools tiles - 0.2.1.) `answer_in`: the
+ *  language agents write in, '' Auto - left out until read. */
+export function agentsSaid(now: { answer_in?: string }) {
+  return now.answer_in === undefined
+    ? ''
+    : `Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
 }
 
 const SPAWN: Record<AppSettings['spawn_approval'], string> = {
@@ -63,12 +57,15 @@ export function askedSaid(
       folded?: string[]
     },
 ) {
-  const away =
-    now.when_away !== 'lead'
-      ? 'Every card waits for you.'
-      : now.away_minutes === 0
-        ? 'The Orchestrator answers what it safely can of a card at once.'
-        : `When a card has waited ${times(now.away_minutes, 'minute')}, the Orchestrator answers what it safely can.`
+  // Its agents' questions go to the Orchestrator (0.2.1); `when_away` says what its own question does when you do not
+  // answer it (k-soru-2), and a sub-agent to open waits for you at either choice.
+  const opening = now.spawn_approval === 'never' ? '' : '; a sub-agent to open waits for you'
+  const minutes = now.away_minutes === 1 ? '1 minute' : `${now.away_minutes} minutes`
+  const own =
+    now.when_away === 'lead'
+      ? `its own question to you goes on after ${minutes} with no answer: it decides what can be undone, records it and leaves the rest for you`
+      : 'its own question waits for you'
+  const away = `Its agents’ questions go to the Orchestrator, which answers them or asks you; ${own}${opening}.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
   return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }
@@ -136,11 +133,9 @@ export function notifySaid(now: AppNow<'notify_desktop'>, available: boolean) {
 /** The Project page (This folder before 0.1.11): what of the project the folder’s .koloni/ keeps. */
 export function folderSaid(koloni: Project['koloni'] | undefined) {
   if (!koloni) return 'This folder’s .koloni/ is not read by this server.'
-  const settings = koloni.settings_kept
-    ? 'Some of this project’s settings are kept in .koloni/settings.json in this folder, in git.'
+  return koloni.rules_kept
+    ? 'Every agent here is given the rules in .koloni/rules.md, kept in this folder, in git.'
     : 'No setting of this project is kept in this folder.'
-  const rules = koloni.rules_kept ? ' Every agent here is given the rules in .koloni/rules.md.' : ''
-  return settings + rules
 }
 
 /** Settings › Voice: this browser’s. */

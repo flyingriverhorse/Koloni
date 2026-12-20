@@ -12,7 +12,6 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
-from app import agent
 from app.db.models import BacklogTask, Project, Run, Story, Topic, now
 from app.todo import backlog, stories
 from tests.conftest import scaled
@@ -159,7 +158,6 @@ def test_the_notebook_given_is_quoted_and_what_was_stored_unchecked_is_checked_a
 def test_a_tasks_end_writes_its_result_and_files_in_the_notebook(
     make_client, project_dir, monkeypatch
 ):
-    monkeypatch.setattr(agent.AgentRunner, "_hands_code", lambda self, ctx: False)
     answer = (
         "Changed it.\n\nStory note: decision: greet in English\n"
         "Story note: question: and in Turkish?\nStory note: file: hello.py\n"

@@ -27,10 +27,10 @@ function useRoomUnder() {
 }
 
 /**
- * The Chats page's Now (0.1.10), over every folder, on top of the page and in sight while the list scrolls: a cell for
- * each thing that waits for your word - Ready for you's rows, as the rail's badge counts them -, for each chat whose
- * last turn ended where you have not looked since, for each chat at work, and for each chat stuck or done today - in
- * that order, herdr's of what needs you most; one sentence that counts them, and the way to Ready for you, where what
+ * The Chats page's Now (0.1.10), over the chats listed - the open project's or every folder's -, on top of the page and
+ * in sight while the list scrolls: a cell for each thing that waits for your word there - Ready for you's rows -, for
+ * each chat whose last turn ended where you have not looked since, for each chat at work, and for each chat stuck or
+ * done today - in that order, herdr's of what needs you most; one sentence that counts them, and the way to Ready for you, where what
  * waits is answered. Then what the cells mean.
  */
 export function ChatsNow({
@@ -41,6 +41,7 @@ export function ChatsNow({
   done,
   read,
   onReady,
+  scoped = false,
 }: {
   items: ReadyItem[]
   /** The names of the chats at work, ended out of sight (with how each stands), stuck today and done today. */
@@ -51,6 +52,8 @@ export function ChatsNow({
   /** Whether the Board was read: how each chat stands is known. */
   read: boolean
   onReady?: () => void
+  /** Over the open project's chats only, not every folder's. */
+  scoped?: boolean
 }) {
   const chats = (titles: string[], stands: ChatStands) =>
     titles.map(title => [stands, `“${title}”: ${CHAT_WORD[stands]}${stands === 'running' ? '' : ' today'}`] as const)
@@ -66,7 +69,7 @@ export function ChatsNow({
     <aside ref={strip} className="conv-now" aria-labelledby="conv-now-head">
       <div className="conv-now-strip">
         <h3 id="conv-now-head">
-          Now <span className="muted">every folder</span>
+          Now <span className="muted">{scoped ? 'this project' : 'every folder'}</span>
         </h3>
         <div className="conv-now-box">
           {cells.length > 0 && (

@@ -13,9 +13,6 @@ const project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   search_url: null,
   search_order: 'builtin',
   search_agy: false,
@@ -26,15 +23,12 @@ const project = {
   also_in: [],
   read_in: [],
   hide_secrets: true,
-  lead_work: 'delegates',
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const health = {
   desktop_available: true,
-  docker_available: true,
-  docker_error: null,
   error: null,
   model_base_url: 'http://127.0.0.1:8080/v1',
   model_id: 'qwen',
@@ -62,11 +56,9 @@ const role = (id: string, name: string) => ({
   tier_max: null,
   kind: 'build',
   enabled: true,
-  teams: [],
   pick_from: null,
   max_tokens: null,
   mcp: [],
-  locked_tools: [],
   created_at: 't',
   updated_at: 't',
 })
@@ -88,7 +80,6 @@ const snapshot = (id: string, messages: unknown[] = []) => ({
   allowed_commands: [],
   agents: [],
   channel_messages: [],
-  pending_roles: [],
   questions: [],
   discussions: [],
   discussion_posts: [],
@@ -136,7 +127,6 @@ beforeEach(() => {
     '/api/projects/p/memory': projectMemory(),
     '/api/record': { rows: [] },
     '/api/roles/activity': { last: {}, running: {} },
-    '/api/recipes': { recipes: [], broken: [], writer: null },
     '/api/roles/r2/jobs': { jobs: [], days30: { jobs: 0, failed: 0, tokens: 0, unreported: 0 } },
     '/api/projects/p/board': { limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/board': { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] },
@@ -367,7 +357,7 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   await keys('{Control>}k{/Control}')
   await keys('commands and secrets', 'paste')
   await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
-  expect(screen.getByLabelText(/^This machine/)).toBeVisible()
+  expect(screen.getByLabelText('Secret variables commands may see')).toBeVisible()
   await go('runs without asking', 'Project › Runs without asking')
   expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
   await go('new chats start', 'Project › New chats start with')

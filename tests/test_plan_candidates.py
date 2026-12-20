@@ -2,12 +2,13 @@
 the candidates as ordinary agents that only read - no branch, no copy, nothing written - and waits
 for them in the same answer; KOLONİ says who reported, ranks and picks nothing. The Orchestrator's
 own answer is the ONE plan, proposed as any Plan-first turn's, and approved as any plan. No
-repository is needed: they change nothing. An older chat's row of the 0.1.12 pick card still
-loads. The texts asserted are written out, not imported, so a change of them is seen."""
+repository is needed: they change nothing. (An older chat's row of the 0.1.12 pick card went with
+`runs.teams` in 0.2.1.) The texts asserted are written out, not imported, so a change of them is
+seen."""
 
 from app.agent import PLAN_TOOLS, candidates_plans
 from app.agent.ctx import Ctx
-from app.db.models import Agent, Message, Run
+from app.db.models import Agent, Message
 from tests.test_background_spawn import tool_result
 from tests.test_candidates_chat import chat, send, sent
 from tests.test_chat_flow import text
@@ -34,7 +35,7 @@ def opens_two():
 
 
 def planning(client, project_dir):
-    return chat(client, project_dir, mode="auto_edit", measure=None, plan_first=True)
+    return chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
 
 
 def asked(client, cid):
@@ -82,14 +83,13 @@ def test_plan_candidates_are_read_only_agents_and_the_user_approves_one_plan(
     with client.app.state.session_factory() as session:
         agents = session.query(Agent).filter(Agent.run_id == run_id, Agent.depth == 1).all()
         lines = [m.content for m in session.query(Message).filter(Message.role == "koloni")]
-        teams = session.get_one(Run, run_id).teams
     assert sorted(one.name for one in agents) == ["Coder", "Coder 2"]
     assert all(one.copy is None and not one.mcp for one in agents), [one.copy for one in agents]
     assert not {one.id for one in agents} & set(runner._on_branch)
     for name in ("Coder", "Coder 2"):
         assert all(tools <= READS for tools in offered_to(model, name)), offered_to(model, name)
-    assert REPORTED in lines and teams is None
-    assert run_id not in runner._recipe_copy and files(project_dir) == before
+    assert REPORTED in lines
+    assert files(project_dir) == before
     # Approved, its work starts in a new turn, as any approved plan's.
     approved = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN)
     assert approved.status_code == 200, approved.text
@@ -128,7 +128,7 @@ def test_plan_candidates_need_no_repository(make_client, wait_run, project_dir):
         {"Lead": [opens_two(), text(PLAN)], "Coder": [text("A")], "Coder 2": [text("B")]}
     )
     assert not (project_dir / ".git").exists()
-    cid = chat(client, project_dir, mode="auto_edit", measure=None)
+    cid = chat(client, project_dir, mode="full_auto", measure=None)
     refused = send(client, cid, "/candidates 2 fix it", WISH)
     assert refused.status_code == 422 and "git repository" in refused.text, refused.text
     patched = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)
@@ -136,63 +136,6 @@ def test_plan_candidates_need_no_repository(make_client, wait_run, project_dir):
     run_id = asked(client, cid)
     snap = wait_run(client, cid, run_id, 60)
     assert next(one for one in snap["runs"] if one["id"] == run_id)["plan"]["text"] == PLAN
-
-
-def test_an_old_chats_plan_candidates_row_still_loads(make_client, wait_run, project_dir):
-    client, _model = make_client({"Lead": [text("hi")]})
-    cid = chat(client, project_dir, measure=None)
-    run_id = sent(client, cid, "hello")
-    wait_run(client, cid, run_id)
-    # The entry a 0.1.12 / 0.1.13 Plan-first /candidates turn left on its Run, its plans' tabs too.
-    old = {
-        "plans": True,
-        "team_id": "koloni-candidates",
-        "recipe_id": None,
-        "no_recipe": False,
-        "picked_by": "user",
-        "why": None,
-        "graph": {
-            "steps": [
-                {"id": "try", "name": "Try it 2 ways", "who": {"candidates": "Coder", "most": 2}}
-            ]
-        },
-        "state": {
-            "run_id": run_id,
-            "team": "Candidates",
-            "recipe": "",
-            "status": "done",
-            "why": "the user picked Coder 2: its work starts in a new turn",
-            "passes": [],
-            "plans": {
-                "a1": {"state": "written", "text": "PLAN A", "cut": False, "name": "Coder"},
-                "a2": {
-                    "state": "written",
-                    "text": "PLAN B",
-                    "cut": False,
-                    "name": "Coder 2",
-                    "picked": True,
-                },
-            },
-        },
-        "wish": {"kind": "candidates", "most": 2},
-    }
-    with client.app.state.session_factory() as session:
-        run = session.get_one(Run, run_id)
-        run.teams = [old]
-        run.plan = {
-            "text": "PLAN B",
-            "status": "approved",
-            "model_id": "m",
-            "strongest": False,
-            "why": None,
-            "picked": "Coder 2",
-        }
-        session.commit()
-    loaded = client.get(f"/api/conversations/{cid}")
-    assert loaded.status_code == 200, loaded.text
-    run = next(one for one in loaded.json()["runs"] if one["id"] == run_id)
-    assert run["plan"]["text"] == "PLAN B"
-    assert [one["team_id"] for one in run["teams"]] == ["koloni-candidates"]
 
 
 def test_a_background_spawn_in_a_plan_turn_is_still_waited_for_in_its_answer(
@@ -291,7 +234,7 @@ def registry():
         found |= set(re.findall(r'request\.name == "(\w+)"', code))
         for listed in re.findall(r"request\.name in \(([^)]*)\)", code):
             found |= set(re.findall(r'"(\w+)"', listed))
-    return found | {"write_shared", "read_shared", "request_work", "wait_for_team", "srv__tool"}
+    return found | {"srv__tool"}
 
 
 def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn(make_client):
@@ -309,9 +252,10 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "ask_user",
         "read_notes",
         "recall",
+        "lookup",  # (a knowledge's pages, read: k-uzman-kutucuk, a tile since)
     )
     own_reads = ("show", "recall_output", "read_attachment")
-    opens = ("spawn_agent", "stop_agent", "agents_at_work")
+    opens = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
     web = ("web_search", "read_page")  # (never http_request: it can POST)
     assert (plan_tools, own_reads, opens, web) == (
         PLAN_TOOLS,
@@ -321,7 +265,11 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
     )
     reads = {*plan_tools, *own_reads}
     walked = registry()
-    assert len(walked) >= 63 and {"git", "write_shared", "write_file", "run_command"} <= walked
+    # (A floor: every tool KOLONİ had when it was counted - 57 since 0.2.1, run_checks,
+    # try_changes_together, pick_teams, request_work, wait_for_team, read_shared and write_shared
+    # gone - so a walk that stops finding the dispatcher's names fails here; a tool removed lowers
+    # it, a tool added need not raise it.)
+    assert len(walked) >= 57 and {"git", "take_in", "write_file", "run_command"} <= walked
     for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads | set(web))):
         assert set(candidates_plans.allowed(runner, ctx)) == allowed, ctx.role
         for tool in walked - allowed:

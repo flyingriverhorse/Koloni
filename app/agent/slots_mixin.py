@@ -249,8 +249,9 @@ class SlotsMixin:
         return sum(self._ctxs[agent].root == root for agent in self._placed if agent in self._ctxs)
 
     def asking(self: "AgentRunner", agent_id: str) -> bool:
-        """Whether this agent waits for the user's word on something now."""
-        return bool(self._asks.get(agent_id))
+        """Whether this agent waits for the user's word on something now - not where its wait is
+        for the Orchestrator's answer to its question (`lead_questions`)."""
+        return self._asks.get(agent_id, 0) - (agent_id in self._to_lead) > 0
 
     def copy_folder(self: "AgentRunner", agent_id: str) -> Path | None:
         """The folder of the working copy this agent made, while its work goes on; None
@@ -374,7 +375,7 @@ class SlotsMixin:
         # shortcut: a message to it meanwhile is routed as to one waiting on sub-agents
         # (`_reachable`: an answer turn; a CLI Lead's door is not used) - the step's calls run
         # one after another, so a sub-agent of its own is not at work while it asks; look here
-        # if a team member is seen unable to reach a Lead that asks.
+        # if a sub-agent is seen unable to reach a Lead that asks.
         with self._factory() as session:
             stood = back and session.get_one(Agent, ctx.agent_id).status == "running"
         if stood:

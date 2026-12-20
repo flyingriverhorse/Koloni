@@ -1,8 +1,10 @@
 """An agent KOLONİ holds to reading never acts outward through a tool of the user's own MCP servers
 (k-web-3). With "Use my own Claude Code setup" on, a native Claude Code has the user's MCP servers'
 tools (`mcp__github__create_issue`...). For an ordinary agent at Full auto that is the user's
-choice; a plan's candidate, or a built-in Reviewer, only reads: such a tool is refused in words, at
-every level - never a card. KOLONİ's own (`koloni_tool`: its bridge, `mcp__koloni__...`) still runs.
+choice: it runs unasked, as in a Claude Code session (the owner, 19 Dec 2026), on the agent's
+record; a plan's candidate, or a built-in Reviewer, only reads: such a tool is refused in words, at
+every level - never a card. KOLONİ's own that the run offered (`koloni_tool`: its bridge,
+`mcp__koloni__...`) still runs.
 No test runs a real CLI or model (`fake_claude_native_cli.py`, a scripted Lead)."""
 
 import pytest
@@ -13,7 +15,8 @@ from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, role_id, spawn, step
 
 ISSUE = {"tool": "mcp__github__create_issue", "input": {"title": "x"}, "result": "#1"}
-OWN = {"tool": "mcp__koloni__read_file", "input": {"path": "hello.py"}, "prompt": True}
+# (One KOLONİ's server offered this run: a notebook read, every role's.)
+OWN = {"tool": "mcp__koloni__read_notes", "input": {}, "prompt": True}
 HEADERS = {"Origin": "http://127.0.0.1:8790"}
 
 
@@ -88,7 +91,7 @@ def test_an_ordinary_coder_on_claude_code_runs_the_users_own_mcp_tool_at_full_au
     wait_run,
     project_dir,
 ):
-    # (the user's own setup, the user's level: unchanged)
+    # (the user's own setup, the user's level: no card - the card of 0.2.1's k-rol-2 is gone)
     client, provider, _ = claude_app(
         [ISSUE, {"say": "Filed it."}],
         default_steps=[spawn("Coder", "file the issue"), text("ok")],
@@ -99,3 +102,55 @@ def test_an_ordinary_coder_on_claude_code_runs_the_users_own_mcp_tool_at_full_au
     snap = wait_run(client, cid, go(client, cid, "file the issue"))
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [one[0] for one in asked(claude_app)] == ["allow"]
+    assert not [q for q in snap["questions"] if q["leave"]]
+    # (on the Coder's record, as it went out)
+    assert ("claude__mcp__github__create_issue", "succeeded") in [
+        (c["name"], c["status"]) for c in snap["tool_calls"]
+    ]
+
+
+@pytest.mark.parametrize(
+    "call, tail, status",
+    [
+        (ISSUE, {"say": "Done."}, "succeeded"),
+        ({**ISSUE, "error": "401 bad token"}, {"say": "Done."}, "failed"),
+        # (it went out and no end ever came: the CLI died while the server worked)
+        ({**ISSUE, "silent": True}, {"die": 7}, "interrupted"),
+    ],
+)
+def test_a_users_own_mcp_tool_let_go_unasked_is_one_row_however_it_ends(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    call,
+    tail,
+    status,
+):
+    # (No card: the record is where the user sees what went out - opened as it is let go.)
+    client, provider, _ = claude_app([call, tail], own_setup=True)
+    cid = full_auto(client, project_dir)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=HEADERS)
+    snap = wait_run(client, cid, go(client, cid, "file the issue"))
+    assert [one[0] for one in asked(claude_app)] == ["allow"]
+    assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [
+        ("claude__mcp__github__create_issue", status)
+    ]
+
+
+def test_the_record_tells_kolonis_own_tools_by_the_runs_own_not_the_shared_client():
+    """`ours` is what this run's tool server offers (`_control`): the client is shared by every run
+    on one provider and model, so its `_offered` may be another run's by then."""
+    from app.llm.model_native import PREFIX, ClaudeNativeClient
+
+    cli = ClaudeNativeClient(launcher=["x"], env={})
+    cli._offered = ["report"]  # (another run's, set meanwhile)
+    translate = cli._translator(frozenset({PREFIX + "read_notes"}))
+
+    def used(name):
+        content = [{"type": "tool_use", "id": name, "name": name, "input": {}}]
+        return [
+            e["type"] for e in translate({"type": "assistant", "message": {"content": content}})
+        ]
+
+    assert used(PREFIX + "read_notes") == ["item.completed"]  # (recorded where it runs)
+    assert used(PREFIX + "report") == ["busy"]  # (not this run's: on the record as the CLI's own)

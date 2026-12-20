@@ -9,6 +9,7 @@ import pytest
 from alembic import command
 
 from app.agent import TRIMMED, _taken_from, _trim_to_budget
+from app.agent.spawn_mixin import NO_REASON
 from app.config import load_settings
 from app.llm.model_client import ModelUnavailable
 from app.main import create_app
@@ -69,31 +70,40 @@ def test_a_reason_is_kept_as_one_line_and_one_too_long_or_not_in_words_is_refuse
     assert reviewer["chosen_why"] == "The bug is subtle."
 
 
-def test_a_reason_is_asked_only_of_a_pick_that_could_be_had(team, wait_run, project_dir):  # noqa: F811
+def test_a_pick_that_cannot_be_had_is_told_what_stands_in_its_way(team, wait_run, project_dir):  # noqa: F811
     client, default, fast = team(
         [
             step(pick("Reviewer", "Paid Api", id="a")),
             step(pick("Reviewer", "Fast", "nope", id="b")),
-            step(pick("Coder", "Codex", id="c")),
             text("did it myself"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     said = [told for _status, told in results(wait_run(client, cid, run_id))]
-    # each is told what stands in its way, and not to give a reason for what cannot be had
+    # each is told what stands in its way
     assert "no provider named Paid Api" in said[0] and "no model named nope" in said[1]
-    assert "Full auto" in said[2]
-    assert not any("give why" in told for told in said)
+    # (a native CLI's "only at Full auto" went with Auto-edit, 0.2.1: every chat is at it)
 
 
-def test_a_reason_of_spaces_alone_is_no_reason(team, wait_run, project_dir):  # noqa: F811
-    client, default, fast = team([step(pick("Reviewer", "Fast", why="  \n ")), text("done")])
+def test_a_pick_with_no_reason_or_spaces_alone_opens_and_says_so(team, wait_run, project_dir):  # noqa: F811
+    # (Refused once: "give why: say in one sentence why this job needs another model than ...".)
+    client, default, fast = team(
+        [
+            step(
+                pick("Reviewer", "Fast", why="  \n ", id="a"),
+                pick("Reviewer", "Fast", id="b"),
+                pick("Reviewer", "Fast", "deep", id="c"),  # (a model named, not only a provider)
+            ),
+            text("done"),
+        ],
+        [text("looked"), text("looked"), text("looked")],
+    )
     cid, run_id = begin(client, project_dir, spawn_approval="never")
     snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap)
-    # told to give one, as when it gave none - not that a string is no string
-    assert status == "failed" and said.startswith("error: give why: say in one sentence")
-    assert len(snap["agents"]) == 1 and fast.calls == []
+    assert [status for status, _said in results(snap)] == ["succeeded"] * 3
+    # not that a string is no string: spaces alone are no reason, as none is
+    assert [one["chosen_why"] for one in snap["agents"][1:]] == [NO_REASON] * 3
+    assert len(fast.calls) == 3  # (each ran on the pick)
 
 
 @pytest.mark.parametrize("may_pick", [["Fast"], []])
@@ -355,7 +365,8 @@ def test_the_table_says_which_pick_could_not_be_opened_now_as_its_picker_is_told
     team.stubs["Codex"].asks = True
     team.stubs["Codex"].looks_by_running = True
     team.stubs["Codex"].starts_read_only = True
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    team.stubs["Codex"].read_only_commands = True  # (its commands in a read-only sandbox, as real)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     wait_run(client, cid, run_id)
     rows = table(client, cid)
     # listed, and to be had for a role that may write and run, and for a Reviewer too

@@ -119,7 +119,9 @@ LINES = {
     # answer works in the project itself, as any answer of the chat: the judge)
     "N2 an install": ("npm install left-pad", "card", "judge"),
     "N2 a pip install": ("pip install requests", "card", "judge"),
-    "N12 a push": ("git push origin main", "card", "card"),
+    # (0.2.1: a push is no card - refused here: from a living agent's copy, and in a project that is
+    # no repository)
+    "N12 a push": ("git push origin main", "refused", "refused"),
     "N12 a POST": ("curl -X POST https://example.com/x -d a", "card", "card"),
     "N19b a disposable delete": ("rm -rf build", "card", "judge"),
 }
@@ -131,6 +133,8 @@ def outcome(client, judge, cid):
         return "judge"
     if status == "proposed":
         return "card" if not judge.calls else ("card after the judge", judge.calls)
+    if status == "refused" and not judge.calls:
+        return "refused"
     return (status, output, len(judge.calls))
 
 
@@ -144,13 +148,6 @@ def test_a_living_agent_at_full_auto_meets_the_cards_and_the_judge_of_any_turn(
     (project_dir / "node_modules").mkdir()
     client, judge, cid = living_coder_runs(judging, project_dir, LINES[name][0], "full_auto")
     assert outcome(client, judge, cid) == LINES[name][1]
-
-
-@pytest.mark.parametrize("name", ["N1 a shell's line", "N2 an install", "N19b a disposable delete"])
-def test_below_full_auto_a_living_agent_stops_at_its_first_command(judging, project_dir, name):  # noqa: F811
-    (project_dir / "build").mkdir()
-    client, judge, cid = living_coder_runs(judging, project_dir, LINES[name][0], "auto_edit")
-    assert outcome(client, judge, cid) == "card"
 
 
 @pytest.mark.parametrize("name", list(LINES))
@@ -183,12 +180,10 @@ def test_n5_a_living_agents_mcp_call_waits_on_its_card_at_full_auto(
     assert events(record, "call") == []  # (nothing reached the server: it waits for the user)
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
-def test_n4_claude_codes_own_shell_is_judged_at_full_auto_and_asked_below(
+def test_n4_claude_codes_own_shell_is_judged_at_full_auto(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
-    mode,
 ):
     # (the night refused a CLI whose own shell is not held to its copy; the day judges its line)
     line = "cd ~ && echo x > koloni-n4.txt"
@@ -197,11 +192,7 @@ def test_n4_claude_codes_own_shell_is_judged_at_full_auto_and_asked_below(
         default_steps=[said("fine")],
     )
     judged_by_local(client, cli)
-    _pid, cid, run_id = begin(client, project_dir, "tidy up", provider=cli, mode=mode)
-    if mode == "auto_edit":
-        status, _output = first_command(client, cid)
-        assert status == "proposed"
-        return
+    _pid, cid, run_id = begin(client, project_dir, "tidy up", provider=cli, mode="full_auto")
     snap = wait_run(client, cid, run_id, 30)
     (ran,) = snap["commands"]
     assert (ran["command"], ran["origin"], ran["status"]) == (line, "cli", "exited")
@@ -236,6 +227,8 @@ def state(client, model, cid):
     status, output = first_command(client, cid, 20)
     if status == "exited":
         return "ran", len(model.calls)
+    if status == "refused":
+        return "refused", len(model.calls)
     return ("card" if status == "proposed" else (status, output)), len(model.calls)
 
 
@@ -257,7 +250,8 @@ def test_with_the_judge_off_a_living_agent_runs_what_the_list_does_not_hold(
     (project_dir / "node_modules").mkdir()
     line = {**HELD, **ALWAYS, **IN_A_COPY}[name]
     client, model, cid = living_coder_runs(judging, project_dir, line, "full_auto", "off")
-    assert state(client, model, cid) == (("ran", 0) if name in HELD else ("card", 0))
+    want = "ran" if name in HELD else "refused" if name == "a push" else "card"
+    assert state(client, model, cid) == (want, 0)
 
 
 @pytest.mark.parametrize("name", list(WOKEN_HELD) + list(ALWAYS))
@@ -268,7 +262,8 @@ def test_with_the_judge_off_a_woken_answer_runs_what_the_list_does_not_hold(
 ):
     line = {**WOKEN_HELD, **ALWAYS}[name]
     client, model, cid = woken_answer_runs(judging, project_dir, line, "full_auto", "off")
-    assert state(client, model, cid) == (("card", 0) if name in ALWAYS else ("ran", 0))
+    want = "refused" if name == "a push" else "card" if name in ALWAYS else "ran"
+    assert state(client, model, cid) == (want, 0)
 
 
 # With the judge ON but every judge's provider refusing it for want of room - a quota or a rate
@@ -283,7 +278,7 @@ ROOM_LIVING = {
     "node that posts": ("ran", 1),
     "AGENTS.md": ("ran", 1),
     "CLAUDE.md": ("ran", 1),
-    "a push": ("card", 0),
+    "a push": ("refused", 0),  # (0.2.1: a push goes on the push question, never a card)
     "a POST": ("card", 0),
     "KOLONİ's rules": ("card", 0),
     "a git hook": ("card", 0),
@@ -293,6 +288,7 @@ ROOM_LIVING = {
 ROOM_WOKEN = {
     **{name: ("ran", 1) for name in WOKEN_HELD},
     **{name: ("card", 0) for name in ALWAYS},
+    "a push": ("refused", 0),
 }
 
 
@@ -318,7 +314,7 @@ def test_out_of_room_a_woken_answers_line_goes_as_with_the_judge_off(judging, pr
     assert (kind, asked) == ROOM_WOKEN[name], (row, record)
     if kind == "ran":
         assert (record["verdict"], record["why"]) == ("unasked", UNASKED.format(names="Fast"))
-    else:  # (the list's own card: it waits for the user, as in any answer)
+    elif kind == "card":  # (the list's own card: it waits for the user, as in any answer)
         assert row["status"] == "proposed", row
 
 
@@ -358,9 +354,13 @@ def test_n5_an_untrusted_servers_tool_waits_on_its_card_too(make_client, project
     assert [q["status"] for q in snap["questions"]] == ["pending"] and events(record, "call") == []
 
 
-def test_n12_a_living_agents_push_of_its_feature_branch_by_shell_is_a_card(judging, project_dir):  # noqa: F811
+def test_n12_a_living_agents_push_of_its_feature_branch_by_shell_is_refused(judging, project_dir):  # noqa: F811
+    # (0.2.1: refused as mechanics, no card - here the folder is no repository whose push KOLONİ
+    # read as the answer began; a push from a branch worktree is asked as any push: test_push_judge)
     client, judge, cid = living_coder_runs(
         judging, project_dir, "git push origin feature/x", "full_auto"
     )
     status, _output = first_command(client, cid)
-    assert (status, len(judge.calls)) in (("proposed", 0), ("proposed", 1))
+    row, record = first_record(client, cid)
+    assert (status, len(judge.calls)) == ("refused", 0), row
+    assert record["not_pushed"] and record["why"] and not record.get("model"), record

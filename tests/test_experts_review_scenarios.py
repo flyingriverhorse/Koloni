@@ -1,14 +1,18 @@
 """K-uzman, part 1's review round, an agent and its expert: an agent that makes no web request
-of its own gets no expert that does, and one with an address is shown on its card; an expert
-learns once a turn, with its own model where it has one; an unattended turn learns only where
+of its own makes no expert that does, and one with an address is shown on its card; an expert
+reads its address wherever web requests are on on the Tools page, whatever its opener makes; an expert
+learns as often as it is asked - once an answer on a model paid per token -, with its own model
+where it has one; an unattended turn learns only where
 its trigger lets it write; a project with no network learns from no address.
 Contract: `tests/test_experts_scenarios.py`.
 """
 
+import pytest
+
+from app.agent import rooms_mixin
 from app.teams.roles import ALL_TOOLS
-from tests.test_agent_writes import wait_status
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import (
     EXPERT,
     GUIDE,
@@ -16,12 +20,10 @@ from tests.test_experts_scenarios import (
     OPEN,
     SITE,
     Site,
-    wait_learned,
 )
 from tests.test_experts_work_scenarios import docs, offered_to
 from tests.test_knowledge_page import expert
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_web_tool_scenarios import go, setup
 
 # --- an agent and its expert ----------------------------------------------------------------
 
@@ -46,17 +48,6 @@ def without_http(client):
     )
 
 
-def test_an_expert_with_an_address_is_shown_on_its_card_below_full_auto(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client({"Lead": [step(STRIPE), text("made")]})
-    cid, run_id = begin(client, project_dir, mode="auto_edit", content="make a Stripe expert")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["pending_roles"][0]["knowledge"]["sources"] == ["https://docs.stripe.com/payments"]
-    assert client.post(f"/api/tool-calls/{snap['tool_calls'][0]['id']}/approve").status_code == 200
-    wait_run(client, cid, run_id)
-
-
 def test_an_agent_that_makes_no_web_request_makes_no_expert_that_does(
     make_client, wait_run, project_dir
 ):
@@ -68,9 +59,11 @@ def test_an_agent_that_makes_no_web_request_makes_no_expert_that_does(
     assert made["status"] == "failed" and "makes none" in made["result"]
 
 
-def test_an_expert_reads_an_address_only_under_one_that_makes_web_requests(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("http_off", [False, True])
+def test_an_expert_reads_an_address_where_web_requests_are_on_whatever_its_opener_makes(
+    make_client, wait_run, project_dir, http_off
 ):
+    # (Until 0.2.1 an opener without http_request, the Orchestrator's tiles, kept learn from it.)
     client, model = make_client(
         {
             "Lead": [spawn("Pay expert", "what is pay()?", "e"), text("done")],
@@ -78,15 +71,25 @@ def test_an_expert_reads_an_address_only_under_one_that_makes_web_requests(
         }
     )
     without_http(client)
+    if http_off:
+        off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=OWN)
+        assert off.status_code == 200
     expert(client, project_dir, URL_EXPERT)
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     wait_run(client, cid, run_id)
-    assert "learn" not in offered_to(model, "Pay expert")
+    assert ("learn" in offered_to(model, "Pay expert")) is not http_off
 
 
-def test_an_expert_learns_an_address_once_a_turn(make_client, wait_run, project_dir, monkeypatch):
+@pytest.mark.parametrize("paid", [False, True])
+def test_an_expert_learns_again_in_the_same_turn_unless_paid_per_token(
+    make_client, wait_run, project_dir, monkeypatch, paid
+):
+    # Refused once on every model: "it learned in this turn already: answer from that guide" -
+    # now only where its learning model is paid per token (the scripts' own is on this machine).
+    if paid:
+        monkeypatch.setattr(rooms_mixin, "per_token", lambda _provider: True)
     Site(
         monkeypatch,
         {
@@ -97,7 +100,8 @@ def test_an_expert_learns_an_address_once_a_turn(make_client, wait_run, project_
     )
     client, _model = make_client(
         {
-            "Lead": [spawn("Pay expert", "learn", "e"), text(GUIDE), text("done")],
+            # (the guide is written by a request with no agent's name: the Lead's script)
+            "Lead": [spawn("Pay expert", "learn", "e"), text(GUIDE), text(GUIDE), text("done")],
             "Pay expert": [
                 step(call("learn", {}, "l1")),
                 step(call("learn", {}, "l2")),
@@ -117,7 +121,11 @@ def test_an_expert_learns_an_address_once_a_turn(make_client, wait_run, project_
     by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert by_id["l1"]["status"] == "succeeded", by_id["l1"]["result"]
     assert by_id["l1"]["result"].startswith("learned: 1 read")
-    assert by_id["l2"]["status"] == "failed" and "in this turn already" in by_id["l2"]["result"]
+    if paid:
+        assert by_id["l2"]["status"] == "failed", by_id["l2"]["result"]
+        assert "it learned in this turn already" in by_id["l2"]["result"]
+    else:
+        assert by_id["l2"]["status"] == "succeeded", by_id["l2"]["result"]
 
 
 def test_it_learns_with_its_own_model_one_its_provider_may_run(make_client, wait_run, project_dir):
@@ -227,27 +235,3 @@ def test_a_model_that_does_not_answer_is_said_on_the_knowledge_tab(
     pid = snap["conversation"]["project_id"]
     state = client.get(f"/api/roles/{role['id']}/knowledge", params={"project_id": pid}).json()
     assert "isn't answering" in state["failed"]
-
-
-def test_a_project_with_no_network_learns_from_no_address(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    site = Site(monkeypatch, {})
-    client, _model, pid, cid = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [spawn("Pay expert", "learn", "e"), text("done")],
-            "Pay expert": [step(call("learn", {}, "l1")), text("could not")],
-        },
-        project={"docker_image": "python:3.12", "exec_location": "docker"},
-        spawn_approval="never",
-    )
-    role = expert(client, project_dir, URL_EXPERT)
-    snap = wait_run(client, cid, go(client, cid)["id"])
-    learned = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "l1")
-    assert learned["status"] == "failed" and "network access is off" in learned["result"]
-    clicked = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
-    assert clicked.status_code == 409 and "network access is off" in clicked.text
-    assert site.asked == []
-    assert wait_learned(client, role["id"], pid)["learned"] is None

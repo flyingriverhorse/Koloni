@@ -3,7 +3,8 @@
 KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
-: A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`, at most 3 times in one answer).
+: A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`; where it is paid per token, at most
+  3 times in one answer unless you change **Advisor asks in one answer, where it is paid per token**).
   You choose it in Settings › How agents work, under More. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
@@ -28,11 +29,6 @@ KOLONİ's own words, as they appear on screen.
   their changes. It can end while agents it opened work on; a report wakes a new one. The canvas draws one
   answer at a time, from what really happened; **Stop** ends the answer, not the agents it opened in the
   background. See [Chat and canvas](../use/chat-and-canvas.md) and **Background agent**.
-
-**Ask for changes**
-: A button on an **Ask me** step's card in a recipe (**Go on**, **Ask for changes**, **Stop**): it asks
-  what to change, then has the same step again, with your words to its agents.
-  Before 0.2.0 it was on **Teams' work is ready** too. See [The parts of a recipe](../agents/recipes.md#the-parts-of-a-recipe).
 
 **Background agent**
 : An agent the Orchestrator opened in the background: the Orchestrator goes on at once and reads the
@@ -62,52 +58,35 @@ KOLONİ's own words, as they appear on screen.
   See [Working copies](../use/workspace.md#working-copies) and [Branches](../use/workspace.md#branches).
 
 **Candidates**
-: Attached to a recipe step (**+ Candidates**): the step's job given to 2 to 5 agents of its role at once,
-  each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
-  command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
-  and KOLONİ picks the best of the rest with no card, at every level: the highest score with no flag,
-  else the one the **Judge** scores highest, reading them once ([The pick](../use/candidates.md#the-pick)). **Evolve**
-  (**+ Evolve**) is Candidates round after round; with no measure command it is one round
-  ([Evolve](../use/candidates.md#evolve)). Drawn left of the step as a comb: one cell a candidate, one
-  row a round.
+: `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
+  Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
+  measures each with the project's **Measure command** (it runs none of their tests) and tells its order,
+  and the Orchestrator takes in the one it judges best. A number you type is kept. **Evolve** is
+  Candidates round after round; with no measure command it is one round. With Plan first on, each
+  candidate writes a plan and the Orchestrator proposes one for you to approve. See [Candidates from the
+  chat](../use/candidates.md).
 
 **Card**
 : A box in the chat that waits for your answer, for example "Run this command?" with
   **Run once**, **Always run …** and **Reject**. There are cards for file changes, commands, web
   searches, secret files, opening a sub-agent, plans and more.
 
-**Candidates (from the chat)**
-: `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
-  Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
-  measures each and tells its order, and the Orchestrator takes in the one it judges best. A number you type is kept. With Plan first on, each writes a plan and
-  the Orchestrator proposes one for you to approve. See [Candidates from the chat](../use/candidates.md).
-
-**Checks step**
-: Before 0.2.0, the locked last step 🔒 of every recipe: what KOLONİ checked at the recipe's end, and its
-  Fix rounds. Gone since 0.2.0: the editor draws none, and a recipe saved with one keeps its `checks` as it
-  was, read by nothing ([Formats](formats.md#recipes)). The steps' agents run their tests, and the
-  Orchestrator runs the main check, `run_checks`, once it takes the work in.
-
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
   use [Candidates](../use/candidates.md) to try a task several ways.
-
-**Coordinator**
-: Before 0.2.0, the page's word for a team's lead ("*Team* coordinator"). See **Lead (a team's)**.
 
 **Core**
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
 
 **Decided for you**
-: Where you see the cards the Orchestrator decided for you once a
-  card waited the app's minutes (Settings › When you're asked › **When you're
-  away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
+: Where you see what was decided for you - the decisions the Orchestrator took without asking and noted, "Decided: …" (when you
+  did not answer its question in Settings' minutes too: **When you're away**; their
   **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
   with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
   judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
-  through at Full auto; the candidates it picked with no card on the Judge's word; the Orchestrator's take-ins
-  (`take_in`); a recipe's **Ask me** that went on not asked, on your words; the tasks it added to or changed on
+  through at Full auto; the Orchestrator's take-ins
+  (`take_in`); an earlier version's cards it answered for you; the tasks it added to or changed on
   To-do; and a push that went on your word. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
@@ -115,28 +94,19 @@ KOLONİ's own words, as they appear on screen.
 : Several agents talking one question through in rounds, with nobody changing anything meanwhile.
   An agent starts one; it has a token budget.
 
+**Expert**
+: A role that carries a whole knowledge and can be asked: it uses a [knowledge](../knowledge.md#experts)
+  in **Full**, its whole guide at each step. What it may do is on its tiles, as for any role (since 0.2.1);
+  it is made with **Ask questions**, **Look up** and **Learn** ticked.
+
 **Fact**
 : A short piece of memory that you approved or wrote, usually pointing to lines of a file. It is
   given to an agent whose task names its subject.
-
-**Fix the findings**
-: Before 0.2.0, a button on **Teams' work is ready** that sent a recipe's findings back for a fix round.
-  Gone since 0.2.0, with that card: the Orchestrator sends a lead's work back with a message, and the
-  lead goes on on the same branch.
 
 **Hive keeper**
 : The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
   makes it done, and puts them in order. The rough note's **Split into tasks** on To-do asks the Hive keeper for its
   way of writing a note as stories and their tasks. See [To-do](../automation/todo.md).
-
-**Judge (role)**
-: The built-in role that compares a recipe step's **Candidates**' work: where no score tells them apart
-  (no measure command, a tie at the top, or the top one flagged), KOLONİ asks it once, at every level,
-  with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
-  each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
-  **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
-  the Fast tier's first. Switched off, it is never asked. See [Candidates](../use/candidates.md#the-judge)
-  and [Roles](../agents/roles.md#the-roles).
 
 **Journal**
 : The notes in a project's memory: what agents wrote while they worked. Agents find notes only
@@ -153,11 +123,8 @@ KOLONİ's own words, as they appear on screen.
 **Knowledge**
 : The Memory page's second part, **Sources to look things up in**: expert topics, each read once from
   web pages or project files into pages and a guide. Roles that know a topic use it while they work,
-  and an agent's **Recall** looks in its role's. See [Sources](../knowledge.md).
-
-**Lead (a team's)**
-: A team's own lead, shown as "*Team* lead". It runs its team's stages and reports to the
-  Orchestrator. See [Teams](../agents/teams.md#leads).
+  and an agent's **Recall** looks in its role's where the role has its **Look up** tile. See
+  [Sources](../knowledge.md).
 
 **Loop guard**
 : KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
@@ -173,8 +140,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Measure command**
 : A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
-  100. It scores candidates. With none, an Evolve runs one round: in a recipe's step the **Judge** reads its candidates once; in the
-  chat the Orchestrator takes in the one it judges best.
+  100. It scores candidates. With none, an Evolve runs one round, and the Orchestrator takes in the one it
+  judges best.
 
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,
@@ -190,9 +157,10 @@ KOLONİ's own words, as they appear on screen.
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
-: The agent you talk to in a chat. It plans, asks and checks, and hands changes to files to
-  sub-agents, unless you let it change files itself (Settings › How agents work › **Who
-  changes the files**). (Behind the scenes its role is named Lead.)
+: The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
+  sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
+  it may do: untick its write tiles and it hands every change on. (Behind the scenes its role is named
+  Lead.)
 
 **Outside content**
 : Text that comes from outside your messages: web pages and searches, MCP tools' results, Knowledge
@@ -206,11 +174,10 @@ KOLONİ's own words, as they appear on screen.
 
 **Part**
 : In the project map, a folder with its own project file (such as `pyproject.toml` or
-  `package.json`), with its language and test command. In a recipe drawing, a step or a group of
-  steps.
+  `package.json`), with its language and test command.
 
 **Permission level**
-: What agents may do without asking: **Auto-edit files** or **Full auto**.
+: What agents may do without asking: **Full auto**, the one level since 0.2.1.
   See [Permission levels](../use/permissions.md).
 
 **Plain chat**
@@ -239,39 +206,39 @@ KOLONİ's own words, as they appear on screen.
 
 **Read pages**
 : A tool (`read_page`) that reads one web page for a question: a CLI reads it and gives back what it made
-  of the page for that question, framed as data. Below Full auto it asks on the same card as a web request
-  (**Make this request?**) unless you allowed that site. Every role with **Web requests** has it. See
+  of the page for that question, framed as data. Every role with **Web requests** has it. See
   [Reading a page](../tools/built-in.md#reading-a-page).
 
 **Ready for you**
-: The panel and page that list everything waiting for your word. The panel lists the open chat's in two
+: The panel and page that list everything waiting for your word in the open project (every project's in a
+  plain chat, or with **All projects** picked on Chats). The panel lists the open chat's in two
   parts, **Needs your answer** and **Ready to take in**, then what waits elsewhere. The page holds
   **Waiting for your word** in one list and **Decided for you** - what was decided for you
   in the project ([Decisions](../use/decisions.md)) - with To-do beside them
   ([Ready and approval cards](../use/ready.md#the-page)).
 
-**Recipe**
-: The drawn steps of a piece of work: who does each step, what runs at once, where it loops back
-  and how it ends. Recipes are on the Agents page. Five ready ones are in the list; the others wait
-  under it in **More ready recipes**, each with **Add**. See [Recipes](../agents/recipes.md#making-a-recipe).
+**Recipe, team, team lead** (before 0.2.1)
+: Saved orders of roles (recipes), named groups of roles with stages (teams) and the lead that ran each
+  team. Gone since 0.2.1, deleted at the upgrade: the Orchestrator opens the roles it judges fit, and an
+  order of work is said in your message or kept in the project's AGENTS.md. See the [upgrade
+  notes](upgrade-notes.md#021) and [Which way to work](../agents/which-way.md#an-order-of-work-that-sticks).
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
   model. KOLONİ comes with built-in roles such as Planner, Coder, Tester, Reviewer, Researcher,
-  Debugger, Architect and Docs writer. You can add your own.
+  Debugger, Architect and Docs writer. You can add your own. The roles are one flat list, each with an
+  on / off switch: an off role opens only when your message names it. See [Roles](../agents/roles.md).
 
 **Room**
 : Until 0.1.10, two to six agents working on one goal at the same time, in one working copy. Rooms are
   gone: a [discussion](../agents/discussions.md) lets agents talk a question through, and sub-agents
-  (or a recipe's **All at once** step) work at the same time, each on its own part. An old chat's room
+  work at the same time, each on its own part. An old chat's room
   is one line where it was; what was said in it is kept in KOLONİ's record.
 
 **run_checks**
-: The Orchestrator's tool that runs the project's main check - your test command and the checks by kind of
-  work that are on - on the work as it is, and answers green, red or not complete. It only measures: it
-  holds nothing back, sends nothing back, takes nothing in and opens no Reviewer. The Orchestrator calls it
-  once the work is together; its lines are the answer's **Checked** section. See
-  [What run_checks runs](../use/checked.md#what-run_checks-runs).
+: Until 0.2.1, the Orchestrator's tool that ran KOLONİ's own checks of the work - the tests and the checks by kind
+  of work - and wrote the answer's **Checked** section. Gone with them: the Orchestrator runs the project's tests
+  itself and says what ran ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 
 **Scout**
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
@@ -312,22 +279,13 @@ KOLONİ's own words, as they appear on screen.
   the rest said, to copy by hand - no side to choose, no file to pick, no commit step after it). The
   Orchestrator does it with `take_in` when it judges
   the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
-  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
-  a steering file (but an instruction file or one under `.github/`) and a lockfile always wait for your click. No test of KOLONİ's runs before it: the agent's
-  report says which tests it ran, and the Orchestrator runs `run_checks` once the work is in. To take it back
+  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change
+  and a steering file (but an instruction file or one under `.github/`) always wait for your click; a root lockfile goes
+  in, its fact told. `take_in` can also send the work as a pull request or discard it (0.2.1: its `way`) - a discard
+  keeps the branch in git and removes only its worktree folder. No test of KOLONİ's runs before it: the agent's
+  report says which tests it ran, and the Orchestrator runs the project's tests once the work is in. To take it back
   out, say so: the Orchestrator's git tool reverts the commit (`revert`). See
   [Sub-agents](../use/permissions.md#sub-agents).
-
-**Team**
-: A named group of roles with stages: Plan, Build, Check, and Write & keep up. A chat can work with
-  teams, picked under **Teams for this chat**: **Orchestrator decides**, **Manual** or
-  **No teams**.
-
-**Teams' work is ready**
-: Before 0.2.0, the card where a recipe's work ended, with **Take in**, **Fix the findings** and **Ask for
-  changes**. Gone since 0.2.0: a recipe's work is its team lead's git branch and waits on the lead's card,
-  which the Orchestrator takes in with `take_in` - or you, with **Merge**. An older chat's card still shows
-  and only tells. See [How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends).
 
 **Thinking**
 : How hard a role's model thinks, set on its Model card: **Auto** (the agent that opens it picks a level
@@ -376,9 +334,7 @@ KOLONİ's own words, as they appear on screen.
 : Where a sub-agent makes its changes, apart from your folder. Every agent the Orchestrator opens works
   on a git branch of its own, in a worktree, and the agents it opens work on that branch - an agent
   that only reads gets one for the agents it opens; where git can hold no branch it works in the project itself; an agent of one part
-  works on a branch of the whole project too, its commands in its part's folder. Only a recipe step's
-  candidates still get a plain copy of your project, outside your folder (in its `.koloni/copies/` where
-  it has no git): the pick brings the winner in, the others are left on disk. The work comes back to you
+  works on a branch of the whole project too, its commands in its part's folder. The work comes back to you
   on a card to merge or discard ([Workspace](../use/workspace.md#working-copies)); a **kept card** holds
   work kept on disk, with **Take in** and **Discard**.
 

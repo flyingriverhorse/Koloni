@@ -21,18 +21,14 @@ const judge: JudgeOut = {
   choices: [],
 }
 
-test('How agents work: who changes the files and the language agents write in once it is read (what a new chat starts with is the Project page’s, 0.1.11)', () => {
-  const now = { lead_work: 'delegates' } as const
-  expect(agentsSaid(now)).toBe('The Orchestrator plans, asks and checks; sub-agents change the files.')
-  expect(agentsSaid({ ...now, lead_work: 'itself' })).toBe('The Orchestrator changes the files itself.')
+test('How agents work: the language agents write in once it is read (who changes the files is the Orchestrator’s tiles since 0.2.1)', () => {
+  expect(agentsSaid({})).toBe('')
   // (Answer in, The app's Agents' before 0.1.11: said once read - Auto is the language you write in)
-  expect(agentsSaid({ ...now, answer_in: '' })).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in.',
-  )
-  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe.')
+  expect(agentsSaid({ answer_in: '' })).toBe('Agents answer in the language you write in.')
+  expect(agentsSaid({ answer_in: 'Türkçe' })).toBe('Agents answer in Türkçe.')
 })
 
-test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {
+test('When you’re asked: the judge as it is set, what the Orchestrator’s question does while you are away, and when a sub-agent asks', () => {
   const now = {
     full_auto_judge: true,
     judge_risky: 'refuse',
@@ -41,30 +37,36 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes, the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
   )
   expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
-    /^At Full auto a small model .*; one it finds risky waits for you on a card\. When a card/,
+    /^At Full auto a small model .*; one it finds risky waits for you on a card\. Its agents’ questions go/,
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you. Sub-agents open without asking.',
+    'At Full auto no judge looks at commands: what the list does not stop runs. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question waits for you. Sub-agents open without asking.',
+  )
+  expect(askedSaid({ ...now, when_away: 'waits' })).toContain(
+    'its own question waits for you; a sub-agent to open waits for you.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says.
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
-    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. When a card/,
+    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. Its agents’ questions go/,
   )
   // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
   expect(askedSaid({ ...now, judge })).toContain(
-    'stop trying. KOLONİ’s judges ask quick, the Fast tier’s first. When a card',
+    'stop trying. KOLONİ’s judges ask quick, the Fast tier’s first. Its agents’ questions go',
   )
   expect(askedSaid({ ...now, judge: { ...judge, provider_id: 'p1', model_id: 'quick' } })).toContain(
-    'KOLONİ’s judges ask quick. When a card',
+    'KOLONİ’s judges ask quick. Its agents’ questions go',
   )
   expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
-  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute,')
-  expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
-    'The Orchestrator answers what it safely can of a card at once.',
+  // (k-soru-2: the minutes are the Orchestrator's question's, said as they are set)
+  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('goes on after 1 minute with no answer')
+  expect(askedSaid({ ...now, away_minutes: 0 })).toContain('goes on after 0 minutes with no answer')
+  // No sub-agent ever waits to open: only the questions are said.
+  expect(askedSaid({ ...now, spawn_approval: 'never' })).toContain(
+    'it decides what can be undone, records it and leaves the rest for you. Sub-agents open without asking.',
   )
 })
 
@@ -140,10 +142,10 @@ test('Memory and web, Notifications and the Project page', () => {
     'A desktop notification is not available on this system, though it is on here.',
   )
   expect(notifySaid({ notify_desktop: true }, true)).toMatch(/^A desktop notification shows when/)
-  const koloni = { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} }
+  const koloni = { rules_kept: false, rules: null, broken: [] }
   expect(folderSaid(koloni)).toBe('No setting of this project is kept in this folder.')
-  expect(folderSaid({ ...koloni, settings_kept: true, rules_kept: true })).toBe(
-    'Some of this project’s settings are kept in .koloni/settings.json in this folder, in git. Every agent here is given the rules in .koloni/rules.md.',
+  expect(folderSaid({ ...koloni, rules_kept: true })).toBe(
+    'Every agent here is given the rules in .koloni/rules.md, kept in this folder, in git.',
   )
 })
 

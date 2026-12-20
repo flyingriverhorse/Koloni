@@ -12,11 +12,11 @@ from alembic import command as alembic
 from app.extensions import skills
 from app.shell.commands import reaches_network, web_off_reason
 from tests.fakes import Script, ScriptedExecutor
+from tests.kept_helpers import OWN
 from tests.test_agent_commands import approve, cmd
 from tests.test_agent_writes import wait_status
 from tests.test_builtin_tools import switch
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_codex_app_server_scenarios import DECLINE, RUN, answers
 from tests.test_command_safety_scenarios import waiting
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)

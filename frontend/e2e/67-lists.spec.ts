@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 240 })
     await list.evaluate(el => (el.scrollTop = el.scrollHeight))
     await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
-    const now = list.getByRole('complementary', { name: 'Now every folder' })
+    const now = list.getByRole('complementary', { name: 'Now this project' })
     expect(Math.abs((await now.boundingBox())!.y - (await list.boundingBox())!.y)).toBeLessThan(1)
     for (const width of [1600, 1024, 760, 420]) {
       await page.setViewportSize({ width, height: 800 })

@@ -1,7 +1,7 @@
 """0.2.0 (K-todo-arac): the Orchestrator's To-do tools act at once - add_task puts a task on the
 list, change_task changes it (done with its evidence) - each a row of Decided for you, no card.
-Words that read like orders still do not reach the list; at most ADDED_MOST adds a turn; a card
-waiting in a database from before is still answered as it was."""
+Words that read like orders still do not reach the list; adds are not counted; a card waiting in a
+database from before is still answered as it was."""
 
 import pytest
 from sqlalchemy import select
@@ -100,10 +100,10 @@ def test_add_task_whose_words_read_like_orders_is_not_on_the_list(
     assert warned(client, cid) and todo_rows(client, pid) == []
 
 
-def test_the_eleventh_add_of_a_turn_is_refused(make_client, wait_run, project_dir):
-    # (a proposal - its words read like orders - counts too: a loop floods no card either)
+def test_the_eleventh_add_of_a_turn_goes_on_the_list_too(make_client, wait_run, project_dir):
+    # (Refused once: "add_task added 10 tasks in this turn", a proposal counted with them.)
     adds = [call("add_task", {"title": "first", "detail": ORDERS}, "a0")] + [
-        call("add_task", {"title": f"task {i}"}, f"a{i}") for i in range(1, backlog.ADDED_MOST + 1)
+        call("add_task", {"title": f"task {i}"}, f"a{i}") for i in range(1, 11)
     ]
     client, _model, cid, run_id = begin(
         make_client, project_dir, {"Lead": [step(*adds), text("done")]}
@@ -111,11 +111,11 @@ def test_the_eleventh_add_of_a_turn_is_refused(make_client, wait_run, project_di
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     made = [c for c in snap["tool_calls"] if c["name"] == "add_task"]
-    assert sorted(c["status"] for c in made) == ["failed", *["succeeded"] * backlog.ADDED_MOST]
-    assert [c["result"] for c in made if c["status"] == "failed"] == [
-        f"error: {backlog.ADDED_FULL}"
-    ]
-    assert len(tasks(client, cid)[1]) == backlog.ADDED_MOST
+    assert [c["status"] for c in made] == ["succeeded"] * 11
+    found = tasks(client, cid)[1]
+    assert sorted((t["title"], t["status"]) for t in found) == sorted(
+        [("first", "proposed"), *((f"task {i}", "todo") for i in range(1, 11))]
+    )
 
 
 def test_change_task_changes_it_at_once_and_done_needs_its_evidence(

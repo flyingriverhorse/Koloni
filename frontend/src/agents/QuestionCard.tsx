@@ -4,16 +4,14 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
-import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
+import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
   question: Question
   onAnswer: (answer: string) => Promise<void>
-  /** K-hazir-satir: said in this one line instead, with its choices and a way to the card in full. */
-  line?: { text: string; onDetails: () => void }
 }
 
-/** A recipe's card's option (Ask me, Ready for you) that takes the user's words with it (B-114). */
+/** A card's option (an old chat's Ask me or Ready for you card) that takes the user's words with it (B-114). */
 const CHANGES = 'Ask for changes'
 
 /**
@@ -22,8 +20,6 @@ const CHANGES = 'Ask for changes'
  */
 const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Allow', 'Allow this?'],
-  [option => option === 'Go on', 'Go on with the recipe?'],
-  [option => option === 'Try again' || option === 'Skip', 'A recipe step did not finish'],
   [option => option === 'Take it in and go on', 'Go on from the kept work?'],
   [option => option === 'Start it', 'Start this MCP server?'],
 ]
@@ -38,7 +34,7 @@ function useAsker(agentId: string): string | null {
     const agent = [s.conv, ...Object.values(s.readyChats)]
       .flatMap(chat => chat?.agents ?? [])
       .find(a => a.id === agentId)
-    const name = agent && titleOf(agent.name || agent.role_name, s.teams)
+    const name = agent && titleOf(agent.name || agent.role_name)
     return name && !/^\s*kolon[iİı]\s*$/i.test(name) ? name : null
   })
 }
@@ -61,12 +57,10 @@ function questionTitle(
   return { who, title: TITLES.find(([is]) => is(first))?.[1] ?? 'KOLONİ needs your word', said: text }
 }
 
-/** The card's head: the one line it is said in, or who asks, its title and the text under it. */
-function QuestionHead({ question, line }: Pick<Props, 'question' | 'line'>) {
+/** The card's head: who asks, its title and the text under it. */
+function QuestionHead({ question }: Pick<Props, 'question'>) {
   const { who, title, said } = questionTitle(question, useAsker(question.agent_id))
-  return line ? (
-    <div className="question-text">{line.text}</div>
-  ) : (
+  return (
     <>
       {/* (Who asks, on every card: an agent's words read as the agent's, KOLONİ's as its own.) */}
       <div className="card-who">{who}</div>
@@ -76,14 +70,13 @@ function QuestionHead({ question, line }: Pick<Props, 'question' | 'line'>) {
   )
 }
 
-/** A card's options, as buttons - and, said in one line, the way to the card in full. None: a free answer alone. */
+/** A card's options, as buttons. None: a free answer alone. */
 function QuestionOptions({
   question,
   options,
   busy,
-  line,
   onPick,
-}: Pick<Props, 'question' | 'line'> & { options: string[]; busy: boolean; onPick: (option: string) => void }) {
+}: Pick<Props, 'question'> & { options: string[]; busy: boolean; onPick: (option: string) => void }) {
   if (question.options.length === 0) return null
   return (
     <div className="question-options">
@@ -92,11 +85,6 @@ function QuestionOptions({
           {shownOption(option, question.leave)}
         </button>
       ))}
-      {line && (
-        <button type="button" className="link-btn" onClick={line.onDetails}>
-          details →
-        </button>
-      )}
     </div>
   )
 }
@@ -107,7 +95,7 @@ function QuestionOptions({
  * there is to say: any other answer would be a no, so none is offered. Ask for changes first
  * asks what to change - optional - and sends it with it.
  */
-export function QuestionCard({ question, onAnswer, line }: Props) {
+export function QuestionCard({ question, onAnswer }: Props) {
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -132,13 +120,12 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   }
 
   return (
-    <form className={`cmd-approval${line ? ' question-line' : ''}`} onSubmit={submit}>
-      <QuestionHead question={question} line={line} />
+    <form className="cmd-approval" onSubmit={submit}>
+      <QuestionHead question={question} />
       <QuestionOptions
         question={question}
         options={question.options}
         busy={busy}
-        line={line}
         onPick={option => (option === CHANGES ? setAsking(true) : void answer(option))}
       />
       {asking && (
@@ -157,7 +144,7 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
           </button>
         </div>
       )}
-      {!question.leave && !asking && !line && (
+      {!question.leave && !asking && (
         <div className="question-free">
           <input
             className="input"
@@ -165,10 +152,7 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
             placeholder={question.options.length > 0 ? 'Or answer in your own words…' : 'Your answer…'}
             value={draft}
             disabled={busy}
-            onChange={e => {
-              setDraft(e.target.value)
-              useApp.getState().typing(question.id)
-            }}
+            onChange={e => setDraft(e.target.value)}
           />
           <button
             type="submit"
@@ -195,20 +179,20 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   // (G5.4: its files changed after your answer - the card was asked again.)
   superseded: 'asked again: its files changed since',
   parked: PARKED_ENDED,
+  went_on: WENT_ON,
 }
 
 /**
- * A question that is over: what was asked and what you said. `ended`: said in place of how it ended (Ready for you);
- * `text`: in place of what was asked (K-hazir-satir: the chat's one line).
+ * A question that is over: what was asked and what you said. `ended`: said in place of how it ended (Ready for you).
  */
-export function QuestionRow({ question, ended, text }: { question: Question; ended?: string; text?: string }) {
+export function QuestionRow({ question, ended }: { question: Question; ended?: string }) {
   return (
     <div className="question-row">
       <span className="question-icon">
         <QuestionIcon size={13} />
       </span>
       <div className="question-body">
-        <div className="question-text">{text ?? shownQuestion(question)}</div>
+        <div className="question-text">{shownQuestion(question)}</div>
         {question.answer !== null && question.status !== 'pending' && (
           <div className="question-answer">{shownOption(question.answer, question.leave)}</div>
         )}

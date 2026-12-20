@@ -20,21 +20,14 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'docker',
-  docker_image: 'python:3.12',
-  docker_network: false,
   measure_command: null,
-  tests_found: {},
   test_commands: {},
-  test_runs: [],
   memory_links: [],
   also_in: [],
   read_in: [],
-  teams_mode: 'none',
-  teams: [],
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const other = { ...project, id: 'o', name: 'other' }
 
@@ -50,7 +43,6 @@ beforeEach(() => {
       '/compaction': { compact_at: 75 },
       '/unattended': { stuck_minutes: 30, turn_hours: 8 },
       '/knowledge-limits': { max_files: 50000, max_mb: 300 },
-      '/test-load': { runs_at_once: 1, workers: 2 },
       '/folders': { never: [] },
       '/storage': { db_mb: 1, backups_mb: 1, copies_mb: 1, logs_mb: 1 },
       '/preferences/from-words': { mode: 'add' },
@@ -60,7 +52,7 @@ beforeEach(() => {
     return (read[path] ??
       (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : [])) as never
   })
-  useApp.setState({ conv: convState(), projects: [project, other], teams: [], settingsAsked: null })
+  useApp.setState({ conv: convState(), projects: [project, other], settingsAsked: null })
 })
 afterEach(() => {
   useApp.setState({ conv: null, projects: [], settingsAsked: null })
@@ -141,26 +133,24 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 /**
  * Every setting Settings and the Project page have a field for, by its field's name, and where it is since 0.1.11's one
  * list (its place before, after #). Each is found once, walking every section with its More open, then the Project
- * page. (The chat's level, Plan first and model stay under the message box; its teams and folders on their own buttons,
+ * page. (The chat's level, Plan first and model stay under the message box; its folders on their own button,
  * its page scripts over a page's preview; the project map's test commands, slash commands and runs without asking are rows.)
  */
 const WHERE: [string | RegExp, string][] = [
-  ['Who changes the files', 'How agents work'], // # This project › How agents work
   ['Answer in', 'How agents work'], // # The app › Agents
-  ['Permission level', 'How agents work'], // A new chat starts with (0.1.11, slice 4)
+  // (A new chat's Permission level: no row while there is one level, 0.2.1.)
   [/^Plan first/, 'How agents work'],
   ['Model', 'How agents work'],
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
   [/^Show experimental features/, 'How agents work'], // under More; # The app › Agents
-  ['Documents', 'How agents work'], // Check by kind of work, under More (When the work is done › More before 0.2.0)
   ['Name', 'How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'When you’re asked'],
   ['When the judge finds a command risky', 'When you’re asked'], // under More (0.1.11)
   ['Judge model', 'When you’re asked'], // # The app › Agents
   ['When you’re away', 'When you’re asked'],
-  ['Minutes before the Orchestrator answers', 'When you’re asked'],
+  ['Minutes before the Orchestrator goes on', 'When you’re asked'],
   ['Opening a sub-agent', 'When you’re asked'],
   [/^Agents may delete what is disposable/, 'When you’re asked'], // under More
   ['Longest command (minutes)', 'When you’re asked'], // under More
@@ -170,8 +160,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Stop the work on a message over this many tokens', 'Limits and money'],
   ['At most this many agents at work', 'Limits and money'], // under More limits
   ['Agents at the same time', 'Limits and money'], // under More limits
-  ['KOLONİ’s test runs at once', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
-  ['Test processes per run', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
   ['Sub-agent levels', 'Limits and money'], // under More limits
   ['Sub-agents per request', 'Limits and money'], // under More limits
   ['A discussion’s tokens, at most', 'Limits and money'], // under More limits
@@ -192,11 +180,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Rate', 'Voice'],
   ['Pitch', 'Voice'],
   [/How the Orchestrator speaks/, 'Voice'],
-  ['New chats’ teams', 'Project page'], // # This project › How agents work in 0.1.10
-  [/^This machine/, 'Project page'],
-  [/^Docker container/, 'Project page'],
-  ['Image', 'Project page'],
-  ['Allow network access', 'Project page'],
   ['Secret variables commands may see', 'Project page'],
   ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],

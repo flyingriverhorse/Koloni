@@ -14,9 +14,6 @@ const project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   search_url: null,
   search_order: 'builtin',
   search_agy: false,
@@ -27,15 +24,12 @@ const project = {
   also_in: [],
   read_in: [],
   hide_secrets: true,
-  lead_work: 'delegates',
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const health = {
   desktop_available: true,
-  docker_available: true,
-  docker_error: null,
   error: null,
   model_base_url: 'http://x/v1',
   model_id: null,
@@ -59,7 +53,6 @@ const snapshot = {
   allowed_commands: [],
   agents: [],
   channel_messages: [],
-  pending_roles: [],
   questions: [],
   discussions: [],
   discussion_posts: [],
@@ -120,7 +113,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the top bar says where commands run only where that is Docker, and has no Source Control button: its strip stands at the workspace’s right edge while the project is a git repository (0.1.11)', async () => {
+test('the top bar has no Source Control button: its strip stands at the workspace’s right edge while the project is a git repository (0.1.11)', async () => {
   render(<App />)
   await screen.findByRole('button', { name: 'Folder: demo' })
   await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
@@ -140,14 +133,11 @@ test('the top bar says where commands run only where that is Docker, and has no 
   }
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) =>
-      answer(url, { '/api/projects': [{ ...project, exec_location: 'docker' }], '/api/projects/p/git': git }),
-    ),
+    vi.fn(async (url: string) => answer(url, { '/api/projects': [project], '/api/projects/p/git': git })),
   )
   resetStoreForTests()
   render(<App />)
   const bar = within(await screen.findByRole('banner'))
-  expect(await bar.findByText('docker')).toHaveClass('tag')
   expect(await bar.findByRole('button', { name: '⑂ main · 2 changed' })).toBeInTheDocument()
   expect(bar.queryByRole('button', { name: /Source Control/ })).toBeNull()
   const strip = screen.getByRole('navigation', { name: 'Side bars' })
@@ -259,7 +249,7 @@ test('in a project whose conversations are all archived, none is opened, and the
   // (A new chat's Orchestrator would run on the default: it is in use.)
   const inUse = {
     '/api/providers': [{ id: 'p-local', name: 'Local', kind: 'openai_compat', default_model: 'qwen', models: [] }],
-    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true, teams: [] }],
+    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true }],
     '/api/roles/models': [{ role: 'Lead', provider_name: 'Local', asks_how_hard: null }],
   }
   vi.stubGlobal(
@@ -421,6 +411,44 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
+test('in a project’s chat the rail counts that project’s waiting chats, and only they are read; All projects picked on Chats reads the rest at once', async () => {
+  const asking = (id: string, projectId: string) => ({
+    conversation_id: id,
+    title: `chat ${id}`,
+    merges_pending: 0,
+    turn: null,
+    project_id: projectId,
+    agents: [
+      { id: `l-${id}`, name: 'Lead', status: 'waiting_approval', holds: [], changes_to_approve: 0, questions: 1 },
+    ],
+  })
+  const read = (id: string, projectId: string) => ({
+    ...snapshot,
+    conversation: { ...conversation, id, project_id: projectId },
+    runs: [run(`r${id}`, 'waiting_approval')],
+    questions: [question(`q${id}`, `r${id}`)],
+  })
+  const everywhere = { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: [] as unknown[] }
+  everywhere.conversations = [asking('x', 'p'), asking('z', 'q')]
+  const fetch = vi.fn(async (url: string) =>
+    answer(url, {
+      '/api/board': everywhere,
+      '/api/conversations/x': read('x', 'p'),
+      '/api/conversations/z': read('z', 'q'),
+    }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const readOf = (id: string) => fetch.mock.calls.filter(([url]) => url.startsWith(`/api/conversations/${id}?`))
+  render(<App />)
+  expect(await screen.findByText('1 waiting')).toBeInTheDocument()
+  expect(readOf('x')).toHaveLength(1)
+  expect(readOf('z')).toHaveLength(0)
+  // (Picked on Chats: no Board reading in between.)
+  act(() => useApp.setState({ everyProject: true }))
+  expect(await screen.findByText('2 waiting')).toBeInTheDocument()
+  expect(readOf('z')).toHaveLength(1)
+})
+
 test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
@@ -474,6 +502,8 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   await screen.findByRole('button', { name: 'Folder: demo' })
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Chats'))
+  // (Chats lists the open project's chats: other's folder is under All projects.)
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
   // The open chat is demo's: other's page opens through other's last chat, and is other's.
   const page = await screen.findByRole('button', { name: 'Project page of other' })
   expect(page).toHaveAttribute('title', 'Opens other’s last chat and its Project page')
@@ -543,6 +573,7 @@ test('two Project page clicks on Chats: only the last one’s page opens, and wh
   render(<App />)
   await screen.findByRole('button', { name: 'Folder: demo' })
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
   await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
   await userEvent.click(screen.getByRole('button', { name: 'Project page of demo' }))
   const page = await screen.findByRole('dialog', { name: 'Project · demo' })
@@ -1014,7 +1045,7 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
 })
 
-test('To-do’s Plan it in a chat starts its chat at Auto-edit files whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
+test('To-do’s Plan it in a chat starts its chat at Full auto, the lowest level, whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
   const posted: [string, unknown][] = []
   vi.stubGlobal(
     'fetch',
@@ -1033,5 +1064,5 @@ test('To-do’s Plan it in a chat starts its chat at Auto-edit files whatever Se
   await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
   await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
   await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
-  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'auto_edit' }])
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'full_auto' }])
 })

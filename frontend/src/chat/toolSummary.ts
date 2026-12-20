@@ -1,5 +1,16 @@
-import type { ToolCall } from '../api/types'
-import { ASIDE_CALL, PROOF_CALL } from '../canvas/checksNode'
+import type { Agent, ToolCall } from '../api/types'
+
+/**
+ * KOLONİ's own end-of-answer calls on the Lead's answer (`proof.PROOF_CALL`), and a test run of its made aside
+ * (`ledger.ASIDE_CALL`). Checked is gone: no new one is made; an old chat's stay on record - their rows in the chat say
+ * what they were (below), and the agents a look of KOLONİ's opened are not drawn on the Canvas (`kolonisAgent`).
+ */
+export const PROOF_CALL = 'koloni_proof_'
+export const ASIDE_CALL = `${PROOF_CALL}aside_`
+
+/** An agent KOLONİ opened itself for an old chat's Checked (a look at a turn's end), not one the Orchestrator opened. */
+export const kolonisAgent = (calls: ToolCall[], agent: Agent) =>
+  calls.some(call => call.id === agent.tool_call_id && call.provider_call_id.startsWith(PROOF_CALL))
 
 /**
  * How a web call was answered, from the first line of its result (app/toolbox/web.py writes it):
@@ -73,7 +84,7 @@ export function toolSummary(call: Summed): string {
 
 type Args = Record<string, unknown>
 
-/** k-canli-016: a look KOLONİ opened at a turn's end (`PROOF_CALL`) - its, not the Orchestrator's spawn: "KOLONİ's look: Reviewer". */
+/** k-canli-016: a look KOLONİ opened at a turn's end (`PROOF_CALL`, an old chat's Checked) - its, not the Orchestrator's spawn: "KOLONİ's look: Reviewer". */
 const kolonisLook = (call: Summed, args: Args): string | null =>
   call.name === 'spawn_agent' && call.provider_call_id?.startsWith(PROOF_CALL) && typeof args.role === 'string'
     ? `KOLONİ’s look: ${args.role}`
@@ -114,7 +125,7 @@ function notAsked(call: Summed, args: Args): string | null {
   return first ? `Wanted to ask: ${first} · not asked` : 'Wanted to ask you · not asked'
 }
 
-/** A search, and the tools about agents and teams, by their target; null: not one of them, or its target is not as expected. */
+/** A search, and the tools about agents, by their target; null: not one of them, or its target is not as expected. (An old chat's `pick_teams` is a plain row.) */
 function agentCall(tool: string, args: Args): string | null {
   if (tool === 'search' && typeof args.pattern === 'string') {
     return `search "${args.pattern}"`
@@ -122,11 +133,6 @@ function agentCall(tool: string, args: Args): string | null {
   if (tool === 'spawn_agent' && typeof args.role === 'string') return `spawn_agent ${args.role}`
   if (tool === 'message_agent' && typeof args.to === 'string') return `message_agent ${args.to}`
   if (tool === 'create_role' && typeof args.name === 'string') return `create_role ${args.name}`
-  // The Lead's pick of the chat's teams (slice 84b), each with its reason: the chat's one line of it.
-  if (tool === 'pick_teams' && Array.isArray(args.teams)) {
-    const picks = (args.teams as Record<string, unknown>[]).filter(one => one && typeof one.team === 'string')
-    return `pick_teams ${picks.map(one => (typeof one.why === 'string' ? `${one.team}: ${one.why}` : one.team)).join('; ')}`
-  }
   return null
 }
 

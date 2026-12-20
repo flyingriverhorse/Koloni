@@ -42,9 +42,9 @@ from app import backup as backups
 from app.agent import (
     AgentRunner,
     asks_open,
+    lead_questions,
     recover_copies,
     recover_interrupted,
-    running_docker_commands,
 )
 from app.api import (
     agents,
@@ -75,13 +75,11 @@ from app.api import (
     projects,
     providers,
     questions,
-    recipes,
     record,
     roles,
     runs,
     skills,
     stories,
-    teams,
     tiers,
     usage,
     views,
@@ -101,7 +99,6 @@ from app.db.session import (
     upgrade_db,
 )
 from app.events import EventBus
-from app.executors.docker import kill_containers
 from app.extensions import mcp_client
 from app.llm import models_dev, raw
 from app.llm.local_server import LocalServer
@@ -374,10 +371,6 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # A container outlives the server that started it: stop the ones whose
-        # commands the previous process left running.
-        if stale_containers:
-            await kill_containers(stale_containers)
         # Again here: by now the server has set its logging up, whatever it did to it.
         hide_page_keys()
         # MCP servers' start folders a KOLONİ that did not end well left: off the loop,
@@ -422,8 +415,8 @@ def create_app(
     # What a session reads the user's copy of the catalogue from (`app.api.usage`'s prices),
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
     factory.configure(info={"runtime_root": settings.runtime_root, "looked_down": {}})
-    stale_containers = running_docker_commands(factory)
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
+    lead_questions.closed_on_restart(factory)  # (no asker waits for its note now)
     recover_interrupted(factory)
     # No turn outlives the process: a working copy that is still there is deleted -
     # unless it holds changes that never reached the project. (Each project's own
@@ -533,8 +526,6 @@ def create_app(
         own_commands,
         tiers,
         compares,
-        teams,
-        recipes,
         local_server,
         categories,
         attachments,

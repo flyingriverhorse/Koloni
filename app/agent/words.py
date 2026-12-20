@@ -7,7 +7,7 @@ is read outside `app.agent` too (`app.api`, `app.nights`).
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
-from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
+from app.toolbox.tools import READ_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
@@ -16,15 +16,9 @@ ANSWER_PREFIX = "The user answered: "
 FINDING_KINDS = ("code", "ui", "security", "docs", "test", "data")
 MAX_FINDINGS, MAX_WHAT = 50, 500
 
-# The card's word for running a step on another provider (`CANT_RUN_ON`).
-RUN_THERE = "Run there"
-# The card where a chat's recipes meet - KOLONİ's own; an agent's question may not
+# A card of KOLONİ's own; an agent's question may not
 # start so (`_agents_question`), or the page would draw it as that card.
 READY_FOR_YOU = "Ready for you"
-# The card's words for the same agent going on, on the same model - at its limit's reset,
-# or once the user signed in again (what it is told then: `GO_ON_WORDS`).
-GO_ON_AT = "Go on at "
-RECONNECT = "Reconnect"
 
 # A file of a working copy that holds one - or could not be read to look - is left there
 # (`_merge_file`).
@@ -40,10 +34,15 @@ NO_TRIGGER_ALLOWS = (
     "{name}: such a file tells later turns what they may do, or runs by itself, which "
     "no trigger allows a turn nobody is watching"
 )
-ASKED_AT_EVERY_LEVEL = (
+# (0.2.1: one permission level - no "at every permission level" after it, G79)
+USERS_WORD_ONLY = (
     "{name}: such a file tells later turns what they may do, or runs by itself: it is "
-    "taken only on the user's word, at every permission level"
+    "taken only on the user's word"
 )
+# ...but an instruction file or a file under .github (`waiting.steering`), which the Orchestrator
+# takes in on its own judgement since 0.2.0: its card's note says the fact alone (G63, 0.2.1).
+# {what}: `workspace.NOT_WRITTEN_UNATTENDED`'s words for its name.
+STEERS_NOTE = "{name}: {what}"
 
 CHECK_CUT_SHORT = "it was cut short before it ended"
 
@@ -66,11 +65,6 @@ IMAGE_SHOWN = "it is shown to you with your next step"
 # you" there if one is seen not to pass it on.
 IMAGE_HERE = "it is shown to you with this result"
 IMAGE_MIME = {ext: mime for mime, ext in IMAGE_EXT.items()}
-
-NETWORK_OFF = (
-    "this project's network access is off (its commands run in Docker without "
-    "a network): only the user can switch it on, in the project's settings"
-)
 
 WEB_REJECTED = (
     "rejected: the user declined this {what}. This is their decision, not a tool error: do "
@@ -96,8 +90,6 @@ ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
 # the Orchestrator.)
 STEPS_STOP = "Stop here"
 
-TEAM_STOPPED = "the user stopped this team"
-
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0
 
@@ -115,16 +107,6 @@ IN_THE_PROJECT = (
     "worked: by the CLI or by someone else - who changed it is not known"
 )
 
-# How often failing tests send work back in a turn (the Take-in check's own, the end check's -
-# `ProofMixin`), and how much of the end of their output goes with it.
-MAX_SENT_BACK = 2
-TESTS_TAIL_LINES = 40
-
-# (Seen live: a Codex Orchestrator told this of its own patch spoke of a Coder's change refused.)
-HANDS_CODE_REFUSED = (
-    "your own {tool} was refused by KOLONİ - yours, as the Orchestrator, not a sub-agent's: the "
-    "Orchestrator hands code on here, so call spawn_agent with role Coder and the whole task"
-)
 
 # A turn that sent its planted test key out (`AppSettings.canary`): why it stopped, and what
 # the call that would have sent it is told.
@@ -159,17 +141,10 @@ NOT_IN_A_COPY = (
     "somewhere else"
 )
 
-# What an Orchestrator that hands code on is not given: the write tools, and
-# diagram_image, which writes a picture.
-HANDED = WRITE_TOOLS | {"diagram_image"}
-
 # Once the Orchestrator gave its last answer, no agent is opened in its turn.
 TURN_ANSWERED = (
     "the turn is over: the Orchestrator gave its last answer, and no agent is opened after it"
 )
-# Seen live: told "neither an agent nor a role", an Orchestrator spent ten calls on a room of
-# team leads before any team started. Said where a team's lead is asked for before it is opened.
-LEADS_LATER = "team leads exist once their team starts: start the teams (spawn their leads)"
 
 # What cannot reach an agent at work in its CLI (Copilot's and agy's own sessions).
 CANT_UNDO = "can't be undone: "  # (a Change's: not said of a message)
@@ -188,9 +163,6 @@ FROM = {
     ),
 }
 
-# (In Manual, except in a night's job, no lead is opened beside another - one opened in a later
-# message would wait for the first one's whole recipe.)
-SAME_MESSAGE = "open the leads you need in the same message: they work at the same time"
 
 # How KOLONİ's words open, sent into a CLI's turn while it works (its user line).
 STEERED = "KOLONİ passes this on while you work; it comes after everything above:"
@@ -205,64 +177,20 @@ PAID_NO = (
     "do this part another way, or say why it cannot be done"
 )
 
-# The finding a review that found nothing but said not what it checked (`NOT_CHECKED`) is on
-# record with, so Ready for you lists it as one left.
-UNCHECKED = {
-    "what": "it said nothing was found, but not what it checked",
-    "kind": "other",
-    "role": None,
-    "blocking": True,
-}
-# The finding a recipe's check whose job is running checks (`_held_to_run`) is
-# held to where it ran no command on record that checks something - no mere read, no `echo` or
-# `python -c "pass"` (`AgentRunner._ran_held`) - and what it is told under its task of that
-# (`_step_says`).
-RAN_NOTHING = {
-    "what": "it is a check that ran no test on record: nothing it says was run",
-    "kind": "test",
-    "role": None,
-    "blocking": True,
-}
-# A recipe's reproduce step that left on record no test run that failed - really ran
-# tests - showed no bug: held, as `RAN_NOTHING` holds a check that ran nothing.
-NOT_REPRODUCED = {
-    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
-    "what": "Reproduce did not show a failing test: no test run of its own on record failed - a "
-    "pipe or a second command after the test line hides its exit code",
-    "kind": "test",
-    "role": None,
-    "blocking": True,
-}
-# ...one whose failing run counts only with the copy's test files as they were then
-# (`reproduce_step.held`): changed since, or none kept of then (a run before 0.1.13).
-TESTS_CHANGED = (
-    "Reproduce did not show a failing test: its test files changed after its failing run ({files})"
-)
-NONE_KEPT = (
-    "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
-    "test run failed"
-)
-RUN_TO_PASS = (
-    "This check passes only on a command you run yourself that KOLONİ records - the "
-    "tests, or the check itself; a report of what you read, or a listing, is no pass."
-)
-# What the Orchestrator is told in every project answer (0.2.0: After a change is gone)
-# (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs
-# nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the main
-# test runs last, as we do here; the model has to know that").
-CHECKS_YOURS = (
+# What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
+# once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
+# 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
+# "with run_command": a CLI Orchestrator runs tests in its own shell.
+TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. When the work is together - taken in, nothing at work - and the change is one whose "
-    "tests are worth running, call run_checks once on the whole project before you say it is "
-    "done; where the user said not to run tests, do not. Say plainly what ran, what failed and "
-    "what was not run; a test that fails is yours to judge: fix it, send it back, or tell the "
-    "user. KOLONİ runs nothing at your answer's end."
-)
-# ...where it has no run_checks (no run_command): the same, without it.
-CHECKS_NO_TOOL = (
-    "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. Say plainly what ran, what failed and what was not run. KOLONİ runs nothing at your "
-    "answer's end."
+    "counts. When the work is together and its tests are worth running, run the project's tests "
+    "yourself - the user's test command where one is given, else as the project's own files "
+    "(README, CI, package.json) run them - and say plainly what ran, how it ended, what failed and "
+    "what was not run; where the user said not to run tests, do not. When the user ties a step to "
+    'the tests ("if the tests pass, commit / push / merge"), run them first on the work as it is '
+    "in the project and take that step only if every test command passed after your last change; "
+    "otherwise fix the work or tell the user. Where you cannot run commands yourself, have an "
+    "agent run them or say they were not run."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -272,68 +200,25 @@ OWN_TESTS = (
     "which you did not run; the Orchestrator may run the project's whole test command once the "
     "work is together. If you changed code, add or update a test for it, or say why none fits."
 )
-# Where a Reviewer's approved tests run (`ReviewMixin._review_runs`) - said to it and its opener.
+# Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
+# said to it and its opener.
 REVIEW_TESTS_WHERE = (
-    "The approved tests run on the project as it is checked out, not on the agent's branch: "
-    "their result says nothing about work that is not taken in - read that work with git diff or "
-    "git show."
+    "A Reviewer's commands run in the project as it is checked out, not on the agent's branch: "
+    "a test it runs says nothing about work that is not taken in - read that work with git diff "
+    "or git show."
 )
-# ...(S4, 0.2.0: run_checks has no Reviewer of KOLONİ's in it), that a
-# review is an agent it opens itself where it judges one is worth it - as the owner's own session
-# decides when to send a change to an independent reviewer.
+# ...and that a review is an agent it opens itself where it judges one is worth it - as the
+# owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
-    "call it done. It may run commands that only read (git diff, git log) and the approved tests: "
-    "name the branch the work is on in its task - where git may not read it, the Reviewer is told "
-    "the folder that branch's files wait in, which read_file reads. " + REVIEW_TESTS_WHERE
-)
-# ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
-# tied to a condition waits for its green.
-RUN_CHECKS_LEAD = (
-    'When the user ties a step to a condition ("if the tests pass, commit / push / merge"), call '
-    "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
-    "the work or tell the user - never assume the condition holds. Work still waiting on an "
-    "agent's branch is not in the project, so run_checks does not test it: take_in says how to "
-    "go about it. A green answer may say that "
-    "fewer tests ran than at the last passing run, or that a test file was removed: a fact for "
-    "you to judge and to say in your answer."
+    "call it done. It is told not to change files, and its commands are asked about as any "
+    "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
 PLAN_GO = "Go ahead: carry out the approved plan below."
 APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
-# What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
-# under its task (`AgentRunner._step_says`).
-# shortcut: told, not held - a step that wrote its test and ran none passes; `NOT_REPRODUCED`
-# holds it to a failing run on record.
-REPRODUCE_FIRST = (
-    "This step only shows the bug: write a test that fails because of it, run it, "
-    "and report the failing output. Do not fix the bug in this step - the next step "
-    "does, and this test must pass after it. Do it yourself: open no other agent. Run the "
-    "test command plain - no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code."
-)
-# ...and the agent of the step after it, where that step's agents changed more than tests
-# (`reproduce_step.fixed_before`): it checks the fix there, as a fix of its own.
-FIX_IN = (
-    "The step before changed {files} beside its test: the fix may be in already. Run the failing "
-    "test it wrote; where the fix holds, check it and finish - else fix it."
-)
-# A reproduce step that showed no failing test asks the user before its next step
-# (`reproduce_step.card`: Go on opens it, Ask for changes has the step again, Stop ends the run).
-NOT_SHOWN_CARD = "{team}: {step} is done - {why}. Go on to {next} with the {recipe} recipe?"
 
-# What it changed in the recipe's copy stays there, taken in with the recipe's work.
-OUTRUN = (
-    "Stopped by KOLONİ: another branch of its group was done first (Wait for: the first one "
-    "done); what it changed stays in the work"
-)
-# What its opener is told of it - no failure, nothing to try again: once an opener read
-# OUTRUN as one and opened the role again, one tier up, onto a paid provider.
-OUTRUN_TOLD = (
-    "the recipe stopped this branch on purpose: another branch was done first; its "
-    "work is not wanted - do not open it again. It is no failure: no other model, "
-    "tier or provider is needed"
-)
 
 # What every role has: an agent with these and nothing else can do no work.
 NOT_WORK = frozenset(
@@ -388,14 +273,11 @@ STOP_DONE_UNSEEN = (
     "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
-STOP_KOLONIS = (
-    "{name} is KOLONİ's - a step of a recipe or its own check, not one you opened: the user's "
-    "Stop of its team or of the check stops it"
-)
+STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"
-STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: its check's or its team's Stop stops it"
+STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
 # Copilot's and agy's own sessions hear nothing while they work - the user's word about one
 # goes to the Orchestrator instead.
 LEAD_TOLD_ABOUT = (

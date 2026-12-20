@@ -1,12 +1,12 @@
 """Task 10 (0.1.11): note_decision - the Orchestrator notes a decision it took for the user; it is a
 row of Decided for you (who and when KOLONİ's, its words masked, cut, on one line), changes
-nothing by itself, at most 10 a turn; the user's OK and Change on it are theirs alone."""
+nothing by itself, as many a turn as the Orchestrator notes; the user's OK and Change on it are
+theirs alone."""
 
 from sqlalchemy import select
 
 from app.db.models import BacklogTask, Conversation, Question, Run
 from app.toolbox import status_now
-from app.toolbox.tools_at_work import NOTED_FULL
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in, tool_result
 from tests.test_chat_flow import text
@@ -61,7 +61,8 @@ def test_a_noted_decision_is_a_row_of_decided_for_you_and_changes_nothing(
     assert snap["file_changes"] == [] and snap["commands"] == []
 
 
-def test_an_eleventh_note_in_a_turn_is_refused(make_client, wait_run, project_dir):
+def test_an_eleventh_note_in_a_turn_is_kept_too(make_client, wait_run, project_dir):
+    # (Refused once: "note_decision was used 10 times in this turn".)
     client, model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -70,9 +71,10 @@ def test_an_eleventh_note_in_a_turn_is_refused(make_client, wait_run, project_di
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     notes = [c for c in snap["tool_calls"] if c["name"] == "note_decision"]
-    assert sorted(c["status"] for c in notes) == ["failed", *["succeeded"] * 10]
-    assert [c["result"] for c in notes if c["status"] == "failed"] == [f"error: {NOTED_FULL}"]
-    assert len(log(client, cid)) == 10
+    assert [c["status"] for c in notes] == ["succeeded"] * 11
+    assert sorted(row["quote"] for row in log(client, cid)) == sorted(
+        f"choice {i}" for i in range(11)
+    )
 
 
 def test_ok_is_the_users_own_and_marks_it_seen(make_client, wait_run, project_dir):
@@ -161,3 +163,84 @@ def test_read_status_names_a_noted_decision(make_client, wait_run, project_dir):
     with client.app.state.session_factory() as session:
         pid = session.get_one(Conversation, cid).project_id
         assert 'the Orchestrator: Decided "Use SQLite"' in status_now.answer(session, pid)
+
+
+def test_a_later_word_is_told_the_decisions_still_standing_and_one_noted_in_place_replaces_it(
+    make_client, wait_run, project_dir
+):
+    # G101 (live): a question went on unanswered, the Orchestrator noted "Count the three dots
+    # toward max"; the user came back and said the opposite, the code was changed - and the row
+    # still said the old decision, unseen, with Change on it.
+    from app.toolbox.tools_at_work import NOT_REPLACED, REPLACES, STANDING_NOTED
+
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(note("n1", what="Count the three dots toward max")), text("done")]},
+    )
+    wait_run(client, cid, run_id)
+    assert not [m for m in model.calls_of["Lead"][0] if "You noted these" in str(m["content"])]
+    (row,) = log(client, cid)
+    old = row["link"]["id"]
+    model.by_agent["Lead"] += [
+        step(call("note_decision", {"what": "x", "why": "y", "replaces": "nobody"}, "n2")),
+        step(
+            call(
+                "note_decision",
+                {"what": "Leave the dots out of max", "why": "The user said so", "replaces": old},
+                "n3",
+            )
+        ),
+        text("changed it"),
+    ]
+    later = client.post(f"/api/conversations/{cid}/messages", json={"content": "don't count them"})
+    snap = wait_run(client, cid, later.json()["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    told = STANDING_NOTED.format(rows=f'decision {old}: "Count the three dots toward max"')
+    calls = model.calls_of["Lead"][2:]  # (the first answer took two steps)
+    assert told in calls[0][0]["content"] and told in calls[-1][0]["content"]  # (each step alike)
+    refused = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "n2")
+    assert refused["status"] == "failed" and NOT_REPLACED.format(id='"nobody"') in refused["result"]
+    replaced = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "n3")
+    assert replaced["result"].endswith(REPLACES.format(id=old)), replaced
+    # (the old row: replaced, waits for no OK, no Change; the new one waits for the user's OK)
+    assert [r["quote"] for r in log(client, cid)] == ["Leave the dots out of max"]
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (was,) = [r for r in rows if r["kind"] == "noted" and r["link"]["id"] == old]
+    assert (was["seen"], was["undo"], was["undo_reason"]) == (
+        True,
+        "none",
+        "replaced by a later decision",
+    )
+    changed = client.post(f"/api/decisions/{old}/change", json={"words": "count them"})
+    assert changed.status_code == 409, changed.text
+    with client.app.state.session_factory() as session:  # (read_status says it too)
+        said = status_now.answer(session, pid)
+    was_said = 'Decided "Count the three dots toward max"; why: "One user, no server to run"'
+    assert f"{was_said} (replaced by a later decision)" in said, said
+
+
+def test_a_decision_the_user_changed_on_the_page_can_be_replaced_by_the_one_noted_after(
+    make_client, wait_run, project_dir
+):
+    # (the page's Change marks it seen and names its id to the Orchestrator: it notes the new one
+    # in its place)
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(note("n1", what="Use SQLite")), text("done")]},
+    )
+    wait_run(client, cid, run_id)
+    (row,) = log(client, cid)
+    old = row["link"]["id"]
+    model.by_agent["Lead"] += [
+        step(call("note_decision", {"what": "Use Postgres", "why": "Changed", "replaces": old})),
+        text("changed it"),
+    ]
+    changed = client.post(f"/api/decisions/{old}/change", json={"words": "Postgres"})
+    snap = wait_run(client, cid, changed.json()["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    noted = [c for c in snap["tool_calls"] if c["name"] == "note_decision"]
+    assert noted[-1]["status"] == "succeeded", noted[-1]
+    assert [r["quote"] for r in log(client, cid)] == ["Use Postgres"]

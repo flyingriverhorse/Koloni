@@ -125,7 +125,7 @@ export function WebApproval({ request, call, expert = false, onDecide }: Props) 
       <div className="cmd-approval-where">{request.host && <span className="tag">{request.host}</span>}</div>
       <pre className="mono cmd-approval-command">{request.target}</pre>
       <div className="muted cmd-approval-note">
-        Sending a form, a password, a sign-in or a payment on a site is asked every time, at every level.
+        Sending a form, a password, a sign-in or a payment on a site is asked every time, Full auto too.
       </div>
       <div className="change-actions">
         <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('once')}>

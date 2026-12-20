@@ -31,7 +31,7 @@ and in a discussion, where a Native Copilot speaks as a session - its home is an
 for KOLONİ's own short questions: its version, what is left of your plan), removed when its run ends. On
 GitHub's plan it signs in with the token you gave the provider, or else your own `gh` login.
 
-KOLONİ's own files in a project are under `.koloni/`: rules, settings, recipes and Knowledge.
+KOLONİ's own files in a project are under `.koloni/`: rules, settings and Knowledge.
 
 **API keys are kept in plain text** in the database and its backups. They are never sent back to the
 browser, and they are hidden in logs and in command output. Keep `runtime/` private.
@@ -45,7 +45,7 @@ Only these, and each only when you set it up or an agent is allowed to:
    last steps in the answer, masked, to the **Advisor model** - by default a provider other than the Orchestrator's.
 2. **Web searches**: to your own SearXNG if you set one, then a CLI's search and DuckDuckGo, in the
    order you set (a CLI first unless you chose otherwise), and last the Anthropic API with a provider's
-   key. Below Full auto a search asks first, unless you allowed searching in that chat.
+   key.
 3. **Web requests** agents make, to public addresses, after a card or a rule. A page an agent reads for a
    question (**Read pages**) is such a request: its address and the question also go to the CLI that reads
    it (Claude Code's or Codex's vendor), unless the address holds what looks like a secret - then KOLONİ
@@ -75,7 +75,7 @@ Only these, and each only when you set it up or an agent is allowed to:
   kept under `cli-homes/` (each one's transcript and file history; anything else Claude Code keeps of a
   session stays), their Codex threads' records there, and their Copilot sessions' homes under
   `cli-homes/copilot-sessions/`, whole.
-- **Providers, roles, skills, MCP servers, teams, recipes, knowledge** and **To-do tasks** can
+- **Providers, roles, skills, MCP servers, knowledge** and **To-do tasks** can
   each be deleted on their page. A provider's sign-in folder under `cli-homes/` goes with it, its login
   and kept sessions with it.
 - **Memory** is never deleted from the page: removing a fact hides it from agents and keeps it in

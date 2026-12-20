@@ -20,7 +20,6 @@ def place(client, project_dir, provider, project=None):
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
         headers=ORIGIN,
     )

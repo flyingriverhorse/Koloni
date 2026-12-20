@@ -20,7 +20,6 @@ import pytest
 from app import git
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.lead_tools_mixin import CI_NOT_HERE, LeadToolsMixin
-from app.agent.proof_mixin import ProofMixin
 from app.checked import ci_checks, failures
 from app.judge import injection
 from app.toolbox.tools_at_work import NOT_OPEN
@@ -628,6 +627,6 @@ def test_offered_only_in_a_watched_turn_of_an_api_orchestrator(
         _on_github={"r": on_github},
     )
     runner._background_offered = lambda c: AtWorkMixin._background_offered(runner, c)
-    runner._answer_waits = lambda c: ProofMixin._answer_waits(runner, c)
+    runner._answer_waits = lambda c: LeadToolsMixin._answer_waits(runner, c)
     runner._works_in = lambda c: copy
     assert LeadToolsMixin._wait_ci_offered(runner, ctx) is offered_it

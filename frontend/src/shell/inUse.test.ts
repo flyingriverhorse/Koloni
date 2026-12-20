@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Conversation, Provider, Role, RoleModel, Team, Tiers } from '../api/types'
+import type { Conversation, Provider, Role, RoleModel, Tiers } from '../api/types'
 import { conversation } from '../test-fixtures'
 import { type Known, inUseBy } from './inUse'
 
@@ -10,14 +10,13 @@ const providers = [
 ] as Provider[]
 const everyone = providers.map(one => one.name)
 const role = (name: string, over: Partial<Role> = {}) =>
-  ({ name, builtin: false, enabled: true, teams: [], tier: 'balanced', provider_id: null, ...over }) as Role
+  ({ name, builtin: false, enabled: true, tier: 'balanced', provider_id: null, ...over }) as Role
 const row = (name: string, provider_name: string, over: Partial<RoleModel> = {}) =>
   ({ role: name, provider_name, cannot_run: null, pick_from: everyone, ...over }) as RoleModel
 const lead = role('Lead', { builtin: true, tier: null })
 const chat = (over: Partial<Conversation> = {}) => ({ ...conversation, ...over })
 const known = (roles: Role[], over: Partial<Known> = {}): Known => ({
   roles,
-  teams: [],
   providers,
   tiers: null,
   ...over,
@@ -43,58 +42,16 @@ test('a role that falls back to the default brings it in; a provider the user ch
   ])
 })
 
-test("a role that is off, or in none of the chat's teams, is not opened: its provider is not in use", () => {
-  const roles = [
-    lead,
-    role('Coder', { enabled: false }),
-    role('Writer', { teams: ['t-docs'] }),
-    role('Tester', { teams: ['t-web'] }),
-  ]
-  const rows = [row('Lead', 'Copilot'), row('Coder', 'Local'), row('Writer', 'Claude Code'), row('Tester', 'Local')]
-  const teams = [
-    { id: 't-docs', lead: { name: 'Docs lead' }, lead_on: true },
-    { id: 't-web', lead: { name: 'Web lead' }, lead_on: true },
-  ] as Team[]
-  const docs = chat({ teams_mode: 'manual', teams: [{ team_id: 't-docs' }] as Conversation['teams'] })
-  expect(ids(docs, rows, known(roles, { teams }))).toEqual(['p-copilot', 'p-claude'])
+test('a role that is off is not opened: its provider is not in use; any role that is on is', () => {
+  const roles = [lead, role('Coder', { enabled: false }), role('Writer'), role('Tester')]
+  const rows = [row('Lead', 'Copilot'), row('Coder', 'Local'), row('Writer', 'Claude Code'), row('Tester', 'Copilot')]
+  expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
 })
 
-test("where the Orchestrator decides, a built-in role beside its picks is opened; one of the user's own is not, nor in Manual", () => {
-  const roles = [lead, role('Architect', { builtin: true }), role('Writer', { teams: ['t-docs'] })]
-  const rows = [row('Lead', 'Copilot'), row('Architect', 'Claude Code'), row('Writer', 'Local')]
-  const teams = [
-    { id: 't-docs', lead: { name: 'Docs lead' }, lead_on: true },
-    { id: 't-web', lead: { name: 'Web lead' }, lead_on: true },
-  ] as Team[]
-  const web = [{ team_id: 't-web' }] as Conversation['teams']
-  expect(ids(chat({ teams_mode: 'lead', teams: web }), rows, known(roles, { teams }))).toEqual([
-    'p-copilot',
-    'p-claude',
-  ])
-  expect(ids(chat({ teams_mode: 'manual', teams: web }), rows, known(roles, { teams }))).toEqual(['p-copilot'])
-})
-
-test("a team's lead runs only beside another team, and only on: as the server opens one", () => {
-  const roles = [lead, role('Web lead', { kind: 'lead' }), role('Docs lead', { kind: 'lead', enabled: false })]
-  const rows = [row('Lead', 'Copilot'), row('Web lead', 'Local'), row('Docs lead', 'Claude Code')]
-  const teams = [
-    { id: 't-web', lead: { name: 'Web lead' }, lead_on: true },
-    { id: 't-docs', lead: { name: 'Docs lead' }, lead_on: true },
-    { id: 't-ops', lead: { name: 'Web lead' }, lead_on: false },
-  ] as Team[]
-  const of = (...picked: string[]) =>
-    chat({ teams_mode: 'manual', teams: picked.map(team_id => ({ team_id })) as Conversation['teams'] })
-  // alone: the Orchestrator runs the team
-  expect(ids(of('t-web'), rows, known(roles, { teams }))).toEqual(['p-copilot'])
-  // beside another: its lead, where it is on and its role is on
-  expect(ids(of('t-web', 't-docs'), rows, known(roles, { teams }))).toEqual(['p-local', 'p-copilot'])
-  expect(ids(of('t-ops', 't-docs'), rows, known(roles, { teams }))).toEqual(['p-copilot'])
-})
-
-test('the Planner, which the Lead may open any time, always counts', () => {
+test('k-uzman-kutucuk: the Planner off is not opened, as any role; the Lead always counts', () => {
   const roles = [lead, role('Planner', { builtin: true, enabled: false })]
   const rows = [row('Lead', 'Copilot'), row('Planner', 'Claude Code')]
-  expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
+  expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot'])
 })
 
 test("each tier's first model a job may be given counts: a role's range where the Lead picks - none for the Lead (0.2.0: a chat stored as automatic is no more)", () => {

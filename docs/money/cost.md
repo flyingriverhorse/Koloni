@@ -6,12 +6,11 @@ Some settings make one more model request each time. Each says so where you swit
 
 | What | When it spends |
 |---|---|
-| **The Orchestrator answers what it safely can** (Settings › When you're asked › When you're away), on a CLI | One request of your plan for each answer. |
 | **Full auto's judge** (Settings › When you're asked; on by default) | One request of your Judge model (Settings › When you're asked; the Fast tier's first unless you choose one - on a CLI, of your plan) for each command at Full auto the list does not stop that is not a read or ordinary work. |
 | **Try a real run** (Models page, a CLI) | One short run, on your plan. |
 | **Read now** for Claude Code (a provider's card) | One short request. |
 | Learning a knowledge topic (Memory › Sources to look things up in) | Model requests, up to the limit you set. |
-| Candidates in a recipe | Each candidate is its own agent. |
+| Candidates and Evolve (`/candidates`, `/evolve`) | Each candidate is its own agent; Evolve opens a new set each round. |
 | Agents on a CLI working at the same time | They spend your subscription at the same time. |
 
 ## Ways to keep a job cheap

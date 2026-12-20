@@ -7,11 +7,10 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import Agent, Role
-from app.teams.roles import find_agent_role, name_key
-from tests.test_candidates_chat import OWN, chat, sent, spawns
-from tests.test_candidates_chat_safety import WISH, docs_only, opened, writers
+from app.teams.roles import find_role, name_key
+from tests.test_candidates_chat import chat, sent, spawns
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
+from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 
 TOOLS = ["read_file", "write_file", "run_command"]
@@ -68,16 +67,6 @@ def test_a_role_renamed_to_another_case_of_its_own_name_is_no_twin(client):
     all_apart(client)
 
 
-@pytest.mark.parametrize(("team", "lead"), [("Docſ", "Docs lead"), ("ÖPS", "Öps lead")])
-def test_a_team_whose_lead_would_read_as_a_role_is_refused(client, team, lead):
-    if lead == "Öps lead":
-        assert client.post("/api/roles", json=role_body(lead)).status_code == 201
-    made = client.post("/api/teams", json={"name": team}, headers=OWN)
-    assert made.status_code == 409, made.text
-    assert made.json()["detail"].startswith(f"there is already a role named {lead}")
-    all_apart(client)
-
-
 def test_an_agents_create_role_of_a_twin_is_refused_and_makes_nothing(
     make_client, wait_run, project_dir
 ):
@@ -108,13 +97,13 @@ def test_a_role_is_found_by_its_casefold_and_by_nothing_coarser(client):
     with client.app.state.runner._factory() as session:
         # (A non-ASCII capital: SQLite's lower() is ASCII only, so "Özetçi" was found by nothing.)
         for spelling in ("Özetçi", "özetçi", "ÖZETÇI", " Özetçi "):
-            assert (find_agent_role(session, spelling) or Role()).name == "Özetçi", spelling
-        assert find_agent_role(session, "çevirmen").name == "Çevirmen"
-        assert find_agent_role(session, "Docſ writer").name == "Docs writer"
-        # Only key-equal: a coarser lookup would open the role, and the step's sites (which
-        # casefold the opener's spelling) would then count none of its candidates.
+            assert (find_role(session, spelling) or Role()).name == "Özetçi", spelling
+        assert find_role(session, "çevirmen").name == "Çevirmen"
+        assert find_role(session, "Docſ writer").name == "Docs writer"
+        # Only key-equal: a coarser lookup would open the role, and the sites after it (which
+        # casefold the opener's spelling) would then count none of its agents.
         for spelling in ("Ｃoder", "ÇEVİRMEN", "Çevirmen", "Çevırmen", "Сoder"):
-            assert find_agent_role(session, spelling) is None, ascii(spelling)
+            assert find_role(session, spelling) is None, ascii(spelling)
 
 
 def test_a_name_kept_with_odd_spacing_from_before_is_found_by_its_spelling(client):
@@ -122,7 +111,7 @@ def test_a_name_kept_with_odd_spacing_from_before_is_found_by_its_spelling(clien
         session.add(Role(name="Scout\xa0helper", tools=["read_file"]))  # (as names were once kept)
         session.commit()
         for spelling in ("Scout\xa0helper", "scout helper", "Scout  Helper"):
-            assert (find_agent_role(session, spelling) or Role()).name == "Scout\xa0helper"
+            assert (find_role(session, spelling) or Role()).name == "Scout\xa0helper"
 
 
 def step_roles(client, run_id) -> list[str]:
@@ -139,22 +128,17 @@ def plain(role, id):
     return call("spawn_agent", {"role": role, "task": "write a.py"}, id)
 
 
-def test_a_twin_spelled_in_a_plain_turn_opens_the_recipes_own_role(
+def test_a_twin_spelled_in_a_plain_turn_opens_the_role_it_reads_as(
     make_client, wait_run, project_dir
 ):
+    # (Till 0.2.1 a team's lead spelled it at its recipe's step.)
     client, _model = make_client(
         {
-            # (the Docs team's recipe is its lead's to run, T1: the lead spells the twin)
-            "Lead": [
-                TWIN_MADE,
-                step(call("spawn_agent", {"role": "Docs lead", "task": "tidy"}, "l1")),
-                *[text("done")] * 4,
-            ],
-            "Docs lead": [step(plain("Docſ writer", "twin")), *[text("done")] * 4],
-            **writers("Docs writer", 5),
+            "Lead": [TWIN_MADE, step(plain("Docſ writer", "twin")), *[text("done")] * 4],
+            "Docs writer": [step(write("a.py", "x" * 5, id="d0")), text("written")],
         }
     )
-    cid = docs_only(client, project_dir)
+    cid = chat(client, project_dir)
     run_id = sent(client, cid, "tidy the guide")
     snap = wait_run(client, cid, run_id, timeout=90)
     (twin,) = [t for t in spawns(snap) if t["provider_call_id"] == "twin"]
@@ -163,27 +147,17 @@ def test_a_twin_spelled_in_a_plain_turn_opens_the_recipes_own_role(
     all_apart(client)
 
 
-def test_a_cyrillic_look_alike_is_a_role_of_its_own_and_kept_out_of_the_teams(
-    make_client, wait_run, project_dir
-):
-    """ "Сoder" (Cyrillic С) folds to no other name: made, it is a role no team holds."""
+def test_a_cyrillic_look_alike_is_a_role_of_its_own(make_client, wait_run, project_dir):
+    """ "Сoder" (Cyrillic С) folds to no other name: made, it is a role of its own, opened as
+    itself - never the Coder."""
     client, _model = make_client(
-        {
-            "Lead": [
-                step(plain("Сoder", "plain")),
-                *[text("done")] * 3,
-            ]
-        }
+        {"Lead": [step(plain("Сoder", "plain")), *[text("done")] * 3], "Сoder": [text("built")]}
     )
     assert client.post("/api/roles", json=role_body("Сoder")).status_code == 201
-    web = teams_of(client)["Web app"]["id"]
-    cid = chat(client, project_dir, plan_first=True, teams_mode="manual", teams=[{"team_id": web}])
-    run_id = sent(client, cid, "build it", wish=WISH)
+    cid = chat(client, project_dir)
+    run_id = sent(client, cid, "build it")
     snap = wait_run(client, cid, run_id, timeout=60)
-    said = {t["provider_call_id"]: t["result"] for t in spawns(snap)}
-    assert (
-        "the Сoder role is neither in nor the lead of any of this chat's teams (Web app)"
-        in said["plain"]
-    ), said
-    assert opened(snap, run_id) == []
+    (plain_spawn,) = spawns(snap)
+    assert plain_spawn["status"] == "succeeded", plain_spawn["result"]
+    assert step_roles(client, run_id) == ["Сoder"]
     all_apart(client)

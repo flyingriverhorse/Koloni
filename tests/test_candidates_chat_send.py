@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.agent import chat_candidates
 from app.db.models import Message, Role, Run
 from tests.keyed import NO_ORIGIN
-from tests.test_candidates_chat import OWN, chat, held, send, sent
+from tests.test_candidates_chat import OWN, chat, send, sent
 from tests.test_chat_candidates import chat as git_chat
 from tests.test_chat_candidates import said
 from tests.test_chat_flow import text
@@ -29,7 +29,7 @@ def counted(client):
 
 def test_the_wish_needs_the_apps_own_page(make_client, project_dir):
     client, _model = make_client({"Lead": [text("done")]})
-    cid = chat(client, project_dir, mode="auto_edit")
+    cid = chat(client, project_dir, mode="full_auto")
     before = counted(client)
     for headers in (NO_ORIGIN, {"Origin": "http://evil.example"}):
         refused = send(client, cid, wish=WISH, headers=headers)
@@ -85,15 +85,12 @@ def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_ru
 
 
 @needs_git
-def test_the_wish_is_no_row_and_no_word_of_the_message(make_client, wait_run, project_dir):
+def test_the_wish_is_no_word_of_the_message(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [text("done")] * 3})
     cid = git_chat(client, project_dir)
     posted = send(client, cid, "/evolve make it fast", {"kind": "evolve", "most": 2})
     assert posted.status_code == 201, posted.text
-    run = posted.json()["run"]
-    assert not run["teams"]  # (ordinary agents: no Candidates entry on the turn)
-    wait_run(client, cid, run["id"])
-    assert held(client, run["id"]) is None
+    wait_run(client, cid, posted.json()["run"]["id"])
     # The message reads as typed: nothing of the wish is put in its words.
     snap = client.get(f"/api/conversations/{cid}").json()
     assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == [
@@ -108,9 +105,8 @@ def test_a_plan_first_chat_has_its_candidates_write_plans_in_a_plan_turn(
     cid = chat(client, project_dir, plan_first=True)
     posted = send(client, cid, wish=WISH)
     assert posted.status_code == 201, posted.text
-    # (0.2.0: a plan turn as any message's there; no entry on its Run)
+    # (0.2.0: a plan turn as any message's there)
     assert posted.json()["run"]["plan_turn"] is True
-    assert held(client, posted.json()["run"]["id"]) is None
     evolve = send(client, cid, wish={"kind": "evolve", "most": None})
     # (/evolve is measured, never planned: it still needs a repository)
     assert evolve.status_code == 422 and chat_candidates.NO_GIT in evolve.text, evolve.text

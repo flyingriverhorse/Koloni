@@ -4,17 +4,17 @@ pull request's comments.
 
 Held as a command is. For each action that changes something KOLONİ writes the command line it
 stands for itself (`git add -- a.txt`, `git push origin feat/x`: never the model's words), and that
-line goes the way a command's does - KOLONİ's own reasons to ask, Full auto's judge, the card, the
-park while the user is away (`CommandRunner.ask_for`). Once it may run, KOLONİ does it with the
-engine of Source Control (`app.git.control`, `app.git.sync`): paths on git's stdin, a message on its
-stdin, no shell. So a line that reads oddly can make a card that need not have been, never an action
-nobody was asked about.
+line goes the way a command's does - KOLONİ's own reasons, Full auto's judge
+(`CommandRunner.ask_for`). A push and a pull request go on one key (0.2.1): the push question,
+whether the user's own words in this chat ask for this very push (`RiskJudgeMixin._push_goes`,
+`_pr_judged`) - run, or refused and the Orchestrator told why. Once it may run, KOLONİ does it
+with the engine of Source Control (`app.git.control`, `app.git.sync`): paths on git's stdin, a
+message on its stdin, no shell.
 
-What no level and no word opens: a secret by its name (or a hard link) is not staged, nothing is
-committed while one is staged, and nothing is pushed whose commits bring one in - the user does
-those themselves in Source Control. A push to main, master or the remote's default branch is asked
-about at every level but Full auto, where it goes the door a typed push goes (0.2.0: your sentence
-naming main, read by a judge model measured for that question). Sub-agents are not given the tool
+What no word opens: a secret by its name (or a hard link) is not staged, nothing is committed while
+one is staged, and nothing is pushed whose commits bring one in - the user does those themselves
+in Source Control. A push to main, master or the remote's default branch, a force push, a tag or
+another remote goes only where the user's sentence names it. Sub-agents are not given the tool
 (`LeadToolsMixin._at_work_open`).
 """
 
@@ -25,6 +25,7 @@ import logging
 import os
 import re
 import shlex
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -32,8 +33,17 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git
+from app.agent import own_stage, waiting
 from app.agent.chain import branch_held
 from app.agent.ctx import Ctx
+from app.agent.take_in_texts import (
+    COMMIT_BACK,
+    COMMITTED_NOT_YOURS,
+    COMMITTED_UNSEEN,
+    PR_SHOWN,
+    STAGED_NOT_YOURS,
+    STAGED_OWN_FIRST,
+)
 from app.db.models import Command, Conversation, Project, now
 from app.judge import injection, push_judge
 from app.llm import raw
@@ -43,18 +53,13 @@ from app.shell.command_runner import refused_by_rule, rejected
 from app.shell.commands import held_back, web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
-from app.workspace import is_secret
+from app.workspace import secret_in_push
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger(__name__)
 
-# The actions that change the index alone: at Auto-edit they are not asked about, as a file's edit
-# is not - and so they are done with none of the repository's hooks (a `post-index-change` hook
-# would run unasked). (Not commit: it runs the repository's hooks - a typed `git commit` is a card
-# there too.)
-LOCAL = frozenset({"stage", "unstage"})
 # What a fetch, a pull and a push sign in with, of the variables a command is not given: the
 # tool's git keeps these - an ssh agent's socket is no secret by itself, and without it the push
 # the user approved cannot be made. Tokens stay withheld.
@@ -103,8 +108,19 @@ NO_REPOSITORY = "git is not available: the project's folder is not a git reposit
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
 MESSAGE_MOST = 20_000
-# What of a commit's first line is shown on its line: letters, digits and plain punctuation.
+# What of a commit's first line is shown on its line: letters, digits and plain punctuation - of
+# ASCII no other sign, beyond it anything printable (`_shown_or_not`).
 _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
+
+
+def _left_out(paths: list[str]) -> str:
+    """What a stage said of the files it left out ("" for none)."""
+    if not paths:
+        return ""
+    return (
+        f"\nLeft out, as each may hold a secret (by its name, or a hard link): {', '.join(paths)} "
+        f"- {THE_USERS}."
+    )
 
 
 def _line(*words: str) -> str:
@@ -119,10 +135,24 @@ def _waits_for_agents(action: str, line: str) -> bool:
 
 
 def _subject(message: str) -> str:
-    """A commit message's first line as its command line shows it: cut, and what could read as
-    anything but text taken out. The whole message is in the call's own record."""
+    """A commit message's first line as its command line shows it, cut. Shown as "?": an ASCII
+    sign beyond plain punctuation, a control, a bidi override, a zero-width space or joiner, any
+    space but the plain one, and a combining mark with no sign under it (it would sit on the
+    line's own quote or `--title=`). The whole message is in the call's own record."""
     first = message.strip().splitlines()[0] if message.strip() else ""
-    return _NOT_SHOWN.sub("?", first)[:72]
+    shown: list[str] = []
+    for sign in _NOT_SHOWN.sub(_shown_or_not, first):
+        bare = unicodedata.category(sign)[0] == "M" and (not shown or shown[-1] in "? ")
+        shown.append("?" if bare else sign)
+    return "".join(shown)[:72]
+
+
+def _shown_or_not(found: re.Match[str]) -> str:
+    # shortcut: ’ and its kin (U+2018-201B) are quote marks to PowerShell, so the shown line is
+    # literal to sh only - KOLONİ runs no shell here (the message goes to git on stdin): the line
+    # can show more than runs, never less. Revisit if a shown line is ever run or offered to copy.
+    sign = found[0]
+    return sign if not sign.isascii() and sign.isprintable() else "?"
 
 
 def _texts(seen: dict) -> str:
@@ -209,12 +239,14 @@ def _secret_in_push(
     if code != 0:
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
     names = {name for name in out.decode("utf-8", "surrogateescape").split("\0") if name}
-    return sorted(name for name in names if is_secret(name))
+    # (the names a branch's commit leaves out too - token.json, secrets/db.txt: as take_in's pull
+    # request names them, `secret_in_push`)
+    return sorted(name for name in names if secret_in_push(name))
 
 
 def _looked_again(root: Path, to: dict, tip: str = "HEAD", then: str = f": {THE_USERS}") -> None:
-    """The push's last look, at both doors of the git tool (its own push, a pinned one) and a
-    typed push on both keys (`RiskJudgeMixin._push_goes`, `then` "": its card): what it
+    """The last look of the git tool's own push as its card's Run sends it (`_git_push`; the
+    pinned push the push question let go, and a typed one, have none since 21 Dec 2026): what it
     sends checked for a secret by its name against what the remote itself says it holds, not the
     repository's refs of it (`git.remote_held`) - Refused for one; where the remote holds commits
     not fetched here, what it sends cannot be told from those (`FETCH_FIRST`)."""
@@ -236,7 +268,7 @@ def _shown(names: list[str]) -> str:
 
 def push_named(root: Path, command: str, why: str, judged: dict | None) -> str:
     """A command's card's why (`why`) and, for a push `push_judge.read` reads that waits on a card
-    (not one KOLONİ runs pinned on both keys), the files named as a secret its commits bring in
+    (not one KOLONİ runs pinned), the files named as a secret its commits bring in
     as this repository's own record of the remote has them (`_secret_in_push`, no network: a fact
     for the Run, nothing refused) - `why` as it is where none is found, or none read. Blocking."""
     read = push_judge.read(command)
@@ -369,7 +401,7 @@ class GitToolMixin:
             return "succeeded", await self._read_pr_feedback(ctx, call_id, args)
         if not self._git_offered(ctx) or not ctx.root:
             raise ToolError(NO_REPOSITORY)
-        # (Its file tools and commands work in a copy - its branch's worktree, a recipe's copy:
+        # (Its file tools and commands work in a copy - its branch's worktree, a side's copy:
         # the project's own repository is not this turn's to stage, commit or push.)
         if self._works_in(ctx):
             raise ToolError(IN_A_COPY)
@@ -377,13 +409,25 @@ class GitToolMixin:
         try:
             if (looked := await self._git_looked(root, action, args)) is not None:
                 return "succeeded", looked
-            line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
+            pr = None
+            if action == "pull_request":
+                pr = await asyncio.to_thread(self._git_pr_words, root, args)
+                line, always, run = self._git_pull_request(root, pr)
+            else:
+                line, always, run = await asyncio.to_thread(
+                    self._git_planned, root, action, args, ctx
+                )
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         # (nobody is asked for a yes that would be refused - looked at again as it is done)
         if _waits_for_agents(action, line) and (why := self._git_busy(ctx)):
             raise ToolError(why)
-        allowed, command_id, said = await self._git_gate(ctx, call_id, action, line, always)
+        # (a pull request goes on the push question, its title and body on its row as sent)
+        shown, decided = "", None
+        if pr is not None:
+            shown = PR_SHOWN.format(title=pr["title"], body=pr["body"])
+            decided = await self._git_pr_judged(ctx, root, pr)
+        allowed, command_id, said = await self._git_gate(ctx, call_id, line, always, shown, decided)
         if not allowed:
             return "denied", said
         # (a push on the user's word: KOLONİ's own git runs what was looked at, by its sha)
@@ -391,18 +435,14 @@ class GitToolMixin:
         return await self._git_done(ctx, call_id, action, line, command_id, run)
 
     def _git_pinned(self: "AgentRunner", root: Path, command_id: str) -> Callable[[], str] | None:
-        """The pinned push a command's record lets run (`push_judge.pinned`: both keys held), as
-        the git tool's run; None for any other."""
+        """The pinned push a command's record lets run (`push_judge.pinned`: the push question's),
+        as the git tool's run; None for any other."""
         with self._factory() as session:
             judged = session.get_one(Command, command_id).judged
         if (pin := push_judge.pinned(judged)) is None:
             return None
-        seen = judged["push"]
-        to = {"remote": seen.get("remote") or "origin", "to": seen["to"], "publish": False}
 
         def push() -> str:
-            # (the same last look the git tool's own push takes, of the very commit pinned)
-            _looked_again(root, to, seen.get("sends") or seen["tip"])
             code, said = push_judge.run_pinned(root, pin)
             if code:
                 raise git.Refused(f"git push failed: {said}")
@@ -472,7 +512,8 @@ class GitToolMixin:
             # shortcut: git runs in a thread - a Stop meanwhile does not end it: the push or the
             # pull goes on to its end while the turn stops. Run it as a command's process is run
             # (killable by its job) if that bites.
-            self._git_ended(ctx, command_id, code, done)
+            upstream = self._git_ended(ctx, command_id, code, done)
+        done += await self._upstream_said(upstream)  # (a push asked with publish: k-push-4)
         return ("succeeded" if code == 0 else "failed"), done
 
     def _git_busy(self: "AgentRunner", ctx: Ctx) -> str | None:
@@ -516,15 +557,16 @@ class GitToolMixin:
         return held
 
     def _git_planned(
-        self: "AgentRunner", root: Path, action: str, args: dict
+        self: "AgentRunner", root: Path, action: str, args: dict, ctx: Ctx | None = None
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """What an action is, before anyone is asked: the command line it stands for, whether it
         is asked about at every level (a text: why, for its card), and what does it. Refused
-        (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository."""
+        (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository.
+        `ctx`: the answer, by whose chat's own writes a stage and a commit tell files apart."""
         if action in ("stage", "unstage"):
-            return self._git_staging(root, action, args)
+            return self._git_staging(root, action, args, ctx.cid if ctx else None)
         if action == "commit":
-            return _filters_asked(root, action, args, self._git_commit(root, args))
+            return _filters_asked(root, action, args, self._git_commit(root, args, ctx))
         if action == "revert":
             return _filters_asked(root, action, args, self._git_revert(root, args))
         if action == "branch":
@@ -536,20 +578,21 @@ class GitToolMixin:
             how = "--rebase" if rebase else "--ff-only"
             pulled = (_line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled.")
             return _filters_asked(root, action, args, pulled)
-        if action == "pull_request":
-            return self._git_pull_request(root, args)
         if action == "stash":
             return _filters_asked(root, action, args, self._git_stash(root, args))
         return self._git_push(root, args)
 
     def _git_staging(
-        self: "AgentRunner", root: Path, action: str, args: dict
+        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
         leaves out each file that may hold a secret, by its name or as a hard link
         (`git.sorted_to_stage`), and is refused where none is left. A filter the files'
         attributes name is asked about at every level, and nothing is staged where the filters
-        changed by the time it runs."""
+        changed by the time it runs. What it staged that is not wholly the chat Orchestrator's own
+        writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of a file that holds
+        its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With `own` (G114): only
+        the chat's own changes of each file (`own_stage.staged`)."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -579,34 +622,57 @@ class GitToolMixin:
         # of the user's settings an agent's `.gitattributes` can point at: asked at every level, its
         # card says why (never staged without it: an LFS file would go in as its whole bytes).
         # The add runs with those alone: every other driver off (`git.stage`'s `filters`).
-        filters = git.staging_filters(root, take)
+        own = args.get("own") is True  # (G114: its own changes alone - `own_stage`)
+        # (with own, a file staged by parts is refused under a filter: only one staged whole asks)
+        whole = own_stage.whole(self._factory, cid, root, take) if own else take
+        filters = git.staging_filters(root, whole)
+        why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
+        no_hooks = self.settings.runtime_root / "no-hooks"
+        if own:
+
+            def own_parts() -> str:
+                # (the files staged whole as it runs: one that became wholly its own meanwhile
+                # may run a filter nobody was asked about)
+                now = own_stage.whole(self._factory, cid, root, take)
+                if git.staging_filters(root, now) != filters:
+                    raise git.Refused("a filter would run on staging now: call stage again")
+                said, later = own_stage.staged(
+                    self._factory, cid, root, take, filters, no_hooks, now
+                )
+                return (said or "Nothing was staged.") + _left_out([*left, *later])
+
+            # (its line as `git add` reads it: a stage of parts of the files, the index alone)
+            return _line("git", "add", "--patch", "--", *take), why, own_parts
 
         def stage() -> str:
             # (one an attribute or a setting named meanwhile, that nobody was asked about: not run)
             if git.staging_filters(root, take) != filters:
                 raise git.Refused("a filter would run on staging now: call stage again")
             # (`later`: one that became a secret's link meanwhile)
-            no_hooks = self.settings.runtime_root / "no-hooks"
             later = git.stage(root, take, no_hooks=no_hooks, filters=filters)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
-            out = [*left, *later]
-            return said + (
-                f"\nLeft out, as each may hold a secret (by its name, or a hard link): "
-                f"{', '.join(out)} - {THE_USERS}."
-                if out
-                else ""
+            others = waiting.not_yours(self._factory, cid, root, taken)
+            files = waiting.paths_said([path for path, _whose in others])
+            mixed = waiting.paths_said([path for path, whose in others if whose == "mixed"])
+            return (
+                said
+                + _left_out([*left, *later])
+                + (STAGED_NOT_YOURS.format(files=files) if others else "")
+                + (STAGED_OWN_FIRST.format(files=mixed) if mixed else "")
             )
 
-        why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
         return _line("git", "add", "--", *take), why, stage
 
     def _git_commit(
-        self: "AgentRunner", root: Path, args: dict
+        self: "AgentRunner", root: Path, args: dict, ctx: Ctx | None = None
     ) -> tuple[str, bool, Callable[[], str]]:
         """Plan a commit of what is staged, with `message` (`signoff` adds a sign-off). Refused
         while a secret by its name is staged, looked at again as it is done. Its line shows only
-        the message's first line (`_subject`)."""
+        the message's first line (`_subject`). What it holds that is not wholly the chat
+        Orchestrator's own writes - looked at before it is made - is said after it
+        (`COMMITTED_NOT_YOURS`, G109): no refusal - and a file staged only in part
+        (`COMMITTED_UNSEEN`: whose lines went in KOLONİ cannot tell)."""
         message = args.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
             raise ToolError("message: the commit's message")
@@ -624,8 +690,25 @@ class GitToolMixin:
             now_staged = git.state(root)
             if now_staged is None or any(one["secret"] for one in now_staged["staged"]):
                 raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
+            staged = [one["path"] for one in now_staged["staged"]]
+            cid = ctx.cid if ctx else None
+            others = [one for one, _ in waiting.not_yours(self._factory, cid, root, staged)]
+            partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
+            # (one whose own changes alone the tool staged is no part whose lines are not known)
+            unseen = [
+                path
+                for path in staged
+                if waiting.path_key(path) in partly and not own_stage.ours(root, path)
+            ]
             made = git.commit_own(root, message, signoff=signoff)
-            return f"Committed {made[:12]}: {_subject(message)}"
+            own_stage.forget(root, staged)
+            said = [
+                *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
+                *([COMMITTED_UNSEEN.format(files=waiting.paths_said(unseen))] if unseen else []),
+            ]
+            back = COMMIT_BACK.format(sha=made[:12]) if said else ""
+            back = waiting.taken_back(back, made, not now_staged["born"])
+            return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + back
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit
@@ -726,16 +809,15 @@ class GitToolMixin:
         """Plan a push of the branch HEAD is on to where `git.target` says: its upstream, else a
         branch of its name on origin (or the one remote), or the remote the repository names for
         pushes.
-        Refused where the branch or the remote is not a plain name, where a branch not on the
-        remote yet is pushed without `publish`, and where its commits bring in a secret by its
-        name. Asked about at every level where the push goes elsewhere than a plain `git push`
-        would; one of main, master or the default branch goes the door a typed push goes (0.2.0:
-        at Full auto, on Full auto's judge and the user's sentence asking for it by name -
-        `RiskJudgeMixin._push_goes`; a card at any other level, and wherever either key is
-        missing). As it is done, nothing is sent where
-        the branch, HEAD or the upstream moved while its card waited; the secrets are looked for
-        again against what the remote itself says it holds (`FETCH_FIRST` where one is found and
-        the remote holds commits not fetched here)."""
+        Refused where the branch or the remote is not a plain name, and where a branch not on the
+        remote yet is pushed without `publish`. Its line goes the push question's way (0.2.1,
+        `RiskJudgeMixin._push_goes`): main, master or the default branch, another remote, only
+        where the user's sentence names it; the files named like secrets it sends are shown to the
+        judge and on its record, as a typed push's (`_git_pinned` refuses none). On its card (a
+        reason of KOLONİ's own) nothing
+        is sent where the branch, HEAD or the upstream moved while it waited, nor where its commits
+        bring in a secret by its name, looked for against what the remote itself says it holds
+        (`FETCH_FIRST` where one is found and the remote holds commits not fetched here)."""
         to = git.target(root)
         publish = args.get("publish") is True
         # (its line is read as words: a name that reads as an option - `--dry-run` - or as
@@ -749,8 +831,6 @@ class GitToolMixin:
                 f"{to['branch']} is not on {to['remote']} yet: call again with publish true to "
                 "send it there for the first time"
             )
-        if secret := _secret_in_push(root, to):
-            raise ToolError(f"{SECRET_SAID.format(_shown(secret))}: {THE_USERS}")
         spec = to["branch"] if to["to"] == to["branch"] else f"{to['branch']}:{to['to']}"
 
         def push() -> str:
@@ -762,9 +842,9 @@ class GitToolMixin:
             return git.push(root, publish) or "Pushed."
 
         words = ["git", "push", *(["-u"] if to["publish"] else []), to["remote"], spec]
-        # (asked at every level: a push that goes elsewhere than a plain `git push` would - main,
-        # master and the default branch as its line reads, `push_judge.read`)
-        return _line(*words), bool(to["elsewhere"]), push
+        # (where it goes is the push question's, by the line - one KOLONİ cannot read, a branch to
+        # another name there, is refused: `RiskJudgeMixin._push_takes`)
+        return _line(*words), False, push
 
     def _git_head(self: "AgentRunner", root: Path) -> str:
         """The commit HEAD is at ("" before the first)."""
@@ -772,14 +852,21 @@ class GitToolMixin:
         code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", "HEAD")
         return out.decode("ascii", "replace").strip() if code == 0 else ""
 
-    def _git_pull_request(
-        self: "AgentRunner", root: Path, args: dict
-    ) -> tuple[str, bool, Callable[[], str]]:
+    def _git_remote_ref(self: "AgentRunner", root: Path, to: dict) -> str | None:
+        """The commit this repository's ref of `to`'s branch on its remote is at (None: none)."""
+        if not _BRANCH.fullmatch(to["branch"]) or not _REMOTE.fullmatch(to["remote"]):
+            return None
+        exe, _folder = git.repository(root)
+        ref = f"refs/remotes/{to['remote']}/{to['branch']}"
+        code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
+        return out.decode("ascii", "replace").strip() if code == 0 else None
+
+    def _git_pr_words(self: "AgentRunner", root: Path, args: dict) -> dict:
         """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the
-        remote's default branch where none is given): opened with the user's own gh (`git.open_pr`:
-        the body from a file, each value after "=", gh's own hooks folder empty). Only where the
-        branch is on the remote and nothing of it waits to be pushed - the request is of what
-        was pushed, and a push is its own action, asked about as one."""
+        remote's default branch where none is given): its GitHub repository, branch, `into`, and
+        title and body as they are sent - each secret KOLONİ knows masked. Only where the branch is
+        on the remote and nothing of it waits to be pushed - the request is of what was pushed, and
+        a push is its own action. Blocking: it reads the repository."""
         title, body, into = args.get("title"), args.get("body") or "", args.get("into")
         if not isinstance(title, str) or not title.strip() or len(title) > TITLE_MOST:
             raise ToolError("title: the pull request's title, one line")
@@ -790,7 +877,10 @@ class GitToolMixin:
             raise ToolError(f"pull_request is not available: {why or git.NO_ANSWER}")
         to = git.target(root)
         seen = git.state(root)
-        if to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0:
+        # (a branch with no upstream whose remote ref is HEAD - a push on the user's word, pinned,
+        # sets none: `push_judge.pinned` - is on the remote as it stands here)
+        there = to["publish"] and self._git_remote_ref(root, to) == self._git_head(root)
+        if not there and (to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0):
             raise ToolError(
                 f"{to['branch']} is not on {to['remote']} as it stands here: push it first "
                 "(the push action), then open the pull request"
@@ -801,27 +891,49 @@ class GitToolMixin:
         if into == to["branch"]:
             raise ToolError(f"a pull request of {into} into itself: switch to the branch it is of")
         # (what goes out to GitHub: each secret KOLONİ knows masked, as what an agent says is)
-        subject, body = raw.hidden(" ".join(title.split())), raw.hidden(body)
+        return {
+            "repo": repo,
+            "branch": to["branch"],
+            "into": into,
+            "title": raw.hidden(" ".join(title.split())),
+            "body": raw.hidden(body),
+        }
+
+    def _git_pull_request(
+        self: "AgentRunner", root: Path, pr: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """The pull request `_git_pr_words` read, opened with the user's own gh (`git.open_pr`: the
+        body from a file, each value after "=", gh's own hooks folder empty) - its line, and what
+        opens it."""
 
         def open_it() -> str:
             url = git.open_pr(
                 root,
-                repo,
-                to["branch"],
-                into,
-                subject,
-                body,
+                pr["repo"],
+                pr["branch"],
+                pr["into"],
+                pr["title"],
+                pr["body"],
                 self.settings.runtime_root / "no-hooks",
             )
             return f"Opened {url}"
 
-        words = ["gh", "pr", "create", "--head", to["branch"], "--base", into]
+        words = ["gh", "pr", "create", "--head", pr["branch"], "--base", pr["into"]]
         # (the title after "=", as gh is given it: one that starts with a dash is no option; the
         # description is no word of a line - the line says that one goes along, and how long)
-        words.append(f"--title={_subject(subject)}")
-        if body:
-            words.append(f"--body=({len(body)} characters, not shown here)")
+        words.append(f"--title={_subject(pr['title'])}")
+        if pr["body"]:
+            words.append(f"--body=({len(pr['body'])} characters, not shown here)")
         return _line(*words), False, open_it
+
+    async def _git_pr_judged(
+        self: "AgentRunner", ctx: Ctx, root: Path, pr: dict
+    ) -> tuple[str, dict | None] | None:
+        """The git tool's pull request on the push question (`_pr_judged`): of its branch as it
+        stands on origin - nothing more is pushed - into `pr["into"]`, its commits none."""
+        tip = await asyncio.to_thread(self._git_head, root)
+        push = {"root": str(root), "tip": tip, "branch": pr["branch"], "to": pr["branch"]}
+        return await self._pr_judged(ctx, {**push, "pr": pr["into"], "commits": [], "github": []})
 
     async def _why_on(
         self: "AgentRunner",
@@ -842,16 +954,20 @@ class GitToolMixin:
             self._set_call(ctx.cid, call_id, why_asked=why)
 
     async def _git_gate(
-        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool | str
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        line: str,
+        always: bool | str,
+        shown: str = "",
+        decided: tuple[str, dict | None] | None = None,
     ) -> tuple[bool, str, str]:
         """The command's gate for an action's line, run at the project's top: whether it may be
-        done, its command's id, and - where not - what the Orchestrator is told. At Auto-edit a
-        local action (`LOCAL`) is not asked about."""
+        done, its command's id, and - where not - what the Orchestrator is told. `shown`: what its
+        row shows beside the line (a pull request's words, as sent: `PR_SHOWN`) - never judged as
+        the line. `decided`: a pull request's answer of the push question (`_pr_judged`), in
+        place of the judge - where no reason of KOLONİ's own (Web off, a branch's) asks first."""
         root = Path(ctx.root or ".")
-        with self._factory() as session:
-            mode = session.scalar(
-                select(Conversation.permission_mode).where(Conversation.id == ctx.cid)
-            )
         # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
         ours = (
@@ -860,11 +976,14 @@ class GitToolMixin:
             or (always if isinstance(always, str) else "")
         )
         night = ours or self._harm_asks(ctx, line, ".", ctx.root)
-        night, judged = await self._risk_judged(
-            ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
-        )
-        if night:  # (on its card)
-            self._set_call(ctx.cid, call_id, why_asked=night)
+        if decided is not None and not (always or ours):
+            night, judged = decided
+        else:
+            night, judged = await self._risk_judged(
+                ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
+            )
+        if night or shown:  # (on its row - `shown` in its place: it says why, and what is sent)
+            self._set_call(ctx.cid, call_id, why_asked=shown or night)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,
@@ -872,7 +991,6 @@ class GitToolMixin:
             call_id,
             line,
             always=bool(always or night),
-            reads=mode != "full_auto" and action in LOCAL,
             web_off=bool(web_off),
             cwd=".",
             judgement=judged,
@@ -885,8 +1003,11 @@ class GitToolMixin:
         )
         return False, command_id, said
 
-    def _git_ended(self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str) -> None:
-        """An action's command on record as over: KOLONİ did it itself, and what git said."""
+    def _git_ended(
+        self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str
+    ) -> dict | None:
+        """An action's command on record as over: KOLONİ did it itself, and what git said; a push
+        that went whose upstream is to be set (`_went`), None for none."""
         self.commands._set(
             ctx.cid,
             command_id,
@@ -896,3 +1017,4 @@ class GitToolMixin:
             ended_at=now(),
             origin="koloni",
         )
+        return self._went(ctx, command_id)  # (a push or a pull request that went: `gone`)

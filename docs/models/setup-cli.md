@@ -50,8 +50,8 @@ Models page is left as it is.
   they use; Codex before each command and patch, but not those its own allow rules cover, which it runs
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
-  its own without asking - so below Full auto it works as One session per agent: see Versions below).
-  KOLONİ's own team tools reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
+  its own without asking - see Versions below).
+  KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
 - **Reads with its own tools** (agy): it reads, and is started without leave to write or run.
@@ -106,7 +106,7 @@ saying so; **Stop** stops that too, and what the summary costs counts in the ans
 no tokens). If its context fills again, the answer fails and says so: use **Compact now** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
-message, or use a model with a larger context window. Where the lead had opened sub-agents or a team's recipe, the answer is not started
+message, or use a model with a larger context window. Where the lead had opened sub-agents, the answer is not started
 again: KOLONİ summarises its earlier work after it and the failure says so - send your message again and it goes
 on from the summary. A plan's answer and a To-do task's are neither started again nor
 summarised this way. (A lead on an API model is summarised and asked once more inside its step, as before.)
@@ -253,8 +253,9 @@ the whole chat.
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the provider's card shows what is left of the plan, and
-**Read now** reads it again (for Claude Code, one short request). For Claude Code, the **Limits** tab also
+For Claude Code, Codex, agy and Copilot, the provider's card shows what is left of the plan - used up and
+carried on by your account's credits, how many credits are left - and **Read now** reads it again (for
+Claude Code, one short request). For Claude Code, the **Limits** tab also
 offers **Keep it fresh from your Claude Code sessions**: a status line you add to your own Claude Code
 settings, so that your sessions report what is left of your plan. Its command carries a key of its own,
 and KOLONİ takes a reading only with that key and only from a program on this machine - but the key sits on

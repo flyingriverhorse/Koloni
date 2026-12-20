@@ -169,7 +169,7 @@ def test_a_conversation_whose_sub_agents_changes_wait_for_the_user_says_so_on_th
         make_client,
         repo,
         [step(write("notes.txt", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     pid = snap["conversation"]["project_id"]
@@ -195,7 +195,7 @@ def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
         make_client,
         repo,
         [step(write("a.txt", "A")), *looping("a"), text("never said")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
         spawn_approval="never",
     )
     snap = wait_run(client, cid, run_id)

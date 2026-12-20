@@ -30,12 +30,12 @@ CHANGES = {"write_file", "edit_file", "run_command", "spawn_agent", "open_room",
 PLAN = "PLAN: 1. write a.txt with one line. 2. say done."
 
 
-def planned(client, project_dir, wait_run, words="make a.txt", delegates=False):
+def planned(client, project_dir, wait_run, words="make a.txt"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     patched = client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "plan_first": True, "lead_hands_code": delegates},
+        json={"permission_mode": "full_auto", "plan_first": True},
         headers=ORIGIN,
     )
     assert patched.status_code == 200, patched.text
@@ -65,18 +65,6 @@ def test_the_plan_turn_only_reads_and_its_answer_is_a_plan_put_before_the_user(
     plan = run_of(snap, run_id)["plan"]
     assert (plan["text"], plan["status"]) == (PLAN, "proposed") and plan["model_id"]
     assert snap["file_changes"] == [] and snap["commands"] == []
-
-
-@pytest.mark.parametrize("delegates", [True, False])
-def test_a_delegating_leads_plan_is_told_to_name_who_makes_each_change(
-    make_client, wait_run, project_dir, delegates
-):
-    # (REA, live: its plan said "I will append…", and the work turn could not.)
-    client, model = make_client([text(PLAN)])
-    planned(client, project_dir, wait_run, delegates=delegates)
-    system = model.calls[0][0]["content"]
-    assert "This turn is for a plan only" in system
-    assert ("say which sub-agent or role makes it" in system) is delegates
 
 
 def test_approved_the_work_turn_carries_the_plan_and_may_change_files(

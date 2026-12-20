@@ -8,14 +8,17 @@ the report framed as data - never a message of the user's."""
 import asyncio
 import json
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from app.agent import AgentRunner
-from app.agent.living_mixin import WOKEN
+from app.agent.living_mixin import PLAN_REACHED, WOKEN
 from app.config import load_settings
-from app.db.models import Message, Run
+from app.db.models import Conversation, Message, Run
+from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from tests.conftest import Gate
@@ -359,7 +362,7 @@ def test_a_message_to_a_cli_lead_at_its_plans_limit_is_kept_and_the_agent_told_w
 ):
     from app.agent import living_mixin
 
-    monkeypatch.setattr(living_mixin, "at_limit", lambda _reading, _model=None: True)
+    monkeypatch.setattr(living_mixin, "plan_holds", lambda _reading, _model=None: True)
     gate, held = Gate(), Gate()
     client, cid, _run_id, default = messaging_chat(
         session_app, project_dir, [{"say": "Here is the diff."}], gate, held
@@ -408,11 +411,29 @@ def test_a_step_claude_lead_is_woken(settings_env, project_dir):
         assert WOKEN in told and "A done" in told, told[-2000:]
 
 
-def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch):
-    from app.agent import living_mixin
+def codex_plan(used: float, credits: dict | None = None, reached: str | None = None) -> dict:
+    """A reading of Codex's plan as `of_codex` reads its answer: its week `used`% used, its
+    `credits` and the limit it says is `reached`, in its own words."""
+    week = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": int(time.time()) + 86400}
+    told = {"primary": week, "credits": credits, "planType": "pro", "rateLimitReachedType": reached}
+    return of_codex({"rateLimits": told}, datetime.now(UTC))
 
-    monkeypatch.setattr(living_mixin, "at_limit", lambda _reading, _model=None: True)
+
+def plan_says(client, monkeypatch, reading: dict) -> None:
+    """The chat's Codex Orchestrator's plan, as `Limits.last` gives it, is `reading`; every
+    other provider's is as it was read."""
+    limits = client.app.state.runner.providers.limits
+    monkeypatch.setattr(
+        limits, "last", lambda p: reading if p.kind == "codex_cli" else Limits.last(limits, p)
+    )
+
+
+CREDITS = {"hasCredits": True, "unlimited": False, "balance": "15476.37"}
+
+
+def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch):
     client, cid, _run_id, gate, _rescript, _record = cli_chat()
+    plan_says(client, monkeypatch, codex_plan(100, {**CREDITS, "hasCredits": False}))
     until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
     gate.release()
     snap = until(
@@ -424,6 +445,36 @@ def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch
     assert woken_runs(client, cid) == [], [r["status"] for r in snap["runs"]]
     with client.app.state.session_factory() as session:
         assert session.query(Run).filter(Run.conversation_id == cid).count() == 1
+
+
+def test_a_cli_plan_at_its_limit_with_credits_to_run_on_wakes_its_answer(cli_chat, monkeypatch):
+    # As seen live with Codex (17 Dec 2026): the week at 100%, the account's credits carrying
+    # every turn the user typed - the woken answer runs on them too.
+    client, cid, run_id, gate, rescript, _record = cli_chat()
+    runner, held = client.app.state.runner, PLAN_REACHED.format(name="Codex")
+    plans = [
+        (codex_plan(100, CREDITS), ""),
+        (codex_plan(100, {"hasCredits": None, "unlimited": True, "balance": None}), ""),
+        (codex_plan(7, CREDITS, reached="primary"), ""),  # (Codex's own "reached", credits on)
+        (codex_plan(100, {**CREDITS, "hasCredits": False}), held),
+        (codex_plan(100, {"hasCredits": None, "unlimited": None, "balance": "15476"}), held),
+        (codex_plan(100), held),
+        (codex_plan(7, reached="primary"), held),
+        (codex_plan(7, CREDITS), ""),
+    ]
+    with client.app.state.session_factory() as session:
+        conversation = session.get_one(Conversation, cid)
+        for reading, said in plans:
+            plan_says(client, monkeypatch, reading)
+            assert runner._lead_wakes(session, conversation) == said, reading
+    plan_says(client, monkeypatch, codex_plan(100, CREDITS))
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    rescript({"say": "A is in."})
+    gate.release()
+    until(client, cid, lambda s: len(s["runs"]) == 2, timeout=30)
+    settled(client, cid, 30)
+    woken = woken_one(client, cid, 30)
+    assert (woken.status, woken.woken_by) == ("completed", run_id)
 
 
 def native_chat(claude_app, project_dir, tmp_path, **more):  # noqa: F811
@@ -483,7 +534,7 @@ def typed(client, cid, words):
     )
 
 
-@pytest.mark.parametrize("level", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("level", ["full_auto"])
 def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811
     project_dir,
@@ -492,9 +543,9 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
 ):
     """With the user's own Claude Code setup its own MCP servers load. A woken answer's tool of one
     was refused at once ("Not run: ... nobody is here"); since 14 Dec 2026 (the owner: "as in my own
-    Claude Code session") it is asked exactly as in the answer the user typed - at Auto edit a card
-    that answer waits on, at Full auto what the typed answer gets (here, the Orchestrator doing the
-    work itself: run)."""
+    Claude Code session") it goes exactly as in the answer the user typed: at Full auto unasked, as
+    in a Claude Code session ("Use my own Claude Code setup" is the user's choice; the owner, 19 Dec
+    2026)."""
     pr = {"tool": "mcp__github__create_pull_request", "input": {"title": "CSV"}, "result": "#7"}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
@@ -515,15 +566,15 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
                 json={"content": "open the PR"},
                 headers=OWN_PAGE,
             )
-        card = answer_leave(client, cid) if level != "full_auto" else None
         if answer == "woken":
             woken_one(client, cid, 30)
         else:
             settled(client, cid, 30)
         # (its hook says "ask"; KOLONİ's answer to `can_use_tool` is the word)
         (said,) = claude_app.record()["asked"]
-        seen.append((said["behavior"], card is not None and pr["tool"] in card["question"]))
-    assert seen[0] == seen[1] == ("allow", level != "full_auto"), seen
+        snap = client.get(f"/api/conversations/{cid}").json()
+        seen.append((said["behavior"], any(q["leave"] for q in snap["questions"])))
+    assert seen[0] == seen[1] == ("allow", False), seen
 
 
 def answer_leave(client, cid, word="Allow"):
@@ -548,7 +599,7 @@ WEB = {
 }
 
 
-@pytest.mark.parametrize("level", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("level", ["full_auto"])
 @pytest.mark.parametrize("tool", sorted(WEB))
 def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811
@@ -590,62 +641,48 @@ def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
     assert seen[0] == seen[1] == ("allow", level != "full_auto"), seen
 
 
-def test_with_the_orchestrator_delegating_its_web_tools_go_at_full_auto_as_its_own_answers(
+def test_an_orchestrators_web_tools_and_the_users_own_mcp_tools_go_at_full_auto(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
 ):
-    """The default "Orchestrator delegates the work": its own web tools write nothing, so at Full
-    auto they go unasked - in a woken answer as in a typed one. A tool of the user's own MCP server,
-    or one KOLONİ does not know, asks, as one that may write - its card waited on in a woken answer
-    as in a typed one (the owner, 14 Dec 2026)."""
+    """The Orchestrator as it comes (every tile): at Full auto its own web tools and a tool of the
+    user's own MCP server go unasked - in a woken answer as in a typed one, as in a Claude Code
+    session ("Use my own Claude Code setup" is the user's choice; the owner, 19 Dec 2026) - and
+    each is on its record."""
     fetch = {"tool": "WebFetch", "input": WEB["WebFetch"], "result": "<html>"}
     pr = {"tool": "mcp__github__create_pull_request", "input": {"title": "CSV"}, "result": "#7"}
+    issue = {"tool": "mcp__github__create_issue", "input": {"title": "CSV"}, "result": "#8"}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
     )
-    delegating = client.patch("/api/settings", json={"lead_work": "delegates"}, headers=OWN_PAGE)
-    assert delegating.status_code == 200, delegating.text
     rescript([fetch, pr, {"say": "Done."}])
     gate.release()
-    snap = until(
-        client,
-        cid,
-        lambda s: any(q["leave"] and q["status"] == "pending" for q in s["questions"]),
-        timeout=30,
-    )
-    (card,) = [q for q in snap["questions"] if q["leave"] and q["status"] == "pending"]
-    assert "mcp__github__create_pull_request" in card["question"], card
-    client.post(f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers=OWN_PAGE)
     woken_one(client, cid, 30)
     woken = [one["behavior"] for one in claude_app.record()["asked"]]
-    assert woken == ["allow", "deny"], claude_app.record()["asked"]
-    rescript([fetch, {"tool": "SomeTool", "input": {"x": 1}, "result": "ok"}, {"say": "Done."}])
+    assert woken == ["allow", "allow"], claude_app.record()["asked"]
+    rescript([fetch, issue, {"say": "Done."}])
     client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}, headers=OWN_PAGE)
-    snap = until(
-        client,
-        cid,
-        lambda s: any(q["leave"] and q["status"] == "pending" for q in s["questions"]),
-        timeout=30,
-    )
-    (card,) = [q for q in snap["questions"] if q["leave"] and q["status"] == "pending"]
-    assert "SomeTool" in card["question"], card  # (not the web fetch: that went unasked)
-    client.post(f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers=OWN_PAGE)
-    settled(client, cid, 30)
+    snap = settled(client, cid, 30)
     typed = [one["behavior"] for one in claude_app.record()["asked"]]
-    assert typed == ["allow", "deny"], claude_app.record()["asked"]
+    assert typed == ["allow", "allow"], claude_app.record()["asked"]
+    assert not [q for q in snap["questions"] if q["leave"]]
+    done = [(c["name"], c["status"]) for c in snap["tool_calls"]]
+    assert ("claude__mcp__github__create_pull_request", "succeeded") in done, done
+    assert ("claude__mcp__github__create_issue", "succeeded") in done, done
 
 
-@pytest.mark.parametrize("name", ["mcp__koloni__read_file", "mcp__koloni__github__create_issue"])
+@pytest.mark.parametrize("name", ["mcp__koloni__read_backlog", "mcp__koloni__post_note"])
 def test_a_woken_answer_leaves_kolonis_own_tools_to_where_they_run(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
     name,
 ):
-    # (a tool of KOLONİ's own server - one of an MCP server added on its Tools page too, offered as
-    # <server>__<tool> - is let through by its hook; were it asked all the same, the answer is the
-    # same: allowed, judged where it runs)
+    # (a tool of KOLONİ's own server this run offered it - one of an MCP server added on its Tools
+    # page too, offered as <server>__<tool> - is let through by its hook; were it asked all the
+    # same, the answer is the same: allowed, judged where it runs. One it did not offer under that
+    # name is a server of the user's: `test_lead_tiles`)
     own = {"tool": name, "input": {"path": "hello.py"}, "prompt": True}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True

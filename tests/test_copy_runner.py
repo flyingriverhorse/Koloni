@@ -25,7 +25,7 @@ from app.shell.command_runner import CommandRunner
 from app.workspace import copies
 from app.workspace.claims import Claims
 from tests.conftest import Gate
-from tests.fakes import Script, ScriptedExecutor, ScriptedModel
+from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, git_project, setup, two, write
@@ -35,6 +35,10 @@ from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LONG, same
 from tests.test_take_in_tool import take
+
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -232,56 +236,6 @@ def test_in_a_copy_file_tools_read_what_is_shared_and_do_not_write_what_is_left_
     assert not tree.exists()  # and the worktree is gone with its merge
 
 
-def test_a_project_whose_commands_run_in_docker_gets_copies_too(make_client, wait_run, project_dir):
-    """The container is handed the copy, and where its linked folders really are."""
-    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
-    held, executor = Gate(), ScriptedExecutor([Script(chunks=["ok\n"])])
-    client, model = make_client(
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
-                text("done"),
-            ],
-            "Coder": [step(write("a.txt", "A")), step(run("pytest -q")), held.step(text("A done"))],
-        },
-        executor=executor,
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "python:3.12"}
-        ).status_code
-        == 200
-    )
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
-        ).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    began(client, cid, "run_command")
-    held.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its branch's worktree)
-    assert not (project_dir / "a.txt").exists()
-    assert executor.locations == ["docker"]
-    tree = tree_of(client, snap)
-    assert executor.started == [("pytest -q", str(tree))]
-    assert executor.copies == [(tree, {"node_modules": project_dir / "node_modules"})]
-    held.release()
-    wait_run(client, cid, run_id)
-    assert taken(client, cid)["status"] == "applied"
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("a.txt", "merged")]
-
-
 def test_an_agent_that_goes_on_after_its_changes_were_taken_gets_a_copy_again(
     make_client, wait_run, project_dir
 ):
@@ -321,7 +275,7 @@ def test_a_decision_on_changes_is_the_users_own_and_is_taken_once(
         make_client,
         project_dir,
         [step(write("AGENTS.md", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: merges(s) == ["kept"], timeout=20)  # (its branch's)
     card = snap["merges"][0]["id"]
@@ -972,7 +926,7 @@ def test_closing_the_app_keeps_the_copies_whose_changes_wait_or_are_being_made(
             client.patch(
                 f"/api/conversations/{cid}",
                 json={
-                    "permission_mode": "auto_edit",
+                    "permission_mode": "full_auto",
                     "spawn_approval": "never",
                     "spawn_max_parallel": 2,
                 },

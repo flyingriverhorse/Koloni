@@ -25,6 +25,7 @@ import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
 import { HEIGHT, NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
+import { drawn } from './checked'
 import { ofChat } from '../ready/ready'
 import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
@@ -231,6 +232,9 @@ function useWorkspace(open: boolean, conv: ConvState | null) {
   useEffect(() => {
     if (!arrived || !arrivedKey) return
     opened.current.add(arrived.id)
+    // (a change that waits for you is brought up once, as its run stops to ask (the store's `toBringUp`): not a second
+    // time when the list of what is new comes - on CI that came after the user's ✕ and opened the window again)
+    if (arrived.kind !== 'server' && arrived.status === 'proposed') return
     if (useApp.getState().filesOpen && !byItself.current) return
     byItself.current = true
     useApp.getState().openFiles(arrivedKey)
@@ -424,7 +428,7 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   useEffect(() => {
     if (!at) return
     // (Drawn a frame from now, its tab's turn picked first.)
-    // (A place made to take the focus - the Checked section - takes it too: a keyboard's user is there.)
+    // (A place made to take the focus - tabindex -1 - takes it too: a keyboard's user is there.)
     const frame = requestAnimationFrame(() => {
       const place = document.getElementById(at)
       place?.scrollIntoView({ block: 'center' })
@@ -457,9 +461,11 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
 /** What the chat holds, counted for its top and its closed line: its messages, those unread, Talk's and Notes', the latest. */
 function useCounts(conv: ConvState | null, open: boolean) {
   const subAgents = new Set(conv?.agents.filter(a => a.depth > 0).map(a => a.id))
-  // A note the lead was handed from the notebook is counted with the notes, not here.
+  // A note the lead was handed from the notebook is counted with the notes, not here; nor what the chat does not draw.
   const inChat =
-    conv?.messages.filter(m => m.content && !m.board_post_id && !(m.agent_id && subAgents.has(m.agent_id))) ?? []
+    conv?.messages.filter(
+      m => m.content && !m.board_post_id && !(m.agent_id && subAgents.has(m.agent_id)) && drawn(m),
+    ) ?? []
   // What the chat held when it was last open, per conversation; one first met closed counts as read.
   // shortcut: kept while the panel is on screen, so a reload or another page starts with nothing unread,
   // and open on another tab counts as read; upgrade to a read mark on the server if the user misses one.
@@ -572,7 +578,6 @@ export function ChatPanel() {
     [conv, turnId],
   )
   const { topicOf, goesTo, other, setInto } = useNextTopic(conv, shown)
-  const location = useApp(s => s.projects.find(p => p.id === s.projectId)?.exec_location)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   const workspace = useWorkspace(open, conv)
   // (0.1.11: Full auto's judge is the app's, every project's)
@@ -642,7 +647,6 @@ export function ChatPanel() {
         judge={appSettings?.full_auto_judge}
         judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
-        location={location}
         candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.

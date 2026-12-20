@@ -53,7 +53,7 @@ interface Props {
 
 /**
  * Settings (0.1.11, "Settings in one place"): one list of sections, the same in every project and chat - no levels. A
- * chat keeps only its own level, Plan first and model (under the message box); what belongs to one project is its
+ * chat keeps only its own Plan first and model (under the message box: 0.2.1 has one permission level); what belongs to one project is its
  * Project page, in a window of its own over the chat (`ProjectWindow`): a link here to it opens that over Settings,
  * which stays as it is under it.
  */
@@ -94,7 +94,7 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend }: 
       <div className="settings-head">
         <h2>Settings</h2>
         <span className="muted settings-order">
-          The same in every project and chat. A chat keeps only its own level, Plan first and model.
+          The same in every project and chat. A chat keeps only its own Plan first and model.
         </span>
         <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
           <X size={14} />

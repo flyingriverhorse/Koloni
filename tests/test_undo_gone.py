@@ -3,20 +3,19 @@ which the Orchestrator reaches through the git tool (`test_git_tool_revert`). Wh
 row's own Revert, and a chat of before still loads with its Undo-era rows read as they are. Those
 rows are written below as literals, in the shape the code before the removal wrote them."""
 
-from app.checked import proof
 from app.db.models import Agent, FileChange, Message, Run
 from app.workspace import sha256_text
 from tests.keyed import OWN
 from tests.test_decisions import chat
 
 # A drop the user kept, then put back by Undo turn (0.1.13's `proof_before.PUT_BACK`).
-PUT_BACK_ROW = proof.row(
-    "tests",
-    "failed",
-    "Tests went from 48 to 47 (1 removed) - kept as the count at your word - then put back when "
-    "the turn was undone",
-    "python -m pytest",
-)
+PUT_BACK_ROW = {
+    "kind": "tests",
+    "state": "failed",
+    "text": "Tests went from 48 to 47 (1 removed) - kept as the count at your word - then put back "
+    "when the turn was undone",
+    "command": "python -m pytest",
+}
 
 
 def old_turn(client, tmp_path, status="reverted"):
@@ -79,7 +78,7 @@ def test_an_old_chat_with_undo_era_rows_still_loads_them_as_text(client, tmp_pat
     shown = client.get(f"/api/conversations/{cid}")
     assert shown.status_code == 200, shown.text
     (checked,) = [one for one in shown.json()["messages"] if one["role"] == "checked"]
-    assert [one["text"] for one in checked["checked"]] == [PUT_BACK_ROW["text"]]
+    assert "checked" not in checked  # (0.2.1: served as a message of its role, its rows not)
     (row,) = shown.json()["file_changes"]
     assert (row["id"], row["status"]) == (change_id, "reverted")
 

@@ -72,10 +72,7 @@ def test_built_in_roles_match_the_design():
         "SEO specialist",
         "Copywriter",
         "Accessibility reviewer",
-        # the candidates' Judge: asked in one request, it opens and reads nothing
-        "Judge",
     ]
-    assert tools["Judge"] == []
     assert tools["Lead"] == list(ALL_TOOLS)
     assert tools["Planner"] == READ + [
         "spawn_agent",
@@ -109,7 +106,14 @@ def test_built_in_roles_match_the_design():
         *NOTEBOOK,
         *MEMORY,
     ]
-    assert tools["Reviewer"] == READ + ["ask_user", "message_agent", *NOTEBOOK, *MEMORY]
+    # (k-dokum-21: a Reviewer's commands are its run_command tile)
+    assert tools["Reviewer"] == READ + [
+        "run_command",
+        "ask_user",
+        "message_agent",
+        *NOTEBOOK,
+        *MEMORY,
+    ]
     # the Researcher also looks things up on the web (slice 18c)
     assert tools["Researcher"] == READ + [
         "web_search",
@@ -133,7 +137,7 @@ def test_built_in_roles_match_the_design():
         *talk,
     ]
     assert tools["Architect"] == READ + ["spawn_agent", *talk]
-    assert tools["Security reviewer"] == READ + talk
+    assert tools["Security reviewer"] == READ + ["run_command", *talk]
     assert tools["Docs writer"] == READ + ["write_file", "edit_file", *DIAGRAM, *talk]
     assert tools["Refactorer"] == READ + ["write_file", "edit_file", "run_command", *talk]
     # slice 43: the nine new roles, each with only what its work needs
@@ -212,7 +216,6 @@ def test_built_in_roles_match_the_design():
         "SEO specialist": "build",
         "Copywriter": "build",
         "Accessibility reviewer": "check",
-        "Judge": "plan",  # (never "check": it is no one who checks at "Who checks?")
     }
 
 
@@ -224,10 +227,11 @@ def test_built_in_roles_exist_after_startup(client):
     listed = client.get("/api/roles").json()
     # (Then migration 0103's two experts: the user's own roles.)
     assert [r["name"] for r in listed] == [*BUILTIN_ROLES, "MLflow expert", "Databricks expert"]
-    assert len(BUILTIN_ROLES) == 32
-    assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:32])
+    assert len(BUILTIN_ROLES) == 31
+    assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:31])
     assert roles(client)["Reviewer"]["tools"] == [
         *READ,
+        "run_command",
         "ask_user",
         "message_agent",
         *NOTEBOOK,
@@ -317,7 +321,14 @@ def test_built_in_roles_can_be_edited_and_reset_but_not_renamed_or_deleted(clien
     assert deleted.status_code == 409 and "cannot be deleted" in deleted.json()["detail"]
 
     reset = client.post(f"/api/roles/{reviewer['id']}/reset")
-    assert reset.json()["tools"] == [*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
+    assert reset.json()["tools"] == [
+        *READ,
+        "run_command",
+        "ask_user",
+        "message_agent",
+        *NOTEBOOK,
+        *MEMORY,
+    ]
     assert reset.json()["instructions"] == BUILTIN_ROLES["Reviewer"].instructions
 
 
@@ -377,52 +388,31 @@ def test_two_old_names_that_read_alike_open_neither_in_the_others_place(tmp_path
 CORE_ROLES = ("Coder", "Tester", "Reviewer", "Debugger", "Security reviewer")
 
 
-def test_core_roles_lock_tools_their_built_in_role_has():
-    from app.teams.roles import CORE
-
-    # (Reset gives a built-in role its spec's tools: they must hold what is locked.)
-    assert tuple(CORE) == CORE_ROLES
-    assert all(set(CORE[name]) <= set(BUILTIN_ROLES[name].tools) for name in CORE)
-    assert CORE["Tester"] == (*READ, "run_command") and CORE["Reviewer"] == tuple(READ)
-
-
-def test_a_core_roles_locked_tool_cannot_be_taken_away(client):
-    from tests.test_chat_teams_scenarios import OWN
+def test_every_tool_of_a_built_in_role_is_the_users(client):
+    # (0.2.1, the user: what a role can do is its tiles alone - the five roles KOLONİ's ready
+    # recipes use, locked till then (Karar 5), are no exception.)
+    from tests.kept_helpers import OWN
 
     tester = roles(client)["Tester"]
-    assert tester["locked_tools"] == [*READ, "run_command"]
+    assert "locked_tools" not in tester
     kept = [one for one in tester["tools"] if one != "run_command"]
-    refused = client.patch(f"/api/roles/{tester['id']}", json={"tools": kept}, headers=OWN)
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"] == (
-        "the Tester keeps run_command: KOLONİ's ready recipes need them"
-    )
-    assert roles(client)["Tester"]["tools"] == tester["tools"]
-    # Its other tools are the user's: one taken away, one given.
-    browser_off = [one for one in tester["tools"] if one not in BROWSER] + ["web_search"]
+    taken = client.patch(f"/api/roles/{tester['id']}", json={"tools": kept}, headers=OWN)
+    assert taken.status_code == 200, taken.text
+    assert roles(client)["Tester"]["tools"] == kept
+    # Its other tools are the user's too: one taken away, one given.
+    browser_off = [one for one in kept if one not in BROWSER] + ["web_search"]
     changed = client.patch(f"/api/roles/{tester['id']}", json={"tools": browser_off}, headers=OWN)
     assert changed.status_code == 200, changed.text
     assert "web_search" in changed.json()["tools"] and "browser_open" not in changed.json()["tools"]
     coder = roles(client)["Coder"]
-    refused = client.patch(f"/api/roles/{coder['id']}", json={"tools": ["read_file"]}, headers=OWN)
-    assert refused.json()["detail"] == (
-        "the Coder keeps list_dir, search, view_image, write_file, edit_file, run_command: "
-        "KOLONİ's ready recipes need them"
-    )
+    only = client.patch(f"/api/roles/{coder['id']}", json={"tools": ["read_file"]}, headers=OWN)
+    assert only.status_code == 200, only.text
+    assert only.json()["tools"] == ["read_file"]
 
 
-def test_a_core_role_cannot_be_switched_off(client):
-    from tests.test_chat_teams_scenarios import OWN
+def test_each_built_in_role_but_the_lead_can_be_switched_off(client):
+    from tests.kept_helpers import OWN
 
-    for name in CORE_ROLES:
-        role = roles(client)[name]
-        assert role["enabled"] is True
-        off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
-        assert off.status_code == 422, off.text
-        assert off.json()["detail"] == (
-            f"the {name} role is always on: KOLONİ's ready recipes use it"
-        )
-        assert roles(client)[name]["enabled"] is True
     # (On, as it is: no change, no refusal - the page's form sends it unchanged.)
     reviewer = roles(client)["Reviewer"]
     assert (
@@ -433,21 +423,36 @@ def test_a_core_role_cannot_be_switched_off(client):
         ).status_code
         == 200
     )
+    for name in CORE_ROLES:
+        role = roles(client)[name]
+        assert role["enabled"] is True
+        off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
+        assert off.status_code == 200, off.text
+        assert roles(client)[name]["enabled"] is False
+    # k-uzman-kutucuk: the Planner too, as any role; the Lead stays always there (`roles.ALWAYS`).
+    planner = roles(client)["Planner"]
+    off = client.patch(f"/api/roles/{planner['id']}", json={"enabled": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+    assert roles(client)["Planner"]["enabled"] is False
+    lead = roles(client)["Lead"]
+    refused = client.patch(f"/api/roles/{lead['id']}", json={"enabled": False}, headers=OWN)
+    assert refused.status_code == 422 and "always there" in refused.json()["detail"]
 
 
-def test_reset_of_a_core_role_still_works(client):
-    from tests.test_chat_teams_scenarios import OWN
+def test_reset_of_a_built_in_role_gives_its_tools_back(client):
+    from tests.kept_helpers import OWN
 
     debugger = roles(client)["Debugger"]
-    client.patch(f"/api/roles/{debugger['id']}", json={"instructions": "Mine."}, headers=OWN)
+    client.patch(
+        f"/api/roles/{debugger['id']}", json={"instructions": "Mine.", "tools": READ}, headers=OWN
+    )
     reset = client.post(f"/api/roles/{debugger['id']}/reset", headers=OWN)
     assert reset.status_code == 200, reset.text
     assert reset.json()["tools"] == list(BUILTIN_ROLES["Debugger"].tools)
-    assert reset.json()["locked_tools"] == [*READ, "write_file", "edit_file", "run_command"]
 
 
-def test_a_users_role_is_never_locked(client):
-    from tests.test_chat_teams_scenarios import OWN
+def test_a_users_role_and_any_other_built_in_one_are_the_users(client):
+    from tests.kept_helpers import OWN
 
     mine = client.post(
         "/api/roles",
@@ -459,7 +464,6 @@ def test_a_users_role_is_never_locked(client):
         },
         headers=OWN,
     ).json()
-    assert mine["locked_tools"] == []
     assert (
         client.patch(
             f"/api/roles/{mine['id']}", json={"tools": ["read_file"]}, headers=OWN
@@ -470,9 +474,7 @@ def test_a_users_role_is_never_locked(client):
         client.patch(f"/api/roles/{mine['id']}", json={"enabled": False}, headers=OWN).status_code
         == 200
     )
-    # Nor is a built-in role that is no core one: the Data analyst's switch and tools are the user's.
     analyst = roles(client)["Data analyst"]
-    assert analyst["locked_tools"] == []
     assert (
         client.patch(
             f"/api/roles/{analyst['id']}", json={"enabled": False}, headers=OWN
@@ -481,54 +483,29 @@ def test_a_users_role_is_never_locked(client):
     )
 
 
-def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
-    """The user, 26 Nov: in a chat the Orchestrator picks the teams of, any built-in role opens
-    beside them; a role of the user's own keeps to them, none opens only in teams it may not
-    pick, and Manual keeps to the teams as before."""
-    from app.db.models import Role, Team
-    from app.teams.roles import Door, closed
+def test_a_role_that_is_off_opens_only_where_the_users_message_names_it():
+    """The user, 26 Nov (0.2.1: no teams): any role that is on opens; one that is off only where
+    the turn's own message names it; the Lead always (the Planner as any role, k-uzman-kutucuk)."""
+    from app.db.models import Role
+    from app.teams.roles import closed
 
-    web, quality = (
-        Team(name="Web app", lead_may_pick=True),
-        Team(name="Quality", lead_may_pick=True),
+    def role(name, enabled=True, builtin=True):
+        return Role(name=name, builtin=builtin, enabled=enabled)
+
+    off = (
+        "the Scribe role is off: it is opened only when the user names it in their message or in "
+        "their answer to a question of yours"
     )
-    docs = Team(name="Docs", lead_may_pick=False)
-
-    def role(name, builtin, *teams):
-        return Role(name=name, builtin=builtin, enabled=True, teams=list(teams))
-
-    def why(one, door):
-        said = closed(one, door, frozenset())
-        return said and said.split(" (")[0].split(" role ")[1]
-
-    picked, unpicked, manual = Door([web], lead=True), Door([], lead=True), Door([web])
-    only = "is only in teams the Orchestrator may not pick"
-    outside = "is neither in nor the lead of any of this chat's teams"
-    cases = [  # (picked, before the pick, Manual)
-        (role("Coder", True, web, quality), [None, None, None]),
-        (role("Architect", True), [None, None, outside]),
-        (role("Security reviewer", True, quality), [None, None, outside]),
-        (role("Translator", True, docs), [only, only, outside]),
-        (role("Forager", False, quality), [outside, None, outside]),
-        (role("Helper", False), [outside, None, outside]),
-        (role("Scribe", False, docs), [only, only, outside]),
-        (role("Pair", False, web), [None, None, None]),
-    ]
-    for one, wanted in cases:
-        assert [why(one, door) for door in (picked, unpicked, manual)] == wanted, one.name
-    # Named in the user's message, any role opens - whatever its teams.
-    assert closed(role("Scribe", False, docs), picked, frozenset({"scribe"})) is None
-    # A team's lead is no member of its team, but its own (G27, live: "the Backend / API lead role
-    # is in none of this chat's teams (Web app, Backend / API)").
-    lead = Role(id="r-web-lead", name="Web app lead", builtin=False, enabled=True, teams=[])
-    web.lead_role_id = lead.id
-    assert [why(lead, door) for door in (picked, manual)] == [None, None]
+    assert closed(role("Coder"), frozenset()) is None
+    assert closed(role("Scribe", False, False), frozenset()) == off
+    assert closed(role("Scribe", False, False), frozenset({"scribe"})) is None
+    assert closed(role("Planner", False), frozenset()) is not None
+    assert closed(role("Planner", False), frozenset({"planner"})) is None
+    assert closed(role("Lead", False), frozenset()) is None
 
 
-def test_title_of_names_the_lead_and_a_teams_lead_for_people_only():
-    # K-isimler: the role's own name stays "Lead"; a team's lead reads by its team.
+def test_title_of_names_the_lead_for_people_only():
+    # K-isimler: the role's own name stays "Lead".
     assert title_of("Lead") == "Orchestrator"
-    assert title_of("Docs lead", "Docs") == "Docs lead"
     assert title_of("Docs lead") == "Docs lead"
     assert title_of("Coder 2") == "Coder 2"
-    assert title_of("Lead", "Web app") == "Web app lead"

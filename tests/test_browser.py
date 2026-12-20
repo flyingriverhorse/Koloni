@@ -81,7 +81,7 @@ def test_the_tools_end_to_end_on_the_stand_in_and_the_screenshot_reaches_user_an
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "auto_edit"},
+        json={"permission_mode": "full_auto"},
         headers={"Origin": "http://127.0.0.1:8790"},
     )
     seeing(client, cid)  # (its model takes images)

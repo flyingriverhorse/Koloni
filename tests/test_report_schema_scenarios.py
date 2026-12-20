@@ -14,7 +14,6 @@ from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
 from app.llm.model_native import ClaudeNativeClient, schema_errors
 from tests.test_agent_talk import message
-from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import ORIGIN, claude_app, start  # noqa: F401  (a fixture)
@@ -23,7 +22,7 @@ from tests.test_spawn import role_id, spawn
 
 WORDS = {"say": "Reviewed hello.py; one problem."}
 FOUND = {"what": "greet() | prints Helo", "kind": "code", "role": "Coder", "blocking": True}
-GOOD = {"report": "Reviewed hello.py.", "checked": "hello.py, ran it", "findings": [FOUND]}
+GOOD = {"report": "Reviewed hello.py.", "findings": [FOUND]}
 BAD = {"report": "Reviewed.", "findings": [{**FOUND, "kind": "perf"}]}
 
 
@@ -170,7 +169,7 @@ def test_a_check_role_answering_a_message_is_given_no_schema(
     assert "--json-schema" not in claude_app.record()["argv"]  # (its last run: the reply)
 
 
-def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
+def test_the_lead_is_given_no_schema_and_its_structured_output_goes_as_its_own_tool(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -178,17 +177,13 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
     client, provider, _ = claude_app(
         [{"tool": "StructuredOutput", "input": {"x": 1}}, {"say": "done"}]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
+    # (at Full auto an Orchestrator's own tools go unasked, as any role's: no card)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert not snap["questions"]
     seen = claude_app.record()
     assert "--json-schema" not in seen["argv"]
-    assert [one["hookSpecificOutput"]["permissionDecision"] for one in seen["hooks"]] == ["ask"]
+    assert [one["behavior"] for one in seen["asked"]] == ["allow"], seen["asked"]
 
 
 @pytest.mark.anyio
@@ -237,7 +232,7 @@ async def test_a_report_handed_back_before_a_steered_turn_is_kept(tmp_path):
 
 def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
     roles = ["Coder"]
-    found, checked, before = _handed_findings(
+    found, before = _handed_findings(
         {
             "report": "",
             "findings": [
@@ -259,8 +254,8 @@ def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
     assert [f["blocking"] for f in found] == [True, True, False, True]
     assert found[0]["role"] == "Coder" and found[2]["role"] is None
     assert found[3]["what"] == "x" * MAX_WHAT
-    assert checked is False and before == ["old test"]
-    assert _handed_findings({"report": "fine", "findings": []}, roles) == ([], False, [])
+    assert before == ["old test"]
+    assert _handed_findings({"report": "fine", "findings": []}, roles) == ([], [])
 
 
 def test_the_schema_fits_a_cmd_shims_line():

@@ -16,14 +16,16 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, func, literal_column, or_, select, true
 
 from app import git
-from app.agent import asks_open
+from app.agent import asks_open, waiting
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
+from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
 from app.agent.words import UNFINISHED
 from app.db.models import (
     Agent,
     BacklogTask,
     BoardPost,
+    Command,
     Conversation,
     Discussion,
     FileChange,
@@ -49,7 +51,7 @@ from app.shapes.serialize import (
     tool_call_out,
     web_request_out,
 )
-from app.teams import board, recipe_run
+from app.teams import board
 from app.teams.roles import LEAD, shown_name
 from app.todo import backlog
 from app.workspace import in_scratch
@@ -58,6 +60,13 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger("app.agent")
+
+
+# (how the git tool's commit says it held others' changes: `GitToolMixin._git_commit`)
+COMMITTED_SAID = COMMITTED_NOT_YOURS.split("{files}")[0]
+# ...and that it held staged changes it did not see staged: the files as it said them, between
+UNSEEN_SAID, UNSEEN_END = COMMITTED_UNSEEN.split("{files}")
+UNSEEN_END = UNSEEN_END[:24]
 
 
 class RecordMixin:
@@ -394,10 +403,12 @@ class RecordMixin:
             if shown_name(role).casefold() not in opened:
                 self._koloni_line(cid, run_id, text)
 
-    def _koloni_line(self: "AgentRunner", cid: str, run_id: str, text: str) -> None:
+    def _koloni_line(
+        self: "AgentRunner", cid: str, run_id: str, text: str, blocks: dict | None = None
+    ) -> None:
         """A line of KOLONİ's own in the chat - a "koloni" message, which no agent is given -
         once a turn for the same words (an agent refused on a model closed to agents, a role not
-        opened)."""
+        opened). `blocks`: what the page alone reads of it (`Message.question`)."""
         with self._factory() as session:
             if session.scalar(
                 select(Message.id)
@@ -405,21 +416,31 @@ class RecordMixin:
                 .limit(1)
             ):
                 return
-            note = Message(conversation_id=cid, run_id=run_id, role="koloni", content=text)
+            note = Message(
+                conversation_id=cid, run_id=run_id, role="koloni", content=text, blocks=blocks
+            )
             session.add(note)
             session.commit()
             payload = message_out(note)
         self.bus.emit(cid, run_id, "message.completed", payload)
 
     def _say_landed(
-        self: "AgentRunner", cid: str, run_id: str, due: bool, again: bool = False
+        self: "AgentRunner",
+        cid: str,
+        run_id: str,
+        due: bool,
+        again: bool = False,
+        late: bool = False,
     ) -> None:
         """Say where the turn's work is, under the Orchestrator's answer - a "landed" message of
         KOLONİ's own, from the records (`merge.landed`), which no agent is given. Nothing said
         where not `due`, nor for a turn that changed no file. `again`: its kept copy was taken in
         or discarded after the turn (`_decide_kept`) - the line it said is written anew; none
-        where it said none. (At its end, too, its line of commands run as with Full auto's judge
-        off is said anew from its records: `_unasked_said`.)"""
+        where it said none - unless `late`: work of an agent that outlived the answer came to
+        wait on its card (`_waits_aside`), said where nothing was once the answer is over (while
+        it runs, the answer's own end says it). One line an answer. (At its
+        end, too, its line of commands run as with Full auto's judge off is said anew from its
+        records: `_unasked_said`.)"""
         if not again:
             try:  # (its line of commands run as with the judge off: never in the turn's way)
                 self._unasked_said(cid, run_id, [], coming=False)
@@ -435,7 +456,12 @@ class RecordMixin:
                 note = session.scalar(
                     select(Message).where(Message.run_id == run_id, Message.role == "landed")
                 )
-                if said is None or (again and (note is None or note.content == said)):
+                # (late, where it said none: only once its answer is over - a foreground agent's
+                # work waits while the answer runs, and the Orchestrator may yet take it in)
+                over = late and session.get_one(Run, run_id).status in TERMINAL
+                if said is None or (
+                    again and (note.content == said if note is not None else not over)
+                ):
                     return
                 note = note or Message(conversation_id=cid, run_id=run_id, role="landed")
                 note.content = said
@@ -467,6 +493,7 @@ class RecordMixin:
         cli = next(iter(clis.values())) if len(clis) == 1 else None
         reports = list(self._git_said.get(run_id, []))
         own, (trees, merged) = self._switched_by_tool(run_id), self._koloni_git(run_id)
+        await self._commits_said(run_id, cid, root, before.get("head"))
 
         def note() -> str | None:
             after = git.where(root)
@@ -487,6 +514,53 @@ class RecordMixin:
             session.commit()
             payload = message_out(message)
         self.bus.emit(cid, run_id, "message.completed", payload)
+
+    async def _commits_said(
+        self: "AgentRunner", run_id: str, cid: str, root: Path, head: str | None
+    ) -> None:
+        """G109 (b): a commit made in the project during the answer that holds uncommitted changes
+        KOLONİ has no record of the Orchestrator making is said in a line of KOLONİ's own
+        (`waiting.commits_not_yours`) - not silent, nothing refused. KOLONİ's own merges of a
+        branch since the answer began, of any chat, are no such commit."""
+        try:
+            with self._factory() as session:
+                since = session.get_one(Run, run_id).created_at
+                koloni = {
+                    str((card.commit or {}).get("sha"))
+                    for card in session.scalars(
+                        select(Merge).where(Merge.status == "applied", Merge.decided_at >= since)
+                    )
+                }
+                # (the git tool's commits that said so as they were made: written down whatever
+                # the file holds since)
+                # (the git tool's own rows alone: any other command may print these words)
+                outputs = [
+                    (found[1], said)
+                    for said in session.scalars(
+                        select(Command.output)
+                        .join(ToolCall, ToolCall.id == Command.tool_call_id)
+                        .where(
+                            Command.run_id == run_id,
+                            Command.origin == "koloni",
+                            ToolCall.name == "git",
+                        )
+                    )
+                    if (found := re.match(r"Committed ([0-9a-f]{12}):", said or ""))
+                ]
+            told = {sha for sha, said in outputs if COMMITTED_SAID in said}
+            unseen = {  # (as the tool said them - cleaned and cut again, as any names KOLONİ says)
+                sha: waiting.cleaned(said.split(UNSEEN_SAID, 1)[1].split(UNSEEN_END, 1)[0], 300)
+                for sha, said in outputs
+                if UNSEEN_SAID in said and UNSEEN_END in said
+            }
+            said = await asyncio.to_thread(
+                waiting.commits_not_yours, self._factory, cid, root, head, koloni, told, unseen
+            )
+        except Exception as exc:  # (it fails nothing of the turn)
+            log.warning("run %s: its commits not looked at: %r", run_id, exc)
+            return
+        if said:
+            self._koloni_line(cid, run_id, said)
 
     def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
@@ -682,16 +756,6 @@ class RecordMixin:
                 for agent in agents
                 if agent.depth and agent.status in ("failed", "cancelled", "interrupted")
             ]
-            for row, team, _lead in self._rows_of_turn(session, cid, run_id):  # (it has ended)
-                state = row.state or {}
-                if state.get("run_id") != run_id or state.get("status") == recipe_run.WAITING:
-                    continue
-                what = f"{team.name} ({state.get('recipe') or 'no recipe'}"
-                if state["status"] in (recipe_run.DONE, recipe_run.IN):
-                    done.append(what + ")")
-                elif state["status"] != recipe_run.READY:  # (its copy waits: above)
-                    why = f": {recipe_run.told(state['why'])}" if state.get("why") else ""
-                    left.append(f"{what}, {state['status']}{why})")
             files = list(
                 dict.fromkeys(
                     path

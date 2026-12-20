@@ -109,7 +109,7 @@ test('the approval card names the command, the place and the rule, and sends eac
   expect(onDecide.mock.calls.map(c => c[0])).toEqual(['once', 'always', 'reject'])
 })
 
-test('the approval card shows the Docker image and a non-root folder', () => {
+test('a row from before 0.2.1 still shows the Docker image it was to run in; a non-root folder is shown', () => {
   const proposed = command('k', 'r', { status: 'proposed', location: 'docker', image: 'python:3.12', cwd: 'pkg' })
   render(<CommandApproval command={proposed} onDecide={vi.fn()} />)
   expect(screen.getByText('Docker · python:3.12')).toBeInTheDocument()
@@ -305,13 +305,14 @@ test('a command a line of yours forbids says it was not run, with that line and 
   expect(screen.getByText('refused')).toBeInTheDocument()
 })
 
-// (Its line says what happened, by the record's kind: a push let go on two keys went on your word - it was never "Not
-// run"; an old record of the words check reads as it was kept; an old card's record on a row that ran says nothing.)
+// (Its line says what happened, by the record's kind: a push let go on the push question, on the judge's reading, with the
+// judge's why - it was never "Not run"; an old record of the words check reads as it was kept; an old card's record on
+// a row that ran says nothing.)
 test.each([
   [
-    judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }),
+    judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'They asked for it.' }),
     'exited',
-    'Ran on your word: “Push it.” (your message)',
+    "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: They asked for it.",
   ],
   [
     judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
@@ -319,12 +320,78 @@ test.each([
     'Not run · your rule: “Never push to main.” (This project’s rules)',
   ],
   [judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }), 'exited', null],
-  // (a record of the two keys on a command that was not let go - refused, turned down, on its card - says nothing)
+  // (a record of a push on a command that was not let go - refused, turned down, on its card - says nothing of a word)
   [judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }), 'refused', null],
 ] as const)('a record’s line under its row says what happened (%#)', (record, status, line) => {
   render(<CommandRow command={command('k', 'r', { status, command: 'git push', judged: record })} />)
   if (line) expect(screen.getByText(line)).toBeInTheDocument()
-  expect(screen.queryAllByText(/your rule|your word/)).toHaveLength(line ? 1 : 0)
+  expect(screen.queryAllByText(/your rule|it quoted/)).toHaveLength(line ? 1 : 0)
+})
+
+// (20 Dec 2026: a pull request's row says so, a sub-agent's push names it, and a yes that quoted no sentence says that
+// - an ordinary command's "fine" says nothing)
+test.each([
+  [
+    judged({ kind: 'risk', verdict: 'fine', unjudged: 'no judge model', pr: { branch: 'x', into: 'main' } }),
+    "KOLONİ's judge could not look at this pull request (no judge model): it went on the Orchestrator's own reading of the user's words",
+  ],
+  [
+    judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'Asked.', by: 'Coder' }),
+    "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: Asked. · by Coder",
+  ],
+  [judged({ kind: 'risk', verdict: 'fine', quote: '', source: 'message' }), "Ran on KOLONİ's judge's yes"],
+  [judged({ kind: 'risk', verdict: 'fine' }), null],
+] as const)('a push’s or a pull request’s line under its row (%#)', (record, line) => {
+  const view = render(<CommandRow command={command('k', 'r', { command: 'git push', judged: record })} />)
+  if (line) expect(screen.getByText(line)).toBeInTheDocument()
+  else expect(view.container.querySelector('.tool-row-note')).toBeNull()
+})
+
+// (0.2.1: where the judge could not look, the push went on the Orchestrator's own reading - said plainly; a push
+// refused says why, in KOLONİ's words)
+test('a push the judge could not look at, and one refused, say so under the row', () => {
+  const view = render(
+    <CommandRow
+      command={command('k', 'r', {
+        command: 'git push',
+        judged: judged({ kind: 'risk', verdict: 'fine', unjudged: 'it did not answer in time, or its request failed' }),
+      })}
+    />,
+  )
+  expect(
+    screen.getByText(
+      "KOLONİ's judge could not look at this push (it did not answer in time, or its request failed): it went on the Orchestrator's own reading of the user's words",
+    ),
+  ).toBeInTheDocument()
+  view.unmount()
+  render(
+    <CommandRow
+      command={command('k', 'r', {
+        status: 'refused',
+        command: 'git push',
+        judged: judged({
+          kind: 'risk',
+          verdict: 'refuse',
+          not_pushed: true,
+          why: 'the user’s sentence says not to push',
+        }),
+      })}
+    />,
+  )
+  expect(screen.getByText('Not pushed: the user’s sentence says not to push')).toBeInTheDocument()
+  expect(screen.queryByText(/KOLONİ's judge refused/)).toBeNull()
+})
+
+test('a pull request’s row shows its title and body as they were sent, once it is decided', () => {
+  const said =
+    'It reaches beyond this machine (gh) and opens this pull request, as it is sent:\nAdd halve\n\nWhat it does.'
+  const one = (status: Command['status']) =>
+    command('k', 'r', { status, command: 'gh pr create --head x --base main', danger: said })
+  const view = render(<CommandRow command={one('exited')} />)
+  expect(screen.getByLabelText('The pull request it sends')).toHaveTextContent('Add halve What it does.')
+  view.unmount()
+  render(<CommandRow command={one('proposed')} />)
+  expect(screen.queryByLabelText('The pull request it sends')).toBeNull()
 })
 
 test('a card is “Run this command?” with Run once', () => {
@@ -395,49 +462,6 @@ test('Allow such deletes is sent as the approval’s own word, and the app’s s
   expect(post).toHaveBeenLastCalledWith('/commands/k/approve', { remember: false, disposable: false })
   post.mockRestore()
   get.mockRestore()
-})
-
-test('a test command the Orchestrator named asks “Use it?” with two answers, and says what Use it means', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  const asked = command('k', 'r', {
-    status: 'proposed',
-    command: 'npm test',
-    cwd: 'web',
-    suggested_prefix: '',
-    use_it: true,
-  })
-  const { container, unmount } = render(<CommandApproval command={asked} onDecide={onDecide} />)
-  expect(container.querySelector('.cmd-approval-kicker')).toHaveTextContent(
-    'The Orchestrator says this project’s tests run with npm test (in web/). Use it?',
-  )
-  expect(screen.getAllByRole('button').map(one => one.textContent)).toEqual(['Use it', 'Not this'])
-  expect(
-    screen.getByText(
-      'Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every chat of this project. You can change that on the Project page.',
-    ),
-  ).toBeInTheDocument()
-  expect(screen.queryByText(/Always run|Run once|Reject/)).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Use it' }))
-  expect(onDecide).toHaveBeenLastCalledWith('always')
-  await userEvent.click(screen.getByRole('button', { name: 'Not this' }))
-  expect(onDecide).toHaveBeenLastCalledWith('reject')
-  unmount()
-  // (at the root no folder is said; what went wrong is said on it)
-  render(<CommandApproval command={{ ...asked, cwd: '.' }} onDecide={vi.fn().mockRejectedValue(new Error('gone'))} />)
-  expect(document.querySelector('.cmd-approval-kicker')).toHaveTextContent(
-    /^The Orchestrator says this project’s tests run with npm test\. Use it\?$/,
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Use it' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('gone')
-})
-
-test('Use it is sent as Always run is, Not this as Reject - the server keeps no rule for its card', async () => {
-  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
-  await useApp.getState().decideCommand('k', 'always')
-  expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: true, disposable: false })
-  await useApp.getState().decideCommand('k', 'reject')
-  expect(post).toHaveBeenLastCalledWith('/commands/k/reject')
-  post.mockRestore()
 })
 
 /** A card of Full auto's judge (0.1.9), as the server sends it: its sentence the card's reason, no rule offered. */

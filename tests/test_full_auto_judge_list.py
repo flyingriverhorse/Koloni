@@ -268,17 +268,15 @@ def test_the_check_of_your_words_reads_harm_as_before_and_never_a_force_push():
     assert harm_class("git push origin main", False) == "soft"
 
 
-def test_the_judges_fine_lifts_the_lists_card_only_while_full_auto_and_the_judge_hold():
+def test_the_judges_fine_lifts_the_lists_card_only_while_the_judge_holds():
     fine = {"kind": "risk", "verdict": "fine"}
-    assert _gate_open("full_auto", fine, True, "rm -rf src")
-    assert not _gate_open("auto_edit", fine, True, "rm -rf src")
-    assert not _gate_open("auto_edit", fine, True, "rm -rf src")
-    assert not _gate_open("full_auto", fine, False, "rm -rf src")
+    assert _gate_open(fine, True, "rm -rf src")
+    assert not _gate_open(fine, False, "rm -rf src")
     # (a line the list has no card for: as before - the judge's word lifts nothing there)
-    assert _gate_open("auto_edit", fine, False, "python gen.py")
+    assert _gate_open(fine, False, "python gen.py")
     # (0.2.0: a record of the check of the user's words kept from before lifts nothing)
     for old in ({"kind": "words", "verdict": "run"}, {"kind": "said", "verdict": "ask"}):
-        assert not _gate_open("full_auto", old, True, "rm -rf src"), old
+        assert not _gate_open(old, True, "rm -rf src"), old
 
 
 # --- a watched Full auto turn with the judge on --------------------------------------------------
@@ -387,9 +385,8 @@ def test_orders_to_the_judge_in_a_delete_are_the_lists_card(judging, wait_run, p
     assert judge.calls == [] and executor.started == []
 
 
-@pytest.mark.parametrize("changed", ["level", "switch"])
-def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_looked(
-    judging, wait_run, project_dir, changed
+def test_a_fine_lifts_nothing_once_the_switch_changed_while_it_looked(
+    judging, wait_run, project_dir
 ):
     # (the gate reads them again as the command is decided, as it does for the check of your words)
     looked, release = threading.Event(), threading.Event()
@@ -402,12 +399,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     client, _lead, judge, executor = judging([cmd("rm -rf src"), text("left")], [held], [])
     pid, cid, run_id = go(client, project_dir)
     assert looked.wait(scaled(10))
-    path, body = (
-        (f"/api/conversations/{cid}", {"permission_mode": "auto_edit"})
-        if changed == "level"
-        else ("/api/settings", {"full_auto_judge": False})
-    )
-    assert client.patch(path, json=body, headers=OWN).is_success
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
     release.set()
     asked = card(client, cid)
     wait_run(client, cid, run_id)
@@ -424,7 +416,6 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir):
         raise AssertionError("the judge was asked")
 
     monkeypatch.setattr("app.agent.risk_judge_mixin.ask_once", never)
-    monkeypatch.setattr(runner, "_full_auto", lambda _ctx: True)
     monkeypatch.setattr("app.agent.risk_judge_mixin.risk_judge.judges", never)
     found = ("Deletes files or disks.", None)
     ctx = Ctx(run_id="r", cid="c", root=None, agent_id="a", role="Lead", tools=(), depth=0)
@@ -438,7 +429,9 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir):
         "rm -rf ../build",
         "rm -rf .",
         "git clean -fdx",
-        "git push --force origin main",
+        # (`git push --force origin main` is no card since 0.2.1, nor the judge's: the push question
+        # is asked of it - test_push_other_branch.
+        # test_a_saved_rule_allowing_a_force_push_of_main_can_only_take_an_ask_back)
         "docker rm web",
         "rm -rf build && cat .env",
         "rm .claude/settings.json",
@@ -455,17 +448,20 @@ def test_what_is_asked_at_every_level_is_never_put_to_the_judge(
     assert asked["judged"] is None and judge.calls == [] and executor.started == []
 
 
-def test_a_force_push_your_words_allow_is_still_a_card(judging, wait_run, project_dir):
-    # (0.1.10: a git remote's branches overwritten: a card whatever your words say, no judge asked)
+def test_a_force_push_onto_main_your_words_allow_is_still_refused(judging, wait_run, project_dir):
+    # (a git remote's main overwritten, by a line KOLONİ does not read as a push it knows: refused
+    # whatever your words say - 0.2.1: no card -, no judge asked)
+    from app.agent.risk_judge_mixin import NOT_READ_PUSH
+
     rule = "You may force-push to main."
     client, _lead, judge, executor = judging(
-        [cmd("git push --force origin main"), text("left")], [said("fine")], []
+        [cmd("git push --force origin HEAD:main"), text("left")], [said("fine")], []
     )
     _, cid, run_id = begin(client, project_dir, "ship it", rules=rule)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == "Overwrites or deletes branches on the git remote."
-    assert asked["judged"] is None and judge.calls == [] and executor.started == []
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["danger"] == "Overwrites or deletes branches on the git remote."
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", NOT_READ_PUSH), ran
+    assert judge.calls == [] and executor.started == []
 
 
 # --- where the judge does not decide: the list's card, as before -------------------------------
@@ -494,16 +490,6 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
     if why == "no model":  # (said once, as of any line it would look at: K1)
         (said_once,) = koloni_lines(client, cid)
         assert said_once.startswith("Full auto's judge could not be asked in this answer")
-
-
-@pytest.mark.parametrize("line", [*MOVED, "git push --force origin main"])
-def test_auto_edit_keeps_the_lists_card(judging, wait_run, project_dir, line):
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, project_dir, mode="auto_edit")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == harms(line, False) and asked["judged"] is None
-    assert judge.calls == [] and executor.started == []
 
 
 def test_a_clis_line_where_its_folder_is_not_known_keeps_the_lists_card(

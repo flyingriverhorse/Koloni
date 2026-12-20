@@ -72,13 +72,9 @@ import type {
   Category,
   Usage,
   Budget,
-  Team,
   RolesActivity,
   RolesHistory,
-  Recipe,
-  RecipeDraft,
   BacklogDraft,
-  Recipes,
   Story,
   TodoTree,
   TodoTreeAdded,
@@ -86,11 +82,8 @@ import type {
 } from '../api/types'
 import type { RoleValues } from '../agents/AgentsPage'
 import type { RoleChange } from '../agents/RolePanel'
-import type { ReadyAdded, RecipeActions } from '../agents/RecipesTab'
-import type { TeamActions } from '../agents/TeamsBoard'
 import type { MemoryActions } from '../memory/memoryActions'
 import type { CategoryActions } from '../agents/RoleLibrary'
-import type { TeamsChange } from '../agents/ChatTeams'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { OfferedModels } from '../models/ModelNameInput'
 import type { NewProvider, ProviderChange } from '../models/ModelsPage'
@@ -102,7 +95,9 @@ import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
+import { inScope } from '../ready/ready'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
+import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { loadSettings, settingsTold } from './settings'
@@ -113,7 +108,7 @@ export type { BranchSaid }
 /** The tabs of the chat panel. */
 export type ChatTab = 'Chat' | 'Talk' | 'Notes'
 
-export interface AppStore extends TeamActions, RecipeActions, CategoryActions, MemoryActions {
+export interface AppStore extends CategoryActions, MemoryActions {
   ready: boolean
   /** Why the first load failed, if it did. */
   loadError: string | null
@@ -128,8 +123,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Read the conversations again: what the list says of each is as old as its last reading. */
   loadConversations(): Promise<void>
   roles: Role[]
-  /** The teams of roles (slice 62), and the roles' categories (63b), read with the roles. */
-  teams: Team[]
+  /** The roles' categories (63b), read with the roles. */
   categories: Category[]
   providers: Provider[]
   conv: ConvState | null
@@ -181,6 +175,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   showReady(open: boolean, at?: string): void
   /** The Work page's tab shown (0.1.10): Ready for you or To-do - kept while you go to other pages, not over a reload. */
   readyTab: 'ready' | 'todo'
+  /** "All projects" picked over the open project's (`scopeOf`): not over a reload, which starts on the project. */
+  everyProject: boolean
   /** A place in Settings asked for (Ctrl+K, a page's link), each time with a new count: Settings opens on it. */
   settingsAsked: { section: SettingsPlace; n: number } | null
   askSettings(section: SettingsPlace): void
@@ -219,8 +215,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   seenTask(taskId: string): Promise<void>
   /** What the user typed, written as tasks by a model asked once ("Write it with the Hive keeper"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
-  /** You type an answer to a question: the Orchestrator does not decide it for you meanwhile (at most once in 30 s). */
-  typing(questionId: string): void
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
@@ -318,11 +312,11 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   setModelChoice(choice: ModelChoice): Promise<void>
   /** Role edits; each throws ApiError with the server's reason. */
   saveRole(roleId: string, values: RoleValues): Promise<void>
-  /** Answers with the role made (a stage's "New role…" puts it in that stage). */
+  /** Answers with the role made. */
   createRole(values: RoleValues): Promise<Role>
   deleteRole(roleId: string): Promise<void>
   resetRole(roleId: string): Promise<void>
-  /** A role's kind, on / off or teams, changed at once. Throws ApiError. (A team's changes: `TeamActions`.) */
+  /** A role's kind or on / off, changed at once. Throws ApiError. */
   patchRole(roleId: string, change: RoleChange): Promise<void>
   /** What the Agents page draws from the record, and a role's latest jobs. Each throws ApiError. */
   roleActivity(): Promise<RolesActivity>
@@ -391,7 +385,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
   closeTab(tab: string): Promise<void>
   /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `picked`: what it starts
-   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Auto-edit files). Answers its id. */
+   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Full auto, the lowest level). Answers its id. */
   newConversation(projectId?: string | null, picked?: NewChat): Promise<string>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>
@@ -475,23 +469,14 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   setChatFolders(lists: { also_in: string[]; read_in: string[] }): Promise<void>
   /** The part of the folder's map the open chat's agents work in (K-buyuk-proje); null: all of it. Throws ApiError with why not. */
   setChatPart(part: string | null): Promise<void>
-  /** The open chat's teams (slice 84b): who picks them, and the user's rows in Manual. Throws ApiError with why not. */
-  setChatTeams(change: TeamsChange): Promise<void>
-  /** Stop one of the open chat's teams (slice 84b-2): its agents stop at their next step. Throws ApiError. */
-  stopTeam(teamId: string): Promise<void>
-  /** Finish now on one of its teams' looped recipe (batch-17): its work to Ready for you. Throws ApiError. */
-  finishTeam(teamId: string): Promise<void>
   /** Answer a question an agent is waiting on. Throws ApiError. */
   answerQuestion(questionId: string, answer: string): Promise<void>
-  /** "Decided for you" (K-vekil-karar): OK to what the Lead answered for you, or your own answer in its place. Throws ApiError. */
+  /** "Decided for you" (K-vekil-karar): OK to what the Lead answered for you (an old row's). Throws ApiError. */
   decidedOk(questionId: string): Promise<void>
-  decidedChange(questionId: string, answer: string): Promise<void>
   /** K-yargıç: OK to a command Full auto's check of your words let run with no card. Throws ApiError. */
   commandSeen(commandId: string): Promise<void>
-  /** Change where the current project's commands run. Throws ApiError. */
+  /** Save the current project's settings (the Project page's Save). Throws ApiError. */
   saveProjectSettings(values: ProjectSettingsValues): Promise<void>
-  /** Use what the folder's .koloni/settings.json asks for (slice 86c), as the card showed it; the project as it is then saved. Throws ApiError (409: the file changed since). */
-  takeKoloniSettings(asks: Project['koloni']['asks']): Promise<Project>
   select(nodeId: string | null): void
   /**
    * The turn the user picked for the canvas to draw; null while the newest turn they
@@ -537,11 +522,17 @@ let conversationsAsked = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let memoryReads = 0
 let backlogReads = 0
-// When each question's answer was last said to be typed (`typing`): once in 30 s is enough to hold it.
-const typed = new Map<string, number>()
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
+// Each provider's saves, one after another, its list read back before the next is sent: a save sends the whole model
+// list, so two at once could put the older list over the newer on the server or on the page.
+const providerSaves = new Map<string, Promise<unknown>>()
+
+/** The project a page shows: the open one's, or every project (null) - picked, or with a plain chat or none open. */
+export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): string | null {
+  return state.everyProject || !state.projectId ? null : state.projectId
+}
 
 /** Put the store and its connection back to the initial state (tests only). */
 export function resetStoreForTests(): void {
@@ -550,7 +541,9 @@ export function resetStoreForTests(): void {
   clearTimeout(retryTimer)
   generation += 1
   opening = null
+  forgetBroughtUp()
   readyRows.clear()
+  providerSaves.clear()
   healthOf = undefined
   forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
@@ -665,17 +658,6 @@ export const useApp = create<AppStore>()((set, get) => {
     if (type === 'conversation.updated') void refreshConversations().catch(() => {})
   }
 
-  /** CL-316: what KOLONİ saved of a project (its test command) shows in Settings at once - the project is read again. */
-  function readProjectOn(type: string, payload: unknown) {
-    if (type === 'settings.changed') settingsTold(payload) // (0.1.11: the app's, every chat is told)
-    if (type !== 'project.changed') return
-    const id = (payload as { project_id: string }).project_id
-    void api.get<Project>(`/projects/${id}`).then(
-      project => set(s => ({ projects: s.projects.map(p => (p.id === project.id ? project : p)) })),
-      () => {},
-    )
-  }
-
   /** (Before the event is folded into the conversation: an agent is compared with what it was.) */
   function readBoardOn(type: string, payload: unknown) {
     // The board is read again when a file changes hands, a turn stops to ask or goes
@@ -708,7 +690,6 @@ export const useApp = create<AppStore>()((set, get) => {
     projectId: null,
     conversations: [],
     roles: [],
-    teams: [],
     categories: [],
     providers: [],
     conv: null,
@@ -766,6 +747,7 @@ export const useApp = create<AppStore>()((set, get) => {
       set({ readyPanel: { open, at: at ?? null } })
     },
     readyTab: 'ready',
+    everyProject: false,
     settingsAsked: null,
     askSettings(section) {
       set(s => ({ settingsAsked: { section, n: (s.settingsAsked?.n ?? 0) + 1 } }))
@@ -794,28 +776,27 @@ export const useApp = create<AppStore>()((set, get) => {
             ]),
           ]),
       )
-      // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its cards
-      // are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40: that card
-      // names the earlier turn its agent goes on from (`continuesFrom`).
-      const pages = new Map(
-        (get().everywhere?.conversations ?? []).map(c => [
-          c.conversation_id,
-          c.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1,
-        ]),
-      )
+      const of = new Map((get().everywhere?.conversations ?? []).map(c => [c.conversation_id, c]))
+      // Only those shown (`scopeOf`, asked again at each): one skipped keeps no mark, so it is read once it is shown.
+      const shown = (id: string) => inScope(of.get(id)?.project_id ?? null, scopeOf(get()))
       for (const id of readyRows.keys()) if (!rows.has(id)) readyRows.delete(id)
       // (Read every few seconds: a new object only when one went, so nothing is drawn again for nothing.)
       if (Object.keys(get().readyChats).some(id => !rows.has(id)))
         set(s => ({ readyChats: Object.fromEntries(Object.entries(s.readyChats).filter(([id]) => rows.has(id))) }))
       await Promise.all(
         [...rows]
-          .filter(([id, row]) => readyRows.get(id) !== row)
+          .filter(([id, row]) => readyRows.get(id) !== row && shown(id))
           .map(async ([id, row]) => {
             const mark = fresh.has(id) ? `read ${++readyReads}` : row
             readyRows.set(id, mark)
+            // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
+            // cards are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40:
+            // that card names the earlier turn its agent goes on from (`continuesFrom`).
+            const page = of.get(id)?.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1
             try {
-              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${pages.get(id) ?? 1}`))
-              // (Not over a later read's answer.)
+              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${page}`))
+              // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
+              if (!shown(id)) readyRows.delete(id)
               set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
             } catch {
               // (Not read again at every reading of the Board: when its row changes, or after a decision on it.)
@@ -930,13 +911,6 @@ export const useApp = create<AppStore>()((set, get) => {
         conversation_id: openChatId(get()),
       }),
 
-    typing(questionId) {
-      const now = Date.now()
-      if (now - (typed.get(questionId) ?? -Infinity) < 30_000) return
-      typed.set(questionId, now)
-      void api.post('/questions/' + questionId + '/typing').catch(() => {})
-    },
-
     async approveMemory(memoryId, text) {
       await api.post('/memory/' + memoryId + '/approve', text === undefined ? {} : { text })
       await get().loadMemory()
@@ -1050,12 +1024,8 @@ export const useApp = create<AppStore>()((set, get) => {
     browseFolders: path => api.post<FolderBrowse>('/folders/browse', path ? { path } : {}),
 
     async loadRoles() {
-      const [roles, teams, categories] = await Promise.all([
-        api.get<Role[]>('/roles'),
-        api.get<Team[]>('/teams'),
-        api.get<Category[]>('/categories'),
-      ])
-      set({ roles, teams, categories })
+      const [roles, categories] = await Promise.all([api.get<Role[]>('/roles'), api.get<Category[]>('/categories')])
+      set({ roles, categories })
     },
 
     // (Each answers the categories as they are now.)
@@ -1089,10 +1059,19 @@ export const useApp = create<AppStore>()((set, get) => {
       await get().loadProviders()
     },
 
-    async saveProvider(providerId, values) {
-      await api.patch(`/providers/${providerId}`, values)
-      await get().loadProviders()
-      void get().loadHealth()
+    saveProvider(providerId, values) {
+      // shortcut: the requests have no timeout (api/client.ts), so a save that never answers nor errors holds this
+      // provider's later saves for ever; give the chain a timeout if that is ever seen.
+      const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
+        await api.patch(`/providers/${providerId}`, values)
+        await get().loadProviders()
+        void get().loadHealth()
+      })
+      providerSaves.set(
+        providerId,
+        saved.catch(() => {}),
+      )
+      return saved
     },
 
     async deleteProvider(providerId) {
@@ -1290,74 +1269,6 @@ export const useApp = create<AppStore>()((set, get) => {
       await api.patch(`/roles/${roleId}`, change)
       await get().loadRoles()
     },
-
-    async createTeam(name) {
-      await api.post('/teams', { name })
-      await get().loadRoles()
-    },
-
-    async changeTeam(teamId, change) {
-      await api.patch(`/teams/${teamId}`, change)
-      await get().loadRoles()
-    },
-
-    async deleteTeam(teamId) {
-      await api.delete(`/teams/${teamId}`)
-      await get().loadRoles()
-    },
-
-    async addStage(teamId, name) {
-      await api.post(`/teams/${teamId}/stages`, { name })
-      await get().loadRoles()
-    },
-
-    async changeStage(teamId, stageId, change) {
-      await api.patch(`/teams/${teamId}/stages/${stageId}`, change)
-      await get().loadRoles()
-    },
-
-    async orderStages(teamId, order) {
-      await api.put(`/teams/${teamId}/stages`, { order })
-      await get().loadRoles()
-    },
-
-    async deleteStage(teamId, stageId) {
-      await api.delete(`/teams/${teamId}/stages/${stageId}`)
-      await get().loadRoles()
-    },
-
-    // (Its teams change too: the roles are read again with the teams.)
-    async placeRole(teamId, roleId, stageId) {
-      await api.put(`/teams/${teamId}/roles/${roleId}`, { stage_id: stageId })
-      await get().loadRoles()
-    },
-
-    recipes: projectId =>
-      api.get<Recipes>(
-        projectId ? `/recipes?project_id=${projectId}${inChat(get()).replace('?', '&')}` : `/recipes${inChat(get())}`,
-      ),
-
-    saveRecipe: (recipe, body, projectId) =>
-      recipe === null
-        ? api.post<Recipe>(projectId ? `/projects/${projectId}/recipes` : '/recipes', body)
-        : api.put<Recipe>(
-            recipe.project_id
-              ? `/projects/${recipe.project_id}/recipes/${encodeURIComponent(recipe.file ?? '')}`
-              : `/recipes/${recipe.id}`,
-            body,
-          ),
-
-    async deleteRecipe(recipe) {
-      await api.delete(
-        recipe.project_id
-          ? `/projects/${recipe.project_id}/recipes/${encodeURIComponent(recipe.file ?? '')}`
-          : `/recipes/${recipe.id}`,
-      )
-      await get().loadRoles()
-    },
-    bringBackRecipes: names => api.post<ReadyAdded>('/recipes/ready', { names }).finally(() => get().loadRoles()),
-
-    draftRecipe: text => api.post<RecipeDraft>('/recipes/draft', { text, conversation_id: openChatId(get()) }),
 
     roleActivity: () => api.get<RolesActivity>('/roles/activity'),
     roleHistory: days => api.get<RolesHistory>(`/roles/history?days=${days}`),
@@ -1592,7 +1503,7 @@ export const useApp = create<AppStore>()((set, get) => {
         snapshot.last_event_id,
         (eventId, type, payload) => {
           readAgainOn(type)
-          readProjectOn(type, payload)
+          if (type === 'settings.changed') settingsTold(payload) // (0.1.11: the app's, every chat is told)
           readBoardOn(type, payload)
           openWindowOn(type, payload)
           set(s => {
@@ -1611,13 +1522,10 @@ export const useApp = create<AppStore>()((set, get) => {
                 return { conv, turnId: null }
             }
             // When a run stops to ask about a file change, that change is the thing to
-            // look at: bring it up. Edits the agent may write directly never pause the
-            // run, so they stay out of the way.
-            if (type === 'run.updated' && conv !== s.conv) {
-              const run = payload as Run
-              const waiting =
-                run.status === 'waiting_approval' &&
-                conv.fileChanges.findLast(f => f.run_id === run.id && f.status === 'proposed')
+            // look at: bring it up, once (`toBringUp`). Edits the agent may write directly never
+            // pause the run, so they stay out of the way.
+            if (conv !== s.conv) {
+              const waiting = toBringUp(conv, type, payload)
               if (waiting)
                 return {
                   conv,
@@ -1889,27 +1797,6 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 
-    async setChatTeams(change) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, change)
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
-    },
-
-    async stopTeam(teamId) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.post<Conversation>(`/conversations/${conv.conversation.id}/teams/${teamId}/stop`, {})
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
-    },
-
-    async finishTeam(teamId) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.post<Conversation>(`/conversations/${conv.conversation.id}/teams/${teamId}/finish`, {})
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
-    },
-
     async answerQuestion(questionId, answer) {
       // (The level the page shows goes with it: the plans' pick is an approval - app/api/questions.py.)
       const runId = get().conv?.questions.find(q => q.id === questionId)?.run_id
@@ -1921,11 +1808,6 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => (s.conv ? { conv: applyEvent(s.conv, null, 'question.updated', question) } : s))
     },
 
-    async decidedChange(questionId, answer) {
-      const question = await api.post<Question>(`/questions/${questionId}/change`, { answer })
-      set(s => (s.conv ? { conv: applyEvent(s.conv, null, 'question.updated', question) } : s))
-    },
-
     async commandSeen(commandId) {
       const command = await api.post<Command>(`/commands/${commandId}/seen`, {})
       set(s => (s.conv ? { conv: applyEvent(s.conv, null, 'command.updated', command) } : s))
@@ -1934,28 +1816,9 @@ export const useApp = create<AppStore>()((set, get) => {
     async saveProjectSettings(values) {
       const { projectId } = get()
       if (!projectId) return
-      // The image is saved first so that switching to Docker finds it set.
-      // (What is left out - another section's settings - is kept as it is: "" would take the image away.)
-      const saved = await api.patch<Project>(`/projects/${projectId}`, {
-        ...values,
-        ...('docker_image' in values && { docker_image: values.docker_image ?? '' }),
-      })
+      // (What is left out - another section's settings - is kept as it is.)
+      const saved = await api.patch<Project>(`/projects/${projectId}`, values)
       set(s => ({ projects: s.projects.map(p => (p.id === saved.id ? saved : p)) }))
-    },
-
-    async takeKoloniSettings(asks) {
-      const at = `/projects/${get().projectId}`
-      const put = (project: Project) =>
-        set(s => ({ projects: s.projects.map(p => (p.id === project.id ? project : p)) }))
-      try {
-        const used = await api.post<Project>(`${at}/koloni/use`, { asks })
-        put(used)
-        return used
-      } catch (err) {
-        // (The file may have changed since the card showed it: the card shows what it says now.)
-        await api.get<Project>(at).then(put, () => {})
-        throw err
-      }
     },
 
     select(nodeId) {

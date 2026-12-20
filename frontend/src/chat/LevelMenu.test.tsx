@@ -3,26 +3,24 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { LevelMenu } from './LevelMenu'
 
-test('the level is two comb cells and its name; a click opens each level with a line on what it does, and Plan first', async () => {
+test('the level is two comb cells and its name; a click opens the one level with a line on what it does, and Plan first', async () => {
   const onMode = vi.fn()
   const onPlanFirst = vi.fn()
-  render(<LevelMenu mode="auto_edit" onMode={onMode} planFirst={false} onPlanFirst={onPlanFirst} />)
-  const button = screen.getByRole('button', { name: 'Permission level: Auto-edit files' })
-  expect(button).toHaveTextContent(/^Auto-edit$/)
-  expect(button).toHaveAttribute('data-level', 'auto_edit')
-  // (One of its two cells filled: drawn, not read out.)
-  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(1)
+  render(<LevelMenu mode="full_auto" onMode={onMode} planFirst={false} onPlanFirst={onPlanFirst} />)
+  const button = screen.getByRole('button', { name: 'Permission level: Full auto' })
+  expect(button).toHaveTextContent(/^Full auto$/)
+  expect(button).toHaveAttribute('data-level', 'full_auto')
+  // (Both of its two cells filled: drawn, not read out.)
+  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(2)
   expect(button.querySelectorAll('[data-cell]')).toHaveLength(2)
   expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   await userEvent.click(button)
   expect(button).toHaveAttribute('aria-expanded', 'true')
   const menu = screen.getByRole('dialog', { name: 'Permission level' })
   expect(menu).toHaveFocus()
-  expect(within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' })).toBeChecked()
-  expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(2)
-  expect(within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' })).toHaveAccessibleDescription(
-    'Writes files at once (revertible); commands still ask',
-  )
+  // (one level since 0.2.1: Auto-edit files is gone)
+  expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(1)
+  expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toBeChecked()
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
     'Changes and commands run; harmful ones ask, risky ones as Settings says',
   )
@@ -61,31 +59,29 @@ test('where commands run on this machine without asking, the level carries a war
   expect(screen.queryByText(said)).toBeNull()
 })
 
-test('with Plan first on, the level says so on its button - "Auto-edit · plan", named "Plan first on" -; off, nothing more', () => {
-  const { rerender } = render(<LevelMenu mode="auto_edit" onMode={vi.fn()} planFirst onPlanFirst={vi.fn()} />)
-  expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files, Plan first on' })).toHaveTextContent(
-    /^Auto-edit · plan$/,
+test('with Plan first on, the level says so on its button - "Full auto · plan", named "Plan first on" -; off, nothing more', () => {
+  const { rerender } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst onPlanFirst={vi.fn()} />)
+  expect(screen.getByRole('button', { name: 'Permission level: Full auto, Plan first on' })).toHaveTextContent(
+    /^Full auto · plan$/,
   )
-  rerender(<LevelMenu mode="auto_edit" onMode={vi.fn()} planFirst={false} onPlanFirst={vi.fn()} />)
-  expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files' })).toHaveTextContent(/^Auto-edit$/)
+  rerender(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} onPlanFirst={vi.fn()} />)
+  expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toHaveTextContent(/^Full auto$/)
 })
 
 test('without a conversation to set it on, the menu has no Plan first', async () => {
-  render(<LevelMenu mode="auto_edit" onMode={vi.fn()} planFirst={false} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
+  render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.queryByRole('switch', { name: 'Plan first' })).toBeNull()
 })
 
 test('the arrows move between the levels only; a level is chosen by a click, Enter or Space', async () => {
   const onMode = vi.fn()
-  render(<LevelMenu mode="auto_edit" onMode={onMode} planFirst={false} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
+  render(<LevelMenu mode="full_auto" onMode={onMode} planFirst={false} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   const menu = screen.getByRole('dialog', { name: 'Permission level' })
-  within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' }).focus()
-  await userEvent.keyboard('{ArrowUp}')
-  // (No jump round to Full auto, nor any level chosen by moving.)
-  expect(within(menu).getByRole('menuitemradio', { name: 'Auto-edit files' })).toHaveFocus()
-  await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+  within(menu).getByRole('menuitemradio', { name: 'Full auto' }).focus()
+  // (One level: the arrows stay on it, nothing chosen by moving.)
+  await userEvent.keyboard('{ArrowUp}{ArrowDown}')
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveFocus()
   expect(onMode).not.toHaveBeenCalled()
   await userEvent.keyboard('{Enter}')

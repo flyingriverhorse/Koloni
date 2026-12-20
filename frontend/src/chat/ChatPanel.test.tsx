@@ -49,10 +49,10 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST' && url.endsWith('/messages')) {
-        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's - and what
-        // of it was pasted: here, all typed)
+        // (each carries the level the box showed - the chat's, Full auto; what it carries is firstChat.test.tsx's - and
+        // what of it was pasted: here, all typed)
         const { shown_level, pasted, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
-        expect(shown_level).toBe('auto_edit')
+        expect(shown_level).toBe('full_auto')
         expect(pasted).toEqual([])
         sent.push(body)
       }
@@ -462,7 +462,7 @@ test('under the message box: the model, the level and Send; More holds Candidate
   useApp.setState({ conv: state, projectId: 'p', providers: [local], roles: [lead] })
   render(<ChatPanel />)
   expect(screen.getByRole('button', { name: 'Model: Local · m' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
   const more = screen.getByRole('button', { name: 'More' })
   // a plain disclosure: what it opens is no menu
@@ -542,6 +542,31 @@ test('the number on the closed line is what the Lead and agents said since the c
   expect(opener()).toHaveTextContent(/^Chat · 1 unread · One more\.$/)
 })
 
+test('KOLONİ’s notes of an agent’s question: the closed line says the chat’s row of it, and a note it does not draw is not unread', () => {
+  // (k-soru: its end note comes after the Orchestrator's last answer - the model's instruction, never the line)
+  closed()
+  useApp.setState({ conv: state, projectId: 'p' })
+  render(<ChatPanel />)
+  const coder = agent('b1', 'running', { id: 'coder', parent_agent_id: 'b1', role_name: 'Coder', depth: 1 })
+  const note = (id: string, part: 'asked' | 'reminder' | 'ended') => ({
+    ...assistantMessage(id, 'b1', `KOLONİ: a question for you - ${part}: … answer the user yourself`),
+    role: 'agent' as const,
+    question: { part, asker_id: 'coder', text: 'Push?\nnow', options: [], row: 'q' },
+  })
+  const conv = useApp.getState().conv!
+  act(() =>
+    useApp.setState({
+      conv: { ...conv, agents: [...conv.agents, coder], messages: [...conv.messages, note('n', 'asked')] },
+    }),
+  )
+  expect(opener()).toHaveTextContent(/^Chat · 1 unread · Coder → Orchestrator: Push\? now$/)
+  const asked = useApp.getState().conv!
+  act(() =>
+    useApp.setState({ conv: { ...asked, messages: [...asked.messages, note('m', 'reminder'), note('e', 'ended')] } }),
+  )
+  expect(opener()).toHaveTextContent(/^Chat · 1 unread · Coder → Orchestrator: Push\? now$/)
+})
+
 /** A turn whose lead asks the user a question, in the chat. */
 const asking = convState({
   runs: [run('r', 'waiting_approval')],
@@ -606,6 +631,21 @@ test('tek-ev decision 2: "N more wait elsewhere" only while something waits outs
   expect(useApp.getState().readyPanel.open).toBe(true)
 })
 
+test('"N more wait elsewhere" counts the open project’s other chats only; with All projects picked, every one’s', () => {
+  // (Another chat of this project and one of project q, each with a question for you.)
+  const waitsIn = (id: string, projectId: string) =>
+    convState({
+      conversation: { ...asking.conversation, id, project_id: projectId },
+      runs: [run(`r-${id}`, 'waiting_approval', { conversation_id: id })],
+      questions: [question(`q-${id}`, `r-${id}`)],
+    })
+  useApp.setState({ conv: asking, projectId: 'p', readyChats: { x: waitsIn('x', 'p'), z: waitsIn('z', 'q') } })
+  render(<ChatPanel />)
+  expect(screen.getByRole('button', { name: 'Open Ready for you: 1 more waits elsewhere' })).toBeInTheDocument()
+  act(() => useApp.setState({ everyProject: true }))
+  expect(screen.getByRole('button', { name: 'Open Ready for you: 2 more wait elsewhere' })).toBeInTheDocument()
+})
+
 test('the chat says what was decided for you beside its tabs - no line of its own -, and opens Ready for you’s Decided for you', async () => {
   const board = { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 6 }
   useApp.setState({ conv: state, projectId: 'p', board })
@@ -640,7 +680,7 @@ test('closed, the small box still says that commands run on this machine without
   useApp.setState({
     conv: auto,
     projectId: 'p',
-    projects: [{ id: 'p', root_path: 'C:/work/koloni', exec_location: 'host' } as never],
+    projects: [{ id: 'p', root_path: 'C:/work/koloni' } as never],
   })
   render(<ChatPanel />)
   expect(screen.getByRole('note')).toHaveTextContent('Commands run on this machine without asking.')
@@ -662,14 +702,14 @@ const firstProvider = {
 test('before its first chat the box says what a new chat starts with (Settings), as the server will make it', () => {
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider] })
   useSettings.setState({
-    settings: { ...appSettings, new_chat_mode: 'auto_edit', new_chat_plan_first: true },
+    settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: true },
   })
   render(<ChatPanel />)
-  expect(screen.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Model: Local · m/ })).toBeInTheDocument()
 })
 
-test('before its first chat, picking Ask where Settings say Full auto - or Plan first off where they say on - is sent', async () => {
+test('before its first chat, picking the level - or Plan first off where Settings say on - is sent', async () => {
   const setPermissionMode = vi.fn(async () => {})
   const setPlanFirst = vi.fn(async () => {})
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], setPermissionMode, setPlanFirst })
@@ -678,6 +718,6 @@ test('before its first chat, picking Ask where Settings say Full auto - or Plan 
   await userEvent.click(screen.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ }))
   await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
   expect(setPlanFirst).toHaveBeenCalledWith(false)
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Auto-edit files' }))
-  expect(setPermissionMode).toHaveBeenCalledWith('auto_edit')
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Full auto' }))
+  expect(setPermissionMode).toHaveBeenCalledWith('full_auto')
 })

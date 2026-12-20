@@ -18,6 +18,204 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.2.1
+
+#### Before you upgrade
+
+Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
+upgrades the database with migrations 0227 to 0234 ([the table](#021-migrations)), and going back to 0.2.0 does not
+bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
+teams and team leads.
+
+**Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, every
+team's lead role - the ready teams' and the lead of each team you made, with anything you changed on it (its
+instructions, description, tools, model, skills, MCP servers and knowledge links) - and the built-in Judge role are
+deleted by migration 0233; a project folder's `.koloni/recipes/*.json` files are yours and stay on disk, read no
+more. Write down a recipe, or a lead's instructions, you want to keep before you upgrade. What stays:
+your roles, one flat list, each with its on / off switch - the Orchestrator opens the roles that are on as the work
+needs them (an off one only where your message names it), each agent on a branch and card of its own; `/candidates`
+and `/evolve` in a chat; one shared notebook a turn. To have work done in an order - a spec first, then the build,
+then a review - say so in your message, or keep it as a preference or in the project's AGENTS.md. Gone with them:
+the chat's **Teams for this chat** picker, a recipe's Candidates / Evolve step and its Judge, the shared
+`contracts/` folder and work requests between teams, **Finish now** and a team's **Stop**, and History's teams and
+recipes boxes. An old chat shows its agents without team frames or a step strip. A page left open from before that
+changes a chat's or a project's teams is refused by name: reload it.
+
+**A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
+auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
+KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
+judge looks at the rest ([Permission levels](../use/permissions.md)). What still asks is what Full auto asked
+before: a secret file or a command that names one, a file that steers agents (`AGENTS.md` alone does not), `.koloni/`,
+a send off the machine, a delete out of the project, a change outside the project, a read
+outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
+payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
+model and Plan first's plan. A sub-agent's question
+goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **A sub-agent
+to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
+outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
+plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
+(a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
+and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless you open a path on its
+card - or, for a read, the judge lets it through; a command's line is read as text
+- no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
+look at the [security model](../security/model.md#the-short-version) before you work in it again.
+
+- **Settings › When you're asked › When you're away** stays, with a new meaning: when you do not answer the
+  Orchestrator's own question in its minutes (a new KOLONİ: 5), its question comes back to it - it decides what can
+  be undone itself, notes it under **Decided for you**, leaves what goes out or cannot be undone (a push, a send, a
+  delete, spending) for you and says so in its answer; its card closes as not answered. With **Its question waits
+  for you** (before: "A sub-agent to open waits for you") it waits as long as it takes. Your choice and minutes are
+  kept. **Minutes set to 0 now mean its question goes on at once**: set more, or choose **Its question waits for
+  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards, a sub-agent to open among
+  them, wait for you at either choice
+  ([When you are not at the screen](../automation/answering-for-you.md#when-you-are-not-at-the-screen)).
+- **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
+  for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.
+  An old chat's card that a version before answered for you still shows, as text.
+- **A sub-agent's question goes to the Orchestrator, in its own session.** It answers in its own words - never
+  taken as yours: no card, no row under **Decided for you** - or asks you itself and passes your answer on. Before,
+  a one-off call of its model, with no tools and not this chat's words, answered for you at once. An agent's
+  question never makes a card for you any more: where nobody answers it, the agent goes on without an answer
+  and the chat says so in a line you can answer in a message. The
+  expert's **Add this to the guide?** card is gone: its answer says what to add, and whoever asked it decides or
+  asks you ([Answering for you](../automation/answering-for-you.md)). Settings › How agents
+  work › **A new chat starts with** shows no level row while there is one level.
+- A page left open from before that sends Auto-edit (its level, a message, a plan approved) is told "Auto-edit is
+  gone in 0.2.1 - every chat is at Full auto now" and does nothing: reload it.
+
+**Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
+nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
+and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
+
+- **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
+  them on this machine after the upgrade, as you: with your files, your network and your environment (less the
+  secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
+  lifts what the container held back:
+    - with **Allow network access** off, web searches and requests, the agents' browser and a knowledge's
+      **Learn** were refused; they are not now;
+    - your MCP servers' tools are offered to its agents, a skill's scripts run, and a command may keep running
+      (a dev server);
+    - at Full auto a push goes on your word, as in any other project ([one key](../use/permissions.md#two-keys-for-a-push));
+    - its secret files are no longer emptied for commands: **Hide secret files from commands** covers
+      Copilot's sandbox alone;
+    - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
+      lists it as `koloni-…`.
+
+    What such a project had given its agents comes along to this machine, besides each chat's permission level:
+    each chat's **Always run** rules, the sites you allowed, and a skill's leave to run its scripts without
+    asking. Look at those in the projects you wrote down before you work in them again. KOLONİ has no wall at
+    Full auto: a command reaches whatever the account KOLONİ runs as can reach. A separate OS account, a
+    virtual machine or KOLONİ's own Docker image narrows that; KOLONİ does not set it up or check it
+    ([Security model](../security/model.md#the-short-version)).
+
+    What is left of it: the commands such a project ran keep their rows, still labelled Docker with their image;
+    the copy of the database KOLONİ makes before the upgrade (`runtime/data/backups/koloni-0226-….db`) still
+    holds the setting; and a folder's `.koloni/settings.json`, if KOLONİ had written one, stays, read no more.
+- **A Reviewer's commands are its Run commands tile.** The built-in Reviewer and Security reviewer come with
+  **Run commands** ticked, and the upgrade ticks it on yours (unless you gave the role a tool that writes a
+  file); untick it on the role's Tools tab to keep it from running commands. Its commands are no longer held
+  to a list of reads: each is asked about as any agent's where it works, so a Reviewer's `git stash` in
+  another agent's working copy waits on a card, and one Full auto's judge finds harmful too; its git reads
+  are any agent's, where git tracks a secret too. What its command writes in another agent's working copy
+  stays on that agent's branch, on its card - nothing puts it back. On Claude Code it has its Bash; Write
+  and Edit stay withheld; on Codex its shell in the read-only sandbox, where a read that Codex's own
+  rules allow runs without KOLONİ being asked, as for an Orchestrator on Codex.
+  On agy in either mode it is looked at as any agy agent that may change the project, so a file
+  someone else changes in the project while it runs can be put down to it
+  ([Roles](../agents/roles.md#a-roles-panel)).
+- **KOLONİ runs no test of a candidate's.** `/candidates` and `/evolve` in a chat no longer run the project's
+  tests in each candidate's copy: a candidate whose change breaks a test is no longer out of KOLONİ's order for it,
+  and "tests passed" no longer ranks one above another. The order goes by the score and the smaller
+  change; what each candidate ran is in its report, with KOLONİ's record of its commands under it (The pick).
+  What a candidate changed in the tests, in what steers them or in what the measure runs is said beside it
+  by file name and no longer puts it behind another or holds its score back: `/evolve`'s best is the highest
+  score, and the Orchestrator judges whether that score was earned ([KOLONİ's
+  evidence](../use/candidates.md#kolonis-evidence)). A score at the target no longer ends an `/evolve`:
+  after each round the Orchestrator runs another or ends it, and the chat says which and why
+  ([Evolve](../use/candidates.md#evolve)).
+- **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
+  the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
+  every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
+  had **Orchestrator delegates the work** (the old default, which KOLONİ cannot tell from a choice). To have it hand
+  every job to a sub-agent, untick its write tiles (**Write files**, **Edit files**, **Diagram pictures**) on its
+  Tools tab (Agents page), or say so in your preferences. Without them it still runs commands where **Run commands** is ticked, reads the web and opens agents;
+  a command can change files then, except on Codex, which starts in its read-only sandbox (its commands
+  write nothing, test caches included). Write tiles you had
+  unticked on it stay unticked, and instructions you wrote for it are not touched
+  ([Roles](../agents/roles.md#a-roles-panel)).
+- **A sub-agent has its own role's tiles, no longer capped by the Orchestrator's.** What you had switched off on
+  the Orchestrator for everyone - commands, web - stays off: KOLONİ unticked it on each role, and switched
+  **Search the web** or **Web requests** off on the [Tools page](../tools/built-in.md) where the Orchestrator lacked
+  it, so an expert - whose search while answering follows its knowledge, not a tile (its learning is its **Learn**
+  tile since migration 0234) - reaches the web no more than before either. Nothing an agent or an expert can reach changes at the
+  upgrade. To give web access back: switch it on on the Tools page, then tick it on the roles that should have it.
+  Commands come back per role on the Agents page. Browser tiles are not carried so: a browser tile unticked on the
+  Orchestrator no longer keeps the browser from roles that hold it - untick it on those roles. A role an agent
+  makes gets no tool its maker's role lacks.
+- **An expert's tools are its tiles, and the Planner has an off switch.** **Look up** and **Learn** are tiles now
+  (Memory group), offered only to a role that uses a knowledge here; migration 0234 ticks them where a role was
+  given them before with no tile, so nothing it could do is lost. "An expert reads only" is gone: any role, a
+  built-in one too, may use a knowledge in **Full**, and an expert may be given **Write files** or **Run commands**
+  as any role. The Planner can be switched off as any role (only the Orchestrator is always on); off, it opens only
+  where your message names it - **Plan first** is the Orchestrator's own step and plans without it
+  ([Roles](../agents/roles.md#a-roles-panel)).
+- **A Claude Code Orchestrator's own tools go at Full auto without a card**, as any agent's (before, an
+  Orchestrator that handed code on was asked on a card). So does a tool of your own MCP servers with **Use my
+  own Claude Code setup** (a pull request, a chat post), for every agent that may both write and run commands,
+  as in a Claude Code session: where an Orchestrator that handed code on used to ask, it now goes unasked, on the
+  agent's record. An agent without those tiles is still refused it in words.
+- **A push at Full auto goes on one key, with no card.** Until 0.2.0 a push went with no
+  card only on two keys - Full auto's judge's **fine** and a sentence you typed asking for it -, and only with a
+  judge model measured for that second question (Codex's `gpt-6.2-astra`, Claude Code's `sonnet`); with any other,
+  and wherever either key was missing, it waited on its card. Now one question decides it, asked of whichever model
+  is your judge: do your own words in this chat ask for this very push? **Whether they do is the judge model's
+  reading alone**: KOLONİ shows it the facts (the push's kind, the work in hand, what already went out in the
+  answer, who started it, which message each line is of, what you pasted or showed in a fence) and checks
+  nothing of its yes but its own fields. Its yes runs the push; its **no refuses it - no card -** and the agent
+  is told why and not to try it again another way in that answer; you can ask for it in a new message.
+  **Where the judge cannot look** - no judge model, a failed or late request, an empty answer - **an ordinary
+  push of the branch, or a pull request, goes on the Orchestrator's own reading of your words**, said plainly
+  on its row and in Decided for you (a force push, main, a tag, a delete or another remote is refused); a
+  newest message longer than the question reads whole is a no (ask in a short message). A push KOLONİ cannot
+  read and a CLI's own push (Claude Code's Bash: use the git tool's push) are refused, saying why; a
+  sub-agent's push from its own branch worktree, and one in an answer KOLONİ started, are asked the same
+  question. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
+  their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs
+  the tests first, as its own step - KOLONİ no longer states a tests fact to the question nor holds a push where
+  tests went away. Your saved preferences and the project's rules are shown to the question as words that can only
+  take an ask back. Full auto's judge's switch does not touch a push: off, the push question is asked all the same
+  ([One key for a push](../use/permissions.md#two-keys-for-a-push)).
+- **A project that chose pull requests before 0.2.0 is told nothing of it.** The Orchestrator was told that choice
+  each answer; no screen showed it, so it is read no more: say "open a pull request" in your message.
+- **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
+  it is, and you may delete it. A page left open from before that saves one of those settings is refused by
+  name: reload it.
+- **KOLONİ runs no tests of its own any more, and an answer has no Checked section.** The Orchestrator runs the
+  project's tests itself where they are worth running - your test command on the Project page where you set one,
+  else as the project's own files run them - and says what ran; each command's row shows how it ended. Gone with
+  it: `run_checks`, `try_changes_together`, **Check by kind of work**, KOLONİ's test runs at once, the command the
+  Orchestrator named for a project (and its **Use it?** card), **Run these**, **Stop this check** and **Put back** -
+  and what KOLONİ's own runs measured: the coverage of the changed lines, the reruns that told a flaky or
+  already-failing test from a new failure, the count of tests held against the last passing run, and the rows for
+  new and removed tests. For the API, the `project.changed` event goes too.
+  A command the Orchestrator named before is no longer read: set it on the Project page if you want it told. If
+  your machine cannot take two whole test suites at once, say so in the project's AGENTS.md. Old chats open as they
+  were, their Checked rows kept on record but not shown. A page left open from before that saves **Check by kind
+  of work** is refused: reload it.
+
+#### Migrations { #021-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
+| 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
+| 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
+| 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
+| 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Where it lacks **Search the web** or **Web requests**, that tool is switched off on the Tools page too (**Read pages** goes off with **Web requests**), so an expert's own web reads, which are no tiles, stay off as well. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, ticks nothing again and switches nothing on again. |
+| 0232 | A decision the Orchestrator noted for you can say which earlier one it replaces (`noted_decisions.replaced_by`); every row there is now stands. Going back drops it: which rows were replaced is not kept. |
+| 0233 | Recipes, teams and team leads go. The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
+| 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
+
 ### 0.2.0
 
 <a id="0114"></a>
@@ -61,7 +259,7 @@ needs that copy - put it back in place of `runtime/data/koloni.db` under the old
 - **A recipe step's pick card is gone, and the Reviewer before it**: KOLONİ picks its candidates by itself
   at every level - the highest score with no flag, else the Judge reading them once - and tells the lead.
   An Evolve with no measure command runs one round. A candidate no pick took in keeps its copy on disk,
-  with no card ([Candidates](../use/candidates.md#in-a-recipes-step)).
+  with no card ([Candidates](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/candidates.md#in-a-recipes-step)).
 - **How a team's finished branch reaches yours is gone** (the Project page's row, and a card's question which
   way): the Orchestrator's `take_in` merges here, on a GitHub project too; a branch card on a project whose origin
   is on GitHub has **Open pull request** beside **Merge**, and only that click pushes. A project you had set to
@@ -138,7 +336,7 @@ style checks passed - and opens no Reviewer: the Orchestrator opens one for a bi
 change, and you can ask for a review in words. Where no check ran after a change, **Checked** says "Not
 checked: no check ran after this answer's change (run_checks was not called)": say "run the tests".
 This holds for every answer - a To-do task you ask about, a decision's Change applied later, Not done's
-**Allow**, a recipe's work too ([What KOLONİ checked](../use/checked.md)).
+**Allow**, a recipe's work too ([What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)).
 
 **Plan first's work goes the same way.** The work of a plan you approve, and the answer **Change and redo**
 starts, run as a message you write does: agents on branches of their own, in the background where they
@@ -148,7 +346,7 @@ even approved: a push or a pull request only the plan asks for waits on its card
 
 **A recipe runs under its team's lead.** In a chat of one team, the Orchestrator opens the team's
 lead with your message, and the lead opens the recipe's steps: the steps sit under it on
-the canvas, and each recipe run costs one agent more ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+the canvas, and each recipe run costs one agent more ([Recipes](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 **A recipe's work is its lead's branch; "Ready for you" no longer asks for recipes.** A recipe's team
 now works on its lead's git branch, and at its end the work waits on that lead's card, like any agent's
@@ -158,7 +356,7 @@ Auto-edit files (at Full auto it decides), unless your message already asked for
 waits); a recipe ending **Tell me what was found** has no such line. The
 **Teams' work is ready** card, its **Fix the findings** and **Ask for changes**, the "earlier turn's
 work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
-([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+([How a recipe runs and ends](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 - A recipe left waiting at **Ready for you** in 0.1.13 still shows, answered or not, but its card only
   tells: its row reads "at its end" and offers nothing. Its work stays where it was kept - a kept copy
@@ -278,7 +476,7 @@ run" - in **Checked** and in `run_checks`' answer; a test file the work deleted 
 file removed: …". In 0.1.13 such a drop failed unless the agent's answer named the tests; now nothing fails
 and nothing is sent back - the Orchestrator and you judge it - and that run is the last passing one from then
 on. A push that waits for the tests ("push it when the tests pass") waits for your card where tests went away
-in what it sends ([The last passing run](../use/checked.md#the-last-passing-run)).
+in what it sends ([The last passing run](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#the-last-passing-run)).
 
 **A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
 questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed
@@ -291,16 +489,16 @@ does not have, and nobody misses there):
   0.2.0) and a recipe's Checks step, and the check that a Word file opens: such a file is said
   "not checked: only Markdown and plain text are read" with the documents, never sent back. Have
   your project's own check read them - its test command, or a CI line under **Run these**
-  ([Documents, config files and scripts](../use/checked.md#documents-config-files-and-scripts)).
+  ([Documents, config files and scripts](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#documents-config-files-and-scripts)).
 - **Pages' accessibility read** - alt text, names, contrast, aria-hidden: **Pages** still opens a
   changed page at three widths for console errors and sideways scrolling. Ask the **Accessibility
-  reviewer** where a page's accessibility matters ([Pages](../use/checked.md#pages)).
+  reviewer** where a page's accessibility matters ([Pages](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#pages)).
 - **The live try** - a changed tool's `--help`, the Tester KOLONİ opened by itself on a big change of
   screens, the dev server it started for it. The Orchestrator opens the **Tester** as any sub-agent
   when a change should be tried like a user would.
 - **A test for the change** (off unless ticked): no turn is asked for a test at its end. An agent that
   writes and runs code is told to add or update a test for its change, or say why none fits
-  ([New and removed tests](../use/checked.md#new-and-removed-tests)).
+  ([New and removed tests](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#new-and-removed-tests)).
 
 A setting or a recipe saved with one of these boxes reads as before, the box left out; a turn on
 record from before still shows its rows.
@@ -312,7 +510,7 @@ Models page by itself. If you had it
 on, nothing runs it any more, and since 0.2.0 no fix round runs at all (below).
 The Orchestrator may open a stronger agent itself (`spawn_agent` with `tier: strongest`), and you can ask
 it to. Your saved choice stays in the database and is not read; a turn on record from before still shows
-its rows, a ladder row as its text ([Checked](../use/checked.md)).
+its rows, a ladder row as its text ([Checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)).
 
 **KOLONİ's end check, its Fix rounds and Fix it are gone.** Before 0.2.0 some answers - a To-do or story
 task's, a decision's Change applied later, Not done's **Allow**, **Fix it** itself, a **Change and redo**
@@ -329,7 +527,7 @@ Settings. `POST
 plain answer, and that work stays on its own card. An older chat opens as before: its Checked rows of the
 end check ("Sent back to fix: …", "Still failing after 2 fix rounds …", "Not taken in: …") read as
 history with no button, and work held in a copy waits on its own card under **Ready to take in**, with
-**Take in** and **Discard** ([Checked](../use/checked.md)).
+**Take in** and **Discard** ([Checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)).
 
 **After a change and a chat's Test and review changes are gone.** Settings › When the work is done › **After a
 change** (Test and review, Tests only, Nothing), the **Test and review changes** switch in a chat's permission level
@@ -354,7 +552,7 @@ but only where it sends that field - choosing After a change, the level menu's *
 Checks node's **Off for this chat**; its other saves go through. Reload it. **Check by kind of work** moved to
 Settings › How agents work › **More**, and **KOLONİ's test runs at once** and **Test processes per run** to Settings ›
 Limits and money › **More limits**; what you saved in them is kept ([What run_checks
-runs](../use/checked.md#what-run_checks-runs)).
+runs](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#what-run_checks-runs)).
 
 **When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
 each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
@@ -381,7 +579,7 @@ every **Take in** and **Merge**, and the server refuses each (`choices` or `file
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
-**Reproduce it** step checks it ([A bug fix](../use/checked.md#a-bug-fix)).
+**Reproduce it** step checks it ([A bug fix](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#a-bug-fix)).
 
 **No "Add to Project notes?" card at the end of an answer.** The lines you added from it stay in the
 Project notes box, and the Orchestrator is given them as before; an offer that still waited when you
@@ -494,13 +692,13 @@ ended - a card now asks before Fix it: **Go on**,
 **Ask for changes** or **Stop** (at Full auto and while you are away the Orchestrator may answer Go on or Ask
 for changes; Stop is yours). Before, the recipe stopped at Ready for you there. After Go on, Ready for you
 still says no bug was shown, and Full auto does not take the work in by itself
-([Recipe cookbook](../agents/recipe-cookbook.md)). (Since 0.2.0 a recipe has no Ready for you card: its
+([Recipe cookbook](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/recipe-cookbook.md)). (Since 0.2.0 a recipe has no Ready for you card: its
 work waits on its lead's branch card - see [0.2.0](#020).)
 
 **A test run that timed out is not run again while you watch.** Of a turn's wait for its tests, a run now
 loses only the time it waited for another of KOLONİ's test runs or for work that holds its copy, so one that
 had its whole wait and ran past it is not waited for again in the next turn you watch
-([How long it waits](../use/checked.md#how-long-it-waits)).
+([How long it waits](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#how-long-it-waits)).
 
 **A question Codex left open as its turn ended** while a card of its waited is no longer lost: it is asked
 once the card is done, and Codex starts again with your answer. A second question behind it is refused on
@@ -517,7 +715,7 @@ below): look at Your preferences once and keep what is yours ([Memory](../memory
 **A Reviewer's or Tester's look needs its verdict line.** Its verdict is read from one exact line,
 `Verdict: MERGE` or `Verdict: HOLD`; "LGTM", "APPROVE" or a verdict in its prose no longer count. A look with
 no such line and no blocking finding is no pass: the change is held for you ("Review gave no verdict line
-(…)"); KOLONİ asks the Reviewer and the Tester for the line ([The review](../use/checked.md#the-review)).
+(…)"); KOLONİ asks the Reviewer and the Tester for the line ([The review](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#the-review)).
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
@@ -550,7 +748,7 @@ but also ends its tie-breaks at a pick and its reading of plans)
 candidates has KOLONİ's Reviewer look at the one it would pick, before the pick - more model requests -
 unless a review step of the recipe's own is on every way after it, the recipe's Checks step has review
 off, or **After a change** is **Tests only**
-([Recipes](../agents/recipes.md#candidates)). (Since 0.2.0 a recipe has no Checks step - see [0.2.0](#020).)
+([Recipes](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/recipes.md#candidates)). (Since 0.2.0 a recipe has no Checks step - see [0.2.0](#020).)
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
@@ -827,7 +1025,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:
   pages switched off for this project", and one that changed code and no test says "Not checked: a
   test for the change switched off for this project". Tick them to have them as before (see
-  [What KOLONİ checked](../use/checked.md#new-and-removed-tests)). Nothing in the database changes.
+  [What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#new-and-removed-tests)). Nothing in the database changes.
 - **Project notes are Memory's.** At the first start the database is upgraded (migration 0196), after
   KOLONİ copies it to `runtime/data/backups/`: where the Orchestrator had a project's **Project notes** on
   (Agents › **Lead** › **Knowledge**), their lines, as the folder's
@@ -868,7 +1066,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   picks are where it starts, not a fence, and any built-in role opens beside them (not while a recipe's
   step holds it to its roles). In **Manual** it reaches one only when you name it, a recipe's step names
   it, or you put it in one of the chat's teams
-  ([Which roles the Orchestrator opens](../agents/teams.md#which-roles-the-orchestrator-opens)).
+  ([Which roles the Orchestrator opens](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/teams.md#which-roles-the-orchestrator-opens)).
   Going back to 0.1.9 does not bring the eight teams back: only that copy
   does - stop KOLONİ, return to 0.1.9 and put the copy back in place of `runtime/data/koloni.db`.
 - **The Word, Excel, PowerPoint and 3D model previews are gone.** Such a file is still in the
@@ -883,7 +1081,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   each sub-agent's report** and the observations kept on agents are deleted, and an agent's window no
   longer shows one. What the Orchestrator was told then stays in its chat. A role of your own named
   "Observer" stays as it is. What a sub-agent's record shows is in **Checked** and **No file changed**
-  (see [What KOLONİ checked](../use/checked.md)). To go back to 0.1.9, stop KOLONİ, return to 0.1.9 and
+  (see [What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)). To go back to 0.1.9, stop KOLONİ, return to 0.1.9 and
   put that copy back in place of `runtime/data/koloni.db`.
 - **Triggers are gone.** At the first start the database is upgraded (migration 0189), after KOLONİ
   copies it to `runtime/data/backups/`: your triggers, their runs, their record and the triggers agents
@@ -898,7 +1096,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   keeps its plan, its experts' review, the build and Compare the metrics; Pipeline change is Change the
   pipeline → Check the data quality. The three check their tests and a review themselves, even in a project
   at **Nothing**. Your copies keep their steps: copy one again and add a step to have a Tester or a Reviewer
-  of the recipe's own (see the [Recipe cookbook](../agents/recipe-cookbook.md)). Going back to 0.1.9 draws
+  of the recipe's own (see the [Recipe cookbook](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/agents/recipe-cookbook.md)). Going back to 0.1.9 draws
   them as before. (Since 0.2.0 a recipe has no Checks step and KOLONİ runs no check at its end - see
   [0.2.0](#020).)
 - **Codex's One run per model step is gone.** A Codex provider saved so runs as **One session per agent**,
@@ -969,7 +1167,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   trigger's turn it is not run. See [What a rule never covers](../use/permissions.md#what-a-rule-never-covers).
 - **Work in a copy whose check by kind of work still fails** (a page, a document, a config file, a script)
   is no longer taken in, at any level: press **Take in anyway** or **Fix it**. See
-  [What KOLONİ checked](../use/checked.md#what-each-line-means).
+  [What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#what-each-line-means).
 - **Kept working copies** are now listed in Settings › The app › [Your data](../settings.md#your-data). A
   trigger over its budget kept one at each run: discard what you no longer need.
 - **Longest command**: every project keeps 10 minutes. Raise it in Settings › The app ›

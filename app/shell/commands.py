@@ -1,7 +1,6 @@
 """Rules about shell commands: allow-list matching and what the model gets to see."""
 
 import fnmatch
-import glob
 import itertools
 import ntpath
 import os
@@ -29,7 +28,6 @@ from app.shell.read_edges import (
     bare,
     chained,
     globs_an_option,
-    looks_bare,
     sets_git_config,
 )
 from app.workspace import (
@@ -3397,7 +3395,7 @@ def names_secret(command: str) -> bool:
     hidden in its output (`OutputMask`), only when they are named like one.
     In PowerShell a variable's member (`$_.Key`, `$cfg.Env`) is no file's name; in sh `$n.env`
     is the file `<n's value>.env`, and asked.
-    shortcut: which shell runs a line is not known here (a host's, Docker's, a CLI's own), so
+    shortcut: which shell runs a line is not known here (KOLONİ's own, a CLI's own), so
     the member passes only on Windows, spelt as PowerShell's are (a capital first: `$n.Env`),
     on a line that names no POSIX shell; pass the executor's shell in if that misjudges one."""
     if names_koloni_key(command) or _HOME_VARIABLE.search(command):
@@ -3485,7 +3483,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # (`..` split by quotes, a caret or a backtick is `..` to the shell: judged without them.)
     # (Live: `ls .koloni/tmp; git status --short` asked. A git that only reads - `_git_looks`,
     # by its bare name - is no such line; but one run inside the scratch, `_ENTERS`: a
-    # repository shaped there could set what git runs, as `reads_here` has it.)
+    # repository shaped there could set what git runs, as `risk_judge.git_below` has it.)
     # KOLONİ's trees (`TREES`) are free too, to a line that only reads (`_looks_only`).
     entered = bool(_ENTERS.match(command))
     free = ("tmp", *TREES) if _looks_only(command) else ("tmp",)
@@ -4492,19 +4490,56 @@ def _one_file(rest: list[str]) -> bool:
 
 
 def _lists_all(program: str, rest: list[str]) -> bool:
-    """Whether a lister goes into every folder below: `gci -r`, `-Recurse`, `dir /s`, `ls -R`."""
+    """Whether a lister goes into every folder below: `gci -r`, `-Recurse` (PowerShell takes any
+    prefix of it, and `-s`, its alias, each with a `:value` too - `gci -r:1`), `-Depth 3` (any
+    prefix: `-d 3`, `-de:3`; `ls -d src` lists the folder itself), `dir /s`, `ls -R`, `ls
+    --recursive` (GNU takes any prefix: `--rec`)."""
     return (
         program == "find"
         or program in _LISTERS
         and any(
-            "-recurse".startswith(word.lower())
-            and len(word) > 1
-            or word.lower() == "/s"
-            or word.lower().startswith("-dep")  # (`-Depth 9`: as deep as it is told)
+            "-recurse".startswith(name := word.split(":", 1)[0].lower())
+            and len(name) > 1
+            or name in ("/s", "-s")
+            or name.startswith("-dep")  # (`-Depth 9`: as deep as it is told)
+            or name in ("-d", "-de")
+            and (":" in word or rest[at + 1 : at + 2] != [] and rest[at + 1].isdigit())
             or _cluster(word, "R")
-            for word in rest
+            or _long_prefix(word, ("--recursive",))
+            for at, word in enumerate(rest)
         )
     )
+
+
+def _long_prefix(word: str, names: tuple[str, ...]) -> bool:
+    """Whether a word is a long option that GNU's getopt reads as one of `names`: any prefix of
+    it past `--` (`--rec` is `--recursive`), with a value after `=` or not. One that is a prefix
+    of another option too is refused by getopt as ambiguous: taken as one all the same."""
+    name = word.split("=", 1)[0]
+    return len(name) > 2 and name.startswith("--") and any(one.startswith(name) for one in names)
+
+
+def _greps_down(rest: list[str]) -> bool:
+    """Whether grep's words take it into every folder below: `-r` / `-R` (in a bundle too),
+    `--recursive` / `--dereference-recursive` by any prefix (`--rec`, `--der`), and `-d` /
+    `--directories` whose value is `recurse` by any prefix (`-d rec`, `-drecurse`,
+    `--dir=recurse`) - grep takes read, skip or recurse, and refuses an unclear one (`-d r`):
+    taken as recursive, as one with no value."""
+    for at, word in enumerate(rest):
+        after = rest[at + 1 : at + 2] or [""]
+        if _cluster(word, "r") or _cluster(word, "R"):
+            return True
+        if _long_prefix(word, ("--recursive", "--dereference-recursive")):
+            return True
+        if _long_prefix(word, ("--directories",)):
+            value = word.split("=", 1)[1] if "=" in word else after[0]
+        elif _cluster(word, "d"):
+            value = word[word.index("d", 1) + 1 :] or after[0]
+        else:
+            continue
+        if "recurse".startswith(value.strip("'\"").lower()):
+            return True
+    return False
 
 
 def searches_folder(command: str) -> bool:
@@ -4517,7 +4552,7 @@ def searches_folder(command: str) -> bool:
     a block or a loop's body is, with no scope where it is fed (`for f in *; do cat $f; done`,
     `foreach ($f in 'a.py') { gc $f }` ask beside a secret file, as `gc $f` does). shortcut: a
     script run (`python x.py`) reading .env is not seen - carding every script would end Full auto;
-    the OS-level answer is a sandbox (for Copilot, or in Docker)."""
+    the OS-level answer is a sandbox (Copilot's)."""
     return bool(_search_scopes(command))
 
 
@@ -5144,19 +5179,7 @@ def _search_scopes(  # noqa: C901
         grep = program == "git" and _after_options(rest, _GIT_VALUE_OPTIONS)[:1] == ["grep"]
         if program in ("rg", "ripgrep") and not names:  # (no path, fed text: rg reads the pipe)
             found.append(scope("rg", handed=([], []) if piped else None))
-        elif (
-            program in _GREPS
-            and not fed
-            and any(
-                _cluster(w, "r")
-                or _cluster(w, "R")
-                or w.startswith("--")
-                and "recurs" in w
-                or w == "recurse"
-                and rest[at - 1 : at] in (["-d"], ["--directories"])
-                for at, w in enumerate(rest)
-            )
-        ):
+        elif program in _GREPS and not fed and _greps_down(rest):
             found.append(scope("grep"))
         elif grep:
             # (git told anything before its grep - `-C ..`, `--git-dir` - asks)
@@ -5222,11 +5245,12 @@ _git_looks = git_reads.looks  # (git's that only read: `git_reads`)
 def only_reads(command: str) -> bool:
     """Whether a command only reads or lists what it names in the folder it runs in: one plain
     command (`Get-Content x`, `ls src`, `git diff`), naming no secret file, nothing outside the
-    folder, and no search of the whole folder or listing of every folder below. Below Full auto it
-    runs unasked. shortcut: a table of programs, not a sandbox; `rg foo a.py` is judged a folder
-    search and asked - tell a named file apart if that is met. shortcut: git's diff and log run a
-    diff driver or textconv set in its config; writing .git or running `git config` is asked, so one
-    got there only on the user's word. Where git's may run unasked: `reads_here`."""
+    folder, and no search of the whole folder or listing of every folder below. shortcut: a table of
+    programs, not a sandbox; `rg foo a.py` is judged a folder search and asked - tell a named file
+    apart if that is met. shortcut: git's diff and log run a diff driver or textconv set in its
+    config; writing .git or running `git config` is asked, so one got there only on the user's word.
+    Where git's may run unasked: at the folder's root (`risk_judge.git_below`). By its words alone:
+    where git tracks a link that leads away, it is judged all the same (`link_reads`)."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
@@ -5280,60 +5304,6 @@ def only_looks(command: str) -> bool:
     )
 
 
-def reads_here(command: str, root: Path, at_root: bool, cwd: str = ".") -> bool:
-    """Whether a command runs unasked below Full auto (`only_reads`): git's only at the root of the
-    folder it works in (a repository shaped in a folder below could set what git runs; the root
-    itself shaped as a bare one: `looks_bare`) and while git tracks no file named as a secret
-    there (`git_secret`) - its diff, log and show print a committed one's lines without naming it.
-    And every path it names, followed through links and junctions as `read_file` follows them,
-    ends in the folder and on no secret path (`_named_here`). `cwd`: where in `root` it runs.
-    Blocking: call it off the event loop."""
-    from app.shell.git_looks import git_secret  # (here: it reads app.git, which reads this)
-
-    if not only_reads(command) or not _named_here(command, root, cwd):
-        return False
-    git = _program(_words(command.strip())[0]) == "git"
-    return not git or at_root and not looks_bare(root) and git_secret(root) is None
-
-
-# What a read's paths are followed for, at most: a line naming more is asked.
-MOST_NAMED = 64
-MOST_MATCHED = 256
-
-
-def _named_here(command: str, root: Path, cwd: str) -> bool:
-    """Whether each path a plain read names (`only_reads`' words, a glob's matches), followed
-    through links and junctions, ends inside `root` and on no secret path - a link in the
-    project that leads out of it (planted, or a repository's symlink) reads nothing outside
-    unasked, as `read_file` refuses it. A name that is no file reads nothing: passed. A line
-    naming more than it is worth following (MOST_NAMED, a glob over MOST_MATCHED): False.
-    shortcut: the paths are followed when the line is judged - a link made between this and
-    the run needs a second process at work at the same time; follow again at the run if that
-    is met. shortcut: a hard link to a secret file is one file of two names, which `resolve()`
-    does not see (as for `read_file`); compare file ids if that is met."""
-    try:
-        top = root.resolve()
-        here = (root / cwd).resolve()
-    except (OSError, ValueError, RuntimeError):  # (a NUL in `cwd`: no folder, nothing read)
-        return False
-    if not here.is_relative_to(top):
-        return False
-    pieces = [
-        piece
-        for word in _joined_words(command.strip())[1:]
-        for name in _names_in(word)
-        for piece in re.split(r"[=:,]", name)
-        if piece
-    ]
-    if len(pieces) > MOST_NAMED:
-        return False
-    for piece in pieces:
-        found = _named_paths(here, piece)
-        if found is None or not all(_lands_here(one, top) for one in found):
-            return False
-    return True
-
-
 def _joined_words(command: str) -> list[str]:
     """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
     pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
@@ -5363,43 +5333,6 @@ def _read_spellings(word: str) -> list[str]:
     and resolved as sh's escapes (Git Bash, a CLI's Bash tool) - followed both ways everywhere,
     a spelling that names no file passing."""
     return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
-
-
-def _names_in(word: str) -> list[str]:
-    """What a read's word may name: the word, unquoted - each spelling (`_read_spellings`) - or,
-    for an option, its value (`-Path:x`, `--file=x`) and an attached short option's tail (`-fx`).
-    More candidates cost nothing: one that is no file passes."""
-    return [name for spelt in _read_spellings(word) for name in _option_names(spelt)]
-
-
-def _option_names(word: str) -> list[str]:
-    """What a word may name: itself, or an option's value after `=` / `:` and a short one's tail."""
-    if not word.startswith("-"):
-        return [word]
-    value = re.split(r"[=:]", word, maxsplit=1)
-    return [*value[1:], *([word[2:]] if not word.startswith("--") and len(word) > 2 else [])]
-
-
-def _named_paths(here: Path, piece: str) -> list[Path] | None:
-    """What a word of a read names in `here`: its glob's matches, or the path where something
-    is there (a dangling link too); None: a glob over MOST_MATCHED."""
-    if glob.has_magic(piece):
-        matched = list(itertools.islice(glob.iglob(str(here / piece)), MOST_MATCHED + 1))
-        return None if len(matched) > MOST_MATCHED else [Path(one) for one in matched]
-    path = here / piece
-    return [path] if os.path.lexists(path) else []
-
-
-def _lands_here(path: Path, top: Path) -> bool:
-    """Whether a named path, followed through every link, ends in the folder and on no secret
-    path."""
-    try:
-        real = path.resolve()
-    except (OSError, ValueError, RuntimeError):  # (a loop of links, a name too long: asked)
-        return False
-    if not (real == top or real.is_relative_to(top)):
-        return False
-    return real == top or not secret_in_project(real.relative_to(top).as_posix())
 
 
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:
@@ -5916,7 +5849,7 @@ def harms(command: str, instructions: bool = True) -> str:
     (`_commands_in` opens one quoted level; a night job still asks through `runs_another`).
     shortcut: at Full auto this check is a courtesy for honest commands, not a wall against
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
-    is not seen; Auto-edit is the wall (and `runs_another` at night).
+    is not seen, and no wall stands behind it (`runs_another` at night).
     shortcut: no harm is seen in `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c
     "shutil.rmtree('..')"` - they run at Full auto, and are never put to the check of the user's
     words (no harm, no check); add them to `danger` / `_sends` when the user meets one. A line
@@ -6371,8 +6304,8 @@ def _runner_options(rest: list[str]) -> list[str]:
 # part runs it (`C:\Windows\System32\curl.exe`), .NET's web classes, or an address.
 # shortcut: words, not a parser or a sandbox: a script that fetches, an alias, a variable or an
 # encoded command is not seen; `curl localhost`, `pip uninstall`, `git submodule status` and a
-# word in a message (`git commit -m "nc"`) are carded too. The real cut is Docker's `--network
-# none`.
+# word in a message (`git commit -m "nc"`) are carded too. The real cut would be a sandbox with no
+# network: KOLONİ has none of its own.
 _NET_PROGRAMS = _SENDING_PROGRAMS | {
     "ssh",
     "telnet",
@@ -6491,5 +6424,5 @@ def web_off_reason(command: str, off: Iterable[str]) -> str:
 
 
 # The shells KOLONİ reads a line for (`disposable.disposable_targets`, `risk_judge.judges`):
-# its own command's - PowerShell on Windows, sh elsewhere and in Docker - or a CLI's.
+# its own command's - PowerShell on Windows, sh elsewhere - or a CLI's.
 POWERSHELL, POSIX = "powershell", "posix"

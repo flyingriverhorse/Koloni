@@ -50,7 +50,7 @@ def test_a_turn_a_row_remembers_keeps_it_and_back(tmp_path):
                 (row, team, position, kept and json.dumps(kept)),
             )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
 
     with sqlite3.connect(db) as conn:
         teams = dict(conn.execute("SELECT id, teams FROM runs").fetchall())

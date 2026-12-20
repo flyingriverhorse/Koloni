@@ -19,7 +19,7 @@ test('a pasted picture, ticked, is saved into docs/attachments/ and said under t
   // (At Auto edit the save is no card: what is looked at here is where it goes.)
   expect(
     (
-      await page.request.patch(`/api/conversations/${id}`, { data: { permission_mode: 'auto_edit' }, headers: OWN })
+      await page.request.patch(`/api/conversations/${id}`, { data: { permission_mode: 'full_auto' }, headers: OWN })
     ).ok(),
   ).toBe(true)
   const box = page.getByLabel('Message', { exact: true })

@@ -84,45 +84,6 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert done.status_code == 200, done.text
 
 
-def ready_recipe(client, name: str) -> dict:
-    """Recipe `name` as the list gives it; a ready one a fresh install leaves out (0209 keeps five)
-    added first, as More ready recipes adds it."""
-    from app.teams.recipes import READY
-
-    if name in READY:
-        added = client.post("/api/recipes/ready", json={"names": [name]}, headers=OWN)
-        assert added.status_code == 200, added.text
-    return next(r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == name)
-
-
-def named(client, root, command: str, folder: str = ".") -> str:
-    """Slice 3b: `command` the test command the Orchestrator named for `folder` of the project
-    at `root` (made where it is not yet) - kept as its naming keeps it (`FoundMixin._name_one`):
-    never the user's own. The project's id."""
-    from app.checked import test_found
-    from app.db.models import Project, now
-
-    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
-    with client.app.state.session_factory() as session:
-        project = session.get_one(Project, pid)
-        project.tests_found = {**project.tests_found, test_found.folder_key(folder): entry}
-        session.commit()
-    return pid
-
-
-def naming(make_client, root, command: str, folder: str = "."):
-    """`make_client` for a helper that makes its own client: each made with `command` named for
-    the project at `root` (`named`)."""
-
-    def make(*args, **more):
-        made = make_client(*args, **more)
-        named(made[0], root, command, folder)
-        return made
-
-    return make
-
-
 @contextlib.contextmanager
 def _settled_with(sql: str):
     _settled.append(sql)
@@ -207,44 +168,6 @@ def no_file_manager_or_program_is_started(monkeypatch):
     monkeypatch.setattr(opening, "startfile", refused)
 
 
-# Slice 48 has the Lead hand code to sub-agents in a new conversation. In these modules the
-# Lead's own writes are incidental to what is tested, and come through helpers that cannot
-# take the setting without changing what the tests read: there a new conversation starts
-# with it off, as all did before.
-LEAD_WRITES = {
-    # through helpers of earlier acceptance sets, which are not edited
-    "test_memory_scenarios",  # memory: a fact backed by what the Lead wrote
-    "test_places",  # places under a project's limit, through test_board_scenarios' helpers
-    "test_outside_folders_fixes",  # writes outside the project
-    "test_board_scenarios",  # the board shows who holds which file
-    "test_hardening_scenarios",  # a change that waited, applied through a link
-    "test_observer_scenarios",  # what the observer counts as a sign
-    "test_outside_folders_scenarios",  # tools in a folder of the project's list
-    "test_folders_scenarios",  # a write in a folder to read in only, through slice 41's helpers
-    "test_max_agents",  # places: a waiting change holds none
-    # through test_chat_flow.start, whose one more PATCH would be one more event in replays
-    "test_agent_writes",  # the write tools themselves
-    "test_review_fixes",  # a write the disk refuses
-    "test_views",  # a page written, then shown
-    "test_view_scenarios",  # pages an agent writes, listed beside the chat
-    "test_agent_tools",  # tool results in the history
-    # what every agent is sent, compared with what it was sent before the memory was built
-    "test_memory",
-    # Codex's own writes as its Lead, from before a Lead that hands code on was refused them
-    "test_codex_app_server_scenarios",
-}
-
-
-@pytest.fixture(autouse=True)
-def lead_writes_before_slice_48(request):
-    if request.module.__name__.rpartition(".")[2] not in LEAD_WRITES:
-        yield
-        return
-    # (the app's, every chat's since slice 2: set in each new database the test's app makes)
-    with _settled_with("UPDATE app_settings SET lead_work = 'itself'"):
-        yield
-
-
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
 # would ask the judge's model - in a test, a scripted one's steps, or its line that none is there. It
 # stands aside (gives back what was found before it) but where a test is marked `judge`.
@@ -261,82 +184,8 @@ def judge_only_where_marked(request, monkeypatch):
 
 
 # In NOTHING_AFTER a project starts on Nothing (its fake executor has no run for a test command a
-# part's test files may have). (0.2.0: no answer runs an end check - run_checks is the one pass.)
+# part's test files may have). (0.2.0: no answer runs an end check; 0.2.1: KOLONİ runs no test of its own.)
 NOTHING_AFTER = {"test_copy_part"}
-# S7: a failing run is run again alone and on the old code, and a pass is held to the last green
-# state - in a test, runs of the scripted executor more. On only where tested.
-BEFORE_ON = {
-    "test_checks_on_asking_before",
-    "test_checks_red_inputs",
-    "test_proof_before_scenarios",
-    "test_before_gates_scenarios",
-    "test_proof_drop_scenarios",
-}
-# S2: a turn's rows about its tests (new ones, one removed) - in a test, rows more in every turn
-# that changes code. On only where tested.
-ASK_ON = {
-    "test_proof_test_ask_scenarios",
-    "test_recipe_cost_scenarios",
-    "test_small_work_scenarios",
-    "test_checks_passes_scenarios",
-}
-# S5a: a turn that wrote documents, diagrams, data or slides gets KOLONİ's file checks - in a test,
-# their rows in every such turn, and a step of the scripted Lead more where one fails. On only
-# where tested.
-KINDS_ON = {
-    "test_proof_kinds_scenarios",
-    "test_checks_red_inputs",
-    "test_proof_pages",
-    "test_proof_config",
-    "test_proof_scripts",
-    "test_proof_style",
-}
-# S5b: a turn that wrote a page or a component is looked at in KOLONİ's own browser - in a test, a
-# browser started (a real one where no stand-in is named) and rows. On only where tested.
-PAGES_ON = {"test_proof_pages"}
-
-
-async def _none(*_args, **_more):
-    return None
-
-
-async def _empty(*_args, **_more):
-    return []
-
-
-async def _as_it_was(self, ctx, held, failed):
-    return failed  # (S7 off: the failures as the run left them)
-
-
-def _no_before(monkeypatch):
-    from app.agent.before_mixin import BeforeMixin
-
-    monkeypatch.setattr(BeforeMixin, "_proof_before", _as_it_was)
-    monkeypatch.setattr(BeforeMixin, "_after_pass", _none)
-
-
-def _no_ask(monkeypatch):
-    from app.agent.test_ask_mixin import TestAskMixin
-
-    monkeypatch.setattr(TestAskMixin, "_test_rows", lambda *_args, **_more: [])
-
-
-def _no_kinds(monkeypatch):
-    from app.agent.kinds_mixin import KindsMixin
-
-    monkeypatch.setattr(KindsMixin, "_proof_kinds", _none)
-    monkeypatch.setattr(KindsMixin, "_kinds_left", lambda *_args, **_more: [])
-
-
-def _no_pages(monkeypatch):
-    from app.agent.kinds_mixin import KindsMixin
-
-    async def no_pages(*_args, **_more):
-        return []
-
-    monkeypatch.setattr(KindsMixin, "_pages", no_pages)
-
-
 # 0.2.0: a project added that is in no git repository is made one, with its first commit. Off but
 # in its own tests: every other test's project folder stays as it made it (and no test's git
 # reads the machine's own settings for it).
@@ -349,14 +198,8 @@ def _no_first_commit(monkeypatch):
     monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
-# Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
-SWITCHES = (
-    (FIRST_COMMIT_ON, _no_first_commit),
-    (BEFORE_ON, _no_before),
-    (ASK_ON, _no_ask),
-    (KINDS_ON, _no_kinds),
-    (PAGES_ON, _no_pages),
-)
+# Each switch: the modules it is on in, and what turns it off elsewhere.
+SWITCHES = ((FIRST_COMMIT_ON, _no_first_commit),)
 
 
 @pytest.fixture(autouse=True)
@@ -377,12 +220,6 @@ def end_check_where_it_fits(request, monkeypatch):
     for on, off in SWITCHES:
         if module not in on:
             off(monkeypatch)
-    # 0.1.10: Pages are off unless ticked - where they are tested, on as before (their own tests
-    # tick nothing: `test_checked_defaults` says what a project has).
-    if module in PAGES_ON:
-        from app.checked import proof
-
-        monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", ())
     if module not in NOTHING_AFTER:
         yield
         return
@@ -590,3 +427,38 @@ def gate():
     g = Gate()
     yield g
     g.release()
+
+
+@pytest.fixture
+def this_python_first(monkeypatch):
+    """`python` through the shell is the one running these tests (as
+    `test_candidates_evidence._this_python_first`): at Full auto a test line or a measure runs
+    unasked, and the first `python` on PATH may be another (a CI runner's own, the Store's alias)."""
+    here = str(Path(sys.executable).parent)
+    monkeypatch.setenv("PATH", os.pathsep.join([here, os.environ.get("PATH", "")]))
+
+
+def asks_user(id: str = "q1", question: str = "Go on?"):
+    """A scripted step: the model's question to the user (`ask_user`). Its turn waits on it
+    (`waiting_approval`) until `answer_question` - a hold that is no permission card."""
+    import json
+
+    from app.llm.model_client import StepResult, ToolCallRequest
+
+    return StepResult(
+        "", [ToolCallRequest(id, "ask_user", json.dumps({"question": question}))], 1, 1
+    )
+
+
+def answer_question(client, cid: str, answer: str = "yes") -> dict:
+    """The one question chat `cid` waits on, answered from the app's own page: the question."""
+    (question,) = [
+        q
+        for q in client.get(f"/api/conversations/{cid}").json()["questions"]
+        if q["status"] == "pending"
+    ]
+    said = client.post(
+        f"/api/questions/{question['id']}/answer", json={"answer": answer}, headers=OWN
+    )
+    assert said.status_code == 200, said.text
+    return question

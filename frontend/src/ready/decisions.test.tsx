@@ -33,8 +33,8 @@ const answer: Decision = {
   conversation_id: 'c1',
   chat: 'Fix login',
   link: { kind: 'question', id: 'q1' },
-  undo: 'change',
-  undo_reason: null,
+  undo: 'none',
+  undo_reason: 'the agent that asked is still at work',
   seen: false,
 }
 const ran: Decision = {
@@ -249,7 +249,7 @@ function server() {
   return calls
 }
 
-test('OK on a row not seen, and Change while its agent works: to the server, then the log is read again', async () => {
+test('OK on a row not seen: to the server, then the log is read again - a question’s row has no Change while its agent works (k-soru-2)', async () => {
   const calls = server()
   const unseenCommand = { ...ran, id: 'command:k2', link: { kind: 'command' as const, id: 'k2' } }
   const { onLoad } = view({ rows: [answer, unseenCommand], judge_fine: 0 })
@@ -257,14 +257,13 @@ test('OK on a row not seen, and Change while its agent works: to the server, the
   const [card, command] = within(list).getAllByRole('listitem')
   await userEvent.click(within(card).getByRole('button', { name: 'OK' }))
   await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
-  await userEvent.click(within(card).getByRole('button', { name: 'Change → Postgres' }))
-  expect(await screen.findByRole('status')).toHaveTextContent('Sent to the agent that asked, while it works')
+  expect(within(card).queryByRole('button', { name: /Change/ })).toBeNull()
+  expect(card).toHaveTextContent("can't be undone: the agent that asked is still at work")
   await userEvent.click(within(command).getByRole('button', { name: 'OK' }))
   // (each OK reads the project's board again too: the chat's line's count, K1)
   await vi.waitFor(() => expect(calls().filter(([url]) => url === '/api/board')).toHaveLength(2))
   expect(calls().filter(([, method]) => method !== 'GET')).toEqual([
     ['/api/questions/q1/ok', 'POST', '{}'],
-    ['/api/questions/q1/change', 'POST', JSON.stringify({ answer: 'Postgres' })],
     ['/api/commands/k2/seen', 'POST', '{}'],
   ])
   // (it ran: no Change, and why)
@@ -295,16 +294,12 @@ test('an answer whose agent finished: Change and redo, what it costs, to the pro
 
 test('a row of the open chat tells its store at once, as the chat’s own box did', async () => {
   const ok = vi.spyOn(useApp.getState(), 'decidedOk').mockResolvedValue()
-  const changed = vi.spyOn(useApp.getState(), 'decidedChange').mockResolvedValue()
   useApp.setState({ conv: convState({ conversation: { ...conversation, id: 'c1' } }) })
   view({ rows: [answer], judge_fine: 0 })
   const row = (await screen.findAllByRole('listitem'))[0]
   await userEvent.click(within(row).getByRole('button', { name: 'OK' }))
-  await userEvent.click(within(row).getByRole('button', { name: 'Change → Postgres' }))
   expect(ok).toHaveBeenCalledWith('q1')
-  expect(changed).toHaveBeenCalledWith('q1', 'Postgres')
   ok.mockRestore()
-  changed.mockRestore()
   useApp.setState({ conv: null })
 })
 

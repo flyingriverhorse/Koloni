@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from app.agent.native_mixin import COLLABORATION_TOOLS
 from tests.conftest import Gate
-from tests.test_candidates_chat import sent
+from tests.kept_helpers import OWN
 from tests.test_chat_candidates import chat, needs_git
 from tests.test_chat_flow import text
 
@@ -22,6 +22,14 @@ def bridged(runner, ctx):
     schemas = runner._offered(replace(ctx, model=CLI), tools, always=True)
     (spawn,) = [s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"]
     return spawn["parameters"]["properties"], spawn["description"]
+
+
+def sent(client, cid, content="fix the login form", wish=None):
+    """The user's message, with its wish where given; its turn's id."""
+    body = {"content": content, **({"candidates": wish} if wish else {})}
+    posted = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
+    assert posted.status_code == 201, posted.text
+    return posted.json()["run"]["id"]
 
 
 def held_lead(client, cid, run_id):

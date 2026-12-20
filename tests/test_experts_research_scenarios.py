@@ -8,9 +8,10 @@ Contract:
   read from that page - only on its own site and under its own path, along its links, robots.txt
   obeyed, within the page limit and the tries.
 - A found page is said as found: the user can take it off the list, and it is never read again.
-- Searching is a network action: under the same leave as an address (an agent's expert needs an
-  opener that searches; unwatched, the trigger has to allow searching, and only a site it names is
-  read; a project with no network learns nothing from the web).
+- Searching is a network action: under the same leave as an address (an agent's expert learns
+  where search and web requests are on on the Tools page, whatever its opener has; unwatched, the
+  trigger has to allow searching, and only a site it names is read; a project with no network
+  learns nothing from the web).
 
 No test touches the network: the search and the pages are stood in for.
 """
@@ -24,8 +25,8 @@ import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import (
     EXPERT,
     HTML,
@@ -157,9 +158,11 @@ def test_a_topic_is_kept_as_its_words_are_evened_out():
 RESEARCHER = {**EXPERT, "knowledge": {"topic": "Pay", "sources": [RESEARCH]}}
 
 
-def test_only_an_opener_that_searches_gets_a_researcher_that_learns(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("off", [None, "web_search", "http_request"])
+def test_a_researcher_learns_where_search_and_web_requests_are_on_whatever_its_opener_has(
+    make_client, wait_run, project_dir, off
 ):
+    # (Until 0.2.1 an opener without web_search, the Orchestrator's tiles, kept learn from it.)
     client, model = make_client(
         {
             "Lead": [spawn("Pay expert", "learn", "e"), text("done")],
@@ -175,12 +178,15 @@ def test_only_an_opener_that_searches_gets_a_researcher_that_learns(
         ).status_code
         == 200
     )
+    if off:
+        switched = client.put(f"/api/builtin-tools/{off}", json={"on": False}, headers=OWN)
+        assert switched.status_code == 200
     expert(client, project_dir, RESEARCHER)
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     wait_run(client, cid, run_id)
-    assert "learn" not in offered_to(model, "Pay expert")
+    assert ("learn" in offered_to(model, "Pay expert")) is (off is None)
 
 
 def test_an_agent_that_does_not_search_makes_no_researcher(make_client, wait_run, project_dir):
@@ -246,22 +252,6 @@ def test_learn_on_the_tab_searches_with_the_projects_search_and_never_the_paid_o
     )
     assert removed.status_code == 200, removed.text
     assert removed.json()["knowledge"]["removed"] == [f"{A}/docs/hooks/retry"]
-
-
-def test_a_project_with_no_network_researches_nothing(make_client, project_dir, monkeypatch):
-    searched = fake_search(monkeypatch, f"{A}/docs/hooks")
-    client, _model = make_client({"Lead": [text("never")]})
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"docker_image": "python:3.12", "exec_location": "docker"}
-        ).status_code
-        == 200
-    )
-    role = expert(client, project_dir, RESEARCHER)
-    clicked = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
-    assert clicked.status_code == 409 and "network access is off" in clicked.text
-    assert searched == []
 
 
 # --- learned again weekly -------------------------------------------------------------------

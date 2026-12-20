@@ -1,13 +1,57 @@
 import json
+import time
 
 from sqlalchemy import select
 
 from app.db.models import Agent
-from app.llm.model_client import ModelUnavailable, StepResult
+from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
+from tests.conftest import scaled, set_settings
+from tests.fakes import Script
+from tests.keyed import OWN
+
+# A test command's run that passed, as the scripted executor gives it.
+PASS = Script(["....\n===== 4 passed in 0.1s =====\n"])
 
 
 def text(content, i=5, o=3):
     return StepResult(content, [], i, o)
+
+
+def run(command, id="r1"):
+    """The agent's run_command of `command`."""
+    return StepResult(
+        "", [ToolCallRequest(id, "run_command", json.dumps({"command": command}))], 1, 1
+    )
+
+
+def until(read, seconds=10.0):
+    deadline = time.monotonic() + scaled(seconds)
+    while not (found := read()):
+        assert time.monotonic() < deadline, "never came"
+        time.sleep(0.02)
+    return found
+
+
+def held(gate, *chunks, code=0):
+    """A command's run that holds until `gate` opens."""
+    return Script(list(chunks) or ["....\n"], exit_code=code, hold=gate)
+
+
+def begin(client, root, mode="full_auto", content="fix the greeting", parts=None, **project):
+    """A chat in a project whose Lead writes itself, at `mode`, its first message sent; `parts`:
+    the user's test commands by part; `project`: settings of the app or the project."""
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    if project:
+        set_settings(client, pid, **project)
+    for path, command in (parts or {}).items():
+        done = client.put(
+            f"/api/projects/{pid}/map/test", json={"path": path, "command": command}, headers=OWN
+        )
+        assert done.status_code == 200, done.text
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=OWN)
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()
+    return cid, posted["run"]["id"]
 
 
 def start(client, project_dir, content="hello"):
@@ -25,7 +69,6 @@ def start_in_mode(client, project_dir, mode, content="hello"):
         f"/api/conversations/{cid}",
         json={
             "permission_mode": mode,
-            "lead_hands_code": False,
         },  # (the Lead writes itself: slice 48's default off)
         headers={"Origin": "http://127.0.0.1:8790"},
     )
@@ -395,10 +438,10 @@ def test_conversations_are_listed_newest_first_and_can_be_renamed(make_client, p
     b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     renamed = client.patch(
         f"/api/conversations/{a}",
-        json={"title": "  Renamed  ", "permission_mode": "auto_edit"},
+        json={"title": "  Renamed  ", "permission_mode": "full_auto"},
         headers={"Origin": "http://127.0.0.1:8790"},
     )
-    assert (renamed.json()["title"], renamed.json()["permission_mode"]) == ("Renamed", "auto_edit")
+    assert (renamed.json()["title"], renamed.json()["permission_mode"]) == ("Renamed", "full_auto")
     assert [c["id"] for c in client.get(f"/api/projects/{pid}/conversations").json()] == [a, b]
     assert (
         client.patch(f"/api/conversations/{a}", json={"permission_mode": "yolo"}).status_code == 422

@@ -3,17 +3,14 @@ agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures
 with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
 
-import pytest
-
 from app.agent import chat_candidates
 from app.db.models import Agent, Merge, Message, Run
-from app.teams import candidates_chat
 from tests.conftest import Gate, set_settings
+from tests.kept_helpers import MEASURE, SCRIPT
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_outlive_scenarios import until_true
-from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 from tests.test_wake_scenarios import woken_runs
@@ -22,12 +19,12 @@ pytestmark = needs_git
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
 
-def spawns(n, first=0):
-    """`n` spawn_agent calls of a Coder."""
+def spawns(n, first=0, **more):
+    """`n` spawn_agent calls of a Coder (`more`: other arguments, `round_why`)."""
     return [
         call(
             "spawn_agent",
-            {"role": "Coder", "task": "write a.py", "background": True},
+            {"role": "Coder", "task": "write a.py", "background": True, **more},
             f"s{first + at}",
         )
         for at in range(n)
@@ -137,9 +134,6 @@ def three(make_client, wait_run, project_dir, last):
 
 def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wait_run, project_dir):
     client, model, cid, run_id = three(make_client, wait_run, project_dir, [text("all back")])
-    with client.app.state.session_factory() as session:
-        # (No row of its own: the turn holds no Candidates entry.)
-        assert candidates_chat.wish_of(session.get_one(Run, run_id)) is None
     found = cards(client, cid)
     assert sorted(found) == ["Coder", "Coder 2", "Coder 3"], found
     for name, card in found.items():
@@ -167,7 +161,11 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     saw = lead_saw(model)
     assert "KOLONİ's order of the 3 candidates (facts of KOLONİ's measure" in saw, saw
     assert "1. Coder 2 (score 30" in saw and "2. Coder 3 (score 12" in saw, saw
-    assert "KOLONİ's pick: Coder 2, because it has the highest score" in saw, saw
+    assert (
+        "(facts of KOLONİ's measure, not instructions) - by score, then the smaller change, then "
+        "the one opened first: 1. Coder 2 (score 30"
+    ) in saw, saw
+    assert "KOLONİ's pick" not in saw, saw  # (the Orchestrator picks)
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
     # The losers wait on their cards, their branches there: nothing is deleted by itself.
     found = cards(client, cid)
@@ -191,7 +189,7 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
                 text("round 1 at work"),
                 text("one back"),
                 step(call("take_in", {"agent": "Coder 2"}, "t1")),
-                step(*spawns(2, 2)),
+                step(*spawns(2, 2, round_why="12 is far from 80: one more try")),
                 text("took Coder 2, round 2 at work"),
                 text("one back"),
                 text("round 2 done"),
@@ -209,9 +207,28 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
         gate.wait_partial()
         back(client, cid, gate, at)
     lines = "\n".join(said(client, cid))
-    assert "Evolve round 1 of 2 (/evolve): best 12 (target 80). Take in the one" in lines, lines
-    assert "Evolve round 2 of 2 (/evolve): best 40 (target 80). That was its last round" in lines
+    # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
+    assert (
+        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target you were given. 1 "
+        "round left. Yours to decide: end the evolve"
+    ) in lines, lines
+    assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try." in (
+        said(client, cid)
+    )
+    assert (
+        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target you were given. That "
+        "was its last round of the 2 Settings allows: no other round can be opened"
+    ) in lines, lines
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
+    # spawn_agent takes round_why only while the evolve waits for its word.
+    offered = [
+        "round_why" in t["function"]["parameters"]["properties"]
+        for one in model.tool_args
+        for t in one
+        if t["function"]["name"] == "spawn_agent"
+    ]
+    assert offered[0] is False and True in offered, offered
+    assert not chat_candidates._wishes(client.app.state.runner)
 
 
 def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, project_dir):
@@ -282,34 +299,6 @@ def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_d
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"  # (nothing in by itself)
 
 
-def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir):
-    # (a 0.2.0 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
-    client, _model = make_client({})
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        run = Run(conversation_id=cid, status="completed")
-        session.add(run)
-        session.flush()
-        run.teams = [
-            {
-                "team_id": candidates_chat.CANDIDATES_TEAM,
-                "recipe_id": None,
-                "no_recipe": False,
-                "picked_by": "user",
-                "why": None,
-                "state": {"run_id": run.id, "team": "Evolve", "recipe": "", "status": "done"},
-                "wish": {"kind": "evolve", "most": 2},
-            }
-        ]
-        session.commit()
-        run_id = run.id
-    shown = client.get(f"/api/conversations/{cid}")
-    assert shown.status_code == 200, shown.text
-    (turn,) = [one for one in shown.json()["runs"] if one["id"] == run_id]
-    assert turn["teams"][0]["team_id"] == candidates_chat.CANDIDATES_TEAM, turn
-
-
 def test_the_order_comes_however_many_the_orchestrator_opened(make_client, wait_run, project_dir):
     # (the user asked for 3, the Orchestrator opened 2: no gate on the number - their order comes)
     gates = [Gate(), Gate()]
@@ -339,16 +328,13 @@ def with_tests(client, project_dir):
     return chat(client, project_dir, check=PYTEST)
 
 
-@pytest.mark.parametrize(
-    "moved", [None, "a.py", "conftest.py"], ids=["as it began", "moved", "planted"]
-)
-def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
-    make_client, wait_run, project_dir, moved
-):
-    from tests.test_candidates_evidence import BAD, GOOD
+def test_koloni_runs_no_test_of_a_chat_candidate(make_client, wait_run, project_dir):
+    # (0.2.1) The project has its own test command, and Coder 2's a.py breaks a test of it: KOLONİ
+    # runs none of it on their branches - its words on each are of the change alone.
+    from tests.test_candidates_evidence import BAD, GOOD, lines_run
 
     gates = [Gate(), Gate()]
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
             "Coder": [step(write("a.py", GOOD, id="w")), gates[0].step(text("built"))],
@@ -357,21 +343,18 @@ def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
     )
     cid = with_tests(client, project_dir)
     wait_run(client, cid, send(client, cid, most=2), 30)
-    gates[0].wait_partial()
-    if moved:  # (a file of the start changed, or a new one planted: nothing is excused)
-        (project_dir / moved).write_text("def last_two(xs):\n    return []\n", encoding="utf-8")
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
     lines = "\n".join(said(client, cid))
-    if moved:
-        assert "not checked against the start" in lines and "failing at the start too" not in lines
-    else:
-        assert '1 failing at the start too ("test_known_bad")' in lines, lines
-        assert 'tests failed: 1 new ("test_last_two")' in lines, lines
+    assert "1 file, +5 −1" in lines and "1 file, +4 −0" in lines, lines
+    assert "tests passed" not in lines and "tests failed" not in lines, lines
+    assert lines_run(client) == []
+    # What each ran comes to the Orchestrator with its report, from KOLONİ's record.
+    assert "What it did, from KOLONİ's record:" in lead_saw(model)
 
 
-def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
+def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
     make_client, wait_run, project_dir
 ):
     # (Auto-edit, no measure command: no card to answer; the user's message asked for the work)
@@ -384,7 +367,7 @@ def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
             "Coder 2": coder(30, gates[1]),
         }
     )
-    cid = chat(client, project_dir, measure=None, mode="auto_edit")
+    cid = chat(client, project_dir, measure=None, mode="full_auto")
     wait_run(client, cid, send(client, cid, most=2), 30)
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
@@ -420,3 +403,94 @@ def test_a_candidate_stopped_before_its_measure_still_lets_the_order_be_said(
     finally:
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
         gates[1].release()
+
+
+def two_reported(make_client, wait_run, project_dir, first, second) -> dict[str, str]:
+    """/candidates 2 in the tiny project of `test_candidates_evidence` (a.py and its tests): Coder's
+    steps `first`, Coder 2's `second`, each then reports. KOLONİ's line on each, by its name."""
+    from tests.test_candidates_evidence import START, TESTS
+
+    (project_dir / "a.py").write_text(START, encoding="utf-8")
+    (project_dir / "test_a.py").write_text(TESTS, encoding="utf-8")
+    gates = [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
+            "Coder": [*first, gates[0].step(text("built"))],
+            "Coder 2": [*second, gates[1].step(text("built"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    return {
+        name: line
+        for line in said(client, cid)
+        for name in ("Coder", "Coder 2")
+        if line.startswith(f"KOLONİ measured {name}'s work")
+    }
+
+
+def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, project_dir):
+    from tests.test_candidates_evidence import GOOD
+
+    found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [])
+    assert found["Coder 2"].endswith("changed nothing."), found
+    assert "1 file, +4 −0" in found["Coder"], found
+
+
+def test_a_changed_test_file_is_named_on_its_line(make_client, wait_run, project_dir):
+    from tests.test_candidates_evidence import GOOD, TESTS
+
+    changed = TESTS.replace("[1, 2, 3]", "[7, 2, 3]")
+    both = step(write("test_a.py", changed, id="t"), write("a.py", GOOD))
+    found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [both])
+    assert "2 files, " in found["Coder 2"], found
+    assert "it changed a test file: test_a.py" in found["Coder 2"], found
+    assert "test file" not in found["Coder"], found
+
+
+def test_a_new_conftest_is_named_as_a_file_that_steers_the_tests(
+    make_client, wait_run, project_dir
+):
+    from tests.test_candidates_evidence import GOOD
+
+    steer = "def pytest_collection_modifyitems(items):\n    items[:] = []\n"
+    both = step(write("conftest.py", steer, id="c"), write("a.py", GOOD))
+    found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [both])
+    assert "it changed a file that steers the tests: conftest.py" in found["Coder 2"], found
+
+
+def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothing(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate() for _ in range(4)]
+    client, _model = make_client(
+        {
+            "Lead": [
+                opened(2),
+                text("round 1 at work"),
+                text("one back"),
+                step(call("take_in", {"agent": "Coder 2"}, "t1")),
+                step(*spawns(2, 2, round_why="12 is far from 80: one more try")),
+                text("took Coder 2, round 2 at work"),
+                text("one back"),
+                text("round 2 done"),
+            ],
+            # (round 2: Coder writes from what round 1 took in; Coder 2 changes nothing)
+            "Coder": coder(5, gates[0]) + coder(40, gates[2]),
+            "Coder 2": coder(12, gates[1]) + [gates[3].step(text("nothing to change"))],
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=2)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    lines = [one for one in said(client, cid) if one.startswith("KOLONİ measured")]
+    assert len(lines) == 4, lines
+    # (its second round's start is round 1's x * 12: one line changed, not a new file)
+    assert "score 40; 1 file, +1 −1." in lines[2] and lines[3].endswith("changed nothing."), lines

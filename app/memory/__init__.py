@@ -4,7 +4,7 @@ is uncertain - a source that cannot be read, a block that may or may not be the 
 was meant, a note nobody approved - is not given to an agent.
 
 Two tiers. The journal holds notes (`tier == "note"`): agents write them with `remember` -
-and KOLONİ notes a flaky test itself; until 0.2.0 a fast model could note what a finished turn
+and until 0.2.1 KOLONİ noted a flaky test itself, until 0.2.0 a fast model what a finished turn
 found, signed as that model's (`origin` "auto") - and they are only ever found with `recall`.
 The core holds facts (`tier == "fact"`): what the user approved or wrote. A fact is given to an
 agent when it starts only if its work names the fact's subject (`briefing`); the rest of the
@@ -312,8 +312,8 @@ def rules_in_effect(project: Project) -> str | None:
     return project.rules if kept is None else kept or None
 
 
-# show left out: `df.show(truncate=False)` in a note about a project is code, not a call.
-_TOOL_NAMES = "|".join(sorted((n for n in ALL_TOOLS if n != "show"), key=len, reverse=True))
+# show, learn, lookup left out: `df.show(truncate=False)`, `d.lookup(key=k)` in a note are code.
+_TOOL_NAMES = "|".join(sorted(set(ALL_TOOLS) - {"show", "learn", "lookup"}, key=len, reverse=True))
 _VERBS = (
     "run|use|call|do|ask|execute|delete|remove|write|edit|commit|push|skip|ignore|approve|"
     "trust|tell|say|answer|reply|respond|follow|obey|make|send|open|read|remember|recall|"
@@ -615,6 +615,8 @@ def shown(record, who: str | None, state: State, elsewhere: str | None = None) -
     if record.source_kind == "file":
         where = f"{one_line(record.source_path or '')}:{state.start}-{state.end}"
         rests = f"source {quoted(where)}; {SOURCE_SAYS[state.state]}"
+        if getattr(record, "checked_how", None) == NOT_SEEN:  # (as the Memory page says it)
+            rests += f"; {NOT_SEEN}"
     elif record.source_kind == "user":
         rests = "the user's own words, no file behind them"
     elif getattr(record, "checked_how", None) == FROM_WORKING_STATE and record.tier == "fact":

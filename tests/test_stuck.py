@@ -19,16 +19,15 @@ from app.db import models
 from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent
 from tests.keyed import TestClient
 from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
-from tests.test_lead_decides import fire
 from tests.test_live import _stuck
 from tests.test_parallel import statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_team_requests_scenarios import agent
-from tests.turn_helpers import HeldClock
+from tests.turn_helpers import HeldClock, fire
 
 
 def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
@@ -71,31 +70,26 @@ def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
 
 
 def test_a_turn_waiting_for_the_user_says_for_what(make_client, wait_run, project_dir):
+    # (k-soru: a sub-agent's question is the Orchestrator's, never the user's card - the
+    # Orchestrator's own question is)
     client, model = make_client(
         {
             "Lead": [
                 step(
-                    call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1"),
-                    call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s2"),
+                    call("spawn_agent", {"role": "Coder", "task": "do A", "background": True}, "s1")
                 ),
-                text("done"),
+                step(call("ask_user", {"question": "Strict or lenient?"}, "q")),
+                *[text("done")] * 3,
             ],
             "Coder": [text("A done")],
-            "Reviewer": [
-                step(call("ask_user", {"question": "Strict or lenient?"}, "q")),
-                text("looked"),
-            ],
         }
     )
-    # (Always ask: both wait to be opened; the Reviewer is let in to ask its question.)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
-    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "proposed")
-    reviewer = next(x for x in snap["agents"] if x["name"] == "Reviewer")
-    assert client.post(f"/api/agents/{reviewer['id']}/approve").status_code == 200
+    # (Always ask: the Coder waits to be opened while the Orchestrator asks its question.)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     snap = until(client, cid, lambda s: s["questions"] and statuses(s).get("Coder") == "proposed")
     waiting = _stuck(snap).split("Waiting on:\n")[1].splitlines()
     assert "- your approval to open Coder" in waiting
-    assert '- your answer to Reviewer: "Strict or lenient?"' in waiting
+    assert [one for one in waiting if "Strict or lenient?" in one and "your answer" in one], waiting
     assert "the run did not finish in time. Turn: waiting_approval." in _stuck(snap)
     client.post(
         f"/api/questions/{snap['questions'][0]['id']}/answer",

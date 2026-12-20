@@ -1322,7 +1322,7 @@ def test_your_uncommitted_work_copied_under_another_name_is_asked_and_an_exact_c
 
 
 @needs_merge_base
-def test_at_ask_the_pull_requests_card_says_you_have_commits_not_on_github(
+def test_at_full_auto_the_pull_requests_card_says_you_have_commits_not_on_github(
     make_client, wait_run, repo, github
 ):
     def meanwhile():
@@ -1330,7 +1330,7 @@ def test_at_ask_the_pull_requests_card_says_you_have_commits_not_on_github(
         private(repo, "mine.txt")
 
     _bare, log = github
-    client, cid, run_id = pr_run(make_client, repo, meanwhile, permission_mode="auto_edit")
+    client, cid, run_id = pr_run(make_client, repo, meanwhile, permission_mode="full_auto")
     wait_run(client, cid, run_id, timeout=LONG)
     held_at_first_click(client, cid, log, PR_UNPUSHED.format(commits="1 commit", where="origin"))
 

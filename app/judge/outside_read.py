@@ -131,14 +131,14 @@ def decide(level: str, action: str, kind: str, word: str | None = None) -> str:
     """The one rule for a path outside the project: "allowed" (a read where the user allowed
     reading), "judge" (ask Full auto's judge, `word` not yet had), "through" (its "fine": read
     with no card), "not_read" (no card: not read, its agent told why) or "card" (the outside card,
-    as at every level). `level`: the turn's - "auto_edit", "full_auto" (a turn the user
-    watches at Full auto), "unwatched" (Full auto with nobody watching: a To-do task's turn) or
-    "off" (Full auto's judge switched off).
+    as at every level). `level`: the turn's - "full_auto" (a turn the user watches),
+    "unwatched" (nobody watching: a To-do task's turn) or "off" (Full auto's judge switched
+    off).
     A read of a plain place, or a file read or a folder listed in the user's own program data
     (`JUDGED`), at Full auto alone goes to the judge, and only its `word` "fine" lets it through;
     there any other word, and a read of an `UNREAD` kind the judge is not asked of, is not read
-    (0.1.13). A change, a run, any other place or level - and anything not known here - is the
-    card."""
+    (0.1.13). A change, a run, any other place, a turn nobody watches, the judge off - and
+    anything not known here - is the card."""
     if action in READS and kind == "allowed":
         return "allowed"
     if level != "full_auto" or action not in READS:

@@ -12,7 +12,7 @@ afterEach(() => {
 
 const props = {
   running: true,
-  permissionMode: 'auto_edit' as const,
+  permissionMode: 'full_auto' as const,
   onSend: vi.fn().mockResolvedValue(null),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
@@ -71,7 +71,7 @@ test('the store sends now: true and gives back why it was queued', async () => {
     '/api/conversations/c/messages',
     expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ content: 'hi', now: true, shown_level: 'auto_edit' }),
+      body: JSON.stringify({ content: 'hi', now: true, shown_level: 'full_auto' }),
     }),
   )
 })

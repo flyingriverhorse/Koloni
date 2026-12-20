@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
     ]
     await openFreshConversation(page)
     // (The first message names the chat; the scripted Lead writes AGENTS.md - a file that steers agents, so its change
-    // waits at Auto-edit files, 0.2.0: the chat waits for you.)
+    // waits at Full auto: the chat waits for you.)
     await page.getByLabel('Message', { exact: true }).fill(one)
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
@@ -55,6 +55,8 @@ for (const theme of ['light', 'dark'] as const) {
     const twoId = await namedChat(page, two, null)
     await rail(page, 'Chats').click()
     const list = page.locator('.conv-page')
+    // (Chats lists the open project's chats: every folder's under All projects.)
+    await list.getByLabel('Projects', { exact: true }).selectOption({ label: 'All projects' })
     // (The open chat waits for you: it stands above the groups.)
     const plain = list.getByRole('button', { name: 'No folder', exact: true })
     await expect(plain).toHaveAttribute('aria-expanded', 'false')

@@ -21,7 +21,7 @@ test('two agents in the project itself want one file: the second waits for the f
   const agents = page.locator('.react-flow__node-agent')
   const box = (name: RegExp) => agents.filter({ has: page.locator('.node-title', { hasText: name }) })
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
-  await level(page, 'auto_edit')
+  await level(page, 'full_auto')
 
   await page.getByLabel('Message', { exact: true }).fill('two coders share a file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

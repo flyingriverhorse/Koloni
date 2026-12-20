@@ -2,7 +2,7 @@ import { X } from '@phosphor-icons/react'
 import { type CSSProperties, type DragEvent, useEffect, useRef, useState } from 'react'
 import type { Category, Colour, Role } from '../api/types'
 import { fold } from '../shell/fold'
-import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, hasSwitch } from './chart'
+import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, canSwitch } from './chart'
 
 /** What changes the roles' categories (the store's methods, by their names). Each throws ApiError. */
 export interface CategoryActions {
@@ -84,14 +84,13 @@ export function CategoryForm({
   )
 }
 
-type Filter = 'all' | 'loose' | 'off'
-const teamsText = (n: number) => (n === 0 ? 'no team' : n === 1 ? '1 team' : `${n} teams`)
+type Filter = 'all' | 'off'
 /** A category's Delete, as its menu says it: one that still has roles says to move them first. */
 const deleteTitle = (roles: number) =>
   roles ? `Delete — move its ${roles === 1 ? 'role' : `${roles} roles`} first` : 'Delete'
 
 interface Props {
-  /** Every role the library shows: not the Lead, not a team's lead. */
+  /** Every role the library shows: not the Lead. */
   roles: Role[]
   categories: Category[]
   selected: string | null
@@ -99,16 +98,14 @@ interface Props {
   onSwitch: (role: Role, on: boolean) => void
   /** A role dropped on a category's heading: put in it. */
   onKind: (role: Role, key: string) => void
-  /** A drag from here begins (the role) or ends (null): the open team shows where it may land. */
-  onDrag: (role: Role | null) => void
   actions?: CategoryActions
   act: (work: Promise<void> | undefined) => void
-  /** A narrow window's drawer (slice 63b): open over the teams, and what closes it. */
+  /** A narrow window's drawer (slice 63b): open over the page, and what closes it. */
   open: boolean
   onClose: () => void
 }
 
-/** The roles (slice 63b): each once, by category, folded or not; found by name, in no team or off; dragged into a team's stage. */
+/** The roles (slice 63b): each once, by category, folded or not; found by name or off; dragged onto a category. */
 export function RoleLibrary({
   roles,
   categories,
@@ -116,7 +113,6 @@ export function RoleLibrary({
   onOpen,
   onSwitch,
   onKind,
-  onDrag,
   actions,
   act,
   open,
@@ -133,9 +129,8 @@ export function RoleLibrary({
     if (open) search.current?.focus()
   }, [open])
   const wanted = fold(words.trim())
-  const loose = roles.filter(role => role.teams.length === 0)
   const off = roles.filter(role => !role.enabled)
-  const shown = (filter === 'loose' ? loose : filter === 'off' ? off : roles).filter(
+  const shown = (filter === 'off' ? off : roles).filter(
     role => !wanted || fold(`${role.name} ${role.description}`).includes(wanted),
   )
   // Looking for some, a category with none of them is left out; else every one stands, an empty one too.
@@ -188,7 +183,6 @@ export function RoleLibrary({
           {(
             [
               ['all', 'All'],
-              ['loose', `In no team · ${loose.length}`],
               ['off', `Off · ${off.length}`],
             ] as const
           ).map(([one, title]) => (
@@ -303,12 +297,7 @@ export function RoleLibrary({
                   key={role.id}
                   className={`lib-row${role.enabled ? '' : ' lib-row-off'}${selected === role.id ? ' lib-row-chosen' : ''}`}
                   draggable
-                  onDragStart={e => {
-                    e.dataTransfer.setData('text/plain', `${FROM_LIBRARY} ${role.id}`)
-                    // (After the drag has begun: changing the page under it inside dragstart stalls Chrome's drag.)
-                    setTimeout(() => onDrag(role))
-                  }}
-                  onDragEnd={() => onDrag(null)}
+                  onDragStart={e => e.dataTransfer.setData('text/plain', `${FROM_LIBRARY} ${role.id}`)}
                 >
                   <span className="lib-grip" aria-hidden="true">
                     ⋮⋮
@@ -321,12 +310,9 @@ export function RoleLibrary({
                   >
                     <Avatar name={role.name} colour={colourVar(group.colour)} />
                     <span className="lib-row-name">{role.name}</span>
-                    <span className={`lib-uses${role.teams.length ? '' : ' lib-uses-none'}`}>
-                      {teamsText(role.teams.length)}
-                    </span>
                   </button>
-                  {/* The Lead and the Planner are always there: no switch. */}
-                  {hasSwitch(role) && (
+                  {/* The Lead is always there: no switch. */}
+                  {canSwitch(role) && (
                     <input
                       type="checkbox"
                       role="switch"
@@ -354,8 +340,7 @@ export function RoleLibrary({
         </button>
       )}
       <p className="muted role-lib-foot">
-        Drag a role into a team’s stage, or onto a category. Click one to open it. A category is a label to find roles
-        by: it changes no team’s stages.
+        Drag a role onto a category to move it there. Click one to open it. A category is a label to find roles by.
       </p>
     </aside>
   )

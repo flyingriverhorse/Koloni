@@ -233,13 +233,14 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     client, model = make_client(
         {
             "Lead": [SPAWN_BOTH, text("done")],
-            "Coder": [write("AGENTS.md"), text("A done")],
-            "Tester": [step(call("run_command", {"command": "pytest"}, "c")), text("B done")],
+            "Coder": [write(".github/AGENTS.md"), text("A done")],
+            "Tester": [step(call("run_command", {"command": "rm -rf build"}, "c")), text("B done")],
         }
     )
     # sub-agents open without asking; their work asks (no git here: each works in the project
-    # itself, and the Coder's write of AGENTS.md, which steers agents, waits on its own card)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    # itself, and the Coder's write of .github/AGENTS.md, which steers agents, waits on its own
+    # card; the Tester's line deletes: its card waits at Full auto)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])
     assert snap["runs"][0]["status"] == "waiting_approval"
     change, asked = snap["file_changes"][0], snap["commands"][0]
@@ -257,10 +258,10 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
-    # (the Coder's AGENTS.md, taken in while the Tester's command waited, is not the command's)
+    # (the Coder's .github/AGENTS.md, taken in while the Tester's command waited, is not the command's)
     assert snap["questions"] == [], snap["questions"]
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "AGENTS.md").read_text() == "x\n"
+    assert (project_dir / ".github/AGENTS.md").read_text() == "x\n"
 
 
 def test_stop_ends_every_agent_at_work(make_client, wait_run, project_dir):

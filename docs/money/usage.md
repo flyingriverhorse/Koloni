@@ -92,8 +92,7 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
   bell ([The bell](../use/chat-and-canvas.md#writing-a-message)) -, the top bar's pill shows it, and an
   agent at work is told to do what its task needs and no more.
 - At 100%, a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on
-  anyway** or **Cancel**. **Learn** on a knowledge asks the same way. A recipe's draft on the Agents page counts
-  toward it but is not held back by it.
+  anyway** or **Cancel**. **Learn** on a knowledge asks the same way.
 - Work on a model with no price is not counted.
 - If your prices are in more than one currency, the budget is held for each currency on its own (KOLONİ knows no
   exchange rate, and never adds one to another): over it in any one, a new message asks. The top bar's pill, the
@@ -124,7 +123,9 @@ tab on the Models page. See [Limits](../models/limits.md).
 
 For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is used, from what each
 CLI last reported. Copilot's chat requests and premium requests show apart
-([Copilot on your GitHub account](../models/copilot.md#plan-limits)). Near the limit (90%), KOLONİ tells you. On the Usage page, **Plan limits** shows the
+([Copilot on your GitHub account](../models/copilot.md#plan-limits)). Near the limit (90%), KOLONİ tells you. A plan
+used up that your account's credits carry on says "on credits" beside its meter, how many are left on hover; its
+row of **Plan limits** says the number ("on credits: 15,476.37 left"). On the Usage page, **Plan limits** shows the
 same with **Check now**: "These are the limits of the account the CLI on this machine is signed in to." Where
 a subscription steps down a tier (its **Limits** on the Models page), a line on its bar marks that share; past it
 the bar turns orange and its row says so: "Past 80%: a model picked by tier on it is one tier lower".

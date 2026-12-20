@@ -4,6 +4,7 @@ import { Markdown } from '../chat/Markdown'
 import type { ToolCall } from '../api/types'
 import { TOOL_STATUS, ToolRow } from '../chat/ToolRow'
 import { CommandRow } from '../commands/CommandRow'
+import { commandsOf } from '../commands/CallCommands'
 import { StatusLabel } from '../shell/StatusLabel'
 import type { ConvState } from '../state/applyEvent'
 import {
@@ -42,8 +43,9 @@ export function OwnSubAgentWork({ state, call, onOpenChange }: Props) {
         if (isOwnSubAgent(inner)) {
           return <OwnSubAgentBlock key={inner.id} state={state} call={inner} onOpenChange={onOpenChange} />
         }
-        const ran = state.commands.find(c => c.tool_call_id === inner.id)
-        if (ran) return <CommandRow key={inner.id} command={ran} failed={inner.status === 'failed'} />
+        const ran = commandsOf(state.commands, inner.id)
+        if (ran.length)
+          return ran.map(one => <CommandRow key={one.id} command={one} failed={inner.status === 'failed'} />)
         const change = state.fileChanges.find(f => f.tool_call_id === inner.id)
         if (change) {
           return (

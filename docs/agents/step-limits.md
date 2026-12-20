@@ -14,8 +14,9 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 - A CLI run **One session per agent** takes one step for each message it writes.
 - A CLI working with its own tools (**Native**) takes steps KOLONİ does not see: it sees its calls of
   KOLONİ's tools, and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
-- The Orchestrator's own tools beside its agents have limits for each answer: `ask_advisor` 3 asks,
-  `note_decision` 10 notes; past them a call is refused and it goes on. See
+- The Orchestrator's `ask_advisor`, where the advisor is paid per token, has a limit for each answer: 3 asks
+  unless you change **Advisor asks in one answer, where it is paid per token** (empty: no limit); past them a call is
+  refused and it goes on. An advisor on a subscription is not counted. See
   [What the Orchestrator has while its agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 - A speaker in a discussion counts no steps either: its speech ends when its model ends it, and the
   discussion's rounds and token budget hold the talk ([Discussions](discussions.md#when-it-ends)).
@@ -36,7 +37,7 @@ steps**. They are gone; a value you had set stays in the database and is read by
 
 ### The Orchestrator: no step count
 
-The Orchestrator leads each answer: it opens the agents and teams, passes messages on and says what came of it.
+The Orchestrator leads each answer: it opens the agents, passes messages on and says what came of it.
 Like every agent, it counts no steps. What stops it:
 
 - its work is done;
@@ -72,7 +73,7 @@ Something moves when a file changes - for a sub-agent, a file it changed itself 
 change starts none of its counts again); for the Orchestrator, any file of its answer -, it opens an
 agent, or it sends a message to one it had not written to among its last three.
 A command that succeeds is judged by what it said, like any call. A call with other arguments, or one
-that gets a new result (a team's report), is new; the same call made several times in one step
+that gets a new result (an agent's report), is new; the same call made several times in one step
 counts once. From the third repeat of a call on, the agent is told with its result what is
 repeating; from the third same message, that is on the agent's record, where its opener reads it.
 
@@ -110,7 +111,7 @@ up where one may be picked. Last comes the rule:
 > stronger model (tier), or do it yourself.
 
 An agent that failed any other way - its provider, your **Stop** (also during its last step, below),
-the Orchestrator's `stop_agent`, a Stop of its team, its role's tokens - is reported as before, with
+the Orchestrator's `stop_agent`, its role's tokens - is reported as before, with
 no such line. Gone on with in a later answer, the Orchestrator
 is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
 a stronger model rather than the same task again."
@@ -132,8 +133,8 @@ the call that stopped it; a call it makes after that ends it, and is not run.
 - Whatever happens to the agent in it - its word, its time running out, its provider failing - it
   ends failed, with the loop guard's reason, never finished. A **Stop**, or the message's token limit
   met in it, ends it as they always do.
-- There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), of its
-  team, or of the answer that waits for it -, a token or money limit, its provider failing, the clock below (it ends the
+- There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), or of
+  the answer that waits for it -, a token or money limit, its provider failing, the clock below (it ends the
   agent's work from outside), for a CLI working with its own tools (nothing reaches it between its
   steps), or for the Orchestrator itself (its end is the answer's). A Stop during its last step ends it
   as a Stop: its Orchestrator hears of your Stop, with no rule.
@@ -150,8 +151,7 @@ stopped twice in this answer for going round in circles or moving nothing. Open 
   names a provider paid per token, this no is not taken as your no to that provider.
 - The Orchestrator never answers this card for you - at **Full auto** too, you there or not.
 
-Each stop counts once. The steps of a team's recipe are not counted, and the count ends with the
-answer.
+Each stop counts once, and the count ends with the answer.
 
 #### What the Orchestrator sees before that
 
@@ -232,8 +232,7 @@ the call that set its clock going). Its thinking, and a retry of its own, are no
 gives no word and no call for the minutes is told, then stopped, as above.
 
 The Orchestrator has no such clock (above). An agent answering a message and
-a speaker in a discussion have none; an agent at a step of a team's recipe is told, but not stopped
-by it.
+a speaker in a discussion have none.
 
 What neither the loop guard nor this clock sees:
 

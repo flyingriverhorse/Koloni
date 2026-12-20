@@ -17,7 +17,7 @@ const REPORTS = [
     'Debugger',
     'The docs now match the server, and python -m unittest discover -s tests passes with the new routes in it as well.',
     // (In ledger.did's own wording: drawn as a list, its long names cut in the middle.)
-    `read 1 file, wrote 2 ("docs/api.md", "${WRITTEN}"), ran 1 command, last test run passed ("${RAN}", exit 0: checked already - no need to run it again), 0 web`,
+    `read 1 file, wrote 2 ("docs/api.md", "${WRITTEN}"), ran 1 command, last test run passed, exit 0: "${RAN}" (checked already - no need to run it again), 0 web`,
   ],
   [
     'tst',

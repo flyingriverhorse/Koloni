@@ -1,16 +1,14 @@
 """Roles: what an agent is for and which tools it may use."""
 
-import itertools
 import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import NamedTuple
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Category, Flag, Role, RoleTeam, Team
+from app.db.models import Category, Flag, Role
 
 # view_image reads a file too, so whoever reads files is given it.
 READ = ("list_dir", "read_file", "search", "view_image")
@@ -43,9 +41,13 @@ DIAGRAM = ("diagram_image",)
 # add_skill only proposes: a skill is added on the user's card; so does ask_folder
 # a folder outside the project. add_task and change_task do not since 0.2.0: a task is added or
 # changed at once, on the record, for the user to remove or reopen.
-# shortcut: the Lead holds every tool, so the backlog's four schemas (some 500 tokens) ride on
-# each of its steps - it must have them to hand them on (`effective_tools`). Tell "may hand
-# on" apart from "offered to itself" if small local models suffer for it.
+# The Lead holds every tool by default; its tiles say only what it is offered itself - a sub-agent
+# is bounded by its own role's (`effective_tools`, `AgentRunner._caps`).
+# Tiles that work only where the role uses a knowledge here (`knows`): offered only then
+# (`AgentRunner._open_agent`). lookup reads that knowledge's pages; learn (an expert's: a role that
+# uses one in full) reads its sources again.
+LEARN = "learn"
+LOOKUP = "lookup"
 ALL_TOOLS = (
     *READ,
     *WRITE,
@@ -66,11 +68,18 @@ ALL_TOOLS = (
     "add_task",
     "change_task",
     "assess_task",
+    LEARN,
+    LOOKUP,
     "post_note",
     "read_notes",
     "remember",
     "recall",
 )
+# The tiles an expert is made with (Agents → Expert, create_role with sources), as ticked tiles the
+# user may untick: to look its knowledge up, to learn it again, and to ask "Not in my documents -
+# allow a web search?" (`knowledge.brief`). A role given a knowledge later gets lookup ticked
+# (and learn, in full: `knowledge_page.use`).
+EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # KOLONİ's own tools the user may switch off on the Tools page - then no agent is
 # offered one, whatever its role lists (`app.agent`, `_offered`).
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
@@ -105,21 +114,12 @@ NOTEBOOK = ("post_note", "read_notes")
 # The project's memory: a note in its journal changes nothing in the project either.
 MEMORY = ("remember", "recall")
 LEAD = "Lead"
-# An expert advises and reads only (`expert_tools`); `learn` is offered to it on top of its
-# role's tools, as `show` is to every agent (`app.agent`), not one a role lists. What it may hold:
-# reading, and talking with the team - no web of its own, no agent or role it opens.
-LEARN = "learn"
-# Offered so too, to any role that uses a knowledge (`knows`) - it reads only
-# that knowledge's pages. Not in `EXPERT_MAY`, as no role lists it.
-LOOKUP = "lookup"
-EXPERT_MAY = (*READ, "ask_user", "message_agent", "discuss", *NOTEBOOK, *MEMORY)
 # The To-do list's two roles (their old titles were company jargon),
 # named for KOLONİ's hive - by these constants, never by words written out, so a later rename
 # reaches every place. A role of the user's own that had one of these names keeps it; the built-in
 # then bears BUILT_IN after its name (migration 0174) - `builtin_name` reads it back.
 HIVE_KEEPER = "Hive keeper"
 SCOUT = "Scout"
-JUDGE = "Judge"
 BUILT_IN = " (built-in)"
 _BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where that was taken too)
 # What the two were named before 0.1.7 (case and spaces evened out): an agent reading older turns
@@ -144,52 +144,13 @@ class RoleSpec:
     kind: str
 
 
-# The roles that are always there: no team holds them back, and they are never off.
-ALWAYS = frozenset({LEAD, "Planner"})
-# Some roles must always be there: the built-in roles that do
-# KOLONİ's ready recipes' work are never off, and keep the tools their job needs - a team's
-# door still holds them back, as any role's (not `ALWAYS`). Migration 0161 for installs.
-CORE: dict[str, tuple[str, ...]] = {
-    "Coder": (*READ, *WRITE, "run_command"),
-    "Tester": (*READ, "run_command"),
-    "Reviewer": READ,
-    "Debugger": (*READ, *WRITE, "run_command"),
-    "Security reviewer": READ,
-}
+# The role that is always there: it is never off (the Orchestrator).
+ALWAYS = frozenset({LEAD})
 
 
-def locked_tools(role: Role) -> tuple[str, ...]:
-    """The tools a role keeps whatever the user takes away (`CORE`): none but a core role's."""
-    return CORE.get(role.name, ()) if role.builtin else ()
-
-
-# KOLONİ's ready teams, made once by migration 0065; a built-in role added later
-# joins those of them that are still there. Three since 0.1.10 (the eleven before
-# were more than a chat picks from): migration 0194 takes the others away where the user left
-# them as they came - their roles stay, and so does a team the user changed or picked.
-READY_TEAMS = {
-    "Web app": (
-        "Coder",
-        "UI designer",
-        "Tester",
-        "Reviewer",
-        "Debugger",
-        "Refactorer",
-        # No migration - `seed_builtin_roles` adds them on installs too.
-        "SEO specialist",
-        "Copywriter",
-        "Accessibility reviewer",
-    ),
-    "Docs": ("Docs writer", "Spec writer", "Translator", "Summarizer"),
-    "Quality": ("Tester", "Reviewer", "Security reviewer", "Debugger"),
-}
-# A team's stages to begin with: today's kinds of work, a role in the one of its
+# The built-in categories: today's kinds of work, a role in the one of its
 # kind (`place_in_stages`).
 STAGES = (("plan", "Plan"), ("build", "Build"), ("check", "Check"), ("write", "Write & keep up"))
-# The Data, ML and Ops categories (0103) are no stage of a team's - their roles
-# work in Build; the Data scientist, who plans the experiment, in Plan.
-STAGE_OF = {"data": "build", "ml": "build", "ops": "build"}
-DATA_SCIENTIST = "Data scientist"
 # Where a role made with no category lands: the built-in "build", while it is there.
 LANDING_KIND = "build"
 
@@ -202,38 +163,15 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
     return session.scalar(select(Category.key).order_by(Category.position)) or kind
 
 
-# A team's lead: a role its team names (`is_team_lead`), in no list of roles and
-# opened only to run its team's recipe, or its team beside another. Its kind is drawn as "lead".
-LEAD_KIND = "lead"
-LEADS = select(Team.lead_role_id).where(Team.lead_role_id.is_not(None))
-LEAD_DESCRIPTION = "Runs its team's recipe, and its stages when the team works beside another team."
 # A lead may open several agents of one role for a big job - and is not pushed to
 # do so. Role instructions are the user's, in the record: migration 0105 adds it where they
-# are still KOLONİ's words; a recipe's step says it too (`AgentRunner._where`).
+# are still KOLONİ's words.
 SPLITS = (
     "When a job is big and splits into independent parts (separate files or modules), "
     "you may give each part its own agent{within}, asked for in one reply, never the same "
     "file to two; a small job {small}."
 )
 WHO_SPLITS = SPLITS.format(within="", small="stays with you")
-# Seen live: a team's lead has no tool that writes - told a small job stayed with it, one set
-# out to write a page itself. Migration 0153 says it where its words are still KOLONİ's.
-TEAM_SPLITS = SPLITS.format(within=", within what your step draws", small="goes to one agent")
-LEAD_INSTRUCTIONS = (
-    "Run your team's stages in order with the recipe you were given. Your roles "
-    "do the work: hand every file job and every finding to the right role - you "
-    f"write no file yourself; report to the Orchestrator. {TEAM_SPLITS}"
-)
-# (discuss: a team's lead talks with its step's roles too.)
-LEAD_TOOLS = (
-    *READ,
-    "spawn_agent",
-    "ask_user",
-    "message_agent",
-    "discuss",
-    *NOTEBOOK,
-    *MEMORY,
-)
 
 
 BUILTIN_ROLES: dict[str, RoleSpec] = {
@@ -290,7 +228,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Reviews changes and reports problems.",
         "Read the code under review and report concrete problems with file and line. "
         f"Say plainly when you find none. Do not change files. {RAN}",
-        (*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
     "Researcher": RoleSpec(
@@ -331,7 +269,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Read the code as an attacker would: what comes in from outside, what is trusted, "
         "where secrets go. Report concrete problems with file and line, and how each "
         f"could be used. Say plainly when you find none. Do not change files. {RAN}",
-        (*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
     "Docs writer": RoleSpec(
@@ -514,7 +452,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         ),
         "ml",
     ),
-    DATA_SCIENTIST: RoleSpec(  # (the Researcher's tools: it writes no file)
+    "Data scientist": RoleSpec(  # (the Researcher's tools: it writes no file)
         "Designs the experiment - the hypothesis, the metric that decides it, the baseline - "
         "and says what the results show.",
         "Read the data, the code and the earlier results before you plan. Write a short plan: "
@@ -610,16 +548,6 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
-    # Asked by KOLONİ in one request, never opened as an agent (`closed`): no tools; its words
-    # sit inside KOLONİ's fixed frame (`candidates_judge.brief`). Not "check": not one who checks.
-    JUDGE: RoleSpec(
-        "Compares candidates' work on the same task and scores each against the user's request.",
-        "Weigh what the user asked for first: a change that does all of it beats one that does "
-        "part of it well. A failing or missing test counts against a candidate; a shorter change "
-        "is better only where it does as much.",
-        (),
-        "plan",
-    ),
 }
 
 
@@ -646,20 +574,16 @@ def shown_name(name: str) -> str:
     return " ".join("".join(ch if ch.isprintable() else " " for ch in name).split())
 
 
-# What people and agents read for the chat's top agent, and for a team's lead.
+# What people and agents read for the chat's top agent.
 ORCHESTRATOR = "Orchestrator"
-COORDINATOR = "lead"
 
 
-def title_of(role_name: str, team: str | None = None) -> str:
+def title_of(role_name: str) -> str:
     """A role's name in sentences and on screen.
-    The Lead role is the Orchestrator, a team's lead (`team`: its team's name) is the "<Team>
-    lead" (F640: "coordinator" until 0.2.0), any other its name as `shown_name` gives it. Its name,
-    in the API and in `spawn_agent` stays "Lead" / "<Team> lead".
+    The Lead role is the Orchestrator, any other its name as `shown_name` gives it. Its name, in
+    the API and in `spawn_agent`, stays "Lead".
     shortcut: a role of the user's own named "Orchestrator" clashes with the Lead's title in
     text only; refuse that name in `check_name` if a user is seen to make one."""
-    if team:
-        return f"{shown_name(team)} {COORDINATOR}"
     return ORCHESTRATOR if role_name == LEAD else shown_name(role_name)
 
 
@@ -693,15 +617,6 @@ def check_tools(tools: object) -> list[str]:
     if not tools:
         raise ValueError("a role needs at least one tool")
     return effective_tools(tools, None)
-
-
-def expert_tools(tools: list[str], knowledge: object) -> list[str]:
-    """The tools of a role as they are kept.
-    When `knowledge` is not None the role is an expert, which advises and reads only: a tool
-    outside `EXPERT_MAY` raises ValueError."""
-    if knowledge is not None and (beyond := [one for one in tools if one not in EXPERT_MAY]):
-        raise ValueError(f"an expert advises and reads only: it has no {', '.join(beyond)}")
-    return tools
 
 
 def name_key(name: str) -> str:
@@ -757,13 +672,10 @@ def find_role(session: Session, name: str) -> Role | None:
 
 
 def list_roles(session: Session) -> list[Role]:
-    """Built-in roles first, in their fixed order, then the rest by creation.
-    Not the teams' leads: each is its team's (`app.api.teams`)."""
+    """Built-in roles first, in their fixed order, then the rest by creation."""
     order = {name: index for index, name in enumerate(BUILTIN_ROLES)}
     roles = session.scalars(
-        select(Role)
-        .where(Role.id.not_in(LEADS))
-        .order_by(Role.created_at, literal_column("roles.rowid"))
+        select(Role).order_by(Role.created_at, literal_column("roles.rowid"))
     ).all()
     return sorted(roles, key=lambda r: (not r.builtin, order.get(builtin_name(r), 0)))
 
@@ -781,25 +693,9 @@ def was_named(name: str) -> str:
     return f" - {name.strip()} is now the {now}" if now else ""
 
 
-def find_agent_role(session: Session, name: str) -> Role | None:
-    """`find_role` for opening an agent: a team's lead is no role one is opened in.
-    Only the Orchestrator opens one, by spawn_agent (`AgentRunner._team_lead`)."""
-    role = find_role(session, name)
-    return None if role is None or is_team_lead(session, role) else role
-
-
-def is_team_lead(session: Session, role: Role) -> bool:
-    """Whether the role is a team's lead: its team says so, not its kind (a user's own kind
-    of work may read "lead")."""
-    return (
-        role.id is not None
-        and session.scalar(select(Team.id).where(Team.lead_role_id == role.id)) is not None
-    )
-
-
 def effective_tools(role_tools: Iterable[str], parent_tools: Iterable[str] | None) -> list[str]:
-    """What an agent may use: its role's tools, never more than `parent_tools` (what its
-    opener may hand on: the Orchestrator's, `AgentRunner._caps`)."""
+    """What an agent may use: its role's tools, never more than `parent_tools` (the turn's,
+    `AgentRunner._caps` - not its opener's tiles)."""
     wanted = set(role_tools)
     if parent_tools is not None:
         wanted &= set(parent_tools)
@@ -809,6 +705,15 @@ def effective_tools(role_tools: Iterable[str], parent_tools: Iterable[str] | Non
 def can_change_things(tools: Iterable[str]) -> bool:
     """Whether an agent with these tools can alter files or run commands."""
     return any(tool in tools for tool in CHANGES)
+
+
+def typed_said(typed: str, pasted: list) -> str:
+    """What the user typed of a message (`Message.typed`) with each range they pasted
+    (`Message.pasted`) cut out, a line break in its place: a typed piece never joins a pasted one,
+    and a name they typed on a pasted line's own line still counts (`names_said`)."""
+    ends = [0, *(end for _start, end in pasted)]
+    starts = [*(start for start, _end in pasted), len(typed)]
+    return "\n".join(typed[a:b] for a, b in zip(ends, starts, strict=True))
 
 
 def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
@@ -824,144 +729,17 @@ def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
     return frozenset(found)
 
 
-class Door(NamedTuple):
-    """The teams the agents of a chat keep to.
-    `teams` are the chat's rows, the user's or the Lead's; none means any role. With `lead`, the
-    Lead decides: its picks are where it starts, not a fence. Any built-in role opens beside them,
-    and before it has picked, any role does; never one only in teams the Lead may not pick."""
-
-    teams: list[Team]
-    lead: bool = False
-    # While a row's recipe runs, the roles (casefolded) its opener may open now in
-    # place of the teams', and where the recipe is, as its opener is told.
-    step: tuple[frozenset[str], str] | None = None
-
-
-def chat_teams(session: Session, conversation) -> Door:
-    """The `Door` of `closed` for the agents of a conversation now.
-    Its `teams_mode` "none" gives no teams; otherwise the chat's own rows, with `lead` set where
-    the mode is "lead"."""
-    if conversation.teams_mode == "none":
-        return Door([])
-    rows = [session.get_one(Team, row.team_id) for row in conversation.teams]
-    return Door(rows, lead=conversation.teams_mode == "lead")
-
-
-def pickable(session: Session) -> list[Team]:
-    """The teams the Lead may pick itself (`lead_may_pick`), in the Agents page's order."""
-    return list(
-        session.scalars(
-            select(Team)
-            .where(Team.lead_may_pick)
-            .order_by(Team.created_at, literal_column("teams.rowid"))
-        )
-    )
-
-
-def team_roles(session: Session, team: Team) -> list[str]:
-    """The names of a team's roles that are on, sorted, as spawn_agent takes them."""
-    return list(
-        session.scalars(
-            select(Role.name)
-            .join(RoleTeam, RoleTeam.role_id == Role.id)
-            .where(RoleTeam.team_id == team.id, Role.enabled)
-            .order_by(Role.name)
-        )
-    )
-
-
-def stage_roles(session: Session, team: Team) -> list[tuple[str, tuple[str, ...]]]:
-    """A team's stages in their order, each with the names of its roles that are on."""
-    return [
-        (
-            stage.name,
-            tuple(
-                session.scalars(
-                    select(Role.name)
-                    .join(RoleTeam, RoleTeam.role_id == Role.id)
-                    .where(RoleTeam.team_id == team.id, RoleTeam.stage_id == stage.id, Role.enabled)
-                    .order_by(Role.name)
-                )
-            ),
-        )
-        for stage in team.stages
-    ]
-
-
-def stage_order(session: Session, team: Team) -> str:
-    """The team's stages that hold a role, in order, as a team's lead with no recipe is told them.
-    For example "Plan (Spec writer) → Build (Coder)"; "" with fewer than two stages, which have no
-    order to say."""
-    held = [f"{name} ({', '.join(roles)})" for name, roles in stage_roles(session, team) if roles]
-    return " → ".join(held) if len(held) > 1 else ""
-
-
-def is_judge(role: Role) -> bool:
-    """The built-in Judge: KOLONİ asks it itself (`candidates_judge`); no agent opens it."""
-    return role.builtin and builtin_name(role) == JUDGE
-
-
-def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
+def closed(role: Role, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
-    be. It is off, or outside the chat's teams (`chat_teams`) - unless the user names it in
-    the turn's own message (`named`: `names_said`). The Lead and the Planner always may, the
-    built-in Judge never (KOLONİ asks it, `candidates_judge`). While
-    a recipe runs, its step's roles are the door (`Door.step`), whatever team they are in.
-    Where the Lead decides, a built-in role outside its picks opens too (a role of the user's
-    own keeps to them: its teams are the user's), and none only in teams it may not pick.
-    shortcut: a CLI working with its own tools (Claude Code's Agent/Task) opens sub-agents of
-    its own that never pass here: the chat's teams do not hold them; keep such a CLI from them
-    while a chat has teams if that is met."""
-    if is_judge(role):  # (before a message naming it lets it in)
-        return f"the {role.name} role is asked by KOLONİ itself to compare candidates, never opened"
-    if door.step is not None and role.builtin and role.name == LEAD:
-        # Seen live: refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.
-        return f"{door.step[1]}: no Lead is opened under the Orchestrator while a recipe runs"
+    be. It is off - unless the user names it in the turn's own message or in their answer to the
+    Orchestrator's own question (`named`: `names_said`).
+    The Lead always may."""
     if role.builtin and role.name in ALWAYS or role.name.casefold() in named:
         return None
     if not role.enabled:
         return (
             f"the {role.name} role is off: it is opened only when the user names it in "
-            "their message"
-        )
-    if door.step is not None:
-        allowed, where = door.step
-        # (Seen live: refused the Coder, the Lead asked the user which role to open.)
-        return (
-            None
-            if role.name.casefold() in allowed
-            # (Seen live: a ready row's refusal had a stronger model open a role it offered none.)
-            else f"{where}: the {role.name} role is not one of its roles now - none of its steps "
-            "is open: open no agent for it"
-            if not allowed
-            else (
-                f"{where}: the {role.name} role is not one of its roles now - open the step's role "
-                "named there now, with spawn_agent; do not ask the user which"
-            )
-        )
-    if (
-        door.lead
-        and role.teams
-        and not any(team.lead_may_pick or team in door.teams for team in role.teams)
-    ):
-        return (
-            f"the {role.name} role is only in teams the Orchestrator may not pick "
-            f"({', '.join(team.name for team in role.teams)}): the user picks those in "
-            "Teams for this chat (Manual)"
-        )
-    if (
-        door.teams
-        and not (door.lead and role.builtin)
-        # (a team's lead is no member of it, but its - G27, live: "the Backend / API lead role is
-        # in none of this chat's teams (Web app, Backend / API)")
-        and not any(
-            team in role.teams or (team.lead_role_id or "") == role.id for team in door.teams
-        )
-    ):
-        return (
-            f"the {role.name} role is neither in nor the lead of any of this chat's teams "
-            f"({', '.join(team.name for team in door.teams)}): open one of their roles. The "
-            "user changes the teams in Teams for this chat"
+            "their message or in their answer to a question of yours"
         )
     return None
 
@@ -969,83 +747,22 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
 def seed_builtin_roles(session: Session) -> None:
     """Add any built-in role that is missing; existing ones are left as the user has them -
     also a role of the user's own whose name reads as a built-in one's (`name_key`: a role is
-    opened by its name, `find_role`): then that built-in is not added - but the Judge, which
-    KOLONİ asks by its flag (`judge_role`), is, as "Judge (built-in)" (migration 0174's way). One
-    that is added joins the ready teams that hold it, where they are still there - never a team
-    of the user's own by such a name."""
+    opened by its name, `find_role`): then that built-in is not added."""
     rows = session.execute(select(Role.name, Role.builtin)).all()
     # (a built-in that bears BUILT_IN is there too: never added again beside it)
     builtins = {name_key(_BUILT_IN.sub("", name)) for name, builtin in rows if builtin}
     existing = builtins | {name_key(name) for name, _builtin in rows}
-    # (Migration 0093's rule: the ready teams are the first ever made, 0103's given their time.)
-    first = select(func.min(Team.created_at)).scalar_subquery()
-    teams = {
-        team.name: team for team in session.scalars(select(Team).where(Team.created_at == first))
-    }
     for name, spec in BUILTIN_ROLES.items():
-        key = name_key(name)
-        if key in builtins or key in existing and name != JUDGE:
+        if name_key(name) in existing:
             continue
         session.add(
             Role(
-                name=name if key not in existing else _beside(name, existing),
+                name=name,
                 description=spec.description,
                 instructions=spec.instructions,
                 tools=list(spec.tools),
                 kind=landing_kind(session, spec.kind),
                 builtin=True,
-                teams=[
-                    teams[team]
-                    for team, held in READY_TEAMS.items()
-                    if name in held and team in teams
-                ],
             )
         )
-    place_in_stages(session)
     session.commit()
-
-
-def _beside(name: str, taken: set[str]) -> str:
-    """A built-in's name where another role reads as it (`name_key`): "Judge (built-in)", else
-    "Judge (built-in 2)" ... - as `builtin_name` reads it back."""
-    return next(
-        one
-        for n in itertools.count(1)
-        if name_key(one := f"{name} (built-in{f' {n}' if n > 1 else ''})") not in taken
-    )
-
-
-def judge_role(session: Session) -> Role | None:
-    """KOLONİ's own Judge, by its flag: never a role found by the name, which may be another's
-    (`seed_builtin_roles`). None: there is none (not seeded yet)."""
-    return next(
-        (
-            r
-            for r in session.scalars(
-                select(Role).where(Role.builtin).order_by(Role.created_at, Role.id)
-            )
-            if builtin_name(r) == JUDGE
-        ),
-        None,
-    )
-
-
-def place_in_stages(session: Session) -> None:
-    """Give each role put in a team without a stage one.
-    It is the stage named after the role's kind of work where the team still has it, else the
-    team's first.
-    shortcut: matched by the stage's name, so once the user renames "Build" to "Code" a new
-    build role lands in the first stage; keep the kind a stage began as if that is felt."""
-    session.flush()
-    loose = session.execute(
-        select(RoleTeam, Role.kind, Role.name)
-        .join(Role, Role.id == RoleTeam.role_id)
-        .where(RoleTeam.stage_id.is_(None))
-    ).all()
-    titles = dict(STAGES)
-    for link, kind, name in loose:
-        stages = session.get_one(Team, link.team_id).stages
-        kind = "plan" if name == DATA_SCIENTIST else STAGE_OF.get(kind, kind)
-        named = next((s for s in stages if s.name == titles.get(kind)), None)
-        link.stage_id = (named or stages[0]).id if stages else None
-    session.flush()

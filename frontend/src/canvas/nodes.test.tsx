@@ -3,10 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
-import { type AgentData, type DiscussionData, type RequestData, type RoundData, statusWords } from './deriveGraph'
-import { AgentNode, AttachmentNode, DiscussionNode, PlanNode, RequestNode, RoundNode } from './nodes'
+import { type AgentData, type DiscussionData, type RequestData, statusWords } from './deriveGraph'
+import { AgentNode, AttachmentNode, DiscussionNode, PlanNode, RequestNode } from './nodes'
 import { useApp } from '../state/store'
-import { ToggleGroup } from './toggleGroup'
 
 /** A node as the canvas draws it, outside any canvas: only what the node itself shows. */
 function draw(node: ReactNode) {
@@ -86,13 +85,6 @@ test('the user’s (5 Nov): an agent’s node is three lines - name and model, i
   expect(lines()[0]).toBe('Coder 3 · Copilot · auto → gpt-6-luna')
 })
 
-test('whose word picked it, cut short on a narrow card, is whole under the pointer', () => {
-  draw(<AgentNode {...props('agent:kid', { ...coder, picked: "picked by KOLONİ, on the Judge's word" })} />)
-  const line = "picked by KOLONİ, on the Judge's word · 3 tools · 2 commands · 1 file"
-  expect(lines()[2]).toBe(line)
-  expect(screen.getByTitle(line)).toHaveClass('node-meta')
-})
-
 test('the user’s (21 Nov): an agent’s node opens its window from an icon at its head’s right - one action, by pointer or keyboard', async () => {
   useApp.setState({ agentWindowId: null })
   const picked = vi.fn()
@@ -115,15 +107,6 @@ test('the user’s (21 Nov): an agent’s node opens its window from an icon at 
   await userEvent.keyboard('{Enter}')
   expect(useApp.getState().agentWindowId).toBe('kid')
   expect(picked).not.toHaveBeenCalled()
-  cleanup()
-  // A finished agent's chip has it too, beside its button.
-  draw(
-    <AgentNode
-      {...props('agent:rev2', { ...coder, name: 'Reviewer 2', chip: { said: '1 blocking', colour: 'var(--warn)' } })}
-    />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: "Open Reviewer 2's window" }))
-  expect(useApp.getState().agentWindowId).toBe('rev2')
   cleanup()
   // Nothing but an agent has one.
   draw(
@@ -220,54 +203,6 @@ test('an agent at work says what it does, how long it has worked, the tokens it 
   } finally {
     vi.useRealTimers()
   }
-})
-
-test('the user’s (4 Nov): a finished agent of a step’s newest round is a chip - a button named by it and how it ended -, an earlier round a line that opens and folds', async () => {
-  draw(
-    <AgentNode
-      {...props('agent:rev2', { ...coder, name: 'Reviewer 2', chip: { said: '1 blocking', colour: 'var(--warn)' } })}
-    />,
-  )
-  const chip = screen.getByRole('button', { name: 'Reviewer 2: 1 blocking' })
-  expect(chip).toHaveTextContent(/^Reviewer 21 blocking$/)
-  expect(screen.getByText('1 blocking').style.color).toBe('var(--warn)')
-  // (Nothing of its card: its model, its tokens.)
-  expect(screen.queryByText('Local · qwen')).toBeNull()
-  cleanup()
-  const toggle = vi.fn()
-  const round: RoundData = {
-    said: 'Round 2 · 4 reviewed',
-    result: '2 blocking',
-    colour: 'var(--warn)',
-    inside: 4,
-    summary: '',
-    attention: false,
-    finished: true,
-    open: false,
-  }
-  render(
-    <ReactFlowProvider>
-      <ToggleGroup.Provider value={toggle}>
-        <RoundNode {...props('round:x', round)} />
-      </ToggleGroup.Provider>
-    </ReactFlowProvider>,
-  )
-  const line = screen.getByRole('button', { name: 'Round 2 · 4 reviewed · 2 blocking' })
-  expect(line).toHaveAttribute('aria-expanded', 'false')
-  await userEvent.click(line)
-  expect(toggle).toHaveBeenCalledWith('round:x')
-  cleanup()
-  // Something in it waits for the user: said, in the warn colour, and in its name.
-  render(
-    <ReactFlowProvider>
-      <RoundNode {...props('round:x', { ...round, attention: true, open: true })} />
-    </ReactFlowProvider>,
-  )
-  expect(screen.getByRole('button', { name: 'Round 2 · 4 reviewed · waits for you · 2 blocking' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  expect(screen.getByText('waits for you · 2 blocking').style.color).toBe('var(--warn)')
 })
 
 test('a card shows only the dots a line uses (21 Nov): every dot kept, the unused one hidden', () => {

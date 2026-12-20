@@ -624,3 +624,19 @@ def test_an_old_cards_stored_check_is_still_shown(settings, project_dir, monkeyp
         assert (card["check"]["state"], card["check"]["exit_code"]) == ("failed", 1)
         assert card["check"]["output"] == "1 failed"
         assert card["taken"] == {"waits": True, "by": None, "said": None}
+
+
+def test_a_candidates_copy_left_before_the_upgrade_stays_on_disk_with_no_card(
+    settings, project_dir, monkeypatch
+):
+    # (A recipe's candidate no pick took in, before 0.2.1: `left` on its agent's record, no card.
+    # Its work is nowhere else - the restart's sweep keeps its folder and makes no card of it.)
+    held = old_card(settings, project_dir, "runtime")
+    with make_session_factory(make_engine(settings.db_path))() as s:
+        s.execute(Merge.__table__.delete())
+        agent = s.get_one(Agent, AGENT)
+        agent.copy = {**agent.copy, "left": str(held / "tree")}
+        s.commit()
+    with upgraded(settings, monkeypatch) as client:
+        assert client.get("/api/conversations/c").json()["merges"] == []
+    assert read(held / "tree", "a.txt") == "ONE\n" and read(held / "tree", "new.txt") == "new\n"

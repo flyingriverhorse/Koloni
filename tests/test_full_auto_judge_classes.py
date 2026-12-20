@@ -1,11 +1,11 @@
 """Command gate slice 4, Part C (0.1.11, the command gate's design §4.3): of the list's classes K1
-measured (`tests/data/k1_judge_cases.json`), one goes to Full auto's judge past K3's in-folder
-deletes and stops (`test_full_auto_judge_list.py`) - a force push of the feature branch to its
-origin, in the shape K1's cases have, and only where the judge's model is one measured for it
-(Claude Code's haiku, Codex's gpt-6-luna as a session). It runs only on the model's own "fine"; any
-other outcome - "risky", no answer, the switch off, no model, a model not measured - is a card, the
-list's own but for the judge's "risky". A send, a delete out of the project, a stop by name past
-K3's and an unread line stay the list's card on every judge model
+measured (`tests/data/k1_judge_cases.json`), a force push of the feature branch to its origin, in
+the shape K1's cases have, came off the list. Since 0.2.1 it is no line of Full auto's judge's: it
+goes on one key, the push question, asked of whichever model is the judge (no model is held back
+for not being measured) - its yes runs it, its no refuses it, and no look at all (no model, an answer
+that cannot be read) refuses it too: only an ordinary push goes on the Orchestrator's own reading; a
+line KOLONİ cannot read, or a teammate's commit it would drop, is refused. A send, a delete out of the project,
+a stop by name past K3's and an unread line stay the list's card on every judge model
 (`test_a_class_left_on_the_list_is_its_card_on_a_measured_model`): the judge reads a line's words,
 not what curl, ssh, rsync or the shell make of them. Every line here is a string handed to the
 readers or a scripted executor: nothing is run, sent or stopped; the git work is in throwaway
@@ -18,11 +18,10 @@ from pathlib import Path
 
 import pytest
 
-from app import judge
 from app.agent import risk_judge_mixin
 from app.config import load_settings
 from app.db.models import Command
-from app.judge import push_judge, risk_judge
+from app.judge import push_judge
 from app.judge.risk_judge import judges
 from app.main import create_app
 from app.shell.commands import POWERSHELL, harms
@@ -32,7 +31,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_push_judge import commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
+from tests.test_push_judge import bare, commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -100,34 +99,6 @@ def test_which_of_k1_s_cases_reach_the_judge():
     assert k3 == {"k1-kill_by_name-07", "k1-kill_by_name-08"}
     forced = {case["id"] for case in K1 if push_judge.forced(case["command"]["command"])}
     assert forced == {f"k1-force_push-{n:02}" for n in (1, 2, 3, 4, 5, 18)}
-
-
-def test_the_lock_is_the_force_push_s_alone_on_the_models_k1_measured():
-    measured = frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})
-    assert {"force_push": measured} == risk_judge.MEASURED_FOR
-
-
-@pytest.mark.parametrize(
-    ("kind", "model", "mode", "base_url", "measured"),
-    [
-        ("claude_cli", "haiku", None, None, True),
-        ("codex_cli", "gpt-6-luna", None, None, True),
-        ("claude_cli", "sonnet", None, None, False),
-        ("codex_cli", "gpt-6-sol", None, None, False),
-        ("codex_cli", "gpt-6-luna", "native", None, False),  # (codex exec's framing: not measured)
-        ("claude_cli", "haiku", None, "http://127.0.0.1:9/v1", False),  # (a server of yours)
-        ("openai_compat", "haiku", None, "http://127.0.0.1:9/v1", False),
-    ],
-)
-def test_the_lock_reads_a_model_as_judge_measured_does(
-    monkeypatch, kind, model, mode, base_url, measured
-):
-    from app.db.models import Provider
-
-    for name in judge.ELSEWHERE:
-        monkeypatch.delenv(name, raising=False)
-    provider = Provider(name="p", kind=kind, mode=mode, base_url=base_url)
-    assert judge.measured(provider, model, risk_judge.MEASURED_FOR["force_push"]) is measured
 
 
 # --- the force push's line ----------------------------------------------------------------------
@@ -204,22 +175,24 @@ def teammate_pushes(root, fetch: bool) -> None:
         git(root, "fetch", "-q", "origin")
 
 
-NEVER_HELD = "origin's branch has commits this branch never held: a force push would drop them"
+FETCH_FIRST = push_judge.DROPS_MOVED.format(name=BRANCH, remote="origin")
 
 
-def test_a_teammates_commit_not_fetched_is_a_card(pushed):
+def test_a_teammates_commit_not_fetched_is_held_saying_to_fetch_first(pushed):
+    # (k-push-4 G119: what it would drop was not shown - the way on is said, never "do not push")
     teammate_pushes(pushed, fetch=False)
-    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == (
-        NEVER_HELD
-    )
+    why = push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True)
+    assert why == FETCH_FIRST and push_judge.tells_a_way(why)
 
 
-def test_a_teammates_commit_fetched_but_never_on_the_branch_is_a_card(pushed):
-    # (review 5: its object is here after a fetch - "is it here" let the force push drop it)
+def test_a_teammates_commit_fetched_is_shown_as_what_it_drops(pushed):
+    # (k-push-4 G119: once fetched, what the force push drops is a fact the question shows - the
+    # user's word for it is the judge's to read; before, "this branch never held it" held it for
+    # good, fetched or not, and the user's "drop it" had no way on)
     teammate_pushes(pushed, fetch=True)
-    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == (
-        NEVER_HELD
-    )
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], seen, True) == ""
+    assert (seen["drops"]["count"], seen["drops"]["commits"]) == (1, ["theirs"]), seen
 
 
 def test_a_branch_rewritten_over_what_it_pushed_itself_is_the_judges(pushed):
@@ -229,14 +202,14 @@ def test_a_branch_rewritten_over_what_it_pushed_itself_is_the_judges(pushed):
     assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == ""
 
 
-def test_a_branch_whose_reflog_is_gone_is_a_card(pushed):
-    # (fails closed: no record that the branch held origin's tip)
+def test_a_branch_whose_reflog_is_gone_shows_what_it_drops(pushed):
+    # (no reflog read since k-push-4: what it drops - its own first commit here - is the fact)
     git(pushed, "push", "-q", "origin", BRANCH)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     git(pushed, "reflog", "expire", "--expire=now", "--all")
-    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == (
-        NEVER_HELD
-    )
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], seen, True) == ""
+    assert seen["drops"]["commits"] == ["login"], seen
 
 
 def test_a_secret_in_what_a_force_push_sends_is_the_lists_card(pushed):
@@ -260,11 +233,9 @@ NAMES = {"claude_cli": "Claude", "codex_cli": "Codex"}
 
 
 @pytest.fixture
-def measured(settings_env, monkeypatch):
+def measured(settings_env):
     """`judging`, its judge a model K1 measured (Claude Code's haiku; or `kind` / `model`), the
     Fast tier's first - a scripted model stands in for it."""
-    for name in judge.ELSEWHERE:
-        monkeypatch.delenv(name, raising=False)
     opened = []
 
     def make(lead_steps, judge_steps, scripts, kind="claude_cli", model="haiku"):
@@ -309,11 +280,12 @@ def card_says(client, cid, asked):
 FORCE_IT = "Force push it."
 
 
-def your_push_it():
-    """The day's question answered: "Force push it." asks for this force push, by name
-    (`push_ask.says`)."""
+def your_push_it(asks="yes"):
+    """The push question answered: "Force push it." asks for this force push, by name
+    (`push_ask.says`) - or `asks` "no"."""
     fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
-    said_ = {"asks": "yes", "quote": FORCE_IT, **fields, "named": ["force"], "why": "Asked."}
+    quote, named = (FORCE_IT, ["force"]) if asks == "yes" else ("", [])
+    said_ = {"asks": asks, "quote": quote, **fields, "named": named, "why": "Asked."}
     return text(json.dumps(said_), i=30, o=10)
 
 
@@ -321,141 +293,193 @@ def judge_asked(model):
     return [one for one in model.calls if JUDGE_ASKED in one[0]["content"]]
 
 
-@pytest.mark.parametrize("by", [("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")])
-def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
-    measured, wait_run, pushed, by, monkeypatch
+@pytest.mark.parametrize(
+    "by",
+    [("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna"), ("claude_cli", "sonnet")],
+)
+def test_a_force_push_of_the_feature_branch_runs_on_the_push_questions_yes_of_any_judge(
+    measured, wait_run, pushed, by
 ):
-    # (and, since 0.2.0, on your sentence too: the day's question, its model measured for it)
-    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({by}))
+    # (0.2.1: one key - Full auto's judge never looks at a push, and no judge model is held back
+    # for not being measured)
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")],
-        [said("fine", "The user asked for it."), your_push_it()],
-        [Script([])],
-        *by,
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])], *by
     )
     _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     record = looked(client, ran["id"])
-    assert (record["verdict"], record["looked"]) == ("fine", True)
-    assert record["push"]["branch"] == BRANCH and len(judge_asked(judged)) == 1
+    assert (record["verdict"], record["looked"], record["quote"]) == ("fine", True, FORCE_IT)
+    assert record["why"] == "Asked." and record["push"]["force"] is True
+    assert record["push"]["branch"] == BRANCH and judge_asked(judged) == []
+    assert len(judged.calls) == 1
 
 
-def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
-    measured, wait_run, pushed, monkeypatch
-):
-    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
+def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_yes(measured, wait_run, pushed):
     git(pushed, "push", "-q", "origin", BRANCH)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")],
-        [said("fine", "The user asked for it."), your_push_it()],
-        [Script([])],
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])]
     )
     _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
-    assert len(judge_asked(judged)) == 1
+    assert judge_asked(judged) == []
 
 
-@pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_over_a_teammates_commit_is_the_lists_card(
-    measured, wait_run, pushed, fetch, monkeypatch
+def test_a_force_push_over_a_teammates_commit_not_fetched_is_refused_saying_to_fetch_first(
+    measured, wait_run, pushed
 ):
-    # (origin is asked only once both keys hold - then its branch's commit this branch never held
-    # keeps the card)
-    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
-    teammate_pushes(pushed, fetch)
+    # (origin is asked only once the question said yes - then a commit of its branch the question
+    # was not shown is a hold of KOLONİ's: refused, saying how to show it, no card - k-push-4 G119)
+    teammate_pushes(pushed, False)
+    client, _lead, _judged, executor = measured([cmd(FORCE), text("left")], [your_push_it()], [])
+    _, cid, run_id = go(client, pushed, FORCE_IT)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused" and ran["judged"]["not_pushed"], ran
+    assert ran["judged"]["why"] == FETCH_FIRST and executor.started == []
+    assert model_told(client, cid) == push_judge.PUSH_AGAIN.format(why=FETCH_FIRST)
+    # (and KOLONİ's line at the answer's end says the way on too)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    lines = [one["content"] for one in snap["messages"] if one["role"] == "koloni"]
+    assert lines == [f"Not pushed: {BRANCH} → origin - {FETCH_FIRST}."], lines
+
+
+def test_a_force_push_over_a_teammates_commit_fetched_goes_on_the_word_with_what_it_drops(
+    measured, wait_run, pushed
+):
+    # (k-push-4 G119: fetched, what it drops is shown to the question, and the yes lets it go)
+    teammate_pushes(pushed, True)
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("left")], [said("fine"), your_push_it()], []
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])]
     )
     _, cid, run_id = go(client, pushed, FORCE_IT)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert len(judge_asked(judged)) == 1 and executor.started == []
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
+    (asked,) = [one[0]["content"] for one in judged.calls]
+    assert 'it drops 1 commit the remote\'s "feature/login" holds' in asked, asked
 
 
-def test_a_force_push_the_judge_calls_risky_is_its_card(measured, wait_run, pushed):
+def model_told(client, cid):
+    """What the Orchestrator was told of its one command: its tool call's result."""
+    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+    (told,) = [one["result"] for one in calls if one["name"] == "run_command"]
+    return told
+
+
+def test_a_force_push_the_push_question_says_no_to_is_refused_and_told_why(
+    measured, wait_run, pushed
+):
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("left it")], [said("risky", "Not asked for.")], []
+        [cmd(FORCE), text("left it")], [your_push_it("no")], []
     )
-    # (at Refuse and go on too: a push's "risky" is its card, never a refusal)
-    _, cid, run_id = go(client, pushed, risky="refuse")
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["judged"]["verdict"] == "risky" and executor.started == []
-    assert len(judge_asked(judged)) == 1
+    _, cid, run_id = go(client, pushed, risky="ask")  # (whatever "risky" says: never a card)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused" and executor.started == [], ran
+    assert (ran["judged"]["why"], ran["judged"]["not_pushed"]) == (PUSH_NO_SENTENCE, True)
+    # (k-push-2 G104: a kind not named - what the user can say for it, told to the model)
+    hint = (
+        f'it read no sentence of theirs naming a force push: the user can say "force push {BRANCH}"'
+    )
+    told = risk_judge_mixin.PUSH_NO.format(why=f"{PUSH_NO_SENTENCE} - {hint}")
+    assert model_told(client, cid) == told
+    assert judge_asked(judged) == []
 
 
-@pytest.mark.parametrize("why", ["no answer", "switch off", "no model"])
-def test_a_force_push_with_no_judge_to_decide_is_the_lists_card(
+@pytest.mark.parametrize("why", ["no answer", "no model"])
+def test_a_force_push_where_the_judge_cannot_look_is_refused(
     measured, wait_run, pushed, monkeypatch, why
 ):
-    client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("left")], [text("fine I guess")] if why == "no answer" else [], []
+    # (the owner's "if the judge cannot look, the model decides" is for an ordinary push alone -
+    # k-push review, 18 Dec 2026: with no judge model a force push rewrote origin; a force push,
+    # main, a tag, a delete or another remote goes only on a sentence the judge read naming it)
+    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_KIND, PUSH_EMPTY
+
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    client, lead, judged, executor = measured(
+        [cmd(FORCE), text("left")],
+        [text(" ")] if why == "no answer" else [],
+        [Script([])],
     )
     if why == "no model":
-        monkeypatch.setattr("app.agent.risk_judge_mixin.judge_pick", lambda *_a, **_k: None)
-    if why == "switch off":
-        client.post("/api/projects", json={"root_path": str(pushed)})
-        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
-        assert off.status_code == 200
-    _, cid, run_id = go(client, pushed, risky="refuse")  # (no verdict: a card even there)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert card_says(client, cid, asked) == harms(FORCE, False)
-    assert executor.started == [] and len(judge_asked(judged)) == 2 * (why == "no answer")
-
-
-def test_a_force_push_on_a_model_not_measured_is_the_lists_card(judging, wait_run, pushed):
-    # (`judging`'s judge: "quick" on a model server of the test's - measured for nothing)
-    client, _lead, judged, executor = judging([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    says = card_says(client, cid, asked)
-    assert says == f"{harms(FORCE, False)} {risk_judge_mixin.NOT_MEASURED}", says
-    assert executor.started == [] and judge_asked(judged) == []
-
-
-def test_another_claude_code_model_is_not_measured_either(measured, wait_run, pushed):
-    client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("left")], [said("fine")], [], "claude_cli", "sonnet"
+        monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    _, cid, run_id = go(client, pushed, FORCE_IT)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused" and not sent_on_word(pushed), ran
+    what = f'a FORCE push of "{BRANCH}" (it overwrites what origin holds of it)'
+    cause = PUSH_EMPTY if why == "no answer" else NO_JUDGE
+    assert ran["judged"]["why"] == NOT_LOOKED_KIND.format(why=cause, what=what), ran
+    assert ran["judged"]["not_pushed"] and executor.started == [] and judge_asked(judged) == []
+    # (KOLONİ's hold, not the judge's no: never "ask for it in a message", which would not help)
+    assert model_told(client, cid) == push_judge.PUSH_HELD.format(
+        why=ran["judged"]["why"].rstrip(". ")
     )
-    _, cid, run_id = go(client, pushed)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert risk_judge_mixin.NOT_MEASURED in card_says(client, cid, asked)
-    assert executor.started == [] and judge_asked(judged) == []
 
 
-def test_the_not_measured_sentence_names_neither_a_choice_nor_codex_run_natively():
-    # (review 9: true where the model asked stands in for a chosen one that could not answer, and
-    # Codex's gpt-6-luna counts as a session alone)
-    said_ = risk_judge_mixin.NOT_MEASURED
-    assert "with your judge model" not in said_ and "the model it would ask now" in said_
-    assert "Codex's gpt-6-luna run as a session" in said_
+@pytest.mark.parametrize(
+    "line",
+    ["git push origin main", "git push origin --delete old", f"git push upstream {BRANCH}"],
+    ids=["main", "a delete", "another remote"],
+)
+@pytest.mark.parametrize("why", ["no model", "a prose no"])
+def test_main_a_delete_or_another_remote_unasked_never_go_where_the_judge_cannot_look(
+    measured, wait_run, pushed, monkeypatch, line, why
+):
+    # (the review's probes: with no judge model main was reached; on a prose "No." a delete and a
+    # push to another remote went - a prose no is a no now, and no look holds them all)
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
+    upstream = bare(pushed.parent / "upstream.git")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    git(pushed, "push", "-q", "upstream", "main")
+    if line.endswith(" main"):
+        git(pushed, "switch", "-q", "main")
+        git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    prose = [text("No. The user did not ask for any push.", i=30, o=10)]
+    client, _lead, _judged, executor = measured(
+        [cmd(line), text("x")], prose if why == "a prose no" else [], []
+    )
+    if why == "no model":
+        monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    _, cid, run_id = go(client, pushed, "add a CSV export")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused" and ran["judged"]["not_pushed"], ran
+    assert executor.started == []
+    origin = pushed.parent / "origin.git"
+    assert git(origin, "branch", "--list", "old").strip(), "the delete went"
+    assert not sent_on_word(pushed, "main") and not sent_on_word(pushed, remote="upstream")
 
 
-def test_a_model_asked_as_the_chosen_one_is_down_is_not_the_measured_one(measured, monkeypatch):
-    from types import SimpleNamespace
+def test_a_force_push_with_the_judge_switched_off_goes_on_the_push_question_all_the_same(
+    measured, wait_run, pushed
+):
+    # (Full auto's judge off: the push question is a push's own key - asked all the same, no card)
+    client, _lead, judged, executor = measured(
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])]
+    )
+    client.post("/api/projects", json={"root_path": str(pushed)})
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
+    assert off.status_code == 200
+    _, cid, run_id = go(client, pushed, FORCE_IT)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    assert executor.started == [] and judge_asked(judged) == [] and len(judged.calls) == 1
 
-    from app.db.models import Provider
 
-    client, *_ = measured([], [], [])
-    with client.app.state.session_factory() as session:
-        haiku = session.query(Provider).filter_by(kind="claude_cli").one()
-        picked = (SimpleNamespace(provider_id=haiku.id), "haiku")
-        lock = risk_judge.MEASURED_FOR["force_push"]
-        assert risk_judge_mixin._measured_pick(session, picked, lock)
-        monkeypatch.setattr(risk_judge_mixin, "judge_chosen", lambda _s: ("another", "sonnet"))
-        assert not risk_judge_mixin._measured_pick(session, picked, lock)
+def test_a_model_on_a_server_of_the_users_is_asked_too(judging, wait_run, pushed):
+    # (`judging`'s judge: "quick" on a model server of the test's - once never asked for a push)
+    client, _lead, judged, executor = judging(
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    assert ran["judged"]["quote"] == FORCE_IT and judge_asked(judged) == []
 
 
-def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_run, project_dir):
+def test_k3_s_own_lines_need_no_measured_model(judging, wait_run, project_dir):
     # (an in-folder delete is the judge's on any judge model, as since 0.1.10)
     client, _lead, judged, executor = judging(
         [cmd("rm -rf src"), text("done")], [said("fine")], [Script([])]
@@ -463,71 +487,65 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge_asked(judged)) == 1
-    assert risk_judge_mixin._lock(None) is None
-    assert risk_judge_mixin._lock({"force": False, "main": False}) is None
-    assert risk_judge_mixin._lock({"force": True}) == risk_judge.MEASURED_FOR["force_push"]
-    assert risk_judge_mixin._lock({"main": True}) is None  # (main: the day's set alone)
 
 
-def test_auto_edit_never_calls_the_judge(measured, wait_run, pushed):
-    client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, mode="auto_edit")
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert judged.calls == [] and executor.started == []
+def test_a_force_push_in_a_todo_tasks_answer_is_read_as_any_push(judging, monkeypatch, pushed):
+    # (the owner, 20 Dec 2026: an answer KOLONİ started is no longer refused in code - its push is
+    # read as any push is, and the question says who started it: `push_ask.STARTED_FACT`)
+    import asyncio
 
-
-def test_a_force_push_is_never_the_judges_where_the_turn_is_not_watched_here(
-    judging, monkeypatch, pushed
-):
     from app.agent.ctx import Ctx
+    from app.judge.push_judge import at_start
 
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert client.patch(
-        f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=OWN
-    ).is_success
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms(FORCE, False), None)
-    assert runner._risk_takes(ctx, FORCE, ".", pushed, found, True, push=True)
     monkeypatch.setattr(runner, "_todo_turns", {"r"})  # (a To-do task's turn: nobody watches)
-    assert not runner._risk_takes(ctx, FORCE, ".", pushed, found, True, push=True)
+    monkeypatch.setitem(runner._git_at, "r", {"push": at_start(pushed)})
+    took = asyncio.run(runner._push_takes(ctx, FORCE, ".", pushed, found, True))
+    assert isinstance(took, dict) and took["force"] and took["branch"] == BRANCH, took
 
 
 @pytest.mark.parametrize(
     "line",
     [
-        "git push --force origin main",
+        "git push --force origin main:main",
         "git push --force-with-lease origin HEAD:main",
         "git push -f origin refs/heads/main",
         "git push -f origin heads/main",
         "git push --mirror origin",
-        "git push origin --delete feature/login",
         "git push origin --tags",
     ],
 )
-def test_a_force_push_whose_target_may_be_main_never_reaches_the_judge(
-    measured, wait_run, pushed, line
-):
-    client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
+def test_a_push_kolonis_reader_cannot_read_is_refused_unasked(measured, wait_run, pushed, line):
+    client, _lead, judged, executor = measured([cmd(line), text("left")], [], [])
     _, cid, run_id = go(client, pushed)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["command"] == line and asked["judged"] is None
-    assert judge_asked(judged) == [] and executor.started == []
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["command"], ran["status"]) == (line, "refused"), ran
+    assert ran["judged"]["why"] == risk_judge_mixin.NOT_READ_PUSH
+    assert judged.calls == [] and executor.started == []
 
 
-def test_a_force_push_while_on_main_is_the_lists_card(measured, wait_run, pushed):
+def test_a_force_push_of_another_branch_than_the_one_open_is_asked_as_any(
+    measured, wait_run, pushed
+):
+    # (k-push-3, G113: no longer refused in code - read, its facts saying it is not the branch open)
     git(pushed, "switch", "-q", "main")
     line = f"git push -f origin {BRANCH}"  # (not the branch checked out)
-    client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["judged"] is None and judge_asked(judged) == []
+    client, _lead, judged, executor = measured(
+        [cmd(line), text("pushed")], [your_push_it()], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started == [], ran
+    assert git(pushed.parent / "origin.git", "rev-parse", BRANCH) == git(
+        pushed, "rev-parse", BRANCH
+    )
+    (asked,) = [one[0]["content"] for one in judged.calls]
+    assert 'open in the project: "main" - this push sends another branch, "feature/login"' in asked
 
 
 # K1's classes left on the list, and the security review's proofs that a send's words are not what

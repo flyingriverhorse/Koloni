@@ -64,12 +64,14 @@ word does, while it waits for its agents.
 
 ### A question waits for you
 
-A question an agent asks you - its question card, a folder it asks for, a secret, or the card
+A sub-agent's question goes to the Orchestrator; it reaches you only where the Orchestrator asks
+you itself ([Answering for you](../automation/answering-for-you.md#your-agents-questions)).
+A question that waits for you - the Orchestrator's question card, a folder an agent asks for, a secret, or the card
 of a file or folder it reads outside the project - waits however
 long you take, also where its CLI finishes or gives up on the call first (Codex did, minutes
 after asking). The work waits with it: until you answer, the agent that asked only reads - files,
 notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
-runs no command or check, opens no other agent, asks no model, starts no next step of its recipe
+runs no command or check, opens no other agent, asks no model
 and asks nothing more - and is not started again; then it is started again with your answer and
 goes on. Only **Stop**, the agent's own work ending (it failed, say) or a restart of KOLONİ
 closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
@@ -135,7 +137,7 @@ Claude Code session does:
 - When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
   "after Coder's report" where your message would stand. That answer reads the report and may do only
   what can be undone: take the work in unless you said you want to look first (`take_in`, with the
-  clause and test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
+  clause and test facts as for any answer), send the agent on, open the next agent, run the tests, write a note,
   and say plainly what came back. It is never your word: keeping a preference or raising the permission
   level is yours alone. A push or a pull request goes in it only on the words of **your message that
   started it**, read as in your own answer - at Full auto, with a judge model measured for it, a sentence
@@ -144,12 +146,11 @@ Claude Code session does:
   are done" covers the branch that message's answer began on, as it then is, once; any other branch -
   also one made since -, main, a force push, a tag, a delete or another remote only where that sentence
   names it. A later message of yours that asks for a push is that message's own, never this chain's. The
-  decision log then says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that
+  decision log then says *Pushed … (in an answer nobody typed for) - on KOLONİ's judge's reading - it quoted: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
-- **A woken answer's card waits for you, as in any answer.** A command its level would ask you about -
-  running the tests at Auto-edit, say -, a push or pull request your message did not ask for, a tool of
-  your own MCP servers, a file change, a web request: each is a card, and the answer
+- **A woken answer's card waits for you, as in any answer.** A command KOLONİ or the judge holds, a push or pull request your message did not ask for, a tool of
+  an MCP server on the Tools page you did not mark "Runs without asking", a file change, a web request: each is a card, and the answer
   waits on it as an answer you started does, however long. **Approve** runs it and the answer goes on;
   **Reject** is the ordinary no. A push card is still never run unasked: only your click, or the words of
   your message that started the chain (above), send it. A report that comes while the answer waits is not
@@ -172,7 +173,9 @@ Claude Code session does:
   provider's own limit stops a chain.** Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
   KOLONİ closes, in a chat you put away (the chat list says "1 report waits"; it reaches the next answer
   once you write there again), or where the chat's Orchestrator is a CLI whose plan last said its limit is
-  reached ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
+  reached and no credits to run on ("Reports wait: over Claude Code's plan: its limit is reached, as it last
+  said."). Where the account has credits that carry its turns on (Codex says so), the woken answer runs on
+  them as your own messages do. After a restart
   nothing wakes by itself: the line over the message box says how many reports wait for your next message.
   A command a woken answer was waiting on when KOLONİ closed reads "rejected" after the restart and its
   **Approve** is refused - nothing of it runs by itself: ask for it again in your next message.
@@ -186,40 +189,30 @@ Claude Code session does:
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
-  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are asked
-  exactly as in an answer you typed for - where that answer would ask, a card the woken answer waits on. Its
+  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go
+  exactly as in an answer you typed for - at Full auto unasked, as in a Claude Code session, each on the
+  agent's record. Its
   built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
-  run at Full auto - with the Orchestrator delegating the work, the default, too, as they write
-  nothing - and are a card below it. KOLONİ's own tools go as always. That holds for
+  run at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
-  at Full auto they run. agy does not wake yet: an agy Orchestrator
+  at Full auto they run, your own MCP servers' tools among them. agy does not wake yet: an agy Orchestrator
   waits for its agents and reads their reports in its answer.
 - **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
   for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run
   as a session reports nothing of that limit itself, so KOLONİ's reading is only as fresh as its last look
   at the plan's meter; a CLI on a model server of your own gives no reading at all. Set **Settings ›
   Limits** if that matters.
-- While it works, its work is not in yet, and the answer's Checked section says so ("Not checked: agents
-  of this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
+- While it works, its work is not in yet. Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
   say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
   **Stop**, however many older answers it shows.
 - An agent that works in the project itself (git holds no branch for it: no repository, a detached HEAD,
-  a path too long for a git worktree, …) is waited for - that is known before the Orchestrator hears it
+  a path too long for a git worktree, …; or a Reviewer the Orchestrator opens, which looks at the work
+  there with commands of its own) is waited for - that is known before the Orchestrator hears it
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
-- A team's recipe runs on behind the answer the same way: the Orchestrator opens the team's lead, its
-  answer ends, the lead runs the steps on its own branch, and its report wakes an answer that reads its
-  card's facts and may take the branch in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
-  **Stop** on the answer leaves the recipe running; the team's **Stop** ends it as your Stop on one agent
-  does - its lead's branch on its card, no answer woken, its agents marked Stopped (not Failed). The
-  branch's facts, as the Orchestrator reads them, say *the user stopped it before it finished* beside
-  its tests: it decides what to do with half-done work knowing that. An agent the team's Stop halted
-  before it had a branch of its own cannot be gone on with later - as with your Stop on one agent: the
-  Orchestrator opens a new one. A recipe's drawn **Ask me** card holds its lead
-  alone, and while the lead runs, a later answer sends it new work rather than opening it again.
 - What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
   are waited for in it; the work of the plan you approve is not), an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
@@ -260,7 +253,7 @@ goes - only to an agent it could message anyway:
 An agent that waits for its own sub-agents is at work too: a message to it - its own sub-agent's
 included - is handed to it at its next step, in its work, where it acts on it with all its tools and
 replies by messaging, if it does. It takes no side turn to answer (until 0.2.0 it answered there
-"read-only", which another team once took for its own state). Only a finished agent, asked by one
+"read-only", which another agent once took for its own state). Only a finished agent, asked by one
 not above it, still replies in one answer of its own that changes nothing.
 
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
@@ -293,10 +286,6 @@ its node on the canvas and in its window's head:
   its report will start a new answer; Stop everything ends that."* - and the agent's own **Stop** or
   **Stop everything** ends it.
 - **Message** opens the agent's window at its Tell box.
-
-KOLONİ's own checks (Stop this check) and the agents of a team's recipe (the team's Stop) are stopped
-their own way, so they have no Stop of their own here - but a recipe's lead or step agent that works on
-past its answer has its own **Stop**: no answer, lead or team at work may be left to stop it through.
 
 An agy agent cannot hear messages while it works: its box says so - "Coder can't hear messages while
 it works (agy). Tell the Orchestrator instead - it can stop it and start it again." - and sends your
@@ -370,7 +359,11 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   it under **Plan (its own words)** (a Codex Orchestrator's own plan shows there too), and the line over
   the chat says its step. The plan goes with the answer. A CLI's own plan is its own, so a CLI is not given
   it.
-- **ask_advisor** - a second model's advice on a hard choice, at most 3 times in one answer. The advisor is
+- **ask_advisor** - a second model's advice on a hard choice. Where the advisor is paid per token (an API key;
+  not a CLI, a model on this machine or a key marked as a plan) it is asked at most 3 times in one answer, or as
+  many as Settings › How agents work › More › **Advisor asks in one answer, where it is paid per token** says - empty: no limit; on a
+  subscription its asks are not counted at all, and where a plan at its limit runs on your account's credits
+  they spend those credits with no count. The advisor is
   your **Advisor model** (Settings › How agents work, under More: "A model the Orchestrator may ask for advice. It
   sees the Orchestrator's summary and its recent steps, masked."); with none chosen, a model
   on another provider than the Orchestrator's, the strongest first. Only models that can answer with
@@ -382,7 +375,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   request counts in the answer's spend and on [Usage](../money/usage.md) under its model.
 - **note_decision** - a decision the Orchestrator took for you without asking (a library, an
   approach) goes under **Decided for you** on Ready for you: "Orchestrator · Decided: "Use SQLite for
-  the cart"" with its reason, marked **new** until your **OK**. At most 10 in one answer, each one line of 200
+  the cart"" with its reason, marked **new** until your **OK**. Each is one line of 200
   characters. It changes nothing by itself. **Change** takes your own words: while that answer is still
   at work they go into it as your message ("I change your decision …: …"), else a new answer of
   KOLONİ's in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).
@@ -401,11 +394,6 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
   preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
-- **try_changes_together** - an API model's, only while the work of two or more of its agents waits
-  on their cards - a branch's Merge card or a kept card - and the project has a test command of its own: their changes tried together in a
-  temporary copy of the project, its tests run there - "TOGETHER: green", "red", "conflict" or "not
-  complete". Nothing of your project or of their copies changes, and their cards wait on. See
-  [Trying several agents' work together](workspace.md#trying-several-agents-work-together).
 - **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
   after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
   the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself

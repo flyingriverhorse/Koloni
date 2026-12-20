@@ -66,6 +66,8 @@ test('Delete project: counted, exported first if wished, deleted once its name i
   // ...nor a way to one: the Chats page has no folder of it, where the e2e's project still has its Project page.
   await rail(page, 'Chats').click()
   const chats = page.locator('.conv-page')
+  // (Chats lists the open project's chats: every folder's under All projects.)
+  await chats.getByLabel('Projects', { exact: true }).selectOption({ label: 'All projects' })
   await expect(chats.getByRole('button', { name: 'Project page of project', exact: true })).toBeVisible()
   await expect(chats.getByRole('region', { name, exact: true })).toHaveCount(0)
   await expect(chats.getByRole('button', { name: `Project page of ${name}` })).toHaveCount(0)

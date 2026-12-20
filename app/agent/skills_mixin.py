@@ -16,7 +16,7 @@ from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
 from app.llm import catalog, models_dev
 from app.shell.commands import web_off_reason
-from app.teams.roles import find_role, is_team_lead, tools_off
+from app.teams.roles import find_role, tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
 
@@ -180,8 +180,7 @@ class SkillsMixin:
         the skill's scripts, no file of the skill has changed since it was copied, and web is not
         off for a script whose line reaches the internet; the line is judged by its path only, a
         script that fetches is not seen. ToolError where the role has no run_command, the script
-        is not on the skill's list (a path on it only; `\\` is read as `/`), or the project runs
-        in Docker."""
+        is not on the skill's list (a path on it only; `\\` is read as `/`)."""
         if "run_command" not in ctx.tools:
             raise ToolError(f"run_skill_script is not available to the {ctx.role} role")
         skill, script = self._skill_of(ctx, args.get("skill")), args.get("script")
@@ -191,12 +190,6 @@ class SkillsMixin:
                 f"{script!r} is not a script of the skill {skill.name}: its scripts are "
                 f"{', '.join(skill.scripts) or 'none'}"
             )
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-        if project is not None and project.exec_location == "docker":
-            # shortcut: the container does not see KOLONİ's store; mount it read-only when
-            # skills are wanted in Docker projects.
-            raise ToolError("a skill's script does not run in a project that runs in Docker")
         # The leave is for the skill as it was copied: any file of it changed, it is asked.
         # Nor while web is off for one whose line reaches the internet.
         # shortcut: by its line, which is only its path - a script that fetches is not seen.
@@ -216,7 +209,7 @@ class SkillsMixin:
         yes. The model gets "denied" with `SKILL_REJECTED` where the user rejects, else
         "succeeded" and a line naming the skill and the roles it was given to. ToolError where
         `folder`, `github` or `roles` are not as asked, the skill cannot be read or finished,
-        one of that name already exists, or a role is unknown or a team's coordinator. The run
+        one of that name already exists, or a role is unknown. The run
         waits for approval meanwhile; the user's "ask_scripts" keeps the skill's scripts asking
         every time, any other yes lets them run unasked."""
         folder, github, wanted = args.get("folder"), args.get("github"), args.get("roles") or []
@@ -287,19 +280,14 @@ class SkillsMixin:
         return "succeeded", f'added the skill "{found.name}"{given}.'
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
-        """`_add_skill`'s roles as they are named on record: each there is, and no team's lead.
-        ToolError for a role that is not there or is a team's coordinator."""
+        """`_add_skill`'s roles as they are named on record: each there is.
+        ToolError for a role that is not there."""
         roles = []
         with self._factory() as session:
             for name in wanted:
                 role = find_role(session, name)
                 if role is None:
                     raise ToolError(f"there is no role named {name}")
-                if is_team_lead(session, role):
-                    raise ToolError(
-                        f"{role.name} is a team's lead: its skills are the "
-                        "user's to give, on the Agents page"
-                    )
                 roles.append(role.name)
         return roles
 
@@ -312,21 +300,16 @@ class SkillsMixin:
         return call_id in self._outside_asks
 
     def role_waits(self: "AgentRunner", call_id: str) -> bool:
-        """Whether a role an agent asked to create, a path outside the project or a skill an
-        agent asked to add still waits for the user's word."""
-        return (
-            call_id in self._role_requests
-            or call_id in self._outside_asks
-            or call_id in self._skill_requests
-        )
+        """Whether a path outside the project or a skill an agent asked to add still waits for the
+        user's word."""
+        return call_id in self._outside_asks or call_id in self._skill_requests
 
     def decide_role(self: "AgentRunner", call_id: str, decision: str) -> bool:
-        """Deliver the user's word on a role an agent asked to create ("reject", or
-        anything else for yes), or on a path outside the project: "reject", "folder", or
-        "once" (a plain "approve" too). A skill an agent asked to add is answered the same way
-        as a role ("reject", "ask_scripts", or anything else for yes). False where nothing waits
-        on `call_id` or it is already answered."""
-        request = self._role_requests.get(call_id) or self._skill_requests.get(call_id)
+        """Deliver the user's word on a path outside the project: "reject", "folder", or "once" (a
+        plain "approve" too); or on a skill an agent asked to add ("reject", "ask_scripts", or
+        anything else for yes). False where nothing waits on `call_id` or it is already
+        answered."""
+        request = self._skill_requests.get(call_id)
         if request is not None:
             future: asyncio.Future[str] | None = request[2]
         else:

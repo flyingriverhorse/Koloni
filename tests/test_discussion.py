@@ -304,6 +304,52 @@ def test_a_member_whose_model_fails_leaves_and_the_rest_go_on(make_client, wait_
     assert snap["agents"][1]["report"] == "coder ready"
 
 
+def test_a_second_discussion_runs_while_the_first_goes_on(make_client, wait_run, project_dir):
+    # (Refused once: "another discussion is going on in this turn; wait for it".) Two Planners at
+    # work side by side each open one; the first is held at its Researcher's speech while the
+    # second is opened, talked out and ended.
+    g = Gate()
+    planning = [step(spawn("Planner", "p1"), spawn("Planner", "p2")), text("done")]
+    client, model = make_client(
+        {
+            "Lead": planning,
+            "Planner": [
+                step(call("discuss", {"topic": "A?", "with": ["Researcher"], "rounds": 1}, "d1")),
+                text("ok"),
+                text("planned"),
+            ],
+            "Planner 2": [
+                step(call("discuss", {"topic": "B?", "with": ["Tester"], "rounds": 1}, "d2")),
+                text("ok"),
+                text("planned"),
+            ],
+            "Researcher": [g.step(text("Held."))],
+            "Tester": [text("Fine.")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    try:
+        g.wait_partial()
+        snap = until(
+            client,
+            cid,
+            lambda s: [d["status"] for d in s["discussions"] if d["topic"] == "B?"] == ["ended"],
+            timeout=20,
+        )
+        (held,) = [d for d in snap["discussions"] if d["topic"] == "A?"]
+        assert held["status"] == "running"
+    finally:
+        g.release()
+    snap = wait_run(client, cid, run_id)
+    calls = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "discuss"}
+    assert [calls[one]["status"] for one in ("d1", "d2")] == ["succeeded"] * 2, calls
+    assert sorted((d["topic"], d["status"], d["outcome"]) for d in snap["discussions"]) == [
+        ("A?", "ended", "round_limit"),
+        ("B?", "ended", "round_limit"),
+    ]
+    assert snap["runs"][0]["status"] == "completed"
+
+
 def test_with_too_few_left_the_discussion_ends(make_client, wait_run, project_dir):
     client, model = make_client(
         {
@@ -799,3 +845,109 @@ def test_a_discussion_that_breaks_leaves_none_it_opened_waiting(make_client, wai
     assert (talk["status"], talk["outcome"]) == ("failed", None) and talk["ended_at"], talk
     (asked,) = [t for t in snap["tool_calls"] if t["name"] == "discuss"]
     assert (asked["status"], bool(asked["ended_at"])) == ("failed", True), asked
+
+
+def test_a_member_shared_by_two_discussions_ends_as_its_opener_s_end_says(
+    make_client, wait_run, project_dir
+):
+    # The Researcher the first discussion opened is invited into the second; it speaks there
+    # while the first ends, which marks it completed. Its speech's end once put back the
+    # "waiting" it read before speaking: the Lead waited for it and the answer never ended.
+    hold_second, hold_speech, hold_first = Gate(), Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [step(spawn("Planner", "p1"), spawn("Planner", "p2")), text("done")],
+            "Planner": [
+                step(call("discuss", {"topic": "A?", "with": ["Researcher"], "rounds": 1}, "d1")),
+                hold_first.step(text("ok")),
+                text("planned"),
+            ],
+            "Planner 2": [
+                hold_second.step(
+                    step(
+                        call("discuss", {"topic": "B?", "with": ["Researcher"], "rounds": 1}, "d2")
+                    )
+                ),
+                text("ok"),
+                text("planned"),
+            ],
+            "Researcher": [text("first"), hold_speech.step(text("second"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    try:
+        hold_first.wait_partial()  # (the Researcher spoke in the first)
+        hold_second.release()
+        hold_speech.wait_partial()  # (it speaks in the second)
+        hold_first.release()
+        until(
+            client,
+            cid,
+            lambda s: [d["status"] for d in s["discussions"] if d["topic"] == "A?"] == ["ended"],
+            timeout=20,
+        )
+    finally:
+        for one in (hold_second, hold_speech, hold_first):
+            one.release()
+    snap = wait_run(client, cid, run_id)
+    calls = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "discuss"}
+    assert [calls[one]["status"] for one in ("d1", "d2")] == ["succeeded"] * 2, calls
+    assert statuses(snap)["Researcher"] == "completed", statuses(snap)
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def two_in_one_step(first, second):
+    return step(
+        call("discuss", {"topic": "A?", "with": first, "rounds": 1}, "d1"),
+        call("discuss", {"topic": "B?", "with": second, "rounds": 1}, "d2"),
+    )
+
+
+def both_ended(snap):
+    calls = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "discuss"}
+    assert [calls[one]["status"] for one in ("d1", "d2")] == ["succeeded"] * 2, calls
+    assert sorted((d["topic"], d["status"]) for d in snap["discussions"]) == [
+        ("A?", "ended"),
+        ("B?", "ended"),
+    ]
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def test_one_step_opens_two_discussions_with_the_same_agent(make_client, wait_run, project_dir):
+    client, _model = make_client(
+        {
+            "Lead": [
+                TWO,
+                two_in_one_step(["Coder"], ["Coder"]),
+                text("L"),
+                text("L"),
+                text("done"),
+            ],
+            "Coder": [text("coder ready"), text("c1"), text("c2")],
+            "Reviewer": [text("reviewer ready")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    both_ended(snap)
+    assert statuses(snap)["Coder"] == "completed"
+
+
+def test_the_second_of_one_step_takes_the_agent_the_first_opened(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [
+                two_in_one_step(["Researcher"], ["Researcher"]),
+                text("L"),
+                text("L"),
+                text("done"),
+            ],
+            "Researcher": [text("r1"), text("r2")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    both_ended(snap)
+    assert [(a["name"], a["status"]) for a in snap["agents"][1:]] == [("Researcher", "completed")]

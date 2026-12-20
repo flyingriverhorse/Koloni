@@ -119,7 +119,7 @@ async def _taken_up(
     """A left message's life: read at its receiver's next step while it works (taken: told by
     `_nudge`, it wakes nobody); else, once its work is over, a turn of its own on it - the sender
     not waiting, in the receiver's turn lock and its place (`_reply_turn`, `_working`) - whose
-    reply is the sender's note. (who, what it is told, a note's id), as `team_requests.woken`
+    reply is the sender's note. (who, what it is told, a note's id), as `answers_out.woken`
     reads it; every end told its sender.
     shortcut: looked at every LOOK seconds, in memory - a restart loses the wait (the note stays
     on record, unread); wake it at its receiver's end if the looks are felt."""
@@ -168,8 +168,6 @@ async def _replied(
     runner: AgentRunner, ctx: Ctx, call_id: str, target: Ctx, status: str, result: str
 ) -> tuple[str, str, str]:
     """Its turn's reply, as `_message_turn` hands one back - the sender's note, from it."""
-    if status == "succeeded":
-        await runner._add_to_guide(ctx, target, call_id, result)
     if not runner._is_above(target.agent_id, ctx):
         status, result = runner._reply_read(ctx, call_id, status, result)
     sender = runner._ctxs.get(ctx.agent_id, ctx)

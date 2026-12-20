@@ -7,7 +7,6 @@ import sqlite3
 
 from alembic import command
 
-from app.shapes.schemas import RecipeGraph
 from tests.test_migration_0002 import _config
 
 AT = "2026-11-04 10:00:00"
@@ -20,17 +19,19 @@ def _evolve(db):
         ).fetchall()
 
 
-def test_a_fresh_database_has_it_and_it_reads_as_a_recipe(tmp_path):
+def test_a_fresh_database_has_it(tmp_path):
     db = tmp_path / "fresh.db"
     command.upgrade(_config(db), "0141")
     ((_id, ready, graph),) = _evolve(db)
-    drawn = RecipeGraph.model_validate(json.loads(graph))
-    assert ready == 1 and drawn.steps[0].who.model_dump() == {
+    drawn = json.loads(graph)
+    assert ready == 1 and drawn["steps"][0]["who"] == {
         "candidates": "Coder",
         "most": 3,
         "target": 80,
     }
-    assert [(one.from_, one.to, one.rounds) for one in drawn.loops] == [("try", "try", 3)]
+    assert [(one["from"], one["to"], one["rounds"]) for one in drawn["loops"]] == [
+        ("try", "try", 3)
+    ]
     command.downgrade(_config(db), "0140")
     assert _evolve(db) == []
 

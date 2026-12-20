@@ -21,7 +21,6 @@ from app.agent import (
 )
 from app.agent.limits_mixin import CEILING_FLAG, STUCK_FLAG, unattended
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.checked import proof
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
@@ -35,7 +34,6 @@ from app.shapes.schemas import (
     RawOut,
     SecretIn,
     SummaryIn,
-    TestLoad,
     ToolCallDecision,
     ToolCallOut,
     Unattended,
@@ -303,26 +301,6 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
     return unattended_limits(session)
 
 
-@router.get("/test-load", response_model=TestLoad)
-def read_test_load(session: Session = Depends(get_session)):
-    """How many of KOLONİ's own test runs go at once, and how many test processes each may start."""
-    runs, workers = proof.load_of(session)
-    return {"runs_at_once": runs, "workers": workers}
-
-
-@router.put("/test-load", response_model=TestLoad, dependencies=[Depends(require_own_origin)])
-def set_test_load(body: TestLoad, session: Session = Depends(get_session)):
-    """How many of KOLONİ's own test runs go at once, and how many test
-    processes each may start - the user's to say (the machine's load). A run already going keeps
-    what it had."""
-    if body.runs_at_once is not None:
-        session.merge(Flag(name=proof.TEST_RUNS_FLAG, value=str(body.runs_at_once)))
-    if body.workers is not None:
-        session.merge(Flag(name=proof.TEST_WORKERS_FLAG, value=str(body.workers)))
-    session.commit()
-    return read_test_load(session)
-
-
 @router.get("/experimental-clis", response_model=ExperimentalClis)
 def experimental_clis(session: Session = Depends(get_session)):
     """Whether experimental features are shown."""
@@ -406,8 +384,7 @@ async def compact_agent(agent_id: str, request: Request, session: Session = Depe
 
 
 async def _decide_role(call_id: str, decision: str, request: Request, session: Session) -> dict:
-    """A role an agent asked to create, or a path outside the project, waits on its tool
-    call."""
+    """A path outside the project, or a skill an agent asked to add, waits on its tool call."""
     call = session.get(ToolCall, call_id)
     if call is None:
         raise HTTPException(404, "tool call not found")
@@ -439,7 +416,7 @@ async def approve_call(
     body: ToolCallDecision | None = None,
     session: Session = Depends(get_session),
 ):
-    """Approve a tool call that waits on the user (new role, outside path, skill)."""
+    """Approve a tool call that waits on the user (outside path, skill)."""
     return await _decide_role(call_id, body.scope if body else "approve", request, session)
 
 

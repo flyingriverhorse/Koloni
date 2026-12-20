@@ -119,8 +119,8 @@ export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | 
     [ways, USUAL.candidates_most, 'Candidates at most'],
     [rounds, USUAL.evolve_rounds, 'Evolve rounds'],
   ]
-  const { stuck, ceiling, testRuns, testWorkers } = rows
-  const flags = [stuck, ceiling, testRuns, testWorkers]
+  const { stuck, ceiling } = rows
+  const flags = [stuck, ceiling]
   // (Yours: as saved, by name and value.)
   const set = [
     ...usual
@@ -143,8 +143,6 @@ export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | 
         asked={moreAsked}
       >
         <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
-        <WholeRow setting={testRuns} />
-        <WholeRow setting={testWorkers} />
         <TalkRow talk={talk} />
         <WaysRows ways={ways} rounds={rounds} />
         <WholeRow setting={stuck} />
@@ -242,7 +240,7 @@ function AgentLimits({
         from={per.from}
         htmlFor="spawn-agents"
         doc={GUIDE.settingsLimits}
-        why="In one answer the Orchestrator opens at most this many in all. A recipe opens as many sub-agents as its drawing has: this limit is for the ones opened outside a recipe."
+        why="In one answer the Orchestrator opens at most this many in all."
         warn={per.value === undefined && <span className="choice-note">1 to 20.</span>}
       >
         <input

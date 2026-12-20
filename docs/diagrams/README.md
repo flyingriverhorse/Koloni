@@ -9,20 +9,17 @@ the code it was drawn from and the day it was checked against it.
 | `system-map.drawio` | [Architecture](../developer/architecture.md) |
 | `concept-map.drawio` | [Home](../index.md), [KOLONİ in 5 minutes](../getting-started/concepts.md) |
 | `turn.drawio` | [Chat and canvas](../use/chat-and-canvas.md) |
-| `permissions.drawio` | [Permission levels](../use/permissions.md) |
+| `permissions.drawio` | none now: it still draws Auto-edit files, gone in 0.2.1 - off [Permission levels](../use/permissions.md) until redrawn |
 | `memory.drawio` | [Memory](../memory.md) |
 | `topics.drawio` | [Memory › Topics](../memory.md#topics) |
 | `models.drawio` | [Providers](../models/providers.md) |
-| `teams.drawio` | [Recipes and candidates](../agents/recipes.md) |
 | `security.drawio` | [Security model](../security/model.md) |
 | `message-flow.drawio` | [Architecture](../developer/architecture.md) |
 | `data-model.drawio` | [Architecture](../developer/architecture.md) |
 | `runner.drawio` | [Architecture](../developer/architecture.md) |
 | `cli-modes.drawio` | [Set up a CLI](../models/setup-cli.md) |
 | `working-copy.drawio` | [Working copies and Take in](../use/workspace.md) |
-| `recipe-engine.drawio` | [Recipes and candidates](../agents/recipes.md) |
 | `install-update.drawio` | [Backup and update](../backup-and-update.md) |
-| `proven-finish.drawio` | [What KOLONİ checked](../use/checked.md) |
 
 ## Opening and editing
 

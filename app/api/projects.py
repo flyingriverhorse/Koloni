@@ -17,11 +17,9 @@ from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import announce, branch_held
+from app.agent import branch_held
 from app.agent.chain import busy_runs, outlived
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
-from app.api.teams import chat_rows
-from app.checked import test_found
 from app.db.models import (
     Agent,
     AllowedCommand,
@@ -47,7 +45,6 @@ from app.shapes.schemas import (
     GitChangeOut,
     GitOut,
     GitSwitchIn,
-    KoloniUseIn,
     OthersInstructionsOut,
     PartTestIn,
     ProjectDeletePreviewOut,
@@ -57,7 +54,6 @@ from app.shapes.schemas import (
     ProjectMapOut,
     ProjectOut,
     ProjectPatch,
-    SharedFileOut,
     SharedPathIn,
 )
 from app.shapes.serialize import allowed_command_out, allowed_web_out
@@ -68,13 +64,11 @@ from app.workspace import (
     WorkspaceError,
     copy_git,
     far_or_device,
-    koloni,
     listed_folder,
     not_a_project,
     opening,
     project_files,
     project_map,
-    shared,
     views,
 )
 
@@ -630,30 +624,6 @@ def open_file(project_id: str, body: ProjectPathIn, session: Session = Depends(g
     _answer(opening.open_document, _answer(opening.document, _root(session, project_id), body.path))
 
 
-# The teams' shared folder, on the canvas; a file of it taken into the project
-# (the user's word: from the app's own page only).
-@router.get(
-    "/{project_id}/shared",
-    response_model=list[SharedFileOut],
-    dependencies=[Depends(require_origin)],
-)
-def shared_files(project_id: str, session: Session = Depends(get_session)):
-    """The files in the teams' shared folder, for the canvas."""
-    return shared.listing(_root(session, project_id))
-
-
-@router.post("/{project_id}/shared/take", dependencies=[Depends(require_own_origin)])
-def take_shared(
-    project_id: str, body: SharedPathIn, session: Session = Depends(get_session)
-) -> SharedPathIn:
-    """Take a file of the shared folder into the project (the user's word: from the app's own
-    page only); answers with its path."""
-    try:
-        return SharedPathIn(path=_answer(shared.take, _root(session, project_id), body.path))
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-
-
 # The user's "Save as PNG / SVG" in the Workspace - their own write, no card (as the
 # attachments they save): the picture the viewer drew, beside the diagram, by its name.
 @router.post(
@@ -782,30 +752,11 @@ def project_raw(
     return Response(data, media_type=kind, headers=views.headers_of(kind))
 
 
-def _change_docker(project: Project, body: ProjectPatch) -> None:
-    """Apply the Docker image, network and where commands run; 422 for Docker with no image."""
-    if body.docker_image is not None:
-        project.docker_image = body.docker_image.strip() or None
-    if body.docker_network is not None:
-        project.docker_network = body.docker_network
-    if body.exec_location is not None:
-        if body.exec_location == "docker" and not project.docker_image:
-            raise HTTPException(422, "choose a Docker image first")
-        project.exec_location = body.exec_location
-
-
-def _change_teams_and_folders(
+def _change_folders(
     session: Session, request: Request, project: Project, body: ProjectPatch
 ) -> None:
-    """Apply the teams its new chats work with, and the folders it also works in or
-    reads in; each is the user's to say, from the app's own page."""
-    if body.teams_mode is not None or body.teams is not None:
-        # The teams its new chats work with: the user's to say, as a chat's are.
-        require_own_origin(request)
-        project.teams_mode = body.teams_mode or project.teams_mode
-        rows = chat_rows(session, project.teams_mode, body.teams)
-        if rows is not None or project.teams_mode != "manual":
-            project.teams = rows or []
+    """Apply the folders it also works in or reads in; each is the user's to say, from the app's
+    own page."""
     for name in ("also_in", "read_in"):
         if getattr(body, name) is not None:
             # Where its agents work without asking to go there: the user's to say, from the
@@ -822,14 +773,6 @@ def _change_commands(project: Project, body: ProjectPatch) -> None:
         project.pass_env = body.pass_env.strip() or None
 
 
-def _change_switches(project: Project, body: ProjectPatch) -> None:
-    """Forget the tests found (the Orchestrator is asked again at the next change)."""
-    if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
-        green, mine = project.tests_green or {}, project.test_commands or {}
-        project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
-        project.tests_found = {}
-
-
 def _change_memory(session: Session, project: Project, body: ProjectPatch) -> None:
     """Apply the projects whose memory its recall also reads: projects of this KOLONİ, never
     itself (422 else)."""
@@ -842,9 +785,8 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         project.memory_links = others
 
 
-# On the event loop, as everything that reaches the runner is. A project's settings - where its
-# commands run (Docker or this machine), the command that scores an agent's work, how a team's
-# branch reaches the user's, its secret variables, its folders and teams - are the user's to say,
+# On the event loop, as everything that reaches the runner is. A project's settings - the command
+# that scores an agent's work, its secret variables, its folders - are the user's to say,
 # from the app's own page: not a command's that an agent runs against the app's address (the
 # whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
@@ -854,63 +796,15 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a project's settings - where its commands run (Docker or this machine), the
-    command that scores an agent's work, how a team's branch reaches the user's, its secret
-    variables, its folders and teams. Every field is the user's to say, from the app's own page: not
-    a command's that an agent runs against the app's address. What changed is saved into the
-    folder's .koloni/ too. On the event loop, as everything that reaches the runner is."""
+    """Change a project's settings - the command that scores an agent's work, its secret
+    variables, its folders. Every field is the user's to
+    say, from the app's own page: not a command's that an agent runs against the app's address. On
+    the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
-    before = {name: getattr(project, name) for name in koloni.SETTINGS}
-    _change_docker(project, body)
-    _change_teams_and_folders(session, request, project, body)
+    _change_folders(session, request, project, body)
     _change_commands(project, body)
-    _change_switches(project, body)
     _change_memory(session, project, body)
-    changed = {
-        name: getattr(project, name)
-        for name in koloni.SETTINGS
-        if getattr(project, name) != before[name]
-    }
-    # Into the folder's .koloni/: the route is the app's own page's alone.
-    if changed:
-        try:
-            koloni.save_settings(project.root_path, changed)
-        except project_files.Refused as refused:
-            raise HTTPException(refused.status, str(refused)) from None
-    session.commit()
-    if body.forget_tests_found:  # (as a save tells it, `FoundMixin._project_changed`)
-        announce(
-            request.app.state.session_factory, request.app.state.bus, project.id, "project.changed"
-        )
-    return project
-
-
-@router.post(
-    "/{project_id}/koloni/use",
-    response_model=ProjectOut,
-    dependencies=[Depends(require_own_origin)],
-)
-def use_koloni(project_id: str, body: KoloniUseIn, session: Session = Depends(get_session)):
-    """The user's yes to the settings the folder's .koloni/settings.json asks for,
-    which may come from another machine: where its commands run is the user's to say. Only
-    to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
-    the file since, and what it says now has not been seen."""
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(404, "project not found")
-    values, why = koloni.settings(project.root_path)
-    if values is None:
-        raise HTTPException(422, why or f"{koloni.SETTINGS_FILE} is not there")
-    asks = {name: value for name, value in values.items() if getattr(project, name) != value}
-    if dict(body.asks) != asks:
-        raise HTTPException(
-            409, "the folder's settings changed since they were shown: look at them again"
-        )
-    for name, value in asks.items():
-        setattr(project, name, value)
-    if project.exec_location == "docker" and not project.docker_image:
-        raise HTTPException(422, "choose a Docker image first")
     session.commit()
     return project

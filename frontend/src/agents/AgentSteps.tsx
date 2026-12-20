@@ -6,6 +6,7 @@ import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
 import { callWaits } from '../claims/claims'
 import { CommandRow } from '../commands/CommandRow'
+import { commandsOf } from '../commands/CallCommands'
 import { MemoryTold } from '../memory/MemoryTold'
 import { foldRepeats } from '../shell/repeats'
 import type { ConvState } from '../state/applyEvent'
@@ -116,8 +117,9 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
             if (subAgents.has(call.id)) {
               return <OwnSubAgentBlock key={call.id} state={state} call={call} onOpenChange={onOpenChange} />
             }
-            const ran = state.commands.find(c => c.tool_call_id === call.id)
-            if (ran) return <CommandRow key={call.id} command={ran} failed={call.status === 'failed'} />
+            const ran = commandsOf(state.commands, call.id)
+            if (ran.length)
+              return ran.map(one => <CommandRow key={one.id} command={one} failed={call.status === 'failed'} />)
             const change = state.fileChanges.find(f => f.tool_call_id === call.id)
             if (change) {
               return (

@@ -53,47 +53,6 @@ def test_an_address_is_read_as_printed_colours_aside_and_never_half():
     assert preview_url("http://localhost.evil.com:3000/ http://10.0.0.2:3000/\n", set()) is None
 
 
-def test_a_rule_does_not_cover_a_server_and_none_is_offered(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([Script(["ok"]), Script(["Local: http://127.0.0.1:3000\n"])])
-    client, _model = make_client(
-        [
-            StepResult(
-                "", [ToolCallRequest("k0", "run_command", '{"command": "npm run dev"}')], 1, 1
-            ),
-            text("ran"),
-            serve(),
-            text("up"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = start(client, project_dir)
-    first = wait_status(client, cid, "waiting_approval")["commands"][0]
-    client.post(f"/api/commands/{first['id']}/approve", json={"remember": True})
-    wait_run(client, cid, run_id)
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "serve it"})
-    asked = wait_status(client, cid, "waiting_approval")["commands"][1]
-    assert (asked["status"], asked["keep_running"], asked["suggested_prefix"]) == (
-        "proposed",
-        True,
-        "",
-    )
-
-
-def test_in_docker_it_says_so_and_starts_nothing(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([])
-    client, model = make_client([serve(), text("ok")], executor=executor)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    client.patch(f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "alpine"})
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=ORIGIN)
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "serve"}).json()[
-        "run"
-    ]["id"]
-    done = wait_run(client, cid, run_id)
-    assert done["commands"] == [] and executor.started == []
-    assert "only on this machine" in model.calls[1][-1]["content"]
-
-
 def test_the_next_turn_goes_on_while_it_runs_and_putting_the_chat_away_stops_it(
     make_client, wait_run, project_dir, gate
 ):
@@ -242,7 +201,10 @@ def test_an_address_printed_last_with_nothing_after_it_is_taken_once_quiet(
 
 def test_putting_the_chat_away_turns_down_a_server_still_asked_about(make_client, project_dir):
     executor = ScriptedExecutor([Script(["Local: http://127.0.0.1:3000\n"])])
-    client, _model = make_client([serve(), text("ok")], executor=executor)
+    # (a server that deletes first: a card at Full auto)
+    client, _model = make_client(
+        [serve("rm -rf dist && npm run dev"), text("ok")], executor=executor
+    )
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
@@ -252,7 +214,7 @@ def test_putting_the_chat_away_turns_down_a_server_still_asked_about(make_client
 
 @pytest.mark.parametrize("why", ["sub-agent", "copy", "unwatched", "lead"])
 def test_no_server_for_a_sub_agent_in_a_working_copy_nor_a_turn_nobody_watches(tmp_path, why):
-    project = SimpleNamespace(exec_location="host", root_path=str(tmp_path))
+    project = SimpleNamespace(root_path=str(tmp_path))
     (tmp_path / "copy").mkdir()
     ws = Workspace(tmp_path / "copy" if why in ("copy", "lead") else tmp_path)
     runner = CommandRunner(None, None, None, None)

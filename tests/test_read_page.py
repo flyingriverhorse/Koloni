@@ -20,7 +20,6 @@ from app.llm.model_client import ModelUnavailable
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
-from tests.test_web_tools import asked_of, decide
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_cli.py"))]
 URL = "https://docs.example.com/guide?page=2"
@@ -225,23 +224,6 @@ def test_an_address_a_request_refuses_is_refused_before_any_cli(
     assert readers.asked == [] and net.asked == [] and snap["web_requests"] == []
 
 
-def test_a_read_the_user_declines_reaches_no_cli(make_client, wait_run, project_dir, monkeypatch):
-    net = Net(monkeypatch)
-    client, _model, _pid, cid = setup(
-        make_client, project_dir, [step(read()), text("done")], permission_mode="auto_edit"
-    )
-    readers = Readers(monkeypatch)
-    run_id = go(client, cid)["id"]
-    _snap, asked = asked_of(client, cid)
-    # Asked as a bare GET of that address is: the same card, the same rule after it.
-    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "GET", "docs.example.com")
-    assert decide(client, asked, "reject").json()["status"] == "rejected"
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap, "read_page")
-    assert status == "denied" and "declined" in said
-    assert readers.asked == [] and net.asked == []
-
-
 def test_at_full_auto_a_page_is_read_through_a_cli(make_client, wait_run, project_dir, monkeypatch):
     Net(monkeypatch)
     client, model, _pid, cid = setup(make_client, project_dir, [step(read()), text("done")])
@@ -257,7 +239,7 @@ def test_a_read_without_a_question_asks_nobody(make_client, wait_run, project_di
     net = Net(monkeypatch)
     step_ = step(call("read_page", {"url": URL}, "r"))
     client, _model, _pid, cid = setup(
-        make_client, project_dir, [step_, text("done")], permission_mode="auto_edit"
+        make_client, project_dir, [step_, text("done")], permission_mode="full_auto"
     )
     readers = Readers(monkeypatch)
     snap = wait_run(client, cid, go(client, cid)["id"])

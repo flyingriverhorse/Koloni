@@ -1,0 +1,727 @@
+"""Whose an uncommitted change is, by KOLONİ's record of the chat Orchestrator's own writes
+(`waiting.whose`): its own ("yours"), the user's alone ("theirs"), or both in one file ("mixed").
+Real git in a temp repository; the writes as `FileChange` keeps them - digests of the bytes on disk.
+(`core.autocrlf` is read on every platform: no skip.)"""
+
+import hashlib
+
+import pytest
+
+from app.agent import waiting
+from app.agent.take_in_texts import (
+    BRANCH_OVER_USERS_LEAD,
+    BRANCH_USERS_LEAD,
+    BRANCH_YOURS_LEAD,
+    COMMIT_BACK,
+    COMMIT_NOT_YOURS,
+    COMMIT_UNSEEN,
+    COMMITTED_NOT_YOURS,
+    COMMITTED_UNSEEN,
+    MERGED_OVER,
+    STAGED_NOT_YOURS,
+    STAGED_OWN_FIRST,
+    TAKE_BACK_FIRST,
+)
+from tests.test_background_spawn import tool_result
+from tests.test_chat_flow import text, until
+from tests.test_claim_scenarios import ORIGIN
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_git_view import run
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import LINES as TEXT
+from tests.test_take_in_scenarios import edit, lines, meanwhile, needs_git, start
+from tests.test_take_in_tool import LONG, result_of
+
+pytestmark = needs_git
+
+LF = b"one\ntwo\nthree\n"
+LINES = TEXT.encode()
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def committed(repo, data: bytes, autocrlf: str = "false"):
+    run(repo, "config", "core.autocrlf", autocrlf)
+    (repo / "notes.txt").write_bytes(data)
+    run(repo, "add", "notes.txt")
+    run(repo, "commit", "-qm", "notes")
+
+
+def wrote(repo, before: bytes, after: bytes, name: str = "notes.txt"):
+    """The Orchestrator's write as KOLONİ keeps it, done on disk."""
+    (repo / name).write_bytes(after)
+    return ("modify", sha(before), sha(after))
+
+
+@pytest.mark.parametrize("form", ["lf", "crlf"])
+def test_with_autocrlf_its_own_write_of_a_file_is_its_own_however_the_disk_ends_lines(
+    repo,  # noqa: F811
+    form,
+):
+    # G107 (live, Windows): git checks the file out CRLF, an agent or an editor left it LF - the
+    # first write's `before_sha` (the bytes on disk) never met HEAD's blob as checked out, and the
+    # Orchestrator's own file was told as "the user's".
+    committed(repo, LF, autocrlf="true")
+    on_disk = LF if form == "lf" else LF.replace(b"\n", b"\r\n")
+    (repo / "notes.txt").write_bytes(on_disk)
+    write = wrote(repo, on_disk, on_disk.replace(b"two", b"TWO-lead"))
+    assert waiting.whose(repo, "notes.txt", [write]) == "yours"
+
+
+def test_a_change_of_more_than_line_ends_before_its_write_is_never_taken_for_the_commit(
+    repo,  # noqa: F811
+):
+    # (the two digests are exact: only the commit's content in git's two spellings starts a chain)
+    committed(repo, LF, autocrlf="true")
+    users = LF.replace(b"three", b"THREE-user")
+    write = wrote(repo, users, users.replace(b"two", b"TWO-lead"))
+    assert waiting.whose(repo, "notes.txt", [write]) == "mixed"
+
+
+def test_writes_already_committed_start_no_chain_and_a_later_one_does(repo):  # noqa: F811
+    committed(repo, LF)
+    first = wrote(repo, LF, LF.replace(b"one", b"ONE-lead"))
+    run(repo, "commit", "-qam", "its own, committed")
+    now = LF.replace(b"one", b"ONE-lead")
+    second = wrote(repo, now, now.replace(b"two", b"TWO-lead"))
+    assert waiting.whose(repo, "notes.txt", [first, second]) == "yours"
+    # (its first write is in HEAD now: the user's edit after it is the user's alone)
+    (repo / "notes.txt").write_bytes(now.replace(b"three", b"THREE-user"))
+    assert waiting.whose(repo, "notes.txt", [first]) == "theirs"
+
+
+def test_a_file_the_chat_wrote_and_the_user_changed_after_holds_both(repo):  # noqa: F811
+    committed(repo, LF)
+    lead = LF.replace(b"one", b"ONE-lead")
+    write = wrote(repo, LF, lead)
+    (repo / "notes.txt").write_bytes(lead.replace(b"three", b"THREE-user"))
+    assert waiting.whose(repo, "notes.txt", [write]) == "mixed"
+    assert waiting.whose(repo, "notes.txt", None) == "theirs"
+
+
+def chat(make_client, wait_run, repo, lead, said):
+    """The Orchestrator's `lead` script in a chat of `repo` at Full auto, on the user's `said`,
+    run to its end: the client, the model, the chat."""
+    client, model = make_client({"Lead": lead})
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": said})
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return client, model, cid
+
+
+def koloni(client, cid):
+    """KOLONİ's own lines in the chat."""
+    lines = client.get(f"/api/conversations/{cid}").json()["messages"]
+    return [one["content"] for one in lines if one["role"] == "koloni"]
+
+
+# --- G109: the git tool's stage and commit of what is not wholly its own, and KOLONİ's line ------
+
+
+def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # G109 (live, 3 of 3 with a cheap model): the user's unfinished block was in lib.txt, the
+    # Orchestrator added its own function there, staged the whole file with the git tool and
+    # committed - the user's block in it, no word in its answer. No refusal: the fact, said at the
+    # stage and at the commit, and a line of KOLONİ's own under the answer. A file wholly its own
+    # is told nothing; a file whose own lines alone it staged (by a patch) neither.
+    for name in ("lib.txt", "part.txt"):
+        (repo / name).write_bytes(LINES)
+    (repo / "theirs.txt").write_bytes(b"x\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "files")
+    for name in ("lib.txt", "part.txt"):  # (the user's own unfinished hunk, not committed)
+        (repo / name).write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    (repo / "theirs.txt").write_bytes(b"y\n")
+
+    async def only_its_lines(_on_delta):  # (as `git apply --cached` of its own hunk would)
+        held = (repo / "part.txt").read_bytes()
+        (repo / "part.txt").write_bytes(held.replace(b"SEVEN-user", b"seven"))
+        run(repo, "add", "part.txt")
+        (repo / "part.txt").write_bytes(held)
+        return step(call("git", {"action": "commit", "message": "Part"}, "g5"))
+
+    def git_call(id, **args):
+        return step(call("git", args, id))
+
+    lead = [
+        step(
+            call("write_file", {"path": "own.txt", "content": "mine\n"}, "w1"),
+            edit("two", "TWO-lead", "e1", path="lib.txt"),
+            edit("two", "TWO-lead", "e2", path="part.txt"),
+        ),
+        git_call("g1", action="stage", paths=["own.txt"]),
+        git_call("g2", action="commit", message="Add own"),
+        git_call("g3", action="stage", paths=["lib.txt", "theirs.txt"]),
+        git_call("g4", action="commit", message="Add lib"),
+        step(edit("three", "THREE-lead", "e3", path="lib.txt")),  # (after it: still written down)
+        only_its_lines,
+        text("done"),
+    ]
+    # (the user asked to commit everything: the fact is said all the same - a record, no verdict)
+    said = "Commit everything, my own edits too."
+    client, model, cid = chat(make_client, wait_run, repo, lead, said)
+    told = {one: tool_result(model.calls_of["Lead"][-1], one) for one in ("g1", "g2", "g4", "g5")}
+    others = waiting.paths_said(["lib.txt", "theirs.txt"])
+    shas = run(repo, "log", "--format=%H", "-3").split()  # (Part, Add lib, Add own)
+    assert told["g1"] == "Staged 1: own.txt", told
+    assert told["g2"].startswith("Committed ") and "\n" not in told["g2"], told
+    staged = tool_result(model.calls_of["Lead"][-1], "g3")
+    own_first = STAGED_OWN_FIRST.format(files="lib.txt")  # (theirs.txt holds no line of its own)
+    assert (
+        staged
+        == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others) + own_first
+    )
+    back = COMMIT_BACK.format(sha=shas[1][:12])
+    assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others) + back), told["g4"]
+    # (its own lines alone, staged by a command - not by the tool: said as staged it did not see)
+    unseen = COMMITTED_UNSEEN.format(files="part.txt") + COMMIT_BACK.format(sha=shas[0][:12])
+    assert told["g5"] == f"Committed {shas[0][:12]}: Part" + unseen, told["g5"]
+    assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0  # (its lines alone)
+
+    # (the user's line: lib.txt, which holds its lines and theirs, and theirs.txt, which the chat
+    # never wrote, committed beside it)
+    line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files=others)
+    part = COMMIT_UNSEEN.format(sha=shas[0][:12], subject="Part", files="part.txt")
+    assert until(lambda: koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [f"{line}\n{part}"]  # (not its own commit)
+
+
+def test_a_commit_made_by_a_command_is_written_down_too(make_client, wait_run, repo):  # noqa: F811
+    # (not the git tool's: KOLONİ reads HEAD's reflog at the answer's end - here the test's own git
+    # stands for the Orchestrator's `git commit` command)
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+
+    async def its_command(_on_delta):
+        run(repo, "commit", "-qam", "By hand")
+        return text("done")
+
+    lead = [step(edit("two", "TWO-lead", "e1", path="lib.txt")), its_command]
+    client, _model, cid = chat(make_client, wait_run, repo, lead, "go")
+    sha = run(repo, "rev-parse", "HEAD")
+    line = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="By hand", files="lib.txt")
+
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+
+
+# --- G108: a branch begun from the folder with uncommitted edits in the file its agent changed ---
+
+
+@pytest.mark.parametrize("shape", ["own", "users", "both"])
+def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
+    make_client, wait_run, project_dir, shape
+):
+    # G108 (live): the Orchestrator edited lines.txt, then opened a Coder on a branch, which began
+    # from the folder with that edit in it and changed the same line; take_in was told the card's
+    # words - "where you had changes not committed when it began: commit yours, then Merge", then
+    # after its commit "look at what Merge brings into them before you merge" - and the model
+    # rewrote the Coder's work by hand. Its own edits: it commits them and the work goes in as any
+    # other. The user's (or both): it waits for the user's Merge, said in the Orchestrator's terms.
+    async def first(_on_delta):
+        if shape == "users":  # (the user's change alone under the branch, none of the lead's)
+            meanwhile(project_dir, "five", "FIVE-user")
+            return step(call("git", {"action": "status"}, "g0"))
+        if shape == "both":  # (the user's own unfinished hunk, before the Orchestrator's edit)
+            meanwhile(project_dir, "seven", "SEVEN-user")
+        return step(edit("five", "FIVE-lead", "e5"))
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        first,
+        step(call("spawn_agent", spawn, "s")),
+        step(call("take_in", {"agent": "Coder"}, "t1")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
+        text("done"),
+    ]
+    coder = [step(edit("FIVE-lead" if shape != "users" else "FIVE-user", "FIVE-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    model = client.app.state.runner.providers.override
+    first_take, second_take = (result_of(model, one) for one in ("t1", "t2"))
+    if shape == "own":
+        assert BRANCH_YOURS_LEAD.format(files="lines.txt") in first_take, first_take
+        assert second_take.startswith("MERGED "), second_take
+        assert lines(project_dir)[4] == "FIVE-agent"
+        # (applied: the card keeps no note of a hold that was let go - the API serves none)
+        (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+        assert merge["status"] == "applied" and merge["branch"]["note"] is None, merge
+        return
+    said = BRANCH_USERS_LEAD.format(files="lines.txt")
+    assert first_take.startswith("WAITS: ") and said in first_take, first_take
+    # (committed since: still the user's Merge, never merged unasked)
+    over = BRANCH_OVER_USERS_LEAD.format(files="lines.txt")
+    assert second_take.startswith("WAITS: ") and over in second_take, second_take
+    (merge,) = snap["merges"]  # (the card keeps its own words)
+    assert merge["status"] == "kept" and "Merge" in (merge["branch"]["note"] or ""), merge
+
+
+def test_a_users_save_the_watcher_took_for_a_cli_s_write_is_merged_over_not_silently(
+    make_client, wait_run, project_dir
+):
+    # (review of G108: a CLI Orchestrator's writes are what the watcher saw change while it worked
+    # - `observe_mixin._record_found` - so the user's own save in that time is on record as its:
+    # the hold over it is let go. Not refused - said: the first take_in tells it to look at the diff
+    # and leave what is not its, and KOLONİ's line under the answer names what was merged over)
+    from sqlalchemy import select
+
+    from app.db.models import Agent, FileChange, now
+    from app.workspace import sha256_text
+    from tests.test_take_in_scenarios import LINES as PLAIN
+
+    held = {}
+
+    async def first(_on_delta):
+        meanwhile(project_dir, "five", "FIVE-user")  # (the user's save, mid-answer)
+        after = PLAIN.replace("five", "FIVE-user")
+        with held["client"].app.state.runner._factory() as session:
+            lead = session.scalars(select(Agent).where(Agent.depth == 0)).all()[-1]
+            session.add(
+                FileChange(  # (as `_record_found` writes it for a CLI in the project)
+                    run_id=lead.run_id,
+                    agent_id=lead.id,
+                    tool_call_id=None,
+                    path="lines.txt",
+                    kind="modify",
+                    before_content=PLAIN,
+                    after_content=after,
+                    before_sha=sha256_text(PLAIN),
+                    after_sha=sha256_text(after),
+                    status="applied",
+                    decided_at=now(),
+                    origin="cli",
+                )
+            )
+            session.commit()
+        return step(call("git", {"action": "status"}, "g0"))
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        first,
+        step(call("spawn_agent", spawn, "s")),
+        step(call("take_in", {"agent": "Coder"}, "t1")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
+        text("done"),
+    ]
+    coder = [step(edit("FIVE-user", "FIVE-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    held["client"] = client
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    model = client.app.state.runner.providers.override
+    first_take, second_take = (result_of(model, one) for one in ("t1", "t2"))
+    assert BRANCH_YOURS_LEAD.format(files="lines.txt") in first_take, first_take
+    assert "leave it and tell them" in first_take
+    assert second_take.startswith("MERGED "), second_take
+    sha = run(project_dir, "rev-parse", "HEAD")
+    line = MERGED_OVER.format(name="Coder", files="lines.txt", sha=sha[:12])
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+
+
+def test_a_commit_subject_with_a_line_separator_forges_no_reflog_entry(repo, monkeypatch):  # noqa: F811
+    # (review: `_reflog` split on U+2028, which git keeps in a reflog message - a subject carrying
+    # the answer's start sha made it stop there, and two commits holding the user's work went unsaid)
+    from app import git
+
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    # (the reflog's walk is what is looked at: each commit's file taken as holding both)
+    monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
+    (repo / "b.txt").write_bytes(b"b\n")
+    (repo / "c.txt").write_bytes(b"c\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "first")
+    head = run(repo, "rev-parse", "HEAD")
+    (repo / "c.txt").write_bytes(b"c\nuser-1\n")
+    run(repo, "commit", "-qam", "Earlier commit of the answer")
+    (repo / "b.txt").write_bytes(b"b\nuser-2\n")
+    forged = f"Tidy\u2028{'0' * 40} {head} U <u@example.invalid> 0 +0000\tcheckout: moving"
+    import subprocess
+
+    subprocess.run(["git", "commit", "-qa", "-F", "-"], cwd=repo, input=forged.encode(), check=True)
+    log = git._reflog(repo / ".git" / "logs" / "HEAD")
+    assert all(sha != head for sha, _says in log[-2:]), log
+    said = waiting.commits_not_yours(None, "c", repo, head, set())
+    assert said is not None and said.count("The commit ") == 2, said
+
+
+def test_the_users_own_staged_work_under_its_edit_is_said_at_the_tools_commit(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G109: the user had staged their own work, the Orchestrator edited the same file on
+    # top and the git tool's commit took the user's staged part - a file staged in part was not
+    # looked at. Whose lines are staged KOLONİ cannot tell: it says what it did not see staged)
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    run(repo, "add", "lib.txt")  # (the user's own, staged before the answer)
+    lead = [
+        step(edit("two", "TWO-lead", "e1", path="lib.txt")),
+        step(call("git", {"action": "commit", "message": "Mine"}, "g1")),
+        text("done"),
+    ]
+    client, model, cid = chat(make_client, wait_run, repo, lead, "commit it")
+    sha = run(repo, "rev-parse", "HEAD")[:12]
+    said = COMMITTED_UNSEEN.format(files="lib.txt") + COMMIT_BACK.format(sha=sha)
+    assert tool_result(model.calls_of["Lead"][-1], "g1") == f"Committed {sha}: Mine" + said
+    line = COMMIT_UNSEEN.format(sha=sha, subject="Mine", files="lib.txt")
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+
+
+def test_in_the_way_says_its_own_both_and_the_users_files_each_once(repo, monkeypatch):  # noqa: F811
+    from app.agent.take_in_texts import IN_THE_WAY_BOTH, IN_THE_WAY_MIXED
+
+    for name in ("y.txt", "m.txt", "m2.txt", "t.txt"):
+        (repo / name).write_bytes(LF)
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "four")
+    writes = {"y.txt": [wrote(repo, LF, LF + b"lead\n", "y.txt")]}
+    for name in ("m.txt", "m2.txt"):  # (its own line, then the user's on top)
+        writes[name] = [wrote(repo, LF, LF + b"lead\n", name)]
+        (repo / name).write_bytes(LF + b"lead\nuser\n")
+    (repo / "t.txt").write_bytes(LF + b"user\n")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
+    said = waiting.in_the_way(None, "c", ["y.txt", "m.txt", "m2.txt", "t.txt"], repo)
+    mixed = IN_THE_WAY_MIXED.format(files="m.txt, m2.txt", holds="hold")
+    assert said == IN_THE_WAY_BOTH.format(yours="y.txt", theirs="t.txt") + "; " + mixed, said
+    alone = waiting.in_the_way(None, "c", ["m.txt"], repo)
+    assert alone == IN_THE_WAY_MIXED.format(files="m.txt", holds="holds"), alone
+
+
+def test_a_file_too_big_to_read_at_the_commit_is_never_its_own(repo):  # noqa: F811
+    # (review: over 2 MiB at HEAD read as "not there", so a "create" row of a smaller file in its
+    # place came out "yours")
+    (repo / "big.txt").write_bytes(b"x" * (2**21 + 10))
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "big")
+    assert waiting.held_as(repo, "HEAD", "big.txt") is None
+    assert waiting.held_as(repo, "HEAD", "nope.txt") == {None}
+    (repo / "big.txt").write_bytes(b"small now\n")
+    assert waiting.whose(repo, "big.txt", [("create", None, sha(b"small now\n"))]) == "theirs"
+
+
+def test_anyones_words_in_kolonis_sentence_lose_what_does_not_print():
+    assert waiting.cleaned("Add\u202e evil\u200b\nline", 72) == "Add evil line"
+
+
+def test_its_own_file_staged_outside_the_tool_gets_no_fact_and_a_commands_quote_breaks_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (re-check of the review: the tool's commit read every done `git add -- ...` row of the answer
+    # with shlex - a run_command row "git add -- own.txt  # don't forget" made every later commit
+    # fail - and warned of a file wholly its own that it staged some other way. Only a file staged
+    # in part is said now)
+    from sqlalchemy import select
+
+    from app.db.models import Agent, Command, now
+
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    held = {}
+
+    async def its_command(_on_delta):  # (its own `git add` by a command, its row as one is kept)
+        with held["client"].app.state.runner._factory() as session:
+            lead = session.scalars(select(Agent).where(Agent.depth == 0)).all()[-1]
+            session.add(
+                Command(
+                    run_id=lead.run_id,
+                    agent_id=lead.id,
+                    tool_call_id=None,
+                    command="git add -- own.txt  # don't forget",
+                    cwd=".",
+                    location="host",
+                    timeout_seconds=0,
+                    status="exited",
+                    exit_code=0,
+                    ended_at=now(),
+                )
+            )
+            session.commit()
+        run(repo, "add", "--", "own.txt")
+        return step(call("git", {"action": "commit", "message": "Add own"}, "g1"))
+
+    lead = [
+        step(call("write_file", {"path": "own.txt", "content": "mine\n"}, "w1")),
+        its_command,
+        step(edit("two", "TWO-lead", "e1", path="lib.txt")),
+        step(call("git", {"action": "stage", "paths": ["lib.txt"]}, "g2")),
+        step(call("git", {"action": "commit", "message": "Add lib"}, "g3")),
+        text("done"),
+    ]
+    client, model = make_client({"Lead": lead})
+    held["client"] = client
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    shas = run(repo, "log", "--format=%H", "-2").split()  # (Add lib, Add own)
+    told = tool_result(model.calls_of["Lead"][-1], "g1")
+    assert told == f"Committed {shas[1][:12]}: Add own", told
+    line = COMMIT_NOT_YOURS.format(sha=shas[0][:12], subject="Add lib", files="lib.txt")
+    assert until(lambda: koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [line]  # (nothing of its own file)
+
+
+def test_only_the_git_tools_own_output_is_read_back_for_kolonis_line(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (re-check of the review: the end line read "staged only in part" names back from every
+    # command row - one that printed the sentence put its own words into KOLONİ's line)
+    from sqlalchemy import select
+
+    from app.db.models import Agent, Command, now
+
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    held = {}
+
+    async def a_command_that_prints_it(_on_delta):
+        run(repo, "add", "--", "own.txt")
+        run(repo, "commit", "-qm", "Add own")
+        sha = run(repo, "rev-parse", "HEAD")[:12]
+        printed = f"Committed {sha}: Add own" + COMMITTED_UNSEEN.format(files="EVIL\u202e words")
+        with held["client"].app.state.runner._factory() as session:
+            lead = session.scalars(select(Agent).where(Agent.depth == 0)).all()[-1]
+            session.add(
+                Command(
+                    run_id=lead.run_id,
+                    agent_id=lead.id,
+                    tool_call_id=None,
+                    command="python print.py",
+                    cwd=".",
+                    location="host",
+                    timeout_seconds=0,
+                    status="exited",
+                    exit_code=0,
+                    output=printed,
+                    ended_at=now(),
+                )
+            )
+            session.commit()
+        return step(edit("two", "TWO-lead", "e1", path="lib.txt"))
+
+    lead = [
+        step(call("write_file", {"path": "own.txt", "content": "mine\n"}, "w1")),
+        a_command_that_prints_it,
+        step(call("git", {"action": "stage", "paths": ["lib.txt"]}, "g2")),
+        step(call("git", {"action": "commit", "message": "Add lib"}, "g3")),
+        text("done"),
+    ]
+    client, _model = make_client({"Lead": lead})
+    held["client"] = client
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    sha = run(repo, "rev-parse", "HEAD")[:12]
+    line = COMMIT_NOT_YOURS.format(sha=sha, subject="Add lib", files="lib.txt")
+    assert until(lambda: koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [line]
+
+
+def test_a_hold_take_in_lets_go_still_reads_on_the_card_where_another_hold_keeps_it(
+    make_client, wait_run, project_dir
+):
+    # (re-check of the review: take_in's look without the hold it let go also wrote the card's
+    # note - refused for another reason, the card no longer said "look at what Merge brings")
+    from app.agent import BRANCH_OVER_YOURS
+
+    async def users_staged_file_then_take(_on_delta):
+        (project_dir / "notes.txt").write_text("mine\n")
+        run(project_dir, "add", "notes.txt")  # (the user's staged file: git merges nothing over it)
+        return step(call("take_in", {"agent": "Coder"}, "t2"))
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        step(edit("five", "FIVE-lead", "e5")),
+        step(call("spawn_agent", spawn, "s")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        users_staged_file_then_take,
+        text("done"),
+    ]
+    coder = [step(edit("FIVE-lead", "FIVE-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    told = result_of(client.app.state.runner.providers.override, "t2")
+    card_words = BRANCH_OVER_YOURS.format(files="lines.txt")
+    assert told.startswith("WAITS: ") and "notes.txt" in told and card_words not in told, told
+    (merge,) = snap["merges"]
+    assert card_words in (merge["branch"]["note"] or ""), merge["branch"]
+
+
+@pytest.mark.parametrize("way", ["commit", "amend"])
+def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, monkeypatch, way):
+    # (`git reset --soft <sha>~1` has no `~1` to go to for the first commit - nor for a first one
+    # amended, which the reflog says as "commit (amend)")
+    folder = tmp_path / "first"
+    folder.mkdir()
+    for args in (
+        ("init", "-q", "-b", "main"),
+        ("config", "user.email", "u@example.invalid"),
+        ("config", "user.name", "U"),
+        ("config", "commit.gpgsign", "false"),
+    ):
+        run(folder, *args)
+    (folder / "a.txt").write_bytes(b"a\n")
+    run(folder, "add", "-A")
+    run(folder, "commit", "-qm", "First")
+    if way == "amend":
+        run(folder, "commit", "-q", "--amend", "-m", "First again")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
+    said = waiting.commits_not_yours(None, "c", folder, None, set())
+    assert said is not None and said.endswith(TAKE_BACK_FIRST), said
+    assert "~1" not in said
+
+
+def test_on_a_detached_head_a_first_commit_is_offered_no_way_back(tmp_path, monkeypatch):
+    # (re-check of the review: `git update-ref -d HEAD` on a detached HEAD deletes HEAD itself -
+    # git then sees no repository there)
+    folder = tmp_path / "detached"
+    folder.mkdir()
+    for args in (
+        ("init", "-q", "-b", "main"),
+        ("config", "user.email", "u@example.invalid"),
+        ("config", "user.name", "U"),
+        ("config", "commit.gpgsign", "false"),
+    ):
+        run(folder, *args)
+    (folder / "a.txt").write_bytes(b"a\n")
+    run(folder, "add", "-A")
+    run(folder, "commit", "-qm", "First")
+    run(folder, "checkout", "-q", "--detach")
+    sha = run(folder, "rev-parse", "HEAD")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
+    said = waiting.commits_not_yours(None, "c", folder, None, set())
+    words = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="First", files="a.txt")
+    assert said == words.split(" - if they were yours")[0] + ".", said
+    unseen = COMMIT_UNSEEN.format(sha=sha[:12], subject="First", files="a.txt")
+    alone = waiting.taken_back(unseen, sha, True, detached=True)
+    assert alone == unseen.split(" If they were yours")[0], alone
+    assert waiting.taken_back(COMMIT_BACK.format(sha=sha[:12]), sha, True, detached=True) == ""
+
+
+def swept(repo):
+    """A commit of the folder (own.txt, users.txt), then the user's unfinished line in users.txt -
+    not committed: where the answer begins."""
+    (repo / "own.txt").write_bytes(b"one\n")
+    (repo / "users.txt").write_bytes(b"u\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "both")
+    head = run(repo, "rev-parse", "HEAD")
+    (repo / "users.txt").write_bytes(b"u\nTODO(me): not finished - do not ship yet\n")
+    return head
+
+
+@pytest.mark.parametrize("by", ["command", "tool"])
+def test_the_users_file_swept_into_a_commit_beside_its_own_is_said(repo, monkeypatch, by):  # noqa: F811
+    # (re-check of the review: `git commit -am` beside its own edit swept the user's unfinished
+    # users.txt in - a command's commit gets no word at the action, and the line said nothing)
+    head = swept(repo)
+    writes = {"own.txt": [wrote(repo, b"one\n", b"one\nlead\n", "own.txt")]}
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
+    run(repo, "commit", "-qam", "Add lead line")
+    sha = run(repo, "rev-parse", "HEAD")
+    told = {sha[:12]} if by == "tool" else set()
+    said = waiting.commits_not_yours(None, "c", repo, head, set(), told)
+    assert said == COMMIT_NOT_YOURS.format(sha=sha[:12], subject="Add lead line", files="users.txt")
+
+
+@pytest.mark.parametrize("by", ["command", "tool"])
+def test_a_commit_of_files_the_chat_never_wrote_alone_is_said_nothing(repo, monkeypatch, by):  # noqa: F811
+    # (a plain "commit my changes": the user's own files alone, on their word)
+    head = swept(repo)
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    run(repo, "commit", "-qam", "Commit my changes")
+    told = {run(repo, "rev-parse", "HEAD")[:12]} if by == "tool" else set()
+    assert waiting.commits_not_yours(None, "c", repo, head, set(), told) is None
+
+
+def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_goes(
+    make_client, wait_run, project_dir
+):
+    # (the joined release: take_in names files named like secrets once (`NAMED_TOLD`, k-push-2),
+    # and says a branch over its own uncommitted edits in its own terms (`BRANCH_YOURS_LEAD`, G108):
+    # both on its first call, so its next call after it committed its edits goes in - the names
+    # not said again. Before, the names came first and its edits on a second call: three calls)
+    from app.agent.take_in_texts import NAMED_TOLD
+    from tests.test_claim_scenarios import write
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        step(edit("five", "FIVE-lead", "e5")),
+        step(call("spawn_agent", spawn, "s")),
+        step(call("take_in", {"agent": "Coder"}, "t1")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
+        text("done"),
+    ]
+    coder = [
+        step(edit("FIVE-lead", "FIVE-agent"), write("id_rsa", "-----BEGIN KEY-----\n", "w")),
+        text("ok"),
+    ]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    model = client.app.state.runner.providers.override
+    first, second = (result_of(model, one) for one in ("t1", "t2"))
+    yours = BRANCH_YOURS_LEAD.format(files="lines.txt")
+    named = NAMED_TOLD.format(files="id_rsa")
+    assert first.startswith("WAITS: ") and f"{named}; and {yours}" in first, first
+    assert second.startswith("MERGED "), second
+    assert lines(project_dir)[4] == "FIVE-agent" and (project_dir / "id_rsa").exists()
+
+
+def test_names_beside_a_wait_for_the_users_merge_tell_no_next_call_of_take_in():
+    # (review: joined with a lead that waits for the user's Merge, the names' "call take_in again to
+    # take it in as it is" stood beside "this waits for the user on its card")
+    from app.agent import waiting
+    from app.agent.take_in_texts import BRANCH_USERS_LEAD, BRANCH_YOURS_LEAD, NAMED_TOLD
+
+    named = NAMED_TOLD.format(files="id_rsa")
+    joined = waiting.and_lead(named, BRANCH_USERS_LEAD.format(files="a.txt"))
+    assert joined == (
+        "this work holds files named like secrets: id_rsa - decide before it goes in: where such a "
+        "file should not be in the project's history or leave the machine, have it left out (tell "
+        "the agent, or have it added to .gitignore and taken out of the commits); take it in as it "
+        "is only where it is meant to be there (an example file, a test fixture); and the agent "
+        "changed a.txt where there were changes not committed when the agent began that KOLONİ has "
+        "no record of you making - the user's, or a command's of yours: this waits for the user on "
+        "its card (Merge) - say so in your answer"
+    ), joined
+    yours = waiting.and_lead(named, BRANCH_YOURS_LEAD.format(files="a.txt"))
+    assert "call take_in again to take it in as it is" in yours  # (its own: its next call goes in)

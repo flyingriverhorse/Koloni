@@ -7,8 +7,6 @@ import type { ProjectSettingsValues } from '../ProjectSettings'
  * (tests/test_settings_usual.py keeps them the same). A cell says "the default" where a value is this.
  */
 export const USUAL = {
-  lead_work: 'delegates',
-  teams_mode: 'none',
   also_in: [],
   read_in: [],
   full_auto_judge: true,
@@ -17,14 +15,10 @@ export const USUAL = {
   away_minutes: 5,
   spawn_approval: 'auto',
   disposable_deletes: false,
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   longest_command: 0,
   hide_secrets: true,
   pass_env: null,
   canary: true,
-  check_kinds: {},
   measure_command: null,
   monthly_budget: null,
   turn_token_limit: null,
@@ -40,7 +34,7 @@ export const USUAL = {
   search_order: 'cli',
   search_agy: false,
   notify_desktop: false,
-  new_chat_mode: 'auto_edit',
+  new_chat_mode: 'full_auto',
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
@@ -48,9 +42,6 @@ export const USUAL = {
 
 /** Each setting a section's Save sends, by the name it has on the page: the save bar says these. */
 const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string> = {
-  lead_work: 'Who changes the files',
-  teams_mode: 'New chats’ teams',
-  teams: 'New chats’ teams',
   also_in: 'Other folders',
   read_in: 'Other folders',
   full_auto_judge: 'Full auto’s judge',
@@ -59,15 +50,10 @@ const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string
   away_minutes: 'When you’re away',
   spawn_approval: 'Opening a sub-agent',
   disposable_deletes: 'Agents may delete what is disposable without asking',
-  exec_location: 'Run commands on',
-  docker_image: 'Image',
-  docker_network: 'Allow network access',
   longest_command: 'Longest command (minutes)',
   hide_secrets: 'Hide secret files from commands',
   pass_env: 'Secret variables commands may see',
   canary: 'Planted test key (canary)',
-  check_kinds: 'Check by kind of work',
-  forget_tests_found: 'Forget the test command found',
   measure_command: 'Measure command',
   monthly_budget: 'Monthly budget',
   turn_token_limit: 'Tokens a message’s work may take',

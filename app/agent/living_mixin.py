@@ -21,6 +21,7 @@ from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
+from app.agent import answers_out, candidates_plans
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
@@ -43,11 +44,10 @@ from app.agent.words import (
 from app.checked.ledger import changed_nothing
 from app.db.models import Agent, Conversation, Merge, Message, Role, Run, now
 from app.db.settings_models import app_settings
-from app.llm.limits import at_limit
+from app.llm.limits import plan_holds
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
-from app.teams import recipe_run, team_requests
 from app.teams.roles import LEAD
 from app.teams.team import would_run
 from app.todo import backlog
@@ -202,8 +202,7 @@ class LivingMixin:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
         or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
         plain chat turn (`_users_chain`: not a To-do task's, Fix it on held work, Change's or
-        Allow's) - a team's lead that runs its recipe too (T3), not a step's
-        agent the Orchestrator opened, a candidate nor KOLONİ's own look - in a place of its own:
+        Allow's) - not KOLONİ's own look - in a place of its own:
         its own copy or branch, or one that changes nothing. An agent that writes in the project
         itself shares the place with the next answer: it is waited for - one on a branch whose git
         holds none here too (`_in_project`)."""
@@ -213,8 +212,6 @@ class LivingMixin:
             and not (ctx.depth or ctx.answering or ctx.discussion)
             and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
             and self._users_chain(ctx.run_id)
-            and child.agent_id not in self._candidates
-            and (child.agent_id in self._leads or child.agent_id not in self._in_recipe)
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
             and not self._in_project(ctx, child)
         )
@@ -227,7 +224,7 @@ class LivingMixin:
         costs no worktree), or keeps the one it goes on on (`_branch_again`); where git refuses it,
         it works in the project itself (`_branch_only`)."""
         known = self._ctxs.get(owner)
-        if known is not None and owner not in self._candidates and self._takes_in(known.run_id):
+        if known is not None and self._takes_in(known.run_id):
             self._branch_unasked(known, self._on_branch.get(owner))
 
     def _branch_refused(
@@ -392,7 +389,7 @@ class LivingMixin:
 
         def ended(_done: asyncio.Future) -> None:
             # (its report never came: its work is still being stopped - or one it opened and did
-            # not wait for still works in its place: a recipe's lead's CLI, `_line_at_work`)
+            # not wait for still works in its place: a CLI sub-agent's helper, `_line_at_work`)
             if (left := work if not work.done() else self._line_left(child_id)) is not None:
                 left.add_done_callback(lambda _w: ended(_done))
                 return
@@ -405,48 +402,16 @@ class LivingMixin:
     async def _living_over(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
         """`_lives`' end of `child_id`, its line back: a worktree its own end left to a helper
         still at work (`_line_at_work`) that no helper's end took in - one stopped with it, or
-        declined - goes on its card as its own stop puts it (`_stopped_in_copy`); a recipe's row it
-        leads ends with it, and only then (`_end_runs`) - "Stopped by you" where you stopped it
-        (its Stop, its team's, Stop everything); its report wakes an answer - not one you or KOLONİ
+        declined - goes on its card as its own stop puts it (`_stopped_in_copy`); its report wakes
+        an answer - not one you or KOLONİ
         stopped, nor one of a turn its limit or its canary stopped (`_over`)."""
         if child_id in self._given_back and (known := self._ctxs.get(child_id)) is not None:
             with contextlib.suppress(Exception):
                 await self._through_any_stop(ctx.run_id, self._stopped_in_copy(known))
         stopped = self._stopped_one.pop(child_id, None)
-        if child_id in self._leads:
-            try:
-                if stopped == USERS_STOP:
-                    self._change_rows(ctx.cid, ctx.run_id, _by_you(child_id))
-                self._end_runs(ctx, "cancelled" if stopped else "failed", child_id)
-            except Exception:  # (its row may stay at work: said, never the end's failure)
-                log.warning("agent %s: its recipe's row was not ended", child_id, exc_info=True)
         self._ended_living(ctx.run_id, child_id, ctx.cid)
         if stopped is None and ctx.run_id not in self._over:
             self._wake(ctx.cid, ctx.run_id)
-
-    def _ends_with(self: "AgentRunner", state: dict, lead_id: str | None) -> bool:
-        """`_end_runs`' question of a row: at a lead's end (`lead_id`), whether it is that lead's;
-        at the answer's end, whether no agent of it outlives the answer - its lead's end ends it."""
-        agents = state["agents"]
-        return lead_id in agents if lead_id else not any(map(self._lives_on, agents))
-
-    def _shown_waiting(self: "AgentRunner", state: dict | None, run_id: str) -> bool:
-        """`_start_runs`' question of another row of the chat as a recipe starts in `run_id`:
-        whether it is shown waiting in that turn - not a row whose lead outlives an earlier answer,
-        which runs on (T3)."""
-        held = state or {}
-        return held.get("run_id") != run_id and self._ends_with({"agents": (), **held}, None)
-
-    def _left_at_end(self: "AgentRunner", agent_id: str, run_id: str, lead_id: str | None) -> bool:
-        """`_end_runs`' question of a candidate whose pick never came: whether it is the turn's,
-        and ends now - not one below a lead that outlives the answer; at a lead's end, its own."""
-        known = self._ctxs.get(agent_id)
-        return (
-            known is not None
-            and known.run_id == run_id
-            and not self._lives_on(agent_id)
-            and lead_id in (None, known.parent_id)
-        )
 
     def _line_left(self: "AgentRunner", agent_id: str) -> asyncio.Future | None:
         """The work of an agent below `agent_id` that its opener did not wait for (a CLI's
@@ -647,8 +612,8 @@ class LivingMixin:
             self._koloni_line(cid, run_id, said.format(who=who))
 
     def _lead_for(self: "AgentRunner", ctx: Ctx) -> Ctx | None:
-        """The Orchestrator an agent's question goes to (`_lead_answers`): its turn's at work, else
-        the one whose answer ended while the agent works on."""
+        """The Orchestrator an agent's question goes to (`lead_questions.ask`): its turn's at work,
+        else the one whose answer ended while the agent works on."""
         return self._lead_of(ctx.run_id) or self._leads_after.get(ctx.run_id)
 
     def _lead_later(self: "AgentRunner", ctx: Ctx, to: str, match: tuple | None) -> Ctx | None:
@@ -699,8 +664,7 @@ class LivingMixin:
     async def stop_living(self: "AgentRunner", cid: str | None = None) -> None:
         """Stop everything's part: every agent that outlived its answer - of the chat `cid`, or of
         all - stops as the turn's Stop stops an agent (its copy's work saved), and is waited for;
-        so does one below it its CLI did not wait for (a recipe lead's helper, its lead over or
-        not)."""
+        so does one below it its CLI did not wait for (its opener over or not)."""
         ending = []
         for run_id in list(self._living):
             kept = []
@@ -743,7 +707,7 @@ class LivingMixin:
 
     def _over_living(self: "AgentRunner", run_id: str, why: str | int) -> None:
         """`_over_budget`'s part: the turn's limit or its canary stops its agents that outlived
-        its answer too - KOLONİ's stop, failed with why - and those below them (a recipe lead's)."""
+        its answer too - KOLONİ's stop, failed with why - and those below them."""
         said = why if isinstance(why, str) else self._why_over(run_id)
         for agent_id in [a for a, one in self._ctxs.items() if one.run_id == run_id]:
             if not self._lives_on(agent_id):
@@ -878,10 +842,14 @@ class LivingMixin:
     def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
         """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""
         for an API model's; for a CLI's in any mode why its plan holds it - its own last word of
-        its limits says reached (`limits.at_limit`: the user's subscription, never spent past it).
+        its limits says reached and no credits to run on (`limits.plan_holds`: the work the user
+        types runs on Codex's credits too, 17 Dec 2026).
         A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
         new run sent the chat, as the user's next message would be. None: not woken - no
         Orchestrator, none it could run on (`client` refuses it), agy.
+        shortcut: Codex's credits are as old as its last reading (a run's own word, Read now):
+        credits gone since still wake one answer per report, which fails in sight; age them once a
+        Codex run with its credits gone is measured.
         shortcut: agy is never woken, and its agents are waited for (`_outlives`): reading only, its
         default, it has no hook, and its own reads (a secret file, outside the project, the web)
         would run unasked in an answer nobody typed for. Measure a woken agy run, then admit it."""
@@ -897,7 +865,7 @@ class LivingMixin:
             self.providers.client(would.provider, would.model_id)  # (refuses one it cannot run)
         except Exception:
             return None  # (none it could run on: the user's next message says why)
-        reached = at_limit(self.providers.limits.last(would.provider), would.model_id)
+        reached = plan_holds(self.providers.limits.last(would.provider), would.model_id)
         return PLAN_REACHED.format(name=would.provider.name) if reached else ""
 
     def wake_held(self: "AgentRunner", cid: str | None = None) -> None:
@@ -982,41 +950,26 @@ class LivingMixin:
         self._given.pop(agent_id, None)
         self._looked_up.pop(agent_id, None)
         self._about.pop(agent_id, None)
-        self._in_recipe.discard(agent_id)
-        self._candidates.discard(agent_id)
         self._scored.pop(agent_id, None)
         self._seeded.pop(agent_id, None)
-        self._reviews.pop(agent_id, None)
-        self._before_fix.discard(agent_id)
-        self._leads.pop(agent_id, None)
-        self._leads_gone.pop(agent_id, None)
         self._halted.discard(agent_id)
         self._halt_why.pop(agent_id, None)
-        self._told_left.pop(agent_id, None)
         self._codex_tries.pop(agent_id, None)
         self._nudges.pop(agent_id, None)
         self._discuss_later.pop(agent_id, None)
         self._doors.pop(agent_id, None)
         self._heard_later.pop(agent_id, None)
         self._read_first.pop(agent_id, None)
-        self._asked_leads.pop(agent_id, None)
-        self._beside.pop(agent_id, None)
         self._paid_asked.pop(agent_id, None)
 
     def _forget_run(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`_forget_turn`'s part: what the turn itself held, once nothing of it is at work."""
-        self._wish_ends(run_id, cid)  # (its picks, and its Candidates)
+        self._wish_ends(run_id, cid)  # (its Candidates)
         self._answered.discard(run_id)
-        self._pick_names.pop(run_id, None)
-        self._round_scores.pop(run_id, None)
-        self._picked_rows(run_id, drop=True)  # (a pick's Checked rows: gone with the turn)
-        self._measure_yes.pop(run_id, None)
-        self._measure_asking.pop(run_id, None)
-        self._proofs.pop(run_id, None)
-        team_requests.ended(self, run_id)
+        candidates_plans.forget(self, run_id)  # (a plan turn's candidates)
+        answers_out.ended(self, run_id)
         # (Cancelled here, waited for last: a second Stop skips none of what follows.)
         ended_later = self._cancel_later(run_id)
-        self._refused_roles.pop(run_id, None)
         with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
             self._closed_not_opened(run_id, cid)
         self._slots.pop(run_id, None)
@@ -1024,7 +977,7 @@ class LivingMixin:
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
-        self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
+        self._noted_said.pop(run_id, None)
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:
@@ -1040,9 +993,6 @@ class LivingMixin:
             del self._secret_asks[call_id]  # (no card of it is answered any more)
         self._saving.pop(run_id, None)
         self._todo_turns.discard(run_id)
-        self._lead_slots.pop(run_id, None)
-        self._lead_spent.pop(run_id, None)
-        self._lead_said.pop(run_id, None)
         self._asked_again.pop(run_id, None)
         self._risk_cache.pop(run_id, None)
         if (timer := self._away_timers.pop(run_id, None)) is not None:
@@ -1051,9 +1001,6 @@ class LivingMixin:
             timer.cancel()
         self._slow_dropped(run_id)
         self._worked_below.pop(run_id, None)
-        self._recipe_copy.pop(run_id, None)
-        self._recipe_turns.discard(run_id)
-        self._disputed.pop(run_id, None)
         # However it ended, the places its agents had are the next ones' in line.
         self.let_in()
         self._asking.pop(run_id, None)
@@ -1064,18 +1011,6 @@ class LivingMixin:
         self._over.pop(run_id, None)
         self._answer_closing.discard(run_id)
         return ended_later
-
-
-def _by_you(lead_id: str) -> Callable[..., bool]:
-    """`_change_rows`' `how` for a row still at work whose lead you stopped: Stopped by you."""
-
-    def how(_row, _team, _lead, state: dict) -> bool:
-        if lead_id not in state["agents"] or state["status"] != recipe_run.RUNNING:
-            return False
-        state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
-        return True
-
-    return how
 
 
 def _opened_by(session, agent: Agent, by: Ctx) -> bool:

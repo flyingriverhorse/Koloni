@@ -130,7 +130,7 @@ def test_a_cli_providers_program_and_mode_change_only_from_the_apps_own_page(
 @pytest.mark.parametrize("origin", NO_PAGE)
 def test_a_chats_model_is_chosen_only_from_the_apps_own_page(make_client, project_dir, origin):
     client, _ = make_client([])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     pid = local(client)["id"]
     for change in ({"provider_id": pid}, {"model_id": "other"}):
         refused = client.patch(f"/api/conversations/{cid}", json=change, headers=origin)
@@ -142,7 +142,7 @@ def test_a_chats_model_is_chosen_only_from_the_apps_own_page(make_client, projec
         {"title": "renamed"},
         {"plan_first": True},
         {"page_scripts": False},
-        {"permission_mode": "auto_edit"},
+        {"permission_mode": "full_auto"},
     ):
         taken = client.patch(f"/api/conversations/{cid}", json=change, headers=NO_ORIGIN)
         assert taken.status_code == 200, (change, taken.text)
@@ -184,14 +184,9 @@ def test_a_project_is_opened_and_set_only_from_the_apps_own_page(make_client, pr
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
     pid = pid["id"]
     was = client.get(f"/api/projects/{pid}").json()
-    for change in (
-        {"docker_image": "python:3.12"},
-        {"docker_network": True},
-        {"exec_location": "host"},
-        {"measure_command": "python -c 1"},
-    ):
+    for change in ({"pass_env": "NPM_TOKEN"}, {"measure_command": "python -c 1"}):
         refused = client.patch(f"/api/projects/{pid}", json=change, headers=origin)
         assert refused.status_code == 403, (change, refused.text)
     assert client.get(f"/api/projects/{pid}").json() == was
-    taken = client.patch(f"/api/projects/{pid}", json={"docker_network": True}, headers=OWN)
-    assert taken.status_code == 200 and taken.json()["docker_network"] is True, taken.text
+    taken = client.patch(f"/api/projects/{pid}", json={"pass_env": "NPM_TOKEN"}, headers=OWN)
+    assert taken.status_code == 200 and taken.json()["pass_env"] == "NPM_TOKEN", taken.text

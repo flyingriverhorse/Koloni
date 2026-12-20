@@ -15,7 +15,6 @@ const role = (over: Partial<Role>): Role => ({
   tools: ['list_dir', 'read_file', 'search'],
   builtin: true,
   created_by_agent: false,
-  locked_tools: [],
   models: null,
   provider_id: null,
   model_id: null,
@@ -24,7 +23,6 @@ const role = (over: Partial<Role>): Role => ({
   tier_max: null,
   kind: 'build',
   enabled: true,
-  teams: [],
   pick_from: null,
   max_tokens: null,
   effort: null,
@@ -92,7 +90,7 @@ test('a role names the MCP servers it may use; "on Tools →" goes there', async
   expect(h.onSave.mock.calls[0][1]).not.toHaveProperty('mcp')
   await userEvent.click(card('Documenter'))
   await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 2 of 35 tools · 0 MCP servers · 0 skills')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 2 of 37 tools · 0 MCP servers · 0 skills')
 })
 
 test('a built-in role keeps its name, can be reset and cannot be deleted', async () => {
@@ -707,8 +705,6 @@ const history = {
   lead_turns: 0,
   jobs_limit: 200,
   roles: [{ name: 'Reviewer', done: 1, failed: 0, running: 0 }],
-  teams: [],
-  recipes: [],
   jobs: [],
 }
 /** 0.1.0-ui: a role's record is on the page's History tab, under its jobs, once the list is of that role. */

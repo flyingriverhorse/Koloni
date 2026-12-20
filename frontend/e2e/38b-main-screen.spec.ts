@@ -69,7 +69,9 @@ test('open, the chat is a column at the canvas’s left edge, as tall as it, wid
   await expect(line).toBeFocused()
   await expect(line).toHaveAttribute('aria-expanded', 'false')
   const small = await box(chat)
-  expect(Math.round(small.height)).toBeLessThanOrEqual(100)
+  // (at Full auto, the one level since 0.2.1, its line that commands run unasked is one more line: 121 px
+  // measured, 100 before at Auto-edit)
+  expect(Math.round(small.height)).toBeLessThanOrEqual(130)
   // (in its corner, 14 px off the stage's left edge and foot)
   expect(Math.round(small.x - stage.x)).toBe(14)
   expect(Math.round(stage.y + stage.height - small.y - small.height)).toBe(14)
@@ -87,7 +89,7 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
   const id = await openFreshConversation(page)
   const chat = chatOf(page)
   try {
-    // (a command's card: at Auto-edit files a file is written at once)
+    // (a command's card: at Full auto a file is written at once)
     await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })

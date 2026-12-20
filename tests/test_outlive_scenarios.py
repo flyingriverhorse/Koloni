@@ -18,6 +18,7 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.ctx import Ctx
+from app.agent.lead_questions import NO_ANSWER
 from app.agent.merge import recover_interrupted
 from app.agent.words import CANARY_STOPPED
 from app.db.models import Agent, Merge, Message, Run, now
@@ -292,7 +293,7 @@ def test_a_coder_in_the_project_is_still_waited_for(
     assert said_in(model.calls_of["Lead"][-1], "A done") == 1
 
 
-def test_a_recipes_step_or_a_todo_turn_still_holds_its_agents(client):
+def test_a_todo_turn_or_a_deeper_agent_still_holds_its_agents(client):
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)
@@ -305,15 +306,6 @@ def test_a_recipes_step_or_a_todo_turn_still_holds_its_agents(client):
     runner._ctxs.update({"l": lead, "c": child})
     try:
         assert runner._outlives(lead, child)
-        runner._recipe_turns.add(mine)  # (a recipe's turn holds no agent by that alone: T3)
-        assert runner._outlives(lead, child)
-        runner._in_recipe.add("c")  # (a step's agent the Orchestrator opened is waited for)
-        assert not runner._outlives(lead, child)
-        runner._leads["c"] = ()  # (the team's lead, which runs the recipe, outlives the answer)
-        assert runner._outlives(lead, child)
-        runner._recipe_turns.discard(mine)
-        runner._in_recipe.discard("c")
-        runner._leads.pop("c")
         todo_lead = Ctx(
             run_id=todo, cid=cid, root=".", agent_id="t", role="Orchestrator", tools=(), depth=0
         )
@@ -423,7 +415,7 @@ def test_a_living_coders_command_card_waits_after_its_answer(make_client, wait_r
             "Coder": [cmd("rm -rf build", id="k9"), text("A done")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     coder = coder_of(until(client, cid, lambda s: statuses(s).get("Coder") == "proposed"))
     opened = client.post(f"/api/agents/{coder['id']}/approve", headers=ORIGIN)
     assert opened.status_code < 300, opened.text
@@ -577,7 +569,7 @@ def snap_of(client, cid, query=""):
     return client.get(f"/api/conversations/{cid}{query}").json()
 
 
-def stopped_answer(make_client, wait_run, project_dir, coder, mode="auto_edit"):
+def stopped_answer(make_client, wait_run, project_dir, coder, mode="full_auto"):
     """An answer stopped while its living Coder waits on a card: (client, cid, run_id)."""
     hold = Gate()
     client, _model = make_client(
@@ -611,27 +603,25 @@ def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run,
     client, cid, run_id, hold = stopped_answer(
         make_client, wait_run, project_dir, [asked, text("A done")]
     )
-    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    # (k-soru: its question is with the Orchestrator, whose step is held: the answer's Stop leaves it
+    # unanswered - the Coder, which outlives the answer, goes on without one; never a card)
+    until(client, cid, lambda s: client.app.state.runner._to_lead)
     assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
-    snap = wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)
     hold.release()
-    (question,) = snap["questions"]
-    assert question["status"] == "pending", question
-    answered = client.post(
-        f"/api/questions/{question['id']}/answer", json={"answer": "red"}, headers=ORIGIN
-    )
-    assert answered.status_code == 200, answered.text
-    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
+    assert said == NO_ANSWER and snap["questions"] == []
     gone(client, run_id)
 
 
 def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
     from tests.test_agent_commands import cmd
 
-    client, _model = make_client(
-        {"Lead": [cmd("python -c \"open('ran.txt','w').write('x')\"", id="k9"), text("done")]}
-    )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    # (a line that deletes: its card waits at Full auto - a plain one runs unasked since 0.2.1)
+    (project_dir / "build").mkdir()
+    client, _model = make_client({"Lead": [cmd("rm -rf build", id="k9"), text("done")]})
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     card = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
     card = card["commands"][0]
     client.portal.call(_close_open, client.app.state.runner, run_id, cid)  # (closed, its waiter on)
@@ -640,7 +630,7 @@ def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, 
     )
     assert late.status_code == 409, late.text  # (a card is decided once: no later yes runs it)
     snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "rejected" and not (project_dir / "ran.txt").exists()
+    assert snap["commands"][0]["status"] == "rejected" and (project_dir / "build").is_dir()
 
 
 async def _close_open(runner, run_id, cid):

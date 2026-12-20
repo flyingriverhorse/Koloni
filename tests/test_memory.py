@@ -25,8 +25,8 @@ from app.agent import (
     REPORT_ONCE,
     shell_note,
 )
-from app.agent.context_mixin import ASKED_IN_WORDS
-from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
+from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
+from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Memory, Project
 from app.llm.model_native import CodexNativeClient
@@ -156,8 +156,9 @@ def plain(value, root: str):
             " " + handoff.REPORT_PROMPT,
             "\n\n" + handoff.HEAD,
             " " + ASKED_IN_WORDS,
-            *("\n\n" + CHECKS_YOURS, "\n\n" + CHECKS_NO_TOOL, " " + REVIEW_YOURS),  # (0.2.0)
-            " " + RUN_CHECKS_LEAD,
+            # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
+            " " + USER_AWAY.replace("{record}", "{roles}"),
+            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS),  # (0.2.0; 0.2.1: one text)
             "\n\n" + OWN_TESTS,
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
@@ -171,7 +172,7 @@ def plain(value, root: str):
         # K-devir-1: what the project's last agents left, carried to a new conversation's lead -
         # here the Reviewer of the run before, on the same project: a line each, with a time in it.
         value = re.sub(r'(?:\\n|\n)- Earlier on this — (?:\\[^n]|[^"\\\n])*', "", value)
-        return value.replace(shell_note("host", None), "<where>")
+        return value.replace(shell_note(), "<where>")
     if isinstance(value, list):
         return [plain(item, root) for item in value]
     if isinstance(value, dict):
@@ -202,7 +203,7 @@ def without_memory(tools):
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,
-        *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
+        *("read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
         "take_in",  # (0.2.0)
     )
     if tools and isinstance(tools[0], str):
@@ -217,7 +218,7 @@ def without_memory(tools):
             listed = tool["function"]["parameters"]["properties"]["tools"]
             listed["description"] = (
                 listed["description"]
-                .replace(", remember, recall", "")
+                .replace(", remember, recall, learn, lookup", "")  # (the last two: k-uzman-kutucuk)
                 .replace(", web_search, http_request, read_page, notify", "")
                 .replace(", open_room", "")
                 .replace(", add_skill", "")
@@ -269,8 +270,8 @@ def without_memory(tools):
             # And migration 0103's two experts, roles of the user's own (K-takim-duzen).
             for topic in ("MLflow", "Databricks"):
                 tool["function"]["description"] = tool["function"]["description"].replace(
-                    f"\n- {topic} expert — Knows {topic}: answers from its sources, advises and "
-                    "reads only.",
+                    f"\n- {topic} expert — Knows {topic}: carries its whole guide and answers "
+                    "from its sources.",
                     "",
                 )
     return kept
@@ -769,10 +770,31 @@ def mem(client, project_dir):
 
 def test_a_flaky_test_koloni_noted_is_read_in_the_memory_list(mem):
     # (k-onceki-1, H: KOLONİ's own note names no model - the list answered 500 from then on)
+    # (0.2.1: KOLONİ notes none any more - one noted before, as `_note_flaky` kept it, still reads)
     cid = mem.client.post(f"/api/projects/{mem.pid}/conversations").json()["id"]
-    mem.client.app.state.runner._note_flaky(
-        SimpleNamespace(cid=cid, run_id="r1"), "test_a.py::test_x"
-    )
+    with mem.client.app.state.session_factory() as session:
+        about, key = kept.check_about("flaky test: test_a.py::test_x")
+        asked = kept.Asked(
+            "Failed in a full run and passed alone (1 Dec 2026); seen 1 times",
+            about,
+            key,
+            None,
+            None,
+            None,
+            False,
+        )
+        kept.keep_note(
+            session,
+            mem.pid,
+            asked,
+            agent_id=None,
+            run_id="r1",
+            conversation_id=cid,
+            source=None,
+            checked_how=None,
+            noted_by={"provider_name": "KOLONİ", "model_id": None},
+        )
+        session.commit()
     listed = mem.client.get(f"/api/projects/{mem.pid}/memory")
     assert listed.status_code == 200, listed.text
     (note,) = [one for one in listed.json()["journal"] if one["origin"] == "auto"]
@@ -1522,13 +1544,14 @@ def test_migration_0016_and_back(tmp_path):
 
 
 def test_every_role_has_the_memory_tools_and_they_are_no_work():
-    from app.agent import COLLABORATION_TOOLS, NOT_WORK
+    from app.agent import COLLABORATION_TOOLS
+    from app.agent.words import NOT_WORK
     from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
 
     assert ALL_TOOLS[-2:] == NEW_TOOLS and COLLABORATION_TOOLS[-2:] == NEW_TOOLS
     assert set(NEW_TOOLS) <= NOT_WORK
     for name, spec in BUILTIN_ROLES.items():
-        assert spec.tools[-2:] == NEW_TOOLS or name == "Judge", name  # (it has no tools)
+        assert spec.tools[-2:] == NEW_TOOLS, name
     from app.toolbox.tools import RECALL_SCHEMA, REMEMBER_SCHEMA
 
     assert list(REMEMBER_SCHEMA["function"]["parameters"]["properties"]) == [
@@ -1617,7 +1640,10 @@ def test_keys_the_model_adds_to_remember_change_nothing(make_client, wait_run, p
     assert "event: memory.changed" in events
 
 
-def test_the_lines_must_have_been_read_not_just_the_file(make_client, wait_run, project_dir):
+def test_lines_not_read_are_kept_and_marked_not_seen_not_just_the_file(
+    make_client, wait_run, project_dir
+):
+    # (Refused once: "read lines 20-21 of long.md with read_file first".)
     (project_dir / "long.md").write_text(
         "".join(f"line number {n}\n" for n in range(1, 41)), encoding="utf-8", newline="\n"
     )
@@ -1627,13 +1653,13 @@ def test_the_lines_must_have_been_read_not_just_the_file(make_client, wait_run, 
                 step(call("read_file", {"path": "long.md", "offset": 1, "limit": 10}, "r1")),
                 step(
                     remember(
-                        "a", text="line twenty says so", file="long.md", start_line=20, end_line=21
+                        "a", text="unread", about="a", file="long.md", start_line=20, end_line=21
                     )
                 ),
                 step(call("read_file", {"path": "./long.md", "offset": 15, "limit": 10}, "r2")),
                 step(
                     remember(
-                        "b", text="line twenty says so", file="long.md", start_line=20, end_line=21
+                        "b", text="read", about="b", file="long.md", start_line=20, end_line=21
                     )
                 ),
                 text("done"),
@@ -1642,8 +1668,13 @@ def test_the_lines_must_have_been_read_not_just_the_file(make_client, wait_run, 
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     said = results(wait_run(client, cid, run_id), "remember")
-    assert [status for status, _ in said] == ["failed", "succeeded"], said
-    assert "read lines 20-21 of long.md with read_file first" in said[0][1]
+    assert [status for status, _ in said] == ["succeeded", "succeeded"], said
+    pid = client.get("/api/projects").json()[0]["id"]
+    journal = client.get(f"/api/projects/{pid}/memory").json()["journal"]
+    assert sorted((n["text"], n["checked_how"]) for n in journal) == [
+        ("read", kept.READ_HERE),
+        ("unread", kept.NOT_SEEN),
+    ]
 
 
 def test_a_file_that_changed_during_the_turn_by_any_means_cannot_back_a_fact(
@@ -1760,10 +1791,11 @@ def test_lines_another_agent_read_or_read_in_an_earlier_turn_are_not_lines_it_re
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, again["run"]["id"])
     by_sub, later = results(snap, "remember")
-    for status, said in (by_sub, later):
-        assert status == "failed" and "read lines 3-4 of notes.md with read_file first" in said
-    pid = client.get("/api/projects").json()[0]["id"]
-    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
+    assert [by_sub[0], later[0]] == ["succeeded", "succeeded"], (by_sub, later)
+    # kept, each marked as lines KOLONİ did not see it read (the later took the sub's place)
+    with client.app.state.session_factory() as session:
+        notes = session.scalars(select(Memory).where(Memory.about_key == "greeting")).all()
+        assert notes and {n.checked_how for n in notes} == {kept.NOT_SEEN}
 
 
 def told(snap):
@@ -1847,7 +1879,7 @@ def test_an_agent_given_nothing_has_an_empty_list_whatever_was_there(
     from tests.test_spawn import spawn, wait_status
 
     client, _model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     with client.app.state.session_factory() as session:
         session.get_one(Agent, kid["id"]).facts_given = ["left-over"]
@@ -1886,7 +1918,7 @@ def cli_memory(cli_app, kind, script, project_dir, wait_run, **plan):
     return snap, seen, client.get(f"/api/projects/{pid}/memory").json(), client
 
 
-def test_a_session_cli_is_given_the_core_and_notes_only_what_it_read(
+def test_a_session_cli_is_given_the_core_and_its_notes_say_what_it_read(
     cli_app, wait_run, project_dir
 ):
     cited = {"about": "greeting", "file": "notes.md", "start_line": 3, "end_line": 4}
@@ -1894,7 +1926,7 @@ def test_a_session_cli_is_given_the_core_and_notes_only_what_it_read(
         cli_app,
         "session",
         [
-            {"call": "remember", "args": {"text": FACT, **cited}},
+            {"call": "remember", "args": {"text": "unread", **cited, "about": "unread"}},
             {"call": "read_file", "args": {"path": "notes.md"}},
             {"call": "remember", "args": {"text": FACT, "propose": True, **cited}},
             {"call": "recall", "args": {"query": "greeting"}},
@@ -1904,8 +1936,10 @@ def test_a_session_cli_is_given_the_core_and_notes_only_what_it_read(
         wait_run,
     )
     unread, read = results(snap, "remember")
-    assert unread[0] == "failed" and "read_file first" in unread[1]
-    assert read[0] == "succeeded"
+    # (refused once, "read_file first": now kept, marked not seen)
+    assert (unread[0], read[0]) == ("succeeded", "succeeded"), (unread, read)
+    (note,) = [one for one in got["journal"] if one["text"] == "unread"]
+    assert note["checked_how"] == kept.NOT_SEEN
     (proposal,) = got["proposals"]
     assert (proposal["checked_how"], proposal["origin"], proposal["source_state"]) == (
         kept.READ_HERE,
@@ -2500,8 +2534,9 @@ def test_what_was_looked_up_in_an_earlier_turn_is_not_replayed_as_it_stood(
 
 
 def test_the_users_words_at_a_card_are_a_fact_on_the_file_or_role_and_reach_the_next_agent(mem):
-    # K-devir-2: what the user said at a card asking for changes, as `AgentRunner._feedback`
-    # writes it, is given to the next agent whose work names that file or role.
+    # K-devir-2: what the user said at a card asking for changes, as KOLONİ wrote it (Ask for
+    # changes and its writer went in k-soru-2; such a fact on record still reads), is given to
+    # the next agent whose work names that file or role.
     def given(work):
         with mem.factory() as session:
             return kept.briefing(session, session.get_one(Project, mem.pid), work)

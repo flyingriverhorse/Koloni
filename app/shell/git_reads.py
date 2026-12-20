@@ -1,6 +1,6 @@
 """Which git lines only read (`commands.only_reads`), beside `app.shell.commands`, which is at its
 size limit: the commands, and what a shell reads in their words that is inert. Each runs unasked
-only where `commands.reads_here` lets git read (no secret git tracks or history holds)."""
+at the folder's root (`risk_judge.git_below`), whatever git tracks there."""
 
 import re
 
@@ -96,11 +96,11 @@ def looks(rest: list[str]) -> bool:
 
 
 # G48 (live: a Reviewer's `git grep -n x koloni/coder-a368e5 -- app tests` was refused): `git grep`
-# reads what git tracks, or a tree-ish's files - what `reads_here` lets git read where it tracks
-# and held no secret. Never its options that run a program (`-O`, `--open-files-in-pager`: a
-# pager), read what git does not track (`--untracked`, `--no-exclude-standard`: an ignored
-# `.env` too; `--no-index`, `NEVER`), another repository (`--recurse-submodules`), or patterns
-# from a file (`-f`, `--file`) - by any prefix git takes of them (`--open`, `--untr`).
+# reads what git tracks, or a tree-ish's files. Never its options that run a program (`-O`,
+# `--open-files-in-pager`: a pager), read what git does not track (`--untracked`,
+# `--no-exclude-standard`: an ignored `.env` too; `--no-index`, `NEVER`), another repository
+# (`--recurse-submodules`), or patterns from a file (`-f`, `--file`) - by any prefix git takes of
+# them (`--open`, `--untr`).
 GREP_NEVER = (
     "--open-files-in-pager",
     "--untracked",

@@ -105,21 +105,6 @@ test('a turn in which something waits for the user is marked', () => {
   expect(waits({ agents: [agent('a'), agent('a', 'proposed', { id: 'kid', parent_agent_id: 'a', depth: 1 })] })).toBe(
     true,
   )
-  expect(
-    waits({
-      pendingRoles: [
-        {
-          tool_call_id: '1',
-          run_id: 'a',
-          agent_id: 'a',
-          name: 'Documenter',
-          description: '',
-          instructions: '',
-          tools: [],
-        },
-      ],
-    }),
-  ).toBe(true)
   expect(waits({ runs: [run('a', 'waiting_approval'), run('b', 'queued')] })).toBe(true)
   // what waits in another turn is that turn's
   expect(waits({ commands: [command('k1', 'b', { status: 'proposed' })] })).toBe(false)

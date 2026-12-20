@@ -10,23 +10,30 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
-from app.agent.proof_mixin import Proof
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.together_mixin import TogetherMixin
 from app.checked import ci_checks
-from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
+from app.db.models import (
+    Conversation,
+    Memory,
+    Message,
+    Project,
+    Provider,
+    Run,
+    ToolCall,
+    project_of,
+)
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
 from app.llm import model_native
 from app.llm.model_client import OwnStop
-from app.llm.providers import ask_once
+from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
 from app.teams.roles import LEAD, find_role
@@ -39,23 +46,22 @@ from app.toolbox.tools_at_work import (
     GIT_SCHEMA,
     LINE_MOST,
     NOT_KEPT_TOLD,
+    NOT_REPLACED,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
     NOTED,
-    NOTED_FULL,
-    NOTED_MOST,
     OWN_SENTENCE,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
+    REPLACES,
+    STANDING_MOST,
+    STANDING_NOTED,
     STANDING_SCOPE,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
-    SUGGESTED_FULL,
     SUGGESTED_INSTEAD,
-    SUGGESTED_MOST,
     TOO_LONG_SAID,
-    TRY_TOGETHER_SCHEMA,
     UPDATE_PLAN_SCHEMA,
     WAIT_FOR_CI_SCHEMA,
 )
@@ -71,19 +77,17 @@ CI_NOT_HERE = (
 )
 
 
-class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
+class LeadToolsMixin(GitToolMixin, TakeInMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
         """`_at_work_init`'s part for the Orchestrator's own tools."""
         # The Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
         self._planned: dict[str, Ctx] = {}
-        # How many times the advisor was asked, by the turn (`advisor.ASKS_MOST`).
+        # How many times an advisor paid per token was asked, by the turn (`advisor.asks_most`).
         self._advised: dict[str, int] = {}
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
-        # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
-        self._together_held: dict[str, Proof] = {}
         self._take_in_init()
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
@@ -105,8 +109,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
         agents (spawn_agent is offered: not a plan turn) - each where it
-        is this one's. The same all through a turn: the tools are the prompt cache's first part -
-        but try_changes_together, offered only while two agents' work waits (`TogetherMixin`)."""
+        is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         if self._background_offered(ctx):  # (an API model's: a CLI's own plan is its own)
             schemas.append(UPDATE_PLAN_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
@@ -114,8 +117,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             schemas.append(GIT_SCHEMA)
-        if self._together_offered(ctx):
-            schemas.append(TRY_TOGETHER_SCHEMA)
         if self._wait_ci_offered(ctx):
             schemas.append(WAIT_FOR_CI_SCHEMA)
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
@@ -131,12 +132,10 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
-        if name == "try_changes_together":
-            return await self._try_together(ctx, args)
         if name == "wait_for_ci":
             return await self._wait_for_ci(ctx, call_id, args)
         if name == "take_in":
-            return await self._take_in_call(ctx, args)
+            return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -177,10 +176,10 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         shortcut: also a turn none of whose agents turns out to be a CLI or run a command;
         which will is not known yet as it begins.
         It also records, where gh is installed, whether the project's origin is on GitHub -
-        git's pr_comments goes by it, the same all through the turn (`_pr_offered`). At Full
-        auto, what a push goes by as it begins ("push", `push_judge.at_start`): a push of the
-        feature branch the judge decides is compared with it (`_push_takes`) - a turn begun at
-        another level has none: a card."""
+        git's pr_comments goes by it, the same all through the turn (`_pr_offered`). What a
+        push goes by as it begins ("push", `push_judge.at_start`): a push of the feature branch
+        the judge decides is compared with it (`_push_takes`) - a turn with no git read has
+        none: a card."""
         if ctx.root is None or ctx.run_id in self._git_at:
             return
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)
@@ -195,9 +194,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
                     break
         if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
             self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
-        # shortcut: at Full auto alone (a few git calls a turn); a turn moved to Full auto later
-        # has none, and its pushes are cards - read it at every level if that is met often.
-        if (seen := self._git_at[ctx.run_id]) is not None and self._full_auto(ctx):
+        if (seen := self._git_at[ctx.run_id]) is not None:
             seen["push"] = await asyncio.to_thread(push_judge.at_start, Path(ctx.root))
 
     async def _read_pr_feedback(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
@@ -222,6 +219,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         return text
 
     # --- wait_for_ci -------------------------------------------------------------------------
+
+    def _answer_waits(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether somebody is there waiting for the answer: a turn the user watches - not a turn
+        on a task's words."""
+        return ctx.run_id not in self._todo_turns
 
     def _wait_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether wait_for_ci is this agent's: the Orchestrator of an API model at its own work, in
@@ -275,9 +277,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     # --- ask_advisor ---------------------------------------------------------------
 
     async def _ask_advisor(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The ask_advisor tool: a second model's advice, at most `advisor.ASKS_MOST` times a turn
-        (counted as it is asked, before anything is awaited: a CLI may call twice at once; one
-        more is refused, `advisor.TOO_MANY`, as is a missing `question` or `summary`). Who is asked
+        """The ask_advisor tool: a second model's advice. An advisor paid per token
+        (`providers.per_token`) is asked at most the user's `advisor.asks_most` times a turn
+        (counted once it is picked, before anything is awaited: a CLI may call twice at once; one
+        more is refused, `advisor.TOO_MANY`); one on a subscription, a plan or this machine is
+        never counted. A missing `question` or `summary` is refused. Who is asked
         is `advisor.pick`'s - only a model that answers with its tools off, on another provider
         than the Orchestrator's unless the user chose it - and what it is sent is masked, as data
         (`advisor.prompt`); its request is KOLONİ's own in the turn (`_own_request`: under its
@@ -291,10 +295,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             raise ToolError("missing required argument: question")
         if not isinstance(summary, str):
             raise ToolError("missing required argument: summary")
-        asked = self._advised.get(ctx.run_id, 0)
-        if asked >= advisor.ASKS_MOST:
-            raise ToolError(advisor.TOO_MANY)
-        self._advised[ctx.run_id] = asked + 1
         found = self._advisor_of(ctx)
         if found == advisor.NO_MODEL:
             return advisor.NOT_NOW.format(why=found)
@@ -303,7 +303,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             # it would learn when Full auto's judge is off, and time its commands)
             self._koloni_line(ctx.cid, ctx.run_id, advisor.NOT_ASKED_SAID.format(why=found))
             return advisor.NOT_NOW_PLAIN
-        asking, mode, steps = found
+        asking, mode, steps, paid, most = found
+        if paid:  # (none awaited since it was picked: two asks at once are both counted)
+            asked = self._advised.get(ctx.run_id, 0)
+            if most is not None and asked >= most:
+                raise ToolError(advisor.TOO_MANY.format(most=most))
+            self._advised[ctx.run_id] = asked + 1
         mask = advisor.mask  # (`\\"` read as `"`: escaped JSON hid a secret's shape)
         at_work = self._still_at_work(ctx)
         sent = advisor.prompt(
@@ -322,9 +327,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             who=f"{asking.provider} · {asking.model_name}", answer=marked + quoted(answer)
         )
 
-    def _advisor_of(self: "AgentRunner", ctx: Ctx) -> "tuple[Ctx, str | None, list[str]] | str":
-        """Whom the advisor is now, how its provider runs, and the Orchestrator's last steps to
-        send it - or why none can be asked (`_risk_no_room`'s, as Full auto's judge is held)."""
+    def _advisor_of(
+        self: "AgentRunner", ctx: Ctx
+    ) -> "tuple[Ctx, str | None, list[str], bool, int | None] | str":
+        """Whom the advisor is now, how its provider runs, the Orchestrator's last steps to send
+        it, whether it is paid per token and the user's most asks of such a one (None: no limit) -
+        or why none can be asked (`_risk_no_room`'s, as Full auto's judge is held)."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             try:
@@ -340,6 +348,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             if project is not None and (why := self._risk_no_room(session, ctx, picked, project)):
                 return why
             asking, mode = self._on(session, ctx, *picked)
+            paid = per_token(session.get_one(Provider, picked[0].provider_id))
+            most = advisor.asks_most(session)
             calls = session.execute(
                 select(ToolCall.name, ToolCall.arguments, ToolCall.status, ToolCall.result)
                 .where(
@@ -356,7 +366,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             + advisor.masked_call(result or "")
             for name, arguments, status, result in reversed(calls)
         ]
-        return asking, mode, steps
+        return asking, mode, steps, paid, most
 
     async def _advice(
         self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, sent: str
@@ -392,10 +402,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     def _note_decision(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The note_decision tool: a row of Decided for you (`app.nights.decisions`) - who and when
         KOLONİ's, what and why the Orchestrator's words, masked, on one line, cut at LINE_MOST.
-        ToolError for a missing `what` or `why`, and past NOTED_MOST a turn. It only adds:
-        nothing here changes or deletes a row, and the row changes nothing by itself; its OK and
-        Change are the user's, from the app's own page (`api.decisions`). At most NOTED_MOST a
-        turn, counted on record (nothing awaited between the count and the row).
+        ToolError for a missing `what` or `why`. It only adds: nothing here changes or deletes a
+        row, and the row changes nothing by itself; its OK and Change are the user's, from the
+        app's own page (`api.decisions`).
         shortcut: Ready for you reads the row when it reads its log again (its chips, a focus, the
         board's count every 5 s); send an event if a row is seen to come late."""
         what, why = args.get("what"), args.get("why")
@@ -403,14 +412,15 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             raise ToolError("missing required argument: what")
         if not isinstance(why, str) or not why.strip():
             raise ToolError("missing required argument: why")
+        replaces = args.get("replaces") or None
         with self._factory() as session:
-            count = session.scalar(
-                select(func.count())
-                .select_from(NotedDecision)
-                .where(NotedDecision.run_id == ctx.run_id)
-            )
-            if (count or 0) >= NOTED_MOST:
-                raise ToolError(NOTED_FULL)
+            old = None
+            if replaces is not None:
+                # (one the user saw or Changed too: their Change names its id to the Orchestrator)
+                one = _standing(ctx.cid, seen=True).where(NotedDecision.id == str(replaces))
+                old = session.scalar(one)
+                if old is None:
+                    raise ToolError(NOT_REPLACED.format(id=quoted(_line(str(replaces)))))
             row = NotedDecision(
                 run_id=ctx.run_id,
                 agent_id=ctx.agent_id,
@@ -419,8 +429,35 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
                 why=_line(why),
             )
             session.add(row)
+            session.flush()
+            if old is not None:
+                old.replaced_by = row.id
             session.commit()
-            return NOTED.format(id=row.id, what=quoted(row.what))
+            told = NOTED.format(id=row.id, what=quoted(row.what))
+            return told + (REPLACES.format(id=old.id) if old is not None else "")
+
+    def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
+        """The decisions noted for the user earlier in this chat that still stand (not seen, not
+        replaced), told to the Orchestrator once in an answer to the user's word - with
+        note_decision's `replaces` to record what their word decides otherwise (`STANDING_NOTED`).
+        Made once a turn: its instructions stay the same at each step. "" where none stands."""
+        if ctx.depth or ctx.answering or ctx.discussion or "note_decision" not in has:
+            return ""
+        if (made := self._noted_said.get(ctx.run_id)) is not None:
+            return made
+        rows = []
+        if session.get_one(Run, ctx.run_id).by_user:
+            found = session.scalars(
+                _standing(ctx.cid)
+                .where(NotedDecision.run_id != ctx.run_id)
+                .order_by(NotedDecision.created_at.desc())
+                .limit(STANDING_MOST)
+            )
+            rows = [f"decision {one.id}: {quoted(one.what)}" for one in found]
+        made = self._noted_said[ctx.run_id] = (
+            STANDING_NOTED.format(rows="; ".join(rows)) if rows else ""
+        )
+        return made
 
     # --- suggest_preference -------------------------------------------------
 
@@ -444,11 +481,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
           Undo; one `adds_alone` holds back (a push, words shown not said) waits on the card, and
           the model is told why (`SUGGESTED_INSTEAD`); at "ask": `line` waits on the card.
         Masked, on one line, cut; one that reads like orders to an agent refused
-        (`injection.scan`); at most SUGGESTED_MOST a turn, counted on record; one in the
-        preferences or waiting already refused. On the record (`noted_by`): the masked quote and
-        sentence, `standing`, `scope` and what KOLONİ did (`did`); the user's answer is its
-        decision. The record is the one `memory.suggest_preference` makes for the summariser,
-        with the Orchestrator named as its origin."""
+        (`injection.scan`); one in the preferences or waiting already refused. On the record
+        (`noted_by`): the masked quote and sentence, `standing`, `scope` and what KOLONİ did
+        (`did`); the user's answer is its decision. The record is the one
+        `memory.suggest_preference` makes for the summariser, with the Orchestrator named as its
+        origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
             raise ToolError(f"quote: {OWN_SENTENCE}")
@@ -468,17 +505,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
-            made = session.scalar(
-                select(func.count())
-                .select_from(Memory)
-                .where(
-                    Memory.run_id == ctx.run_id,
-                    Memory.tier == "preference",
-                    Memory.origin == "agent",
-                )
-            )
-            if (made or 0) >= SUGGESTED_MOST:
-                raise ToolError(SUGGESTED_FULL)
             noted_by = {
                 "provider_name": ctx.provider,
                 "model_id": ctx.model_name,
@@ -590,6 +616,17 @@ def _on_github(root: Path) -> bool:
     """Whether gh is installed and the project's origin is on github.com - read from its config,
     never from GitHub: git's pr_comments asks gh whether it is logged in when it is called."""
     return git.gh() is not None and git.github_remote(root)
+
+
+def _standing(cid: str, seen: bool = False):
+    """The decisions noted in chat `cid` that still stand: not replaced, and - unless `seen` -
+    not seen by the user."""
+    found = (
+        select(NotedDecision)
+        .join(Run, Run.id == NotedDecision.run_id)
+        .where(Run.conversation_id == cid, NotedDecision.replaced_by.is_(None))
+    )
+    return found if seen else found.where(NotedDecision.seen_at.is_(None))
 
 
 def _line(text: str) -> str:

@@ -9,7 +9,7 @@ title, a branch's name, a reason - is masked, cut, on one line and quoted (`_dat
 `app.nights.decisions.said`): data, never KOLONİ's own; where it reads like orders KOLONİ's
 note stands before it. The whole is cut by lines at MOST_CHARS, with a line that says so."""
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.usage import month_spend
@@ -164,7 +164,7 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     """The work kept for the user's Take in - finished and waiting, or kept in its copy - and the
     `koloni/` branches it is on."""
     rows = session.execute(
-        select(Merge.files, Agent.copy, Conversation.title)
+        select(Merge.files, Agent.copy, Conversation.title, Merge.branch)
         .join(Run, Run.id == Merge.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .join(Agent, Agent.id == Merge.agent_id)
@@ -178,12 +178,44 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
         .order_by(Merge.created_at)
     )
     kept, branches = [], []
-    for files, record, title in rows:
-        kept.append(f"{_files(files)} - chat {_data(title)}")
+    for files, record, title, state in rows:
+        # (files named as a secret in its agent's commits: the Orchestrator's to decide - told)
+        named = (state or {}).get("named") if isinstance(state, dict) else None
+        said = f" - files named like secrets: {_data(', '.join(named))}" if named else ""
+        kept.append(f"{_files(files)}{said} - chat {_data(title)}")
         branch = (record or {}).get("on_branch")
         if isinstance(branch, str) and branch.startswith(BRANCH_PREFIX):
             branches.append(f"{_data(branch)} - chat {_data(title)}")
-    return kept, branches
+    return kept, [*branches, *_left(session, project_id)]
+
+
+def _left(session: Session, project_id: str) -> list[str]:
+    """G76: the branches take_in's discards left in git (the user's own Discard deletes its
+    branch), with the folder one kept - but where a later card is of that branch: its agent went on
+    there, and that card says where the work is now."""
+    rows = session.execute(
+        select(Merge.status, Merge.branch, Merge.taken, Conversation.title)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project_id, func.json_type(Merge.branch) == "object")
+        .order_by(Merge.created_at.desc())
+    )
+    later, left = set(), []
+    for status, state, taken, title in rows:
+        name = (state or {}).get("name")
+        taken = taken or {}
+        if (
+            status == "discarded"
+            and taken.get("by") == "orchestrator"
+            and isinstance(name, str)
+            and name.startswith(BRANCH_PREFIX)
+            and name not in later
+        ):
+            folder = taken.get("left")
+            kept = f", its folder stays in {masking.masked(folder)}" if folder else ""
+            left.append(f"{_data(name)} - discarded, left in git{kept} - chat {_data(title)}")
+        later.add(name)
+    return left[::-1]
 
 
 def _money(found: dict) -> str | None:
@@ -225,6 +257,7 @@ def _decisions(session: Session, project_id: str) -> list[str]:
         line += f" {_shown(row.quote)}" if row.quote else ""
         line += f" -> {_shown(row.answer)}" if row.answer else ""
         line += f"; why: {_shown(row.why)}" if row.why else ""
+        line += f" ({row.undo_reason})" if row.kind == "noted" and row.undo_reason else ""
         found.append(line)
     return found
 

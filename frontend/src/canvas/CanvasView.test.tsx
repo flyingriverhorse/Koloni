@@ -4,7 +4,7 @@ import { type ComponentProps, type ProviderProps, createElement, useState } from
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { agent, command, conversation, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, command, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { topicOf } from './thread.fixtures'
 import { type Actions, NodeActions } from './toggleGroup'
@@ -390,15 +390,14 @@ test('the legend: its button among the canvas’s opens what the states, lines a
     'failed',
     'Handed to a sub-agent',
     // (A night's jobs: the line to the Orchestrator's is the work's, one waiting for you dashed as a wait.)
-    'The work: to the Orchestrator, and in a team from its door, step by step - the line splits into a step’s agents and joins again after them; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report; in a team, from a step’s candidates down into the Judge where KOLONİ asked it to compare them, and from a candidate into the Reviewer’s look at it before the pick - once one is picked, its work alone goes on',
+    'The work: from your message to the Orchestrator; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report',
     'Waits for a file another agent holds; or, from a night’s job that waits for your word, to the night’s report',
-    // (Talk on a spawn or door line keeps that line's colour: only a line of its own has the pair's.)
-    'Talk between two agents, of a team or of none: on the line that already joins them, or else on a line of its own - in a team, an arc over or under the work line, round its agents, like findings back - “💬 2 messages”; between two teams, agent to agent in the margin beside their frames. A line of its own has its pair’s colour (talk on a line already there keeps that line’s), and a click shows what was said',
+    // (Talk on a spawn line keeps that line's colour: only a line of its own has the pair's.)
+    'Talk between two agents: on the line that already joins them, or else on a line of its own - “💬 2 messages”. A line of its own has its pair’s colour (talk on a line already there keeps that line’s), and a click shows what was said',
     'From your message down to its plan, and from an approved plan down to the Orchestrator that carries it out',
-    'A member’s line to its discussion: with no team, from the members under it round the right of their column and in at its side, with an arrow; between teams, from its frame to the lane',
-    // (Every line drawn has its row: a file handed on, a request between teams.)
+    'A member’s line to its discussion: from the members under it round the right of their column and in at its side, with an arrow',
+    // (Every line drawn has its row: a file handed on.)
     'From a file you attached to the agent it was handed to (its dashes never move)',
-    'A request from one team to another: dashed and moving while it is open, solid once it is over',
     'N× same error',
   ])
     expect(within(legend).getByText(said)).toBeInTheDocument()
@@ -565,7 +564,20 @@ const lastLeg = (id: string) => {
   return [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]).slice(-2)
 }
 
-test('option A (the user’s, 21 Nov): with no team, members stacked under their discussion join one line at its right and come in there, arrowed, in their own colour', async () => {
+/** A line as drawn: its classes, its path's style, whether it has an arrow, and its label - null for none. */
+const look = (id: string) => {
+  const line = document.querySelector(`.react-flow__edge[data-id="${id}"]`)
+  const path = line?.querySelector('.react-flow__edge-path')
+  const label = line?.querySelector('.react-flow__edge-text')
+  return [
+    line?.getAttribute('class'),
+    path?.getAttribute('style'),
+    path?.hasAttribute('marker-end'),
+    label && `${label.textContent} in ${label.getAttribute('style')}`,
+  ]
+}
+
+test('option A (the user’s, 21 Nov): members stacked under their discussion join one line at its right and come in there, arrowed, in their own colour', async () => {
   // (The screenshot: the Discussion over Coder and Reviewer in one column, their dotted lines out of their right dots and
   // back behind the cards into its left one.)
   const { measure, stage } = laidOut()
@@ -620,167 +632,6 @@ test('option A (the user’s, 21 Nov): with no team, members stacked under their
   expect(o1).toBeLessThan(o2)
   expect(look('agent:d>agent:rev')[1]).toBe('stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 6 5;')
 })
-
-test('the user’s (4 Nov): a step’s earlier round is one line that opens in place; a chip picks its agent and opens its window, as its card does', async () => {
-  const step = (id: string, name: string, now: boolean, group = false) => ({
-    id,
-    name,
-    state: now ? ('now' as const) : ('next' as const),
-    round: 0,
-    own_check: false,
-    left_out: [],
-    group,
-  })
-  const ids = ['coder', 'rev', 'coder2', 'rev2']
-  const passes = ids.map((id, at) => ({ part: at % 2 ? 'reviews' : 'build', agents: [id] }))
-  const conv = convState({
-    conversation: {
-      ...conversation,
-      teams_mode: 'manual',
-      teams: [
-        {
-          team_id: 'web',
-          recipe_id: null,
-          no_recipe: false,
-          picked_by: 'user',
-          why: null,
-          state: {
-            run_id: 't',
-            team: 'Web app',
-            recipe: 'Feature',
-            status: 'running',
-            why: null,
-            steps: [step('build', 'Build', true), step('reviews', 'Reviews', false, true)],
-            agents: ids,
-            ended_ready: false,
-            passes,
-          },
-        },
-      ],
-    },
-    runs: [run('t')],
-    messages: [userMessage('t', 'Build it')],
-    agents: [
-      agent('t'),
-      ...ids.map(id =>
-        agent('t', 'completed', {
-          id,
-          name: { coder: 'Coder', rev: 'Reviewer', coder2: 'Coder 2', rev2: 'Reviewer 2' }[id],
-          role_name: id.startsWith('rev') ? 'Reviewer' : 'Coder',
-          parent_agent_id: 't',
-          depth: 1,
-          findings: id.startsWith('rev') ? [] : null,
-        }),
-      ),
-    ],
-  })
-  const onSelect = vi.fn()
-  const onOpenNode = vi.fn()
-  render(<Slotted state={conv} selectedId={null} onSelect={onSelect} onOpenNode={onOpenNode} />)
-  const chip = await screen.findByRole('button', { name: 'Reviewer 2: ✓' })
-  fireEvent.click(chip)
-  expect(onSelect).toHaveBeenCalledWith('agent:rev2')
-  fireEvent.doubleClick(chip)
-  expect(onOpenNode).toHaveBeenCalledWith('agent', 'rev2')
-  // Round 1 of the reviews: folded, its Reviewer not drawn; a click opens it in place, another folds it.
-  const line = screen.getByRole('button', { name: 'Round 1 · 1 reviewed · 0 blocking' })
-  expect(line).toHaveAttribute('aria-expanded', 'false')
-  expect(node('agent:rev')).toBeNull()
-  fireEvent.click(line)
-  await waitFor(() => expect(node('agent:rev')).not.toBeNull())
-  expect(screen.getByRole('button', { name: 'Round 1 · 1 reviewed · 0 blocking' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-  expect(onSelect).toHaveBeenCalledTimes(1) // (opening a round picks nothing)
-})
-
-test('talk on a work line into a folded round names nobody on its 💬, not "an agent"', async () => {
-  const { measure, stage } = laidOut()
-  const step = (id: string, name: string, now: boolean, group = false) => ({
-    id,
-    name,
-    state: now ? ('now' as const) : ('next' as const),
-    round: 0,
-    own_check: false,
-    left_out: [],
-    group,
-  })
-  const ids = ['coder', 'rev', 'coder2', 'rev2']
-  const passes = ids.map((id, at) => ({ part: at % 2 ? 'reviews' : 'build', agents: [id] }))
-  const conv = convState({
-    conversation: {
-      ...conversation,
-      teams_mode: 'manual',
-      teams: [
-        {
-          team_id: 'web',
-          recipe_id: null,
-          no_recipe: false,
-          picked_by: 'user',
-          why: null,
-          state: {
-            run_id: 't',
-            team: 'Web app',
-            recipe: 'Feature',
-            status: 'running',
-            why: null,
-            steps: [step('build', 'Build', true), step('reviews', 'Reviews', false, true)],
-            agents: ids,
-            ended_ready: false,
-            passes,
-          },
-        },
-      ],
-    },
-    runs: [run('t')],
-    messages: [userMessage('t', 'Build it')],
-    agents: [
-      agent('t'),
-      ...ids.map(id =>
-        agent('t', 'completed', {
-          id,
-          name: { coder: 'Coder', rev: 'Reviewer', coder2: 'Coder 2', rev2: 'Reviewer 2' }[id],
-          role_name: id.startsWith('rev') ? 'Reviewer' : 'Coder',
-          parent_agent_id: 't',
-          depth: 1,
-          findings: id.startsWith('rev') ? [] : null,
-        }),
-      ),
-    ],
-    // (Counted on the work line from round 1's Reviewer to Coder 2: folded, its line starts at the round.)
-    channelMessages: [
-      {
-        id: 'm1',
-        run_id: 't',
-        from_agent_id: 'coder2',
-        to_agent_id: 'rev',
-        kind: 'message',
-        content: 'Why?',
-        created_at: '2026-10-05T10:00:00Z',
-      },
-    ],
-  })
-  render(<Slotted state={conv} selectedId={null} onSelect={() => {}} />)
-  await waitFor(() => expect(node('agent:coder2')).not.toBeNull())
-  measure()
-  stage(1200)
-  const talk = await screen.findByRole('button', { name: /1 message, the last: Why\?$/ })
-  expect(talk).toHaveAttribute('aria-label', '1 message, the last: Why?')
-})
-
-/** A line as drawn: its classes, its path's style, whether it has an arrow, and its label - null for none. */
-const look = (id: string) => {
-  const line = document.querySelector(`.react-flow__edge[data-id="${id}"]`)
-  const path = line?.querySelector('.react-flow__edge-path')
-  const label = line?.querySelector('.react-flow__edge-text')
-  return [
-    line?.getAttribute('class'),
-    path?.getAttribute('style'),
-    path?.hasAttribute('marker-end'),
-    label && `${label.textContent} in ${label.getAttribute('style')}`,
-  ]
-}
 
 test('a line says what it is: a spawn dashed, in the accent at work; findings and talk between agents of no frame counted on it; a file handed; a wait - picked, its own lit', async () => {
   const { measure, stage } = laidOut()
@@ -965,211 +816,6 @@ test('a closed box of files keeps their line: one dashed line from the box to th
   expect(document.querySelector('.react-flow__edge.edge-handed')?.getAttribute('data-id')).toMatch(/@files:r>agent:r$/)
 })
 
-test('findings handed out of a team’s frame to an agent outside it get their line, from under the frame', async () => {
-  // (Live: "Fix the findings" opens a Coder outside the frame; only the Reviewer's card counted what it was handed.)
-  const { measure, stage } = laidOut()
-  const step = {
-    id: 'review',
-    name: 'Review',
-    state: 'now' as const,
-    round: 0,
-    own_check: false,
-    left_out: [],
-    group: false,
-  }
-  const conv = convState({
-    conversation: {
-      ...conversation,
-      teams_mode: 'manual',
-      teams: [
-        {
-          team_id: 'web',
-          recipe_id: null,
-          no_recipe: false,
-          picked_by: 'user',
-          why: null,
-          state: {
-            run_id: 't',
-            team: 'Web app',
-            recipe: 'Review only',
-            status: 'running',
-            why: null,
-            steps: [step],
-            agents: ['rev'],
-            ended_ready: false,
-            passes: [{ part: 'review', agents: ['rev'] }],
-          },
-        },
-      ],
-    },
-    runs: [run('t')],
-    messages: [userMessage('t', 'Review it')],
-    agents: [
-      agent('t'),
-      agent('t', 'completed', { id: 'rev', role_name: 'Reviewer', parent_agent_id: 't', depth: 1 }),
-      agent('t', 'running', { id: 'fix', role_name: 'Coder', parent_agent_id: 't', depth: 1 }),
-    ],
-    channelMessages: [
-      {
-        id: 'f1',
-        run_id: 't',
-        from_agent_id: 'rev',
-        to_agent_id: 'fix',
-        kind: 'findings',
-        content: '- one | kind: code | role: Coder',
-        created_at: '2026-10-05T10:00:00Z',
-      },
-    ],
-  })
-  // (Its label is measured with getBBox, which jsdom has none of.)
-  Object.defineProperty(SVGElement.prototype, 'getBBox', {
-    configurable: true,
-    value: () => ({ x: 0, y: 0, width: 40, height: 10 }),
-  })
-  try {
-    render(<CanvasView state={conv} selectedId={null} onSelect={() => {}} />)
-    await waitFor(() => expect(node('agent:fix')).not.toBeNull())
-    measure()
-    stage(1200)
-    await waitFor(() => expect(document.querySelector('.react-flow__edge[data-id="findings:f1"]')).not.toBeNull())
-    expect(look('findings:f1')[1]).toBe('stroke: var(--warn); stroke-width: 2; stroke-dasharray: 8 3;')
-  } finally {
-    Reflect.deleteProperty(SVGElement.prototype, 'getBBox')
-  }
-})
-
-test('a wait out of a team’s frame keeps React Flow’s line, not option A’s bracket (not under the Coder’s own sub-agent)', async () => {
-  // (Moved onto the frame, the line is between two of no frame; the frame stands over the Coder, so the two seemed one
-  // column: it ran round the frame's right and back left behind the Coder's child.)
-  const { measure, stage } = laidOut()
-  const step = {
-    id: 'review',
-    name: 'Review',
-    state: 'now' as const,
-    round: 0,
-    own_check: false,
-    left_out: [],
-    group: false,
-  }
-  const conv = convState({
-    conversation: {
-      ...conversation,
-      teams_mode: 'manual',
-      teams: [
-        {
-          team_id: 'web',
-          recipe_id: null,
-          no_recipe: false,
-          picked_by: 'user',
-          why: null,
-          state: {
-            run_id: 't',
-            team: 'Web app',
-            recipe: 'Review only',
-            status: 'running',
-            why: null,
-            steps: [step],
-            agents: ['rev'],
-            ended_ready: false,
-            passes: [{ part: 'review', agents: ['rev'] }],
-          },
-        },
-      ],
-    },
-    runs: [run('t')],
-    messages: [userMessage('t', 'Review it')],
-    agents: [
-      agent('t'),
-      agent('t', 'blocked', {
-        id: 'rev',
-        role_name: 'Reviewer',
-        parent_agent_id: 't',
-        depth: 1,
-        waiting_for: { agent_id: 'fix', agent_name: 'Coder', path: 'a.txt' },
-      }),
-      agent('t', 'running', { id: 'fix', role_name: 'Coder', parent_agent_id: 't', depth: 1 }),
-      agent('t', 'running', { id: 'kid', role_name: 'Tester', parent_agent_id: 'fix', depth: 2 }),
-    ],
-  })
-  render(<CanvasView state={conv} selectedId={null} onSelect={() => {}} />)
-  await waitFor(() => expect(node('agent:kid')).not.toBeNull())
-  measure()
-  stage(1200)
-  await waitFor(() =>
-    expect(document.querySelector('.react-flow__edge[data-id="waits:agent:rev>agent:fix"]')).not.toBeNull(),
-  )
-  expect(look('waits:agent:rev>agent:fix')[0]).toBe(
-    'react-flow__edge react-flow__edge-default edge-waits nopan selectable',
-  )
-})
-
-test('a team’s frame is drawn behind, never dragged or picked; an agent picked dims it; Fold all and Open all fold every frame', async () => {
-  const step = (id: string, name: string) => ({
-    id,
-    name,
-    state: 'now' as const,
-    round: 0,
-    own_check: false,
-    left_out: [],
-    group: false,
-  })
-  const conv = convState({
-    conversation: {
-      ...conversation,
-      teams_mode: 'manual',
-      teams: [
-        {
-          team_id: 'web',
-          recipe_id: null,
-          no_recipe: false,
-          picked_by: 'user',
-          why: null,
-          state: {
-            run_id: 't',
-            team: 'Web app',
-            recipe: 'Feature',
-            status: 'running',
-            why: null,
-            steps: [step('spec', 'Spec'), step('build', 'Build')],
-            agents: ['spec', 'coder'],
-            ended_ready: false,
-            passes: [
-              { part: 'spec', agents: ['spec'] },
-              { part: 'build', agents: ['coder'] },
-            ],
-          },
-        },
-      ],
-    },
-    runs: [run('t')],
-    messages: [userMessage('t', 'Build it')],
-    agents: [
-      agent('t'),
-      ...['spec', 'coder'].map(id =>
-        agent('t', 'running', { id, name: id, role_name: id, parent_agent_id: 't', depth: 1 }),
-      ),
-    ],
-  })
-  const { rerender } = render(<CanvasView state={conv} selectedId={null} onSelect={() => {}} />)
-  await waitFor(() => expect(node('team:t:web')).not.toBeNull())
-  const frame = node('team:t:web')
-  expect([
-    frame?.classList.contains('draggable'),
-    frame?.classList.contains('selectable'),
-    frame?.style.zIndex,
-  ]).toEqual([false, false, '-1'])
-  expect(node('agent:coder')).toHaveClass('draggable selectable')
-  rerender(<CanvasView state={conv} selectedId="agent:coder" onSelect={() => {}} />)
-  await waitFor(() => expect(node('team:t:web')).toHaveClass('canvas-dim'))
-  expect(node('agent:coder')).not.toHaveClass('canvas-faded')
-  await userEvent.click(screen.getByRole('button', { name: 'Fold all' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Open all' })).toBeInTheDocument())
-  expect(screen.getByRole('button', { name: 'Open Web app' })).toHaveAttribute('aria-expanded', 'false')
-  await userEvent.click(screen.getByRole('button', { name: 'Open all' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Fold all' })).toBeInTheDocument())
-  expect(screen.getByRole('button', { name: 'Fold Web app' })).toHaveAttribute('aria-expanded', 'true')
-})
-
 test('the box of what was said is titled by the talk line’s two, or by the agent picked', () => {
   const said = (id: string, from: string, to: string, kind: 'message' | 'reply', content: string) => ({
     id,
@@ -1196,102 +842,4 @@ test('the box of what was said is titled by the talk line’s two, or by the age
   expect(title()).toBe('What Reviewer said and was told')
   rerender(<CanvasView state={talked} onSelect={() => {}} turnId="a" selectedId="agent:a" />)
   expect(title()).toBe('What Orchestrator said and was told')
-})
-
-test('the user’s (6 Nov): talk between two agents of a team is drawn on an arc, as findings back are - in words, “💬 2 messages”, a click shows it', async () => {
-  // (React Flow draws a line once its ends are measured.)
-  const { measure, stage } = laidOut()
-  const step = (id: string, name: string, group = false) => ({
-    id,
-    name,
-    state: 'now' as const,
-    round: 0,
-    own_check: false,
-    left_out: [],
-    group,
-  })
-  const said = (id: string, from: string, to: string, kind: 'message' | 'reply', content: string) => ({
-    id,
-    run_id: 't',
-    from_agent_id: from,
-    to_agent_id: to,
-    kind,
-    content,
-    created_at: '2026-10-05T10:00:00Z',
-  })
-  const ids = ['spec', 'coder', 'tester', 'rev']
-  const conv = convState({
-    conversation: {
-      ...conversation,
-      teams_mode: 'manual',
-      teams: [
-        {
-          team_id: 'web',
-          recipe_id: null,
-          no_recipe: false,
-          picked_by: 'user',
-          why: null,
-          state: {
-            run_id: 't',
-            team: 'Web app',
-            recipe: 'Feature',
-            status: 'running',
-            why: null,
-            steps: [step('spec', 'Spec'), step('build', 'Build'), step('check', 'Check', true)],
-            agents: ids,
-            ended_ready: false,
-            passes: [
-              { part: 'spec', agents: ['spec'] },
-              { part: 'build', agents: ['coder'] },
-              { part: 'check', agents: ['tester', 'rev'] },
-            ],
-          },
-        },
-      ],
-    },
-    runs: [run('t')],
-    messages: [userMessage('t', 'Build it')],
-    agents: [
-      agent('t'),
-      ...ids.map(id => agent('t', 'running', { id, name: id, role_name: id, parent_agent_id: 't', depth: 1 })),
-    ],
-    channelMessages: [
-      said('c1', 'spec', 'rev', 'message', 'Is 0 right for []?'),
-      said('c2', 'rev', 'spec', 'reply', 'Yes.'),
-    ],
-  })
-  render(<CanvasView state={conv} selectedId={null} onSelect={() => {}} />)
-  measure()
-  stage(1200)
-  const talk = await waitFor(() => {
-    const line = document.querySelector('.react-flow__edge[data-id="talk:agent:spec>agent:rev"]')
-    expect(line).not.toBeNull()
-    return line!
-  })
-  // Out of the right of one and round, not a straight line between the two (a curve, `C`) - past the Coder between them.
-  // Drawn from the Reviewer, the end further right, its arrow still points at the Reviewer, who was asked: at its start.
-  const path = talk.querySelector('path')!
-  expect(path.getAttribute('d')).toMatch(/ C /)
-  expect(path.getAttribute('marker-start')).toMatch(/^url\(/)
-  expect(path.getAttribute('marker-end')).toBeNull()
-  const words = screen.getByRole('button', {
-    name: /^(spec and rev|rev and spec) talked: 2 messages, the last: Yes\.$/,
-  })
-  expect(words).toHaveTextContent('💬 2 messages')
-  // Whose is it (the owner's, 10 Dec): hovered or focused, its line and its two cards stay, the rest fades - and back.
-  const card = (id: string) => document.querySelector(`.react-flow__node[data-id="agent:${id}"]`)!
-  for (const [on, off] of [
-    ['mouseEnter', 'mouseLeave'],
-    ['focus', 'blur'],
-  ] as const) {
-    fireEvent[on](words)
-    await waitFor(() => expect(card('coder')).toHaveClass('canvas-faded'))
-    expect(card('spec')).not.toHaveClass('canvas-faded')
-    expect(card('rev')).not.toHaveClass('canvas-faded')
-    expect(talk).toHaveClass('edge-lit')
-    fireEvent[off](words)
-    await waitFor(() => expect(card('coder')).not.toHaveClass('canvas-faded'))
-  }
-  fireEvent.click(words)
-  expect(screen.getByRole('region', { name: 'What was said' })).toHaveTextContent('Is 0 right for []?')
 })

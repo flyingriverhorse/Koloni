@@ -14,6 +14,7 @@ is what its --version says (2.1.310 by default) and "commands" the user's own co
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 
     {"say": "text"}
+    {"wait_for": "path"}                go on only once that file is there ("take": True - and take it)
     {"tool": "Write", "input": {...}, "write": ["a.txt", "x"], "result": "ok"}
         its own tool: announce it, ask the hook (and then `can_use_tool`, if the hook says
         "ask"), do it ("write": really write the file; "delete": really remove it), then
@@ -521,6 +522,18 @@ def actions():
 
 for number, action in enumerate(actions()):
     message = {"id": f"msg_{number}", "content": []}
+    while "wait_for" in action:  # (held there until the test lets it go on)
+        try:  # ("take": the file let one CLI go, which takes it away, the next waits for another)
+            if action.get("take"):
+                os.rename(action["wait_for"], f"{action['wait_for']}.{os.getpid()}")
+                break
+            if Path(action["wait_for"]).exists():
+                break
+        except OSError:
+            pass
+        time.sleep(0.02)
+    if "wait_for" in action:
+        continue
     if "say" in action:
         message["content"].append({"type": "text", "text": action["say"]})
         # one of its own sub-agents speaking: the event names the tool use it runs under

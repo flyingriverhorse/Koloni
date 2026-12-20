@@ -1,6 +1,6 @@
 """Slice 63b: roles' categories are the user's - the four built-in ones renamed and recoloured, new
 ones added and put in order, an empty one deleted. A role's kind is its category's key; a
-category is a label to find roles by, and changes no team's stages, nor what a role is told.
+category is a label to find roles by, and changes nothing of what a role is told.
 
 Contract:
 - `GET /api/categories` → `[{key, name, colour}]` in order; `POST {name, colour}`,
@@ -16,10 +16,10 @@ import sqlite3
 
 from alembic import command
 
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, new_role, role_id
-from tests.test_team_stages_scenarios import OWN, STAGES, new_team, teams
 
 FOUR = [
     {"key": "plan", "name": "Plan", "colour": "violet"},
@@ -112,7 +112,7 @@ def test_the_four_built_in_categories_are_renamed_but_never_deleted(make_client)
     client, _ = make_client([])
     for one in FOUR:
         for role in client.get("/api/roles").json():
-            if role["kind"] == one["key"] and not role["name"].endswith(" lead"):
+            if role["kind"] == one["key"]:
                 client.patch(
                     f"/api/roles/{role['id']}",
                     json={"kind": "plan" if one["key"] != "plan" else "build"},
@@ -144,19 +144,16 @@ def test_a_role_an_agent_makes_lands_in_a_category_whatever_kind_it_says(
     assert scout["created_by_agent"] and scout["kind"] == "build"
 
 
-def test_a_category_changes_no_teams_stages_nor_a_roles_kind(make_client):
+def test_a_category_changes_no_roles_kind(make_client):
     client, _ = make_client([])
     for key in ("plan", "build", "check", "write"):
         assert (
             client.patch(f"{URL}/{key}", json={"name": f"Mine {key}"}, headers=OWN).status_code
             == 200
         )
-    # The roles keep their keys (a check role is still told the findings' format), and the
-    # teams their stages; a new team's stages are named as before.
+    # The roles keep their keys (a check role is still told the findings' format).
     roles = {r["name"]: r for r in client.get("/api/roles").json()}
     assert (roles["Reviewer"]["kind"], roles["Coder"]["kind"]) == ("check", "build")
-    assert [s["name"] for s in teams(client)["Web app"]["stages"]] == STAGES
-    assert [s["name"] for s in new_team(client)["stages"]] == STAGES
 
 
 def test_migration_0079_makes_a_category_of_every_kind_a_role_has(tmp_path):
@@ -187,15 +184,15 @@ def test_migration_0079_makes_a_category_of_every_kind_a_role_has(tmp_path):
             "VALUES ('g', 'Art', '2026-10-25 10:00:00', 'l')"
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0079")
     with sqlite3.connect(db) as conn:
         made = conn.execute("SELECT key, name, colour FROM categories ORDER BY position").fetchall()
         now = dict(conn.execute("SELECT id, kind FROM roles"))
     # The user's own words are categories named as they were (numbered where a name is taken),
     # under keys of their own that an address carries whole; their roles have those keys. A user's
     # role whose kind read "lead" is an ordinary role in a category named so; a team's lead is in none.
-    assert made[:7] == [(c["key"], c["name"], c["colour"]) for c in BUILT_IN]
-    own = {name: key for key, name, _colour in made[7:]}
+    assert made[:4] == [(c["key"], c["name"], c["colour"]) for c in FOUR]
+    own = {name: key for key, name, _colour in made[4:]}
     assert list(own) == ["C#", "QA/Test", "Plan 2", "lead"]
     assert all(re.fullmatch(r"[0-9a-f]{32}", key) for key in own.values())
     assert [now[rid] for rid in "csqpkl"] == [

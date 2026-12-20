@@ -139,8 +139,8 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         # and .env (measured 27 Nov 2026); older versions were not measured again.
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
         "commands its own allow rules cover: they run without asking",
-        # Its own web search asks nothing at any level (`AgentRunner._approve`'s canary
-        # shortcut), where KOLONİ's search is asked below Full auto.
+        # Its own web search asks nothing (`AgentRunner._approve`'s canary shortcut), as KOLONİ's
+        # search does not.
         "its own web searches are not asked about (nor checked for the planted key)",
     ),
     # Reading only it has no hook (`AgyClient.run_native`: `hooked` is None, and `withheld`'s
@@ -153,26 +153,12 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         "tools switched off",
     ),
 }
-# Said too where the agent's project runs its commands in Docker: a CLI's own commands run
-# on this machine (`CommandRunner.ask_for`'s location "host") - for every way above that runs
-# commands, which agy reading only does not.
-ON_HOST = (
-    "its commands run on this machine, not in the project's Docker (its network "
-    "setting and hidden secrets do not apply)"
-)
-RUNS_NO_COMMANDS = frozenset({("agy_cli", "reads")})
 
 
-def not_watched(kind: str, docker: bool) -> dict[str, list[str]] | None:
-    """The rules of KOLONİ nobody watches for a CLI at work with its own tools, by mode.
-    They are `NOT_WATCHED` of the kind; `docker` adds `ON_HOST` for a project whose commands run in
-    Docker (except in a mode that runs no commands). None for a kind that never works with its own
-    tools."""
-    told = {
-        mode: [*rules, *([ON_HOST] if docker and (kind, mode) not in RUNS_NO_COMMANDS else [])]
-        for (one, mode), rules in NOT_WATCHED.items()
-        if one == kind
-    }
+def not_watched(kind: str) -> dict[str, list[str]] | None:
+    """The rules of KOLONİ nobody watches for a CLI at work with its own tools, by mode: the
+    kind's `NOT_WATCHED`. None for a kind that never works with its own tools."""
+    told = {mode: list(rules) for (one, mode), rules in NOT_WATCHED.items() if one == kind}
     return told or None
 
 
@@ -612,7 +598,7 @@ async def ask_own(
     **more,
 ):
     """Ask a model once, as `ask_once` does, for a request KOLONİ makes with no turn.
-    Such a request is the day's words, a recipe's draft, a role's guide, or a Check that runs a CLI.
+    Such a request is the day's words, a role's guide, or a Check that runs a CLI.
     It goes on record as it ends, well or not (`own_request`), for Usage's "KOLONİ itself". `asked`:
     the provider's name and how it runs (`mode_of`), read while its row is at hand."""
     name, mode = asked
@@ -635,9 +621,10 @@ def looked_down(session: Session) -> dict[str, tuple[str, float | None]]:
     How it looked is a reason such as "not answering". Until when is a `time.monotonic` time; None
     means until it is seen again. The app's sessions share one (`app.main`), for as long as it runs;
     any other session has one of its own.
-    shortcut: in memory only (gone on a restart), and cleared only by a reading, a Check or its time
-    - not by a turn that works there; keep it with the limits' readings, or clear it on a turn, if a
-    stale one is seen holding a tier back."""
+    shortcut: in memory only (gone on a restart), and cleared only by a reading, a Check, its time
+    or a change of the provider's address, key, executable or options (`patch_provider`) - not by a
+    turn that works there; keep it with the limits' readings, or clear it on a turn, if a stale one
+    is seen holding a tier back."""
     return session.info.setdefault("looked_down", {})
 
 

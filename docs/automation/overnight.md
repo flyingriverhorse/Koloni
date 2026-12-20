@@ -11,7 +11,7 @@ you point at it, opens an agent for each piece of work and its answer ends. The 
 git holds no branch, in the project itself - and then the Orchestrator waits for it). When one
 finishes, its report wakes a new answer of the Orchestrator's in the same chat: it reads the report,
 takes the work in with `take_in` (one commit; say "take that back" and it
-[reverts it](../use/chat-and-canvas.md#taking-work-back) with the git tool), runs the checks, marks the
+[reverts it](../use/chat-and-canvas.md#taking-work-back) with the git tool), runs the tests, marks the
 task done, opens the next agent - and says what came back and what waits for you. Leave KOLONİ
 running: closing it stops the agents.
 
@@ -21,10 +21,9 @@ Nothing is looser or stricter because you left. The chat's
 [permission level](../use/permissions.md), the command gate and Full auto's judge hold the
 Orchestrator's answer, an agent that works on after it and an answer a report wakes alike.
 
-- **Below Full auto** an agent stops at the first command its level asks about. Its card waits for
-  you; it holds that agent alone - the other agents go on, and their reports still wake the
-  Orchestrator. Work left at **Auto-edit** stops early: choose the level before you go.
-- **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
+- A card - a command KOLONİ or the judge holds - waits for you; it holds that agent alone - the other agents go
+  on, and their reports still wake the Orchestrator.
+- **At Full auto** (the one level since 0.2.1) a command the list does not stop goes to the judge, which sees your words; its
   "fine" runs it. A push and a request that sends something off the machine wait on their card, and
   so do a delete and an install in an agent's own worktree; the answer a report wakes works in the project
   itself, where a delete or an install goes to the judge like any other line. A judge that gives no
@@ -41,8 +40,13 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - A **push or a pull request** goes only where your own message asked for it by name, through the
   same measured check as when you are there; otherwise it waits on its card
   ([Permissions](../use/permissions.md)).
-- An agent's **question** is answered by the Orchestrator once it has waited your minutes, if you
-  let it ([Answering for you](answering-for-you.md)); what it decided is under **Decided for you**.
+- An agent's **question** goes to the Orchestrator, which answers it or asks you - never a card of
+  its own; where nobody answers it (none can be woken for it, or it is left unanswered), the agent
+  goes on without an answer and the chat says so ([Answering for you](answering-for-you.md)).
+- The Orchestrator's own **question** to you goes on after Settings' minutes with no answer (a new
+  KOLONİ: 5): it decides what can be undone itself and notes it, and leaves the rest for you - or, at
+  **Its question waits for you**, it waits. Telling it "I'm going to bed" does the same at once
+  ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)).
 
 The answer a report wakes is told that nobody wrote to it: decide itself what can be taken back and
 note each such decision (`note_decision`), ask you nothing it can decide, and not do another way what

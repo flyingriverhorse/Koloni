@@ -117,9 +117,9 @@ npx playwright test e2e/guide-shots.spec.ts --workers=1
 A picture or video whose text names a folder of your home fails its test, so neither shows your own
 paths. Look at each one before you commit it.
 
-In a page, a video's `src` is written from the page's own file (`../videos/team.webm` in
-`docs/agents/teams.md`) and its `poster` from the built page, one folder deeper
-(`../../videos/team.jpg`): Zensical rewrites the first and not the second.
+In a page, a video's `src` is written from the page's own file (`../videos/ready.webm` in
+`docs/use/ready.md`) and its `poster` from the built page, one folder deeper
+(`../../videos/ready.jpg`): Zensical rewrites the first and not the second.
 
 ## Tests against real things
 
@@ -130,11 +130,10 @@ skipped ("set KOLONI_LIVE=1 to run it"):
 ```powershell
 $env:KOLONI_LIVE = "1"
 .venv/Scripts/python.exe -m pytest tests/test_live.py -m live
-.venv/Scripts/python.exe -m pytest tests/test_docker_executor.py -m live
 Remove-Item Env:KOLONI_LIVE
 ```
 
-The first needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`. The second needs a Docker daemon and the `alpine` image.
+It needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`.
 
 So are tests marked `rehearsal`: `pytest tests/test_upgrade_rehearsal.py -m rehearsal` starts two apps and e2e's
 stand-in model (`node`) to rehearse an upgrade of this checkout to itself. Before a release PR,

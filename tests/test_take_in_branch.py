@@ -726,7 +726,7 @@ def test_a_branch_card_runs_no_test_before_take_in(make_client, wait_run, projec
         [take(id="t"), text("in")],
         coder=coder,
         project=root_runs(),
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     (merge,) = snap["merges"]
     assert merge["status"] == "applied" and merge["check"] is None, merge
@@ -978,17 +978,13 @@ def test_take_in_merges_a_github_project_with_no_way_chosen(make_client, wait_ru
 
 
 @pytest.mark.parametrize("stored", ["pull_request", "merge", None])
-def test_a_pull_request_project_tells_the_orchestrator_a_sentence(
-    make_client, wait_run, repo, stored
-):
-    """0.2.0 (K5): a stored "pull_request" is no rule in code - the Orchestrator is told it, each
-    answer; "merge" and none say nothing."""
-    from app.agent.take_in_texts import PR_WAY_TOLD
-
+def test_a_stored_way_is_told_nothing(make_client, wait_run, repo, stored):
+    """0.2.0 (K5) told a stored "pull_request" as a sentence; 0.2.1 (gate (c)) reads it no more -
+    no screen showed it: the user's own message says how work goes out."""
     client, cid, run_id = pull_request_project(make_client, repo, [], finish_way=stored)
     wait_run(client, cid, run_id, timeout=LONG)
     system = model_of(client).calls_of["Lead"][0][0]["content"]
-    assert (PR_WAY_TOLD in system) == (stored == "pull_request")
+    assert "chose that this project's finished work goes in as pull requests" not in system
 
 
 def test_a_click_where_git_does_not_say_its_config_reaches_neither_gh_nor_origin(
@@ -1213,8 +1209,8 @@ def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_
 # --- below Full auto (0.1.13 held the turn open on its card there) -----------------------------
 
 
-@pytest.mark.parametrize("level", ["auto_edit"])
-def test_below_full_auto_the_turn_ends_and_the_click_merges_later(
+@pytest.mark.parametrize("level", ["full_auto"])
+def test_at_full_auto_the_turn_ends_and_the_click_merges_later(
     level, make_client, wait_run, project_dir
 ):
     from tests.test_take_in_scenarios import own_test, root_runs
@@ -1237,26 +1233,28 @@ def test_below_full_auto_the_turn_ends_and_the_click_merges_later(
     assert line(project_dir) == "TWO-agent" and branches(project_dir) == ""
 
 
-def test_at_ask_take_in_merges_on_the_users_up_front_word(make_client, wait_run, project_dir):
+def test_at_full_auto_take_in_merges_on_the_users_up_front_word(make_client, wait_run, project_dir):
     client, _cid, snap = finished(
         make_client,
         wait_run,
         project_dir,
         [take(said="and merge it", id="t"), text("merged")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     assert result_of(model_of(client), "t").startswith("MERGED ")
     assert line(project_dir) == "TWO-agent"
 
 
-def test_at_ask_a_shutdown_with_its_card_up_returns_at_once(make_client, wait_run, project_dir):
+def test_at_full_auto_a_shutdown_with_its_card_up_returns_at_once(
+    make_client, wait_run, project_dir
+):
     """d_q/q6 below Full auto: 0.1.13's card held the turn and the app's close waited on it."""
     held = Gate()
     client, _pid, cid, run_id = branched(
         make_client,
         project_dir,
         [held.step(text("still thinking")), text("x")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     started(held)  # (after its worktree is made: git's own time)
     runner = client.app.state.runner

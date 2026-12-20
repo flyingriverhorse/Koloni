@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import far_or_device, in_scratch, is_secret
+from app.workspace import far_or_device, in_scratch, is_secret, secret_in_branch
 
 
 def merge_file(
@@ -594,7 +594,8 @@ def _from_snapshot(
     of what clashes, what the user had not committed when it began and still has not
     (`uncommitted`) - theirs to commit first, not a conflict an agent resolves, "since": what the
     work is measured from (`_share`), "over": what the share changes of what the user had not
-    committed when it began - never merged unasked}."""
+    committed when it began - never merged unasked, but by take_in where KOLONİ's record says it
+    was the chat Orchestrator's own (`waiting.lead_look`)}."""
     share, clash, since, links = core._share(project, git, folder, snapshot, ref, "HEAD", branch)
     theirs = core._names_between(project, git, snapshot)
     yours = [path for path in clash if path in theirs and path in uncommitted]
@@ -723,7 +724,9 @@ def branch_diffs(
     """Each of these files' diff from where the project's branch and `branch` parted.
     Or, `at`, from that commit (the snapshot it began from, so the user's own uncommitted work is
     not the branch's). Each is taken as a look takes one (`diff_at`): no filter, textconv or
-    external diff - and none of a secret by its name (`is_secret`). `paths`: files, as
+    external diff - and none of a secret by its name (`is_secret`, and the branch rule's:
+    `secret_in_branch` - token.json, secrets/db.txt, which KOLONİ's own commit takes since 0.2.1,
+    as `branch_rows._written` keeps none on record). `paths`: files, as
     `branch_look` lists them. Refused as `repository`."""
     git, _folder = core.repository(project)
     off = core._no_filters(project, git, core.SHORT_SECONDS)
@@ -731,7 +734,7 @@ def branch_diffs(
     ref = branch if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", branch) else f"refs/heads/{branch}"
     found = {}
     for path in paths:
-        if is_secret(path):
+        if is_secret(path) or secret_in_branch(path):
             continue
         code, out, _said = core._in(
             project,
@@ -754,13 +757,13 @@ def branch_diffs(
     return found
 
 
-def blob_at(project: Path, commit: str, path: str, most: int) -> bytes | None:
+def blob_at(project: Path, commit: str, path: str, most: int, filters: bool = True) -> bytes | None:
     """A file as `commit` holds it, as git would check it out.
     Its line ends are as the repository's settings and attributes turn them (`cat-file
     --filters`), no filter driver of the repository's run (`_no_filters`): what a branch copy's
-    file was made of, for a merge line by line (`copies.Copy.started_from`). None where it is not
-    there, is over `most` bytes (asked before it is read), or git does not say. Refused as
-    `repository`."""
+    file was made of, for a merge line by line (`copies.Copy.started_from`). `filters` False: as
+    stored, nothing turned (`cat-file blob`). None where it is not there, is over `most` bytes
+    (asked before it is read), or git does not say. Refused as `repository`."""
     git, _folder = core.repository(project)
     code, out, _said = core._in(
         project,
@@ -779,11 +782,11 @@ def blob_at(project: Path, commit: str, path: str, most: int) -> bytes | None:
         git,
         *core.UNASKED,
         "cat-file",
-        "--filters",
+        "--filters" if filters else "blob",
         f"{commit}:{path}",
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
-        **core._no_filters(project, git, core.SHORT_SECONDS),
+        **(core._no_filters(project, git, core.SHORT_SECONDS) if filters else {}),
     )
     return out if code == 0 and len(out) <= most else None
 
@@ -869,33 +872,47 @@ def merge_branch(
             )
         # The squash's own paths alone, as git names them (raw bytes, NUL-ended): what the user
         # stages meanwhile stays out of KOLONİ's commit.
-        code, staged, said = core._in(
-            project, git, *core.UNASKED, "diff", "--cached", "--name-only", "-z", "--no-renames"
-        )
+        try:
+            code, staged, said = core._in(
+                project, git, *core.UNASKED, "diff", "--cached", "--name-only", "-z", "--no-renames"
+            )
+        except core.Refused as exc:  # (the squash is staged: said so)
+            raise core.Refused(f"git diff failed{core.HALF_SAID}: {exc}") from None
         if code == 0 and not staged:  # (nothing came in: KOLONİ's own note of it goes)
             with contextlib.suppress(OSError):
                 (folder / "SQUASH_MSG").unlink()
             return ""
         if code == 0:
-            code, out, said = core._fed(
-                project,
-                git,
-                staged,
-                *core.UNASKED,
-                *own,
-                "commit",
-                "-q",
-                "--no-verify",
-                "-m",
-                message,
-                "--pathspec-from-file=-",
-                "--pathspec-file-nul",
-                seconds=core.COMMIT_SECONDS,
-                **core.UNASKED_ENV,
-                **core.KOLONI_ID,
-                **off,
-                GIT_LITERAL_PATHSPECS="1",
-            )
+            # (The message from a file, as `open_pr`'s body: on Windows' command line one of
+            # 16,000 `"` was too long - after the squash was staged. Whatever fails from here on
+            # leaves that squash: said so.)
+            try:
+                # (a file held open meanwhile on Windows: a commit that went is no failure)
+                with tempfile.TemporaryDirectory(
+                    prefix="message-", dir=no_hooks, ignore_cleanup_errors=True
+                ) as held:
+                    written = Path(held) / "message"
+                    written.write_bytes(message.encode("utf-8"))
+                    code, out, said = core._fed(
+                        project,
+                        git,
+                        staged,
+                        *core.UNASKED,
+                        *own,
+                        "commit",
+                        "-q",
+                        "--no-verify",
+                        f"--file={written}",
+                        "--pathspec-from-file=-",
+                        "--pathspec-file-nul",
+                        seconds=core.COMMIT_SECONDS,
+                        **core.UNASKED_ENV,
+                        **core.KOLONI_ID,
+                        **off,
+                        GIT_LITERAL_PATHSPECS="1",
+                    )
+            except (core.Refused, OSError) as exc:
+                raise core.Refused(f"git commit failed{core.HALF_SAID}: {exc}") from None
         if code != 0:
             raise core.Refused(
                 f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
@@ -1006,7 +1023,7 @@ def _own_tree(tree: Path) -> Path:
     leads back to `tree/.git` and its `commondir` to the project's git folder. Refused otherwise:
     an agent's script that names nothing git-ish can rewrite `.git` to lead to a git folder of
     its own, whose settings name a program (a partial clone's upload-pack) that a git of
-    KOLONİ's there would run - on this machine, outside the command gate and any container.
+    KOLONİ's there would run - on this machine, outside the command gate.
     Every git KOLONİ starts in such a worktree is told this folder (`_pinned`)."""
     git = core.find()
     if git is None:

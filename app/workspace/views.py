@@ -43,7 +43,7 @@ KINDS = {
     ".gif": "image",
     ".webp": "image",
     ".pdf": "pdf",
-    # An agent's outputs, listed and checked (`proof_kinds`); not previewed.
+    # An agent's outputs, listed; not previewed.
     ".docx": "docx",
     ".xlsx": "xlsx",
     ".pptx": "pptx",

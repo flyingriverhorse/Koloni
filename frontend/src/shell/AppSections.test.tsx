@@ -17,7 +17,7 @@ function renderApp(
   projectId: string | null = 'p',
   more?: { section: Saved; n: number },
 ) {
-  const project = projectId ? ({ id: projectId, tests_found: {}, test_commands: {} } as unknown as Project) : null
+  const project = projectId ? ({ id: projectId, test_commands: {} } as unknown as Project) : null
   return renderSections(onSave, over, { project, more })
 }
 
@@ -37,7 +37,7 @@ test('secret files are hidden from commands unless turned off, said where that i
   // only where that is so: Docker and Copilot's sandbox; elsewhere the cards ask
   expect(
     screen.getByText(
-      'In Docker and in Copilot’s sandbox, commands see secret files (.env, keys) as empty or blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
+      'In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
     ),
   ).toBeVisible()
   // (0.1.11: the secret variables commands may see are the Project page's)
@@ -55,44 +55,36 @@ test('How agents work has no follow-up tasks after each turn any more (0.2.0): t
   expect(screen.queryByLabelText('Follow-up tasks from')).toBeNull()
 })
 
-test('who changes the files is every chat’s, three ways, each said behind ⓘ; sent only when changed (K-devret, tek-ev)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  renderApp(onSave)
+test('who changes the files is no setting since 0.2.1: How agents work says the Orchestrator’s Tools tiles decide', async () => {
+  renderApp(vi.fn())
   await choose(/^How agents work/)
   expect(
     screen.getByText('Every chat follows these, the ones made before too - except A new chat starts with, below.'),
   ).toBeInTheDocument()
-  const work = screen.getByLabelText('Who changes the files')
-  expect(work).toHaveValue('delegates')
-  expect(
-    screen.getByText(
-      /^Orchestrator delegates the work: The Orchestrator plans, asks and checks; sub-agents change the files\. Orchestrator decides: A small change/,
-    ),
-  ).not.toBeVisible()
+  expect(screen.queryByLabelText('Who changes the files')).toBeNull()
+  expect(screen.getByText(/^Whether the Orchestrator changes files is its Tools tiles/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.selectOptions(work, 'Orchestrator decides')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ lead_work: 'decides' })
 })
 
-test('who answers while you are away is every chat’s, said in sight to use your plan on a CLI; sent only when changed (K-cli-vekil, tek-ev)', async () => {
+test('what the Orchestrator’s question does while you are away is every chat’s; sent only when changed (K-cli-vekil, tek-ev, k-soru-2)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
   const away = screen.getByLabelText('When you’re away')
   expect(away).toHaveValue('waits')
-  // (its why: the minutes - 0.2.0: no ☾ Away answers at once)
-  expect(document.body).toHaveTextContent(/Once a card has waited this many minutes the Orchestrator picks/)
-  expect(screen.queryByText('An Orchestrator on a CLI uses one request of your plan for each answer.')).toBeNull()
-  await userEvent.selectOptions(away, 'The Orchestrator answers what it safely can')
-  const plan = screen.getByText('An Orchestrator on a CLI uses one request of your plan for each answer.')
-  expect(plan).toBeVisible()
-  expect(plan.closest('.hint')).toBeNull()
-  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
-  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), '5000')
+  // (its why: who answers its agents' questions - 0.2.1: the Orchestrator, or it asks you)
+  expect(document.body).toHaveTextContent(
+    /Its agents’ questions go to the Orchestrator, which answers them or asks you/,
+  )
+  expect(document.body).toHaveTextContent(/it decides what can be undone itself, records it under Decided for you/)
+  await userEvent.selectOptions(away, 'The Orchestrator decides what can be undone')
+  // (no other model answers any more: nothing of a CLI's plan is said)
+  expect(screen.queryByText(/one request of your plan/)).toBeNull()
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator goes on'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator goes on'), '5000')
   expect(screen.getByText('0 (at once) to 1440 minutes.')).toBeInTheDocument()
-  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
-  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), '30')
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator goes on'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator goes on'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ when_away: 'lead', away_minutes: 30 })
 })
@@ -230,8 +222,8 @@ test('a field changed elsewhere (the level menu, a card, another page) shows its
 test('the sections say they are every chat’s; a plain chat lists no slash commands, a project’s chat does', async () => {
   const { unmount } = renderApp(vi.fn(), {}, null)
   await choose(/^How agents work/)
-  // (its More: the four rows that were The app's Agents' and Check by kind of work - and no slash commands, with no folder
-  // to keep them for)
+  // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for;
+  // Check by kind of work is gone with Checked)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
     'More · 5 settings, all at their defaults',
   )
@@ -273,32 +265,6 @@ test('a field of the sections that were This project’s, changed elsewhere, sho
   await choose(/^Notifications/)
   elsewhere({ notify_desktop: true })
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeChecked()
-})
-
-test('Check by kind of work follows what is saved box by box: one ticked here stays, another changed elsewhere is taken and never sent back; ticked back, it follows again', async () => {
-  const onSave = vi.fn()
-  renderApp(onSave)
-  // (How agents work › More since 0.2.0, which `choose` opens; When the work is done › More before)
-  await choose(/^How agents work/)
-  const box = (name: string) => screen.getByRole('checkbox', { name })
-  const elsewhere = (kinds: Record<string, boolean>) =>
-    act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, check_kinds: kinds } }))
-  // Ticked and unticked again: as saved - a change made elsewhere is taken.
-  await userEvent.click(box('Config'))
-  await userEvent.click(box('Config'))
-  elsewhere({ config: false })
-  expect(box('Config')).not.toBeChecked()
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  // One ticked here, another changed elsewhere: the first stays as typed, the other is taken - and only the first sent.
-  await userEvent.click(box('Pages'))
-  elsewhere({ config: false, docs: false })
-  expect(box('Pages')).toBeChecked()
-  expect(box('Documents')).not.toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
-  // Saved: Pages follows what is saved again.
-  elsewhere({ config: false, docs: false, ui: false })
-  expect(box('Pages')).not.toBeChecked()
 })
 
 test('one Save sends the section’s settings, then its rows kept by their own endpoints; one refused stops there, said, and the next Save sends only what is left (R12)', async () => {
@@ -361,7 +327,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
   expect(said()).toMatch(/^At Full auto a small model .* one it finds risky is refused and its agent goes another way/)
-  expect(said()).toContain('Every card waits for you.')
+  expect(said()).toContain('a sub-agent to open waits for you.')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
   // The sentence changes with it, before anything is saved.
@@ -373,7 +339,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(
     screen.getByText('2 changes not saved: When the judge finds a command risky, When you’re away'),
   ).toBeInTheDocument()
-  expect(said()).toContain('When a card has waited 10 minutes, the Orchestrator answers')
+  expect(said()).toContain('its own question to you goes on after 10 minutes with no answer')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
   // Saved: the bar goes, what was saved stays said; the cells say yours.
@@ -384,8 +350,8 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(cellOf('When you’re away')).toBe('yours')
   expect(cellOf(/^Full auto’s judge/)).toBe('the default')
   // A value that cannot be saved: the bar says so, its Save off.
-  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
-  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), 'soon')
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator goes on'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator goes on'), 'soon')
   expect(screen.getByText('A value here cannot be saved yet: see the field that says why.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
@@ -408,7 +374,6 @@ test('the rarely changed settings are under a section’s More - a button that s
   ])
     expect(screen.getByLabelText(label)).toBeVisible()
   // (0.1.11: where commands run, the secret variables they see and what runs without asking are the Project page's)
-  expect(screen.queryByLabelText(/^This machine/)).toBeNull()
   expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Show the rules' })).toBeNull()
 })
@@ -417,14 +382,14 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^How agents work/)
-  await userEvent.selectOptions(screen.getByLabelText('Who changes the files'), 'itself')
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Plan first/ }))
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   await userEvent.type(screen.getByLabelText('Name'), 'tests{Enter}')
   await userEvent.type(screen.getByLabelText('What it does'), 'Write tests{Enter}')
   expect(onSave).not.toHaveBeenCalled()
   // (its own Save still saves it)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ lead_work: 'itself' })
+  expect(onSave).toHaveBeenCalledWith({ new_chat_plan_first: true })
 })
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
@@ -464,7 +429,7 @@ test('after Save the focus is on what says so, not lost with the bar; Enter with
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.getByRole('status')).toHaveFocus()
   // (an Enter in a field now: nothing to send)
-  screen.getByLabelText('Minutes before the Orchestrator answers').focus()
+  screen.getByLabelText('Minutes before the Orchestrator goes on').focus()
   await userEvent.keyboard('{Enter}')
   expect(onSave).toHaveBeenCalledTimes(1)
 })
@@ -488,4 +453,23 @@ test('a row that could not be read is named in the alert, by its label', async (
   })
   renderApp()
   expect(await screen.findByRole('alert')).toHaveTextContent('Summarise a long context at (%) could not be read: down')
+})
+
+test('the advisor’s asks in one answer where it is paid per token: 3 by default, a number, or empty for No limit (0.2.1)', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => (APP_ROWS[path] ?? []) as never)
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body: unknown) => body as never)
+  renderApp(vi.fn().mockResolvedValue(undefined))
+  await choose(/^How agents work/)
+  const box = screen.getByLabelText('Advisor asks in one answer, where it is paid per token')
+  await vi.waitFor(() => expect(box).toBeEnabled())
+  expect(box).toHaveValue('3')
+  expect(box).toHaveAttribute('placeholder', 'No limit')
+  await userEvent.clear(box)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(put).toHaveBeenLastCalledWith('/advisor/asks', { asks_most: null })
+  // (its More's button says it once it is not the default)
+  expect(await screen.findByText(/Advisor asks per answer no limit/)).toBeInTheDocument()
+  await userEvent.type(box, '5')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(put).toHaveBeenLastCalledWith('/advisor/asks', { asks_most: 5 })
 })

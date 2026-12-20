@@ -12,8 +12,8 @@ with `read_file`: each part names its source on its first line and is framed as 
 A site is read from the address given and only under its path, in this order: its own list
 (`llms-full.txt`, the documents in one file, then `llms.txt`), its `sitemap.xml`, else the links
 of its pages; `robots.txt` is obeyed. What is fetched goes through `web.fetch` (public addresses
-only, no redirect to another site); the user's source and their Learn - a click, a recipe's Learn
-step they started, the card of `create_role` they approved - is the leave for these plain GETs. A
+only, no redirect to another site); the user's source and their Learn - a click, the card of
+`create_role` they approved - is the leave for these plain GETs. A
 topic to research ("research: <topic>") is searched for as the agents' web_search does, and each
 page found is read as a site is from that page, under the same leave.
 This folder is written by KOLONİ here, for an expert, as `koloni.write` writes the folder's own
@@ -40,6 +40,7 @@ import sys
 import tempfile
 import time
 import tomllib
+import unicodedata
 from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, datetime
 from html import unescape
@@ -55,11 +56,18 @@ from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.llm import models_dev
 from app.llm.providers import mode_of
-from app.teams.recipes import file_name
 from app.toolbox import web
 from app.workspace import SKIP_DIRS, attachments, koloni, project_files, views
 from app.workspace.project_view import UNREAD_FOLDERS
 from app.workspace.views import Refused
+
+
+def file_name(name: str) -> str:
+    """A topic's folder, from its name: letters and digits only (`ship-it`), so no name of the
+    user's leads anywhere else."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-")
+
 
 FOLDER = "knowledge"  # in `.koloni/`
 GUIDE, LEARNED, PAGES = "guide.md", "learned.json", "pages"
@@ -2515,24 +2523,23 @@ def estimate(knowledge: dict, record: dict | None, price) -> float | None:
 # --- an expert at work ---------------------------------------------------------------------------
 
 EXPERT = (
-    "You know {topic} from documents you read once: you advise, and change nothing. Answer "
-    "from your guide first; then ask {{look}} what the documents you keep ({pages}) say of the "
-    "question, and read on in a page it names with read_file. Name the page or file beside each "
-    "answer - its page and line as {{look}} gives them, its address as the page's Source line "
-    "says - and the label of the guide's entry it rests on: official, "
-    "single source or unsure - for unsure, tell the one who asked to try it before relying on "
-    "it."
+    "You know {topic} from documents you read once: you advise. Answer from your guide first; "
+    "then ask {{look}} what the documents you keep ({pages}) say of the question, and read on in "
+    "a page it names with read_file. Name the page or file beside each answer - its page and "
+    "line as {{look}} gives them, its address as the page's Source line says - and the label of "
+    "the guide's entry it rests on: official, single source or unsure - for unsure, tell the one "
+    "who asked to try it before relying on it."
 )
 # An expert in the project's code has its scan, not pages.
 CODE_EXPERT = (
     "You know this project's code from KOLONİ's scan of it - your guide has a line for each "
-    "file: you advise, and change nothing. Ask {look} who calls a name or where it is defined, "
-    "and read the files it names with read_file; name the file and line beside each answer."
+    "file: you advise. Ask {look} who calls a name or where it is defined, and read the files "
+    "it names with read_file; name the file and line beside each answer."
 )
 # An expert in a repository has a guide to its docs and its code, its scan and its
 # files as cloned.
 REPO_EXPERT = (
-    "You know {topic}, {what} KOLONİ read: you advise, and change nothing. Answer from your "
+    "You know {topic}, {what} KOLONİ read: you advise. Answer from your "
     "guide first - its docs' part, then How the code works; for detail ask {{look}} where a name "
     "is defined, who calls it and what its pages say, and read its code with read_file: a file "
     "of it, <path>, is kept line for line as {kept}/<path>.md, the file and line {{look}} names. "
@@ -2544,10 +2551,10 @@ REPO_EXPERT = (
 # What it does where neither has it - never an answer from memory.
 UNKNOWN = " What neither says, you do not know: say so - never answer it from memory."
 ASK_FIRST = (
-    ' Where neither has it, do not answer from memory: ask the user with ask_user: "Not in my '
-    'documents - allow a web search?" On a yes, say in your answer that it is not in your '
-    "documents and the user allows a web search for it (you have none: who asked you searches); "
-    "on a no, say you do not know."
+    " Where neither has it, do not answer from memory: ask with ask_user (it goes to the "
+    'Orchestrator, which answers or asks the user): "Not in my documents - allow a web search?" '
+    "On a yes, say in your answer that it is not in your documents and a web search for it is "
+    "allowed (you have none: who asked you searches); on a no, say you do not know."
 )
 SECTIONED = (
     "; it is the map of its sections, in {where}/{sections}/ (listed under Sections, each with "
@@ -2596,7 +2603,9 @@ def brief(
     `tools`: those it holds, where they are known - it searches the web only with web_search,
     and asks for a search only with ask_user."""
     where = f"{koloni.FOLDER}/{folder_of(knowledge)}"
-    look = "lookup" if tools is not None and "recall" not in tools else "recall"
+    has = {"recall", "lookup"} if tools is None else set(tools)
+    one = min(has & {"lookup", "search"}, default="read_file")  # (no lookup tile: what it holds)
+    look = "recall" if {"recall", "lookup"} <= has else one
     told = (
         CODE_EXPERT + UNKNOWN
         if is_code(knowledge)
@@ -2620,8 +2629,8 @@ def brief(
     if root is None:
         return told + " This chat has no folder: you have no guide here."
     record, text = learned(root, knowledge) or {}, guide(root, knowledge)
-    # (Where it is never given learn, the user learns it on the Knowledge page.)
-    asked = " learn only when you are asked to (learn), else" if learns_itself(knowledge) else ""
+    learns = learns_itself(knowledge) and (tools is None or "learn" in tools)  # (else: its page)
+    asked = " learn only when you are asked to (learn), else" if learns else ""
     if text is None:
         return (
             told + f" You have no guide yet in this project:{asked} say you have not learned yet."
@@ -2638,8 +2647,7 @@ def brief(
         told += f". Its {other}: say so with each answer"
     if record.get("sections"):
         told += SECTIONED.format(where=where, sections=SECTIONS).replace("{look}", look)
-        # The map first, its sections' list in a third of the room at most: neither crowds out
-        # the other (a big source has a hundred sections).
+        # (the map first, its sections' list in a third of the room at most: neither crowds out)
         head, said, listed = text.rpartition(LISTED)
         if said:
             room = min(len(said + listed), MAX_BRIEF // 3)

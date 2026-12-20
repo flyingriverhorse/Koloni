@@ -208,40 +208,18 @@ def test_the_new_roles_are_there_each_with_its_tools_and_its_tier(team):  # noqa
         assert roles[name]["instructions"] and roles[name]["description"], name
     writes = {"write_file", "edit_file"}
     assert not writes & set(roles["Architect"]["tools"])
-    assert not (writes | {"run_command"}) & set(roles["Security reviewer"]["tools"])
+    # (k-dokum-21: its commands are its Run commands tile, ticked as it comes)
+    assert not writes & set(roles["Security reviewer"]["tools"])
+    assert "run_command" in roles["Security reviewer"]["tools"]
     assert writes <= set(roles["Debugger"]["tools"]) and "run_command" in roles["Debugger"]["tools"]
     assert writes <= set(roles["Docs writer"]["tools"])
     # slice 43 gave them a tier; slice 81b took it: the Lead picks one for each job
     assert roles["Coder"]["tier"] is None and roles["Lead"]["tier"] is None
 
 
-def test_a_teams_lead_with_no_model_of_its_own_runs_on_the_chats(team, project_dir):  # noqa: F811
-    # Batch-16 (REA R49): a team's lead ran on a balanced model ("balanced or stronger") beside a
-    # chat on a faster one. A team's lead is its team's own Lead: on the chat's model, as the Lead.
-    client, _default, _fast = team([text("hi")])
-    tiered(team, client)
-    assert client.post("/api/teams", json={"name": "Mine"}).status_code == 201
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    from app.db.models import Conversation
-    from app.teams.roles import find_role
-    from app.teams.team import would_run
-
-    with client.app.state.session_factory() as session:
-        chat = session.get_one(Conversation, cid)
-        on = would_run(session, find_role(session, "Lead"), chat)
-        for lead in ("Web app lead", "Mine lead"):
-            would = would_run(session, find_role(session, lead), chat)
-            assert (would.provider.id, would.model_id, would.source) == (
-                on.provider.id,
-                on.model_id,
-                on.source,
-            )
-
-
-def test_a_model_picked_for_a_teams_lead_is_held_to_no_tier_rule_as_the_leads(team):  # noqa: F811
-    # (Review: 0083's "the conversation's model" refused every model picked for a team's lead - and
-    # B-88's "run it there" found none. It is where a lead runs by default, not all it may be given.)
+def test_a_role_on_the_chats_model_is_held_to_its_rule(team):  # noqa: F811
+    # (Review: 0083's "the conversation's model" - a role whose tier is the chat's is refused
+    # another model; 0.2.1: no team's lead stands beside it.)
     client, _default, _fast = team([text("hi")])
     _local, fast_id = tiered(team, client)
     role_tier(client, "Coder", "conversation")
@@ -251,5 +229,4 @@ def test_a_model_picked_for_a_teams_lead_is_held_to_no_tier_rule_as_the_leads(te
 
     with client.app.state.session_factory() as session:
         fast = session.get_one(Provider, fast_id)
-        assert outside_rule(find_role(session, "Web app lead"), fast, "deep") is None
         assert "conversation's model" in outside_rule(find_role(session, "Coder"), fast, "deep")

@@ -41,6 +41,7 @@ from tests.test_chat_flow import text
 from tests.test_context_scenarios import windowed  # noqa: F401  (a fixture)
 from tests.test_context_state import lead_of
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_spawn import call, names, spawn, step
 from tests.test_team import team  # noqa: F401  (a fixture)
@@ -397,13 +398,12 @@ def test_a_plain_chats_prompt_names_no_folder_and_speaks_of_no_shell_or_hand_off
     make_client, wait_run
 ):
     client, model = make_client([text("hi")])
-    cid = plain(client)  # (the Lead hands code on by default: slice 48)
+    cid = plain(client)
     done(wait_run(client, cid, say(client, cid)))
     system = model.calls[0][0]["content"]
     assert "no folder" in system  # and how one is picked
     assert "project folder" not in system and "run_command" not in system
     assert str(Path.cwd()) not in system and "None" not in system
-    assert "Hand every change to files" not in system  # HANDS_CODE_PROMPT
 
 
 def test_a_plain_chat_writes_nothing_into_any_memory(make_client, wait_run):
@@ -544,7 +544,7 @@ def test_a_chat_that_changed_files_is_not_moved(make_client, wait_run, project_d
     client.patch(
         f"/api/conversations/{cid}",
         headers=OWN,
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
     )
     done(wait_run(client, cid, say(client, cid)))
     assert (project_dir / "made.txt").exists()
@@ -559,19 +559,19 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     make_client, wait_run, project_dir, tmp_path
 ):
     client, _ = make_client(
-        [step(call("write_file", {"path": "AGENTS.md", "content": "x"}, "w")), text("done")]
+        # (a file that steers agents in .github/: its write waits on its card at Full auto)
+        [step(call("write_file", {"path": ".github/AGENTS.md", "content": "x"}, "w")), text("done")]
     )
     here = folder(client, project_dir)
     other = tmp_path / "other"
     other.mkdir()
     there = folder(client, other)
     cid = client.post("/api/conversations", json={"project_id": here}, headers=OWN).json()["id"]
-    client.patch(f"/api/conversations/{cid}", headers=OWN, json={"lead_hands_code": False})
     run_id = say(client, cid)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
     done(wait_run(client, cid, run_id))
-    assert not (project_dir / "AGENTS.md").exists()
+    assert not (project_dir / ".github/AGENTS.md").exists()
     moved = move(client, cid, there)
     assert moved.status_code == 200 and moved.json()["project_id"] == there, moved.text
 
@@ -627,21 +627,32 @@ def test_a_chat_is_moved_only_from_the_apps_own_page_and_only_to_a_known_folder(
     assert client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"] is None
 
 
+@pytest.mark.judge
 def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
-    make_client, wait_run, project_dir, tmp_path
+    judging, wait_run, project_dir, tmp_path
 ):
-    gone = ScriptedExecutor([Script(["ran in proj\n"]), Script(["ran in proj again\n"])])
-    client, _ = make_client(
+    # (0.2.1, Full auto the one level: `python hello.py` runs the folder's code - Full auto's judge
+    # looks at it unless a narrow "Always run" rule of the chat's covers it, here a "risky" card)
+    from tests.test_full_auto_judge import said
+
+    line = {"command": "python hello.py"}
+    gone = [Script(["ran in proj\n"]), Script(["ran in proj again\n"])]
+    client, _lead, judge, ran = judging(
         [
-            step(call("run_command", {"command": "python hello.py"}, "c1")),
+            step(call("run_command", line, "c1")),
             text("one"),
-            step(call("run_command", {"command": "python hello.py"}, "c2")),
+            step(call("run_command", line, "c2")),
             text("two"),
-            step(call("run_command", {"command": "python hello.py"}, "c3")),
+            step(call("run_command", line, "c3")),
             text("three"),
         ],
-        executor=gone,
+        [said("risky", "Not asked for.")],
+        gone,
     )
+    assert (
+        client.patch("/api/settings", json={"judge_risky": "ask"}, headers=OWN).status_code == 200
+    )
+    (project_dir / "hello.py").write_text("print('here')\n", encoding="utf-8")
     here = folder(client, project_dir)
     other = tmp_path / "other"
     other.mkdir()
@@ -657,7 +668,7 @@ def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
         == 201
     )
     done(wait_run(client, cid, say(client, cid)))  # ran unasked
-    assert len(gone.started) == 1
+    assert len(ran.started) == 1 and judge.calls == []
     assert move(client, cid, there).status_code == 200
     assert client.get(f"/api/conversations/{cid}").json()["allowed_commands"] == []
     second = say(client, cid)
@@ -665,6 +676,7 @@ def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
     waiting = next(c for c in snap["commands"] if c["status"] == "proposed")
     assert client.post(f"/api/commands/{waiting['id']}/reject").status_code == 200
     wait_run(client, cid, second)
+    assert len(judge.calls) == 1
     assert move(client, cid, here).status_code == 200
     done(wait_run(client, cid, say(client, cid)))  # unasked again
-    assert len(gone.started) == 2
+    assert len(ran.started) == 2 and len(judge.calls) == 1

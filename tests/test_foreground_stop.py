@@ -42,9 +42,6 @@ class Running:
     async def close(self):
         self.closed += 1
 
-    def start_failure(self, code, output):
-        return None
-
 
 def runner_of():
     """A CommandRunner's stop path alone: its record is a dict, what it set is kept in `set`."""
@@ -152,6 +149,6 @@ def test_a_stop_again_while_its_kill_is_under_way_is_the_same_stop():
 
 def test_the_row_stops_result_begins_as_any_stopped_commands():
     # (a command stopped from its row is "stopped", as a stopped command's result says)
-    status, said = told(BY_USER, None, "out\n", None, None, 1.0)
+    status, said = told(BY_USER, None, "out\n", None, 1.0)
     assert status == "failed" and said.startswith("error: the command was stopped")
     assert said.startswith(f"error: {STOPPED}\n")

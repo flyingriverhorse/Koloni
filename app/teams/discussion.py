@@ -13,13 +13,6 @@ DEFAULT_ROUNDS = 3
 # where the speakers' models report what they spend.)
 MAX_POST_CHARS = 1500
 CUT = " [the rest was cut]"
-# Who brings teams together.
-NOT_BETWEEN = (
-    "its members come from different teams ({teams}): a discussion between teams is opened "
-    "by the Orchestrator or a team's lead. Ask your team's lead, or talk within "
-    "your team"
-)
-
 WHY = {
     "agreed": "nobody had anything to add.",
     "round_limit": "the round limit was reached.",

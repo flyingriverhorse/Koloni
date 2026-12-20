@@ -25,7 +25,8 @@ KOLONİ runs from its source folder. You install a few tools once, then build an
 
 Using a CLI through KOLONİ counts against your plan with that vendor.
 
-- **Docker** is optional: to run agents' commands in a container, or to run KOLONİ itself in one.
+- **Docker** is optional: to run KOLONİ itself in a container. Agents' commands run where KOLONİ runs - on
+  this machine, or inside that container; KOLONİ has no container of its own for them.
 
 ### How well each system is tested
 
@@ -154,7 +155,8 @@ without running them.
 ## Docker
 
 The image holds the page, the API and the database in one container. It is for API keys and model
-servers: no CLI is in it. (This is not the project setting that runs agents' commands in Docker.)
+servers: no CLI is in it. (Agents' commands run inside that container, as KOLONİ does; KOLONİ has no setting
+that runs them in a container of their own.)
 
 ```bash
 docker build -t koloni .

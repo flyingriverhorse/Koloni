@@ -22,11 +22,7 @@ async function start(page: Page, words: string) {
   const chat = chatOf(page)
   await page.getByLabel('Message', { exact: true }).fill(words)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Run this command?')).toBeVisible({ timeout: 20_000 })
-  await expect(chat.getByText('keeps running, serves a page')).toBeVisible()
-  // (no rule covers a server: it is asked every time)
-  await expect(chat.getByRole('button', { name: /^Always run/ })).toHaveCount(0)
-  await chat.getByRole('button', { name: 'Run once' }).click()
+  // (At Full auto, the one level since 0.2.1, a server runs with no card.)
   await expect(chat.getByText('The site is up.')).toBeVisible({ timeout: 20_000 })
 }
 

@@ -6,12 +6,11 @@ from app.agent import (
     MAX_FINDINGS,
     MAX_WHAT,
     _carried,
-    _checked,
     _failing_before,
     _findings,
-    _hand_on,
     _handed_findings,
 )
+from app.agent.summary import _hand_on
 from tests.test_agent_talk import message
 from tests.test_chat_flow import text
 from tests.test_discussion import discuss
@@ -70,14 +69,10 @@ def test_nothing_found_said_in_other_words_is_an_empty_list(report):
     assert _findings(report, ROLES) == []
 
 
-def test_what_a_review_checked_is_no_finding_and_is_read_apart():
-    # G1.5: the `Checked:` line a recipe's review gives, after its findings too.
+def test_what_a_review_checked_is_no_finding():
+    # G1.5: the `Checked:` line a recipe's review gives, after its findings too. (k-tarif: KOLONİ
+    # no longer reads it - a review without one is no "no pass"; its record's line is read.)
     assert _findings("Findings: none\n- Checked: ran pytest, 3 passed", ROLES) == []
-    assert _checked("Fine.\n**Checked:** read greet.py\n\nFindings: none")
-    assert not _checked("Fine.\nChecked:\n\nFindings: none") and not _checked("Findings: none")
-    # (Nothing checked is no check, nor one inside a fenced block it quotes.)
-    assert not _checked("Checked: nothing.\nFindings: none")
-    assert not _checked("Like this:\n```\nChecked: read a.py\n```\nFindings: none")
 
 
 def test_what_was_already_failing_before_is_no_finding():
@@ -136,19 +131,6 @@ def test_a_finding_marked_as_failing_before_in_its_own_line_is_no_finding():
 def test_what_stays_a_blocking_finding_though_it_names_what_was_before(line):
     (found,) = _findings(f"## Findings\n- {line}", ROLES)
     assert found["blocking"] and not _failing_before(f"## Findings\n- {line}")
-
-
-def test_at_a_recipes_step_a_finding_for_no_role_of_it_goes_to_its_first_role_only():
-    # B-117's review: handed to every role of the step, each fixed it.
-    found = [
-        {"what": "own", "kind": "code", "role": "Reviewer"},
-        {"what": "stray", "kind": "test", "role": "Tester"},
-    ]
-    step = ["coder", "reviewer"]
-    assert "stray" in _carried(found, "Coder", step) and "own" not in _carried(found, "Coder", step)
-    assert "stray" not in _carried(found, "Reviewer", step) and "own" in _carried(
-        found, "Reviewer", step
-    )
 
 
 def test_a_finding_is_blocking_unless_marked_a_suggestion_and_a_failing_test_always_is():

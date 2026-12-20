@@ -1,4 +1,4 @@
-"""Routes that say how the app is doing: whether a model and Docker can be reached, and what
+"""Routes that say how the app is doing: whether a model can be reached, and what
 KOLONİ's data takes on disk."""
 
 import hashlib
@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session
 from app.config import REPO_ROOT
 from app.db.models import Agent, Conversation, Merge, Run
-from app.executors.docker import docker_status
 from app.executors.host import shell_name, store_pwsh_note
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
 from app.llm.providers import NotListed, allowed, list_providers
@@ -46,8 +45,7 @@ async def health(
     request: Request, provider_id: str | None = None, session: Session = Depends(get_session)
 ):
     """Whether a provider can be reached - the one given (the open conversation's), else
-    the default - and whether Docker can."""
-    docker = await docker_status()
+    the default."""
     providers = list_providers(session)
     provider = next(
         (p for p in providers if p.id == provider_id), providers[0] if providers else None
@@ -57,8 +55,6 @@ async def health(
         "model_base_url": safe_url((provider.base_url if provider else None) or ""),
         "provider_id": provider.id if provider else None,
         "provider_name": provider.name if provider else None,
-        "docker_available": docker.available,
-        "docker_error": docker.error,
         "desktop_available": web.has_desktop(),
         "api_hash": API_HASH,
         "shell": shell_name(),

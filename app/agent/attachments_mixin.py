@@ -36,7 +36,7 @@ from app.llm.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepR
 from app.llm.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
 from app.shapes.serialize import attachment_out, file_change_out
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
-from app.teams import board, evolve
+from app.teams import board
 from app.teams.team import quoted
 from app.todo import stories, topics
 from app.toolbox import web
@@ -590,46 +590,28 @@ class AttachmentsMixin:
         turn before, which a plain chat's Orchestrator is given."""
         with self._factory() as session:
             seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
-            reads = self._reader(session, ctx)
-            posts = [
-                post
-                for post in session.scalars(
+            posts = list(
+                session.scalars(
                     select(BoardPost).where(BoardPost.run_id == ctx.run_id).order_by(BoardPost.seq)
                 )
-                if reads(post)
-            ]
+            )
             names = dict(
                 session.execute(
                     select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)
                 ).all()
             )
-            # (The Orchestrator's, of every team: the whole turn's, then a team's together, in the
-            # chat's order of its teams.)
-            order = (
-                {team.id: at for at, (_row, team, _lead) in enumerate(self._rows(session, ctx.cid))}
-                if ctx.depth == 0
-                else {}
-            )
             known = [
                 (
                     post.seq,
-                    board.labelled(
-                        "You"
-                        if post.agent_id == ctx.agent_id
-                        else names.get(post.agent_id, "another agent")
-                        if post.agent_id
-                        else board.USER,
-                        post,
-                    ),
+                    "You"
+                    if post.agent_id == ctx.agent_id
+                    else names.get(post.agent_id, "another agent")
+                    if post.agent_id
+                    else board.USER,
                     post.created_at,
                     post.content,
                 )
-                for post in sorted(
-                    posts,
-                    key=lambda post: (
-                        -1 if post.team_id is None else order.get(post.team_id, len(order))
-                    ),
-                )
+                for post in posts
                 if post.seq <= seen or post.agent_id == ctx.agent_id
             ]
             book = stories.notebook_of_run(session, session.get_one(Run, ctx.run_id))
@@ -685,43 +667,4 @@ class AttachmentsMixin:
             )
             if at > 0
             else []
-        )
-
-    def _noted_for_team(self: "AgentRunner", session, ctx: Ctx, team_id: str) -> str:
-        """What a team's new lead is given of the notebook of the turn before (`_notes_before`):
-        the notes a team's lead wrote for this team or for every team, KOLONİ's note of a round
-        of candidates (`evolve.ROUND_RESULT`), and what a room between teams decided (KOLONİ's
-        note of it, which an older chat's turn may have) - not KOLONİ's note of the turn's end
-        (the Orchestrator has that, `board.pushed`), nor the user's (their words stand in the
-        history as they were). Newest first, at most `board.FOR_TEAM_MOST`; "" for none."""
-        before = self._notes_before(session, ctx)
-        if not before:
-            return ""
-        leads = {lead.name for _row, _team, lead in self._rows(session, ctx.cid) if lead}
-        by_lead = set(
-            session.scalars(
-                select(Agent.id).where(Agent.run_id == before[0].run_id, Agent.role_name.in_(leads))
-            )
-        )
-        # (A room's decision is KOLONİ's note that starts with its own constant words - rooms are
-        # gone since 0.1.10, an old chat's turn before may have one.)
-        posts = [
-            post
-            for post in reversed(before)
-            if (post.agent_id in by_lead and (post.everyone or post.team_id == team_id))
-            or (post.koloni and post.content.startswith("The room between "))
-            or (
-                post.koloni
-                and post.content.startswith((evolve.ROUND_RESULT, evolve.ROUND_RESULT_OLD))
-            )  # (a round's note)
-        ][: board.FOR_TEAM_MOST]
-        if not posts:
-            return ""
-        names = dict(
-            session.execute(
-                select(Agent.id, Agent.name).where(Agent.run_id == before[0].run_id)
-            ).all()
-        )
-        return board.for_team(
-            [(board.who_wrote(post, names), post.created_at, post.content) for post in posts]
         )

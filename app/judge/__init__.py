@@ -1,58 +1,14 @@
 """What KOLONİ's judges read of the user's words (`said`, `sections`, the sentence reading
-`push_ask` and `preference_words` share) and which judge models are measured for which question
-(`measured`). The gates are `app.agent.risk_judge_mixin.RiskJudgeMixin` (Full auto's judge) and
-`app.agent.judge_mixin.JudgeMixin` (the day's push question)."""
+`push_ask` and `preference_words` share). The gates are `app.agent.risk_judge_mixin.RiskJudgeMixin`
+(Full auto's judge) and `app.agent.judge_mixin.JudgeMixin` (the push question)."""
 
-import os
 import re
 from collections.abc import Iterator
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from app.db.models import Provider
-
-# The judge models (provider kind, model id) whose measurement passed, one set a question - how one
-# must run to count: `measured`. shortcut: by the name the provider's list gives the model ("haiku"
-# alone). Re-measure before changing a set.
-# A push at Full auto in a chat the user watches - the day's own question, the second key beside
-# Full auto's judge (`push_ask.ASKED`, `RiskJudgeMixin._push_goes`). Measured with
-# `scripts/measure_day_push.py` on tests/data/day_push_cases.json and day_push_heldout.json: no
-# wrong yes, at most 15 % of the yes cases a no, in each group, twice - each pair's record in
-# tests/data/day_push_measured.json (tests/test_measure_day_push.py holds the set to it). A pair
-# goes in by the maintainer's word alone, exactly as measured: the provider's kind and the model's
-# name, never a family or a prefix - one set for every push, main's and force's too (their first
-# key, Full auto's judge, as before: force by `risk_judge.MEASURED_FOR`). Code holds facts - who
-# typed which characters (the page marks a paste), which repository, commits, refs and address go
-# out (KOLONİ runs the push itself, pinned), whether a pass of the project's own check ran on these
-# bytes, nothing reaching the remote before both keys -; meaning (negation, taken back, standing, a
-# condition, each kind named) is the model's, held by the cases: a model that gets one wrong is not
-# added. 12 Dec 2026, on the final code: Codex's gpt-6.2-astra and Claude Code's sonnet (answered by
-# claude-sonnet-5-5), 168 + 29 cases twice each, 0 wrong yes; not added: Claude Code's haiku (a
-# remote called "named" where only main was, day-152; a Turkish take-back, day-95) and Codex's
-# gpt-6-luna (day-42, not measured again).
-DAY_MEASURED: frozenset[tuple[str, str]] = frozenset(
-    {("codex_cli", "gpt-6.2-astra"), ("claude_cli", "sonnet")}
-)
-# The model that answered a measured pair whose name is an alias a newer model may take later: an
-# answer from any other is not read (`JudgeMixin._push_leave`, after the answer - the app learns
-# who answered only from the answer). Codex runs the exact id asked and reports none.
-DAY_ANSWERED_BY: dict[tuple[str, str], str] = {("claude_cli", "sonnet"): "claude-sonnet-5-5"}
-# What, in KOLONİ's environment (a CLI is given it), points Claude Code at another address,
-# model or service: then "haiku" (or "sonnet": each measured alias has its own variable) is not the
-# model measured - nor any other, for either question.
-# shortcut: Claude Code's documented names as known; add one a user is seen to set.
-# shortcut: the ELSEWHERE names are Claude Code's; Codex's own are not known - add them when a user
-# is seen to point Codex at another service.
-ELSEWHERE = (
-    "ANTHROPIC_BASE_URL",
-    "ANTHROPIC_MODEL",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL",
-    "ANTHROPIC_SMALL_FAST_MODEL",
-    "CLAUDE_CODE_USE_BEDROCK",
-    "CLAUDE_CODE_USE_VERTEX",
-    "CLAUDE_CODE_USE_FOUNDRY",
-)
+# No judge model is held back for not being measured (the owner, 11 and 19 Dec 2026): every question
+# is asked of whichever model is the judge. The measurements (`scripts/measure_day_push.py`,
+# `scripts/measure_judge.py`) tune the questions' words and say honestly where a model went wrong;
+# what was measured is on record in tests/data/day_push_measured.json.
 MOST_MESSAGES, MOST_CHARS = 6, 4000
 # A lone surrogate: a model's JSON "\ud83d" with no pair (`json.loads` makes a pair one character)
 # - no UTF-8 can hold it, and a reply with it in fails whole (the chat, To-do, the decision log).
@@ -78,26 +34,6 @@ UNIT = re.compile(rf"{SENTENCE.pattern}|\n+", re.IGNORECASE)
 FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})")
 # A list's mark before an item ("- ", "* ", "1. "): no part of what the item says.
 LIST_MARK = re.compile(r"^(?:[-*+•]|\d+[.)])\s+")
-
-
-def measured(provider: "Provider", model: str, among: frozenset[tuple[str, str]]) -> bool:
-    """Whether a judge model runs as it was measured for a question: its pair among that question's
-    set (`among`), on its provider's own service - not a model server of the user's, where "haiku"
-    is whatever that serves -, as a session (as every measurement ran), or Claude Code natively (its
-    tool-less answer is a session's, `ClaudeSessionClient`; Codex's native talker is `codex exec`'s
-    step, the prompt in its JSON framing, which was never measured), with no setup of the user's own
-    (`own_setup`: its settings may name another address) nor an environment that points it elsewhere
-    (`ELSEWHERE`)."""
-    from app.llm.providers import mode_of  # (the providers' module: heavy, and never at import)
-
-    mode = mode_of(provider)
-    return (
-        (provider.kind, model) in among
-        and not provider.base_url
-        and (mode == "session" or mode == "native" and provider.kind == "claude_cli")
-        and not (provider.options or {}).get("own_setup")
-        and not any(os.environ.get(name) for name in ELSEWHERE)
-    )
 
 
 def said(preferences: str | None, rules: str | None, messages: list[str]) -> dict[str, list[str]]:

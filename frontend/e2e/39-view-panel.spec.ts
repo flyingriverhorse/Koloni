@@ -37,7 +37,7 @@ test('a page an agent writes is drawn beside the chat - while it waits, as it wi
 }) => {
   test.setTimeout(90_000)
   // A page not there yet: kept by an earlier run of this test, the same write would change nothing. (In `.github/`,
-  // which steers agents: its change waits on its card at Auto-edit files - the picture it names beside it there too.)
+  // which steers agents: its change waits on its card at Full auto - the picture it names beside it there too.)
   rmSync(path.join(PROJECT_DIR, '.github', 'view39.html'), { force: true })
   mkdirSync(path.join(PROJECT_DIR, '.github'), { recursive: true })
   copyFileSync(path.join(PROJECT_DIR, 'chart39.png'), path.join(PROJECT_DIR, '.github', 'chart39.png'))
@@ -123,13 +123,13 @@ test('a picture an agent shows opens Workspace by itself, the focus left in the 
   // (opened, it is seen)
   await expect(button).not.toHaveAccessibleName(/ new$/)
 
-  // Beside the open chat's column, from under the Teams button down to 14px above the chat's foot (0.1.4), half
-  // the canvas wide; over the canvas, not the chat.
-  const [stage, box, chatBox, teams] = await Promise.all(
-    ['.stage', '.view-panel', '.chat', '.chat-teams'].map(async one => (await page.locator(one).boundingBox())!),
+  // Beside the open chat's column, down to 14px above the chat's foot (0.1.4), half the canvas wide; over the canvas,
+  // not the chat.
+  const [stage, box, chatBox] = await Promise.all(
+    ['.stage', '.view-panel', '.chat'].map(async one => (await page.locator(one).boundingBox())!),
   )
   expect(box.x).toBeGreaterThanOrEqual(chatBox.x + chatBox.width)
-  expect(box.y).toBeGreaterThanOrEqual(teams.y + teams.height)
+  expect(box.y).toBeGreaterThanOrEqual(stage.y)
   expect(Math.round(box.y + box.height)).toBe(Math.round(chatBox.y + chatBox.height - 14))
   expect(Math.round(box.width)).toBe(Math.round(stage.width / 2))
 

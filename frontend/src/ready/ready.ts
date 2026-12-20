@@ -112,6 +112,10 @@ export function chatOf(item: ReadyItem): string | null {
   return item.record.conversation_id
 }
 
+/** Whether a chat of this project is shown under `scope` (`scopeOf`): null is every project; a plain chat is in none. */
+export const inScope = (projectId: string | null, scope: string | null): boolean =>
+  scope === null || projectId === scope
+
 /** Ready for you's greeting, by this machine's hour. */
 export function greeting(now = new Date()): string {
   const hour = now.getHours()

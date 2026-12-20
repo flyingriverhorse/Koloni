@@ -6,9 +6,9 @@ from app.db.models import Agent, Conversation, FileChange, Message, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import OWN
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 
 
 def seed(factory, root):

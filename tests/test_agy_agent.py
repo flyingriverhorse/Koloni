@@ -824,14 +824,12 @@ def start(
     client,
     project_dir,
     provider,
-    mode="auto_edit",
+    mode="full_auto",
     content="what does it print?",
-    lead_work="itself",
 ):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (B-310: a Lead on agy that delegates is refused its own writes, as on Codex: "itself" here)
-    json = {"permission_mode": mode, "lead_work": lead_work}
+    json = {"permission_mode": mode}
     json["provider_id"] = provider and provider["id"]
     client.patch(
         f"/api/conversations/{cid}", json=json, headers={"Origin": "http://localhost:8790"}
@@ -971,7 +969,7 @@ def test_reads_works_for_a_role_that_only_reads_at_any_level(agy_app, wait_run, 
         default_steps=[spawn("Reviewer", "Review hello.py"), text("The reviewer is content.")],
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    for level in ("auto_edit", "full_auto"):
+    for level in ("full_auto",):
         default.steps = [spawn("Reviewer", "Review hello.py"), text("The reviewer is content.")]
         cid, run_id = start(client, project_dir, None, mode=level)
         snap = wait_run(client, cid, run_id)
@@ -1000,7 +998,7 @@ def test_the_level_can_be_lowered_while_a_reads_agent_works(agy_app, wait_run, p
             break
         time.sleep(0.02)
     # it changes nothing, so nothing depends on the level staying where it is
-    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
+    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
     assert lowered.status_code == 200, lowered.text
     client.post(f"/api/runs/{run_id}/cancel")
     wait_run(client, cid, run_id)
@@ -1012,7 +1010,7 @@ def test_native_asks_first_so_it_runs_at_every_level_and_for_a_role_that_only_re
     # (slice 89e: its hook asks KOLONİ before each tool - tests/test_agy_hook_scenarios.py)
     client, provider, default = agy_app([{"say": "hello"}], mode="native")
     assert provider["mode"] == "native"
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")  # (below Full auto)
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")  # (below Full auto)
     run = wait_run(client, cid, run_id)["runs"][0]
     assert run["status"] == "completed", run["error"]
     # a role that may not write: its write is refused through the hook, whatever the level
@@ -1097,7 +1095,9 @@ def test_native_is_started_with_the_flag_and_what_it_did_is_on_record(
     told_of_kolonis(prompt)
 
 
-def test_an_agent_can_pick_native_agy_at_ask_now_that_it_asks_first(agy_app, wait_run, project_dir):
+def test_an_agent_can_pick_native_agy_at_full_auto_now_that_it_asks_first(
+    agy_app, wait_run, project_dir
+):
     pick = spawn("Coder", "Change it")
     pick = type(pick)(
         pick.content,
@@ -1124,7 +1124,7 @@ def test_an_agent_can_pick_native_agy_at_ask_now_that_it_asks_first(agy_app, wai
         default_steps=[pick, text("It is done.")],
         provider={"for_agents": True},
     )
-    cid, run_id = start(client, project_dir, None, mode="auto_edit")
+    cid, run_id = start(client, project_dir, None, mode="full_auto")
     # (the user approves a model the agent chose; native agy no longer needs Full auto for it)
     proposed = wait_status(client, cid, "waiting_approval")["agents"][1]
     assert (proposed["provider_name"], proposed["status"]) == ("agy", "proposed")
@@ -1232,7 +1232,7 @@ def test_an_agent_can_pick_reads_agy_at_any_level(agy_app, wait_run, project_dir
     client, provider, default = agy_app(
         [{"say": "It is fine."}], default_steps=[pick, text("Good.")], provider={"for_agents": True}
     )
-    cid, run_id = start(client, project_dir, None, mode="auto_edit")
+    cid, run_id = start(client, project_dir, None, mode="full_auto")
     for _ in range(300):
         snap = client.get(f"/api/conversations/{cid}").json()
         if len(snap["agents"]) == 2 and snap["agents"][1]["status"] == "proposed":
@@ -1349,26 +1349,6 @@ def test_a_second_connection_with_its_bridges_key_stops_the_run(
     assert run["status"] == "failed" and "a second connection" in run["error"], run
 
 
-def test_a_native_agy_lead_that_delegates_is_refused_its_own_write(agy_app, wait_run, project_dir):
-    # (R101: it wrote unrefused while it could open no sub-agent; now it can, as on Codex)
-    client, provider, _ = agy_app(
-        [
-            {
-                "tool": "write_to_file",
-                "parameters": {"TargetFile": "hello.py", "CodeContent": "x"},
-                "touches": {"hello.py": "x"},
-            },
-            {"say": "I will hand it on."},
-        ],
-        mode="native",
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto", lead_work="delegates")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("edit_file", "denied")]
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
-
-
 def test_its_home_names_kolonis_bridge_and_allows_each_offered_tool_alone(
     agy_app, wait_run, project_dir
 ):
@@ -1452,8 +1432,8 @@ def short_bridge_wait(monkeypatch):
 def test_a_native_lead_whose_bridge_never_comes_runs_the_old_way_and_writes_itself(
     agy_app, wait_run, project_dir, short_bridge_wait
 ):
-    # (Its config not taken, say: the default Lead that hands code on could neither hand it on
-    # nor write. It is given its task only once the bridge is in, or told it has none.)
+    # (Its config not taken, say: it could hand nothing on. It is given its task only once the
+    # bridge is in, or told it has none.)
     from app.llm.model_agy import BRIDGE_NOT_STARTED
 
     client, provider, _ = agy_app(
@@ -1468,7 +1448,7 @@ def test_a_native_lead_whose_bridge_never_comes_runs_the_old_way_and_writes_itse
         mode="native",
         no_bridge=True,
     )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto", lead_work="delegates")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]][0] == (

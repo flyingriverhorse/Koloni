@@ -119,8 +119,7 @@ def test_a_change_outside_the_project_is_reverted_where_it_is(
     client.patch(
         f"/api/conversations/{cid}",
         json={
-            "permission_mode": "auto_edit",
-            "lead_hands_code": False,
+            "permission_mode": "full_auto",
         },  # (the Lead writes itself: slice 48's default off)
         headers={"Origin": ORIGIN},
     )

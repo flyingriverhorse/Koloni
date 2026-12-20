@@ -12,14 +12,14 @@ use, and the models you choose, in one place on your own machine, and shows you 
   key, or a model server on your own machine, side by side. Each agent shows the provider and model it
   really ran on.
 - **Evidence, not a story.** The canvas draws every answer from the record: the agents, their tools,
-  commands and the files they changed, with real diffs. Under an answer, **Checked** says which tests
-  passed, failed or did not run; the Orchestrator decides what to do about it. A value KOLONİ does not know
+  commands and the files they changed, with real diffs. Each command an agent ran has its own row with how
+  it ended, and under a sub-agent's report KOLONİ says what it did from its record. A value KOLONİ does not know
   is shown as unknown.
 - **You decide.** Before anything risky, an agent asks you on a card. The permission level sets how much
   runs without asking.
 - **Memory with sources.** Facts rest on lines of files and are checked again each time; a fact whose
   source changed is not used until you look.
-- **Work that goes on.** Teams follow recipes, and work you leave running goes on: say "do these two,
+- **Work that goes on.** Work you leave running goes on: say "do these two,
   I'm going" and the agents work on, each on its branch, each report waking the Orchestrator's next answer.
 - **Local.** KOLONİ listens on `127.0.0.1` only, keeps its data in a folder on your machine, and sends no
   telemetry.
@@ -27,5 +27,5 @@ use, and the models you choose, in one place on your own machine, and shows you 
 ## What it is not
 
 - Not finished: KOLONİ is an alpha, so expect rough edges. See [Known limits](../reference/known-limits.md).
-- Not a sandbox by itself. Below Full auto your cards are the wall; for more, run commands in Docker. See
+- Not a sandbox. Agents' commands run on this machine, as you; KOLONİ reads a command's line, it is no wall. See
   [Security model](../security/model.md).

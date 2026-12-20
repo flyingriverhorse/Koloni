@@ -1,25 +1,18 @@
-"""Card and permission helpers: what an agent on a model may do where (`needs_full_auto`,
-`sandbox_denied`, `_changes_nothing`), which folders a card covers
-(`folders_of`, `within`), and the words of a few cards (`_cant_card`, `lead_pick`).
+"""Card and permission helpers: what an agent on a model may do where (`sandbox_denied`,
+`_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
+cards (`_cant_card`).
 """
 
 import contextlib
 import fnmatch
-import json
 import re
 import tempfile
 from collections.abc import Collection
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from app.agent.ctx import Ctx
-from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
 from app.db.models import Conversation, Project, Provider
-from app.judge import whole
-from app.judge.masking import masked
-from app.judge.strict import whole_object
-from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
@@ -32,43 +25,12 @@ from app.workspace.claims import place
 # commands, once; Copilot's own tools; Claude Code: a tool past its hook): its turn goes on,
 # and the record says so (`_unasked_note`). (Native agy's run is stopped there: `AgyClient._heard`.)
 UNASKED_BY_CLI = "ran without KOLONİ being asked ({who}'s own rules)"
-NATIVE_NEEDS_FULL_AUTO = (
-    "{provider} works here with its own tools and cannot ask before it writes or runs "
-    "something. Set the permission level to Full auto to use it, or switch the provider "
-    "to one step at a time on the Models page."
-)
-# The same for a CLI that has no "one step at a time", but can be set to read only.
-NATIVE_OR_READS = (
-    "{provider} works here with its own tools and cannot ask before it writes or runs "
-    "something. Set the permission level to Full auto to use it, or switch the provider "
-    "to reads only on the Models page."
-)
-LEAD_WHY_CHARS, LEAD_ANSWER_CHARS = 300, 300
 
 
 def _answer(said: str) -> str:
     """What a model answered to a request of KOLONİ's own, without what a local reasoning
     model thinks first: that comes in its answer, and is not the answer."""
     return re.sub(r"^\s*<think>.*?</think>", "", said, flags=re.IGNORECASE | re.DOTALL)
-
-
-def lead_pick(said: str, options: list[str]) -> tuple[str, str] | None:
-    """The Orchestrator's answer for the user and its reason, from its JSON line (`LEAD_ASKED`) -
-    the whole answer (`strict.whole_object`):
-    one of `options` as written there, or - with none - one short line; None for anything else,
-    or with no reason: the question waits for the user. The reason is kept masked (`masked`), as
-    the judge's sentence is: Decided for you shows it."""
-    got = whole_object(said)  # (the object alone: one its question quotes is not its answer)
-    answer, why = (got.get("answer"), got.get("why")) if got is not None else (None, None)
-    if not isinstance(answer, str) or not isinstance(why, str) or not why.strip():
-        return None
-    # (masked before the cut: a secret cut in half would no longer be known to hide)
-    answer, why = whole(answer.strip()), masked(why)[:LEAD_WHY_CHARS]
-    if options:
-        answer = next((one for one in options if one.casefold() == answer.casefold()), "")
-    elif len(answer) > LEAD_ANSWER_CHARS or "\n" in answer:
-        return None
-    return (answer, why) if answer else None
 
 
 def folders_of(project: Project | None, conversation: Conversation, access: str) -> list[str]:
@@ -144,48 +106,6 @@ def _on(provider: Provider, model: str | None) -> str:
     return shown_name(provider.name) + (f" · {model}" if model else "")
 
 
-def _cant_card(
-    team: str,
-    step: str,
-    child: Ctx,
-    cant: tuple[str, str | None, datetime | None],
-    offer: tuple[str, Provider, str | None] | None,
-) -> tuple[str, list[str]]:
-    """The card of a step whose agent could not run on its provider: run it where
-    there is room; go on with the same agent at its limit's reset - not for a window of a day
-    or more, nor at a time not known - or once signed in again; try it again where nothing
-    says when; skip it; stop. The chosen model is never switched without the user's word."""
-    why, kind, resets = cant
-    role, provider = shown_name(child.role), shown_name(child.provider or "its provider")
-    text, options = f"{team}: {role} can't run on {provider} ({why}).", []
-    if offer:
-        text += f" Run {step} on {_on(offer[1], offer[2])}?"
-        options.append(RUN_THERE)
-    if resets and kind != "long":
-        at = f"{resets.astimezone():%H:%M}"
-        text += f" {GO_ON_AT}{at}: the same agent goes on from what it has done so far."
-        options.append(GO_ON_AT + at)
-    if kind == "sign_in":
-        text += f" Sign in to {provider} first, then {RECONNECT}."
-        options.append(RECONNECT)
-    elif kind != "long" and not resets:
-        options.append("Try again")
-    return text, [*options, "Skip", "Stop"]
-
-
-def needs_full_auto(model: object, level: str) -> str | None:
-    """Why a CLI with tools of its own cannot work at this permission level ({provider}
-    to be filled in), or None: one that neither asks first nor only reads needs Full auto."""
-    if (
-        not getattr(model, "native", False)
-        or getattr(model, "asks", False)
-        or getattr(model, "reads", False)
-        or level == "full_auto"
-    ):
-        return None
-    return NATIVE_OR_READS if getattr(model, "can_read_only", False) else NATIVE_NEEDS_FULL_AUTO
-
-
 def _links_in_copy(model: object) -> bool:
     """Whether an agent on this model may work in a copy with the project's dependency
     folders linked in: not one that writes there unasked and unwatched (native agy)."""
@@ -207,7 +127,7 @@ def _unasked_note(ctx: Ctx) -> str:
 
 def _unasked(model: object) -> bool:
     """Whether an agent on this model works with tools of its own that neither ask KOLONİ
-    first nor only read: what `team.cannot_pick` holds to Full auto and to the tools."""
+    first nor only read: what `team.cannot_pick` holds to the tools."""
     return bool(getattr(model, "native", False)) and not (
         getattr(model, "asks", False) or getattr(model, "reads", False)
     )
@@ -256,15 +176,6 @@ def sandbox_denied(
         str(logins),
         *map(str, keys),
     )
-
-
-def _role_asked(request: ToolCallRequest) -> str:
-    """The role a spawn_agent call asks for, casefolded; "" where it names none readable."""
-    try:
-        role = json.loads(request.arguments).get("role")
-    except (ValueError, AttributeError):
-        return ""
-    return " ".join(role.split()).casefold() if isinstance(role, str) else ""
 
 
 def _goes_on(ctx: Ctx) -> bool:

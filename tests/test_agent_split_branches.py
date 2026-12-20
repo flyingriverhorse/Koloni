@@ -2,13 +2,13 @@
 functions were split (C901): each ran green on the function before its split."""
 
 from app.db.models import ProjectKnowledge
+from tests.kept_helpers import docs
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401
 from tests.test_agy_agent import start as start_agy
 from tests.test_browser import fake, served  # noqa: F401
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_experts_scenarios import EXPERT
-from tests.test_experts_work_scenarios import docs
 from tests.test_knowledge_page import expert
 from tests.test_mcp_scenarios import LONG, calls, events, give, server
 from tests.test_native_agent import native_app  # noqa: F401
@@ -26,7 +26,7 @@ def test_a_search_with_no_query_is_refused_before_anybody_is_asked(
         make_client,
         project_dir,
         [step(call("web_search", {"query": "  "}, "s")), text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert results(snap, "web_search") == [("failed", "error: missing required argument: query")]
@@ -39,7 +39,7 @@ def test_a_server_switched_off_while_the_user_is_asked_is_not_called(
     client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
     made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     off = client.patch(f"/api/mcp-servers/{made['id']}", json={"enabled": False})
     assert off.status_code == 200, off.text
@@ -51,26 +51,20 @@ def test_a_server_switched_off_while_the_user_is_asked_is_not_called(
     assert events(record, "start") == [] and events(record, "call") == []
 
 
-def test_a_skill_for_a_role_that_is_not_there_or_a_teams_lead_is_refused_before_a_card(
+def test_a_skill_for_a_role_that_is_not_there_is_refused_before_a_card(
     make_client, wait_run, project_dir, tmp_path
 ):
     folder = folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD})
     client, _model = make_client(
         [
             step(call("add_skill", {"folder": str(folder), "roles": ["Coder", "Nobody"]}, "k1")),
-            step(call("add_skill", {"folder": str(folder), "roles": ["Web app lead"]}, "k2")),
             text("could not"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     said = {t["provider_call_id"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
     assert said["k1"] == ("failed", "error: there is no role named Nobody"), said
-    assert said["k2"] == (
-        "failed",
-        "error: Web app lead is a team's lead: its skills are the user's to "
-        "give, on the Agents page",
-    ), said
     assert snap["pending_skills"] == []
 
 

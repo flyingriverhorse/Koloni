@@ -125,7 +125,7 @@ def test_not_while_its_agent_is_at_work_nor_another_answer_than_its_options(
     assert started["start"] == []
 
 
-def merge_of(client, question_id, status, kept_in=None, files=()):
+def merge_of(client, question_id, status, kept_in=None, files=(), taken=None):
     with client.app.state.session_factory() as session:
         question = session.get_one(Question, question_id)
         merge = Merge(
@@ -134,6 +134,7 @@ def merge_of(client, question_id, status, kept_in=None, files=()):
             status=status,
             files=[{"path": "a.py", "state": state} for state in files],
             kept_in=kept_in,
+            taken=taken,
         )
         session.add(merge)
         session.commit()
@@ -162,6 +163,21 @@ def test_not_where_its_work_was_taken_in_or_discarded(
     assert (row["undo"], row["undo_reason"]) == ("none", why)  # (the row says so, no button)
     got = redo_it(client, pid, ids["answer"])
     assert (got.status_code, got.json()["detail"]) == (409, why)
+    assert started["start"] == []
+
+
+def test_a_card_withdrawn_as_its_agent_went_on_is_not_said_discarded(client, tmp_path, started):
+    """G86: a waiting card withdrawn for a go-on (`_waiting_back`: discarded, no files, no folder)
+    - its work went on, and may be in the project: not "its work was discarded"."""
+    pid, _cid, ids = finished(client, tmp_path)
+    merge_of(client, ids["answer"], "discarded", taken={"waits": True, "why": "x"})
+    (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
+    assert (row["undo"], row["undo_reason"]) == ("none", decisions.WENT_ON)
+    # ...but a waiting card discarded with its files on it was discarded
+    pid, _cid, ids = finished(client, tmp_path / "b")
+    merge_of(client, ids["answer"], "discarded", files=["refused"], taken={"waits": True})
+    (row,) = [one for one in log(client, pid)["rows"] if one["id"] == f"answer:{ids['answer']}"]
+    assert row["undo_reason"] == decisions.DISCARDED
     assert started["start"] == []
 
 

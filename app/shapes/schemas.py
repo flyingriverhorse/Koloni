@@ -3,11 +3,12 @@
 import os
 import unicodedata
 from datetime import datetime
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     computed_field,
@@ -21,13 +22,8 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
-from app.shapes.schemas_candidates import CandidatesCanvas
-from app.shapes.schemas_checked import CheckedPass, CheckedRow
 from app.shapes.schemas_models import ModelState
-from app.shapes.schemas_tests import RunsNowOut
 from app.shell.commands import held_back
-from app.teams.recipe_rooms import MOST_STEPS, without_rooms
-from app.teams.roles import CORE
 from app.workspace import copies
 
 
@@ -42,62 +38,27 @@ class ProjectIn(BaseModel):
     name: str | None = None
 
 
-ExecLocation = Literal["host", "docker"]
-
-
-# An image's name as Docker takes one (registry/name:tag@digest) - never an option of its
-# command line (`--privileged`, `-v=C:/:/h`).
-DockerImage = Annotated[str, Field(max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/:@-]*$")]
-
-
-class KoloniAsks(TypedDict):
-    """What a folder's .koloni/settings.json may say: checked by this very type as
-    it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
-    is not one: the record holds none for these."""
-
-    exec_location: NotRequired[ExecLocation]
-    docker_image: NotRequired[DockerImage | None]
-    docker_network: NotRequired[bool]
-
-
-class KoloniUseIn(BaseModel):
-    # What the page showed: used only while the file still says it.
-    asks: KoloniAsks
-
-
 class KoloniOut(BaseModel):
     """The folder's `.koloni/`, kept in git with it."""
 
-    # Whether its settings.json and rules.md are there and read.
-    settings_kept: bool
+    # Whether its rules.md is there and read.
     rules_kept: bool
     # The rules of rules.md, as agents are given them; None: none, or not read.
     rules: str | None
     # Why a file of it is not read, one line each: what is saved in KOLONİ is used instead.
     broken: list[str]
-    # What settings.json says that is not what is saved: used only once the user says so.
-    asks: KoloniAsks
 
 
-# Who picks a chat's teams: the Lead, the user ("manual"), or nobody ("none": any
-# role).
-TeamsMode = Literal["lead", "manual", "none"]
-# Who changes the files in a chat: sub-agents, the Lead for a small change
-# and sub-agents for bigger work, or the Lead itself.
-LeadWork = Literal["delegates", "decides", "itself"]
 # While the user is away: every question waits, or the Lead answers what it
 # safely can after a chat's minutes (0: at once; a day at most).
 WhenAway = Literal["waits", "lead"]
 # Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
 JudgeRisky = Literal["refuse", "ask"]
-# The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`, and the pages "ui").
-CheckKind = Literal["docs", "ui", "config", "scripts", "style"]
 # How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
 FinishWay = Literal["merge", "pull_request"]
 MAX_AWAY_MINUTES = 1440
 SpawnApproval = Literal["auto", "always", "never"]
-MAX_CHAT_TEAMS = 6
 
 
 def _refused(data, of: str):
@@ -111,101 +72,11 @@ def _refused(data, of: str):
     return data
 
 
-class ChatTeamIn(BaseModel):
-    team_id: str = Field(max_length=32)
-    # Null: the team's default recipe. One of KOLONİ's, not a folder's.
-    recipe_id: str | None = Field(default=None, max_length=32)
-    # No recipe in this chat, not even the team's default (never with a recipe_id).
-    no_recipe: bool = False
-
-
-class RecipeBranchStep(BaseModel):
-    """A step of a group's branch on the strip; `stopped`: another branch was done first."""
-
-    name: str
-    state: Literal["done", "now", "next", "stopped"]
-
-
-class RecipePart(BaseModel):
-    """A step of a running recipe as the canvas's step strip shows it: a step, a group of
-    steps at once, or its end ("You", "Report")."""
-
-    id: str
-    name: str
-    # skipped: left when its runner ended the run there.
-    state: Literal["done", "now", "next", "skipped"]
-    # How many times its loops came back to it; of how many rounds in all, an Evolve's (else None).
-    round: int
-    rounds: int | None = None
-    # A review its writer checks, as the user said, or nobody was there to ask ("Who checks?").
-    own_check: bool = False
-    # The names of its steps the user's choice on a card left out.
-    left_out: list[str] = []
-    # A group: its steps run at once.
-    group: bool = False
-    # Skipped as its condition was not met (`RecipeStep.when`): why, as the strip says it.
-    unmet: str | None = None
-    # Its role steps that draw more than one, role -> at most how many; None: none.
-    draws: dict[str, int] | None = None
-    # A step of candidates: its best score (None: none yet) - and said, "71 by the Judge".
-    best: float | None = None
-    best_said: str | None = None
-    # ... its target, where its rounds ended below it (the best went on); None: not so.
-    missed: int | None = None
-    # This round's measured candidates, best first, with models ("Coder 2 (luna): 85"); None: none.
-    scores: str | None = None
-    # A group's branches, each its steps in order; None: no group.
-    branches: list[list[RecipeBranchStep]] | None = None
-
-
-class RecipePass(BaseModel):
-    """One time a run came to a part, and the agents it opened there."""
-
-    part: str
-    agents: list[str]
-
-
-class ChatTeamState(CandidatesCanvas):
-    run_id: str
-    team: str = ""
-    recipe: str = ""
-    # running: its step's roles are being opened; ready: at an "in" end - or a loop's rounds
-    # over with findings left - waiting for the user's Take in; done: at a "report" end; in:
-    # taken in; failed / stopped / interrupted (a restart): with `why`; waiting: picked, not
-    # started in a turn another team started in. A team with no recipe beside one:
-    # running while its lead works, then done, failed or stopped; its `recipe` is "".
-    status: Literal["running", "ready", "done", "in", "failed", "stopped", "interrupted", "waiting"]
-    why: str | None = None
-    steps: list[RecipePart] = []
-    # Every agent of its run: its lead's too, beside another team.
-    agents: list[str] = []
-    # Stopped as its turn ended at Ready for you - not a team that ended before its end; None: a
-    # row from before this was kept, not known.
-    ended_ready: bool | None = None
-    # Its parts as they ran, in that order (`recipe_run.opened`); empty for a row from before.
-    passes: list[RecipePass] = []
-
-
-class ChatTeamOut(Out):
-    team_id: str
-    recipe_id: str | None
-    # No recipe (a turn's row kept before it, `Run.teams`, has none: False).
-    no_recipe: bool = False
-    picked_by: Literal["lead", "user"]
-    # The Lead's reason; None for the user's.
-    why: str | None
-    # Where its recipe's run is; None: not run yet.
-    state: ChatTeamState | None = None
-
-
-class ProjectOut(RunsNowOut, Out):
+class ProjectOut(Out):
     id: str
     name: str
     root_path: str
     created_at: datetime
-    exec_location: ExecLocation
-    docker_image: str | None
-    docker_network: bool
     # The command whose last line of output scores a candidate (0-100); None: none.
     measure_command: str | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
@@ -216,13 +87,11 @@ class ProjectOut(RunsNowOut, Out):
     also_in: list[str]
     # Folders outside it its agents may read in; a change there is asked about every time.
     read_in: list[str]
-    # The teams a new chat in it starts with; rows only in Manual.
-    teams_mode: TeamsMode
-    teams: list[ChatTeamIn]
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None
-    # The test command(s) the Orchestrator named, by folder - {"command", "from", "at"}.
-    tests_found: dict[str, dict]
+    # The user's own test command by part of the project map ("./" the root part, "sub/" another;
+    # "" their "no test" there).
+    test_commands: dict[str, str]
 
     @computed_field
     @property
@@ -255,9 +124,6 @@ class ProjectPatch(BaseModel):
     def refused_here(cls, data):
         return _refused(data, "project")
 
-    exec_location: ExecLocation | None = None
-    docker_image: str | None = Field(default=None, max_length=200)
-    docker_network: bool | None = None
     # Left out: kept as it is. Empty: none.
     measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. The whole list of project ids, as it is to be.
@@ -265,13 +131,8 @@ class ProjectPatch(BaseModel):
     # Left out: kept as it is. The whole list, as it is to be.
     also_in: list[FolderPath] | None = Field(default=None, max_length=50)
     read_in: list[FolderPath] | None = Field(default=None, max_length=50)
-    # Left out: kept as it is. The rows only with Manual; another mode has none.
-    teams_mode: TeamsMode | None = None
-    teams: list[ChatTeamIn] | None = Field(default=None, max_length=MAX_CHAT_TEAMS)
     # Left out: kept as it is. Empty: none.
     pass_env: str | None = Field(default=None, max_length=2000)
-    # True forgets what KOLONİ found and saved as the project's test command, and its look.
-    forget_tests_found: bool | None = None
 
 
 class NeverOut(BaseModel):
@@ -357,8 +218,6 @@ class HealthOut(BaseModel):
     error: str | None
     # The provider is there, but may not run with its default model ("Only these models").
     not_listed: bool
-    docker_available: bool
-    docker_error: str | None
     # Whether a desktop notification can be shown on this system at all.
     desktop_available: bool
     # A hash of the API this server's code has; a page built from other code has another.
@@ -370,7 +229,21 @@ class HealthOut(BaseModel):
     shell_note: str | None
 
 
-PermissionMode = Literal["auto_edit", "full_auto"]
+def _level_gone(value: object) -> object:
+    """A permission level sent as Auto-edit (gone in 0.2.1: a page left open from before, a
+    script): refused by name (422 with `LEVEL_GONE_SAID`), never a bare "not a level"."""
+    if value == "auto_edit":
+        raise ValueError(LEVEL_GONE_SAID)
+    return value
+
+
+# Auto-edit files, gone in 0.2.1: every chat is at Full auto.
+LEVEL_GONE_SAID = (
+    "Auto-edit is gone in 0.2.1 - every chat is at Full auto now (reload a page left open from "
+    "before)"
+)
+# A chat's permission level (one since 0.2.1; Full access comes later).
+PermissionMode = Annotated[Literal["full_auto"], BeforeValidator(_level_gone)]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
@@ -404,10 +277,6 @@ class ConversationOut(Out):
     read_in: list[str]
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: str | None
-    # Who picks the teams whose roles its agents may open, and the rows picked, in order
-    # (none in "No teams").
-    teams_mode: TeamsMode
-    teams: list[ChatTeamOut]
     created_at: datetime
     updated_at: datetime
     # When the user put it away; None: it is not. It is listed either way.
@@ -439,7 +308,7 @@ class ConversationListed(ConversationOut):
 
 class NewChatIn(BaseModel):
     """What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-    a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
+    a chat), each in place of Settings' - left out: as Settings say. From
     elsewhere only what narrows is taken (`conversations._made`)."""
 
     permission_mode: PermissionMode | None = None
@@ -514,10 +383,6 @@ class ConversationPatch(BaseModel):
     part: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. True puts it away (nothing of it goes), False brings it back.
     archived: bool | None = None
-    # Left out: kept as it is. Leaving Manual takes the rows away; `teams` (the user's rows,
-    # the whole list as it is to be) only with Manual.
-    teams_mode: TeamsMode | None = None
-    teams: list[ChatTeamIn] | None = Field(default=None, max_length=MAX_CHAT_TEAMS)
 
 
 RunStatus = Literal[
@@ -528,7 +393,7 @@ RunStatus = Literal[
 class PlanOut(BaseModel):
     text: str
     status: Literal["proposed", "approved", "rejected"]
-    # The model that wrote it, as it said; whether it was the team's strongest (else the chat's).
+    # The model that wrote it, as it said; whether it was the guide's strongest (else the chat's).
     model_id: str | None
     strongest: bool
     # Why the user turned it down, in their words; None where they gave no reason.
@@ -568,19 +433,10 @@ class RunOut(Out):
     by_user: bool
     # Started by its agents' reports, with no message of the user's (`Run.woken`).
     woken: bool = False
-    # The chat's teams as this turn left them; None: no team ran, or from before this was kept.
-    teams: list[ChatTeamOut] | None = None
 
 
 class CompareChoice(BaseModel):
     run_id: str
-
-
-class CiApproveIn(BaseModel):
-    """The user's approval of the offer Run these, named by `offer`: only it is approved."""
-
-    # The offer Run these was shown, by its name (the row's `offer`): only it is approved.
-    offer: str = Field(min_length=64, max_length=64)
 
 
 class PlanApproveIn(BaseModel):
@@ -692,6 +548,22 @@ class AttachmentTextOut(BaseModel):
     text: str | None
 
 
+class QuestionNoteOut(BaseModel):
+    """What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
+    "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat
+    line where it was never put to the Orchestrator. `row`: its Talk row; `outcome` once it ended -
+    on any of its notes -, and `answer_row` the answer's Talk row, once the asker's ask_user
+    returned with it."""
+
+    part: Literal["asked", "reminder", "ended", "line"]
+    asker_id: str
+    text: str
+    options: list[str] = []
+    row: str | None = None
+    outcome: Literal["answered", "unanswered", "in_reply"] | None = None
+    answer_row: str | None = None
+
+
 class MessageOut(Out):
     """One message of a chat as the API gives it; `role` says whose it is."""
 
@@ -707,7 +579,8 @@ class MessageOut(Out):
     # "koloni": KOLONİ's own line - under a Lead's answer that named a role it never opened;
     # at Take in, a .venv or the like an agent made in its copy, which stays out.
     # "landed": KOLONİ's line under a turn's answer on where its work is, from the records.
-    # "checked": what KOLONİ checked at the turn's end (`checked`), drawn in the turn's foot.
+    # "checked": what KOLONİ checked at an answer's end before 0.2.1 - an old chat's rows, kept on
+    # record and served (the page hides them), never written now.
     role: Literal[
         "user",
         "assistant",
@@ -738,10 +611,8 @@ class MessageOut(Out):
     by_koloni: bool | None = None
     status: Literal["streaming", "complete"]
     created_at: datetime
-    # A "checked" message's rows; None for every other message.
-    checked: list[CheckedRow] | None = None
-    # ...and the passes of KOLONİ's checks; None for every other message, and an older one.
-    passes: list[CheckedPass] | None = None
+    # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
+    question: QuestionNoteOut | None = None
 
 
 class ToolCallOut(Out):
@@ -841,15 +712,8 @@ class ProjectEntryOut(BaseModel):
     size: int | None  # a folder's: None
 
 
-class SharedFileOut(BaseModel):
-    """A file of the teams' shared folder: its path in it, when last written."""
-
-    path: str
-    at: datetime
-
-
 class SharedPathIn(BaseModel):
-    """A file's path: of the shared folder as sent; as an answer, where it went in the project."""
+    """A file's path in the project, as an answer: where it went."""
 
     path: str = Field(max_length=200)
 
@@ -955,7 +819,8 @@ class CommandOut(BaseModel):
     tool_call_id: str | None
     command: str
     cwd: str | None
-    location: ExecLocation
+    # "docker", and its image, only on a row from before 0.2.1: commands run on this machine.
+    location: Literal["host", "docker"]
     image: str | None
     status: CommandStatus
     exit_code: int | None
@@ -982,8 +847,6 @@ class CommandOut(BaseModel):
     # again here") - not where the judge did not look, nor where KOLONİ does not know all the line
     # runs: its folder, a wrapper, a shell's code, a file not found (`risk_judge.kept`).
     keeps_line: bool = False
-    # The card of a test command the Orchestrator named asks "Use it?" (`cards.USE_IT`).
-    use_it: bool = False
     # What of it is disposable; None: nothing. Not `judged`'s: no Decided for you.
     disposable: DisposableOut | None = None
     created_at: datetime
@@ -1334,9 +1197,13 @@ class MergeCommitOut(BaseModel):
     state: Literal["offered", "committed", "not_offered", "pull_request"]
     message: str
     sha: str | None = None
-    # "pull_request": the pull request's address; what was pushed is `sha`, as `pushed`.
+    # "pull_request": the pull request's address; what was pushed is `sha`, as `pushed`; its body as
+    # it was sent (0.2.1; None before), and where its push went in an earlier try with another
+    # title, that title - the pushed commit keeps it (`pushed_title`).
     url: str | None = Field(None, exclude_if=lambda value: value is None)
     pushed: str | None = Field(None, exclude_if=lambda value: value is None)
+    body: str | None = Field(None, exclude_if=lambda value: value is None)
+    pushed_title: str | None = Field(None, exclude_if=lambda value: value is None)
     # (Not "summary", the working tree's stat an older row has - it counted the
     # user's own edits too.)
     holds: str | None = None
@@ -1396,11 +1263,14 @@ class MergeTakenOut(BaseModel):
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-    development build's stored `tests` / `although` / `moved` are not read."""
+    development build's stored `tests` / `although` / `moved` are not read. Which way it went is
+    the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
+    of its discard, the folder it kept on disk - one holding what git does not."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
+    left: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeOut(Out):
@@ -1586,17 +1456,6 @@ class Unattended(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stuck_minutes: int | None = Field(None, ge=5, le=1440, strict=True)
     turn_hours: int | None = Field(None, ge=1, le=72, strict=True)
-
-
-class TestLoad(BaseModel):
-    """How many of KOLONİ's own test runs go at once, and how many test
-    processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
-    `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
-    Sent one at a time - the one not sent stays as it is."""
-
-    model_config = ConfigDict(extra="forbid")
-    runs_at_once: int | None = Field(None, ge=1, le=4, strict=True)
-    workers: int | None = Field(None, ge=1, le=16, strict=True)
 
 
 class TreeLimits(BaseModel):
@@ -1799,7 +1658,7 @@ class Knowledge(BaseModel):
         default_factory=list, max_length=200
     )
     # A guide from a topic to research is learned again once it is a week old, the next time the
-    # expert is at work or a recipe's Learn step runs (no job of its own).
+    # expert is at work (no job of its own).
     weekly: bool = False
     # It may search the web while answering, where its guide and pages have no answer (each
     # search costs); asked as any search is. None (not said): an expert of a topic to research
@@ -1813,20 +1672,6 @@ class Knowledge(BaseModel):
         if not topic.isprintable():
             raise ValueError("a topic is one line of printable characters")
         return topic
-
-
-class PendingRoleOut(BaseModel):
-    """A role an agent asked to create and the user has not decided on yet."""
-
-    tool_call_id: str
-    run_id: str
-    agent_id: str
-    name: str
-    description: str
-    instructions: str
-    tools: list[str]
-    # What an expert asked for knows, and where it learns it.
-    knowledge: Knowledge | None = None
 
 
 class SkillFound(BaseModel):
@@ -2047,11 +1892,6 @@ class BoardPostOut(BaseModel):
     created_at: datetime
     # The agents that were handed it, in the order they were.
     read_by: list[str]
-    # Its team's notebook (id, and name as it was then); None: the whole turn's.
-    team_id: str | None
-    team: str | None
-    # A team lead's note for every team.
-    everyone: bool
     # KOLONİ's continuation note, written as the turn ended.
     koloni: bool
 
@@ -2071,7 +1911,10 @@ class QuestionOut(Out):
     options: list[str]
     # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
     leave: bool
-    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "parked"]
+    # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
+    status: Literal[
+        "pending", "answered", "cancelled", "interrupted", "superseded", "parked", "went_on"
+    ]
     answer: str | None
     created_at: datetime
     answered_at: datetime | None
@@ -2120,7 +1963,6 @@ class SnapshotOut(BaseModel):
     allowed_web: list[AllowedWebOut]
     agents: list[AgentOut]
     channel_messages: list[ChannelMessageOut]
-    pending_roles: list[PendingRoleOut]
     pending_skills: list[PendingSkillOut]
     questions: list[QuestionOut]
     discussions: list[DiscussionOut]
@@ -2138,7 +1980,7 @@ class SnapshotOut(BaseModel):
 
 
 def _words(value: str, most: int, what: str, empty: bool = False) -> str:
-    """A kind of work or a team's name: one printable line, tidy spacing, 1 to `most` long
+    """A kind of work: one printable line, tidy spacing, 1 to `most` long
     (`empty`: or none, said elsewhere)."""
     value = " ".join(value.split())
     if not (value or empty) or len(value) > most or not value.isprintable():
@@ -2180,52 +2022,6 @@ class CategoryOrder(BaseModel):
 
     # Every category (keys), each once, in its new order.
     order: list[str] = Field(max_length=200)
-
-
-# Room left for its lead's name, "<team> lead", which is a role's (60 at most).
-TeamName = Annotated[str, AfterValidator(lambda value: _words(value, 55, "a team's name"))]
-StageName = Annotated[str, AfterValidator(lambda value: _words(value, 60, "a stage's name"))]
-
-
-class TeamIn(BaseModel):
-    """A new team: its name."""
-
-    name: TeamName
-
-
-class TeamPatch(BaseModel):
-    """Changes to a team; each field left out is kept, null takes `default_recipe_id` away."""
-
-    # Each left out: kept.
-    name: TeamName | None = None
-    lead_on: bool | None = None
-    lead_may_pick: bool | None = None
-    # Null takes it away (left out: kept).
-    default_recipe_id: str | None = None
-
-
-class StageIn(BaseModel):
-    """A new stage of a team: its name."""
-
-    name: StageName
-
-
-class StagePatch(BaseModel):
-    """Changes to a stage; a field left out is kept."""
-
-    name: StageName | None = None
-    together: bool | None = None
-
-
-class StageOrder(BaseModel):
-    """The new order of all of a team's stages, by id."""
-
-    # Every stage of the team (ids), each once, in its new order.
-    order: list[str] = Field(max_length=200)
-
-
-class Placed(BaseModel):
-    stage_id: str
 
 
 class LearnIn(SendIn):  # (`over_budget`: the user's word to learn over the month's budget)
@@ -2398,13 +2194,6 @@ class RoleOut(Out):
     builtin: bool
     created_by_agent: bool
 
-    @computed_field
-    @property
-    def locked_tools(self) -> list[str]:
-        """The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
-        gives them (a core role's: never off either); [] for any other."""
-        return list(CORE.get(self.name, ())) if self.builtin else []
-
     provider_id: str | None
     model_id: str | None
     # The models its agents are tried on first, in this order - one not
@@ -2421,14 +2210,6 @@ class RoleOut(Out):
     kind: str
     # Off: opened only where the user names it in a turn's message.
     enabled: bool
-    # The teams (ids) it is in.
-    teams: list[str]
-
-    @field_validator("teams", mode="before")
-    @classmethod
-    def _ids(cls, value: list) -> list:
-        return [getattr(team, "id", team) for team in value]
-
     # The providers (ids) an agent may pick for a sub-agent of this role, out of the
     # team guide. None: every one in the guide; empty: none.
     pick_from: list[str] | None
@@ -2450,262 +2231,6 @@ class RoleOut(Out):
     knows: list[KnowsOut] = Field(validation_alias="knows_shown")
     created_at: datetime
     updated_at: datetime
-
-
-class StageOut(BaseModel):
-    id: str
-    name: str
-    # Its roles work side by side ("all at once"); else one after another.
-    together: bool
-    # Its roles (ids), in the Agents page's order.
-    roles: list[str]
-
-
-class TeamOut(BaseModel):
-    id: str
-    name: str
-    # Its roles, by name, in the Agents page's order.
-    roles: list[str]
-    # Its stages in order, its lead (a role of kind "lead", in no list of roles), the
-    # lead on or off, and whether the Lead may pick the team itself.
-    stages: list[StageOut]
-    lead: RoleOut
-    lead_on: bool
-    lead_may_pick: bool
-    # The recipe it runs by where a chat picks none (one of KOLONİ's).
-    default_recipe_id: str | None
-
-
-# A recipe as it is drawn and kept - in KOLONİ's record, in a folder's
-# .koloni/recipes/, or as a model's draft: nothing but what a recipe holds. What makes one that
-# can run (an end, every step reached, ...) is `app.teams.recipes.problems`.
-NodeId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
-RecipeName = Annotated[str, AfterValidator(lambda value: _words(value, 60, "a recipe's name"))]
-# (Empty, it is said at its part with the rest that keeps it from running - not alone.)
-StepName = Annotated[str, AfterValidator(lambda value: _words(value, 60, "a step's name", True))]
-
-
-class Shut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class WhoRole(Shut):
-    role: str = Field(max_length=60)
-    # At most this many agents of the role in the step, as many as its lead splits
-    # the work into; one (None, or 1) is left out of what is written, so an old recipe's file
-    # reads as it did.
-    most: Annotated[
-        int | None, Field(None, ge=1, le=5, exclude_if=lambda value: value in (None, 1))
-    ]
-
-
-class CandidateModel(Shut):
-    # A provider of the team guide by its id, and one of its models (None: its default).
-    # shortcut: by id - a folder's recipe on another machine names no provider there, and is
-    # refused as it runs (`recipes.problems`); match by name if recipes are shared so.
-    provider_id: str = Field(max_length=32)
-    model_id: str | None = Field(None, max_length=200)
-
-
-class WhoCandidates(Shut):
-    # Up to `most` agents of the role each do the whole task their own way, each in a
-    # copy of its own; each is scored by the project's measure command, and the best goes on.
-    candidates: str = Field(max_length=60)
-    most: int = Field(ge=2, le=5)
-    # The score that is enough; None: no target.
-    target: int | None = Field(None, ge=0, le=100)
-    # "auto" - the Lead gives each candidate a model, the same or not; "same" -
-    # each runs on the role's; a list - the user's, candidate N on its Nth (those past its end
-    # on the role's). "auto" is left out of what is written, so an old recipe reads as it did.
-    models: Annotated[
-        Literal["auto", "same"] | list[CandidateModel],
-        Field("auto", exclude_if=lambda value: value == "auto"),
-    ]
-
-    @model_validator(mode="after")
-    def _one_each_at_most(self) -> "WhoCandidates":
-        if isinstance(self.models, list) and not 1 <= len(self.models) <= self.most:
-            raise ValueError(f"pick 1 to {self.most} models, one a candidate")
-        return self
-
-
-class WhoTeam(Shut):
-    # Its stages, in its order.
-    team: str = Field(max_length=55)
-
-
-class WhoLead(Shut):
-    # The Lead picks who does it.
-    lead: Literal[True]
-
-
-class WhoExperts(Shut):
-    # The row's team's experts, an agent each, at once - "stale": only those whose
-    # guide is missing or older than their sources (none: the step is passed); "learned":
-    # only those with a guide in the project - none such, the step is passed.
-    experts: Literal["all", "stale", "learned"]
-
-
-# Where the user dragged a part on the board (a group's step: from its group's
-# corner); a whole number or not, never a string, NaN or one far off the board.
-Coord = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=-100_000, le=100_000)]
-
-
-class RecipePos(Shut):
-    x: Coord
-    y: Coord
-
-
-# None (not dragged: the board places it) is left out of what is given back and written, so an
-# old recipe's file reads as it did.
-Pos = Annotated[RecipePos | None, Field(None, exclude_if=lambda value: value is None)]
-
-
-class RecipeStep(Shut):
-    id: NodeId
-    name: StepName
-    who: WhoRole | WhoTeam | WhoLead | WhoExperts | WhoCandidates
-    # "done": its agents say they are; "no_findings": a review that leaves no finding.
-    done_when: Literal["done", "no_findings"] = "done"
-    if_fails: Literal["ask", "stop"] = "ask"
-    # The user is asked to approve its work before the recipe goes on.
-    ask_me: bool = False
-    # The group it runs in, at the same time as the group's other steps.
-    group: NodeId | None = None
-    # "problem": it runs only if the part before it on the way found a problem - a review there
-    # left findings; else it is passed and its agents are never opened. Left out of what is
-    # written when not set, so an old recipe's file reads as it did.
-    when: Annotated[Literal["problem"] | None, Field(None, exclude_if=lambda value: value is None)]
-    pos: Pos
-
-
-class RecipeGroup(Shut):
-    id: NodeId
-    name: StepName
-    pos: Pos
-    # "all" waits for every branch (its steps joined by arrows inside it); "first"
-    # goes on once one branch is done, the others stopped. "all" is left out of what is written,
-    # so an old recipe's file reads as it did.
-    wait: Annotated[Literal["all", "first"], Field("all", exclude_if=lambda value: value == "all")]
-
-
-class RecipeEnd(Shut):
-    id: NodeId
-    # "in": the user is asked, then the change is taken into the project; "report": the
-    # user is told what was found.
-    then: Literal["in", "report"] = "in"
-    pos: Pos
-
-
-class RecipeArrow(Shut):
-    # "start" is the user's message.
-    from_: NodeId = Field(alias="from")
-    to: NodeId
-
-
-class RecipeLoop(Shut):
-    from_: NodeId = Field(alias="from")
-    to: NodeId
-    # At most this many rounds back; None is refused on save, said at its step.
-    rounds: int | None = Field(None, ge=1, le=5)
-
-
-class RecipeChecks(Shut):
-    """What a recipe's Checks step set - each part on or off. Kept as saved and read by nothing
-    since 0.2.0: a recipe's turn runs no end check of its own (T2)."""
-
-    # (A recipe saved before 0.2.0 may tick Slides, Diagrams or Data, which KOLONİ no longer reads:
-    # read as it was, those left out.)
-    _gone = model_validator(mode="before")(
-        lambda value: (
-            {k: v for k, v in value.items() if k not in ("slides", "diagram", "data")}
-            if isinstance(value, dict)
-            else value
-        )
-    )
-    tests: bool = True
-    review: bool = True
-    docs: bool = False
-    ui: bool = False  # (pages in KOLONİ's own browser - Settings calls them Pages)
-    # JSON, YAML and TOML files parse, well-known ones keep their shape - model-free and
-    # cheap, so on unless the user unticked it: a recipe's choice from before 0.1.7 reads as on.
-    config: bool = True
-    scripts: bool = True  # (a shell script parses, read by its own shell - never run)
-    # The project's own ruff, eslint, tsc, mypy - asked before one is run unasked
-    style: bool = True
-    # How often a problem goes back to fix; 0: check only; "until": until it passes;
-    # None: the app's Fix rounds.
-    fix_rounds: Annotated[int, Field(ge=0, le=10)] | Literal["until"] | None = None
-
-
-class RecipeGraph(Shut):
-    _no_rooms = model_validator(mode="before")(without_rooms)
-    version: Literal[1] = 1
-    steps: list[RecipeStep] = Field(max_length=MOST_STEPS)
-    groups: list[RecipeGroup] = Field([], max_length=20)
-    ends: list[RecipeEnd] = Field([], max_length=10)
-    arrows: list[RecipeArrow] = Field([], max_length=200)
-    loops: list[RecipeLoop] = Field([], max_length=20)
-    # Its locked Checks step's own choice; None: it follows the project's After a change.
-    # Left out of what is written when not set, so an old recipe's file reads as it did.
-    checks: Annotated[RecipeChecks | None, Field(None, exclude_if=lambda value: value is None)]
-
-
-class RecipeIn(BaseModel):
-    """A recipe to save: its name and its graph."""
-
-    name: RecipeName
-    graph: RecipeGraph
-
-
-class RecipeAgents(BaseModel):
-    # How many agents a run of it opens, from its drawing: where no review finds a problem
-    # (`recipe_run.least`), and where every loop goes back all its rounds (`recipe_run.cap`).
-    least: int
-    most: int
-
-
-class RecipeOut(BaseModel):
-    # A folder's own: its file's name (no .json), and `project_id` set.
-    id: str
-    name: str
-    ready: bool
-    graph: RecipeGraph
-    project_id: str | None = None
-    file: str | None = None
-    # None: its drawing leads nowhere (a folder's file is read, not checked to run).
-    agents: RecipeAgents | None = None
-
-
-class RecipeWriter(BaseModel):
-    why: str | None  # why "Or write it" cannot ask a model now; None: it can
-    asks: str | None = None  # whom it asks first ("Balanced: Local · qwen3"); None: it cannot
-
-
-class RecipesOut(BaseModel):
-    recipes: list[RecipeOut]
-    # The ready recipes not here now, drawn (no id): More ready recipes lists them to add.
-    ready_gone: list[RecipeOut] = []
-    # The folder's recipe files that are not read, each with why.
-    broken: list[str]
-    writer: RecipeWriter
-
-
-class RecipeDraftIn(BaseModel):
-    """A description (`text`) for a model to draw a recipe from."""
-
-    text: str = Field(min_length=1, max_length=2000)
-    # The chat the page is open on - its Orchestrator's model is asked too.
-    conversation_id: str | None = Field(default=None, max_length=32)
-
-
-class RecipeDraftOut(BaseModel):
-    """A model's draft, saved nowhere: the page opens it to be changed and saved."""
-
-    name: str
-    graph: RecipeGraph
-    provider_name: str
-    model_id: str | None
 
 
 def no_knowledge(data: object) -> object:
@@ -2737,7 +2262,6 @@ class RoleIn(BaseModel):
     # Left out: "build", or the first category where that is gone (`app.teams.roles.landing_kind`).
     kind: Kind | None = None
     enabled: bool = True
-    teams: list[str] = Field(default_factory=list, max_length=200)
     pick_from: list[str] | None = Field(default=None, max_length=200)
     max_tokens: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     effort: Effort | None = None
@@ -2764,8 +2288,6 @@ class RolePatch(BaseModel):
     tier_max: Tier | None = None
     kind: Kind | None = None
     enabled: bool | None = None
-    # The teams (ids) it is in; left out: kept.
-    teams: list[str] | None = Field(default=None, max_length=200)
     # Sent as null: every provider of the team guide may be picked. Left out: kept.
     pick_from: list[str] | None = Field(default=None, max_length=200)
     # Sent as null to take the limit away; left out to keep it. A whole number as such:
@@ -3004,8 +2526,7 @@ class RoleJobsOut(BaseModel):
 
 
 class HistoryCount(BaseModel):
-    """How a role's agents, or a team's or a recipe's runs, ended: done, failed or stopped,
-    or still in progress."""
+    """How a role's agents ended: done, failed or stopped, or still in progress."""
 
     name: str
     done: int = 0
@@ -3022,33 +2543,26 @@ class HistoryJob(BaseModel):
     provider_name: str | None
     model_id: str | None
     created_at: datetime
-    # The teams and recipes whose run it was one of (`Run.teams`, `state.agents`), by name.
-    teams: list[str]
-    recipes: list[str]
 
 
 class RolesHistoryOut(BaseModel):
-    """The Agents page's History: the sub-agents opened in the last `days`, by role; the turns'
-    teams and recipes run, as each turn kept them (`Run.teams`); the latest jobs. A turn's own
-    Lead (depth 0) is no role's job: only how many turns it led."""
+    """The Agents page's History: the sub-agents opened in the last `days`, by role; the latest
+    jobs. A turn's own Lead (depth 0) is no role's job: only how many turns it led."""
 
     days: int
     lead_turns: int
     roles: list[HistoryCount]
-    teams: list[HistoryCount]
-    recipes: list[HistoryCount]
     jobs: list[HistoryJob]
     # The newest this many jobs are listed; the counts are of all of them.
     jobs_limit: int
 
 
 class RunOn(BaseModel):
-    """A provider a role's agents could be given as their own model (the chat's team picker):
-    the model they would run with there, and whether such an agent could be a recipe's step."""
+    """A provider a role's agents could be given as their own model: the model they would run
+    with there."""
 
     provider_id: str
     model_id: str | None
-    step: bool
 
 
 class RoleModelOut(BaseModel):
@@ -3076,9 +2590,6 @@ class RoleModelOut(BaseModel):
     # leaves the model out (as an agent that asks for one is told), or the provider is a
     # CLI that cannot be opened here now (as `cannot_pick` says it). None: it would.
     cannot_run: str | None
-    # Why an agent of the role, where it runs, could not be a recipe's step (a CLI working in
-    # the project itself), as the agent that opens one is told. None: it could.
-    cannot_step: str | None = None
     # Where its agents could run instead, as their own model; [] where none could.
     run_on: list[RunOn] = []
     # Of the team guide (the role's own list is judged too, so not `pick_from` alone), the providers
@@ -3223,10 +2734,8 @@ class ProviderOut(Out):
     # Copilot on GitHub's plan: what its account offered when last asked; None: not asked yet.
     offers: CopilotOffers | None = None
     # By each way it runs with its own tools, which of KOLONİ's rules nobody
-    # watches there (`providers.NOT_WATCHED`) - for an agent, by the mode it ran in; and the
-    # same where the agent's project runs its commands in Docker (`providers.ON_HOST`).
+    # watches there (`providers.NOT_WATCHED`) - for an agent, by the mode it ran in.
     not_watched: dict[str, list[str]] | None = None
-    not_watched_in_docker: dict[str, list[str]] | None = None
     position: int
     created_at: datetime
     updated_at: datetime
@@ -3250,7 +2759,6 @@ class ProviderOut(Out):
                 "most_at_once",
                 "version_note",
                 "not_watched",
-                "not_watched_in_docker",
             )
         }
         return {
@@ -3260,8 +2768,7 @@ class ProviderOut(Out):
             "key_warning": _key_warning(value.kind, value.api_key),
             "off_why": RETIRED.get(value.kind),
             "most_at_once": most_at_once(value),
-            "not_watched": not_watched(value.kind, docker=False),
-            "not_watched_in_docker": not_watched(value.kind, docker=True),
+            "not_watched": not_watched(value.kind),
             "version_note": cli_surface.note(value.kind, value.executable)
             if mode_of(value) in ("native", "reads")
             else None,

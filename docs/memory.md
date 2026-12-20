@@ -161,13 +161,15 @@ watching".
 **Agents write notes.** An agent with the **Remember** tool ("note what it found") adds a note to
 the journal. A few rules apply:
 
-- A note about a file must name the lines, and the agent must have read those lines while it worked.
+- A note about a file must name the lines. Its card says how the file was looked at: "read by the agent
+  in the answer it was noted in", "changed by an agent in the answer it was noted in", or "not seen by
+  KOLONİ" - lines the agent did not read with `read_file` in that answer, or read with a CLI's own tools.
 - Text that reads like an instruction is refused.
 - A newer note on the same subject replaces the older one.
 
-**KOLONİ notes a flaky test.** A test that failed in a full run and passed alone once is noted in
-the journal as KOLONİ's, under "flaky test: `test`", with how many times it was seen so
-([Not this turn's](use/checked.md#not-this-turns-flaky-tests-and-failures-from-before)).
+**A flaky test noted before 0.2.1.** Until 0.2.1 KOLONİ noted itself, in the journal, a test that failed in its
+own full run and passed alone ("flaky test: `test`"). It runs no tests of its own now, so it notes none; the
+notes it made stay.
 
 **Agents propose facts; you approve them.** An agent can put a note forward for the core. Nothing
 enters the core unless you approve it. Waiting proposals show at once in a honey box at the top of
@@ -254,7 +256,7 @@ into Your preferences.
 put the line in with no click of yours. It reaches every agent as a wish about how to work - apart from
 your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the user:" - but where a
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
-a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
+a read outside the project - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
 mine**. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
@@ -274,7 +276,7 @@ Memory page after the answer, add it there yourself, or say it again in one plai
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
 way a line is masked, one that reads like orders to an agent is refused, a
-line you have or that waits already is not kept twice, and at most 3 are kept in an answer; one that would
+line you have or that waits already is not kept twice; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
 project or every project), what KOLONİ did and your answer.

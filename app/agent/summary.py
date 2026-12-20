@@ -1,6 +1,6 @@
 """A conversation's history cut to fit its model: summaries and compaction (`_Summary`,
 `_summarised`, `_compacted`, `_trim_to_budget`), and what an agent's report says it found and
-checked (`_findings`, `_checked`, `_hand_on`).
+checked (`_findings`, `_hand_on`).
 `_lines_written_out` gives a model's text its line breaks back.
 """
 
@@ -21,8 +21,6 @@ from app.db.models import Agent, Flag, ToolCall
 from app.shell.commands import RECALL_HINT
 from app.workspace import attachments
 
-# What a `Checked:` that says nothing says (`_checked`).
-NOTHING_CHECKED = frozenset({"", "nothing", "none", "n/a", "-"})
 # (That line is skipped, in a Findings section a model writes it in too.)
 FAILING_BEFORE = "already failing before"
 # Seen live: a finding a reviewer marks so in its own line - starting "Pre-existing:" or
@@ -41,7 +39,7 @@ BULLET = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
 # one of kind security (the coordinator's word).
 # shortcut: by its words ("fails", "error", "exit code 1", "hata"), not a command's exit code
 # on record: which command is "the tests" is not known, and a grep with no match exits 1 (as
-# `recipe_run._if_found` says); "could fail on x" is blocking too - the safe way round.
+# a recipe step's check once said); "could fail on x" is blocking too - the safe way round.
 FAILS = re.compile(
     r"\b(?:fail(?:s|ed|ing|ures?)?|errors?|exit(?:s|ed)? [1-9]|exit code [1-9]"
     r"|raises|traceback|başarısız\w*|hata\w*)",
@@ -204,12 +202,12 @@ def _sections(state: str) -> dict[str, list[str]]:
 
 def _handed_findings(
     given: dict, roles: list[str], agents: dict[str, str] | None = None
-) -> tuple[list[dict], bool, list[str]]:
+) -> tuple[list[dict], list[str]]:
     """What a report handed back in REPORT_SCHEMA says, read from its fields, not its words:
     its findings (as `_findings` gives them: one of kind security, or one that says a failure,
-    is blocking whatever it is marked), whether it says what it checked, and what was failing
-    before. Findings it wrote in its words all the same, with none in `findings`, are read from
-    there as from any report: fail closed."""
+    is blocking whatever it is marked), and what was failing before. Findings it wrote in its
+    words all the same, with none in `findings`, are read from there as from any report: fail
+    closed."""
     found = [
         {
             "what": " ".join(f["what"].split())[:MAX_WHAT],
@@ -222,13 +220,12 @@ def _handed_findings(
     ][:MAX_FINDINGS]
     if not found:
         found = _findings(given["report"], roles, agents) or []
-    checked = given.get("checked", "").strip(" *`.").casefold() not in NOTHING_CHECKED
     failing = [
         " ".join(what.split())[:MAX_WHAT]
         for what in given.get("failing_before", [])
         if what.strip()
     ][:MAX_FINDINGS]
-    return found, checked, failing
+    return found, failing
 
 
 def _findings(
@@ -385,21 +382,6 @@ def _marked_before(line: str) -> str | None:
     return what[:MAX_WHAT]
 
 
-def _checked(report: str) -> bool:
-    """Whether a review says what it checked (`CHECKED_PROMPT`): a `Checked:` line outside a
-    fenced block, saying something ("nothing" is not)."""
-    fenced = False
-    for line in report.splitlines():
-        if fence(line):
-            fenced = not fenced
-            continue
-        name, _, rest = line.strip().lstrip("#-*• ").partition(":")
-        said = rest.strip(" *`.").casefold()
-        if not fenced and name.strip(" *").casefold() == "checked" and said not in NOTHING_CHECKED:
-            return True
-    return False
-
-
 def _agent_named(session, run_id: str, name: str) -> Agent | None:
     """The agent of a turn by the name other agents call it (`Agent.name`), spaces and case
     aside."""
@@ -453,26 +435,12 @@ def _hand_on(findings: list[dict] | None) -> str:
     )
 
 
-def _carried(
-    findings: list[dict], role: str, step: list[str] | None = None, every: bool = False
-) -> str:
+def _carried(findings: list[dict], role: str) -> str:
     """The blocking findings an agent of `role` is handed (`findings_from`), one line each,
-    word for word: those for its role - and, the first role of a recipe's step (`step`, its
-    roles casefolded in order), those for no role of it - or all of them where none is.
-    Suggestions stay the user's - but with `every` (a step of the turn's recipe handing on to
-    the step its arrow goes to): its findings for `role` or for no role, suggestions too, and
-    no others (none: "")."""
-    if every:
-        mine = [f for f in findings if (f["role"] or "").casefold() in ("", role.casefold())]
-    else:
-        findings = _blocking(findings)
-        named = set(step) if step and step[0] == role.casefold() else None
-        mine = [
-            f
-            for f in findings
-            if (f["role"] or "").casefold() == role.casefold()
-            or (named is not None and (f["role"] or "").casefold() not in named)
-        ] or findings
+    word for word: those for its role - or all of them where none is. Suggestions stay the
+    user's."""
+    findings = _blocking(findings)
+    mine = [f for f in findings if (f["role"] or "").casefold() == role.casefold()] or findings
     return "\n".join(
         f"- {f['what']} | kind: {f['kind']} | role: {f['role'] or 'none'}" for f in mine
     )

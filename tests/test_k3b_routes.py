@@ -1,28 +1,26 @@
 """K3b-1 (`k-kopya-yok`): in a turn that takes work in, no agent's work is kept in a plain copy and
 nothing goes into the project unasked. Every finished line waits on a branch card - or works in the
 project where git holds no branch - and only take_in or the user's click takes it in. A candidate's
-copy no pick took in (a loser, one that stopped, a winner where its lead works in the project) is
-left on disk with no card, and a restart keeps it. Each test was red on `8ceabd0d` (the plan's
+copy no pick took in was left on disk with no card (recipes' candidates, gone in 0.2.1; a folder a
+discard leaves: `test_take_in_way`). Each test was red on `8ceabd0d` (the plan's
 routes (a)-(g), `tasarim/plans/2026-12-16-k3b-plan.md` §1)."""
 
 import os
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 
-from app.agent.candidates_pick import LEFT
 from app.agent.take_in_texts import WAITS_FACTS
 from app.db.models import Agent, Merge
-from app.llm.model_client import ModelUnavailable
 from app.teams.team import only_in_project
 from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (autouse)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_recipe_evolve_scenarios import LEAD_OF_WEB, scripts
-from tests.test_recipe_evolve_scenarios import started as evolve_started
-from tests.test_spawn import call, led_by, step
+from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, needs_git, ready
 from tests.test_take_in_tool import result_of, take
 from tests.turn_helpers import until
@@ -297,94 +295,30 @@ def test_a_refused_commits_card_merges_what_is_committed_and_keeps_the_worktree(
     assert not (project_dir / "later.txt").exists()
 
 
-# --- candidates: left on disk, with no card -------------------------------------------------------
-
-
 @needs_git
-def test_a_stopped_candidate_is_left_on_disk_with_no_card(make_client, wait_run, project_dir):
-    """[Q3] Route (g). Red on `8ceabd0d`: a PLAIN kept card whose Take in wrote the candidate's copy
-    (seeded with its lead's work) into the project."""
-    ready(project_dir)
-    led = led_by(make_client, LEAD_OF_WEB)
-    script = {
-        **scripts("x", "ab\n"),
-        "Coder": [step(write("a.py", "x")), ModelUnavailable("broke")],
-    }
-    client, _model = led(script)
-    cid, run_id = evolve_started(client, project_dir, "full_auto")
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    stopped = agent_named(client, "Coder")
-    assert stopped.status != "completed", stopped.status
-    assert [one for one in cards(client) if one.agent_id == stopped.id] == []
-    tree = Path(stopped.copy["tree"])
-    assert (tree / "a.py").read_text() == "x"
-    assert LEFT.format(name="Coder", path=tree).strip() in said_anywhere(snap), said_anywhere(snap)
-    assert LEFT.format(name="Coder", path=tree).strip() in koloni_lines(snap)  # (the user's too)
-    assert not (project_dir / "a.py").exists()
-
-
-def test_a_candidates_winner_is_left_on_disk_where_the_lead_works_in_the_project(
-    make_client, wait_run, project_dir
-):
-    """[Q2] Route (a), a folder with no git: the winner is not taken in by KOLONİ; it is left on
-    disk as a loser is, and the Orchestrator is told where and why. Red on `8ceabd0d`: the
-    winner's files were written into the project unasked (`_into_project` → `_merge`)."""
-    led = led_by(make_client, LEAD_OF_WEB)
-    client, _model = led(scripts("x\n", "a longer one\n"))
-    cid, run_id = evolve_started(client, project_dir, "full_auto", repo=False)  # (no git)
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert not (project_dir / "a.py").exists()
-    from app.agent.candidates_pick import NO_GIT_TAKES_NONE  # (K3b-1's words)
-
-    winner = agent_named(client, "Coder 2")
-    tree = Path(winner.copy["tree"])
-    assert (tree / "a.py").read_text() == "a longer one\n"
-    said = said_anywhere(snap)
-    assert LEFT.format(name="Coder 2", path=tree).strip() in said, said
-    assert LEFT.format(name="Coder 2", path=tree).strip() in koloni_lines(snap)  # (the user's too)
-    assert NO_GIT_TAKES_NONE in said, said
-    assert cards(client) == []
-
-
-def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
-    make_client, wait_run, project_dir
-):
-    """Step 9: a restart's sweep (`copies.clear`) keeps a left candidate's folder - it holds work
-    that never reached the project - and makes no card of it. Red on `8ceabd0d`: the restart made
-    a kept card of the loser's folder (`recover_copies`)."""
-    led = led_by(make_client, LEAD_OF_WEB)
-    client, _model = led(scripts("x\n", "a longer one\n"))
-    cid, run_id = evolve_started(client, project_dir, "full_auto", repo=False)  # (no git)
-    wait_run(client, cid, run_id, timeout=LONG)
-    loser = agent_named(client, "Coder")
-    tree = Path(loser.copy["tree"])
-    assert (tree / "a.py").read_text() == "x\n"
-    client.__exit__(None, None, None)
-    again, _model = make_client({})
-    again.headers["Origin"] = ORIGIN
-    assert (tree / "a.py").read_text() == "x\n" and os.path.isdir(tree)
-    assert [one for one in cards(again) if one.agent_id == loser.id] == []
-    assert again.get(f"/api/conversations/{cid}").json()["merges"] == []
-
-
-@needs_git
+@pytest.mark.usefixtures("this_python_first")  # (its approved python runs)
 def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_may_run(
     make_client, wait_run, project_dir
 ):
     """Moved from the parked old-order tests (K3b-1) onto the Architect line's lazy branch: a
     first command that waits on its card makes nothing; refused, nothing either; let run, it makes
     the Architect's branch there, and the work waits on the Architect's card."""
-    from tests.test_copy_runner import commands, python
+    from tests.test_copy_runner import commands, run
     from tests.test_parallel import until as snap_until
 
     ready(project_dir)
-    made = "open('notes.txt','w').write('m')"
+    made, secret = "open('notes.txt','w').write('m')", ".env"
     script = {
         "Lead": [step(call("spawn_agent", ARCHITECT, "a")), text("led")],
         "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
-        "Coder": [step(python("print('no')", "c1")), step(python(made, "c2")), text("A done")],
+        # (each names .env: a card at Full auto)
+        "Coder": [
+            step(run(f'python -c "print(1)" {secret}', "c1")),
+            step(run(f'python -c "{made}" {secret}', "c2")),
+            text("A done"),
+        ],
     }
-    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="auto_edit")
+    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="full_auto")
     snap = snap_until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"], LONG)
     assert branches(project_dir) == "" and worktrees(project_dir) == 1  # (proposed: nothing made)
     assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200

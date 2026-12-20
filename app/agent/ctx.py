@@ -190,7 +190,7 @@ class _Transcript:
                     runner._hold_to_role(ctx)
                 except OwnStop as stop:
                     end = SessionStop(str(stop))
-                    if runner._halted_by_stop(ctx):  # (your Stop, its team's: Stopped - G33)
+                    if runner._halted_by_stop(ctx):  # (your Stop, its opener's: Stopped - G33)
                         end.ended = "cancelled"
                     raise end from None
             runner._hold_to_limit(ctx)
@@ -287,11 +287,8 @@ class _Watch:
         # `_observe`'s "commands_held"): `unheld`.
         self.unboxed = False
         self.held = True
-        # Its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
-        # KOLONİ's tools, an Orchestrator that hands code on cannot, and writes itself.
-        self.unbridged = False
-        # An Orchestrator whose own writes are refused was told what its command changed.
-        self.told_hands_on = False
+        # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).
+        self.koloni: frozenset[str] = frozenset()
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
         # Ends its CLI's turn, with why (`run_native`'s `on_end`): Stop on one of its commands.
         self.end: Callable[[BaseException], None] | None = None

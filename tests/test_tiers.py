@@ -365,8 +365,10 @@ def test_a_tier_lands_on_codex_for_a_coder_the_opener_leaves_no_commands(
 
 def real_codex(stub):
     """The stand-in as native Codex is: it asks first (89a), looks at files only by running
-    commands, and is started read-only for a role short of the write and command tools (B-301)."""
+    commands, and is started read-only for a role short of the write tools, its commands in a
+    read-only sandbox (B-301)."""
     stub.asks, stub.looks_by_running, stub.starts_read_only = True, True, True
+    stub.read_only_commands = True
 
 
 def test_a_reviewer_whose_own_model_is_codex_runs_there_read_only(
@@ -387,7 +389,7 @@ def test_a_reviewer_whose_own_model_is_codex_runs_there_read_only(
             ).status_code
             == 200
         )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     row = table(client, cid)["Reviewer"]
     assert (row["provider_name"], row["source"]) == ("Codex", "role")
@@ -396,30 +398,6 @@ def test_a_reviewer_whose_own_model_is_codex_runs_there_read_only(
     # opened, and the CLI is started (the stand-in fails it: it never runs here)
     reviewer = snap["agents"][1]
     assert reviewer["provider_name"] == "Codex" and team.stubs["Codex"].started == 1
-
-
-def test_the_table_says_before_any_run_where_a_role_could_be_no_recipe_step(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    """B-89: an agy Reviewer refused as a recipe's step - found only as it ran. The table says
-    it with the words the opener would be told."""
-    from app.teams.team import ONLY_IN_THE_PROJECT
-
-    client, default, fast = team([text("done")])
-    client.headers["Origin"] = ORIGIN
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Coder')}",
-            json={"provider_id": team.providers["Codex"]["id"]},
-        ).status_code
-        == 200
-    )
-    rows = table(client)
-    # (The stand-in is a CLI of its own tools not started in a copy, as native agy is.)
-    assert rows["Coder"]["cannot_step"] == ONLY_IN_THE_PROJECT.format(provider="Codex")
-    assert rows["Tester"]["cannot_step"] is None
 
 
 # --- one tier up, said to the opener --------------------------------------------------------
@@ -577,8 +555,8 @@ def test_only_the_leads_own_pick_leaves_out_who_its_tier_passed_over(make_client
 def test_the_table_says_where_a_roles_agents_could_run_instead_and_with_what_model(
     team,  # noqa: F811
 ):
-    """The chat's team picker offers a step's role only providers it could be that step on,
-    with a model they may run (batch-18 review)."""
+    """Each provider a role's agents could run on instead, with a model it may run (batch-18
+    review; 0.2.1: no recipe step to be)."""
     client, default, fast = team([text("done")])
     client.headers["Origin"] = ORIGIN
     ids = {name: provider["id"] for name, provider in team.providers.items()}
@@ -591,10 +569,8 @@ def test_the_table_says_where_a_roles_agents_could_run_instead_and_with_what_mod
         == 200
     )
     on = {one["provider_id"]: one for one in table(client)["Coder"]["run_on"]}
-    assert (on[ids["Paid Api"]]["model_id"], on[ids["Paid Api"]]["step"]) == ("silver", True)
-    assert (on[ids["Fast"]]["model_id"], on[ids["Fast"]]["step"]) == ("quick", True)
-    # (the stand-in works in the project itself, with tools of its own)
-    assert on[ids["Codex"]]["step"] is False
+    assert (on[ids["Paid Api"]]["model_id"], on[ids["Fast"]]["model_id"]) == ("silver", "quick")
+    assert all("step" not in one for one in on.values())
 
 
 def test_past_its_plan_share_a_cli_steps_down_on_its_own_plan_or_another_kind_never_another_account():

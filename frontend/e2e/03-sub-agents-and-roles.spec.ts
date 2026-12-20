@@ -83,20 +83,15 @@ test('rejecting a sub-agent returns the decision to the lead', async ({ page }) 
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(2)
 })
 
-test('a role a sub-agent asks for is decided from the chat and lands on the Agents page', async ({ page }) => {
+test('a role a sub-agent asks for is made at once and lands on the Agents page', async ({ page }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // Defaults: the read-only Planner opens without asking, then asks for a role.
+  // Defaults: the read-only Planner opens without asking, then makes a role - at once at Full auto (its "Create
+  // this role?" card went with Auto-edit files, 0.2.1).
   await ask(page, 'plan the docs')
-  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
-  await expect(chat.getByText('Planner asks')).toBeVisible()
-  await expect(chat.getByText('Create this role?')).toBeVisible()
-  await expect(chat.getByText('Writes the docs.')).toBeVisible()
-
-  await chat.getByRole('button', { name: 'Create role' }).click()
   await expect(chat.getByText('The plan is ready.')).toBeVisible()
-  await expect(chat.getByText('Planner asks')).toHaveCount(0)
+  await expect(chat.getByText('Create this role?')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await page.getByRole('button', { name: /^Documenter/ }).click()

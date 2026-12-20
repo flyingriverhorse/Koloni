@@ -6,6 +6,7 @@ import { ToolRow } from '../chat/ToolRow'
 import { pendingMerge } from '../changes/copies'
 import { callWaits } from '../claims/claims'
 import { CommandRow } from '../commands/CommandRow'
+import { commandsOf } from '../commands/CallCommands'
 import { MemoryTold } from '../memory/MemoryTold'
 import type { ConvState } from '../state/applyEvent'
 import { type AgentAsks, AsksNow, asksNow, ChangeRow } from './agentParts'
@@ -152,9 +153,9 @@ const BODY: Record<Phase['kind'], (props: BodyProps) => ReactNode> = {
   command: ({ state, phase, open }) => (
     <More title="What happened" open={open}>
       {phase.calls.map(call => {
-        const ran = state.commands.find(c => c.tool_call_id === call.id)
-        return ran ? (
-          <CommandRow key={call.id} command={ran} failed={call.status === 'failed'} />
+        const ran = commandsOf(state.commands, call.id)
+        return ran.length ? (
+          ran.map(one => <CommandRow key={one.id} command={one} failed={call.status === 'failed'} />)
         ) : (
           <ToolRow key={call.id} call={call} sized />
         )

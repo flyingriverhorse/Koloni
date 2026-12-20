@@ -59,8 +59,8 @@ NOT_COPIED = frozenset(
 )
 # Not copied but linked to the project's own, at any depth: installed dependencies.
 LINKED = frozenset({"node_modules", ".venv", "venv"})
-# The teams' shared folder (`shared`): left out by its path, not its name - the project's
-# own `shared/` folders are copied as any other. It is written and read in the project alone.
+# An old project's shared folder of its teams (gone in 0.2.1): left out by its path, not its
+# name - the project's own `shared/` folders are copied as any other.
 SHARED = ".koloni/shared"
 # The agents' scratch (`workspace.SCRATCH`) is left out the same way, so what
 # an agent puts there is never offered at Take in - and so are KOLONİ's worktrees and copies in
@@ -85,9 +85,8 @@ NO_PLACE = (
 )
 # A copy's folder holds the tree the agent works in and, beside it - not in it - what
 # every file held when it was copied: after a restart that is what its files are
-# compared by. Beside, so that neither the agent's file tools (confined to the tree),
-# nor a command in a container (only the tree is mounted), nor a command that cleans
-# or rewrites its working folder reaches it.
+# compared by. Beside, so that neither the agent's file tools (confined to the tree) nor
+# a command that cleans or rewrites its working folder reaches it.
 TREE = "tree"
 BASE_FILE = "base.json"
 # More than a copy of `MAX_FILES` files ever writes there (a path and a digest each).
@@ -494,6 +493,14 @@ class Copy:
     # ... and what of the user's own the snapshot left out: a secret by its name, a link (said on
     # its card, `git._taker`).
     not_taken: tuple[str, ...] = ()
+    # git's config (`push_judge.config_digest`) as the work on its branch first began - the turn's
+    # first worktree, or a go-on's earlier card: a pull request's push asks where it changed
+    # (`_pr_held`). None: not known.
+    config_at: str | None = None
+    # What a push from its branch's worktree goes by, read there as its work began
+    # (`push_judge.at_start` of `root`: its config's digest is the worktree's own) - a sub-agent's
+    # push is compared with it (`RiskJudgeMixin._push_takes`). None: not read, or no branch.
+    push_at: dict | None = None
 
     def holds(self, path: str) -> bool:
         """Whether a path from the project root is one this copy holds (`part`): all that Take
@@ -770,7 +777,7 @@ class Copy:
         `base` and `names` are the copy's own as they were when the caller looked: a scan made in
         a thread is not made against records that another agent's taking in changes meanwhile
         (`refresh`). A new file the project's git ignores (`ignored`: a generated data/clean.csv
-        two teams each made) is "left_out": not offered, never a conflict, not kept with the
+        two agents each made) is "left_out": not offered, never a conflict, not kept with the
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
         other, with its cards - a conflict where the copy did not hold it (`git`).
         shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
@@ -966,46 +973,6 @@ def make(
             remove(runtime_root, name)
         raise
     return copy
-
-
-def seed(copy: Copy, source: Copy) -> list[str]:
-    """A candidate's copy starts from its recipe's (`source`).
-    Each file `source` changed is written into `copy` as `source` holds it, or deleted there.
-    Returns the paths that could not be. Reads both trees: for a thread."""
-    return _carry(source, copy, [path for path, _kind, _state in source.changes()])
-
-
-def bring(source: Copy, into: Copy, paths: Iterable[str], was: dict[str, str | None]) -> list[str]:
-    """Bring what the picked candidate changed (`paths`, in `source`) into the recipe's copy.
-    That copy is `into`. A file it changed itself since the candidate was seeded from it (`was`:
-    its digests then, `Copy.snapshot`) is never written over. Returns the paths not brought."""
-    return _carry(source, into, paths, was)
-
-
-def _carry(
-    source: Copy, copy: Copy, paths: Iterable[str], was: dict[str, str | None] | None = None
-) -> list[str]:
-    """Each of `paths` written into `copy` as `source` holds it, or deleted there - never
-    through a link of either (`Copy.here`), nor over a file `copy` holds otherwise than `was`
-    says. Returns the paths that could not be."""
-    failed = []
-    for path in paths:
-        here, there = source.here(path), copy.here(path)
-        try:
-            if here is None or there is None:
-                raise OSError(OUTSIDE)
-            if was is not None and digest(there) != was.get(path):
-                raise OSError("changed there since")
-            if here.is_file():
-                data = here.read_bytes()
-                there.parent.mkdir(parents=True, exist_ok=True)
-                write_bytes(there, data)
-                keep_mode(here, there)
-            else:
-                there.unlink(missing_ok=True)
-        except OSError:
-            failed.append(path)
-    return failed
 
 
 def _ends(text: str | None) -> str | None:

@@ -61,65 +61,21 @@ def test_health_shows_no_password_or_key_of_the_address(client):
     assert not any(secret in body["error"] for secret in ("s3cret", "user", "k2"))
 
 
-def test_project_execution_settings(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    created = client.get("/api/projects").json()[0]
-    assert (created["exec_location"], created["docker_image"], created["docker_network"]) == (
-        "host",
-        None,
-        False,
-    )
-
-    no_image = client.patch(f"/api/projects/{pid}", json={"exec_location": "docker"})
-    assert (
-        no_image.status_code == 422 and "choose a Docker image first" in no_image.json()["detail"]
-    )
-
-    docker = client.patch(
-        f"/api/projects/{pid}",
-        json={"exec_location": "docker", "docker_image": " python:3.12 ", "docker_network": True},
-    )
-    assert docker.status_code == 200
-    assert (docker.json()["exec_location"], docker.json()["docker_image"]) == (
-        "docker",
-        "python:3.12",
-    )
-    assert docker.json()["docker_network"] is True
-
-    assert client.patch(f"/api/projects/{pid}", json={"exec_location": "moon"}).status_code == 422
-    assert client.patch("/api/projects/nope", json={"exec_location": "host"}).status_code == 404
-    back = client.patch(f"/api/projects/{pid}", json={"exec_location": "host"})
-    assert back.json()["exec_location"] == "host" and back.json()["docker_image"] == "python:3.12"
-
-
 def test_permission_levels(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     conv = client.post(f"/api/projects/{pid}/conversations").json()
-    assert conv["permission_mode"] == "auto_edit"
+    assert conv["permission_mode"] == "full_auto"
     at = f"/api/conversations/{conv['id']}"
-
-    def now():
-        kept = client.get(at).json()["conversation"]
-        return kept["permission_mode"], kept["title"]
-
-    # A level raised is leave given - at full auto nothing is asked about - so only the
-    # app's own page gives it: a command an agent runs against the app's address says no
-    # Origin. Nothing of a request that is refused is kept.
-    before = "auto_edit"
-    for raised in ("full_auto",):
-        for said in ({}, {"Origin": ""}, {"Origin": "http://evil.example"}):
-            refused = client.patch(
-                at, json={"permission_mode": raised, "title": "raised"}, headers=said
-            )
-            assert refused.status_code == 403 and now() == (before, conv["title"]), (raised, said)
-        patched = client.patch(at, json={"permission_mode": raised}, headers=OWN)
-        assert patched.status_code == 200 and patched.json()["permission_mode"] == raised
-        # the level it is at is no raise
-        assert client.patch(at, json={"permission_mode": raised}).status_code == 200
-        before = raised
-    # ...and lowering it needs nothing more than any other setting
-    lowered = client.patch(at, json={"permission_mode": "auto_edit"})
-    assert lowered.json()["permission_mode"] == "auto_edit"
-    # (Ask before changes is gone, 0.2.0: no level, nor read as another)
-    for gone in ("yolo", "ask"):
-        assert client.patch(at, json={"permission_mode": gone}).status_code == 422
+    # One level since 0.2.1: the level a chat is at is no raise, from anywhere.
+    for said in ({}, {"Origin": ""}, OWN):
+        kept = client.patch(at, json={"permission_mode": "full_auto"}, headers=said)
+        assert (kept.status_code, kept.json()["permission_mode"]) == (200, "full_auto"), said
+    evil = {"Origin": "http://evil.example"}  # (a foreign page: refused as before)
+    assert client.patch(at, json={"permission_mode": "full_auto"}, headers=evil).status_code == 403
+    # (Ask before changes is gone, 0.2.0, Auto-edit files 0.2.1: no level, nor read as another -
+    # Auto-edit refused by name)
+    for gone in ("yolo", "ask", "auto_edit"):
+        refused = client.patch(at, json={"permission_mode": gone}, headers=OWN)
+        assert refused.status_code == 422, gone
+    assert "Auto-edit is gone in 0.2.1" in refused.text
+    assert client.get(at).json()["conversation"]["permission_mode"] == "full_auto"

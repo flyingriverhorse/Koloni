@@ -30,7 +30,7 @@ def test_a_rows_state_comes_empty_and_goes_back_with_the_row_kept(tmp_path):
             "position) VALUES ('r', 'c', 'g', 'user', 0)"
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
 
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT id, state FROM conversation_teams").fetchall() == [("r", None)]

@@ -11,8 +11,19 @@ from app.agent.tiers_mixin import WAITS_SECONDS
 from tests.test_agent_writes import wait_status
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_lead_decides import CODER, OWN, ask, fire, held, lead_timers, question_of, says
 from tests.test_spawn import call, step
+from tests.turn_helpers import fire, held, lead_timers
+
+OWN = {"Origin": "http://127.0.0.1:8790"}
+
+
+def ask(question="Sort the list by date or by name?", options=("by date", "by name"), id="q1"):
+    return step(call("ask_user", {"question": question, "options": list(options)}, id))
+
+
+def question_of(client, cid):
+    (found,) = client.get(f"/api/conversations/{cid}").json()["questions"]
+    return found
 
 
 @pytest.fixture
@@ -23,7 +34,7 @@ def shown(monkeypatch):
     return said
 
 
-def chat(client, project_dir, desktop=True, mode="auto_edit"):
+def chat(client, project_dir, desktop=True, mode="full_auto"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert (
         client.patch(
@@ -76,7 +87,8 @@ def test_a_command_card_says_who_waits_and_never_the_command(
     make_client, wait_run, project_dir, shown
 ):
     client, _model = make_client(
-        [step(call("run_command", {"command": "echo TOKEN=s3cret"}, "c")), text("ok")]
+        # (a line that deletes: its card waits at Full auto - a plain echo runs unasked)
+        [step(call("run_command", {"command": "rm -rf build; echo TOKEN=s3cret"}, "c")), text("ok")]
     )
     clock = held(client)
     _pid, cid = chat(client, project_dir)
@@ -141,49 +153,44 @@ def test_cards_that_open_together_are_one_notice_and_an_answered_one_is_not_told
     assert shown == []
 
 
-@pytest.mark.parametrize(
-    "lead_says, told", [("By date", []), ("by size", ["Coder asks you a question"])]
-)
-def test_at_full_auto_a_question_the_lead_takes_is_told_only_once_it_did_not_answer(
-    make_client, wait_run, project_dir, shown, lead_says, told
-):
-    client, model = make_client([CODER, ask(), says(lead_says), text("ok"), text("done")])
-    clock = held(client)
-    _pid, cid = chat(client, project_dir, mode="full_auto")
-    run_id = say(client, cid)
-    wait_status(client, cid, "waiting_approval")
-    (waits,) = lead_timers(clock, WAITS_SECONDS)
-    clock.set.remove(waits)
-    fire(client, waits)  # (before the Lead has answered: not told)
-    fire(client, lead_timers(clock, 0.0)[0])
-    until(
-        lambda: len(model.calls) >= 3
-    )  # (answered, the Coder's and the Lead's ends follow at once)
-    if told:
-        assert [said for _title, said in tell(client, clock, shown)] == told
-        client.post(
-            f"/api/questions/{question_of(client, cid)['id']}/answer",
-            json={"answer": "by date"},
-            headers=OWN,
-        )
-    wait_run(client, cid, run_id)
-    assert [said for _title, said in shown] == told
+def desktop_on(project_dir):
+    """`asked_me`'s `before`: the project's desktop notices on, as `chat` sets them."""
+
+    def on(client):
+        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+        patched = client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}, headers=OWN)
+        assert patched.status_code == 200
+
+    return on
 
 
-def test_a_question_the_lead_gave_up_before_its_notice_is_told_once(
-    make_client, wait_run, project_dir, shown
-):
-    client, model = make_client([CODER, ask(), says("by size"), text("ok"), text("done")])
-    clock = held(client)
-    _pid, cid = chat(client, project_dir, mode="full_auto")
-    run_id = say(client, cid)
-    wait_status(client, cid, "waiting_approval")
-    fire(client, lead_timers(clock, 0.0)[0])  # (the Lead gives it up within the 2 s)
-    until(lambda: len(model.calls) == 3 and not client.app.state.runner._lead_taking)
-    assert [said for _title, said in tell(client, clock, shown)] == ["Coder asks you a question"]
-    client.post(
-        f"/api/questions/{question_of(client, cid)['id']}/answer",
-        json={"answer": "by date"},
-        headers=OWN,
+def test_a_spawn_card_in_a_to_do_tasks_turn_is_told_on_the_desktop(make_client, project_dir, shown):
+    # (k-soru: such a turn's spawn goes on beside its card - `went_on` -, which waits for the user
+    # all the same: nobody else answers it, so the desktop is told, as before the change)
+    from tests.test_backlog import setup, task_turn
+    from tests.test_todo_turn_rules import chat_of
+
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "t"}, "s1")), text("done")],
+            "Coder": [text("built")],
+        }
     )
-    wait_run(client, cid, run_id)
+    clock = held(client)
+    pid, (task,) = setup(client, project_dir, "a")
+    on = client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}, headers=OWN)
+    assert on.status_code == 200
+    asks = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=OWN)
+    assert asks.status_code == 200, asks.text
+    cid = chat_of(client, pid)
+    task_turn(client, cid, task)
+    name = client.get(f"/api/projects/{pid}").json()["name"]
+    assert tell(client, clock, shown) == [(f"KOLONİ — {name}", "Orchestrator waits for you")]
+    for run in client.get(f"/api/conversations/{cid}").json()["runs"]:
+        client.post(f"/api/runs/{run['id']}/cancel", headers=OWN)
+    until(
+        lambda: all(
+            r["status"] in ("completed", "failed", "cancelled")
+            for r in client.get(f"/api/conversations/{cid}").json()["runs"]
+        )
+    )

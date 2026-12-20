@@ -14,7 +14,6 @@ const coder: Role = {
   tools: ['list_dir', 'read_file', 'search', 'run_command', 'assess_task'],
   builtin: true,
   created_by_agent: false,
-  locked_tools: [],
   models: null,
   provider_id: null,
   model_id: null,
@@ -23,7 +22,6 @@ const coder: Role = {
   tier_max: null,
   kind: 'build',
   enabled: true,
-  teams: [],
   pick_from: null,
   max_tokens: null,
   effort: null,
@@ -52,7 +50,7 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 35 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 37 tools · 1 MCP server · 1 skill')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 9')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
@@ -72,11 +70,8 @@ test('"asks" is on the tools that wait for your yes at the permission level, whe
     'write_file',
     'edit_file',
     'run_command',
-    'web_search',
     'http_request',
-    'read_page',
     'browser_open',
-    'create_role',
     'add_skill',
     'ask_folder',
   ])
@@ -108,7 +103,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 35')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 37')
 })
 
 test('a tile is toggled from the keyboard', async () => {
@@ -132,33 +127,19 @@ test('the last tool stays on: a role needs one', async () => {
   expect(onPatch).not.toHaveBeenCalled()
 })
 
-// Karar 5: a core role (the Coder, Tester, Reviewer, Debugger, Security reviewer) keeps the tools its job needs.
-const core = { ...coder, locked_tools: ['list_dir', 'read_file', 'search', 'run_command'] }
-
-test("a locked tool's tile is ticked, disabled and says why", async () => {
-  const onPatch = await open(core)
+// 0.2.1: what a role can do is its tiles alone - a built-in Coder's Run commands is the user's to untick, and it has a switch.
+test("a built-in Coder's Run commands tile is the user's to untick", async () => {
+  const onPatch = await open(coder)
   expect(tile('Run commands')).toHaveAttribute('aria-pressed', 'true')
-  expect(tile('Run commands')).toBeDisabled()
-  expect(tile('Run commands')).toHaveAttribute('title', "Kept: KOLONİ's ready recipes need it")
+  expect(tile('Run commands')).toBeEnabled()
+  expect(tile('Run commands')).toHaveAttribute('title', expect.stringMatching(/^run_command: /))
   await userEvent.click(tile('Run commands'))
-  expect(onPatch).not.toHaveBeenCalled()
-  // Its other tools are the user's.
-  expect(tile('Write files')).toBeEnabled()
-  await userEvent.click(tile('Write files'))
-  expect(onPatch).toHaveBeenCalledWith('r1', { tools: [...core.tools, 'write_file'] })
+  expect(onPatch).toHaveBeenCalledWith('r1', { tools: coder.tools.filter(one => one !== 'run_command') })
 })
 
-test('a core role has no off switch', async () => {
-  render(
-    <AgentsPage
-      roles={[core, { ...coder, id: 'r2', name: 'Translator', builtin: true }]}
-      picked={core.id}
-      onPatch={vi.fn()}
-      {...handlers()}
-    />,
-  )
-  expect(screen.queryByRole('switch', { name: 'Coder on' })).toBeNull()
-  expect(screen.getAllByRole('switch', { name: 'Translator on' }).length).toBeGreaterThan(0)
+test('a built-in Coder has an off switch', async () => {
+  render(<AgentsPage roles={[coder]} picked={coder.id} onPatch={vi.fn()} {...handlers()} />)
+  expect(screen.getAllByRole('switch', { name: 'Coder on' }).length).toBeGreaterThan(0)
 })
 
 test("0.1.0-ui: the role's MCP servers and skills are a list, each opening the Tools page on it; nothing is given here", async () => {

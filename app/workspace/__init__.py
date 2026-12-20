@@ -1242,7 +1242,7 @@ def secret_in_branch(rel: str) -> bool:
 
 
 def secret_in_push(rel: str) -> bool:
-    """Whether a file of a team's branch is asked about before its pull request takes it to
+    """Whether a file of an agent's branch is asked about before its pull request takes it to
     GitHub (`PR_NAMED_SECRET`): a secret's name in any part of its path (`is_secret` - a
     credentials.py too: a click, not a refusal) or one a branch's commit leaves out
     (`secret_in_branch`: token.json, secrets/db.txt)."""
@@ -1296,17 +1296,12 @@ def secret_files(root: Path) -> list[str]:
     return found
 
 
-def secret_held(root: Path) -> str | None:
-    """The first of `secret_files`, or None."""
-    return next(iter(secret_files(root)), None)
-
-
 # The agents' scratch in a project (`koloni.scratch`).
 SCRATCH = ".koloni/tmp"
 # The folders of `.koloni/` that are no settings, by their names there - named in a
 # command with no card of `.koloni`'s, at every level (`commands._path_parts`): the agents'
 # scratch, and where KOLONİ keeps its worktrees and a project's copies where it has no git
-# (`copies.in_project`). Not the teams' shared folder: who writes there is `shared.may`'s to say.
+# (`copies.in_project`).
 FREE = ("tmp", "worktrees", "copies")
 # ... and of those, the ones that hold whole checkouts, each its own agent's: no look of the
 # project walks, copies, lists or searches them (as Claude Code's own `.claude/worktrees/`), and
@@ -1382,8 +1377,9 @@ def is_kept_code(parts: Sequence[str]) -> bool:
     )
 
 
-# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes,
-# experts' guides, shared notes, and the scratch's ignore file.
+# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes
+# (read no more since 0.2.1, the project's to keep or delete), experts' guides, shared notes,
+# and the scratch's ignore file.
 KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge/", "shared/")
 
 
@@ -1445,11 +1441,11 @@ def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:
     return next((one for one in found if one not in INSTRUCTION_FILES), found[0] if found else None)
 
 
-def standing_asks(standing: str | None, level: str) -> bool:
-    """Whether a write of a file that `stands_over_later_turns` (`standing`) is asked at `level`.
-    Every one at every level, but an instruction file alone at Full auto (`INSTRUCTION_FILES`):
-    later agents read it as the user's words, it runs nothing by itself."""
-    return bool(standing) and (level != "full_auto" or standing not in INSTRUCTION_FILES)
+def standing_asks(standing: str | None) -> bool:
+    """Whether a write of a file that `stands_over_later_turns` (`standing`) is asked: every one
+    but an instruction file alone (`INSTRUCTION_FILES`): later agents read it as the user's words,
+    it runs nothing by itself."""
+    return bool(standing) and standing not in INSTRUCTION_FILES
 
 
 def sha256_text(text: str | None) -> str | None:

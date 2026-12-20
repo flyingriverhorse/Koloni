@@ -1,10 +1,10 @@
 # Settings
 
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
-chat, a chat with no folder too (0.1.11). A chat keeps only its own permission level, **Plan first** and model, under
-the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
-teams, folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
-its commands run, its map, tests and git, the teams and folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
+chat, a chat with no folder too (0.1.11). A chat keeps only its own **Plan first** and model, under the message box
+(since 0.2.1 there is one permission level, **Full auto**) - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
+folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
+its commands run, its map, tests and git, the folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
 ## Opening Settings
 
@@ -30,16 +30,16 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model, new preferences from your words, experimental features and your slash commands. |
+| **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
-| **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, how many of KOLONİ's test runs go at once, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
+| **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
 
-The page says it at its top: "The same in every project and chat. A chat keeps only its own level, Plan first and
-model." What you type in one section is kept while you look at another.
+The page says it at its top: "The same in every project and chat. A chat keeps only its own Plan first and model." What
+you type in one section is kept while you look at another.
 
 What belongs to one project is on its [Project page](use/project-page.md), a window over whatever is shown: ⚙ beside
 the folder button at the top left, **Project page** beside a folder's name or beside each of its chats on the
@@ -68,10 +68,10 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | This project › Limits and money, Memory and web, Notifications | the sections of the same names |
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
 | This project › Limits and money › Continue gives this many more steps | gone in 0.2.0, with the step limit ([What stops an agent](agents/step-limits.md)) |
-| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and since 0.2.0 the test runs - When the work is done › More until then; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
+| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and from 0.2.0 until 0.2.1 the test runs; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
 | This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
-| When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More |
-| When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([Checked](use/checked.md#what-run_checks-runs)) |
+| When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More until 0.2.1; gone with Checked since |
+| When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([its own tools](tools/built-in.md#the-orchestrators-own-tools)) |
 
 Nothing was deleted: a setting few change is under its section's **More**.
 
@@ -124,35 +124,37 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 | Setting | Where |
 |---|---|
 | Permission level, **Plan first**, model | Under the message box ([Chat and canvas](use/chat-and-canvas.md#writing-a-message)). |
-| Teams | **Teams for this chat** over the canvas ([Teams](agents/teams.md#teams-for-a-chat)). |
 | Folders | The [folder button](use/chat-and-canvas.md#the-folder-button) at the top left. |
 | A page's scripts | Over the page's preview in the Workspace: **Run once**, **Always run in this chat** or **Don’t run**; **Ask each time** (or, over a page its agents never showed, **Turn off Always**) turns Always off ([A page's scripts](use/workspace.md#page-scripts)). |
 | Runs without asking | A chat with a folder: on the [Project page](use/project-page.md#runs-without-asking), by chat. A chat with no folder has no Project page: its ⚙ beside the folder button (**Runs without asking in this chat**) opens its list. |
 
 ## How agents work
 
-"Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: who changes
-the files, the language agents answer in, and what a new chat starts with. The teams and
+"Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: the language
+agents answer in, and what a new chat starts with. Whether the Orchestrator changes files is no setting here since
+0.2.1: its role's Tools tiles say it, as for any role ([Roles](agents/roles.md#a-roles-panel)) - as it comes it does
+small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (it is told so, and
+not to make the change itself through a command - but with **Run commands** still on, a command of its own can change files - not on
+Codex, which then starts read-only). The
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
 |---|---|
-| **Who changes the files** | **Orchestrator delegates the work**: it plans, asks and checks; sub-agents change the files. **Orchestrator decides**: a small change (one or two files, a few lines) it makes itself, bigger work goes to a sub-agent. **Orchestrator does it itself**: it changes the files itself, and may still hand a part to a sub-agent. |
 | **Answer in** | The language the agents write in, in every project. **Auto** means the language you write in. Pick one from the list (English, Türkçe, Deutsch, Español, Français, Italiano, Português) or type another. KOLONİ's own screens stay in English. |
 
 ### A new chat starts with
 
 What every chat you start begins with (0.1.11). Under its heading: "Only chats you start from now on. A chat made
-before keeps its own level, Plan first and model - change those under its message box." A chat then keeps its own:
-change it under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, is at
-Auto-edit files now); changing a
+before keeps its own Plan first and model - change those under its message box." A chat then keeps its own:
+change them under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, or at
+Auto-edit files, gone in 0.2.1, is at Full auto now); changing a
 row here changes no chat that is already there. Until you change them, a new chat starts as it always did. Before
-your first chat the message box shows them; a level, Plan first or model you pick there makes that chat with your
+your first chat the message box shows them; a Plan first or model you pick there makes that chat with your
 pick, at once ([Permissions](use/permissions.md)).
 
 | Setting | What it does |
 |---|---|
-| **Permission level** | **Auto-edit files** (the default) or **Full auto** - see [Permissions](use/permissions.md). At Full auto the row says "Commands run on this machine without asking. In every chat you start." A chat KOLONİ opens itself - **Plan it in a chat** - starts at Auto-edit files whatever this says; so does a chat asked for by a request that does not come from KOLONİ's own page (an agent's command against its address). |
+| **Permission level** | No row since 0.2.1: there is one level, **Full auto** - see [Permissions](use/permissions.md). Every new chat starts at it - one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request that does not come from KOLONİ's own page too. |
 | **Plan first** | Off by default. On: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. A chat with no folder keeps the switch, and plans once it is moved into a folder. |
 | **Model** | **Models page's first (now: …)** (the default): the first provider on the Models page, and the model it runs on. Or one of each switched-on provider's models. A choice that cannot be used now - its provider deleted or switched off, that model switched off on the Models page, or a model its provider does not run with (with **Never run a model that is not on this list**, one not on its list; an Anthropic provider with no model named) - stays chosen and says so, and a new chat starts on the Models page's first. |
 
@@ -161,8 +163,8 @@ pick, at once ([Permissions](use/permissions.md)).
 | Setting | What it does |
 |---|---|
 | **Summarise a long context at (%)** | Once an agent's context passes this much of its model's window, the older part is summarised before its next step. 75 unless you change it, a whole number from 50 to 95. It does not apply to a CLI run step by step. Claude Code run **Native** on its own sign-in for KOLONİ compacts its own session. GitHub Copilot run **Native**, and Codex run **Native** on its own sign-in, go on in their session only until it holds this much of 100,000 tokens (Copilot) or 166,000 (Codex), or of the window set on its role where that is smaller; the next answer then starts anew from KOLONİ's summary. Any other CLI starts each answer anew: KOLONİ compacts it, against its role's window or, with none set, the catalogue's for its model. See [Set up a CLI](models/setup-cli.md#going-on-from-the-last-turn). |
-| **Check by kind of work** | **Documents** · **Pages** · **Config** · **Scripts** · **Code style and types**; all on but **Pages**, which is off unless you tick it (since 0.1.10). Here since 0.2.0 (When the work is done › More before). When the Orchestrator calls `run_checks`, KOLONİ checks such files that changed without a model - links and headings (a Word file, a deck, a diagram or a data file is said not checked: since 0.2.0 **Slides**, **Diagrams**, **Data** and **A test for the change** are gone), JSON, YAML and TOML files that parse (a `package.json`, `pyproject.toml`, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project's own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); with **Pages**, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px, for console errors and sideways scrolling - and a sure problem is said in `run_checks`' answer, for the Orchestrator to fix. Untick a kind to leave it unchecked; the answer then says "Not checked: documents switched off in Settings". Each box keeps what you ticked while a box changed elsewhere follows. See [Checked](use/checked.md#documents-config-files-and-scripts) and [Pages](use/checked.md#pages). |
-| **Advisor model** | Saved as you change it: "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and its recent steps, masked." - for its `ask_advisor`, at most 3 times in one answer, in every project. **Another provider's than the Orchestrator's** unless you choose one of the models listed (the Judge model's list: those that answer with no tools): then a model on a provider other than the Orchestrator's, the strongest tier first. A choice that cannot be asked now stays chosen and says so. Each ask is one request of that model, in the answer's spend. See [Talking while agents work](use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work). |
+| **Advisor model** | Saved as you change it: "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and its recent steps, masked." - for its `ask_advisor`, in every project; its asks are counted only where it is paid per token (the next row). **Another provider's than the Orchestrator's** unless you choose one of the models listed (the Judge model's list: those that answer with no tools): then a model on a provider other than the Orchestrator's, the strongest tier first. A choice that cannot be asked now stays chosen and says so. Each ask is one request of that model, in the answer's spend. See [Talking while agents work](use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work). |
+| **Advisor asks in one answer, where it is paid per token** | 3 by default; empty is **No limit**. How many times in one answer the Orchestrator may ask an advisor whose provider is paid per request - a provider with an API key; not Claude Code, Codex, GitHub Copilot or agy, not a model on this machine, and not a key marked **This key is a plan: count no money** on its Limits tab. One more is refused, and the Orchestrator decides without it. An advisor on a subscription is never counted: where a plan at its limit runs on your account's credits, its asks spend those credits with no count, and a CLI logged in with an API key is taken for a subscription, as the paid-model card takes it. In every project. |
 | **New preferences from your words** | Saved as you change it: what the Orchestrator does when you say in a chat how you want work done from now on, in every project. **Add them, tell me** (the default): a wish typed alone (one short paragraph: no line break, at most 300 characters, in a chat you watch) goes into Your preferences at once in your own words - never the model's - and the chat says so, with **Undo**; anything longer, or said while you are away, waits on a card. A wish added so does not count where KOLONİ decides whether a command may run until you press **Keep as mine** on the Memory page. **Ask me first**: a card in the chat shows your words and the line, with **Every project** and **Not now**. Either way a wish the Orchestrator heard for this project only waits on a card (**This project**, **Every project**, **Not now**), and one for this task alone is not kept. Only one sentence of your own prose, word for word, is added at once; anything else the Orchestrator understood - several sentences, a wish in other words, words you pasted - waits on a card that shows its wording, and nothing is kept without your yes. See [Memory](memory.md#who-writes-what). |
 | **Show experimental features** | Saved as you change it: off by default. Offers agy, and **Native** (a CLI with its own tools), under **Experimental** on the Models page, and **Let agy search too** in Memory and web. It is less measured than the rest. A provider already set up so keeps working either way, tagged Experimental. See [Experimental CLIs](models/setup-cli.md#experimental-clis). |
 
@@ -187,14 +189,14 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 | Setting | What it does |
 |---|---|
-| **Full auto's judge** | On by default. At **Full auto** - whether you are there or not: an answer, an agent that works on after it, an answer its report wakes - a command the list does not stop is first sent to a small model, your **Judge model** (below) - since 0.1.10, in a chat you watch, a delete in the project, git work thrown away and a stop by name too, written as a plain line, which the list asked of before ([which](use/permissions.md#what-the-judge-decides-in-place-of-the-list)), and since 0.1.11 a plain push of your feature branch to its origin ([which](use/permissions.md#a-push-of-your-feature-branch); one it finds risky waits on its card, never refused), and since 0.1.12, in a chat you watch, an agent's read outside the project - a file read, a folder listed or searched ([which](use/permissions.md#a-read-outside-the-project); since 0.1.13 one it does not let through is not read - no card, its agent told why - and is a line of the answer's [Not done](use/permissions.md#not-done-this-turn)): one it finds risky is refused and the agent goes on (**Refuse and go on**, a new KOLONİ's default) or waits for you on a card (**Ask me**) - **When the judge finds a command risky**, under **More**. Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about; it never lets a command run that asks - one it gave no answer for, or may not ask about now (the work on its message past its token limit - said once in the chat), waits for you on a card at either choice, and so does each where there is no model to ask, said once in the chat. It is asked even where its provider's window reads full; only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most), and where every one refuses, the command runs as with this switch off - one line in the chat, one row of the answer under Decided for you ([which](use/permissions.md#full-autos-judge)). Its card's **Don't ask about this line again here** keeps the line in this project, offered only where the judge itself looked at it and KOLONİ knows all the line runs: a project file it runs in a plain form (`python x.py`, `make`, `npm run x`, `docker build .`), or one plain `curl`, `wget` or file command (`cp`, `mv`, `rm`, `mkdir`…); any other line - `git` too - is asked about each time. One request of your Judge model for each such command. The same switch is in the level menu, under the levels. Off: Full auto as before. Since 0.1.11 the judge reads new words, "D2". See [Full auto's judge](use/permissions.md#full-autos-judge). |
-| **Judge model** | Under the judge's rows (The app › Agents before 0.1.11), saved as you change it: whom KOLONİ's judges ask, in every project - [Full auto's judge](use/permissions.md#full-autos-judge) and the day's push question ([two keys](use/permissions.md#two-keys-for-a-push)). **Fast tier's first (now: …)**, the first model of your Fast tier that answers with no tools, unless you choose one of the models listed (of every tier, those that answer with no tools - a CLI with tools of its own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be asked now (its provider gone, closed to agents or down) stays chosen and says so; the Fast tier's first is asked meanwhile. With none to ask, each command Full auto's judge would look at waits for you on a card, and the chat says why. On a CLI each such command waits for it to start. A push at Full auto in a chat you watch goes on your word only where this model passed the day's push question's measurement - two have, Codex's `gpt-6.2-astra` and Claude Code's `sonnet`; with any other, each such push is a card ([two keys](use/permissions.md#two-keys-for-a-push)). |
+| **Full auto's judge** | On by default. At **Full auto** - whether you are there or not: an answer, an agent that works on after it, an answer its report wakes - a command the list does not stop is first sent to a small model, your **Judge model** (below) - since 0.1.10, in a chat you watch, a delete in the project, git work thrown away and a stop by name too, written as a plain line, which the list asked of before ([which](use/permissions.md#what-the-judge-decides-in-place-of-the-list)), and since 0.1.12, in a chat you watch, an agent's read outside the project - a file read, a folder listed or searched ([which](use/permissions.md#a-read-outside-the-project); since 0.1.13 one it does not let through is not read - no card, its agent told why - and is a line of the answer's [Not done](use/permissions.md#not-done-this-turn)): one it finds risky is refused and the agent goes on (**Refuse and go on**, a new KOLONİ's default) or waits for you on a card (**Ask me**) - **When the judge finds a command risky**, under **More**. Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about; it never lets a command run that asks - one it gave no answer for, or may not ask about now (the work on its message past its token limit - said once in the chat), waits for you on a card at either choice, and so does each where there is no model to ask, said once in the chat. It is asked even where its provider's window reads full; only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most), and where every one refuses, the command runs as with this switch off - one line in the chat, one row of the answer under Decided for you ([which](use/permissions.md#full-autos-judge)). Its card's **Don't ask about this line again here** keeps the line in this project, offered only where the judge itself looked at it and KOLONİ knows all the line runs: a project file it runs in a plain form (`python x.py`, `make`, `npm run x`, `docker build .`), or one plain `curl`, `wget` or file command (`cp`, `mv`, `rm`, `mkdir`…); any other line - `git` too - is asked about each time. One request of your Judge model for each such command. The same switch is in the level menu, under the levels. Off: Full auto as before. Since 0.1.11 the judge reads new words, "D2". See [Full auto's judge](use/permissions.md#full-autos-judge). |
+| **Judge model** | Under the judge's rows (The app › Agents before 0.1.11), saved as you change it: whom KOLONİ's judges ask, in every project - [Full auto's judge](use/permissions.md#full-autos-judge) and the push question ([one key](use/permissions.md#two-keys-for-a-push)). **Fast tier's first (now: …)**, the first model of your Fast tier that answers with no tools, unless you choose one of the models listed (of every tier, those that answer with no tools - a CLI with tools of its own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be asked now (its provider gone, closed to agents or down) stays chosen and says so; the Fast tier's first is asked meanwhile. With none to ask, each command Full auto's judge would look at waits for you on a card, and the chat says why. On a CLI each such command waits for it to start. A push at Full auto goes on your word as this model reads it, whichever model it is; with none to ask, it goes on the Orchestrator's own reading of your words, said on its record ([one key](use/permissions.md#two-keys-for-a-push)). |
 
 ### While you're away
 
 | Setting | What it does |
 |---|---|
-| **When you're away** | **Everything waits for you**, or **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440; a new KOLONİ: the second, after 5 minutes). With the second, once you haven't answered for that long the Orchestrator picks, says why, and you see it under "Decided for you". It opens a sub-agent on its role's own model unless that model is at its limit, out of credit, or over this month's budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait. An Orchestrator on a CLI uses one request of your plan for each answer. |
+| **When you're away** | What the Orchestrator's own question to you does when you do not answer it: **The Orchestrator decides what can be undone**, after a number of minutes (0 to 1440; a new KOLONİ: after 5 minutes) - it goes on without your answer, decides what can be undone itself, records it under "Decided for you", leaves what goes out or cannot be undone (a push, a send, a delete, spending) for you, and its answer says which; or **Its question waits for you**, as long as it takes. Its agents' questions go to the Orchestrator at either choice: it answers them or asks you, and only its own question to you is your card. KOLONİ's own cards - a command, a sub-agent to open, a push - wait for you at either choice ([Answering for you](automation/answering-for-you.md#when-you-are-not-at-the-screen)). |
 | **Opening a sub-agent** | **Ask when it matters** (a card before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role's), **Always ask** or **Never ask**. With Never ask, sub-agents open on their own in every chat. |
 
 ### More { #commands-and-secrets }
@@ -205,21 +207,21 @@ may see are on the [Project page](use/project-page.md#commands).
 
 | Setting | What it does |
 |---|---|
-| **When the judge finds a command risky** | Here since 0.1.11, and only while **Full auto's judge** (above) is on: **Refuse and go on** (the default since 0.1.13 for a new KOLONİ; one you upgrade keeps its choice) or **Ask me**. Refuse and go on works as Claude Code's auto mode: the command does not run and no card opens - its agent is told a general reason ("KOLONİ's judge refused this as risky (it may send data off this machine, …). Do it another way, or ask the user.") - never the judge's sentence, which may quote your messages - and goes on; you see the sentence: the command's row says **refused** with **KOLONİ's judge refused: …** under it, and Decided for you lists it as a line of the answer's [Not done](use/permissions.md#not-done-this-turn), with **Allow and go on** and **Leave**. After 3 refusals in a row (a command that runs ends a row) or 20 in an answer, by any of its agents, the agent is told once to stop trying such commands and to say what is left; for the rest of the answer every command only the judge would look at is refused without asking the judge - no card. Ask me puts a risky command on a card, "KOLONİ's judge: …"; a card you turn down is no refusal and never counts. Only the judge's own "risky" is refused: a card the list opens (a push, a secret, a delete out of the project…), and one the judge gave no verdict for (no answer in time, none it could read, a command too long or with orders in it), stays a card either way. The **Don't ask about this line again here** box is on Ask me's card only. See [Full auto's judge](use/permissions.md#full-autos-judge). |
-| **Agents may delete what is disposable without asking** | Off by default. In a chat you started, a delete KOLONİ checks is disposable runs without a card: a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `coverage`, `.next`, `.turbo`, `target`) below where the command runs, spelt as it is on disk, that git ignores, holding no file git tracks or does not ignore, no link and no repository of its own; a worktree of yours that git lists, not locked and not one of KOLONİ's, holding nothing its commits do not, no link, no secret file and nothing else git ignores; a local branch that neither the project, the answer nor any worktree stands on (with `-D`, only one whose commits the default branch has). Only such a delete alone on its line, in its shell's own form (in PowerShell, KOLONİ's own commands on Windows: `Remove-Item -Recurse dist` or `rm -r build`, never `rm -rf`; in sh, on Linux, macOS, Docker and Claude Code's Bash tool: `rm -rf build`; git's `git worktree remove ../wt/x` and `git branch -d old` in any), never a forced worktree remove; a folder's delete by Codex or agy, whose shell is not said, keeps its card; worktrees and branches only by the Orchestrator in the project. Its row says "Ran without asking · disposable: …", or, where it then failed, "… and failed: exit 1". The card of such a delete offers **Allow such deletes in every project**, which turns this on - for every project (0.1.11). See [Disposable deletes](use/permissions.md#disposable-deletes). |
+| **When the judge finds a command risky** | Here since 0.1.11, and only while **Full auto's judge** (above) is on: **Refuse and go on** (the default since 0.1.13 for a new KOLONİ; one you upgrade keeps its choice) or **Ask me**. Refuse and go on works as Claude Code's auto mode: the command does not run and no card opens - its agent is told a general reason ("KOLONİ's judge refused this as risky (it may send data off this machine, …). Do it another way, or ask with ask_user.") - never the judge's sentence, which may quote your messages - and goes on; you see the sentence: the command's row says **refused** with **KOLONİ's judge refused: …** under it, and Decided for you lists it as a line of the answer's [Not done](use/permissions.md#not-done-this-turn), with **Allow and go on** and **Leave**. After 3 refusals in a row (a command that runs ends a row) or 20 in an answer, by any of its agents, the agent is told once to stop trying such commands and to say what is left; for the rest of the answer every command only the judge would look at is refused without asking the judge - no card. Ask me puts a risky command on a card, "KOLONİ's judge: …"; a card you turn down is no refusal and never counts. Only the judge's own "risky" is refused: a card the list opens (a push, a secret, a delete out of the project…), and one the judge gave no verdict for (no answer in time, none it could read, a command too long or with orders in it), stays a card either way. The **Don't ask about this line again here** box is on Ask me's card only. See [Full auto's judge](use/permissions.md#full-autos-judge). |
+| **Agents may delete what is disposable without asking** | Off by default. In a chat you started, a delete KOLONİ checks is disposable runs without a card: a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `coverage`, `.next`, `.turbo`, `target`) below where the command runs, spelt as it is on disk, that git ignores, holding no file git tracks or does not ignore, no link and no repository of its own; a worktree of yours that git lists, not locked and not one of KOLONİ's, holding nothing its commits do not, no link, no secret file and nothing else git ignores; a local branch that neither the project, the answer nor any worktree stands on (with `-D`, only one whose commits the default branch has). Only such a delete alone on its line, in its shell's own form (in PowerShell, KOLONİ's own commands on Windows: `Remove-Item -Recurse dist` or `rm -r build`, never `rm -rf`; in sh, on Linux, macOS and Claude Code's Bash tool: `rm -rf build`; git's `git worktree remove ../wt/x` and `git branch -d old` in any), never a forced worktree remove; a folder's delete by Codex or agy, whose shell is not said, keeps its card; worktrees and branches only by the Orchestrator in the project. Its row says "Ran without asking · disposable: …", or, where it then failed, "… and failed: exit 1". The card of such a delete offers **Allow such deletes in every project**, which turns this on - for every project (0.1.11). See [Disposable deletes](use/permissions.md#disposable-deletes). |
 | **Longest command (minutes)** | No limit by default (the box empty, since 0.1.11; it was 10 minutes, at most 60). Set one to stop any command - an agent's or KOLONİ's own test run - that runs longer: 1 to 1440 minutes. With a limit set, it is also what an agent's command gets where it asks for none, and the most it may ask for; an agent may always give its own command a shorter one. Empty the box to take a limit away. A command that keeps running (a dev server) has no limit. A CLI working with its own tools (**Native**) runs its own commands under its own limits; Codex run Native ends its current answer when one of its own commands runs a minute past the limit you set (with none set, never for that). With no limit, a command that hangs is stopped by you, or, in a background agent's work, by **A background agent runs at most (hours)**: see [Known limits](reference/known-limits.md#a-command-that-hangs). |
-| **Hide secret files from commands** | On by default. Covers commands in Docker and in Copilot's sandbox. |
+| **Hide secret files from commands** | On by default. Covers commands in Copilot's sandbox; KOLONİ's own commands run on this machine, as you, and are not covered. |
 | **Planted test key (canary)** | On by default. Each message's commands get a made-up key that no agent is told of. A command, web request, browser or MCP call that would send it out is refused and the work stops: something the agent read may have told it to. |
 
 ## When the work is done (gone in 0.2.0) { #when-the-work-is-done }
 
 The section is gone, and Ctrl+K no longer finds it (an old link to it opens Settings at its top). Its rows went or
-moved: **Check by kind of work** is under [How agents work › More](#how-agents-work-more), KOLONİ's test runs under
-[Limits and money › More limits](#test-runs); **After a change** and a chat's **Test and review changes** are gone - when
-to call `run_checks`, and whether a change is worth a review, is the Orchestrator's judgement ([What run_checks
-runs](use/checked.md#what-run_checks-runs)); **Save each sub-agent's work as a git commit** is gone - an agent works on
-a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)). **Named by the Orchestrator**
-and **Measure command** are on the [Project page](use/project-page.md#tests-and-git); **How a team's finished branch
+moved: **Check by kind of work** and KOLONİ's test runs moved in 0.2.0 and went in 0.2.1, with Checked; **After a
+change** and a chat's **Test and review changes** are gone - when to run the project's tests, and whether a change is
+worth a review, is the Orchestrator's judgement ([its own tools](tools/built-in.md#the-orchestrators-own-tools)); **Save each sub-agent's work as a git commit**
+is gone - an agent works on a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)).
+**Measure command** is on the [Project page](use/project-page.md#tests-and-git) (**Named by the Orchestrator**, there
+too until 0.2.1, is gone); **How a team's finished branch
 reaches yours** is gone since 0.2.0 - the Orchestrator merges, a branch card's **Open pull request** opens one
 ([upgrade notes](reference/upgrade-notes.md#020)).
 
@@ -243,22 +245,17 @@ spend - see [What stops an agent](agents/step-limits.md).
 | **At most this many agents at work** | Counted over all of KOLONİ's chats together, chats with no folder too (0.1.11: before, each project's own; the upgrade added them up). A new agent waits for a free place. Empty: no limit. |
 | **Agents at the same time** | The most agents at work at once in one answer, counting the messages you send into it with **Send now**. 1 to 32. Each provider has its own limit too. Above 8 the page warns that this may strain this machine and your subscription. |
 | **Sub-agent levels** | How deep sub-agents may open their own, from 1 to 4. |
-| **Sub-agents per request** | The most sub-agents opened in one answer outside a recipe, counting the messages you send into it with **Send now**. 1 to 20. |
+| **Sub-agents per request** | "In one answer the Orchestrator opens at most this many in all." The most sub-agents opened in one answer, counting the messages you send into it with **Send now**. 1 to 20. |
 | **A discussion's tokens, at most** | A token budget for each discussion. Empty: no limit. Its speakers count toward the job's budget too: above that, the job stops first. See [Discussions](agents/discussions.md#when-it-ends). |
 | **Candidates at most** | When you ask for Candidates in a chat, the Orchestrator decides how many to open - at most this many, each one an agent run - and a number you type with the request may not ask for more. 3 unless you change it, a whole number from 2 to 5. See [Candidates from the chat](use/candidates.md). |
-| **Evolve rounds** | Rounds in all, the first one too: where a new Evolve starts - one added in the recipe editor with **+ Evolve**, or asked for in a chat with `/evolve`. Each recipe's Evolve keeps its own number. 4 unless you change it, a whole number from 2 to 6. **+ Evolve** and `/evolve` read it. |
+| **Evolve rounds** | "How many rounds an Evolve asked for in a chat with /evolve runs at most." Rounds in all, the first one too. 4 unless you change it, a whole number from 2 to 6. See [Evolve](use/candidates.md#evolve). |
 | **Stuck after this many minutes with no progress** | An agent that works on after the Orchestrator's answer - one it opened in the background, as work you [leave running](automation/overnight.md) - is told once, then stopped, its work kept, once nothing of its own work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way keeps the minutes from running out. 30 unless you change it, a whole number from 5 to 1,440. An agent below an answer that is still at work has 10 minutes ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)); an agent on a CLI has no such clock. |
 | **A background agent runs at most (hours)** | A last resort: an agent that works on after the Orchestrator's answer is stopped after this many hours however it goes, its work kept - an agent on a CLI too, for which it is the only clock - but not while a card of it waits for you. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so such an agent runs until it ends, Stop everything or your provider's limit stops it. |
 
-#### KOLONİ's test runs { #test-runs }
+#### KOLONİ's test runs (gone with Checked) { #test-runs }
 
-Under **More limits** since 0.2.0 (When the work is done › More before), beside the agents' limits: they hold the
-machine's load of `run_checks`' own test runs.
-
-| Setting | What it does |
-|---|---|
-| **KOLONİ's test runs at once** | How many of the test runs KOLONİ makes for `run_checks` go at the same time; the rest wait. 1 unless you change it, a whole number from 1 to 4. More finishes sooner and loads the machine more. The agents' own commands are not counted. See [Checked](use/checked.md#how-many-run-at-once). |
-| **Test processes per run** | How many processes one of KOLONİ's test runs may start, where its runner reads it (pytest-xdist's `-n auto`). 2 unless you change it, a whole number from 1 to 16. The agents' own commands are not limited. |
+**KOLONİ's test runs at once** and **Test processes per run** are gone with Checked: KOLONİ makes no test runs of
+its own; the Orchestrator runs the project's tests itself.
 
 ## Memory and web
 
@@ -332,7 +329,7 @@ cannot be changed here.
 
 ### New chats start with
 
-The teams and the other folders a new chat in a project starts with: the Project page's
+The other folders a new chat in a project starts with: the Project page's
 [New chats here start with](use/project-page.md#new-chats-here-start-with). Its level, Plan first and model:
 [A new chat starts with](#a-new-chat-starts-with).
 
@@ -343,20 +340,13 @@ At the foot of the Project page: [Delete project](use/project-page.md#delete-pro
 ### What else is there
 
 What belongs to one project - **Commands** (where they run, the secret variables they see), **Tests and git** (the
-project map, Named by the Orchestrator, Measure command), **New chats here
+project map, Measure command), **New chats here
 start with**, **Memory** (also look in the memory of), **Runs without
 asking**, the folder's rules and **Delete project** - is on the [Project page](use/project-page.md), with one Save of
 its own.
 
-## Settings kept in the folder
+## Settings kept in the folder (gone in 0.2.1) { #settings-kept-in-the-folder }
 
-A few project settings are also written to the folder's `.koloni/settings.json`, so they travel
-with the project in git: where commands run (this machine or Docker), the Docker image and Docker's
-network access. The first time, the page says "Saved in .koloni/ in this folder (kept in git)".
-Secrets, your addresses and this machine's folders stay in KOLONİ only. Everything in Settings
-stays in KOLONİ too: since 0.1.11 the web search order is the app's, and a `search_order` in a
-folder's file is not read, asked about or written (the file is left as it is).
-
-When a folder's settings differ from KOLONİ's (for example, after a `git pull` from another
-machine), the top of the [Project page](use/project-page.md#when-the-folders-settings-differ) asks whether to use
-them, with **Use them** and **Not now**.
+Until 0.2.1 a folder's `.koloni/settings.json` kept where its commands ran - this machine or Docker, the Docker image
+and its network - so that it travelled with the project in git. Commands run on this machine alone now: the file is
+read no more and left as it is ([upgrade notes](reference/upgrade-notes.md#021)).

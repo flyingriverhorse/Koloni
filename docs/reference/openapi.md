@@ -21,18 +21,19 @@ A few doors need no key:
 The page says where each request that changes something comes from, in its `Origin` header. Nearly
 every request that changes something needs the page's own origin (403, "origin not allowed",
 otherwise): answering a card, raising a chat's level or choosing its model, a file for the next message,
-adding or changing a provider, a role or a project, the app's settings, teams and categories. A request
+adding or changing a provider, a role or a project, the app's settings and categories. A request
 with no `Origin` (a script, a command an agent runs) may still start a chat (never send a message: that
 needs the page at every level), rename or narrow a chat, stop things, and a few more - the list is
 [What a request from elsewhere may still do](../security/model.md#what-a-request-from-elsewhere-may-still-do).
 
-A message, `POST /api/conversations/{id}/messages`, with no `Origin` is never taken as yours; a chat at
-Auto-edit files or Full auto refuses it (403). While such a message's work waits or runs, or a plan it
+A message, `POST /api/conversations/{id}/messages`, with no `Origin` is never taken as yours: a chat refuses it
+(403). While such a message's work waits or runs, or a plan it
 wrote waits or its work runs, raising that chat's level is refused (409).
 
-The page sends a message with `shown_level`, the level its box showed as Send was pressed (`ask`,
-`auto_edit` or `full_auto`): a chat above it refuses the message (409, nothing written), and says both
-levels. A message may carry `candidates` (`{kind: "candidates" | "evolve", most: 2-5 | null}`, the
+The page sends a message with `shown_level`, the level its box showed as Send was pressed (`full_auto`, the one
+level since 0.2.1): a chat above it refuses the message (409, nothing written), and says both levels. `auto_edit`,
+gone in 0.2.1, is refused by name (422: "Auto-edit is gone in 0.2.1 - every chat is at Full auto now"), wherever a
+level is sent - a chat's `permission_mode`, Settings' `new_chat_mode` too. A message may carry `candidates` (`{kind: "candidates" | "evolve", most: 2-5 | null}`, the
 app's own page only: [Candidates from the chat](../use/candidates.md)). A plan approved
 (`POST /api/runs/{id}/plan/approve`) and a message sent again (`POST /api/runs/{id}/send`) take it too. Left out, nothing is checked, as before.
 

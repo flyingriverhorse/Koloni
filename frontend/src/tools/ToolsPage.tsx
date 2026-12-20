@@ -55,7 +55,7 @@ const NOTES = [
   'What a tool changes on disk is not put on record as a change, as what a command changes is not; what it changes inside a working copy is found as a difference when the copy is taken into the project.',
   'Other programs on this machine can see the arguments of the command: put a secret in a variable.',
   'Only the servers added here are started by KOLONİ: a project’s .mcp.json is not read.',
-  'No server’s tool is offered to a CLI that works with its own tools (native), in a project that runs its commands in Docker, or when an agent works only to answer another agent’s message or to speak in a discussion.',
+  'No server’s tool is offered to a CLI that works with its own tools (native), or when an agent works only to answer another agent’s message or to speak in a discussion.',
 ]
 
 const KINDS = [
@@ -220,7 +220,7 @@ export function ToolsPage({
             <Hint doc={GUIDE.builtInTools}>
               One you switch off is given to no agent, whatever its role lists. Claude Code’s and Codex’s own web tools,
               and Codex’s apps, switch off with them. While Search the web or Web requests is off, a command that
-              reaches the internet (curl, git clone, an https address) asks you on a card at every level, Full auto too.
+              reaches the internet (curl, git clone, an https address) asks you on a card, Full auto too.
             </Hint>
           </p>
           <BuiltIn tools={builtin} onSwitch={onSwitchTool} />
@@ -238,7 +238,7 @@ export function ToolsPage({
           <Hint doc={GUIDE.mcpTrust}>
             <span className="hint-para">
               Programs that give agents more tools (MCP). Each tool asks you before it runs, unless you say otherwise. A
-              server you add is watched: every call asks, at every level, until you trust it.
+              server you add is watched: every call asks, Full auto too, until you trust it.
             </span>
             <span className="hint-para">
               <Warning size={13} color="var(--warn)" aria-hidden="true" /> A server runs with your rights on this

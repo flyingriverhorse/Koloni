@@ -21,12 +21,12 @@ from app.llm.model_cli import ClaudeSearch, CodexSearch
 from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import OwnStop
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
-from tests.test_agents_teams_scenarios import patch_role, spawn
+from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_copilot_headless_scenarios import P4
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_spawn import begin, step
+from tests.test_spawn import begin, reads_only, step
 from tests.test_web_tool_scenarios import Net, results
 from tests.test_web_tools import asked_of, decide
 
@@ -323,7 +323,9 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     client, provider = copilot_native(
         [{"say": "ok"}], default_steps=[step(spawn(role)), text("done")]
     )
-    assert patch_role(client, role, provider_id=provider["id"]).status_code == 200
+    # (a Reviewer that only reads, its Run commands unticked: started natively, read-only)
+    tools = {"tools": reads_only(client)} if role == "Reviewer" else {}
+    assert patch_role(client, role, provider_id=provider["id"], **tools).status_code == 200
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     agents = wait_run(client, cid, run_id, timeout=40)["agents"]  # (two agents, a CLI started)
     assert [a["status"] for a in agents] == ["completed", "completed"], agents
@@ -331,7 +333,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     assert (BRIDGED & given) == (BRIDGED if web else set())
 
 
-def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
+def test_a_bridged_http_request_with_a_body_is_a_card_as_in_a_session(
     copilot_native,  # noqa: F811
     wait_run,
     project_dir,
@@ -340,12 +342,16 @@ def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
     net = Net(monkeypatch)
     url = "https://docs.example.com/guide"
     client, provider = copilot_native(
-        [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}],
-        **P4,  # (below Full auto a Copilot on protocol 3 runs as its session)
+        # (at Full auto a bare GET goes unasked; one that sends a body is a card)
+        [
+            {"koloni": "http_request", "args": {"method": "POST", "url": url, "body": "x"}},
+            {"say": "ok"},
+        ],
+        **P4,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     _snap, asked = asked_of(client, cid)
-    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "GET", "docs.example.com")
+    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "POST", "docs.example.com")
     assert decide(client, asked, "reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap, "http_request")
@@ -394,7 +400,11 @@ def test_a_native_copilot_not_given_http_request_cannot_call_it_by_name(
         client, provider = copilot_native(
             [call, {"say": "ok"}], default_steps=[step(spawn("Reviewer")), text("done")]
         )
-        assert patch_role(client, "Reviewer", provider_id=provider["id"]).status_code == 200
+        reads = reads_only(client)  # (Run commands unticked: started natively, read-only)
+        assert (
+            patch_role(client, "Reviewer", provider_id=provider["id"], tools=reads).status_code
+            == 200
+        )
         cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id, timeout=40)
     seen = copilot_native.record()

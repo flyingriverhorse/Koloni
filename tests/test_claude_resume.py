@@ -190,7 +190,7 @@ def test_a_resumed_run_that_did_something_before_it_failed_is_not_run_again(fake
     assert ["--resume" in argv for argv in fake.starts()] == [False, True]
 
 
-@pytest.mark.parametrize("change", ["level", "folder", "withheld", "account"])
+@pytest.mark.parametrize("change", ["folder", "withheld", "account"])
 def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, change):
     kept = run(fake(), tmp_path, FIRST).session
     other = tmp_path / "other"
@@ -208,7 +208,7 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
         other if change == "folder" else tmp_path,
         SECOND,
         session=kept,
-        level="auto_edit" if change == "level" else "full_auto",
+        level="full_auto",  # (one level since 0.2.1: no other to start anew at)
         withheld=("write",) if change == "withheld" else (),
     )
     assert "--resume" not in fake.starts()[-1] and len(fake.starts()) == 2
@@ -321,9 +321,7 @@ def leads(chat):
         )
 
 
-def test_the_next_turns_lead_goes_on_in_the_session_unless_the_level_changed(
-    chat, fake, project_dir
-):
+def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
     # Resumed, its own write is asked about and done as in a new session.
     fake(
         script=[
@@ -349,13 +347,7 @@ def test_the_next_turns_lead_goes_on_in_the_session_unless_the_level_changed(
     fake(script=[{"say": "Tested."}])
     chat("and the tests")
     assert "--resume" in fake.starts()[-1]
-    chat.client.patch(f"/api/conversations/{chat.cid}", json={"permission_mode": "auto_edit"})
-    kept = transcript(fake.home)
-    fake(session_id="sess-0002")  # (only words: at Ask a write would wait for the user)
-    chat("and the docs")
-    assert "--resume" not in fake.starts()[-1] and "fix the greeting" in fake.stdin()
-    assert not kept.exists()  # (the session no turn goes on in is gone)
-    transcript(fake.home, "sess-0002")
+    # (one level since 0.2.1: a turn at another level, which started anew, is gone with Auto-edit)
     assert (
         chat.client.patch(
             f"/api/conversations/{chat.cid}", json={"archived": True}, headers=OWN

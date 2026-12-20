@@ -1,6 +1,7 @@
 # Teaching an expert
 
-An expert is a role that knows one topic from its sources, advises and reads only.
+An expert is a role that carries a whole knowledge - one topic, from its sources - and can be asked.
+What it may do is on its **Tools** tiles, as for any role.
 
 1. **Make the expert.** Agents → **New role** → **An expert**. Fill in **Knows** with the topic, and its
    sources, one a line: a docs site's address, files or a folder in the project. Press **Create
@@ -16,6 +17,6 @@ An expert is a role that knows one topic from its sources, advises and reads onl
    same knowledge too: on a role's **Knowledge** tab, switch it on as **Map**.
 
 When the guide has no answer, an expert with **Agents may search the web when it has no answer** may
-search; below Full auto that asks you first. What it finds can be added to the guide on a card.
+search. Its answer then ends with what it found to add to the guide; whoever asked it decides, or asks you.
 
 See [Knowledge and experts](../knowledge.md).

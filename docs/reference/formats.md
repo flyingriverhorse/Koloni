@@ -1,60 +1,7 @@
-# Recipe, role and skill formats
+# Role and skill formats
 
-## Recipes
-
-A recipe kept in a folder is a JSON file in `.koloni/recipes/`, named from the recipe in lowercase ASCII
-with hyphens. KOLONİ writes it when you save from the Recipes tab; you can also read or change it by
-hand. A file KOLONİ cannot read is listed with the reason.
-
-```json
-{
-  "name": "Fix and test",
-  "graph": {
-    "version": 1,
-    "steps": [
-      { "id": "fix", "name": "Fix it", "who": { "role": "Coder" } },
-      { "id": "test", "name": "Test it", "who": { "role": "Tester" }, "done_when": "no_findings" }
-    ],
-    "groups": [],
-    "ends": [{ "id": "end", "then": "in" }],
-    "arrows": [
-      { "from": "start", "to": "fix" },
-      { "from": "fix", "to": "test" },
-      { "from": "test", "to": "end" }
-    ],
-    "loops": [{ "from": "test", "to": "fix", "rounds": 2 }]
-  }
-}
-```
-
-- **name**: 1 to 60 characters.
-- **Ids**: letters, digits, `_` and `-`, at most 40. `start` is the user's message.
-- **steps** (at most 60): `id`, `name`, `who`, and optionally `done_when` (`done` or `no_findings`),
-  `if_fails` (`ask` or `stop`), `ask_me` (true or false), `group` (a group's id), `when` (`"problem"`:
-  only if the step before found a problem), `pos` (`{"x", "y"}` in the recipe editor).
-- **who** is one of:
-    - `{"role": "Coder", "most": 2}`: a role, with at most 1 to 5 agents;
-    - `{"team": "Web app"}`: a team's stages;
-    - `{"lead": true}`: the Orchestrator picks;
-    - `{"room": ["Coder", "Reviewer"]}` (before 0.1.10): read as an "all at once" group in its place, a step of
-      each role;
-    - `{"experts": "all"}` (or `"stale"`, `"learned"`): the team's experts;
-    - `{"candidates": "Coder", "most": 3, "target": 80, "models": "auto"}`: 2 to 5 candidates;
-      `models` is `"auto"`, `"same"`, or a list of `{"provider_id", "model_id"}`. The editor draws it as
-      Candidates attached to a step of that role; with a loop to itself (`{"from": "x", "to": "x", "rounds": 3}`,
-      times back, so 4 rounds in all) as Evolve.
-- **groups** (at most 20): `id`, `name`, `pos`, `wait` (`all` or `first`). Steps join a group by its id.
-- **ends** (at most 10): `id`, `then` (`in`: take the work in; `report`: say what was found).
-- **arrows** (at most 200): `{"from", "to"}`.
-- **loops** (at most 20): `{"from", "to", "rounds"}`, going back, 1 to 5 rounds.
-- **checks** (before 0.2.0, optional): what a recipe's Checks step set - `tests`, `review`, `docs`, `ui`,
-  `config`, `scripts`, `style` (true or false) and `fix_rounds`. KOLONİ still reads it and saves it back
-  as it was, but nothing uses it: since 0.2.0 KOLONİ runs no check at a recipe's end and the editor draws
-  no Checks step.
-
-A recipe must start from `start`, reach an end on every path, and loop only backwards with a round limit (an
-Evolve's loop goes to its own step).
-Only recipes kept in KOLONİ can be a team's default or picked for a chat.
+Recipes, and their JSON files in a folder's `.koloni/recipes/`, are gone since 0.2.1: KOLONİ reads such a
+file no more and leaves it on disk, yours to keep or delete ([upgrade notes](upgrade-notes.md#021)).
 
 ## Roles
 
@@ -88,25 +35,13 @@ Instructions for the agent.
 | Path | What it is |
 |---|---|
 | `rules.md` | The project's rules (Memory page, at most 1500 characters). Every agent is told them. |
-| `settings.json` | Where commands run: this machine or Docker, the Docker image and its network (see below). |
-| `recipes/` | Recipes kept in this folder. |
+| `recipes/` | Recipes kept in this folder before 0.2.1: read no more, left as they are. |
 | `knowledge/` | Knowledge topics: each one's guide; the pages read are kept out of git. |
-| `shared/` | Files teams share while they work; kept out of git. |
+| `shared/` | Files the teams of an older KOLONİ shared (before 0.2.1); written and read no more, kept out of git. |
 | `tmp/` | The agents' scratch space; kept out of git. The copies of images an agent looked at (`tmp/images/`) and the browser's screenshots go after a week, as new ones come. The browser's own profile there (`tmp/browser/profile-…`: its cookies) is never read by an agent's tools ([why](../security/model.md#places-agents-never-open)). |
-| `worktrees/` | KOLONİ's git worktrees for a branch's agents (a team on a branch; a ☾ Away job's, before 0.2.0), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
-| `copies/` | A recipe step's candidates' copies where the project has no git, and copies an older KOLONİ kept; likewise. |
+| `worktrees/` | KOLONİ's git worktrees for the agents on a branch of their own (a ☾ Away job's too, before 0.2.0), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
+| `copies/` | Plain copies of the project that KOLONİ makes where it has no git (an older KOLONİ's too); likewise. |
 
-`settings.json` holds only these keys:
+A `settings.json` an older KOLONİ wrote there (where commands ran: this machine or Docker) is read no more since 0.2.1,
+and left as it is.
 
-```json
-{
-  "exec_location": "docker",
-  "docker_image": "python:3.12",
-  "docker_network": false
-}
-```
-
-`exec_location` is `host` or `docker`. Other keys are ignored - `search_order` too: since 0.1.11 the web
-search order is the app's, and the key is neither read nor written.
-Settings that came from another machine are shown to you before they are used (**Use them** / **Not
-now**).

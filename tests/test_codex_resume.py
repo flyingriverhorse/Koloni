@@ -175,7 +175,7 @@ def test_its_turns_count_what_each_spent_not_the_threads_total(codex, tmp_path):
     assert (third.context_used, third.context_window) == (9000, 258400)
 
 
-@pytest.mark.parametrize("change", ["level", "folder", "withheld", "model", "home"])
+@pytest.mark.parametrize("change", ["folder", "withheld", "model", "home"])
 def test_another_level_folder_leave_model_or_sign_in_starts_a_new_thread(codex, tmp_path, change):
     kept = run(codex(), tmp_path, FIRST)[0].session
     other = tmp_path / "other"
@@ -188,7 +188,7 @@ def test_another_level_folder_leave_model_or_sign_in_starts_a_new_thread(codex, 
         other if change == "folder" else tmp_path,
         SECOND,
         session=kept,
-        level="auto_edit" if change == "level" else "full_auto",
+        level="full_auto",  # (one level since 0.2.1: no other to start anew at)
         withheld=("write",) if change == "withheld" else (),
     )
     seen = codex.record()

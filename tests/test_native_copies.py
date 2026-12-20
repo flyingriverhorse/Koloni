@@ -31,7 +31,7 @@ from tests.test_copy_runner import taken, tree_of, worktrees
 from tests.test_copy_scenarios import files
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_spawn import call, reported, role_id, spawn, step
+from tests.test_spawn import call, reads_only, reported, role_id, spawn, step
 from tests.test_take_in_scenarios import git as git_run
 
 ORIGIN = "http://127.0.0.1:8790"
@@ -76,7 +76,6 @@ def begin(client, project_dir, provider, mode="full_auto", lead=None):
             json={
                 "permission_mode": mode,
                 "spawn_approval": "never",
-                "lead_hands_code": False,
                 "provider_id": lead["id"] if lead else None,
             },
         ).status_code
@@ -356,7 +355,6 @@ def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_th
         f"/api/conversations/{first}",
         json={  # (its Lead writes: slice 48 off)
             "permission_mode": "full_auto",
-            "lead_hands_code": False,
         },
     )
     one = client.post(f"/api/conversations/{first}/messages", json={"content": "go"}).json()["run"][
@@ -419,14 +417,10 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
         ],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
-    # (Since slice 89b its Agent tool reaches KOLONİ through its hook: below Full auto, a card. Its
-    # branch then waits on its card, as any agent's.)
-    (asked,) = until(client, cid, lambda s: s["questions"], timeout=20)["questions"]
-    assert "Agent" in asked["question"]
-    client.post(
-        f"/api/questions/{asked['id']}/answer", json={"answer": "Allow"}, headers={"Origin": ORIGIN}
-    )
+    cid, run_id = begin(client, project_dir, provider, mode="full_auto")
+    # (Since slice 89b its Agent tool reaches KOLONİ through its hook: below Full auto it was a
+    # card, gone with Auto-edit; at Full auto it goes unasked. Its branch then waits on its card,
+    # as any agent's.)
     snap = wait_run(client, cid, run_id, timeout=20)
     assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
@@ -494,7 +488,6 @@ def test_a_native_lead_works_in_the_project_as_before(
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
@@ -514,6 +507,12 @@ def test_a_native_lead_works_in_the_project_as_before(
 # --- Codex --------------------------------------------------------------------------------
 
 
+def looking(snap):
+    """Whether the CLI held at work (k-soru: a sub-agent's ask_user no longer holds it - its question
+    goes to the Orchestrator, never to a card of the user's) said it is."""
+    return any(m["content"] == "Looking." for m in snap["messages"])
+
+
 def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_waits_for_a_merge(
     native_app,
     wait_run,
@@ -528,13 +527,14 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_wait
             {"write": "hello.py", "content": "print('hello')\n"},
             {"run": "make", "output": "ok\n", "touches": {"made.txt": "by a command\n"}},
             {"delete": "old.txt"},
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
+            {"say": "Looking."},
+            {"wait_for": str(project_dir.parent / "go")},  # (held at work till the test says go)
             {"say": "Changed the greeting."},
         ],
-        default_steps=[LEAD[0], text("Not for me to say."), LEAD[1]],
-    )  # (K-fullauto-sorma: asked, the Lead gives no answer: the user is asked)
+        default_steps=LEAD,
+    )
     cid, run_id = begin(client, project_dir, provider)
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    snap = until(client, cid, looking, timeout=20)
     # while it works: in its copy, and on record as there - nothing in the project yet
     assert sorted(changes(snap)) == [
         ("hello.py", "in_copy", "cli"),
@@ -555,21 +555,15 @@ def test_what_a_native_codex_sub_agent_changes_is_found_in_its_worktree_and_wait
     assert seen["git_ceiling"] == str(tree.parent.parent)
     assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
     assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
-    question = snap["questions"][0]
-    assert (
-        client.post(f"/api/questions/{question['id']}/answer", json={"answer": "yes"}).status_code
-        == 200
-    )
+    (project_dir.parent / "go").write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # its work waits on its card: still nothing in the project
     assert hello(project_dir) == "print('hi')\n" and (project_dir / "old.txt").is_file()
     assert [m["status"] for m in snap["merges"]] == ["kept"]
-    # (The answer to the Coder's question follows it, told the Lead as the user's own - B-145.)
-    assert reported(default.calls[-1][-2]["content"]).startswith(
-        "Coder finished.\n\nChanged the greeting."
+    assert reported(default.calls[-1][-1]["content"]).startswith(
+        "Coder finished.\n\nLooking.\n\nChanged the greeting."
     )
-    assert default.calls[-1][-1]["content"].startswith("The user answered Coder's question")
     assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert hello(project_dir) == "print('hello')\n"
@@ -595,16 +589,17 @@ def test_a_file_that_changed_in_the_project_meanwhile_is_in_the_way_of_a_native_
     client, provider, _ = native_app(
         [
             {"write": "hello.py", "content": "print('codex')\n"},
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
+            {"say": "Looking."},
+            {"wait_for": str(project_dir.parent / "go")},  # (held at work till the test says go)
             {"say": "Done."},
         ],
-        default_steps=[LEAD[0], text("Not for me to say."), LEAD[1]],
+        default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider)
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    snap = until(client, cid, looking, timeout=20)
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     (project_dir / "hello.py").write_text("print('the user')\n", encoding="utf-8")
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    (project_dir.parent / "go").write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     (card,) = snap["merges"]
     assert card["status"] == "kept" and card["branch"]["dirty"] == ["hello.py"], card["branch"]
@@ -704,7 +699,8 @@ def test_an_agent_a_native_sub_agent_opens_works_in_its_copy_and_goes_in_with_it
         [
             {"koloni": "spawn_agent", "args": {"role": "Writer", "task": "make a file"}},
             {"write": "hello.py", "content": "print('hello')\n"},
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
+            {"say": "Looking."},
+            {"wait_for": str(project_dir.parent / "go")},  # (held at work till the test says go)
             {"say": "Done."},
         ],
         default_steps={
@@ -723,8 +719,8 @@ def test_an_agent_a_native_sub_agent_opens_works_in_its_copy_and_goes_in_with_it
         ).status_code
         == 201
     )
-    cid, run_id = begin(client, project_dir, provider, "auto_edit")
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    cid, run_id = begin(client, project_dir, provider, "full_auto")
+    snap = until(client, cid, looking, timeout=20)
     by = {a["id"]: a["name"] for a in snap["agents"]}
     # each change is its maker's, and both are in the one copy
     assert sorted(
@@ -733,7 +729,7 @@ def test_an_agent_a_native_sub_agent_opens_works_in_its_copy_and_goes_in_with_it
     assert agent(snap, "Writer")["copy"] == {"state": "parent"}
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its branch's worktree)
     assert not (project_dir / "made.txt").exists() and len(worktrees(project_dir)) == 1
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    (project_dir.parent / "go").write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [m["status"] for m in snap["merges"]] == ["kept"]  # (one card: the Coder's branch)
@@ -925,7 +921,10 @@ def test_two_native_agy_reviewers_work_at_the_same_time(
     project_dir,
     tmp_path,  # noqa: F811
 ):
-    # R102 (3): one that changes nothing has nothing to tell apart from the other's work.
+    # R102 (3): one that changes nothing has nothing to tell apart from the other's work. (k-dokum-21:
+    # the built-in Reviewer has Run commands now - with it, an agy agent may change the project and
+    # is looked at there, so a write beside it while it holds the place is put down to it (CI saw it
+    # once). The subject is two that only read: its tile unticked.)
     go = tmp_path / "go"
     client, provider, _ = agy_app(
         [
@@ -950,7 +949,7 @@ def test_two_native_agy_reviewers_work_at_the_same_time(
     )
     client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}",
-        json={"provider_id": provider["id"]},
+        json={"provider_id": provider["id"], "tools": reads_only(client)},
         headers={"Origin": ORIGIN},
     )
     cid, run_id = begin(client, project_dir, provider)

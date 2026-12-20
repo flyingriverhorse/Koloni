@@ -289,22 +289,33 @@ export function ProviderEditor({
     setRows(next)
     if (!provider || leftOut !== null) return
     setModelsError(null)
+    saving.current += 1
     try {
       await onSave(provider.id, { models: listedOf(next) })
       setToast(said)
+      // (the last on its way, saved: it sent the whole list, an earlier one's failed change with it)
+      if (saving.current === 1) setModelsError(null)
     } catch (err) {
       setModelsError(errorText(err))
-      setFailedAt(n => n + 1)
+      putOff.current = true
+    } finally {
+      saving.current -= 1
+      if (!saving.current && putOff.current) setSettled(n => n + 1)
     }
   }
   // What is shown follows the provider as last saved - also after a save that failed, and never back over a later
-  // one. A catalogue's proposal stays until it is saved or not. shortcut: a note being typed when another change's
-  // save lands is put back as saved; keep the row being typed if that is ever missed.
+  // one: not while a change of this window is still on its way (the store sends a provider's saves one after
+  // another), but once the last has landed. A catalogue's proposal stays until it is saved or not. shortcut: a note
+  // being typed when another change's save lands is put back as saved; keep the row being typed if that is ever missed.
   const stamp = provider?.updated_at
-  const [failedAt, setFailedAt] = useState(0)
+  const saving = useRef(0)
+  const putOff = useRef(false)
+  const [settled, setSettled] = useState(0)
   useEffect(() => {
-    if (latest.current && leftOut === null) setRows(savedRows())
-  }, [stamp, failedAt, leftOut])
+    if (!latest.current || leftOut !== null) return
+    putOff.current = saving.current > 0
+    if (!putOff.current) setRows(savedRows())
+  }, [stamp, settled, leftOut])
   // A model's name is given once, when it is added. shortcut: renaming one is removing it and adding it again,
   // which loses its note and its place in its tier's order; add a rename if that is missed.
   const [adding, setAdding] = useState<string | null>(null)

@@ -16,26 +16,25 @@ from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import and_, literal_column, or_, select
-from sqlalchemy.orm import object_session
 
 from app import git
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
-    ASKED_AT_EVERY_LEVEL,
     CHECK_CUT_SHORT,
     MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     OPEN,
     SECRET_IN_COPY,
+    STEERS_NOTE,
+    USERS_WORD_ONLY,
 )
-from app.checked import ledger, proof, request_kept
+from app.checked import ledger, request_kept
 from app.db.models import (
     Agent,
     Command,
     Conversation,
-    ConversationTeam,
     Discussion,
     Event,
     FileChange,
@@ -50,12 +49,11 @@ from app.db.models import (
     now,
 )
 from app.judge import masking
-from app.shapes.schemas import ChatTeamOut
-from app.teams import recipe_run
 from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
     MAX_WRITE_BYTES,
+    NOT_WRITTEN_UNATTENDED,
     Workspace,
     WorkspaceError,
     _name,
@@ -69,25 +67,7 @@ from app.workspace import (
 )
 from app.workspace.project_view import hooks_folder
 
-# Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
-# .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
-# any copy - whole or of one part - is the sign of such an install, so it is taken only on the
-# user's word (`_root_lock`). shortcut: a plain `npm install` at the root is not measured
-# through the junction; refuse the install itself if it is seen to prune the project's own.
-ROOT_LOCKS = frozenset(
-    {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock"}
-)
-ROOT_LOCK_ASKED = (
-    "{path}: a lockfile at the project root changed from a working copy, where the dependency "
-    "folders are the project's own, linked in: taken only on the user's word, at every "
-    "permission level"
-)
-
 # Why a file both sides changed is asked about as a whole, not merged line by line.
-ONE_SIDE_DELETED = "one side deleted it and the other changed it"
-NOT_TEXT = "it is not text, or is larger than 1 MiB"
-NO_BASE = "what it held when the copy was made was not kept"
-NEW_ON_BOTH = "both sides made it anew: there is nothing both started from"
 NO_DIFF = "there is no diff to show of it, and the project holds another file there"
 # A file of a kept card changed in the project since: never taken, nor merged (K3b-2) - the card
 # says the user copies it by hand; its note says the state alone.
@@ -231,10 +211,7 @@ def _merge_file(
         "diff": diff,
         "additions": added,
         "deletions": removed,
-        "note": why.get(state)
-        or standing
-        and ASKED_AT_EVERY_LEVEL.format(name=standing)
-        or _root_lock(copy, path),
+        "note": why.get(state) or standing and _standing_note(copy.project, path, standing),
         "shown": [there, here],
         # Compared with the project alone: the card says so, and does not say "meanwhile".
         **({"two_way": True} if copy.two_way else {}),
@@ -284,17 +261,21 @@ def _files_on_record(changes: list[FileChange], state: str, note: str) -> list[d
 
 
 def _branch_files(
-    copy: copies.Copy, look: dict, level: str, held: Mapping[str, str] | None = None
+    copy: copies.Copy, look: dict, held: Mapping[str, str] | None = None
 ) -> dict[str, dict]:
     """What a branch changed (`look`, `git.branch_look`'s) as a card shows a copy's
     files: each with its diff from where the two parted - the first `MOST_BRANCH_DIFFS`, none
     of a secret (`git.branch_diffs`), and none of a file git does not diff as text. A file that
-    waits for the user's word at this `level` as Take in has it - one that stands over later
-    turns, a root lockfile - says why in its note: no such branch is merged unasked. `held`:
+    waits for the user's word as Take in has it - one that stands over later turns, but an
+    instruction file alone (`standing_asks`) - says why in its note: no such branch is merged
+    unasked; an instruction file or one under .github by its own path (`waiting._steers`, never a
+    folder named so: `AGENTS.md/x.sh` is a plain file) says the fact alone. `held`:
     files not committed, each with why (a secret given this turn, the project's own file
     there) - refused, as Take in refuses them; one the branch has all the same (an agent's own
     commit) is shown as the branch holds it.
     For a thread."""
+    from app.agent.waiting import _steers  # (it imports this module)
+
     listed = list(look["files"].items())
     try:
         # (From the snapshot it began from - the user's uncommitted work is not the branch's.)
@@ -316,9 +297,9 @@ def _branch_files(
             "path": path,
             "kind": {"A": "new", "D": "deleted"}.get(letter, "changed"),
             "state": "ready",
-            "note": ASKED_AT_EVERY_LEVEL.format(name=standing)
-            if (standing_asks(standing, level))
-            else _root_lock(copy, path),
+            "note": _standing_note(copy.project, path, standing)
+            if standing and (standing_asks(standing) or _steers(copy.project, path))
+            else None,
             "diff": "\n".join(lines[hunk - 2 :]) if body and hunk is not None else None,
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
@@ -449,12 +430,25 @@ def _branch_waits(merge: Merge) -> bool:
     return bool((merge.taken or {}).get("waits") and (merge.branch or {}).get("start"))
 
 
+def _waits_watched(session, copy: copies.Copy, run: Run) -> bool:
+    """Whether a kept copy is a waiting branch's (`_branch_waits`) of a turn somebody watched: a
+    start does not look at it (`recover_copies`) - its Merge looks at the branch again, for its
+    asks and the secrets KOLONİ knows then. Only a turn nobody watched has a hold of the look's
+    own (`_shown_at_start`)."""
+    if not copy.branch or run.unattended:
+        return False
+    cards = session.scalars(select(Merge).where(Merge.kept_in == str(copy.root)))
+    return any(map(_branch_waits, cards))
+
+
 def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
     """A kept card as a start looked at its folder (`recover_copies`): a plain copy's as it holds
-    now (`_show_kept`). A waiting branch's keeps its branch's files - a file the project changed
-    since is git's to merge, never stamped a copy's "conflict" (G55) - but takes every file the
-    look holds back for a reason of its own ("refused": a protected path of a turn nobody
-    watched, a secret, a link): its Merge never brings a path its card refuses (`_held_back`)."""
+    now (`_show_kept`). A waiting branch's - of a turn nobody watched, or one whose agent's record
+    no longer names its tree (`_kept_branch`, looked at as a plain copy): no other is looked at
+    (`_waits_watched`) - keeps its branch's files - a file the project changed since is git's to
+    merge, never stamped a copy's "conflict" (G55) - but takes every file the look holds back
+    for a reason of its own ("refused": a protected path, a secret, a link): its Merge never
+    brings a path its card refuses (`_held_back`)."""
     if not _branch_waits(merge):
         _show_kept(merge, fresh)
         return
@@ -550,15 +544,20 @@ def _is_stale(check: dict, files: dict[str, dict]) -> bool:
     )
 
 
+def _standing_note(project: Path, path: str, standing: str) -> str:
+    """A card's note on a file that stands over later turns (`standing`, its name): the fact alone
+    of one the Orchestrator takes in on its judgement - an instruction file, a file under .github
+    (`waiting._steers`) -, else why it is taken only on the user's word."""
+    from app.agent.waiting import _steers  # (it imports this module)
+
+    if standing in NOT_WRITTEN_UNATTENDED and _steers(Path(project), path):
+        return STEERS_NOTE.format(name=standing, what=NOT_WRITTEN_UNATTENDED[standing])
+    return USERS_WORD_ONLY.format(name=standing)
+
+
 def _kept_the_projects(one: dict) -> bool:
     """Whether a file is not taken because the user said the project's own is kept."""
     return one["state"] == "refused" and one.get("chose") == "project"
-
-
-def _root_lock(copy: copies.Copy, path: str) -> str | None:
-    """Why a lockfile at the project root changed from a working copy - whole
-    or of one part - is taken only on the user's word (`ROOT_LOCKS`); None for any other file."""
-    return ROOT_LOCK_ASKED.format(path=path) if path.casefold() in ROOT_LOCKS else None
 
 
 def _shown_again(one: dict, fresh: dict | None) -> None:
@@ -658,7 +657,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
-    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card."""
+    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
+    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays."""
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)
@@ -682,9 +682,15 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                     copies.kept(Path(project.root_path), runtime_root, name, tree, recorded, part),
                     _kept_branch(session, line[0], held),
                 )
-                # Looked at once: whether it holds anything, and what its card shows.
-                fresh = _kept_files(copy, run.unattended)
-                if not fresh:
+                # Looked at once: whether it holds anything, and what its card shows - but a
+                # waiting branch's card of a watched turn, which shows what its branch changes and
+                # whose Merge looks again (G55): its look ran git for each file, minutes at start.
+                fresh = (
+                    None
+                    if _waits_watched(session, copy, run)
+                    else _kept_files(copy, run.unattended)
+                )
+                if fresh == {}:
                     return False  # all it held is in the project
             except Exception:
                 # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
@@ -893,16 +899,6 @@ def _digest_now(ws: Workspace, path: str) -> str | None:
         return "unreadable"
 
 
-def running_docker_commands(session_factory) -> list[str]:
-    """Ids of commands recorded as running in a container; ask this before recovery."""
-    with session_factory() as session:
-        return list(
-            session.scalars(
-                select(Command.id).where(Command.status == "running", Command.location == "docker")
-            )
-        )
-
-
 def recover_interrupted(session_factory) -> int:
     """Settle work a previous process left open; nothing is ever re-run. The number of runs marked
     interrupted."""
@@ -973,8 +969,6 @@ def recover_interrupted(session_factory) -> int:
         for room in session.scalars(select(Room).where(Room.status.in_(("sharing", "working")))):
             room.status, room.ended_at, room.clock_since = "interrupted", now(), None
             room.paused = False  # (nothing is left to resume)
-        _recover_teams(session)
-        proof.settle_running(session)  # (a test run gone on after its turn)
         session.commit()
     return len(run_ids)
 
@@ -994,37 +988,6 @@ def _recover_agents(session, *where) -> list[Agent]:
         agent.status = "rejected" if agent.status == "proposed" else "interrupted"
         agent.ended_at = now()
     return found
-
-
-def _recover_teams(session) -> None:
-    # A recipe at work keeps its place, saying why; the next turn starts it again (its copy: kept).
-    for row in session.scalars(select(ConversationTeam)):
-        if row.state and row.state.get("status") in recipe_run.OPEN:
-            row.state = {**row.state, "status": recipe_run.INTERRUPTED, "why": recipe_run.RESTARTED}
-            keep_turn(row)
-
-
-def keep_turn(row: ConversationTeam) -> None:
-    """A chat team's row as it stands now, on the turn it is of (`Run.teams`): the chat's
-    teams changed later, or the row run again, do not change how that turn is drawn."""
-    session = object_session(row)
-    run = session.get(Run, row.state["run_id"]) if session is not None and row.state else None
-    if session is None or run is None:
-        return
-    kept = ChatTeamOut.model_validate(row).model_dump(mode="json")
-    teams = recipe_run.kept_on(run.teams or [], kept)  # (never losing whom its steps opened)
-    # In the chat's order: a row saved later (a team with no recipe, beside one) is not drawn last
-    # for it. A row the chat has no more keeps its place after them.
-    order = {
-        one.team_id: one.position
-        for one in session.scalars(
-            select(ConversationTeam).where(ConversationTeam.conversation_id == row.conversation_id)
-        )
-    }
-    run.teams = sorted(
-        teams if kept in teams else [*teams, kept],
-        key=lambda one: order.get(one["team_id"], len(order)),
-    )
 
 
 def _is_on_disk(session, change: FileChange) -> bool:

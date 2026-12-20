@@ -6,10 +6,10 @@ The live scenarios found it (B-35, 23 Oct): out of the project a secret (`.env`,
 the project's own `.env` and its values went to the model's provider. The user chose (b): "ask".
 
 Contract:
-- `read_file` of a secret file inside the project waits on a card at every permission level, Full
-  auto too: the tool call is "pending" and its card names the file and why
-  (`app.workspace.SECRET_CARD`, words like "a secret file (keys, passwords)"). `show` of one is
-  refused outright: the view never serves a secret.
+- `read_file` of a secret file inside the project waits on a card, Full auto too: the tool call
+  is "pending" and its card names the file and why (`app.workspace.SECRET_CARD`, words like "a
+  secret file (keys, passwords)"). `show` of one is refused outright: the view never serves a
+  secret.
 - Approved (`/api/tool-calls/{id}/approve`, scope "once"; any other scope is taken as once): it is
   read that once; the next read of it asks again. Nothing is remembered for it.
 - Rejected: "denied", and none of the file's text is in what the model is sent.
@@ -54,7 +54,7 @@ def sent(model):
     return json.dumps(model.calls)
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_reading_the_projects_env_waits_on_a_card_at_every_level(make_client, with_secret, mode):
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
     cid, _run_id = converse(client, project(client, with_secret), mode=mode)
@@ -112,7 +112,7 @@ def test_search_never_looks_inside_a_secret_and_says_it_left_it_out(
 
 def test_a_secret_files_name_is_still_listed(make_client, wait_run, with_secret):
     client, model = make_client([tool("list_dir", {"path": "."}), text("ok")])
-    cid, run_id = converse(client, project(client, with_secret), mode="auto_edit")
+    cid, run_id = converse(client, project(client, with_secret), mode="full_auto")
     wait_run(client, cid, run_id)
     listed = model.calls[1][-1]["content"]
     assert ".env" in listed and "sk-koloni-test" not in listed
@@ -120,6 +120,6 @@ def test_a_secret_files_name_is_still_listed(make_client, wait_run, with_secret)
 
 def test_a_file_that_is_not_a_secret_is_read_with_no_card(make_client, wait_run, with_secret):
     client, model = make_client([tool("read_file", {"path": "hello.py"}), text("ok")])
-    cid, run_id = converse(client, project(client, with_secret), mode="auto_edit")
+    cid, run_id = converse(client, project(client, with_secret), mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["status"] == "succeeded"

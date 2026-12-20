@@ -5,8 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
-import { keptNote } from '../agents/teamRun'
-import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
 
@@ -347,50 +346,8 @@ test('the chat shows the commit under the agent after its changes are in, and wh
   cleanup()
 })
 
-test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended early ended, and what Take in takes in too', () => {
-  const kept = merge({ agent_id: 'lead', status: 'interrupted', kept_in: 'C:/copies/lead' })
-  const stopped = (team: string, agents: string[], more = {}) => ({
-    team_id: team,
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team,
-      recipe: 'Build then test',
-      status: 'stopped' as const,
-      why: 'rule broken: Test it was not done',
-      steps: [],
-      agents,
-      ended_ready: false,
-      passes: [],
-      ...more,
-    },
-  })
-  // (Docs was at Ready for you as the turn ended: it did not end early.)
-  const teams = [
-    stopped('Web app', ['coder']),
-    stopped('Docs', ['writer'], { why: 'the turn ended before Take in', ended_ready: true }),
-  ]
-  const also = keptNote(
-    teams,
-    [
-      fileChange('f1', 'r', { agent_id: 'coder', status: 'in_copy' }),
-      fileChange('f2', 'r', { agent_id: 'writer', status: 'in_copy' }),
-    ],
-    'r',
-  )
-  render(<MergeCard merge={kept} name="Lead" also={also} onDecide={vi.fn()} />)
-  expect(
-    screen.getByText(
-      'Web app: rule broken: Test it was not done. The card also takes in what Web app left before it stopped.',
-    ),
-  ).toBeInTheDocument()
-})
-
 test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of its files; none on a clean card', () => {
-  const env = ['.env', 'a/.env', 'b/.env', 'c/.env'].map(path => file(path))
+  const env = ['.husky/a', 'a/.husky/b', 'b/.husky/c', 'c/.husky/d'].map(path => file(path))
   const { container, rerender } = render(
     <MergeCard
       merge={merge({
@@ -401,7 +358,7 @@ test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of i
     />,
   )
   expect(screen.getByRole('note', { name: 'Worth a look' })).toHaveTextContent(
-    'Worth a look config or env: .env, a/.env, b/.env +1 more · deleted: old.py',
+    'Worth a look git hook: runs when you commit: .husky/a, a/.husky/b, b/.husky/c +1 more · deleted: old.py',
   )
   expect(container.textContent).not.toMatch(/score|risk/i)
   rerender(
@@ -651,10 +608,36 @@ test('K-dal-takim D2: a pull request opened says what was pushed and where it is
     />,
   )
   const step = screen.getByRole('group', { name: "Pull request of Coder's changes" })
-  expect(step).toHaveTextContent('Pushed to origin/koloni/fix as one commit (abcdef1234)')
+  expect(step).toHaveTextContent(
+    'Pushed to origin/koloni/fix as one commit (abcdef1234) and opened a pull request, titled “fix two”:',
+  )
   expect(within(step).getByRole('link', { name: 'https://github.com/owner/repo/pull/7' })).toHaveAttribute(
     'href',
     'https://github.com/owner/repo/pull/7',
+  )
+})
+
+test('0.2.1: a pull request keeps its body as sent, and a retry says the title its pushed commit kept', () => {
+  const commit = {
+    state: 'pull_request' as const,
+    message: 'fix two, again',
+    sha: 'abcdef1234567',
+    url: 'https://github.com/owner/repo/pull/7',
+    pushed: 'origin/koloni/fix',
+    body: 'What it does.\n\nNo @name here.',
+    pushed_title: 'fix two',
+  }
+  render(
+    <MergeCard
+      merge={merge({ status: 'applied', files: [file('lines.txt')], commit })}
+      name="Coder"
+      onDecide={vi.fn()}
+    />,
+  )
+  const step = screen.getByRole('group', { name: "Pull request of Coder's changes" })
+  expect(step).toHaveTextContent('Its pushed commit keeps the title “fix two” of the first try.')
+  expect(within(step).getByLabelText("The pull request's text, as sent").textContent).toBe(
+    'What it does.\n\nNo @name here.',
   )
 })
 
@@ -685,4 +668,30 @@ test("0.2.0: a development build's take-in with a reason reads as any take-in - 
   const note = screen.getByRole('note', { name: 'Taken in' })
   expect(note.textContent).toBe('Taken in by the Orchestrator · on its own judgement')
   expect(note.querySelector('q')).toBeNull()
+})
+
+test('0.2.1: a discard or a pull request of the Orchestrator says which, and where the work is now', () => {
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
+  const by = { waits: false, by: 'orchestrator' as const, said: null }
+  const discarded = merge({ status: 'discarded', branch, taken: { ...by, left: '/copies/x/tree' } })
+  expect(hasCard(discarded)).toBe(true)
+  render(<MergeCard merge={discarded} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    'Discarded by the Orchestrator · its work was left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
+  )
+  cleanup()
+  const commit = { state: 'pull_request' as const, message: 'm', sha: 'abc', url: 'https://x/pull/7' }
+  render(<MergeCard merge={merge({ status: 'applied', branch, commit, taken: by })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    'Sent as a pull request by the Orchestrator · on its own judgement',
+  )
+})
+
+test('D5: a merge’s long first line is shown cut - the commit keeps what was written', () => {
+  const long = 'x'.repeat(5000)
+  const commit = { state: 'committed' as const, message: `${long}\n\nbody`, sha: '0123456789abcdef', holds: null }
+  render(<MergeCard merge={merge({ status: 'applied', commit })} name="Coder" onDecide={vi.fn()} />)
+  const step = screen.getByRole('group', { name: "Commit of Coder's changes" })
+  expect(step.textContent).toContain(`${'x'.repeat(199)}…`)
+  expect(step.textContent).not.toContain('x'.repeat(200))
 })

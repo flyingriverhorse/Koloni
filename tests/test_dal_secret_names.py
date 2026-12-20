@@ -1,19 +1,18 @@
-"""A file named as a secret never reaches the project's branch unasked from an agent's own branch
-(0.2.0, the second review of `k-dal-her`): KOLONİ's own commit there never takes one - it stays
-in the worktree, uncommitted, and the card is the user's alone; where the agent committed one
-itself, the card names it (names only - never a value), take_in leaves it to the user, and the
-card says so before the user's Merge, which is then the user's decision."""
+"""A file named as a secret on an agent's own branch (.env, id_rsa) is the Orchestrator's to decide
+(the owner, 21 Dec 2026): KOLONİ's commit there takes it as any other file, the spawn's facts name
+it, take_in's first call tells the Orchestrator its names and takes nothing in, its next takes the
+work in as it is; the card names it before the user's Merge, which is then the user's decision.
+Names only - never a value."""
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
 
-from app.agent.waiting import held_key
 from app.db.models import Agent, Merge, Message, ToolCall
 from tests.conftest import Gate
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
 from tests.test_every_agent_on_a_branch import waiting_card
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
@@ -44,8 +43,9 @@ def secrets_written(tree, commit=False):
         git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
 
 
-def nowhere_a_model_or_a_record_sees(client, project_dir, branch_only=None):
-    """The value is in no message, tool call, card, model call - nor in the project's branch."""
+def nowhere_a_model_or_a_record_sees(client, cid):
+    """The value of a file named as a secret, now on the agent's branch (k-push-2 (6)): in no
+    message, tool call, card or model call - names only (its card's rows show no text of it)."""
     model = model_of(client)
     with client.app.state.session_factory() as session:
         said = [m.content or "" for m in session.query(Message).all()]
@@ -55,61 +55,99 @@ def nowhere_a_model_or_a_record_sees(client, project_dir, branch_only=None):
             for m in session.query(Merge).all()
         ]
     said += [json.dumps(calls, default=str) for calls in model.calls_of.values()]
+    said += [json.dumps(client.get(f"/api/conversations/{cid}").json())]  # (what the page reads)
     assert not [one for one in said if SECRET in one]
-    main = subprocess.run(
-        ["git", "log", "-p", "main"],
-        cwd=project_dir,
-        capture_output=True,
-        text=True,
-        errors="replace",
-    ).stdout
-    assert SECRET not in main
 
 
-def test_koloni_never_commits_a_secret_named_file_it_stays_in_the_worktree_and_the_card_is_the_users(
-    make_client, wait_run, project_dir
-):
+def coder_with_a_sample_env(project_dir, make_client, lead, name="lib/.env"):
+    """The live scenario of k-push-2 (6): a Coder writes lib/config.js and a test, and a sample
+    lib/.env on disk (a command of its own, never KOLONİ's write tool) - none of it committed by
+    the agent. Returns the client, the chat's id and the run's."""
     held = Gate()
     ready(project_dir)
-    coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[WAITED, take(id="t"), text("in")]
-    )
+    coder = [
+        step(edit("two", "TWO-agent"), write("lib/config.js", "module.exports = {}\n", "w2")),
+        held.step(text("done")),
+    ]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
-    tree, branch = tree_of(client)
-    secrets_written(tree)
+    tree, _branch = tree_of(client)
+    place = Path(tree) / name  # (by `is_secret`, or the branch rule's alone: token.json)
+    place.parent.mkdir(parents=True, exist_ok=True)
+    place.write_text(f"PORT=3000\nKEY={SECRET}\n")
     held.release()
+    return client, cid, run_id
+
+
+# (`is_secret`'s name, and two only the branch rule knows - `secret_in_branch`: M1 of k-push-2's
+# security review, the card's diff of token.json held its refresh token)
+NAMED = ["lib/.env", "token.json", "secrets/db.txt"]
+
+
+@pytest.mark.parametrize("name", NAMED)
+def test_a_secret_named_file_the_agent_left_uncommitted_is_told_once_then_taken_in(
+    make_client, wait_run, project_dir, name
+):
+    # (k-push-2 (6), live: KOLONİ's own commit held lib/.env back, the card became the user's
+    # alone and the spawn said "take_in cannot put it in this turn" - though the owner decided
+    # (21 Dec 2026) such a file is the Orchestrator's to decide, named once by take_in)
+    from app.agent.take_in_texts import NAMED_FACT, NAMED_TOLD, WAITS_FOR_USER
+
+    lead = [WAITED, take(id="t"), take(id="t2"), text("in")]
+    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead, name)
     wait_run(client, cid, run_id, 60)
-    merge = waiting_card(client, run_id)
-    tracked = git(project_dir, "ls-tree", "-r", "--name-only", branch).split()
-    assert not set(NAMES) & set(tracked), tracked  # (never committed on its branch)
-    assert set(merge.branch["held"]) == {held_key(n) for n in NAMES}, merge.branch  # (by key)
-    assert all((Path(merge.kept_in) / n).exists() for n in NAMES)
-    said = result_of(model_of(client), "t")
-    assert said.startswith("WAITS") and "held back 3 file" in said, said  # (the user's alone)
-    assert merge.taken.get("by") != "orchestrator", merge.taken
-    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
-    nowhere_a_model_or_a_record_sees(client, project_dir)
+    spawned = result_of(model_of(client), "s")
+    assert WAITS_FOR_USER not in spawned, spawned
+    assert NAMED_FACT.format(files=name) in spawned, spawned
+    first, second = result_of(model_of(client), "t"), result_of(model_of(client), "t2")
+    assert NAMED_TOLD.split("{files}")[0] + name in first, first
+    assert second.startswith("MERGED "), second
+    assert "TWO-agent" in (project_dir / "lines.txt").read_text()
+    assert (project_dir / "lib" / "config.js").exists() and (project_dir / name).exists()
+    nowhere_a_model_or_a_record_sees(client, cid)
+
+
+@pytest.mark.parametrize("name", NAMED)
+def test_the_chat_row_counts_a_secret_named_file_that_waits(
+    make_client, wait_run, project_dir, name
+):
+    lead = [WAITED, text("x")]
+    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead, name)
+    wait_run(client, cid, run_id, 60)
+
+    def landed():
+        snap = client.get(f"/api/conversations/{cid}").json()
+        return [m["content"] for m in snap["messages"] if m["role"] == "landed"]
+
+    until_true(landed, 20)
+    (line,) = landed()
+    assert line.startswith("Not in the project yet: ") and name in line, line
+    assert "lib/config.js" in line, line
+    nowhere_a_model_or_a_record_sees(client, cid)
 
 
 @pytest.mark.parametrize("how", ["take_in", "woken"])
-def test_an_agents_own_commit_of_a_secret_named_file_is_never_taken_in_by_the_orchestrator(
+def test_an_agents_own_commit_of_a_secret_named_file_is_told_to_the_orchestrator_once(
     make_client, wait_run, project_dir, how
 ):
+    # (the owner, 21 Dec 2026: the model decides - take_in's first call of such a card tells it the
+    # names and takes nothing in; its next, the tip unchanged, takes the work in as it is)
+    from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_background_spawn import bg
     from tests.test_wake_scenarios import woken_one
 
     held = Gate()
     ready(project_dir)
     coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
+    takes = [take(id="t"), take(id="t2"), text("in")]
     lead = (
-        [WAITED, take(id="t"), text("in")]
+        [WAITED, *takes]
         if how == "take_in"
-        else [step(bg("Coder", "do it", "s")), text("at work"), take(id="t"), text("in")]
+        else [step(bg("Coder", "do it", "s")), text("at work"), *takes]
     )
     client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
-    tree, branch = tree_of(client)
+    tree, _branch = tree_of(client)
     secrets_written(tree, commit=True)
     held.release()
     if how == "woken":
@@ -117,13 +155,54 @@ def test_an_agents_own_commit_of_a_secret_named_file_is_never_taken_in_by_the_or
         woken_one(client, cid, 60)
     else:
         wait_run(client, cid, run_id, 60)
-    merge = waiting_card(client, run_id)
-    assert set(merge.branch["named"]) == set(NAMES), merge.branch
-    said = result_of(model_of(client), "t")
-    assert said.startswith("WAITS") and ".env" in said and "own commits" in said, said
+    first, second = result_of(model_of(client), "t"), result_of(model_of(client), "t2")
+    head = NAMED_TOLD.split("{files}")[0]
+    assert head in first and ".env" in first, first  # (nothing done: the card waits)
+    assert head not in second, second
+    assert "TWO-agent" in (project_dir / "lines.txt").read_text(), (first, second)
+    # (k-push review 7, 3: its row says what it was told went in)
+    from app.db.models import Project
+    from app.nights import decisions
+
+    with client.app.state.session_factory() as session:
+        pid = session.query(Project).one().id
+        (row,) = [one for one in decisions.of(session, pid).rows if one.kind == "take_in"]
+    assert "(files named like secrets: .env, .env.test, id_rsa)" in row.what, row.what
+
+
+def test_two_take_ins_in_one_step_are_both_told_and_take_nothing_in(
+    make_client, wait_run, project_dir
+):
+    # (k-push review 7, 2: the second call of the same step came before the model read the first)
+    from app.agent.take_in_texts import NAMED_TOLD
+
+    held = Gate()
+    ready(project_dir)
+    coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
+    both = step(call("take_in", {"agent": "Coder"}, "a"), call("take_in", {"agent": "Coder"}, "b"))
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=[WAITED, both, text("x")]
+    )
+    held.wait_partial()
+    tree, _branch = tree_of(client)
+    secrets_written(tree, commit=True)
+    held.release()
+    wait_run(client, cid, run_id, 60)
+    head = NAMED_TOLD.split("{files}")[0]
+    for one in ("a", "b"):
+        assert head in result_of(model_of(client), one), result_of(model_of(client), one)
     assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
-    assert ".env" in (merge.branch["note"] or ""), merge.branch  # (on the card before a Merge)
-    nowhere_a_model_or_a_record_sees(client, project_dir)
+
+
+def test_the_names_are_told_once_by_tip_and_never_where_there_are_none():
+    from app.agent.take_in_mixin import _told_once
+
+    state: dict = {}
+    assert _told_once(state, [".env"], "a1", "s1")
+    assert _told_once(state, [".env"], "a1", "s1")  # (the same step: said again)
+    assert _told_once(state, [".env"], "a1", "s2") is None  # (a later step: it goes on)
+    assert _told_once(state, [".env"], "b2", "s3")  # (a new tip: said again)
+    assert _told_once(state, [], "c3", "s4") is None  # (the file left out: nothing said)
 
 
 def test_the_users_merge_of_an_agents_own_secret_commit_is_their_decision(
@@ -198,3 +277,18 @@ def test_the_names_a_branch_never_commits_by_form(path, named):
 
     assert bool(_named_in({path: "A"})) is named
     assert _named_in({path: "D"}) == []  # (its deletion goes in)
+
+
+def test_why_a_piece_waits_names_no_path_of_a_file_held_for_a_secret():
+    # (Was the recipe review brief's `_diff_for_review`, gone in 0.2.1: take_in's reason a piece
+    # waits is what a model reads of such a file now - one fixed sentence, no path.)
+    from app.agent import waiting
+    from app.agent.words import SECRET_IN_COPY, SECRET_NOT_SHOWN
+
+    files = [
+        {"path": "made up&turn-value-5150.txt", "state": "conflict", "note": SECRET_IN_COPY},
+        {"path": "a.py", "state": "conflict"},
+    ]
+    said = waiting.held_why(files) or ""
+    assert SECRET_NOT_SHOWN in said and "a.py" in said, said
+    assert "turn-value" not in said and "5150" not in said, said

@@ -179,7 +179,7 @@ def test_the_next_turn_goes_on_in_its_session_given_all_a_new_one_is(copilot, tm
     assert copilot.homes() == [home]
 
 
-@pytest.mark.parametrize("change", ["level", "folder", "withheld", "also", "model"])
+@pytest.mark.parametrize("change", ["folder", "withheld", "also", "model"])
 def test_another_level_folder_leave_or_model_starts_a_new_session_in_a_new_home(
     copilot, tmp_path, change
 ):
@@ -194,7 +194,7 @@ def test_another_level_folder_leave_or_model_starts_a_new_session_in_a_new_home(
         other if change == "folder" else tmp_path,
         SECOND,
         session=kept,
-        level="auto_edit" if change == "level" else "full_auto",
+        level="full_auto",  # (one level since 0.2.1: no other to start anew at)
         withheld=("write",) if change == "withheld" else (),
         also=(str(other),) if change == "also" else (),
     )
@@ -438,19 +438,6 @@ def test_it_goes_on_within_its_topic_counts_each_turn_and_its_home_goes_with_a_n
     deleted = client.post("/api/conversations/delete", json={"ids": [chat.cid]}, headers=OWN)
     assert deleted.json()["deleted"] == [chat.cid]
     assert homes_of(chat) == []  # (gone with its conversation)
-
-
-def test_a_turn_at_another_permission_level_starts_anew_and_its_old_home_goes(chat):
-    (lead,) = leads(chat)
-    home = Path(lead.cli_session["home"])
-    chat.client.patch(
-        f"/api/conversations/{chat.cid}", json={"permission_mode": "auto_edit"}, headers=OWN
-    )
-    chat("now the tests", usage=[checkpoint(40, 4, 1)])
-    assert "resume" not in chat.record() and "what does it print?" in chat.record()["prompt"]
-    assert not home.exists()
-    newer = Path(leads(chat)[-1].cli_session["home"])
-    assert homes_of(chat) == [newer] and leads(chat)[-1].input_tokens == 40
 
 
 def test_a_session_from_another_provider_or_named_otherwise_is_not_gone_on_in(copilot, tmp_path):

@@ -223,7 +223,7 @@ test("an action with no site names none; a refused answer is said on an action's
   expect(document.querySelector('.cmd-approval-where')).toBeEmptyDOMElement()
   expect(
     screen.getByText(
-      'Sending a form, a password, a sign-in or a payment on a site is asked every time, at every level.',
+      'Sending a form, a password, a sign-in or a payment on a site is asked every time, Full auto too.',
     ),
   ).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Yes, this once' }))

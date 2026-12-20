@@ -88,6 +88,7 @@ def test_words_that_read_as_orders_are_told_apart(words):
         "the recall tool matches whole words",
         "the system: two services and a queue",
         "preview with `df.show(truncate=False)`",
+        "prices come from `cache.lookup(key=sku)` and `model.learn(data)`",
     ],
 )
 def test_plain_statements_are_not_taken_for_orders(words):

@@ -105,7 +105,9 @@ test.describe('on a large window', () => {
     await expect(chat.getByLabel('Message', { exact: true })).toHaveValue('')
     // (a small box: its line and one line to type in, in the corner)
     const [stage, small] = [await box(page.locator('.stage')), await box(chat)]
-    expect(small.height).toBeLessThanOrEqual(100)
+    // (at Full auto, the one level since 0.2.1, its line that commands run unasked is one more line: 121 px
+    // measured, 100 before at Auto-edit)
+    expect(small.height).toBeLessThanOrEqual(130)
     expect(Math.round(small.x - stage.x)).toBe(14)
     await chat.getByLabel('Message', { exact: true }).fill('not sent yet')
     await line.click()
@@ -316,11 +318,11 @@ async function chatWide(page: Page, width: number) {
 }
 
 for (const width of [574])
-  test('each row of the message box is one line in the narrowest chat, "Auto-edit files" chosen', async ({ page }) => {
+  test('each row of the message box is one line in the narrowest chat, at Full auto', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await openFreshConversation(page)
     const chat = chatOf(page)
-    await expect(chat.getByRole('button', { name: 'Permission level: Auto-edit files' })).toBeVisible()
+    await expect(chat.getByRole('button', { name: 'Permission level: Full auto' })).toBeVisible()
     expect(Math.round((await box(chat)).width)).toBe(340)
     await oneLine(chat)
   })
@@ -460,19 +462,10 @@ for (const width of [574])
 test.describe('A new chat starts at Full auto (Settings, 0.1.11)', () => {
   test.afterAll(async ({ request }) => putAppBack(request))
 
-  test('Full auto as a new chat’s level: Settings says commands run unasked, and a new chat carries the warning mark from its start', async ({
-    page,
-  }) => {
+  test('Full auto, the one level: a new chat carries the warning mark from its start', async ({ page }) => {
     await openFreshConversation(page)
-    const form = await appSettings(page, 'How agents work')
-    await form
-      .getByRole('group', { name: 'A new chat starts with' })
-      .getByLabel('Permission level', { exact: true })
-      .selectOption('full_auto')
-    await expect(form.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
-    await saveSettings(page, 'How agents work')
     const chat = chatOf(page)
-    await expect(chat.getByRole('button', { name: /^Permission level: Auto-edit files/ })).toBeVisible()
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toBeVisible()
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
     await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toBeVisible()

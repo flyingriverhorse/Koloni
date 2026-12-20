@@ -102,7 +102,7 @@ async function twoTurns(page: Page) {
 async function autoEdit(page: Page) {
   // (Once the new conversation is open: its own settings are on the page then.)
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
-  await level(page, 'auto_edit')
+  await level(page, 'full_auto')
 }
 
 test('a message goes on with the topic: Recent names it, the canvas draws this turn alone, and the Coder carries on with what it did', async ({

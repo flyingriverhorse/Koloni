@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import type { Command } from '../api/types'
 import { CardMore } from '../shell/CardMore'
 import { useSettings } from '../state/settings'
+import { PR_SAYS, PrSentBlock } from './CommandRow'
 import { placeLabel, stopsAfter } from './commandStatus'
 
 /** `disposable`: run once, and allow such deletes in every project from now on (coordination §4). `line`: run once, and
@@ -12,6 +13,19 @@ export type CommandDecision = 'once' | 'always' | 'disposable' | 'line' | 'rejec
 
 /** How a card of Full auto's judge starts its line (`risk_judge.CARD`), as the server's `cards` knows it too. */
 const JUDGE_SAYS = "KOLONİ's judge: "
+/** A card's reason: KOLONİ's sentence - and, where it shows what a pull request sends, that apart, in a quoted block. */
+function Reason({ said }: { said: string }) {
+  const sends = said.startsWith(PR_SAYS)
+  return (
+    <>
+      <div role="note" className="cmd-approval-danger">
+        <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
+        {sends ? PR_SAYS : said}
+      </div>
+      {sends && <PrSentBlock said={said} />}
+    </>
+  )
+}
 
 interface Props {
   command: Command
@@ -59,9 +73,8 @@ function CardNotes({ command, rememberable, offers }: { command: Command; rememb
       {offers && (
         <div>
           KOLONİ checked {command.disposable?.what}: disposable. Allow such deletes in every project runs this one, and
-          from now on, in every project, at Auto-edit and Full auto in a chat you watch, such deletes (clean worktrees
-          and merged branches you no longer use, build and cache folders) go without a card. {TURNED_OFF_IN} turns it
-          off.
+          from now on, in every project, in a chat you watch, such deletes (clean worktrees and merged branches you no
+          longer use, build and cache folders) go without a card. {TURNED_OFF_IN} turns it off.
         </div>
       )}
     </CardMore>
@@ -88,51 +101,9 @@ function useDecide(onDecide: Props['onDecide']) {
   return { busy, error, decide }
 }
 
-/** Slice 3b: the card of a test command the Orchestrator named, where Run once · Always run · Reject would be asked
- *  (`use_it`, the server's word): Use it makes it the project's own test command - no rule of the chat's -, Not this turns
- *  it down until the Orchestrator names another. Both are this card's own, sent as Always run and Reject are. */
-function UseIt({ command, onDecide }: Props) {
-  const { busy, error, decide } = useDecide(onDecide)
-  const folder = command.cwd && command.cwd !== '.' ? command.cwd : null
-  return (
-    <div className="cmd-approval">
-      <div className="kicker cmd-approval-kicker">
-        The Orchestrator says this project’s tests run with <code>{command.command}</code>
-        {folder && (
-          <>
-            {' '}
-            (in <code>{folder}/</code>)
-          </>
-        )}
-        . Use it?
-      </div>
-      <p className="card-said">
-        Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every
-        chat of this project. You can change that on the Project page.
-      </p>
-      <div className="change-actions">
-        <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('always')}>
-          <Check size={13} />
-          Use it
-        </button>
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>
-          <X size={13} />
-          Not this
-        </button>
-      </div>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Asks before a command runs: what, where, and whether to remember the answer - or, for a test command the
- *  Orchestrator named, whether to use it (`UseIt`). */
+/** Asks before a command runs: what, where, and whether to remember the answer. */
 export function CommandApproval(props: Props) {
-  return props.command.use_it ? <UseIt {...props} /> : <Ask {...props} />
+  return <Ask {...props} />
 }
 
 function Ask({ command, why, onDecide }: Props) {
@@ -146,19 +117,9 @@ function Ask({ command, why, onDecide }: Props) {
     <div className="cmd-approval">
       <div className="kicker cmd-approval-kicker">Run this command?</div>
       <pre className="mono cmd-approval-command">{command.command}</pre>
-      {command.danger && (
-        // (Deletes, overwrites a git remote or opens a secret file: no rule covers it.)
-        <div role="note" className="cmd-approval-danger">
-          <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
-          {command.danger}
-        </div>
-      )}
-      {why && why !== command.danger && (
-        <div role="note" className="cmd-approval-danger">
-          <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
-          {why}
-        </div>
-      )}
+      {/* (Deletes, overwrites a git remote or opens a secret file: no rule covers it.) */}
+      {command.danger && <Reason said={command.danger} />}
+      {why && why !== command.danger && <Reason said={why} />}
       <div className="cmd-approval-where">
         <span className="tag">{placeLabel(command)}</span>
         {command.cwd && command.cwd !== '.' && <span className="mono muted">in {command.cwd}</span>}

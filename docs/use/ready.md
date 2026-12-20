@@ -14,6 +14,17 @@ question off.
 
 ## Where you see what waits
 
+Since 0.2.1 what waits is shown **by the open project**, as [Chats](chats.md) lists its chats: Work, the
+panel, the rail's count and "2 more wait elsewhere" are the open project's - its chats' cards, its To-do
+and its memory -, and only its waiting chats are read. In a plain chat (one with no folder), or with no
+chat open, they are every project's chats' (To-do and memory are always the open project's). Pick
+**All projects** on the Chats page to see every project's chats here too; that one choice holds until KOLONİ is reloaded, which starts on the project again. A plain
+chat's cards are not shown in a project's Work: they are under **All projects**, as on Chats.
+
+Something that waits in a project that is not open is not lost: the **bell** says when it begins to
+wait while KOLONİ is open ("Orchestrator waits for you · …"), that project's tab over the canvas, where it has one, has an orange dot while one of its chats waits,
+and Chats under **All projects** says "Waits for your word" on its row.
+
 - **Work** on the left rail. When something waits, it shows the count. Its page has two tabs:
   **Ready for you** - what waits for your word and **Decided for you**, what was
   decided for you in the project, with **OK** and **Change** (see [Decisions](decisions.md)) - and
@@ -45,7 +56,8 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
   kept card's copy to take in), then one line on what was decided for you in
   the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
-- **Elsewhere** lists what waits in other chats, the To-do list and memory.
+- **Elsewhere** lists what waits in the project's other chats, its To-do list and memory (every
+  project's chats under **All projects**, or in a plain chat).
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
 <video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, Run once answers this chat, the page lists the other, and Open chat answers it there"></video>
@@ -73,13 +85,15 @@ Some ways in open a tab of their own:
 
 **Ready for you**, from the top:
 
-- **The greeting** and one line: how many things wait for your word.
+- **The greeting** and one line: how many things wait for your word. Over the greeting, "Ready for
+  you · this project" while it shows the open project's.
 - **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
-  **Ready to take in** and so on - and whose: a chat's row names its agent, "Coder asks" for its own
-  question or request, "for Coder" on KOLONİ's own card about it, such as its work waiting for
+  **Ready to take in** and so on - and whose: a chat's row names its agent, "Orchestrator asks" for its
+  own question ("Coder asks" for a request of an agent's, and on a question an earlier version put to
+  you - a sub-agent's question goes to the Orchestrator since 0.2.1), "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
   The buttons over the list show one kind at a time: **All**, **Chats**, **To-do**, **Memory** and
-  **Other folders**. When new To-do tasks are proposed, **Approve all** approves
+  **Other folders** (other projects' chats: there are some only under **All projects**). When new To-do tasks are proposed, **Approve all** approves
   them one by one.
 - **Decided for you**: the project's decisions, with **OK** and **Change** - see
   [Decisions](decisions.md).
@@ -110,7 +124,8 @@ To-do lists them under its cards.
 
 What waits:
 
-- **Chat cards** from every chat, including chats in other folders.
+- **Chat cards** from every chat of the open project; under **All projects**, or in a plain chat, from
+  every chat, including chats in other folders.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
   once, a row of **Decided for you**; it waits here as a proposal only where its words read like orders
@@ -123,26 +138,11 @@ What waits:
   card of its chat, under **Chats**. What a night parked is on record only and never runs: run it
   yourself, or ask in its chat.
 
-## A team's work: its lead's branch card
-
-Since 0.2.0 a recipe's work is its team lead's git branch, waiting on **one** card - the lead's - like
-any agent's branch: its files and **Merge** / **Discard** - its lead's report says which tests ran. The
-Orchestrator usually takes it in with `take_in` and says so; the card stays yours to merge or discard
-until then. Two teams, two cards. There is no **Teams' work is ready** card any more, no **Fix the
-findings** and no **Ask for changes**: to have the work changed, say so in the chat - the Orchestrator
-sends it back to the lead, which goes on on the same branch. See
-[How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends).
-
-A chat from before 0.2.0 may still show a **Teams' work is ready** card it asked then, answered or
-not: it only tells now. Work an answer kept for it waits as a kept copy, on its own card (**Take in** /
-**Discard**); KOLONİ deletes nothing of it by itself.
-
 ## The kinds of card
 
 | Card | Buttons | When |
 |---|---|---|
 | **Run this command?** | **Run once**, **Always run …**, **Reject** | Before an agent's command runs. |
-| **The Orchestrator says this project's tests run with `…`. Use it?** | **Use it**, **Not this** | KOLONİ's own test run would run a test command the Orchestrator named, in an answer to your own message below Full auto. **Use it** makes it the project's own test command; **Not this** turns it down. See [Checked › Asking](checked.md#asking). |
 | A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file. |
 | **Search the web?** | **Search once**, **Always allow searching in this conversation**, **Reject** | Before a web search. |
 | **Make this request?** | **Send once**, **Always allow GET to …**, **Reject** | Before a web request. |
@@ -156,12 +156,12 @@ not: it only tells now. Work an answer kept for it waits as a kept copy, on its 
 | **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
-| **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch - a team's recipe on its lead's. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
+| **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
 | **…'s changes did not reach the project — take in what it had changed?** (a kept card) | **Take in**, **Discard** | Work kept on disk as files, a copy or a branch's worktree (a card from before 0.2.0, or one kept where a branch's worktree could not be read or its work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still worked, or after a crash): **Take in** writes what your project did not change since, and lists the rest under **Copy by hand**. See [Taking work in](workspace.md#taking-work-in). |
 | **Take in …'s work?** | **Take in**, **Discard** | A sub-agent's work waits in a plain copy an older KOLONİ made. |
-| An agent's question itself, saying who asks (**Orchestrator asks**, **Coder asks**), or a title of KOLONİ's own such as **Allow this?** or **Go on with the recipe?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
+| An agent's question itself, saying who asks (**Orchestrator asks**; a sub-agent's question goes to the Orchestrator since 0.2.1, so **Coder asks** is a request or an earlier version's card), or a title of KOLONİ's own such as **Allow this?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
 | **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later work: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds up the answer. |
-| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**, or **Change →** another answer - **Change and redo →** once the agent that asked has finished; on an answer's **Not done: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | The Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the answer's [Not done](permissions.md#not-done-this-turn)), or every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
+| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**; on an earlier version's answer, **Change and redo →** once the agent that asked has finished; on an answer's **Not done: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | An earlier version's Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or the Orchestrator noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the answer's [Not done](permissions.md#not-done-this-turn)), or every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
 
 See [Permission levels](permissions.md) for when each card is asked.
 
@@ -172,26 +172,23 @@ These have a grey edge. Nothing waits on them.
 | Card | Buttons | When |
 |---|---|---|
 | **Text tried to give orders** | **False alarm** | Text from outside (a web page, an MCP tool's result, a file, another agent's message) looks like it tries to give the agent orders. It names the rule that matched, never the text. The agent was already told to take it as data; nothing was held back. **False alarm** is counted for that rule. See [Outside content](../security/model.md#outside-content). |
-| **Not all of …'s work reached the project** | none | Some of an agent's changes did not come in. Each file says why. |
+| **Not all of …'s work reached the project** | none | Some of an agent's changes did not come in. Each file says why. Not shown once a later card of the same branch was merged, unless you discarded it yourself. |
 
 ## When an answer ends, stops, or KOLONİ restarts { #when-a-turn-ends-stops-or-koloni-restarts }
 
 - When an answer ends or you stop it, what it asked and you did not answer is cancelled or rejected. An
   agent that works on after the Orchestrator's answer is not part of that: its cards and
   questions keep waiting for you, and its report wakes a new answer
-  ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
-  stays on its lead's branch, on its card.
-  A recipe's candidate no pick took in keeps its copy on disk where it is, said in the chat, with
-  no card; so does one that stopped before its end. A later answer never takes one of them in for
-  you, not even at Full auto
-  ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
+  ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under an answer of the Orchestrator's that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in
   the project yet: server.py waits in Ready for you - Take in to apply it." (of a branch's card, "…
   waits on its card in Ready for you - Merge puts it in."), or "Nothing reached the project." The line
   is written when the answer ends, from KOLONİ's records at that moment, and again when a kept copy
-  of its work is taken in or discarded later.
+  of its work is taken in or discarded later - or when an agent it opened in the background ends
+  after it, and that agent's work comes to wait on its card: the same line then names it (where the
+  answer ended with no line, its agent having written nothing yet, the line is written then, under it).
 - When KOLONİ starts again, work that was open is marked interrupted - an agent that worked in the
   background too, its work on its card. Nothing is ever run again by itself: a message that was still
   queued says "Not sent: KOLONİ restarted", and runs only when you press its **Send**; a report that

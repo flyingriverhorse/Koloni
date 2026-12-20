@@ -26,7 +26,7 @@ test('a chat whose turn ended while you were on Chats says "not seen" there unti
   })
   expect(sent.ok()).toBe(true)
   await expect(row).toContainText('Done · not seen', { timeout: 20_000 })
-  const now = page.getByRole('complementary', { name: 'Now every folder' })
+  const now = page.getByRole('complementary', { name: 'Now this project' })
   await expect(now.getByRole('img', { name: `“${title}”: done · not seen` })).toBeVisible()
 
   // Opened, it is seen.

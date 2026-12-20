@@ -1,4 +1,4 @@
-import type { Agent, Project, Provider, ToolCall } from '../api/types'
+import type { Agent, Provider, ToolCall } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 
 /**
@@ -44,23 +44,17 @@ export const NOT_WATCHED = 'Some of KOLONİ’s rules are not watched here'
 
 /**
  * K-native-not: which of KOLONİ's rules nobody watches for an agent whose CLI works with its own tools, as its
- * provider says for the way it ran (the backend's list) - and for the open project, where it runs its commands in
- * Docker: a CLI's own run on this machine. Null where nothing is skipped, and where that is not known (an API, a
- * provider renamed or gone).
+ * provider says for the way it ran (the backend's list). Null where nothing is skipped, and where that is not known (an
+ * API, a provider renamed or gone).
  * shortcut: the provider by its name, as the agent's record keeps it (it has no provider id); a renamed one says nothing.
  */
 export function notWatched(
-  app: {
-    providers: Pick<Provider, 'name' | 'not_watched' | 'not_watched_in_docker'>[]
-    projects: Pick<Project, 'id' | 'exec_location'>[]
-    projectId: string | null
-  },
+  app: { providers: Pick<Provider, 'name' | 'not_watched'>[] },
   agent: Pick<Agent, 'provider_name' | 'provider_mode'>,
 ): string[] | null {
   const mode = agent.provider_mode
   const provider = mode ? app.providers.find(p => p.name === agent.provider_name) : undefined
-  const docker = app.projects.find(p => p.id === app.projectId)?.exec_location === 'docker'
-  const rules = mode ? (docker ? provider?.not_watched_in_docker : provider?.not_watched)?.[mode] : undefined
+  const rules = mode ? provider?.not_watched?.[mode] : undefined
   return rules?.length ? rules : null
 }
 

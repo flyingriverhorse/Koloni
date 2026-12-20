@@ -12,6 +12,7 @@ import pytest
 from app.api import roles as roles_api
 from app.llm.model_client import EFFORTS, ModelUnavailable
 from app.shapes.schemas import Effort
+from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_model_anthropic import client_for
 from tests.test_reasoning_level_scenarios import (
@@ -123,7 +124,10 @@ def test_a_failed_asking_of_the_levels_is_said_fast_and_not_asked_again_for_a_wh
     started = time.monotonic()
     rows = client.get("/api/roles/models?levels=1")
     assert rows.status_code == 200 and {row["efforts"] for row in rows.json()} == {None}
-    assert time.monotonic() - started < 2
+    # (Guards a page held by a provider that does not answer: forever with no wait_for, 3 s per ask
+    # at the shipped LEVELS_SECONDS. Here the ask gives up at 0.2 s; the request around it went past
+    # 2 s on a loaded macOS runner - CI gets scaled()'s room.)
+    assert time.monotonic() - started < scaled(2)
     client.get("/api/roles/models?levels=1")
     assert len(asked) == 1  # one client for every role, asked once and then remembered
 

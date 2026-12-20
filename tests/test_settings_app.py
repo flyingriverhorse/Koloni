@@ -12,7 +12,6 @@ from app.shapes.schemas_settings import CHECKS_GONE_SAID, COMMIT_GONE_SAID, AppS
 from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
-    "lead_work": "itself",
     "full_auto_judge": False,
     "judge_risky": "ask",
     "when_away": "waits",
@@ -22,7 +21,6 @@ ONE_EACH = {
     "longest_command": 45,
     "hide_secrets": False,
     "canary": False,
-    "check_kinds": {"ui": True},
     "monthly_budget": 12.5,
     "turn_token_limit": 5000,
     "max_agents": 3,
@@ -42,7 +40,6 @@ ONE_EACH = {
 }
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
 SLICE_2 = {
-    "lead_work",
     "full_auto_judge",
     "judge_risky",
     "when_away",
@@ -85,7 +82,6 @@ def test_a_settings_row_with_the_scouts_follow_up_tasks_loads_and_says_nothing_o
 def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
-        "lead_work": "delegates",
         "full_auto_judge": True,
         "judge_risky": "refuse",
         "when_away": "lead",
@@ -95,7 +91,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "longest_command": 0,
         "hide_secrets": True,
         "canary": True,
-        "check_kinds": {},
         "monthly_budget": None,
         "turn_token_limit": None,
         "max_agents": None,
@@ -109,7 +104,7 @@ def test_a_new_app_has_a_projects_defaults(client):
         "search_order": "cli",
         "search_agy": False,
         "notify_desktop": False,
-        "new_chat_mode": "auto_edit",
+        "new_chat_mode": "full_auto",
         "new_chat_plan_first": False,
         "new_chat_provider_id": None,
         "new_chat_model_id": None,
@@ -211,7 +206,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         # (null where there is no none: refused, never a 200 that kept the old value)
         {"after_change": None},
         {"spawn_max_parallel": None},
-        {"check_kinds": None},
         {"lead_work": None},
         {"new_chat_mode": None},
         {"new_chat_mode": "yolo"},
@@ -224,6 +218,15 @@ def test_values_are_checked_as_a_projects_were(client, body):
     refused = client.patch("/api/settings", json={**body, "canary": False}, headers=OWN)
     assert refused.status_code == 422, refused.text
     assert client.get("/api/settings").json() == before
+
+
+def test_who_changes_the_files_is_gone_and_refused_by_name(client):
+    """0.2.1: the Orchestrator's Tools tiles say whether it writes - "Who changes the files" is
+    gone; a page left open from before is told so, never a 200 that wrote nothing."""
+    assert "lead_work" not in client.get("/api/settings").json()
+    for value in ("itself", "delegates"):
+        sent = client.patch("/api/settings", json={"lead_work": value}, headers=OWN)
+        assert sent.status_code == 422 and "Tools tiles" in sent.text, sent.text
 
 
 def test_every_chat_is_told(client, project_dir, monkeypatch):
@@ -263,9 +266,9 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
         app_settings(session).judge_risky = "?"
         session.commit()
     with pytest.raises(ValidationError):
-        client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN)
+        client.patch("/api/settings", json={"when_away": "waits"}, headers=OWN)
     with client.app.state.session_factory() as session:
-        assert app_settings(session).lead_work == "delegates"
+        assert app_settings(session).when_away == "lead"
 
 
 @pytest.mark.parametrize(
@@ -301,24 +304,25 @@ def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
 
 
 def test_a_chat_with_no_folder_follows_the_app(make_client):
-    """Q4 (the user's yes): a plain chat follows the app - a sub-agent asks as the app says, and
-    the Orchestrator answers for the user after the app's minutes (it always waited before)."""
+    """Q4 (the user's yes): a plain chat follows the app - a sub-agent asks as the app says. (Since
+    k-soru the card is the user's alone: the Orchestrator no longer answers it after the minutes.)"""
     from tests.test_agent_writes import wait_status
     from tests.test_chat_flow import text
-    from tests.test_lead_decides import CODER, held, lead_timers
+    from tests.test_spawn import spawn
+    from tests.turn_helpers import held, lead_timers
 
-    client, _model = make_client([CODER, text("never reached")])
+    client, _model = make_client([spawn("Coder", "sort the list"), text("never reached")])
     clock = held(client)
     app = {"spawn_approval": "always", "when_away": "lead", "away_minutes": 10}
     assert client.patch("/api/settings", json=app, headers=OWN).status_code == 200
     cid = client.post("/api/conversations", headers=OWN).json()["id"]
-    level = {"permission_mode": "auto_edit"}
+    level = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=level, headers=OWN).status_code == 200
     client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=OWN)
     # (Always ask: opening the Coder waits for the user - at Auto-edit "Ask when it matters" would not)
     wait_status(client, cid, "waiting_approval")
-    # (the Orchestrator may answer it once it waited the app's 10 minutes)
-    assert len(lead_timers(client.app.state.runner.call_later, 600.0)) == 1, clock.set
+    # (nothing is armed for the Orchestrator to answer it: the minutes open nothing any more)
+    assert lead_timers(client.app.state.runner.call_later, 600.0) == [], clock.set
 
 
 @pytest.mark.parametrize("body", [{"candidates_most": 2}, {"evolve_rounds": 6}])
@@ -348,14 +352,6 @@ def test_what_get_says_is_taken_back_as_it_is(client):
     sent = {name: value for name, value in said.items() if name in AppSettingsPatch.model_fields}
     answer = client.patch("/api/settings", json=sent, headers=OWN)
     assert answer.status_code == 200, answer.text
-
-
-def test_check_kinds_are_merged(client):
-    client.patch("/api/settings", json={"check_kinds": {"ui": True}}, headers=OWN)
-    done = client.patch("/api/settings", json={"check_kinds": {"docs": False}}, headers=OWN)
-    assert done.json()["check_kinds"] == {"ui": True, "docs": False}
-    done = client.patch("/api/settings", json={"check_kinds": {"ui": False}}, headers=OWN)
-    assert done.json()["check_kinds"] == {"ui": False, "docs": False}
 
 
 def test_old_settings_with_after_change_load(client):

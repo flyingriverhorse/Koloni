@@ -314,10 +314,56 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 | Level | What happens |
 |---|---|
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `revert`, `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards with their line: **Run** or **Reject**. **Always run** on the card works as for a command. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert`, unlike a `commit`, goes to the judge, which may let it run, give it a card or refuse it; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+
+**Only its own changes of a file.** Its `stage` with `own` stages only what the Orchestrator wrote in this chat
+of each file and leaves the rest - your unfinished block, say - uncommitted in the file, as `git add -p` would if
+you picked its lines yourself. KOLONİ builds that itself from its record of the chat's writes (it keeps the text
+of each): the file as git's index holds it, with the Orchestrator's writes since then put on it - each changed
+run of lines where it still stands unchanged there, a new line beside the one it followed or came before - and
+writes that to the index alone (no hook, no filter); the file in your folder is not touched, and `git diff`
+shows what stays. Its answer says what it did and that it is as KOLONİ's record has the chat's writes: "Staged your
+own changes in lib/text.js (1 changed part) as KOLONİ's record has them; the rest stays uncommitted in the file:
+lines 1-4 (git diff -- lib/text.js shows it). Look at git diff --cached -- lib/text.js before you commit." - where
+lines repeat right beside your edits, which lines its change took is not always certain, so it looks before it
+commits. Its line is `git add --patch --
+lib/text.js`, ordinary local git: at Full auto it runs with no card. A file whose change is all its own is staged
+whole, as a plain `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this
+chat"). Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence - the
+file is staged already (it unstages it first), a change of its own touches a line you changed too, a line of
+its own stands inside your block or beside it where lines repeat (a `}` like the `}` above it) so that it could
+belong in more than one place in git's copy, what it would stage adds or takes out lines its writes did not (lines
+it moved past yours can read as your line moved), a line it wrote was changed again after, the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, over 500 of its lines differ from git's copy, a filter runs on it,
+KOLONİ keeps only digests of a write there, a write of its deleted it, a write KOLONİ recorded by watching the
+folder while a CLI Orchestrator worked (what it saw change then can hold your own save too: such lines are never
+staged as its own), or its line ends in the folder and in git
+differ where git keeps them as they are (with `core.autocrlf` on, git turns them as it stages: that is done the
+same way - but a file with a CR that has no LF after it git keeps as it is, and it is not staged so) - and then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which
+you are asked about), or a question to you. A commit of what it staged so is no "staged only in part" one, and
+KOLONİ's line below says nothing of it.
+
+**Your uncommitted work in a file it commits.** The plain `stage` stages whole files. Where a file it stages, or
+one in a commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat -
+yours, or yours beside its own lines -, it still does what was asked, and its answer says so: look at the diff
+before committing; and, for a file that holds its own lines too, that to commit only those it unstages the file
+and stages it again with `own` (a file it never wrote has no lines of its own to stage: only the fact is said).
+A file in a commit that is staged only in part - your own work staged before, its edit on
+top, say - is said too: "…holds changes in lib/text.js that were staged only in part - KOLONİ cannot tell whose lines
+went in". Where a file in a commit holds both the Orchestrator's own changes and changes KOLONİ has no record of
+it making, where a commit holds a file the Orchestrator never wrote beside one it did (a `git commit -am` or `git
+add -A` that swept your unfinished work in with its own), or where a file is staged only in part, KOLONİ writes it down in a line of its own above the answer, for each such commit
+made in it - by the tool or by a `git commit` command -: "The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js
+and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, git reset --soft
+3f2a91c…~1 takes this commit and any after it back, with no change lost." It stays in sight beside the
+answer's folded steps. It names at most the first 20 files of a commit, and never a file over 2 MiB. A record, not a
+verdict: it is written also where you asked to commit everything, and where the Orchestrator changed the file again
+after the tool's commit. A commit of only files the Orchestrator never wrote - your own changes on a plain "commit my
+changes" - gets no line of KOLONİ's, by the tool or by a command: the Orchestrator is told of it at the commit by the
+git tool (a `git commit` command's commit has no such word), and the commit is in its answer. A file committed only in
+part, or changed again after a commit made by a command, is not looked at; nor is a merge, a revert, a pull or KOLONİ's own merge of an agent's branch. Your own commit made while the answer
+runs is looked at as one of the answer's.
 
 `revert` (since 0.2.0, when the Undo buttons went) is `git revert --no-edit <commit>`: one new commit,
 as you, that takes the commit's changes out - with none of your hooks, no signing and no merge driver.
@@ -360,7 +406,7 @@ once that agent has finished or to stop it first. A `drop` is done all the same:
 of the folder.
 
 The tool works on the project's own repository. In work done in a copy - a To-do
-task on its branch, a recipe's copy - it is not available: that work reaches the
+task on its branch, say - it is not available: that work reaches the
 project by your **Take in**.
 
 What no level and no word of yours opens for the tool:
@@ -369,21 +415,27 @@ What no level and no word of yours opens for the tool:
   Orchestrator is told you stage that yourself, here in the bar.
 - It does not commit while such a file is staged.
 - It does not push commits that bring one in.
-- A push that goes elsewhere than a plain `git push` would is a card at every level, Full auto too. So
-  is dropping a stash. A push to `main`, `master` or the remote's default branch is a card at
-  Auto-edit, whatever rule you keep; at Full auto it goes the door a typed push goes since 0.2.0 - your
-  sentence naming main, read by a judge model measured for that question (Codex's `gpt-6.2-astra`,
-  Claude Code's `sonnet`; with any other, a card)
-  ([two keys](permissions.md#two-keys-for-a-push)).
+- At Full auto its push and its pull request go on [one key](permissions.md#two-keys-for-a-push)
+  (0.2.1, no card): a sentence of yours in this chat that asks for this very push, as the judge model
+  reads your words - a push to `main`, `master` or the remote's default branch, or to another remote,
+  only where your sentence names it. Its no refuses it and the Orchestrator is told why; where the judge
+  cannot look, an ordinary push of the branch goes on the Orchestrator's own reading, said on its row -
+  a push to main or another remote does not go then. A push to a branch of another
+  name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
+  stash is a card at every level.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
-  publish it. A push sends nothing where the branch, its commits or its target changed while its card
-  waited, and a branch or remote whose name is not a plain name is yours to push.
-- In work done in a copy of the project (a To-do task's, a recipe's) the tool
+  publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
+  upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
+  Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before 0.2.1's k-push-4
+  none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
+  a branch or remote whose name is not a plain name is yours to push.
+- In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
-  own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
-  and, where there is a description, `--body=(N characters, not shown here)`: the description itself is
-  in the call's record. Title and description go out with each secret KOLONİ knows masked.
+  own action. Its line is `gh pr create --head … --base … --title=…` and, where there is a description,
+  `--body=(N characters, not shown here)`; its title and description, as they are sent, are shown under
+  its row and kept on record. Title and description go out with each secret KOLONİ knows masked; the
+  Orchestrator is told to write no `@name` and no closing word unless you asked for it.
 
 The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
 

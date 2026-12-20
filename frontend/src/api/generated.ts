@@ -28,6 +28,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/advisor/asks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Advisor Asks
+         * @description The user's most asks of an advisor paid per token in one answer (null: no limit).
+         */
+        get: operations["get_advisor_asks_api_advisor_asks_get"];
+        /**
+         * Put Advisor Asks
+         * @description The user's most asks of an advisor paid per token in one answer; null: no limit.
+         */
+        put: operations["put_advisor_asks_api_advisor_asks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/{agent_id}/approve": {
         parameters: {
             query?: never;
@@ -992,8 +1016,7 @@ export interface paths {
          * @description Change a chat's title, folder, permission level, settings, archived mark or model.
          *     From a request that does not say it is from the app's own page only the title, a lower
          *     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
-         *     change is 403 from there. A level other than Full auto is 409 while an agent works with its
-         *     own tools.
+         *     change is 403 from there.
          */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
@@ -1179,48 +1202,6 @@ export interface paths {
          *     takes it.
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/conversations/{conversation_id}/teams/{team_id}/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Finish Team
-         * @description The user's Finish now on a chat team's running recipe: its loop goes round no
-         *     more, and its work is at Ready for you with what was found so far.
-         */
-        post: operations["finish_team_api_conversations__conversation_id__teams__team_id__finish_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/conversations/{conversation_id}/teams/{team_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Team
-         * @description The user's Stop on one of a chat's teams: its agents stop at their next
-         *     step, its row says so; the other teams go on.
-         */
-        post: operations["stop_team_api_conversations__conversation_id__teams__team_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1557,7 +1538,7 @@ export interface paths {
         /**
          * Health
          * @description Whether a provider can be reached - the one given (the open conversation's), else
-         *     the default - and whether Docker can.
+         *     the default.
          */
         get: operations["health_api_health_get"];
         put?: never;
@@ -1729,10 +1710,9 @@ export interface paths {
          * Learn
          * @description Learn (again), in the background (202): its sources read and its guide written in the
          *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-         *     The page reads how it went. 409 while it learns already, for Project notes, for one that
-         *     reads the web in a project whose Docker has no network, where no model can learn it or its
-         *     model is over its provider's limit, and where KOLONİ is over its monthly budget unless
-         *     `over_budget` is set.
+         *     The page reads how it went. 409 while it learns already, for Project notes, where no model
+         *     can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
+         *     budget unless `over_budget` is set.
          */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
@@ -2561,11 +2541,10 @@ export interface paths {
         head?: never;
         /**
          * Patch Project
-         * @description Change a project's settings - where its commands run (Docker or this machine), the
-         *     command that scores an agent's work, how a team's branch reaches the user's, its secret
-         *     variables, its folders and teams. Every field is the user's to say, from the app's own page: not
-         *     a command's that an agent runs against the app's address. What changed is saved into the
-         *     folder's .koloni/ too. On the event loop, as everything that reaches the runner is.
+         * @description Change a project's settings - the command that scores an agent's work, its secret
+         *     variables, its folders. Every field is the user's to
+         *     say, from the app's own page: not a command's that an agent runs against the app's address. On
+         *     the event loop, as everything that reaches the runner is.
          */
         patch: operations["patch_project_api_projects__project_id__patch"];
         trace?: never;
@@ -3448,29 +3427,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/koloni/use": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Use Koloni
-         * @description The user's yes to the settings the folder's .koloni/settings.json asks for,
-         *     which may come from another machine: where its commands run is the user's to say. Only
-         *     to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
-         *     the file since, and what it says now has not been seen.
-         */
-        post: operations["use_koloni_api_projects__project_id__koloni_use_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{project_id}/map": {
         parameters: {
             query?: never;
@@ -3671,51 +3627,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/recipes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Folder Recipe
-         * @description Kept in the folder's `.koloni/recipes/`, in git with it, under a file named after it.
-         */
-        post: operations["create_folder_recipe_api_projects__project_id__recipes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/recipes/{file}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Change Folder Recipe
-         * @description shortcut: a recipe renamed keeps its file's name; rename the file too if that confuses
-         *     someone reading the folder.
-         */
-        put: operations["change_folder_recipe_api_projects__project_id__recipes__file__put"];
-        post?: never;
-        /**
-         * Delete Folder Recipe
-         * @description Delete a recipe kept in the folder; 404 if it is not there.
-         */
-        delete: operations["delete_folder_recipe_api_projects__project_id__recipes__file__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{project_id}/reveal": {
         parameters: {
             query?: never;
@@ -3752,47 +3663,6 @@ export interface paths {
          */
         put: operations["set_rules_api_projects__project_id__rules_put"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/shared": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Shared Files
-         * @description The files in the teams' shared folder, for the canvas.
-         */
-        get: operations["shared_files_api_projects__project_id__shared_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/shared/take": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Take Shared
-         * @description Take a file of the shared folder into the project (the user's word: from the app's own
-         *     page only); answers with its path.
-         */
-        post: operations["take_shared_api_projects__project_id__shared_take_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4240,27 +4110,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/questions/{question_id}/change": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Change
-         * @description The user's own answer in place of the Lead's, to the agent that asked while it is at
-         *     work; on record as the user's (the next turn's Lead reads it so), and looked at, as with OK.
-         */
-        post: operations["change_api_questions__question_id__change_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/questions/{question_id}/ok": {
         parameters: {
             query?: never;
@@ -4276,127 +4125,6 @@ export interface paths {
          */
         post: operations["ok_api_questions__question_id__ok_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/questions/{question_id}/typing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Typing
-         * @description Away: the user types this question's answer - the Lead does not decide it for them
-         *     until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing).
-         */
-        post: operations["typing_api_questions__question_id__typing_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recipes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Recipes
-         * @description KOLONİ's own, the ready ones first; with a project, its folder's own after them. Also
-         *     whom "Or write it" asks (`writer`) and the recipes that could not be read (`broken`).
-         */
-        get: operations["list_recipes_api_recipes_get"];
-        put?: never;
-        /**
-         * Create Recipe
-         * @description Save a recipe, once it can run (422 says where it cannot); 409 for a name already taken.
-         */
-        post: operations["create_recipe_api_recipes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recipes/draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Draft Recipe
-         * @description A balanced model (else the Lead's) asked once, with no tools, to draw the user's
-         *     sentence as a recipe: the draft is shown on the board, and saved only when the user saves
-         *     it.
-         *     shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
-         *     there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
-         *     counts toward that provider's limits and KOLONİ's budget.
-         */
-        post: operations["draft_recipe_api_recipes_draft_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recipes/ready": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Bring Back Ready
-         * @description Add the ready recipes named (none named: each not here) whose name is free, drawn as today;
-         *     422 for a name that is no ready recipe.
-         */
-        post: operations["bring_back_ready_api_recipes_ready_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recipes/{recipe_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Change Recipe
-         * @description Change a saved recipe; 409 for a ready one (save a copy) or a name already taken; 422
-         *     where it cannot run.
-         */
-        put: operations["change_recipe_api_recipes__recipe_id__put"];
-        post?: never;
-        /**
-         * Delete Recipe
-         * @description Delete a saved recipe, a ready one too (`bring_back` adds it again); no team or chat keeps
-         *     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
-         *     shortcut: a project's New chats' teams and an away night's job still name it and quietly run
-         *     the team's default; say so on the Project page and the night's card once a user is caught out
-         *     by it.
-         */
-        delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4548,14 +4276,14 @@ export interface paths {
         post?: never;
         /**
          * Delete Role
-         * @description Delete a role of the user's; 409 for a built-in role or a team's lead.
+         * @description Delete a role of the user's; 409 for a built-in role.
          */
         delete: operations["delete_role_api_roles__role_id__delete"];
         options?: never;
         head?: never;
         /**
          * Patch Role
-         * @description Change a role: its name, words, tools, model, limits, kind, tier rule, teams, MCP servers
+         * @description Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
          *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
          *     refused; 409 for a name already taken.
          */
@@ -4658,74 +4386,6 @@ export interface paths {
          *     agent of it works on after its answer (its own Stop, or Stop everything, ends that).
          */
         post: operations["cancel_run_api_runs__run_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/check/put-back": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put Back Check
-         * @description Put back: the files that changed while KOLONİ's own run of this turn went on, as
-         *     they were when it started - each only where it is still as the run left it (the user's
-         *     click; KOLONİ never puts one back by itself). What was put back, and what not with why.
-         */
-        post: operations["put_back_check_api_runs__run_id__check_put_back_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/check/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Check
-         * @description "Stop this check": the turn's test run that runs now - its related
-         *     tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
-         *     finished stays. The user's, from the app's own page, at every level.
-         */
-        post: operations["stop_check_api_runs__run_id__check_stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/ci/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve Ci
-         * @description "Run these": the CI lines this turn's row showed are approved - exactly
-         *     those, the user's own approval from the app's page; run_checks runs them from then on. The
-         *     offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
-         *     row, be the project's offer still, and its workflow files be as they are now -
-         *     else 409, offered again after the next change (another turn may have offered other lines).
-         */
-        post: operations["approve_ci_api_runs__run_id__ci_approve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4854,12 +4514,12 @@ export interface paths {
         head?: never;
         /**
          * Patch Settings
-         * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
-         *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
-         *     your secrets commands see, which kinds of work run_checks checks, the budget and the limits, the
-         *     search and the notifications, what a new chat starts with - in every project and chat: the
-         *     user's to say from the app's own page, never a command's that an agent runs against the app's
-         *     address. Every open chat is told.
+         * @description The follow-up tasks, Full auto's judge, who answers while you are away, when a sub-agent
+         *     asks, the deletes that go without a card, the longest command, what of your secrets commands
+         *     see, the budget and the limits, the search and the
+         *     notifications, what a new chat starts with - in every project and chat: the user's to say from
+         *     the app's own page, never a command's that an agent runs against the app's address. Every open
+         *     chat is told.
          */
         patch: operations["patch_settings_api_settings_patch"];
         trace?: never;
@@ -4984,152 +4644,6 @@ export interface paths {
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
     };
-    "/api/teams": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Teams
-         * @description Every team, oldest first.
-         */
-        get: operations["teams_api_teams_get"];
-        put?: never;
-        /**
-         * Create Team
-         * @description Make a team, with its own lead and the default stages; 409 for a name already taken.
-         */
-        post: operations["create_team_api_teams_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/teams/{team_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Team
-         * @description Delete a team and its lead. Its roles stay, and so do a chat's other rows: one with
-         *     no row left works with every team. It is no project's default for new chats any more.
-         */
-        delete: operations["delete_team_api_teams__team_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Change Team
-         * @description Rename a team (its lead is renamed with it; 409 for a name already taken), switch its
-         *     lead on or off (`lead_on`), set whether its lead may pick (`lead_may_pick`), or set its default
-         *     recipe (null takes it away; 422 for a recipe that is not one of KOLONİ's).
-         */
-        patch: operations["change_team_api_teams__team_id__patch"];
-        trace?: never;
-    };
-    "/api/teams/{team_id}/roles/{role_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Place Role
-         * @description A role in this stage of the team: in the team too, if it was not. One stage a team.
-         */
-        put: operations["place_role_api_teams__team_id__roles__role_id__put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/teams/{team_id}/stages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Order Stages
-         * @description Set the order of the team's stages: `order` names every stage, each once (422).
-         */
-        put: operations["order_stages_api_teams__team_id__stages_put"];
-        /**
-         * Add Stage
-         * @description Add a stage at the end of the team's.
-         */
-        post: operations["add_stage_api_teams__team_id__stages_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/teams/{team_id}/stages/{stage_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete Stage
-         * @description A stage goes; its roles stay in the team, in the first stage left.
-         */
-        delete: operations["delete_stage_api_teams__team_id__stages__stage_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Change Stage
-         * @description Rename a stage, or set whether its roles work at once, side by side, or one after
-         *     another.
-         */
-        patch: operations["change_stage_api_teams__team_id__stages__stage_id__patch"];
-        trace?: never;
-    };
-    "/api/test-load": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Test Load
-         * @description How many of KOLONİ's own test runs go at once, and how many test processes each may start.
-         */
-        get: operations["read_test_load_api_test_load_get"];
-        /**
-         * Set Test Load
-         * @description How many of KOLONİ's own test runs go at once, and how many test
-         *     processes each may start - the user's to say (the machine's load). A run already going keeps
-         *     what it had.
-         */
-        put: operations["set_test_load_api_test_load_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/tiers": {
         parameters: {
             query?: never;
@@ -5165,7 +4679,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Call
-         * @description Approve a tool call that waits on the user (new role, outside path, skill).
+         * @description Approve a tool call that waits on the user (outside path, skill).
          */
         post: operations["approve_call_api_tool_calls__call_id__approve_post"];
         delete?: never;
@@ -5385,6 +4899,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AdvisorAsks
+         * @description The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
+         *     `advisor.ASKS_RANGE`, written again here and in AppRows.tsx); null: no limit. An advisor on a
+         *     subscription, a plan or this machine is never counted.
+         */
+        AdvisorAsks: {
+            /** Asks Most */
+            asks_most?: number | null;
+        };
+        /**
          * AdvisorOut
          * @description The Advisor model setting: the user's choice and what may be chosen.
          */
@@ -5587,7 +5111,7 @@ export interface components {
             /** Answer */
             answer: string;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
         };
         /**
          * AnswerLanguage
@@ -5611,13 +5135,6 @@ export interface components {
             canary: boolean;
             /** Candidates Most */
             candidates_most: number;
-            /**
-             * Check Kinds
-             * @default {}
-             */
-            check_kinds: {
-                [key: string]: boolean;
-            };
             /** Discussion Budget */
             discussion_budget: number | null;
             /** Disposable Deletes */
@@ -5633,11 +5150,6 @@ export interface components {
              * @enum {string}
              */
             judge_risky: "refuse" | "ask";
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
             /** Longest Command */
             longest_command: number;
             /** Max Agents */
@@ -5646,9 +5158,9 @@ export interface components {
             monthly_budget: number | null;
             /**
              * New Chat Mode
-             * @enum {string}
+             * @constant
              */
-            new_chat_mode: "auto_edit" | "full_auto";
+            new_chat_mode: "full_auto";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
             /** New Chat Plan First */
@@ -5699,10 +5211,6 @@ export interface components {
             canary?: boolean | null;
             /** Candidates Most */
             candidates_most?: number | null;
-            /** Check Kinds */
-            check_kinds?: {
-                [key: string]: boolean;
-            } | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
             /** Disposable Deletes */
@@ -5715,8 +5223,6 @@ export interface components {
             hide_secrets?: boolean | null;
             /** Judge Risky */
             judge_risky?: ("refuse" | "ask") | null;
-            /** Lead Work */
-            lead_work?: ("delegates" | "decides" | "itself") | null;
             /** Longest Command */
             longest_command?: number | null;
             /** Max Agents */
@@ -5724,7 +5230,7 @@ export interface components {
             /** Monthly Budget */
             monthly_budget?: number | null;
             /** New Chat Mode */
-            new_chat_mode?: ("auto_edit" | "full_auto") | null;
+            new_chat_mode?: "full_auto" | null;
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
@@ -6179,8 +5685,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Everyone */
-            everyone: boolean;
             /** Id */
             id: string;
             /** Koloni */
@@ -6191,10 +5695,6 @@ export interface components {
             run_id: string;
             /** Seq */
             seq: number;
-            /** Team */
-            team: string | null;
-            /** Team Id */
-            team_id: string | null;
         };
         /** BoardTurn */
         BoardTurn: {
@@ -6265,34 +5765,6 @@ export interface components {
             name: string;
             /** On */
             on: boolean;
-        };
-        /** CandidateModel */
-        CandidateModel: {
-            /** Model Id */
-            model_id?: string | null;
-            /** Provider Id */
-            provider_id: string;
-        };
-        /**
-         * CandidatesPick
-         * @description A pick of a step's candidates: the one picked (an agent id), whose word it was, and the
-         *     work that went on - the pick, or the work kept from a round before that it did not beat.
-         */
-        CandidatesPick: {
-            /** Agent */
-            agent: string;
-            /**
-             * By
-             * @enum {string}
-             */
-            by: "user" | "orchestrator" | "koloni" | "judge";
-            /** Goes On */
-            goes_on: string;
-            /**
-             * Said
-             * @default
-             */
-            said: string;
         };
         /**
          * CandidatesWish
@@ -6464,168 +5936,6 @@ export interface components {
             /** Web */
             web: components["schemas"]["AllowedWebOut"][];
         };
-        /** ChatTeamIn */
-        ChatTeamIn: {
-            /**
-             * No Recipe
-             * @default false
-             */
-            no_recipe: boolean;
-            /** Recipe Id */
-            recipe_id?: string | null;
-            /** Team Id */
-            team_id: string;
-        };
-        /** ChatTeamOut */
-        ChatTeamOut: {
-            /**
-             * No Recipe
-             * @default false
-             */
-            no_recipe: boolean;
-            /**
-             * Picked By
-             * @enum {string}
-             */
-            picked_by: "lead" | "user";
-            /** Recipe Id */
-            recipe_id: string | null;
-            state?: components["schemas"]["ChatTeamState"] | null;
-            /** Team Id */
-            team_id: string;
-            /** Why */
-            why: string | null;
-        };
-        /** ChatTeamState */
-        ChatTeamState: {
-            /**
-             * Agents
-             * @default []
-             */
-            agents: string[];
-            /** Ended Ready */
-            ended_ready?: boolean | null;
-            /** Judge Rounds */
-            judge_rounds?: components["schemas"]["JudgeRound"][];
-            /**
-             * Passes
-             * @default []
-             */
-            passes: components["schemas"]["RecipePass"][];
-            /** Pick Rounds */
-            pick_rounds?: components["schemas"]["CandidatesPick"][];
-            /**
-             * Recipe
-             * @default
-             */
-            recipe: string;
-            /** Run Id */
-            run_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "running" | "ready" | "done" | "in" | "failed" | "stopped" | "interrupted" | "waiting";
-            /**
-             * Steps
-             * @default []
-             */
-            steps: components["schemas"]["RecipePart"][];
-            /**
-             * Team
-             * @default
-             */
-            team: string;
-            /** Why */
-            why?: string | null;
-        };
-        /** CheckedCounts */
-        CheckedCounts: {
-            /** Failed */
-            failed: number;
-            /** Passed */
-            passed: number;
-            /** Skipped */
-            skipped: number;
-            /** Unit */
-            unit: string;
-        };
-        /**
-         * CheckedLook
-         * @description One look of a pass: KOLONİ's agent, its role and the verdict KOLONİ acted on (None: it did
-         *     not look) - and its report's own word where that differs (a MERGE with a blocking finding; "no
-         *     verdict line", a hold).
-         */
-        CheckedLook: {
-            /** Agent Id */
-            agent_id: string;
-            /** Role */
-            role: string;
-            /** Said */
-            said?: string | null;
-            /** Verdict */
-            verdict: string | null;
-        };
-        /**
-         * CheckedPass
-         * @description One pass of KOLONİ's checks of a turn (`app.checked.proof.new_pass`), as it happened:
-         *     the canvas draws its loop from these, never from the order agents were opened in.
-         */
-        CheckedPass: {
-            /** Fixers */
-            fixers: string[];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "check" | "asked";
-            /** Looks */
-            looks: components["schemas"]["CheckedLook"][];
-            /** N */
-            n: number;
-            /** Sent */
-            sent: ("fix" | "ask") | null;
-            /** Tests */
-            tests: ("passed" | "failed") | null;
-            /** Why */
-            why: string | null;
-        };
-        /**
-         * CheckedRow
-         * @description One line of a turn's Checked section (`app.checked.proof.Row`).
-         */
-        CheckedRow: {
-            /** Command */
-            command: string | null;
-            counts?: components["schemas"]["CheckedCounts"] | null;
-            /** Kind */
-            kind: string;
-            /** Merge Id */
-            merge_id?: string | null;
-            /** Offer */
-            offer?: string | null;
-            /** Question */
-            question?: string | null;
-            /** Reason */
-            reason?: ("on_hold" | "kinds" | "undone" | "left_alone") | null;
-            /** Started At */
-            started_at: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "passed" | "failed" | "running" | "not_run" | "timed_out" | "note";
-            /** Text */
-            text: string;
-        };
-        /**
-         * CiApproveIn
-         * @description The user's approval of the offer Run these, named by `offer`: only it is approved.
-         */
-        CiApproveIn: {
-            /** Offer */
-            offer: string;
-        };
         /**
          * ClaimOut
          * @description A file of the project that an agent of a running turn holds until its work is
@@ -6714,11 +6024,6 @@ export interface components {
             timeout_seconds: number;
             /** Tool Call Id */
             tool_call_id: string | null;
-            /**
-             * Use It
-             * @default false
-             */
-            use_it: boolean;
             /** Web Off */
             web_off: boolean;
         };
@@ -6792,7 +6097,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("auto_edit" | "full_auto") | null;
+            permission_mode?: "full_auto" | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -6829,9 +6134,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @enum {string}
+             * @constant
              */
-            permission_mode: "auto_edit" | "full_auto";
+            permission_mode: "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -6845,13 +6150,6 @@ export interface components {
              * @default 0
              */
             reports: number;
-            /** Teams */
-            teams: components["schemas"]["ChatTeamOut"][];
-            /**
-             * Teams Mode
-             * @enum {string}
-             */
-            teams_mode: "lead" | "manual" | "none";
             /** Title */
             title: string;
             /**
@@ -6885,9 +6183,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @enum {string}
+             * @constant
              */
-            permission_mode: "auto_edit" | "full_auto";
+            permission_mode: "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -6896,13 +6194,6 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
-            /** Teams */
-            teams: components["schemas"]["ChatTeamOut"][];
-            /**
-             * Teams Mode
-             * @enum {string}
-             */
-            teams_mode: "lead" | "manual" | "none";
             /** Title */
             title: string;
             /**
@@ -6931,7 +6222,7 @@ export interface components {
             /** Part */
             part?: string | null;
             /** Permission Mode */
-            permission_mode?: ("auto_edit" | "full_auto") | null;
+            permission_mode?: "full_auto" | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -6940,10 +6231,6 @@ export interface components {
             provider_id?: string | null;
             /** Read In */
             read_in?: string[] | null;
-            /** Teams */
-            teams?: components["schemas"]["ChatTeamIn"][] | null;
-            /** Teams Mode */
-            teams_mode?: ("lead" | "manual" | "none") | null;
             /** Title */
             title?: string | null;
         };
@@ -8203,10 +7490,6 @@ export interface components {
             api_hash: string | null;
             /** Desktop Available */
             desktop_available: boolean;
-            /** Docker Available */
-            docker_available: boolean;
-            /** Docker Error */
-            docker_error: string | null;
             /** Error */
             error: string | null;
             /** Model Base Url */
@@ -8230,8 +7513,7 @@ export interface components {
         };
         /**
          * HistoryCount
-         * @description How a role's agents, or a team's or a recipe's runs, ended: done, failed or stopped,
-         *     or still in progress.
+         * @description How a role's agents ended: done, failed or stopped, or still in progress.
          */
         HistoryCount: {
             /**
@@ -8269,8 +7551,6 @@ export interface components {
             model_id: string | null;
             /** Provider Name */
             provider_name: string | null;
-            /** Recipes */
-            recipes: string[];
             /** Role Name */
             role_name: string;
             /**
@@ -8278,8 +7558,6 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
-            /** Teams */
-            teams: string[];
         };
         /**
          * HoldOut
@@ -8371,39 +7649,6 @@ export interface components {
             provider_id: string | null;
         };
         /**
-         * JudgeRound
-         * @description Where the Judge was due at a pick of a step's candidates (`candidates_pick.on_canvas`).
-         */
-        JudgeRound: {
-            /**
-             * Asked
-             * @default true
-             */
-            asked: boolean;
-            /** Kept */
-            kept?: string | null;
-            /** Line */
-            line?: string | null;
-            /** Model */
-            model?: string | null;
-            /**
-             * Names
-             * @default {}
-             */
-            names: {
-                [key: string]: string;
-            };
-            /** Read */
-            read: string[];
-            /**
-             * Readings
-             * @default []
-             */
-            readings: {
-                [key: string]: number;
-            }[];
-        };
-        /**
          * Judged
          * @description What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran), "risky"
          *     (it got its card; `why` is the judge's sentence, or
@@ -8412,8 +7657,14 @@ export interface components {
          *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
          *     off: every judge model asked was refused by its provider for want of room - `why` names the
          *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
-         *     the same line and file, in the going-on turn they opened). A push let go on two keys also
-         *     has `quote` and `source` "message": the user's sentence the push question found.
+         *     the same line and file, in the going-on turn they opened). A push let go on the push question
+         *     (0.2.1, one key) also has `quote` and `source` "message": the user's sentence the judge
+         *     quoted ("" where its yes quoted none), `why` the judge's own - or, where the judge could not
+         *     look and it went on the Orchestrator's own reading, `unjudged`: why it could not; `pr` where it
+         *     is a pull request (its branch and the one it goes into), `by` the sub-agent that pushed from
+         *     its worktree, `secrets` the files named like secrets it sent (shown to the judge). A push
+         *     refused (`not_pushed`, "refuse"): `why` says why, in KOLONİ's words - the push question's no,
+         *     or a hold of KOLONİ's own.
          *     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
          *     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
          *     quoted the user): such a record still loads, and its card is the plain one.
@@ -8421,6 +7672,8 @@ export interface components {
          *     (Decided for you).
          */
         Judged: {
+            /** By */
+            by?: string | null;
             /**
              * Kind
              * @default
@@ -8432,11 +7685,19 @@ export interface components {
              * @default
              */
             model: string;
+            /** Not Pushed */
+            not_pushed?: boolean | null;
+            /** Pr */
+            pr?: {
+                [key: string]: string;
+            } | null;
             /**
              * Quote
              * @default
              */
             quote: string;
+            /** Secrets */
+            secrets?: string[] | null;
             /**
              * Seen
              * @default false
@@ -8448,6 +7709,8 @@ export interface components {
              * @enum {string}
              */
             source: "preferences" | "rules" | "message" | "";
+            /** Unjudged */
+            unjudged?: string | null;
             /**
              * Verdict
              * @enum {string}
@@ -8623,40 +7886,16 @@ export interface components {
             topic: string;
         };
         /**
-         * KoloniAsks
-         * @description What a folder's .koloni/settings.json may say: checked by this very type as
-         *     it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
-         *     is not one: the record holds none for these.
-         */
-        KoloniAsks: {
-            /** Docker Image */
-            docker_image?: string | null;
-            /** Docker Network */
-            docker_network?: boolean;
-            /**
-             * Exec Location
-             * @enum {string}
-             */
-            exec_location?: "host" | "docker";
-        };
-        /**
          * KoloniOut
          * @description The folder's `.koloni/`, kept in git with it.
          */
         KoloniOut: {
-            asks: components["schemas"]["KoloniAsks"];
             /** Broken */
             broken: string[];
             /** Rules */
             rules: string | null;
             /** Rules Kept */
             rules_kept: boolean;
-            /** Settings Kept */
-            settings_kept: boolean;
-        };
-        /** KoloniUseIn */
-        KoloniUseIn: {
-            asks: components["schemas"]["KoloniAsks"];
         };
         /**
          * LastRun
@@ -8680,7 +7919,7 @@ export interface components {
             /** Project Id */
             project_id: string;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -9313,6 +8552,8 @@ export interface components {
         MergeCommitOut: {
             /** Asks */
             asks?: ("hooks" | "config")[] | null;
+            /** Body */
+            body?: string | null;
             /** Holds */
             holds?: string | null;
             /** Message */
@@ -9321,6 +8562,8 @@ export interface components {
             notes?: string[] | null;
             /** Pushed */
             pushed?: string | null;
+            /** Pushed Title */
+            pushed_title?: string | null;
             /** Sha */
             sha?: string | null;
             /**
@@ -9405,11 +8648,15 @@ export interface components {
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
          *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-         *     development build's stored `tests` / `although` / `moved` are not read.
+         *     development build's stored `tests` / `although` / `moved` are not read. Which way it went is
+         *     the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
+         *     of its discard, the folder it kept on disk - one holding what git does not.
          */
         MergeTakenOut: {
             /** By */
             by?: "orchestrator" | null;
+            /** Left */
+            left?: string | null;
             /** Said */
             said?: string | null;
             /**
@@ -9456,7 +8703,7 @@ export interface components {
              */
             save_to_project: boolean;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -9474,8 +8721,6 @@ export interface components {
             board_post_id: string | null;
             /** By Koloni */
             by_koloni?: boolean | null;
-            /** Checked */
-            checked?: components["schemas"]["CheckedRow"][] | null;
             /** Content */
             content: string;
             /** Conversation Id */
@@ -9493,8 +8738,7 @@ export interface components {
             from_agent_id: string | null;
             /** Id */
             id: string;
-            /** Passes */
-            passes?: components["schemas"]["CheckedPass"][] | null;
+            question?: components["schemas"]["QuestionNoteOut"] | null;
             /** Record */
             record?: string | null;
             /**
@@ -9663,7 +8907,7 @@ export interface components {
         /**
          * NewChatIn
          * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-         *     a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
+         *     a chat), each in place of Settings' - left out: as Settings say. From
          *     elsewhere only what narrows is taken (`conversations._made`).
          */
         NewChatIn: {
@@ -9672,7 +8916,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("auto_edit" | "full_auto") | null;
+            permission_mode?: "full_auto" | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Provider Id */
@@ -9883,27 +9127,6 @@ export interface components {
             path: string;
         };
         /**
-         * PendingRoleOut
-         * @description A role an agent asked to create and the user has not decided on yet.
-         */
-        PendingRoleOut: {
-            /** Agent Id */
-            agent_id: string;
-            /** Description */
-            description: string;
-            /** Instructions */
-            instructions: string;
-            knowledge?: components["schemas"]["Knowledge"] | null;
-            /** Name */
-            name: string;
-            /** Run Id */
-            run_id: string;
-            /** Tool Call Id */
-            tool_call_id: string;
-            /** Tools */
-            tools: string[];
-        };
-        /**
          * PendingSkillOut
          * @description A skill an agent asked to add, and the roles to give it, not decided on yet.
          */
@@ -9972,11 +9195,6 @@ export interface components {
             /** Tool Call Id */
             tool_call_id: string;
         };
-        /** Placed */
-        Placed: {
-            /** Stage Id */
-            stage_id: string;
-        };
         /**
          * PlanApproveIn
          * @description The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed).
@@ -9988,7 +9206,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
             /** Text */
             text?: string | null;
         };
@@ -10219,15 +9437,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Docker Image */
-            docker_image: string | null;
-            /** Docker Network */
-            docker_network: boolean;
-            /**
-             * Exec Location
-             * @enum {string}
-             */
-            exec_location: "host" | "docker";
             /** Git Start */
             git_start?: string | null;
             /**
@@ -10252,24 +9461,9 @@ export interface components {
             read_in: string[];
             /** Root Path */
             root_path: string;
-            /** Teams */
-            teams: components["schemas"]["ChatTeamIn"][];
-            /**
-             * Teams Mode
-             * @enum {string}
-             */
-            teams_mode: "lead" | "manual" | "none";
             /** Test Commands */
             test_commands: {
                 [key: string]: string;
-            };
-            /** Test Runs */
-            readonly test_runs: components["schemas"]["RunNow"][];
-            /** Tests Found */
-            tests_found: {
-                [key: string]: {
-                    [key: string]: unknown;
-                };
             };
         };
         /**
@@ -10300,14 +9494,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Docker Image */
-            docker_image?: string | null;
-            /** Docker Network */
-            docker_network?: boolean | null;
-            /** Exec Location */
-            exec_location?: ("host" | "docker") | null;
-            /** Forget Tests Found */
-            forget_tests_found?: boolean | null;
             /** Measure Command */
             measure_command?: string | null;
             /** Memory Links */
@@ -10316,10 +9502,6 @@ export interface components {
             pass_env?: string | null;
             /** Read In */
             read_in?: string[] | null;
-            /** Teams */
-            teams?: components["schemas"]["ChatTeamIn"][] | null;
-            /** Teams Mode */
-            teams_mode?: ("lead" | "manual" | "none") | null;
         };
         /**
          * ProjectPathIn
@@ -10455,10 +9637,6 @@ export interface components {
             not_watched?: {
                 [key: string]: string[];
             } | null;
-            /** Not Watched In Docker */
-            not_watched_in_docker?: {
-                [key: string]: string[];
-            } | null;
             /** Note */
             note: string | null;
             /** Off Why */
@@ -10538,6 +9716,36 @@ export interface components {
             /** Tools Supported */
             tools_supported: boolean | null;
         };
+        /**
+         * QuestionNoteOut
+         * @description What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
+         *     "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat
+         *     line where it was never put to the Orchestrator. `row`: its Talk row; `outcome` once it ended -
+         *     on any of its notes -, and `answer_row` the answer's Talk row, once the asker's ask_user
+         *     returned with it.
+         */
+        QuestionNoteOut: {
+            /** Answer Row */
+            answer_row?: string | null;
+            /** Asker Id */
+            asker_id: string;
+            /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /** Outcome */
+            outcome?: ("answered" | "unanswered" | "in_reply") | null;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "asked" | "reminder" | "ended" | "line";
+            /** Row */
+            row?: string | null;
+            /** Text */
+            text: string;
+        };
         /** QuestionOut */
         QuestionOut: {
             /** Agent Id */
@@ -10569,7 +9777,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked" | "went_on";
             /** Tool Call Id */
             tool_call_id: string | null;
         };
@@ -10611,324 +9819,6 @@ export interface components {
             lines: components["schemas"]["RawLine"][];
             /** More */
             more: boolean;
-        };
-        /** ReadyAdded */
-        ReadyAdded: {
-            /** Added */
-            added: string[];
-            /** Skipped */
-            skipped: {
-                [key: string]: string;
-            };
-        };
-        /** ReadyIn */
-        ReadyIn: {
-            /** Names */
-            names?: string[] | null;
-        };
-        /** RecipeAgents */
-        RecipeAgents: {
-            /** Least */
-            least: number;
-            /** Most */
-            most: number;
-        };
-        /** RecipeArrow */
-        RecipeArrow: {
-            /** From */
-            from: string;
-            /** To */
-            to: string;
-        };
-        /**
-         * RecipeBranchStep
-         * @description A step of a group's branch on the strip; `stopped`: another branch was done first.
-         */
-        RecipeBranchStep: {
-            /** Name */
-            name: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "done" | "now" | "next" | "stopped";
-        };
-        /**
-         * RecipeChecks
-         * @description What a recipe's Checks step set - each part on or off. Kept as saved and read by nothing
-         *     since 0.2.0: a recipe's turn runs no end check of its own (T2).
-         */
-        RecipeChecks: {
-            /**
-             * Config
-             * @default true
-             */
-            config: boolean;
-            /**
-             * Docs
-             * @default false
-             */
-            docs: boolean;
-            /** Fix Rounds */
-            fix_rounds?: number | "until" | null;
-            /**
-             * Review
-             * @default true
-             */
-            review: boolean;
-            /**
-             * Scripts
-             * @default true
-             */
-            scripts: boolean;
-            /**
-             * Style
-             * @default true
-             */
-            style: boolean;
-            /**
-             * Tests
-             * @default true
-             */
-            tests: boolean;
-            /**
-             * Ui
-             * @default false
-             */
-            ui: boolean;
-        };
-        /**
-         * RecipeDraftIn
-         * @description A description (`text`) for a model to draw a recipe from.
-         */
-        RecipeDraftIn: {
-            /** Conversation Id */
-            conversation_id?: string | null;
-            /** Text */
-            text: string;
-        };
-        /**
-         * RecipeDraftOut
-         * @description A model's draft, saved nowhere: the page opens it to be changed and saved.
-         */
-        RecipeDraftOut: {
-            graph: components["schemas"]["RecipeGraph"];
-            /** Model Id */
-            model_id: string | null;
-            /** Name */
-            name: string;
-            /** Provider Name */
-            provider_name: string;
-        };
-        /** RecipeEnd */
-        RecipeEnd: {
-            /** Id */
-            id: string;
-            pos?: components["schemas"]["RecipePos"] | null;
-            /**
-             * Then
-             * @default in
-             * @enum {string}
-             */
-            then: "in" | "report";
-        };
-        /** RecipeGraph */
-        RecipeGraph: {
-            /**
-             * Arrows
-             * @default []
-             */
-            arrows: components["schemas"]["RecipeArrow"][];
-            checks?: components["schemas"]["RecipeChecks"] | null;
-            /**
-             * Ends
-             * @default []
-             */
-            ends: components["schemas"]["RecipeEnd"][];
-            /**
-             * Groups
-             * @default []
-             */
-            groups: components["schemas"]["RecipeGroup"][];
-            /**
-             * Loops
-             * @default []
-             */
-            loops: components["schemas"]["RecipeLoop"][];
-            /** Steps */
-            steps: components["schemas"]["RecipeStep"][];
-            /**
-             * Version
-             * @default 1
-             * @constant
-             */
-            version: 1;
-        };
-        /** RecipeGroup */
-        RecipeGroup: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            pos?: components["schemas"]["RecipePos"] | null;
-            /**
-             * Wait
-             * @default all
-             * @enum {string}
-             */
-            wait: "all" | "first";
-        };
-        /**
-         * RecipeIn
-         * @description A recipe to save: its name and its graph.
-         */
-        RecipeIn: {
-            graph: components["schemas"]["RecipeGraph"];
-            /** Name */
-            name: string;
-        };
-        /** RecipeLoop */
-        RecipeLoop: {
-            /** From */
-            from: string;
-            /** Rounds */
-            rounds?: number | null;
-            /** To */
-            to: string;
-        };
-        /** RecipeOut */
-        RecipeOut: {
-            agents?: components["schemas"]["RecipeAgents"] | null;
-            /** File */
-            file?: string | null;
-            graph: components["schemas"]["RecipeGraph"];
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Project Id */
-            project_id?: string | null;
-            /** Ready */
-            ready: boolean;
-        };
-        /**
-         * RecipePart
-         * @description A step of a running recipe as the canvas's step strip shows it: a step, a group of
-         *     steps at once, or its end ("You", "Report").
-         */
-        RecipePart: {
-            /** Best */
-            best?: number | null;
-            /** Best Said */
-            best_said?: string | null;
-            /** Branches */
-            branches?: components["schemas"]["RecipeBranchStep"][][] | null;
-            /** Draws */
-            draws?: {
-                [key: string]: number;
-            } | null;
-            /**
-             * Group
-             * @default false
-             */
-            group: boolean;
-            /** Id */
-            id: string;
-            /**
-             * Left Out
-             * @default []
-             */
-            left_out: string[];
-            /** Missed */
-            missed?: number | null;
-            /** Name */
-            name: string;
-            /**
-             * Own Check
-             * @default false
-             */
-            own_check: boolean;
-            /** Round */
-            round: number;
-            /** Rounds */
-            rounds?: number | null;
-            /** Scores */
-            scores?: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "done" | "now" | "next" | "skipped";
-            /** Unmet */
-            unmet?: string | null;
-        };
-        /**
-         * RecipePass
-         * @description One time a run came to a part, and the agents it opened there.
-         */
-        RecipePass: {
-            /** Agents */
-            agents: string[];
-            /** Part */
-            part: string;
-        };
-        /** RecipePos */
-        RecipePos: {
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-        };
-        /** RecipeStep */
-        RecipeStep: {
-            /**
-             * Ask Me
-             * @default false
-             */
-            ask_me: boolean;
-            /**
-             * Done When
-             * @default done
-             * @enum {string}
-             */
-            done_when: "done" | "no_findings";
-            /** Group */
-            group?: string | null;
-            /** Id */
-            id: string;
-            /**
-             * If Fails
-             * @default ask
-             * @enum {string}
-             */
-            if_fails: "ask" | "stop";
-            /** Name */
-            name: string;
-            pos?: components["schemas"]["RecipePos"] | null;
-            /** When */
-            when?: "problem" | null;
-            /** Who */
-            who: components["schemas"]["WhoRole"] | components["schemas"]["WhoTeam"] | components["schemas"]["WhoLead"] | components["schemas"]["WhoExperts"] | components["schemas"]["WhoCandidates"];
-        };
-        /** RecipeWriter */
-        RecipeWriter: {
-            /** Asks */
-            asks?: string | null;
-            /** Why */
-            why: string | null;
-        };
-        /** RecipesOut */
-        RecipesOut: {
-            /** Broken */
-            broken: string[];
-            /**
-             * Ready Gone
-             * @default []
-             */
-            ready_gone: components["schemas"]["RecipeOut"][];
-            /** Recipes */
-            recipes: components["schemas"]["RecipeOut"][];
-            writer: components["schemas"]["RecipeWriter"];
         };
         /** RecordChanges */
         RecordChanges: {
@@ -11070,8 +9960,6 @@ export interface components {
             pick_from?: string[] | null;
             /** Provider Id */
             provider_id?: string | null;
-            /** Teams */
-            teams?: string[];
             /** Tier */
             tier?: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -11135,8 +10023,6 @@ export interface components {
             };
             /** Cannot Run */
             cannot_run: string | null;
-            /** Cannot Step */
-            cannot_step?: string | null;
             /** Context Window */
             context_window?: number | null;
             /** Efforts */
@@ -11203,12 +10089,6 @@ export interface components {
             kind: string;
             /** Knows */
             knows: components["schemas"]["KnowsOut"][];
-            /**
-             * Locked Tools
-             * @description The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
-             *     gives them (a core role's: never off either); [] for any other.
-             */
-            readonly locked_tools: string[];
             /** Max Effort */
             max_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Max Tokens */
@@ -11227,8 +10107,6 @@ export interface components {
             provider_id: string | null;
             /** Skills */
             skills: string[];
-            /** Teams */
-            teams: string[];
             /** Tier */
             tier: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -11280,8 +10158,6 @@ export interface components {
             provider_id?: string | null;
             /** Skills */
             skills?: string[] | null;
-            /** Teams */
-            teams?: string[] | null;
             /** Tier */
             tier?: ("fast" | "balanced" | "strongest" | "conversation") | null;
             /** Tier Max */
@@ -11307,9 +10183,8 @@ export interface components {
         };
         /**
          * RolesHistoryOut
-         * @description The Agents page's History: the sub-agents opened in the last `days`, by role; the turns'
-         *     teams and recipes run, as each turn kept them (`Run.teams`); the latest jobs. A turn's own
-         *     Lead (depth 0) is no role's job: only how many turns it led.
+         * @description The Agents page's History: the sub-agents opened in the last `days`, by role; the latest
+         *     jobs. A turn's own Lead (depth 0) is no role's job: only how many turns it led.
          */
         RolesHistoryOut: {
             /** Days */
@@ -11320,12 +10195,8 @@ export interface components {
             jobs_limit: number;
             /** Lead Turns */
             lead_turns: number;
-            /** Recipes */
-            recipes: components["schemas"]["HistoryCount"][];
             /** Roles */
             roles: components["schemas"]["HistoryCount"][];
-            /** Teams */
-            teams: components["schemas"]["HistoryCount"][];
         };
         /**
          * RuleIn
@@ -11358,35 +10229,15 @@ export interface components {
             docs: string;
         };
         /**
-         * RunNow
-         * @description One of the project's test runs (`proof.TestRun`): its command, its folder ("." the root),
-         *     and whose it is - the user's own (`yours`; `ci`: a CI line they approved), else kept with the
-         *     project: the Orchestrator's (`named`), or KOLONİ's of before 0.1.11.
-         */
-        RunNow: {
-            /** Ci */
-            ci: boolean;
-            /** Command */
-            command: string;
-            /** Cwd */
-            cwd: string;
-            /** Named */
-            named: boolean;
-            /** Yours */
-            yours: boolean;
-        };
-        /**
          * RunOn
-         * @description A provider a role's agents could be given as their own model (the chat's team picker):
-         *     the model they would run with there, and whether such an agent could be a recipe's step.
+         * @description A provider a role's agents could be given as their own model: the model they would run
+         *     with there.
          */
         RunOn: {
             /** Model Id */
             model_id: string | null;
             /** Provider Id */
             provider_id: string;
-            /** Step */
-            step: boolean;
         };
         /**
          * RunOut
@@ -11428,8 +10279,6 @@ export interface components {
             status: "queued" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
             /** Task Id */
             task_id?: string | null;
-            /** Teams */
-            teams?: components["schemas"]["ChatTeamOut"][] | null;
             /** Topic Id */
             topic_id: string | null;
             /** Trigger Id */
@@ -11529,24 +10378,11 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
-        };
-        /**
-         * SharedFileOut
-         * @description A file of the teams' shared folder: its path in it, when last written.
-         */
-        SharedFileOut: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Path */
-            path: string;
+            shown_level?: "full_auto" | null;
         };
         /**
          * SharedPathIn
-         * @description A file's path: of the shared folder as sent; as an answer, where it went in the project.
+         * @description A file's path in the project, as an answer: where it went.
          */
         SharedPathIn: {
             /** Path */
@@ -11802,8 +10638,6 @@ export interface components {
             older?: number | null;
             /** Older From */
             older_from?: string | null;
-            /** Pending Roles */
-            pending_roles: components["schemas"]["PendingRoleOut"][];
             /** Pending Skills */
             pending_skills: components["schemas"]["PendingSkillOut"][];
             /** Questions */
@@ -11833,43 +10667,6 @@ export interface components {
             language: string;
             /** Style */
             style?: string | null;
-        };
-        /**
-         * StageIn
-         * @description A new stage of a team: its name.
-         */
-        StageIn: {
-            /** Name */
-            name: string;
-        };
-        /**
-         * StageOrder
-         * @description The new order of all of a team's stages, by id.
-         */
-        StageOrder: {
-            /** Order */
-            order: string[];
-        };
-        /** StageOut */
-        StageOut: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Roles */
-            roles: string[];
-            /** Together */
-            together: boolean;
-        };
-        /**
-         * StagePatch
-         * @description Changes to a stage; a field left out is kept.
-         */
-        StagePatch: {
-            /** Name */
-            name?: string | null;
-            /** Together */
-            together?: boolean | null;
         };
         /**
          * StagedOut
@@ -12047,46 +10844,6 @@ export interface components {
             expect?: ("proposed" | "added") | null;
         };
         /**
-         * TeamIn
-         * @description A new team: its name.
-         */
-        TeamIn: {
-            /** Name */
-            name: string;
-        };
-        /** TeamOut */
-        TeamOut: {
-            /** Default Recipe Id */
-            default_recipe_id: string | null;
-            /** Id */
-            id: string;
-            lead: components["schemas"]["RoleOut"];
-            /** Lead May Pick */
-            lead_may_pick: boolean;
-            /** Lead On */
-            lead_on: boolean;
-            /** Name */
-            name: string;
-            /** Roles */
-            roles: string[];
-            /** Stages */
-            stages: components["schemas"]["StageOut"][];
-        };
-        /**
-         * TeamPatch
-         * @description Changes to a team; each field left out is kept, null takes `default_recipe_id` away.
-         */
-        TeamPatch: {
-            /** Default Recipe Id */
-            default_recipe_id?: string | null;
-            /** Lead May Pick */
-            lead_may_pick?: boolean | null;
-            /** Lead On */
-            lead_on?: boolean | null;
-            /** Name */
-            name?: string | null;
-        };
-        /**
          * TellIn
          * @description The user's own word to an agent while it works: `words`, or with `to_lead` to the
          *     Orchestrator about that agent. Unknown fields are refused.
@@ -12099,19 +10856,6 @@ export interface components {
             to_lead: boolean;
             /** Words */
             words: string;
-        };
-        /**
-         * TestLoad
-         * @description How many of KOLONİ's own test runs go at once, and how many test
-         *     processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
-         *     `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
-         *     Sent one at a time - the one not sent stays as it is.
-         */
-        TestLoad: {
-            /** Runs At Once */
-            runs_at_once?: number | null;
-            /** Workers */
-            workers?: number | null;
         };
         /**
          * TierModel
@@ -12494,48 +11238,6 @@ export interface components {
             /** Tool Call Id */
             tool_call_id: string;
         };
-        /** WhoCandidates */
-        WhoCandidates: {
-            /** Candidates */
-            candidates: string;
-            /**
-             * Models
-             * @default auto
-             */
-            models: ("auto" | "same") | components["schemas"]["CandidateModel"][];
-            /** Most */
-            most: number;
-            /** Target */
-            target?: number | null;
-        };
-        /** WhoExperts */
-        WhoExperts: {
-            /**
-             * Experts
-             * @enum {string}
-             */
-            experts: "all" | "stale" | "learned";
-        };
-        /** WhoLead */
-        WhoLead: {
-            /**
-             * Lead
-             * @constant
-             */
-            lead: true;
-        };
-        /** WhoRole */
-        WhoRole: {
-            /** Most */
-            most?: number | null;
-            /** Role */
-            role: string;
-        };
-        /** WhoTeam */
-        WhoTeam: {
-            /** Team */
-            team: string;
-        };
         /**
          * WorkingCopyOut
          * @description An agent's working copy as its work goes on: the agent whose copy it is,
@@ -12598,6 +11300,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdvisorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_advisor_asks_api_advisor_asks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorAsks"];
+                };
+            };
+        };
+    };
+    put_advisor_asks_api_advisor_asks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorAsks"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorAsks"];
                 };
             };
             /** @description Validation Error */
@@ -14434,70 +13189,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PostMessageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    finish_team_api_conversations__conversation_id__teams__team_id__finish_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: string;
-                team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConversationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_team_api_conversations__conversation_id__teams__team_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: string;
-                team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConversationOut"];
                 };
             };
             /** @description Validation Error */
@@ -18308,41 +16999,6 @@ export interface operations {
             };
         };
     };
-    use_koloni_api_projects__project_id__koloni_use_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KoloniUseIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     project_map_of_api_projects__project_id__map_get: {
         parameters: {
             query?: never;
@@ -18702,107 +17358,6 @@ export interface operations {
             };
         };
     };
-    create_folder_recipe_api_projects__project_id__recipes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecipeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_folder_recipe_api_projects__project_id__recipes__file__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                file: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecipeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_folder_recipe_api_projects__project_id__recipes__file__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                file: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     reveal_file_api_projects__project_id__reveal_post: {
         parameters: {
             query?: never;
@@ -18858,72 +17413,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RulesOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    shared_files_api_projects__project_id__shared_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedFileOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    take_shared_api_projects__project_id__shared_take_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SharedPathIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedPathIn"];
                 };
             };
             /** @description Validation Error */
@@ -19655,41 +18144,6 @@ export interface operations {
             };
         };
     };
-    change_api_questions__question_id__change_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     ok_api_questions__question_id__ok_post: {
         parameters: {
             query?: never;
@@ -19709,230 +18163,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    typing_api_questions__question_id__typing_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_recipes_api_recipes_get: {
-        parameters: {
-            query?: {
-                project_id?: string | null;
-                conversation_id?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipesOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_recipe_api_recipes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecipeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    draft_recipe_api_recipes_draft_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecipeDraftIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipeDraftOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    bring_back_ready_api_recipes_ready_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ReadyIn"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadyAdded"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_recipe_api_recipes__recipe_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recipe_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecipeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecipeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_recipe_api_recipes__recipe_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                recipe_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -20352,103 +18582,6 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    put_back_check_api_runs__run_id__check_put_back_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_check_api_runs__run_id__check_stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    approve_ci_api_runs__run_id__ci_approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CiApproveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20912,350 +19045,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoryOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    teams_api_teams_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"][];
-                };
-            };
-        };
-    };
-    create_team_api_teams_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TeamIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_team_api_teams__team_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_team_api_teams__team_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TeamPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    place_role_api_teams__team_id__roles__role_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-                role_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Placed"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    order_stages_api_teams__team_id__stages_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageOrder"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_stage_api_teams__team_id__stages_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_stage_api_teams__team_id__stages__stage_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-                stage_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    change_stage_api_teams__team_id__stages__stage_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                team_id: string;
-                stage_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StagePatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_test_load_api_test_load_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestLoad"];
-                };
-            };
-        };
-    };
-    set_test_load_api_test_load_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestLoad"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestLoad"];
                 };
             };
             /** @description Validation Error */

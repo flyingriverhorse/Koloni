@@ -2,7 +2,6 @@ import { X } from '@phosphor-icons/react'
 import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { errorText } from '../api/client'
-import type { Team } from '../api/types'
 import { WaitRow } from '../backlog/BacklogPage'
 import { count, since } from '../board/columns'
 import { type RequestHandlers, WaitingCard, WaitingList } from '../chat/MessageList'
@@ -11,7 +10,7 @@ import { wouldReplace } from '../memory/memoryText'
 import { Proposal, Suggestion } from '../memory/records'
 import type { Waiting as WaitingRow } from '../chat/waiting'
 import type { ConvState } from '../state/applyEvent'
-import { useApp } from '../state/store'
+import { scopeOf, useApp } from '../state/store'
 import { Decisions } from './Decisions'
 import { readySentence } from './decisionLog'
 import { Cell } from '../shell/Cell'
@@ -72,11 +71,11 @@ function handlersOf(
  * Where a row comes from, in words: its agent as the screen calls it ("for" it on KOLONİ's own card about it, which it does
  * not ask: `koloniAbout`), and chat (and folder), or the list it is on.
  */
-function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | undefined, teams: Team[]): string {
+function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | undefined): string {
   if (item.what === 'task') return 'To-do'
   if (item.what === 'memory') return item.suggestion ? 'Memory · for your preferences' : 'Memory'
   const agent = item.state.agents.find(a => a.id === item.row.agentId)
-  const name = agent && titleOf(agent.name || agent.role_name, teams)
+  const name = agent && titleOf(agent.name || agent.role_name)
   const where = item.source === 'other' ? folder(item.state.conversation.project_id) : undefined
   return [name && (koloniAbout(item.row) ? `for ${name}` : `${name} asks`), `“${item.state.conversation.title}”`, where]
     .filter(Boolean)
@@ -90,7 +89,6 @@ const CARD_WORD: Record<WaitingRow['what'], string> = {
   change: 'File change',
   web: 'Web request',
   spawn: 'New agent',
-  role: 'New role',
   skill: 'New skill',
   outside: 'Outside the folder',
   plan: 'Plan',
@@ -175,9 +173,8 @@ function ReadyRow({
   off?: boolean
 }) {
   const projects = useApp(s => s.projects)
-  const teams = useApp(s => s.teams)
   const chat = chatOf(item)
-  const from = fromOf(item, projectId => projects.find(p => p.id === projectId)?.name, teams)
+  const from = fromOf(item, projectId => projects.find(p => p.id === projectId)?.name)
   return (
     // (Each row a group named by where it is from: their buttons told apart.)
     <li
@@ -458,6 +455,8 @@ export function ReadyPage({
   todoOpen?: number | null
 }) {
   const tab = useApp(s => s.readyTab)
+  // (Its chats are the open project's, as Chats says it: All projects there shows every one's.)
+  const scoped = useApp(s => scopeOf(s) !== null)
   const panelOf = (of: WorkTab) => ({
     id: `work-panel-${of}`,
     role: 'tabpanel',
@@ -473,7 +472,7 @@ export function ReadyPage({
       <div {...panelOf('ready')} className="ready-left">
         {/* (Its name first: Ready for you, then the hour's greeting.) */}
         <h2 className="ready-greet">
-          <span className="ready-eyebrow">Ready for you</span> {greeting()}
+          <span className="ready-eyebrow">Ready for you{scoped && ' · this project'}</span> {greeting()}
         </h2>
         <p className="ready-said">{readySentence(items.length)}</p>
         <WaitingPart items={items} openChat={openChat} />

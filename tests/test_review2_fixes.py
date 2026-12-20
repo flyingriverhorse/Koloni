@@ -8,11 +8,10 @@ import time
 import httpx2
 import pytest
 
-from app.executors import docker
-from app.executors.docker import DockerCommand
 from app.executors.host import HostExecutor
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
 from app.shell.commands import is_allowed, matches, suggest_prefix
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
@@ -94,7 +93,8 @@ def test_always_run_on_a_command_that_cannot_be_remembered_adds_no_rule(
     make_client, wait_run, project_dir
 ):
     executor = ScriptedExecutor([Script(["ok"])])
-    client, _ = make_client([cmd("pytest; echo done"), text("done")], executor=executor)
+    # (a line that deletes: its card waits at Full auto - a plain chain runs unasked)
+    client, _ = make_client([cmd("rm -rf build; echo done"), text("done")], executor=executor)
     cid, run_id = start(client, project_dir)
     command = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert command["suggested_prefix"] == ""
@@ -181,7 +181,7 @@ def test_recovery_closes_a_running_command_even_under_a_finished_run(tmp_path):
 
 
 def test_the_reason_a_command_did_not_start_is_kept_with_it(make_client, wait_run, project_dir):
-    reason = "the image python:3.12 is not on this machine; run: docker pull python:3.12"
+    reason = "the shell could not be started"
     executor = ScriptedExecutor([Script(start_error=reason)])
     client, _ = make_client([cmd(), text("cannot")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
@@ -233,6 +233,18 @@ async def test_a_child_that_outlives_the_shell_can_still_be_killed(tmp_path):
         else ["kill", "-9", str(child)],
         capture_output=True,
     )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a job's processes: Windows only")
+@pytest.mark.anyio
+async def test_ended_returns_once_nothing_of_its_tree_runs(tmp_path):
+    # (a browser's profile is removed after it: on a Windows CI runner one was left once, its
+    # children still holding its files after the browser's own process ended - `Browser.close`)
+    running = await HostExecutor().start("k3", detached_child(tmp_path), tmp_path)
+    child = int("".join([chunk async for chunk in running]).split()[-1])
+    assert alive(child)
+    await running.ended(scaled(10))
+    assert not alive(child)  # (no wait here: `ended` waited till it was gone)
 
 
 def test_nothing_a_finished_command_started_is_left_running(make_client, wait_run, project_dir):
@@ -290,58 +302,6 @@ async def test_non_ascii_output_survives(tmp_path):
 async def test_exit_code_reflects_the_last_statement(tmp_path, command, expected):
     _, code = await run(command, tmp_path)
     assert code == expected
-
-
-# I1 / I2 — Docker edge cases
-
-
-@pytest.mark.anyio
-async def test_a_failed_docker_kill_falls_back_to_removing_the_container(monkeypatch):
-    calls = []
-
-    async def fake_exec(argv, timeout):
-        calls.append(argv[1:3])
-        return (1, "Error: No such container") if argv[1] == "kill" else (0, "")
-
-    monkeypatch.setattr(docker, "_exec", fake_exec)
-
-    class Process:
-        pid, returncode, stdout = 4321, None, None
-
-        def kill(self):
-            calls.append(["client", "kill"])
-
-    await DockerCommand(Process(), "koloni-k1").kill()
-    assert ["kill", "koloni-k1"] in calls and ["rm", "-f"] in calls
-    assert ["client", "kill"] in calls
-
-
-def test_docker_exit_125_is_a_start_failure_with_its_reason():
-    command = DockerCommand.__new__(DockerCommand)
-    reason = command.start_failure(125, "docker: Error response from daemon: mounts denied.\n")
-    assert "mounts denied" in reason
-    assert command.start_failure(1, "tests failed") is None
-    assert command.start_failure(0, "") is None
-
-
-def test_a_start_failure_reported_after_exit_is_recorded_as_not_started(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor(
-        [
-            Script(
-                ["docker: Error response from daemon: mounts denied\n"],
-                exit_code=125,
-                start_failure="Docker could not start the container: mounts denied",
-            )
-        ]
-    )
-    client, model = make_client([cmd(), text("cannot")], executor=executor)
-    cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "failed_to_start"
-    assert snap["tool_calls"][0]["status"] == "failed"
-    assert "mounts denied" in model.calls[1][-1]["content"]
 
 
 # I6 — a model that is slow to start answering is not a stalled model

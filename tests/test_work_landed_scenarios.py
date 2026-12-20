@@ -1,93 +1,49 @@
 """B-205: the Orchestrator said the work was done when it was not in the project.
 
 Contract:
-- A recipe's agents work in one copy: what a step's agent wrote before it failed stays there, and
-  the agent the user's Try again opens goes on from it - its opener is told what it wrote.
-- A Lead that ends its turn before its recipe's end leaves the work as a kept copy with its files:
-  the Take in card on Ready for you.
+- What a sub-agent wrote before it failed is on record: its opener is told what it wrote, and its
+  work waits on its card. (Until 0.2.1 a recipe's agents shared one copy, and the agent a Try
+  again opened went on from it.)
 - At a working turn's end KOLONİ says where its work is, from the records - not the model's words:
   a "landed" message ("In the project: ...", "Not in the project yet: ...", "Nothing reached the
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
 from tests.conftest import over
+from tests.kept_helpers import by_call
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import (
-    answer,
-    asked,
-    by_call,
-    made,
-    manual,
-    one_step,
-)
-from tests.test_recipes_scenarios import graph
-from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, spawn, step
+from tests.test_spawn import begin, call, spawn, step
 from tests.test_take_in_scenarios import LONG
-from tests.test_take_in_tool import take
-
-LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
 def landed(snap):
     return [m["content"] for m in snap["messages"] if m["role"] == "landed"]
 
 
-def build_and_review(client):
-    return made(
-        client,
-        "Build and review",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("review", "Review it", {"role": "Reviewer"}, done_when="no_findings"),
-            ],
-            [("start", "build"), ("build", "review"), ("review", "end")],
-        ),
-    )
-
-
-def test_try_again_goes_on_from_what_the_failed_agent_wrote(
+def test_its_opener_is_told_what_a_failed_agent_wrote_and_its_work_waits(
     make_client,
     wait_run,
     repo,  # noqa: F811
 ):
-    # (a git project: the recipe's lead works on a branch, its steps' agents in its worktree; the
-    # Orchestrator takes the lead's work in once it reports)
+    # (a git project: the Coder works on a branch of its own)
     project_dir = repo
     client, _model = make_client(
         {
-            "Lead": [spawn(LEAD, "the user's message", "l1"), take(LEAD), text("in")],
-            LEAD: [
-                spawn("Coder", "build", "c1"),
-                spawn("Coder", "build again", "c2"),
-                text("done"),
-            ],
+            "Lead": [spawn("Coder", "build", "c1"), text("it failed")],
             "Coder": [step(write("a.py", "a = 1\n")), RuntimeError("its model broke")],
-            "Coder 2": [step(call("read_file", {"path": "a.py"}, "rd")), text("it is there")],
         }
     )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
-    )
-    answer(client, asked(until(client, cid, asked, timeout=LONG)), "Try again")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(client, cid, over, timeout=LONG)
-    # The new agent read the failed one's file: the copy is the recipe's, not the agent's.
-    read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
-    assert "a = 1" in read["result"]
-    lead = next(a for a in snap["agents"] if a["name"] == LEAD)
-    assert lead["copy"]["state"] == "own"  # (the recipe's copy: its lead's branch's worktree)
     # Its opener is told from the record what the failed one wrote (K-kanit's line).
-    assert 'wrote 1 ("a.py")' in by_call(snap)[1][1]  # (the lead's: the Orchestrator's opened it)
+    ((status, said),) = by_call(snap)
+    assert status == "failed" and 'wrote 1 ("a.py")' in said, said
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
-    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
-    assert (project_dir / "a.py").read_bytes() == b"a = 1\n"
-    assert landed(snap) == ["In the project: a.py (+1 −0)."]
+    assert not (project_dir / "a.py").exists()
+    assert landed(snap) and landed(snap)[0].startswith("Not in the project yet: a.py"), landed(snap)
 
 
 def test_a_rejected_card_says_nothing_reached_the_project(
@@ -102,7 +58,7 @@ def test_a_rejected_card_says_nothing_reached_the_project(
         make_client,
         repo,
         [step(write("notes.txt", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     client.headers["Origin"] = ORIGIN
@@ -119,8 +75,7 @@ def test_a_lead_that_writes_in_the_project_itself_is_said_in_it_and_a_plain_answ
     client, _model = make_client(
         {"Lead": [step(write("b.py", "b = 1\nc = 2\n")), text("written"), text("just words")]}
     )
-    # (The Lead writes itself: slice 48's default hands code to a Coder.)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert landed(snap) == ["In the project: b.py (+2 −0)."]
     posted = client.post(
@@ -130,6 +85,132 @@ def test_a_lead_that_writes_in_the_project_itself_is_said_in_it_and_a_plain_answ
     ).json()
     snap = wait_run(client, cid, posted["run"]["id"])
     assert len(landed(snap)) == 1  # (a turn that changed no file: nothing said)
+
+
+def test_work_that_comes_to_wait_after_its_answer_ended_is_named_under_that_answer(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # G110 (live): a background agent the Orchestrator did not wait for ended after the answer
+    # that opened it; the line under that answer stayed "Nothing reached the project." and no line
+    # ever said its work waited on its card. The same line is said anew - one line an answer.
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    lead_on, coder_on = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), lead_on.step(text("at work")), text("read")],
+            "Coder": [step(write("a.py", "a = 1\n")), coder_on.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    lead_on.wait_partial()
+    coder_on.wait_partial()  # (its write on record, in its copy: nothing in the project)
+    lead_on.release()
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == ["Nothing reached the project."], landed(snap)
+    coder_on.release()
+    snap = until(client, cid, lambda s: landed(s) != ["Nothing reached the project."], LONG)
+    (line,) = landed(snap)
+    assert line.startswith("Not in the project yet: a.py waits on its card"), line
+
+
+def test_work_whose_first_write_came_after_its_answer_ended_gets_the_line_that_answer_lacked(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G110: "open the Coder in the background, answer at once" - the answer ended with
+    # no line, as nothing had happened yet; the Coder's work then came to wait on its card and
+    # still no line said so)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    coder_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("at work"), text("read")],
+            "Coder": [coder_on.step(step(write("a.py", "a = 1\n"))), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    coder_on.wait_partial()  # (nothing written yet)
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == [], landed(snap)
+    coder_on.release()
+    snap = until(client, cid, lambda s: landed(s) != [], LONG)
+    (line,) = landed(snap)
+    assert line.startswith("Not in the project yet: a.py waits on its card"), line
+    (note,) = [one for one in snap["messages"] if one["role"] == "landed"]
+    assert note["run_id"] == run_id  # (under that answer)
+
+
+def test_a_foreground_agents_work_is_not_said_to_wait_while_its_answer_still_runs(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G110's late line: in every chat with a sub-agent, its work came to wait as the
+    # Coder ended, and "Not in the project yet: a.py waits on its card ... Merge puts it in." stood
+    # under an answer still running - while the Orchestrator was about to take it in)
+    from tests.conftest import Gate
+
+    lead_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", "do A", "s1"),
+                lead_on.step(step(call("take_in", {"agent": "Coder"}, "t1"))),
+                text("done"),
+            ],
+            "Coder": [step(write("a.py", "a = 1\n")), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto", spawn_approval="never")
+    lead_on.wait_partial()  # (the Coder has ended; the Lead's answer still runs)
+    assert landed(client.get(f"/api/conversations/{cid}").json()) == []
+    lead_on.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert landed(snap) == ["In the project: a.py (+1 −0)."], landed(snap)
+
+
+def test_an_agent_that_changed_nothing_after_its_answer_leaves_its_line_as_it_was(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    project_dir = repo  # (a branch of its own: it outlives its answer)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    coder_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(write("b.py", "b = 1\n"), bg("Coder", "look", "s1")),
+                text("ok"),
+                text("ok"),
+            ],
+            "Coder": [coder_on.step(text("nothing to change"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == ["In the project: b.py (+1 −0)."], landed(snap)
+    coder_on.release()
+    snap = until(
+        client,
+        cid,
+        lambda s: (
+            len(s["runs"]) >= 2
+            and all(r["status"] not in ("running", "queued") for r in s["runs"])
+            and all(a["status"] not in ("running", "waiting", "queued") for a in s["agents"])
+        ),
+        LONG,
+    )
+    assert landed(snap) == ["In the project: b.py (+1 −0)."], landed(snap)
 
 
 def test_files_waiting_are_named_up_to_three_and_the_rest_counted():
@@ -197,7 +278,7 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
         },
         executor=ScriptedExecutor([Script(["made\n"])]),
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["commands"]] == ["exited"]
     # (A change on record reached the project and was changed back: said so - "no file change on

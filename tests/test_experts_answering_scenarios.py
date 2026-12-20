@@ -1,10 +1,10 @@
 """K-uzman, part 2: an expert that searches the web while it answers, and what it found kept.
 
 Contract:
-- Off by default. Where the user switched "May search while answering" on, an expert under an
-  opener that searches has web_search - at its work and answering a message - through the agents'
-  own web tool: asked as any search is, and in a turn nobody watches only where the trigger lets
-  it search. Its answer gives the address and ends with "Add this to the guide?".
+- Off by default. Where the user switched "May search while answering" on, an expert has
+  web_search where search is on on the Tools page, whatever its opener has - at its work and
+  answering a message - through the agents' own web tool: asked as any search is, and in a turn
+  nobody watches only where the trigger lets it search. Its answer gives the address and ends with "Add this to the guide?".
 - What the user or the Lead said yes to is passed to learn's add: kept in the guide, at every
   learning from then on, its label held as the guide's are.
 
@@ -16,15 +16,13 @@ import asyncio
 import pytest
 
 from app.memory import knowledge
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_research_scenarios import fake_search
 from tests.test_experts_scenarios import EXPERT, asker, known
 from tests.test_experts_scenarios import learn as learned_from
 from tests.test_experts_work_scenarios import docs, offered_to
 from tests.test_knowledge_page import expert
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 
 FOUND = "https://a.test/hooks/retry"
@@ -76,73 +74,23 @@ def test_an_expert_searches_while_answering_only_where_the_user_switched_it_on(
     assert "web_search" not in offered_to(model, "Pay expert")
 
 
-def test_switched_on_it_searches_answering_and_asks_to_add_what_it_found(
+def test_at_full_auto_the_search_is_not_asked_and_add_this_to_the_guide_is_its_callers(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    searched = fake_search(monkeypatch, FOUND)
-    docs(project_dir)
-    client, model = make_client(asked_by_the_coder([SEARCH, ANSWER]))
-    role = expert(client, project_dir, SEARCHING)
-    assert role["knowledge"]["search_answering"] is True
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        content="have the Coder ask the Pay expert",
-    )
-    # An expert's search is asked below Full auto whatever the rules - and remembered for none.
-    # (At Full auto it is not, K-fullauto-sorma 2: the test after this one.)
-    snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])
-    assert searched == [] and snap["web_requests"][0]["target"] == "pay webhook retries"
-    assert (
-        client.post(
-            f"/api/web-requests/{snap['web_requests'][0]['id']}/approve",
-            json={"remember": False},
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    # B-134 (live): its "Add this to the guide?" never reached the user - the Lead said "you did
-    # not ask, so it was not added". KOLONİ asks, and the user's word is its opener's and the Lead's.
-    card = asked(until(client, cid, asked))
-    assert card["question"].startswith("Pay expert found it on the web: Add this to the guide?")
-    assert card["options"] == ["Add", "Not now"]
-    answer(client, card, "Add")
-    snap = wait_run(client, cid, run_id)
-    word = {
-        "role": "user",
-        "content": "The user answered KOLONİ's card (Pay expert: Add this to the guide?): Add",
-    }
-    assert word in model.calls_of["Coder"][1] and word in model.calls_of["Lead"][2]
-    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
-    assert by_id["w1"]["status"] == "succeeded", by_id["w1"]["result"]
-    assert FOUND in by_id["w1"]["result"]
-    # Never the search the Anthropic API makes and is paid for.
-    assert searched == [{"query": "pay webhook retries", "paid": False}]
-    assert "Add this to the guide?" in by_id["m1"]["result"]
-    told = model.calls_of["Pay expert"][0][0]["content"]
-    assert "each search costs" in told and "end your answer with: Add this to the guide?" in told
-
-
-def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_the_guide(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """K-fullauto-sorma 2: no money in it (`paid=False`), so no card at Full auto; the "Add this
-    to the guide?" card is the Lead's there, its word said to the Coder and the Lead as such."""
-    from tests.test_lead_decides import says
-
+    """K-fullauto-sorma 2: no money in it (`paid=False`), so no card at Full auto. Its "Add this
+    to the guide?" is the end of its answer, its caller's to judge or to ask about (k-soru: no card
+    of KOLONİ's for it any more - a Claude Code subagent's caller has no such card either)."""
     searched = fake_search(monkeypatch, FOUND)
     docs(project_dir)
     script = asked_by_the_coder([SEARCH, ANSWER])
     script["Lead"] = [
         spawn("Pay expert", "be ready", "e1"),
         spawn("Coder", "build it", "c1"),
-        says("Add", "A fact worth keeping."),
         text("done"),
     ]
     client, model = make_client(script)
-    expert(client, project_dir, SEARCHING)
+    role = expert(client, project_dir, SEARCHING)
+    assert role["knowledge"]["search_answering"] is True
     cid, run_id = begin(
         client,
         project_dir,
@@ -152,20 +100,23 @@ def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_t
     )
     snap = wait_run(client, cid, run_id, timeout=10)
     assert "proposed" not in [w["status"] for w in snap["web_requests"]]
+    # Never the search the Anthropic API makes and is paid for.
     assert searched == [{"query": "pay webhook retries", "paid": False}]
-    (card,) = snap["questions"]
-    assert (card["answer"], card["lead_why"]) == ("Add", "A fact worth keeping.")
-    word = {
-        "role": "user",
-        "content": "The Orchestrator, for the user at Full auto, by their rule, answered KOLONİ's "
-        "card (Pay expert: Add this to the guide?): Add",
-    }
-    assert word in model.calls_of["Coder"][1] and word in model.calls_of["Lead"][-1]
+    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert by_id["w1"]["status"] == "succeeded", by_id["w1"]["result"]
+    assert FOUND in by_id["w1"]["result"]
+    assert "Add this to the guide?" in by_id["m1"]["result"]  # (its caller reads it)
+    told = model.calls_of["Pay expert"][0][0]["content"]
+    assert "each search costs" in told and "end your answer with: Add this to the guide?" in told
+    assert snap["questions"] == []  # (no card of KOLONİ's: the caller decides or asks)
 
 
-def test_under_an_opener_that_does_not_search_it_does_not_either(
-    make_client, wait_run, project_dir, monkeypatch
+@pytest.mark.parametrize("search_off", [False, True])
+def test_it_searches_where_search_is_on_whatever_its_opener_has(
+    make_client, wait_run, project_dir, monkeypatch, search_off
 ):
+    # (Until 0.2.1 an opener without web_search, the Orchestrator's tiles, kept it from searching.
+    # Its own switch off: `test_an_expert_searches_while_answering_only_where_the_user_switched_it_on`.)
     fake_search(monkeypatch, FOUND)
     client, model = make_client(
         {
@@ -182,19 +133,24 @@ def test_under_an_opener_that_does_not_search_it_does_not_either(
         ).status_code
         == 200
     )
+    if search_off:
+        off = client.put("/api/builtin-tools/web_search", json={"on": False}, headers=OWN)
+        assert off.status_code == 200
     expert(client, project_dir, SEARCHING)
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     wait_run(client, cid, run_id)
-    assert "web_search" not in offered_to(model, "Pay expert")
+    offered = offered_to(model, "Pay expert")
+    assert ("web_search" in offered) is not search_off, offered
 
 
-def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_search(
+def test_not_searching_an_expert_asks_to_allow_a_search_with_its_ask_user_tile(
     make_client, wait_run, project_dir
 ):
-    # R161 (live): an expert made on the Agents page has no ask_user, so it was told only "never
-    # answer from memory" and asked nothing (`questions: []`); it is given one, as any agent asks.
+    # R161 (live): an expert with no ask_user was told only "never answer from memory" and asked
+    # nothing (`questions: []`). Since k-uzman-kutucuk its ask_user is a tile like any role's (an
+    # expert is made with it ticked; this one had it unticked): ticked, it asks.
     ask = step(
         call(
             "ask_user",
@@ -202,19 +158,32 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
             "q1",
         )
     )
+    from app.agent.lead_questions import LEAD_ANSWER
+    from tests.test_question_to_orchestrator import tell
+
+    # (k-soru: its question goes to the Orchestrator, which answers it - never a card)
     client, model = make_client(
         {
-            "Lead": [spawn("Pay expert", "when was 3.0 out?", "e"), text("done")],
+            "Lead": [
+                spawn("Pay expert", "when was 3.0 out?", "e"),
+                tell("Pay expert", "No."),
+                *[text("done")] * 3,
+            ],
             "Pay expert": [ask, text("Not in my documents: I do not know.")],
         }
     )
     role = expert(client, project_dir, EXPERT)
     assert "ask_user" not in role["tools"]
-    cid, run_id = begin(
-        client, project_dir, mode="auto_edit", spawn_approval="never", content="ask the Pay expert"
+    ticked = client.patch(
+        f"/api/roles/{role['id']}", json={"tools": [*role["tools"], "ask_user"]}, headers=OWN
     )
-    snap = until(client, cid, lambda s: asked(s) is not None)
-    assert asked(snap)["question"].startswith("Not in my documents - allow a web search?")
+    assert ticked.status_code == 200, ticked.text
+    cid, run_id = begin(
+        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
+    )
+    snap = wait_run(client, cid, run_id)
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
+    assert said == LEAD_ANSWER.format(answer='"No."') and snap["questions"] == []
     assert "ask_user" in offered_to(model, "Pay expert")
     told = next(
         str(sent[0]["content"])
@@ -222,8 +191,6 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
         if "Your name here is Pay expert." in str(sent[0]["content"])
     )
     assert "allow a web search?" in told and "never answer it from memory" not in told
-    answer(client, asked(snap), "No")
-    wait_run(client, cid, run_id)
 
 
 # --- kept in the guide ------------------------------------------------------------------------
