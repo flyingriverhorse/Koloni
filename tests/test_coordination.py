@@ -30,10 +30,10 @@ from app.shell.commands import (
     joined,
     runs_another,
     switches_branch,
-    web_off_reason,
 )
 from app.shell.commands import _readings as readings
 from app.shell.commands import _reasons as reasons
+from app.shell.web_reach import web_off_reason
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from app.workspace import copies
 from tests.conftest import scaled

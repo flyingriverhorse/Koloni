@@ -36,11 +36,11 @@ from app.shell.commands import (
     names_koloni,
     names_koloni_key,
     only_reads,
-    reaches_network,
     runs_another,
     secret_words,
     standing_names,
 )
+from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
 
 # The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut") -

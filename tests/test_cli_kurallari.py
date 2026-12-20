@@ -11,10 +11,9 @@ from app.shell.commands import (
     _looks_only,
     only_reads,
     only_searches,
-    reaches_network,
-    web_off_reason,
 )
 from app.shell.read_edges import globs_an_option
+from app.shell.web_reach import reaches_network, web_off_reason
 from app.workspace.project_view import standing
 from tests.fakes import Script
 from tests.keyed import OWN

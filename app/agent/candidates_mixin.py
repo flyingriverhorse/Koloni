@@ -19,7 +19,7 @@ from app.checked.ledger import MEASURE_CALL
 from app.checked.proof import is_test
 from app.db.models import Conversation, Message, Project, now
 from app.llm.model_client import ToolCallRequest
-from app.shell.commands import web_off_reason
+from app.shell.web_reach import web_off_reason
 from app.teams import candidates, evolve
 from app.teams.candidates import Change, Evidence, evidence_of
 from app.toolbox.tools import ToolError

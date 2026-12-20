@@ -58,10 +58,10 @@ from app.shell.commands import (
     search_reason,
     sends_canary,
     switches_branch,
-    web_off_reason,
     with_cwd,
 )
 from app.shell.scratch_delete import scratch_delete_only
+from app.shell.web_reach import web_off_reason
 from app.teams.team import reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (

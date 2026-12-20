@@ -49,7 +49,8 @@ from app.llm import raw
 from app.memory import one_line
 from app.shell import git_looks
 from app.shell.command_runner import refused_by_rule
-from app.shell.commands import held_back, web_off_reason
+from app.shell.commands import held_back
+from app.shell.web_reach import web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
 from app.workspace import secret_in_push

@@ -279,9 +279,9 @@ from app.shell.commands import (
     search_reason,
     sends_canary,
     spellings_of,
-    web_off_reason,
     with_cwd,
 )
+from app.shell.web_reach import web_off_reason
 from app.teams import handoff
 from app.teams.roles import (
     ALL_TOOLS,

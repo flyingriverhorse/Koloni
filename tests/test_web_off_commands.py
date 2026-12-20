@@ -10,7 +10,7 @@ import pytest
 from alembic import command as alembic
 
 from app.extensions import skills
-from app.shell.commands import reaches_network, web_off_reason
+from app.shell.web_reach import reaches_network, web_off_reason
 from tests.fakes import Script, ScriptedExecutor
 from tests.kept_helpers import OWN
 from tests.test_agent_commands import approve, cmd

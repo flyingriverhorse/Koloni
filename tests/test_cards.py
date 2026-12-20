@@ -67,7 +67,7 @@ def card(session, rid, reason="delete", command="rm -rf build", status="exited",
 
 
 def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
-    from app.shell import commands
+    from app.shell import commands, web_reach
     from app.workspace import copies
     from tests.test_command_gate import GATE, tokens
 
@@ -84,7 +84,7 @@ def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
             commands.copy_reason(line, True, str(project), runtime, own, ".", worktrees),
             commands.installs(line),
             commands.runs_another(line),
-            commands.web_off_reason(line, ["http_request"]),
+            web_reach.web_off_reason(line, ["http_request"]),
         ):
             if said and cards.family(said) == "other":
                 unnamed.add(said[:60])

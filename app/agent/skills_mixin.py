@@ -15,7 +15,7 @@ from app.agent.ctx import Ctx
 from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
 from app.llm import catalog, models_dev
-from app.shell.commands import web_off_reason
+from app.shell.web_reach import web_off_reason
 from app.teams.roles import find_role, tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
