@@ -285,18 +285,21 @@ function wake92(messages) {
 
 // 0.2.0 (k-leave, step 8 S4): no ☾ Away - "do these two, I'm going" is an ordinary message. The Orchestrator opens
 // two agents in the background and its answer ends. Coder writes bye.py in its copy and reports: that wakes an answer,
-// which takes the work in and notes a decision. Tester's long command (slow.py, 30 s) holds Tester alone; its report,
-// once it ends, wakes one more answer. (0.2.1: no command waits on a card.)
+// which takes the work in and notes a decision. Tester's command holds Tester alone - a script the spec writes outside
+// the project, which waits for the spec's word (`LEAVE_GATE`) -; its report, once it ends, wakes one more answer. (0.2.1:
+// no command waits on a card.)
 const LEAVE = "do these two, I'm going"
 const LEAVE_CODER = 'Write bye.py (k-leave)'
 const LEAVE_TESTER = 'Run the check (k-leave)'
+// (k-leave.spec.ts writes it, and the file beside it that lets it end)
+const LEAVE_GATE = path.join(OUTSIDE_DIR, 'k-leave-gate.py')
 function leave(messages) {
   const told = task => messages.some(m => m.role === 'user' && String(m.content) === task)
   const acted = messages.some(m => m.tool_calls?.length)
   if (told(LEAVE_CODER))
     return acted ? say('Wrote bye.py.') : toolCall('lv-a', 'write_file', { path: 'bye.py', content: "print('bye')\n" })
   if (told(LEAVE_TESTER))
-    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: 'python -u slow.py' })
+    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: `python -u ${LEAVE_GATE}` })
   const asked = messages.findLastIndex(m => m.role === 'user' && String(m.content) === LEAVE)
   if (asked < 0) return null
   const report = messages.findLastIndex(m => /^Message from (Coder|Tester) \(/.test(String(m.content)))

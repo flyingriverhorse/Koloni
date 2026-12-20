@@ -76,8 +76,9 @@ for (const [width, held] of [
       await expect(shown).toHaveText(title)
       expect(await shown.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(60)
 
-      // (The file is left as it was.)
+      // (The file is left as it was - and let go before the next spec: 38e's `reject`.)
       await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+      if (!held) await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
     } finally {
       // (A Board read still being answered as the test ends is let go, not a failure.)
       await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -153,6 +154,7 @@ test('at 1283 px, with two plans read and a turn that waits, the plans are in th
     // (the strip: under the line)
     expect((await bar.locator('.plan-use').boundingBox())!.y).toBeGreaterThan(help.y + help.height)
     await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   }
