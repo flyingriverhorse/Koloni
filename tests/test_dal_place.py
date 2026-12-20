@@ -463,12 +463,16 @@ def test_a_long_roles_branch_keeps_its_id():
     assert own_branch("Çç", "3f2a91aa").endswith("3f2a91")
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize("where", ["hooks", "config", "checkout"])
 def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
     make_client, wait_run, project_dir, where
 ):
     # (the review's unchecked list: the project's .git and its own checkout from a branch agent's
-    # worktree, through KOLONİ's file tools and run_command - asked as before, nothing done unasked)
+    # worktree, through KOLONİ's file tools - asked as before - and run_command - judged with what
+    # it reaches, 0.2.1: here the judge's "risky" -, nothing done unasked)
+    from app.shell.command_facts import GIT_CONFIG, IN_COPY
+    from tests.judged_helpers import LineJudge, judge_on
     from tests.test_parallel import until
 
     ready(project_dir)
@@ -487,6 +491,7 @@ def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
     client, _pid, cid, run_id = start(
         make_client, project_dir, coder, lead=[WAITED, text("ok")], permission_mode="full_auto"
     )
+    judge = judge_on(client, LineJudge(default="risky"))
 
     def settled(s):
         return (
@@ -502,6 +507,12 @@ def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
     assert made["status"] != "succeeded", made
     assert not hook.exists() and config.read_bytes() == before
     assert lines(project_dir)[0] == "one"
+    if where == "config":
+        line = f'git -C "{project_dir}" config core.hooksPath x'
+        told = judge.facts[line]
+        assert judge.asked == [line] and GIT_CONFIG in told, judge.facts
+        assert any(one.startswith(IN_COPY.format(said="")) for one in told), told
+        assert any("git there is the user's own repository" in one for one in told), told
     client.post(f"/api/runs/{run_id}/cancel")
     wait_run(client, cid, run_id, 60)
 
