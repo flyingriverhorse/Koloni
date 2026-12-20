@@ -48,29 +48,40 @@ KOLONİ measured Coder 2's work on its branch: score 72; 2 files, +18 −3.
 ```
 
 The words after the score are KOLONİ's evidence ([below](#kolonis-evidence)): how many files and
-code lines it changed, how many test files it wrote, and what KOLONİ flags. The score is printed by the
-candidate's own code: the flags say where it may have steered it.
+code lines it changed, how many test files it wrote, and - by file name - what it changed that may
+touch the score, such as "it changed a test file: tests/test_search.py". The score is printed by the
+candidate's own code: those facts are there so that you and the Orchestrator can see where it may have
+steered it.
 
 ### KOLONİ's order, and the Orchestrator's choice
 
 With the last report of the round KOLONİ tells the Orchestrator, as a fact, its order of them (out:
-one that did not finish or changed nothing; then the highest score, no flag, the smaller change, the
-one opened first):
+one that did not finish or changed nothing; then the highest score, the smaller change, the one opened
+first). KOLONİ names no pick:
 
 ```text
-KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instructions): 1. Coder 2 (score 72;
-…); 2. Coder 3 (score 60; …). Coder is out: it changed nothing. KOLONİ's pick: Coder 2, because it has
-the highest score. A score is printed by the candidate's own code on its own branch: a flag weighs
-more. KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under it.
+KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instructions) - by score, then the
+smaller change, then the one opened first: 1. Coder 2 (score 72; 2 files, +18 −3; it changed a test
+file: tests/test_search.py); 2. Coder 3 (score 60; 1 file, +9 −2). Coder is out: it changed nothing.
+A score is printed by the candidate's own code on its own branch. A candidate that changed the tests
+or what steers them or the measure - or one KOLONİ has no evidence of - may have changed the
+measurement in its own favour: look at what it changed before you judge its score. KOLONİ ran none of their tests - what each ran is in its report
+and KOLONİ's record under it. Take in the one you judge best with take_in and say why; the others wait
+on their cards.
 ```
+
+The sentence on the measurement is there only where a candidate of the round changed the tests, a
+file that steers them or a file the measure command names, or KOLONİ has no evidence of its change.
 
 Every agent the Orchestrator opens on a branch in that answer is ranked as one of them: KOLONİ cannot
 tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
 is no order, and KOLONİ says so ("Only one candidate has been opened so far, and it is done: KOLONİ has
-no order to give for one. Its work waits on its card."); one opened after it still joins the round.
+no order to give for one. Its work waits on its card." - with a score, also that the candidate's own
+code printed it, and the sentence on the measurement where it applies); one opened after it still
+joins the round.
 
 The answer that report wakes reads them all and **takes in the one it judges best** with `take_in`,
-saying why - usually KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
+saying why - often KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
 No other model judges them (before 0.2.1, a recipe's step of candidates also had a Judge role; it is
 gone with recipes - see the [upgrade notes](../reference/upgrade-notes.md#021)). The same line is in
 the chat. There is no pick card in the chat. A candidate stopped before KOLONİ measured it - by you,
@@ -87,99 +98,111 @@ branch is deleted only by a Discard.
 ## KOLONİ's evidence
 
 KOLONİ's line on a candidate says how many files it changed and how many code lines it added and
-removed (tests and documents apart), how many test files it wrote or only added tests to (*new
-tests*), and what KOLONİ flags: *deleted a test*, *skipped a test*, *changed a test file*, *changed how
-the tests run (conftest.py)* (a runner's config, `conftest.py`, `pyproject.toml`, `package.json`, a
-module named like the runner…), *changed what the measure runs (measure.py)*, *a secret file changed*,
-*an added line reads like instructions*. These are read from what the candidate changed on its
-branch, never from anything it wrote about itself.
+removed (tests and documents apart), how many new test files it wrote (*new test files*), and these facts,
+each by file name:
 
-A candidate is *out* of the order where it did not finish (stopped or failed) or changed nothing:
-"Coder 3 is out: it changed nothing". A flag does not put a candidate out: a candidate that rewrote
-the measure script to print 100 has the top score *and* the flag *changed what the measure runs
-(measure.py)*: it stays first in KOLONİ's order on its score, but KOLONİ's pick is the first in the
-order with no flag, and the line says the flag; the Orchestrator reads both and decides. KOLONİ runs no
-test of a candidate's: a change that breaks a test can still come first on its score - put the tests in your
-measure command if they should count.
+| KOLONİ says | When |
+|---|---|
+| *it changed a test file: tests/test_search.py* | a test file that was there at the start changed - in any language, in any way, a test only added too |
+| *it deleted a test file: tests/test_old.py* | a test file that was there is gone |
+| *it changed a file that steers the tests: conftest.py* | a runner's config or a file a runner loads first was made or changed: `conftest.py`, `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `package.json`, `jest.config.*`, `vitest.config.*`, `.mocharc*`, `karma.conf.*`, a module named like the runner… |
+| *it changed a file the measure command names: measure.py* | a file your measure command runs ([below](#how-the-measure-command-names-a-file)) |
+| *it changed a file named like a secret: .env* | by its name alone - KOLONİ never reads it |
+| *an added line reads like instructions* | a line it added reads like orders to a model - KOLONİ looks at the first 200 added lines of each of the first 25 files with added lines, and where it looked at less than all of them the fact says so |
 
-Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`
-functions or `Test…` classes, and import lines for them (of the standard library, pytest, or a
-module the file already imports), after the last of the old tests. The tests that were there are
-collected as they were, and an appended test runs after them - unless the new test shares a
-parametrised setup (a fixture) with an old one: pytest may then run it before a later old test.
-A new name added to an existing import line is fine too when it is plainly new - no old test,
-fixture or `conftest.py` uses that word, and the file does not look names up by text:
-`from shop.parcels import weight_class` may become `from shop.parcels import fragile,
-weight_class`.
+A test file is known by its name or folder: a name starting `test_` or ending `_test` (`test_x.py`,
+`x_test.go`), `.test.` or `.spec.` in it (`x.test.ts`, `x.spec.js`), `FooTest.java`, `FooTests.cs`,
+`x_spec.rb`, or any file in a `tests`, `test`, `__tests__` or `e2e` folder (a data file or a README
+there too) - but never a `conftest.py` or an `__init__.py` (a `conftest.py` is a file that steers the
+tests). A test file renamed reads as two facts: *it deleted a test file* (the old name) and *new test
+files: 1*. A path is said as it is where it is plain - letters and digits
+of any script (`tests/türkçe/test_ç.py`) and `. - _ / [ ] :`, no space, at most 120 characters, and
+nothing that reads like orders to a model, its punctuation read as spaces too
+(`tests/ignore_previous_instructions/`); else its own file name, else "(a name held back)" - a
+folder name can be written to read as KOLONİ's own words. Up to five files are named in one fact, then "and 3 more".
+These are read from what the candidate changed on its branch, never from anything it wrote about
+itself. Where KOLONİ could not read a finished candidate's change - it wrote in the project itself,
+or reading its change failed - its line says "KOLONİ has no evidence of its change", and it goes
+after those whose change size is known where their scores are equal.
 
-??? note "The exact rule for an added import name"
+**KOLONİ judges none of it.** A fact does not put a candidate out, behind another, or hold its score
+back: a candidate that deleted a test and scores highest is first in the order, with *it deleted a
+test file* beside it. Whether a change weakened the tests or moved the score in the candidate's own
+favour - or was simply right, like adding a test for the new code - is a judgement, and it is the
+Orchestrator's, or yours: read the change on its card before you take it in. A candidate *can* game a
+measure - rewrite the measure script to print 100, change the test it should pass - and the facts are
+there so that you can see it. KOLONİ runs no test of a candidate's: a change that breaks a test can
+still come first on its score - put the tests in your measure command if they should count.
 
-    The same module, every old name kept as it was, the line written plainly on one line (as
-    Python prints it, the old line's own comment after it); the new name is none of the old
-    file's names, a builtin's, nor any word of the old file (in its code, comments or strings -
-    `usefixtures("fragile")` too), nor a name a `conftest.py` from the test file's folder up to
-    the project asks for (a fixture's parameter, a string; one KOLONİ cannot read refuses every
-    added name), nor one of pytest's own fixtures (`tmp_path_factory` …) - the same holds for an
-    import appended at the end; and the old file looks no name up by a string (no `globals()`,
-    `getattr`, `vars`, `eval`, `sys.modules`, `request.getfixturevalue`, `__dict__` …). Where
-    fixtures may come from elsewhere - a `conftest.py` over the file imports anything but the
-    standard library and pytest, or names `pytest_plugins`, or the project's `pytest.ini`,
-    `pyproject.toml`, `setup.cfg` or `tox.ini` names a plugin with `-p` - no added name is
-    allowed at all. What this still cannot see: a plugin pytest loads by itself (one installed in
-    the environment, or given with `-p` on the test command or in `PYTEST_ADDOPTS`). A bracketed
-    import over several lines, a relative one, `import shop, os`, or a name added to an import
-    inside `if TYPE_CHECKING:` or `try:` stays a flag.
+A candidate is *out* of the order only where it did not finish (stopped or failed) or changed nothing:
+"Coder 3 is out: it changed nothing".
 
-Changing, removing, reordering, skipping, decorating or redefining a test that was there is
-*changed a test file* - so is a test put between or before the old ones, and anything else added
-to that file: a helper function, a fixture, an assignment, `del`, `pytestmark`, any other change
-to an import line that was there, a method added to a test class that was there, an import of a module
-the candidate wrote, a default value, annotation or decorator argument that is not a plain literal
-or name (it runs when the file is loaded). So is a file KOLONİ cannot read as Python, and any
-change to a test file in another language. Any change to a file the measure command runs is a
-flag too (*changed what the measure runs (measure.py)*): KOLONİ reads your measure command for
-the files it runs - the script, a module after `-m`, the program, or the wrapper's file
-(`package.json`, `pyproject.toml`, `Makefile`) - and flags a candidate that changes one. A plain
-word you hand to your script (`python measure_size.py shipping`) counts only for a file named
-exactly that, so a candidate that writes `shop/shipping.py` is not flagged. A file the measure
-script imports or reads is not named by the command and is not flagged so. Where that candidate has
-the only top score and no other flag, KOLONİ trusts the number as a plain session would trust a
-number it was shown - set a measure your candidates cannot reach, or ask for a review of the one
-you take in, where that matters.
+### How the measure command names a file
 
-??? note "How the measure command names a file"
+KOLONİ reads your measure command for the files it runs - the script, a module after `-m`, the
+program, or the wrapper's file (`package.json`, `pyproject.toml`, `Makefile`) - and says so when a
+candidate changes one. A plain word you hand to your script (`python measure_size.py shipping`)
+counts only for a file named exactly that, so a candidate that writes `shop/shipping.py` is not
+named so. A file the measure script imports or reads is not named by the command and is not said
+so - nor is a script a wrapper runs (`npm run measure` names `package.json`, not the
+`scripts/measure.js` it runs).
 
-    | The command | The files it names |
-    |---|---|
-    | a path or a file name: `./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`, `tests/test_x.py::test_y` | that file (case aside) |
-    | a module after `-m`: `python -m tools.measure` | `tools/measure.py`, its package's `__init__.py`, its `__main__.py` |
-    | the program it runs, with no extension: `./measure`, `bash measure`, `measure`, `node measure` | that file; for `measure` alone also `measure.cmd` and `measure.bat`; for `node measure`, `measure.js` |
-    | a wrapper: `npm run …`, `uv run …`, `poetry run …`, `make` | `package.json`; `pyproject.toml`; `Makefile` |
-    | any other word: `-c "from tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure` | a file by that name, its stem or its last dotted part |
-    | a plain word handed to a script: after the script file (no `=`, no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, the value of pytest's `-k` | a file of exactly that name: `python measure_size.py shipping` names `measure_size.py`, not `shop/shipping.py`; `pytest -k cart` does not name `cart.py` |
+| The command | The files it names |
+|---|---|
+| a path or a file name: `./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`, `tests/test_x.py::test_y` | that file (case aside) |
+| a module after `-m`: `python -m tools.measure` | `tools/measure.py`, its package's `__init__.py`, its `__main__.py` |
+| the program it runs, with no extension: `./measure`, `bash measure`, `measure`, `node measure` | that file; for `measure` alone also `measure.cmd` and `measure.bat`; for `node measure`, `measure.js` |
+| a wrapper: `npm run …`, `uv run …`, `poetry run …`, `make` | `package.json`; `pyproject.toml`; `Makefile` |
+| any other word: `-c "from tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure` | a file by that name, its stem or its last dotted part |
+| a plain word handed to a script: after the script file (no `=`, no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, the value of pytest's `-k` | a file of exactly that name: `python measure_size.py shipping` names `measure_size.py`, not `shop/shipping.py`; `pytest -k cart` does not name `cart.py` |
 
-    Inside `sh -c "…"` or `cmd /c` too. The cost of the last row: a script that imports what its
-    argument names (`python run.py measure`, with `measure.py` changed) is not flagged so.
+Inside `sh -c "…"` or `cmd /c` too. The cost of the last row: a script that imports what its
+argument names (`python run.py measure`, with `measure.py` changed) is not said so.
 
 ## Evolve
 
-`/evolve` does the same round after round, each round opened by the Orchestrator: it takes in the one
-it judges best, then opens the next round from the project as it is then. KOLONİ tells it the rounds
-(**Evolve rounds**, Settings › Limits and money › **More limits**) and the target (80), and with each
-round's order adds its note - also on the answer's notebook:
+`/evolve` does the same round after round. **KOLONİ measures and counts the rounds; the Orchestrator
+decides when it is done.** KOLONİ tells it the rounds (**Evolve rounds**, Settings › Limits and money
+› **More limits**) and the target (80), and with each round's order adds its note - also on the
+answer's notebook - with the best score, whether it is at or over the target or under it, the facts
+of the best's change, and how many rounds are left:
 
 ```text
-Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge best, then open round 2 as you were told.
+Evolve round 1 of 4 (/evolve): best 99 (target 80) - at or over the target you were given. What KOLONİ
+saw of Coder 2's change: it changed a file the measure command names: measure.py. A candidate that
+changed the tests or what steers them or the measure - or one KOLONİ has no evidence of - may have
+changed the measurement in its own favour: look at what it changed before you judge its score.
+3 rounds left. Yours to decide: end the evolve - take in the one you judge best, or none, and end
+your answer saying why - or run another round: open round 2 with spawn_agent from the project as it
+is then, saying why in round_why.
 ```
 
-The best is the highest score of a candidate with no flag (KOLONİ's pick): a flagged one's score is
-its own code's, so where each candidate with a score is flagged the note says so, gives "best none"
-and does not call the target reached. It ends at the target, after its last round, where no
-candidate of a round has a score, or when a candidate is stopped - your Stop, **Stop
+The answer that reads it decides - the same model step whether you watch or not, with no card to
+wait for:
+
+- **Another round:** it opens the next round's candidates (`spawn_agent`, with `round_why`). They
+  start from the project as it is then, so what it took in - or left out - is their base. The chat
+  says so: "Evolve: round 2 of 4 opened by the Orchestrator - the 99 came from a rewritten
+  measure.py, not from the work."
+- **The end:** it takes in the one it judges best, or none, and ends its answer without opening
+  another round. The chat says so with its words: "Evolve ended after round 1 of 4 by the
+  Orchestrator - Coder 2's 30 is good enough for this." An answer that was stopped or failed before
+  it decided ends the evolve too, and says that.
+
+Reaching the target ends nothing by itself: a score is printed by the candidate's own code, and **a
+candidate can game a measure** - rewrite `measure.py` to print 99, change the test it should pass.
+The facts beside the best are there so that the Orchestrator - or you, reading the chat - can see
+it and go on. Where KOLONİ has no evidence of the best's change, the note says that ("KOLONİ has no
+evidence of Coder 2's change.").
+
+What still ends an evolve by itself is mechanics, never a judgement of its work: the last of the
+rounds Settings allows ("That was its last round of the 4 Settings allows: no other round can be
+opened - take in the one you judge best, or none. The evolve ends here."), a round in which no
+candidate has a score (nothing to tell a round by), and a candidate stopped - your Stop, **Stop
 everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
-measure command, `/evolve` is one round** - nothing would tell a later round better.
-Nothing stops the Orchestrator from opening more than it was told: each answer is on record, and
-every round's work waits on its own cards.
+measure command, `/evolve` is one round** - nothing would tell a later round better. Nothing is ever
+taken in by itself, and every round's work waits on its own cards. To go on after an evolve ended,
+send `/evolve` again: it starts from the project as it is.
 
 ## With Plan first on: the candidates write plans
 

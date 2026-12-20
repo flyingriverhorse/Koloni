@@ -314,10 +314,11 @@ test('the Lead has no range to be picked in: always a tier, a model, or the conv
   expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
 })
 
-test('the Planner, which the Lead always needs, has no switch', () => {
+test('k-uzman-kutucuk: the Planner has the switch every role has; the Lead has none', () => {
   render(<AgentsPage roles={[lead, role({ id: 'p', name: 'Planner', kind: 'plan' }), coder]} {...handlers()} />)
   expect(screen.getByRole('button', { name: /^Planner/ })).toBeInTheDocument()
-  expect(screen.queryByRole('switch', { name: 'Planner on' })).not.toBeInTheDocument()
+  expect(screen.getByRole('switch', { name: 'Planner on' })).toBeChecked()
+  expect(screen.queryByRole('switch', { name: 'Lead on' })).not.toBeInTheDocument()
   expect(screen.getByRole('switch', { name: 'Coder on' })).toBeChecked()
 })
 

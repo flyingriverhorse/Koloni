@@ -70,15 +70,20 @@ def test_a_write_folder_inside_a_read_folder_is_written_in(
     assert (shelf / "inner" / "out.md").read_text(encoding="utf-8") == "x\n"
 
 
-def test_a_command_run_in_a_folder_to_read_in_is_asked_for_at_full_auto(
-    make_client, project_dir, shelf
+@pytest.mark.judge
+def test_a_command_run_in_a_folder_to_read_in_is_judged_at_full_auto(
+    make_client, wait_run, project_dir, shelf
 ):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _model = make_client([cmd("echo hi", cwd=str(shelf)), text("ok")])
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir, read_in=[str(shelf)])
-    cid, _run_id = start(client, pid)
-    snap = wait_status(client, cid, "waiting_approval")
+    cid, run_id = start(client, pid)
+    snap = wait_run(client, cid, run_id)
     (tool,) = snap["tool_calls"]
-    assert tool["name"] == "run_command" and tool["status"] == "pending"
+    assert tool["name"] == "run_command" and tool["status"] == "denied"
+    assert judge.asked == ["echo hi"] and judge.facts["echo hi"], judge.facts
 
 
 def test_an_agent_is_told_the_folders_to_read_in(make_client, wait_run, project_dir, shelf):

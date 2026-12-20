@@ -12,9 +12,11 @@ stop by name, a plain push of the feature branch), whose "fine" runs them with n
 notes say so (`docs/reference/upgrade-notes.md`). On wins all the same: the user's decision."""
 
 import json
+import shutil
 import sqlite3
 import sys
 import traceback
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -60,12 +62,24 @@ def _chat(conn, cid: str, pid: str | None, updated_at: str, archived: bool = Fal
     )
 
 
+_AT_0199: dict[str, Path] = {}  # (`_built`'s)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _built(tmp_path_factory):
+    """One database at 0199 for the module, copied for each test: 199 migrations in each of 65
+    tests ran a Windows CI part past its 45 minutes (a fresh migration takes ~60 s there)."""
+    db = tmp_path_factory.mktemp("at_0199") / "old.db"
+    command.upgrade(_config(db), "0199")
+    _AT_0199["db"] = db
+
+
 def _upgraded(tmp_path, fill) -> tuple[dict, dict]:
     """The app's row after 0200 over projects `fill(conn)` made at 0199: its values, and
     `merged`."""
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0199")
+    shutil.copyfile(_AT_0199["db"], db)
     with sqlite3.connect(db) as conn:
         fill(conn)
     command.upgrade(cfg, "0200")
@@ -261,7 +275,7 @@ def test_the_moved_columns_are_gone(tmp_path):
 def test_going_back_gives_each_project_its_value_from_before(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0199")
+    shutil.copyfile(_AT_0199["db"], db)
     with sqlite3.connect(db) as conn:
         _project(conn, "a", full_auto_judge=0, lead_work="itself", longest_command=45)
         _project(conn, "b", full_auto_judge=1, lead_work="delegates", longest_command=10)
@@ -312,7 +326,7 @@ def test_a_value_that_reads_the_same_merged_but_differs_as_kept_is_recorded_and_
     known beside a known one, the same."""
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0199")
+    shutil.copyfile(_AT_0199["db"], db)
     with sqlite3.connect(db) as conn:
         _project(conn, "a", full_auto_judge=0, judge_words=1, lead_work="x")
         _project(conn, "b", full_auto_judge=1, judge_words=0, lead_work="delegates")
@@ -467,7 +481,7 @@ def test_a_failure_while_merging_changes_nothing_and_the_upgrade_runs_again(tmp_
     when what follows it fails, and a retry would find app_settings there."""
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0199")
+    shutil.copyfile(_AT_0199["db"], db)
     with sqlite3.connect(db) as conn:
         _project(conn, "a", lead_work="itself")
         _project(conn, "b")

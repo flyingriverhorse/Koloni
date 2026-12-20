@@ -633,21 +633,31 @@ def test_at_full_auto_nothing_of_the_file_is_read_before_the_card(
         assert looked == [] and asked_of(judge) == []
 
 
-@pytest.mark.parametrize("how", ["write", "run"])
-def test_a_change_or_a_run_in_program_data_is_the_card(judging, wait_run, project_dir, data, how):
-    from tests.test_agent_commands import cmd
+def test_a_change_in_program_data_is_the_card(judging, wait_run, project_dir, data):
     from tests.test_agent_writes import write
 
-    steps = (
-        [write(str(data / "new.toml"), "x = 1\n")]
-        if how == "write"
-        else [cmd("python -c pass", cwd=str(data))]
-    )
+    steps = [write(str(data / "new.toml"), "x = 1\n")]
     client, _lead, judge, executor = judging([*steps, text("left it")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir, TASK)
     decide(client, card(client, cid), "reject")
     wait_run(client, cid, run_id)
     assert asked_of(judge) == [] and not (data / "new.toml").exists() and executor.started == []
+
+
+def test_a_run_in_program_data_is_judged_with_where_it_runs(judging, wait_run, project_dir, data):
+    # (0.2.1: no command card - the judge is told the folder; its "risky" refuses it)
+    from tests.test_agent_commands import cmd
+
+    client, _lead, judge, executor = judging(
+        [cmd("python -c pass", cwd=str(data)), text("left it")],
+        [said("risky", "Nothing asks to run there.")],
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir, TASK)
+    (asked,) = wait_run(client, cid, run_id)["commands"]
+    assert asked["status"] == "refused" and len(judge.calls) == 1 and asked_of(judge) == []
+    told = judge.calls[0][0]["content"]
+    assert "it runs in a folder outside the project" in told and executor.started == [], told
 
 
 def test_the_cap_holds_for_program_data_too(judging, wait_run, project_dir, data, monkeypatch):

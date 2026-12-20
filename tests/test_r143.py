@@ -1,51 +1,51 @@
-"""K-r143: REA's R143 - an approved command in a continued turn, and the rest."""
+"""K-r143: REA's R143 - a judged command in a continued turn, and the rest."""
 
 import time
+
+import pytest
 
 from app.agent import native_mixin
 from app.llm import model_native
 from app.shell import command_runner
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import approve, cmd
+from tests.judged_helpers import judge_on
+from tests.test_agent_commands import cmd
 from tests.test_agent_talk import message
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, write
+from tests.test_full_auto_judge import said
 from tests.test_native_agent import _roles_on, native_app, start  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
 
 
-def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, project_dir):
+@pytest.mark.judge
+def test_a_command_judged_fine_in_a_continued_turn_runs(make_client, wait_run, project_dir):
     # B-357: the turn its Lead's message_agent gave it holds its turn's lock; the yes to its
     # command waited for that very lock - "approved", never run, the Lead waiting for good.
+    # (0.2.1: no card - the judge's "fine" is its yes, given inside that continued turn)
     executor = ScriptedExecutor([Script(["ok\n"], exit_code=0)])
     client, _model = make_client(
         [
             spawn("Coder", "Add a notes file"),
             text("Nothing yet."),
             message("coder", "Now clean the build"),
-            cmd("rm -rf build"),  # (a line that deletes: its card waits at Full auto)
+            cmd("rm -rf build"),  # (a line that deletes: judged at Full auto)
             text("They pass."),
             text("All done."),
         ],
         executor=executor,
     )
+    judge = judge_on(client, [said("fine", "The user asked to clean the build.")])
     cid, run_id = begin(client, project_dir, spawn_approval="always")
     snap = wait_status(client, cid, "waiting_approval")
     kid = snap["agents"][1]
     assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
-    for _ in range(250):  # (its first turn, then the Lead's message, then the card)
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if snap["commands"]:
-            break
-        time.sleep(0.02)
-    command = snap["commands"][0]
-    assert approve(client, command["id"]).status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "exited"
+    assert snap["commands"][0]["status"] == "exited" and len(judge.calls) == 1
     assert snap["runs"][0]["status"] == "completed"
 
 
@@ -143,23 +143,6 @@ def test_with_no_limit_set_a_command_of_codexs_runs_past_the_old_bound(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert snap["commands"][0]["status"] == "exited"
-
-
-def test_a_card_left_open_past_the_bound_does_not_end_codexs_turn(
-    native_app,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    monkeypatch.setattr(model_native, "CALL_SECONDS", 1.0)
-    # (a line that deletes: its card waits at Full auto)
-    client, provider, _ = native_app([{"run": "rm -rf build", "output": "ok\n"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked_now = wait_status(client, cid, "waiting_approval")["commands"][0]
-    time.sleep(3)  # (the user is thinking)
-    client.post(f"/api/commands/{asked_now['id']}/approve", json={})
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 def test_stop_on_a_command_of_codexs_own_ends_its_turn(

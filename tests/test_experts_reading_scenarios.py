@@ -176,7 +176,8 @@ def test_a_folder_read_whole_is_old_once_a_file_comes_or_goes_and_its_pages_stay
     assert knowledge.stale(str(project_dir), kept) == "docs/a.md is gone since"
 
 
-def test_an_expert_holds_reading_and_talking_only(client, project_dir):
+def test_a_role_of_any_tiles_can_be_an_expert_and_gets_lookup_and_learn_ticked(client, project_dir):
+    # k-uzman-kutucuk: "an expert reads only" is gone - its tiles alone say what it may do.
     kid = expert(client, project_dir, EXPERT)["knowledge_id"]
     for more in ("http_request", "spawn_agent", "create_role", "notify"):
         role = client.post(
@@ -188,10 +189,11 @@ def test_an_expert_holds_reading_and_talking_only(client, project_dir):
                 "tools": [*READS, more],
             },
         ).json()
-        refused = client.put(
+        used = client.put(
             f"/api/knowledge/{kid}/roles/{role['id']}", json={"mode": "full"}, headers=OWN
         )
-        assert refused.status_code == 422 and more in refused.text, more
+        assert used.status_code == 200, (more, used.text)
+        assert set(used.json()["tools"]) == {*READS, more, "learn", "lookup"}, more
 
 
 def test_a_file_is_old_by_its_own_time_as_it_was_read_not_by_the_learnings_start(project_dir):

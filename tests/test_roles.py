@@ -410,7 +410,7 @@ def test_every_tool_of_a_built_in_role_is_the_users(client):
     assert only.json()["tools"] == ["read_file"]
 
 
-def test_each_built_in_role_but_the_lead_and_the_planner_can_be_switched_off(client):
+def test_each_built_in_role_but_the_lead_can_be_switched_off(client):
     from tests.kept_helpers import OWN
 
     # (On, as it is: no change, no refusal - the page's form sends it unchanged.)
@@ -429,9 +429,13 @@ def test_each_built_in_role_but_the_lead_and_the_planner_can_be_switched_off(cli
         off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
         assert off.status_code == 200, off.text
         assert roles(client)[name]["enabled"] is False
-    # The Lead and the Planner stay always there (`roles.ALWAYS`).
+    # k-uzman-kutucuk: the Planner too, as any role; the Lead stays always there (`roles.ALWAYS`).
     planner = roles(client)["Planner"]
-    refused = client.patch(f"/api/roles/{planner['id']}", json={"enabled": False}, headers=OWN)
+    off = client.patch(f"/api/roles/{planner['id']}", json={"enabled": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+    assert roles(client)["Planner"]["enabled"] is False
+    lead = roles(client)["Lead"]
+    refused = client.patch(f"/api/roles/{lead['id']}", json={"enabled": False}, headers=OWN)
     assert refused.status_code == 422 and "always there" in refused.json()["detail"]
 
 
@@ -481,18 +485,22 @@ def test_a_users_role_and_any_other_built_in_one_are_the_users(client):
 
 def test_a_role_that_is_off_opens_only_where_the_users_message_names_it():
     """The user, 26 Nov (0.2.1: no teams): any role that is on opens; one that is off only where
-    the turn's own message names it; the Lead and the Planner always."""
+    the turn's own message names it; the Lead always (the Planner as any role, k-uzman-kutucuk)."""
     from app.db.models import Role
     from app.teams.roles import closed
 
     def role(name, enabled=True, builtin=True):
         return Role(name=name, builtin=builtin, enabled=enabled)
 
-    off = "the Scribe role is off: it is opened only when the user names it in their message"
+    off = (
+        "the Scribe role is off: it is opened only when the user names it in their message or in "
+        "their answer to a question of yours"
+    )
     assert closed(role("Coder"), frozenset()) is None
     assert closed(role("Scribe", False, False), frozenset()) == off
     assert closed(role("Scribe", False, False), frozenset({"scribe"})) is None
-    assert closed(role("Planner", False), frozenset()) is None
+    assert closed(role("Planner", False), frozenset()) is not None
+    assert closed(role("Planner", False), frozenset({"planner"})) is None
     assert closed(role("Lead", False), frozenset()) is None
 
 

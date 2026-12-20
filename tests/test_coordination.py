@@ -37,13 +37,9 @@ from app.shell.web_reach import web_off_reason
 from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from app.workspace import copies
 from tests.conftest import scaled
-from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import ORIGIN, agent, calls, git_project, setup, write
+from tests.test_claim_scenarios import ORIGIN, calls, git_project, setup, write
 from tests.test_dal_takim import on_branch, repo, run, runtime, worktrees  # noqa: F401
-from tests.test_full_auto_harm import why_asked
 from tests.test_full_auto_reads import LIVE
 from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401
 from tests.test_spawn import spawn, step
@@ -1687,103 +1683,6 @@ def test_a_venv_made_at_its_own_linked_folder_by_its_full_path_is_a_rebuild(tmp_
 )
 def test_in_a_copy_with_links_reading_them_or_writing_elsewhere_is_not(command):
     assert copy_reason(command, True, "/work/proj", "/work/rt") == "", command
-
-
-def chat(make_client, folder, scripts, executor):
-    """A chat at Full auto whose Lead runs commands and opens sub-agents unasked, its first
-    message sent: the client, the chat's and the run's ids."""
-    client, _model = make_client(scripts, executor=executor)
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(folder)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={
-                "permission_mode": "full_auto",
-                "spawn_approval": "never",
-            },
-        ).status_code
-        == 200
-    )
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
-    return client, cid, posted["run"]["id"]
-
-
-@needs_git
-def test_an_install_into_a_linked_copy_waits_at_full_auto_and_the_leads_own_runs(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (K3a: the Coder's worktree, in a git project, the project's node_modules linked into it)
-    git_project(project_dir, monkeypatch, ignore="node_modules/\n")
-    (project_dir / "node_modules").mkdir()  # (linked into the copy: the project's own)
-    executor = ScriptedExecutor([Script(["added 1 package\n"])])
-    client, cid, run_id = chat(
-        make_client,
-        project_dir,
-        {
-            "Lead": [
-                cmd("npm install left-pad", "k1"),
-                spawn("Coder", "add left-pad"),
-                text("done"),
-            ],
-            "Coder": [cmd("npm install left-pad", "k2"), text("left it")],
-        },
-        executor,
-    )
-    snap = wait_status(client, cid, "waiting_approval")
-    leads, coders = snap["commands"]
-    assert agent(snap, "Coder")["copy"]["state"] == "own"
-    assert leads["status"] == "exited" and coders["status"] == "proposed"
-    assert why_asked(snap, coders) == installs("npm install left-pad")
-    assert client.post(f"/api/commands/{coders['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert [command for command, _cwd in executor.started] == ["npm install left-pad"]
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    "command, said",
-    [
-        ("cp x ../../b/tree/y", OUT_OF_COPY.format(path="../../b/tree/y")),
-        # (a delete the user's words allow takes no install past its card)
-        ("rm notes.txt; npm install left-pad", installs("npm install left-pad")),
-    ],
-)
-@needs_git
-def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folders_waits(
-    judging,
-    wait_run,
-    project_dir,
-    monkeypatch,
-    command,
-    said,  # noqa: F811
-):
-    # (K3a: the Coder's worktree, in a git project, the project's .venv linked into it)
-    git_project(project_dir, monkeypatch, ignore=".venv/\n")
-    (project_dir / ".venv").mkdir()  # (linked into the copy: the project's own)
-    client, _model, judge, executor = judging(
-        {
-            "Lead": [spawn("Coder", "tidy up"), text("done")],
-            "Coder": [cmd(command, id="k1"), text("left it")],
-        },
-        [],
-        [],
-    )
-    _, cid, run_id = begin(
-        client,
-        project_dir,
-        "tidy up",
-        rules=f"{RULE} You may delete notes.txt and copy files anywhere.",
-    )
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    assert agent(snap, "Coder")["copy"]["state"] == "own"
-    assert asked["status"] == "proposed" and why_asked(snap, asked) == said
-    assert judge.calls == []  # (asked at every level: no judge is asked)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert executor.started == []
 
 
 # --- what agents are told ---------------------------------------------------------------------

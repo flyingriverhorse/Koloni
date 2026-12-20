@@ -53,7 +53,7 @@ def test_the_five_live_lines_say_only_what_is_true(line, facts):
         ("cat .env", ["secret"]),
         ("cat ../x", []),  # (a read elsewhere was never a card: no fact, no judge it was not asked)
         ("rm -rf ../other/dist", ["outside"]),
-        ("rm -rf $HOME/x", ["unread"]),
+        ("rm -rf $HOME/x", ["unread", "outside"]),  # (a home's place: C1 of the s3a fix round)
         ("powershell -enc ZQBjAGgAbwA=", ["unread"]),
         ('bash -c "npm test"', ["unread"]),
         ("pkill vite", ["kills"]),
@@ -199,3 +199,19 @@ def test_web_off_is_a_limit_only_for_what_reaches_the_internet():
     # (what a CLI says its command may reach - Copilot's possibleUrls - counts as in the line)
     said = limit("python fetch.py", {"http_request"}, ["https://x.test/data"])
     assert said.startswith("web access is off") and "x.test" in said
+
+
+def test_the_projects_own_dot_folder_named_whole_is_no_path_outside(tmp_path):
+    # (Windows CI: `proj\.venv` was read as sh reads `\.` - `proj.venv`, a folder beside the project
+    # - so a sub-agent's run of the project's own venv python was told "outside the project")
+    project = tmp_path / "proj"
+    python = project / ".venv" / "Scripts" / "python.exe"
+    assert line_facts(f"{python} -m pytest -q", [project]) == []
+    assert line_facts(f"{tmp_path / 'proj.venv' / 'python.exe'} -m pytest -q", [project])
+
+
+@pytest.mark.parametrize("line", ["cd ..; Remove-Item -Recurse x", "cd ../other && rm -rf build"])
+def test_a_harm_after_a_change_of_folder_out_of_the_project_is_told_outside(tmp_path, line):
+    (kind, said), *_ = line_facts(line, [tmp_path])
+    assert kind == "outside" and ".." in said
+    assert line_facts("cd src; rm -rf build", [tmp_path]) == []

@@ -34,7 +34,6 @@ from app.db.models import (  # noqa: E402
 from app.db.session import make_engine, make_session_factory, upgrade_db  # noqa: E402
 from app.llm.model_client import StepResult, ToolCallRequest  # noqa: E402
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
-from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
@@ -93,17 +92,20 @@ def test_only_an_address_on_this_machine_is_taken_and_never_koloni_s_or_a_model_
         client.post(f"/api/commands/{c['id']}/stop", headers={"Origin": ORIGIN})
 
 
-def test_it_is_asked_for_and_the_card_says_it_keeps_running(make_client, project_dir, gate):
+@pytest.mark.judge
+def test_it_is_judged_and_its_row_says_it_keeps_running(make_client, wait_run, project_dir, gate):
+    from tests.judged_helpers import LineJudge, judge_on
+
     executor = ScriptedExecutor([Script(["Local: http://127.0.0.1:3000\n"], hold=gate)])
-    # (a line that deletes first: its card waits at Full auto - a plain serve runs unasked)
+    # (a line that deletes first: judged at Full auto, here refused - a plain serve's "fine" runs it)
     client, _model = make_client(
         [serve("rm -rf dist && npm run dev"), text("up")], executor=executor
     )
-    cid, _run_id = start(client, project_dir, "start the site")
-    snap = wait_status(client, cid, "waiting_approval")
-    (command,) = snap["commands"]
-    assert (command["status"], command["keep_running"]) == ("proposed", True)
-    assert executor.started == []
+    judge = judge_on(client, LineJudge(default="risky"))
+    cid, run_id = start(client, project_dir, "start the site")
+    (command,) = wait_run(client, cid, run_id)["commands"]
+    assert (command["status"], command["keep_running"]) == ("refused", True)
+    assert judge.asked == ["rm -rf dist && npm run dev"] and executor.started == []
 
 
 def test_stop_ends_it_with_what_it_started(make_client, wait_run, project_dir, gate):

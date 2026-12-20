@@ -311,7 +311,7 @@ export function RoleLibrary({
                     <Avatar name={role.name} colour={colourVar(group.colour)} />
                     <span className="lib-row-name">{role.name}</span>
                   </button>
-                  {/* The Lead and the Planner are always there: no switch. */}
+                  {/* The Lead is always there: no switch. */}
                   {canSwitch(role) && (
                     <input
                       type="checkbox"

@@ -7585,7 +7585,8 @@ export interface components {
          *     held: never the judge's, not on Not done), "unasked" (it ran where the judge could not look -
          *     no model, no answer to go by, every judge refused for want of room, KOLONİ's own look
          *     failing: `why` says so; `model` "") or "allowed" (it ran on the user's Allow on "Not done this
-         *     turn": once, the same line and file, in the going-on turn they opened); "risky" on records
+         *     turn": once, the same line and file, in the going-on turn they opened) or "off" (it ran with
+         *     the judge's switch off, where the judge would have looked: `why` says so); "risky" on records
          *     from before 0.2.1 (a card). `facts`: what KOLONİ found on its own look and told the judge
          *     ("KOLONİ saw"). A push let go on the push question (0.2.1, one key) also has `quote` and
          *     `source` "message": the user's sentence the judge
@@ -7649,7 +7650,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "run" | "ask" | "refuse" | "fine" | "risky" | "unasked" | "allowed";
+            verdict: "run" | "ask" | "refuse" | "fine" | "risky" | "unasked" | "allowed" | "off";
             /**
              * Why
              * @default

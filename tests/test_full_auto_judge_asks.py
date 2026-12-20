@@ -6,7 +6,12 @@ write while it reads is read before its "fine" runs anything."""
 
 import pytest
 
-from app.agent.risk_judge_mixin import NO_MODEL, NOT_ASKED_LINE, WORDS_MOVED_RISK
+from app.agent.risk_judge_mixin import (
+    NO_MODEL,
+    NOT_ASKED_LINE,
+    UNREAD,
+    WORDS_MOVED_RISK,
+)
 from app.db.models import AllowedCommand
 from app.judge import risk_judge
 from tests.fakes import Script, ScriptedExecutor
@@ -22,6 +27,7 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     go,
     koloni_lines,
     said,
+    said_once,
     unlooked,
 )
 from tests.test_judge_measured import written_meanwhile
@@ -321,7 +327,9 @@ def test_a_command_run_where_the_judge_could_not_look_ends_a_row_of_refusals(
     assert statuses == ["refused", "exited", "refused", "refused", "refused"], statuses
     assert snap["commands"][1]["judged"]["verdict"] == "unasked"
     assert told(client, cid, "k4", "k5") == [REFUSED, STOPPED]
-    assert koloni_lines(client, cid) == [] and len(executor.started) == 1
+    # (the one it could not look at is said in the chat - R1 of the s3a fix round)
+    assert said_once(client, cid, UNREAD, 1)
+    assert len(executor.started) == 1
 
 
 def test_a_second_change_while_full_autos_judge_reads_is_not_run(judging, wait_run, project_dir):

@@ -10,10 +10,10 @@ from app.agent import risk_judge_mixin
 from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, refused
 from tests.fakes import Script
+from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
@@ -147,6 +147,9 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"),
         push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x", remote="mirror"),
         push_judge.LEASE_STALE.format(name="x", remote="mirror"),
+        # (k-push-4 G119: what a force push would drop, not shown - fetch first, the way on)
+        push_judge.DROPS_MOVED.format(name="main", remote="origin"),
+        push_judge.DROPS_UNFETCHED.format(name="main", remote="origin"),
         push_judge.DETACHED,
         push_judge.NO_BRANCH.format(name="v1.2"),
     ):
@@ -156,7 +159,6 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
     for why in (
         "a commit it sends holds a secret",
         risk_judge_mixin.COPY_NO_GIT,
-        "origin's branch has commits this branch never held: a force push would drop them",
         push_judge.CONFIG_MOVED,  # (it says what changed, no way to send it: NIT of S-review)
     ):
         assert refused(why)[1]["told"] == push_judge.PUSH_HELD.format(why=why.rstrip(". ")), why
@@ -175,7 +177,7 @@ def test_a_force_push_with_a_leases_value_goes_as_kolonis_own_pinned_push(
 ):
     # (the value given is dropped: KOLONİ leases on what origin held as it looked - here the same
     # commit the line names)
-    from tests.test_full_auto_judge_classes import looked, your_push_it
+    from tests.judged_helpers import looked, your_push_it
 
     git(pushed, "push", "-q", "origin", BRANCH)
     held = git(pushed, "rev-parse", "HEAD")
@@ -199,7 +201,7 @@ def test_a_lease_on_a_commit_origin_is_not_at_is_refused_as_git_would(
 ):
     # (security review S3: origin moved to B, B in the branch's reflog - pulled, then reset away;
     # git refuses the typed lease on A as stale, KOLONİ's own push would lease on B and overwrite it)
-    from tests.test_full_auto_judge_classes import your_push_it
+    from tests.judged_helpers import your_push_it
 
     git(pushed, "push", "-q", "origin", BRANCH)
     a = git(pushed, "rev-parse", "HEAD")

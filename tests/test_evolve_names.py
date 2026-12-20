@@ -1,5 +1,5 @@
-"""Which changed files a measure command names (`evolve.names_one`): the flag "changed what the
-measure runs" and the measure's yes asked again rest on it. A path or a file name the command
+"""Which changed files a measure command names (`evolve.names_one`): the fact "it changed a file
+the measure command names" and the measure's yes asked again rest on it. A path or a file name the command
 gives, a module after -m, a test's node id, the program a shell or an interpreter runs, and the
 file a wrapper runs a script from - never a bare word of the command that is none of these.
 Pure: the same on every platform (no disk, no shell)."""
@@ -62,7 +62,7 @@ FLAG = [
     ("python -m measure shipping", "shipping.py"),  # (-m: no script file before it)
     ("bash measure", "measure.sh"),  # (no script file: a stem)
     ("python measure.py", "measure.pyc"),  # (a stem)
-    # The review's shapes the command's shape alone missed: a rewritten scorer is still flagged.
+    # The review's shapes the command's shape alone missed: a rewritten scorer is still named.
     ('python -c "from tools.measure import main; main()"', "tools/measure.py"),
     ('python -c "import tools.measure as m; print(m.run())"', "tools/measure.py"),
     ("python -um tools.measure", "tools/measure.py"),
@@ -116,7 +116,7 @@ PASS = [
     ('pytest -k "cart and not slow"', "cart.py"),
     ("pytest tests -k checkout", "checkout.py"),
     ("pytest tests/test_cart.py::test_total", "cart.py"),
-    ("python -m pytest -q", "conftest.py"),  # (the gate's own flag says that one)
+    ("python -m pytest -q", "conftest.py"),  # (the steering fact says that one)
     ("python bench.py orders", "orders.py"),
     ("python bench.py orders", "orders/models.py"),
     ("python bench.py --target orders", "orders/__init__.py"),
@@ -135,13 +135,13 @@ PASS = [
     ("pnpm run measure -- cart", "cart.ts"),
     # THE ACCEPTED COST of the argument rule, pinned so nobody reads it as covered: a script that
     # imports what its argument names - run.py importing measure - is not seen (an argument is
-    # read by its exact name alone); the gate's other flags and the card stand for it.
+    # read by its exact name alone); the other facts and the change stand for it.
     ("python run.py measure", "measure.py"),
 ]
 
 
 @pytest.mark.parametrize(("command", "path"), FLAG)
-def test_a_file_the_measure_command_names_is_flagged(command, path):
+def test_a_file_the_measure_command_names_is_named(command, path):
     assert names_one(command, [path])
 
 
@@ -156,13 +156,13 @@ def test_the_table_holds_twenty_of_each():
 
 @pytest.mark.parametrize(("command", "path"), FLAG)
 def test_a_remembered_yes_is_not_reused_where_the_command_names_a_changed_file(command, path):
-    """The reader of `names_one` left (the candidate's flag) flags every must-flag row, as at
+    """The reader of `names_one` left (the candidate's fact) names every must-name row, as at
     d9c03a65 (the measure's remembered yes went with Auto-edit, 0.2.1)."""
     assert _flagged_measured(command, path)
 
 
 class _Runner(SimpleNamespace):
-    """The least of a runner the candidate's flag reads."""
+    """The least of a runner the candidate's fact reads."""
 
 
 def _flagged_measured(command: str, path: str) -> bool:
@@ -179,5 +179,5 @@ def _flagged_measured(command: str, path: str) -> bool:
         _project=lambda _s, _c: SimpleNamespace(measure_command=command),
     )
     child = SimpleNamespace(run_id="r", cid="c", agent_id="a1")
-    _changes, measured, _asked = candidates_mixin.changes_of(runner, child, None, {}, [path])
+    _changes, measured = candidates_mixin.changes_of(runner, child, None, {}, [path])
     return measured == (path,)

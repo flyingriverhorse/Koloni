@@ -13,11 +13,11 @@ from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.db.models import Message, Run, now
 from app.judge import push_ask
 from tests.fakes import Script
+from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
@@ -286,10 +286,11 @@ def test_a_push_that_sent_nothing_is_never_listed_as_gone(
     went = runner._went
 
     def then(ctx, command_id="", call_id=""):
-        went(ctx, command_id, call_id)
+        said = went(ctx, command_id, call_id)  # (an upstream it set: k-push-4)
         if not then.done:  # (the forgotten commit, once the first push ended)
             then.done = True
             commit(pushed, "more.txt", "x\n", "the forgotten commit")
+        return said
 
     then.done = False
     monkeypatch.setattr(runner, "_went", then)
@@ -450,10 +451,11 @@ def test_a_tag_push_is_listed_as_gone_where_origin_holds_a_branch_of_its_name(
     went = runner._went
 
     def then(ctx, command_id="", call_id=""):
-        went(ctx, command_id, call_id)
+        said = went(ctx, command_id, call_id)  # (an upstream it set: k-push-4)
         if not then.done:  # (more work after the tag went, so the second push sends something)
             then.done = True
             commit(pushed, "more.txt", "x\n", "later work")
+        return said
 
     then.done = False
     monkeypatch.setattr(runner, "_went", then)

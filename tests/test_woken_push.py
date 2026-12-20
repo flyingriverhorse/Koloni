@@ -1,7 +1,7 @@
 """A woken answer - one an agent's report started, nobody typed for - and what waits for the user
 (step 4, S4; the owner, 14 Dec 2026: "as in my own Claude Code session"): a command of its own step
-that needs the user's yes is a card, and the answer waits on it as any answer does - approved, it
-runs and the answer goes on; declined, the normal refusal. A push goes in it only on the user's own
+is judged as in any answer (0.2.1: no command card) - the judge's "fine" runs it and the answer goes
+on; its "risky", the normal refusal. A push goes in it only on the user's own
 typed word of the message that started its chain (`chain_of`'s head), read as in their own answer
 (the push question, the same facts; 0.2.1: one key, no card); else it is refused and the
 Orchestrator told why."""
@@ -13,14 +13,13 @@ from app.agent.risk_judge_mixin import PUSH_NO
 from app.db.models import Command, Conversation
 from app.judge import push_ask
 from app.nights import decisions
-from app.shell.command_runner import REJECTED
 from tests.conftest import Gate
 from tests.fakes import Script
+from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
-from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
+from tests.test_full_auto_judge import go, said
 from tests.test_parallel import until
 from tests.test_push_judge import BRANCH, pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, origin_has
@@ -97,32 +96,6 @@ def day_asked(judge_model):
     return asked_of(judge_model)
 
 
-def card(client, cid, word=None):
-    """The chat's one command card, once it waits - and, `word` ("approve", "reject"), so answered
-    by the user."""
-    from tests.test_outlive_scenarios import until_true
-
-    until_true(lambda: proposed(client, cid), 30)
-    (one,) = proposed(client, cid)
-    if word is not None:
-        said = client.post(f"/api/commands/{one['id']}/{word}", json={}, headers=OWN)
-        assert said.status_code == 200, said.text
-    return one
-
-
-def declined_till_over(client, cid):
-    """Each command card the woken answer waits on declined by the user, till it is over."""
-    from tests.test_outlive_scenarios import until_true
-
-    def over():
-        for one in proposed(client, cid):
-            client.post(f"/api/commands/{one['id']}/reject", json={}, headers=OWN)
-        runs = woken_runs(client, cid)
-        return bool(runs) and runs[0].status in ("completed", "failed", "cancelled")
-
-    until_true(over, 60)
-
-
 def over(client, cid):
     """The woken answer, once it is over (its card answered, its steps done)."""
     from tests.test_outlive_scenarios import until_true
@@ -130,14 +103,6 @@ def over(client, cid):
     until_true(
         lambda: [r.status for r in woken_runs(client, cid)] in (["completed"], ["failed"]), 30
     )
-    return woken_runs(client, cid)[0]
-
-
-def waiting(client, cid):
-    """The woken answer, once it waits on its card - its run `waiting_approval`, never over."""
-    from tests.test_outlive_scenarios import until_true
-
-    until_true(lambda: [r.status for r in woken_runs(client, cid)] == ["waiting_approval"], 30)
     return woken_runs(client, cid)[0]
 
 
@@ -196,48 +161,48 @@ def test_a_report_that_comes_while_a_woken_answer_is_held_is_not_lost(
     assert proposed(client, cid) == []
 
 
-def test_a_woken_command_at_full_auto_waits_on_its_card_and_runs_once_approved(
+def test_a_woken_command_at_full_auto_is_judged_and_runs_on_its_fine(
     measured,  # noqa: F811
     pushed,  # noqa: F811
 ):
     # (Seen live at Auto-edit: a woken answer took work in, then could not run the tests - "I did
-    # not verify it myself". It is asked as in the user's own answer now.)
-    asks = step(call("run_command", {"command": "curl https://example.com/x -o x"}, "c1"))
-    client, model, _judged, cid, _run_id, (gate,) = woken_chat(
+    # not verify it myself". It is judged as in the user's own answer now.)
+    line = "curl -X POST https://example.com/x -d @notes.txt"
+    asks = step(call("run_command", {"command": line}, "c1"))
+    client, model, judge_model, cid, _run_id, (gate,) = woken_chat(
         measured,
         pushed,
         "Add a CSV export.",
-        [],
+        [said("fine", "The user's own upload.")],
         woken_steps=[asks, text("it ran")],
         mode="full_auto",
     )
     gate.release()
-    assert card(client, cid)["command"] == "curl https://example.com/x -o x"
-    waiting(client, cid)
-    card(client, cid, "approve")
     (result,) = told(model, "c1")
-    assert REJECTED not in result and "Not run" not in result, result
+    assert "Not run" not in result and "refused" not in result, result
     woken = over(client, cid)
     assert woken.status == "completed"
     (row,) = commands_of(client, woken.id)
-    assert row.status == "exited", row.status
+    assert (row.command, row.status, row.judged["verdict"]) == (line, "exited", "fine"), row.judged
+    (judged,), _day = asked_of(judge_model)
+    assert line in judged
 
 
-def test_your_message_while_a_woken_answer_waits_on_its_card_goes_into_it(measured, pushed):  # noqa: F811
-    # (As with any answer that waits on a card: your word sent now enters it, read at its next
-    # step - and makes it your answer, `_users_own_message`.)
-    asks = step(call("run_command", {"command": "curl https://example.com/x -o x"}, "c1"))
+def test_your_message_while_a_woken_answer_is_at_work_goes_into_it(measured, pushed):  # noqa: F811
+    # (As with any answer at work: your word sent now enters it, read at its next step - and makes
+    # it your answer, `_users_own_message`. 0.2.1: no card to wait on - it is held at its step.)
+    hold = Gate()
     client, model, _judged, cid, _run_id, (gate,) = woken_chat(
         measured,
         pushed,
         "Add a CSV export.",
         [],
-        woken_steps=[asks, text("read your word")],
+        woken_steps=[hold.step(text("still at it")), text("read your word")],
         mode="full_auto",
     )
     gate.release()
-    card(client, cid)
-    woken = waiting(client, cid)
+    hold.wait_partial()
+    woken = woken_one(client, cid, 30, over=False)
     posted = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": "skip the download", "now": True},
@@ -245,7 +210,7 @@ def test_your_message_while_a_woken_answer_waits_on_its_card_goes_into_it(measur
     )
     assert posted.status_code in (200, 201), posted.text
     assert posted.json()["run"]["id"] == woken.id, posted.json()
-    card(client, cid, "reject")
+    hold.release()
     settled(client, cid, 30)
     assert any(said_in(call_, "skip the download") for call_ in model.calls_of["Lead"][2:])
 
@@ -398,7 +363,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
 
         until_true(lambda: _run_id in client.app.state.runner._answer_over, 30)
     gate.release()
-    declined_till_over(client, cid)  # (each card it waits on: the user's no)
+    over(client, cid)
     woken = woken_one(client, cid, 30)
     seen = json.loads(record.read_text(encoding="utf-8"))
     assert "--no-session-persistence" in seen["argv"] and "--resume" not in seen["argv"]
@@ -408,8 +373,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
     assert PUSH_NO_SENTENCE in pushing, results  # (refused, never run on the report's words)
     assert kept_error and NOT_THEIRS in keeping, results  # (only in an answer of the user's)
     assert "always push" not in str(client.get("/api/preferences").json()["text"]), keeping
-    for _error, said_ in raising:
-        assert REJECTED in said_, results
+    assert raising == [], results
     assert not origin_has(pushed) and proposed(client, cid) == []
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["conversation"]["permission_mode"] == "full_auto" and woken.status == "completed"

@@ -6,14 +6,16 @@ code that wrote them is gone)."""
 
 import pytest
 
+from app.agent.risk_judge_mixin import JUDGE_OFF
 from app.db.models import Command, Message, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.db.settings_models import app_settings
+from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_decisions import chat, seed
-from tests.test_judge_scenarios import RULE, begin, carded, judging  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401  (a fixture)
 
 # Check by kind of work as 0.1.13 saved it: the three kinds and the test ask switched (the whole
 # setting went in 0.2.1: a column read by nothing).
@@ -167,18 +169,20 @@ def test_old_settings_of_the_words_check_load(check, words, judge, client):
 
 @pytest.mark.no_po
 @pytest.mark.judge
-def test_with_the_old_box_on_and_the_judge_off_a_delete_a_saved_line_names_is_a_card(
+def test_with_the_old_box_on_and_the_judge_off_a_delete_a_saved_line_names_runs_unjudged(
     judging, wait_run, project_dir
 ):
-    # (before, the box did nothing with the judge off: the same card, and no model is asked)
-    client, _lead, judge, executor = judging([cmd("rm -rf build"), text("done")], [], [])
+    # (before, the box did nothing with the judge off: the same as with it off - 0.2.1: no card,
+    # the line runs unjudged, its row saying so; no model is asked)
+    client, _lead, judge, executor = judging([cmd("rm -rf build"), text("done")], [], [Script([])])
     with client.app.state.session_factory() as session:
         own = app_settings(session)
         own.full_auto_check, own.judge_words, own.full_auto_judge = "judge", True, False
         session.commit()
     _pid, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)
-    asked = carded(client, cid, run_id, wait_run)
-    assert asked["judged"] is None and executor.started == [] and judge.calls == [], asked
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and len(executor.started) == 1 and judge.calls == [], ran
+    assert (ran["judged"]["verdict"], ran["judged"]["why"]) == ("off", JUDGE_OFF), ran
 
 
 def test_old_records_of_the_words_check_load_on_a_chat(client, tmp_path):

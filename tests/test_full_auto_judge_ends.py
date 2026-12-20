@@ -115,11 +115,12 @@ def could_not_look(arm, judging, make_client, project_dir, monkeypatch):
     if arm == "late":
         monkeypatch.setattr(risk_judge, "API_SECONDS", 0.05)
     if arm == "own look":
-
+        # (a bug of KOLONİ's own, past its looks at the line: what an input breaks of a look is
+        # an `unread` fact and the judge asked - B1, tests/test_command_look_unread.py)
         def broken(*_args, **_more):
-            raise OSError("the disk")
+            raise KeyError("a bug")
 
-        monkeypatch.setattr(risk_judge_mixin, "_named_file", broken)
+        monkeypatch.setattr(risk_judge_mixin.RiskJudgeMixin, "_risk_earlier", staticmethod(broken))
     answers = {
         "late": [hang] * 2,
         "unread": [text("fine, I think")] * 2,
@@ -167,7 +168,10 @@ def test_with_the_judge_off_a_line_with_a_fact_runs_too(judging, wait_run, proje
     assert off.status_code == 200
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
-    assert (ran["status"], ran["judged"]) == ("exited", None) and judge.calls == []
+    # (R2 of the s3a fix round: its row says nothing was judged, and what KOLONİ saw)
+    assert ran["status"] == "exited" and judge.calls == []
+    assert (ran["judged"]["verdict"], ran["judged"]["why"]) == ("off", risk_judge_mixin.JUDGE_OFF)
+    assert fact_of(line, kind) in ran["judged"]["facts"]
     assert [one[0] for one in executor.started] == [line]
 
 

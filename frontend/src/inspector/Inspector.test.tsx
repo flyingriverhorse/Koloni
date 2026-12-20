@@ -583,10 +583,10 @@ test('a plan opens as it stands, from its own node and from over the Lead it was
   const plan = { text: '1. **read**\n2. write', status: 'approved' as const, model_id: 'big-model', strongest: true }
   const planned = convState({ runs: [run('p', 'completed', { plan_turn: true, plan }), run('w')] })
   const { rerender } = render(<Inspector state={planned} selectedId="plan:p" onClose={() => {}} />)
-  expect(head()).toEqual(['Plan · approved', 'Planned by big-model · the team’s strongest model'])
+  expect(head()).toEqual(['Plan · approved', 'Planned by big-model · the Strongest tier’s model'])
   expect(screen.getByText('read').tagName).toBe('STRONG')
   rerender(<Inspector state={planned} selectedId="planned:p" onClose={() => {}} />)
-  expect(head()).toEqual(['Plan · approved', 'Planned by big-model · the team’s strongest model'])
+  expect(head()).toEqual(['Plan · approved', 'Planned by big-model · the Strongest tier’s model'])
   rerender(<Inspector state={planned} selectedId="plan:w" onClose={() => {}} />)
   expect(screen.queryByRole('complementary', { name: 'Inspector' })).toBeNull()
 })

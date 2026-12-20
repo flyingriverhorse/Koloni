@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { appSettings, conversation, run, userMessage } from '../test-fixtures'
+import { agent, appSettings, conversation, fileChange, run, userMessage } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
@@ -38,6 +38,7 @@ const snapshot = (id: string) => ({
   runs: [],
   tool_calls: [],
   file_changes: [],
+  agents: [],
   board_posts: [],
   last_event_id: 3,
 })
@@ -346,12 +347,54 @@ test('the Changes window opens when a run stops to ask about a file change, not 
   // A run that waits for a command decision has no change to show.
   source.emit('run.updated', waiting, '6')
   expect(useApp.getState().filesOpen).toBe(false)
+  // (nor an agent's direct edit in its copy while the run waits on another card - e2e 19b / 70: the Workspace came
+  // up on a Coder's write while the run waited on Open agent, and the spec's own click closed it)
+  source.emit('file_change.created', { ...change, id: 'd1', status: 'proposed' }, '6a')
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('file_change.updated', { ...change, id: 'd1', status: 'applied' }, '6b')
 
-  // A run that waits on a proposed change brings that change up.
+  // A run that waits on a proposed change brings that change up - as the run's event for it comes, after the change.
   source.emit('file_change.created', { ...change, id: 'f2', status: 'proposed' }, '7')
+  expect(useApp.getState().filesOpen).toBe(false)
   source.emit('run.updated', waiting, '8')
   expect(useApp.getState().filesOpen).toBe(true)
   expect(useApp.getState().filesAt.key).toBe('a.py')
+
+  // Once: closed by you, a later event of the same wait does not bring it up again (CI: it came back after ✕).
+  useApp.getState().closeFiles()
+  source.emit('run.updated', { ...waiting, input_tokens: 5 }, '9')
+  expect(useApp.getState().filesOpen).toBe(false)
+  // The next change it stops to ask about is brought up, the run's event first this time.
+  source.emit('run.updated', { ...waiting, status: 'running' }, '10')
+  source.emit('file_change.created', { ...change, id: 'f3', path: 'b.py', status: 'proposed' }, '11')
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('run.updated', waiting, '12')
+  expect(useApp.getState().filesOpen).toBe(true)
+  expect(useApp.getState().filesAt.key).toBe('b.py')
+})
+
+test('a background agent that outlived its answer and stops to ask about a change brings it up; its direct edits do not', async () => {
+  // (review: its run is over - the backend keeps an over run's status, so no run.updated says it waits - and the
+  // Workspace never showed the change; the card still asked in the chat)
+  await useApp.getState().openConversation('a')
+  const source = FakeEventSource.open()[0]
+  source.emit('run.updated', { id: 'r', conversation_id: 'a', status: 'completed' }, '4')
+  const coder = agent('r', 'running', { id: 'coder', depth: 1 })
+  source.emit('agent.created', coder, '5')
+  // (a direct edit in its copy: proposed as it comes, applied at once)
+  source.emit('file_change.created', fileChange('f1', 'r', { agent_id: 'coder', status: 'proposed' }), '6')
+  source.emit('file_change.updated', fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' }), '7')
+  expect(useApp.getState().filesOpen).toBe(false)
+  // (one it asks about: it waits on it)
+  source.emit(
+    'file_change.created',
+    fileChange('f2', 'r', { agent_id: 'coder', status: 'proposed', path: 'b.py' }),
+    '8',
+  )
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('agent.updated', { ...coder, status: 'waiting' }, '9')
+  expect(useApp.getState().filesOpen).toBe(true)
+  expect(useApp.getState().filesAt.key).toBe('b.py')
 })
 
 test('B-127: See the changes of a file new in a copy shows its diff, not the project file it is not yet', async () => {

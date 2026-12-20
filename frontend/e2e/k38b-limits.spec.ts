@@ -42,10 +42,11 @@ for (const [width, height] of [
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })
 
-      // Workspace beside the chat, then the Lead picked (the inspector takes the stage's right) and its window opened.
+      // Workspace beside the chat - a change that waits opens it by itself, to be looked at (a click would close it) -,
+      // then the Lead picked (the inspector takes the stage's right) and its window opened.
       const files = page.getByRole('region', { name: 'Workspace' })
-      await chat.getByRole('button', { name: /^Workspace/ }).click()
       await expect(files).toBeVisible()
+      await expect(chat.getByRole('button', { name: /^Workspace/ })).toHaveAttribute('aria-expanded', 'true')
       const lead = page.locator('.react-flow__node-agent', { hasText: 'Orchestrator' })
       await lead.locator('.node-title').click()
       await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible()

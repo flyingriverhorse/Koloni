@@ -698,6 +698,19 @@ test('what comes new opens Workspace at it by itself, the focus left in the mess
   expect(screen.getByRole('button', { name: 'Workspace new' })).toBeInTheDocument()
 })
 
+test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {
+  const conv = opened()
+  render(<ChatPanel />)
+  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
+  viewsListed = [view('v1', 'AGENTS.md', { status: 'proposed' }), ...viewsListed]
+  const show = toolCall('t1', 'r1', 'show', 'succeeded')
+  act(() => useApp.setState({ conv: { ...conv, toolCalls: [...conv.toolCalls, show] } }))
+  await waitFor(() => expect(asked.filter(one => one === 'GET /api/conversations/c/views').length).toBe(2), {
+    timeout: 3000,
+  })
+  expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
+})
+
 test('closed, the focus goes back to the button that opened it - the chat’s or the small box’s; that one gone or hidden, to the one shown', async () => {
   opened()
   render(<ChatPanel />)

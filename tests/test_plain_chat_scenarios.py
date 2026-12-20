@@ -632,7 +632,7 @@ def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
     judging, wait_run, project_dir, tmp_path
 ):
     # (0.2.1, Full auto the one level: `python hello.py` runs the folder's code - Full auto's judge
-    # looks at it unless a narrow "Always run" rule of the chat's covers it, here a "risky" card)
+    # looks at it unless a narrow "Always run" rule of the chat's covers it, here "risky": refused)
     from tests.test_full_auto_judge import said
 
     line = {"command": "python hello.py"}
@@ -648,9 +648,6 @@ def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
         ],
         [said("risky", "Not asked for.")],
         gone,
-    )
-    assert (
-        client.patch("/api/settings", json={"judge_risky": "ask"}, headers=OWN).status_code == 200
     )
     (project_dir / "hello.py").write_text("print('here')\n", encoding="utf-8")
     here = folder(client, project_dir)
@@ -671,12 +668,8 @@ def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
     assert len(ran.started) == 1 and judge.calls == []
     assert move(client, cid, there).status_code == 200
     assert client.get(f"/api/conversations/{cid}").json()["allowed_commands"] == []
-    second = say(client, cid)
-    snap = wait_status(client, cid, "waiting_approval")  # asked: the rule is proj's
-    waiting = next(c for c in snap["commands"] if c["status"] == "proposed")
-    assert client.post(f"/api/commands/{waiting['id']}/reject").status_code == 200
-    wait_run(client, cid, second)
-    assert len(judge.calls) == 1
+    snap = wait_run(client, cid, say(client, cid))  # judged: the rule is proj's
+    assert [c["status"] for c in snap["commands"]][-1] == "refused" and len(judge.calls) == 1
     assert move(client, cid, here).status_code == 200
     done(wait_run(client, cid, say(client, cid)))  # unasked again
     assert len(ran.started) == 2 and len(judge.calls) == 1

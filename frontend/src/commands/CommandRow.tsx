@@ -97,7 +97,8 @@ function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
 }
 
 /** Full auto's judge (0.1.9; 0.2.1: no command card) under a command's row: one it refused, with its sentence; one a
- *  code limit kept from running (`not_run`), why; one it could not look at, that it ran on its agent's own reading; and,
+ *  code limit kept from running (`not_run`), why; one it could not look at, that it ran on its agent's own reading; one
+ *  run with the judge switched off, that it was not judged; and,
  *  under each it was told of, what KOLONİ found on its own look ("KOLONİ saw"). Not a "fine", which ran as Full auto
  *  runs any. An old chat's card ("risky", or one still "proposed") reads as its row, with the sentence it was asked on. */
 function JudgedRisky({ command }: { command: Command }) {
@@ -106,7 +107,8 @@ function JudgedRisky({ command }: { command: Command }) {
   const saw = judged.facts?.length ? (
     <div className="tool-row-note muted">{`KOLONİ saw: ${judged.facts.join('; ')}`}</div>
   ) : null
-  if (judged.verdict === 'unasked')
+  // (one it would have looked at, run with its switch off: its row says so - R2 of the s3a fix round)
+  if (judged.verdict === 'unasked' || judged.verdict === 'off')
     return (
       <>
         <div className="tool-row-note muted">{judged.why}</div>

@@ -222,15 +222,18 @@ def test_a_folder_the_user_names_that_the_chat_writes_in_already_stays_so(
 
 
 @needs_git
+@pytest.mark.judge
 @pytest.mark.parametrize("kept", [False, True], ids=["named now", "kept from before"])
 def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
     make_client, wait_run, repo, kept
 ):
     """B-66: listed as one to read in, a copy's command naming the project was offered
-    "Allow changes in this folder: <the project>". It is asked as one that names the
-    project from a copy (`copy_reason`): a command's card, no folder's - also where a
-    chat's list holds the project from before. (A git project: the copy is the Coder's
-    branch's worktree, 0.2.0.)"""
+    "Allow changes in this folder: <the project>". It is judged as one that names the
+    project from a copy (`copy_reason`, the judge's fact; 0.2.1: no card), no folder's
+    question - also where a chat's list holds the project from before. (A git project: the copy
+    is the Coder's branch's worktree, 0.2.0.)"""
+    from tests.judged_helpers import LineJudge, judge_on
+
     project_dir = repo
     (project_dir / "src").mkdir()
     named = f"type {project_dir / 'hello.py'}"
@@ -243,6 +246,7 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
             "Coder": [step(call("run_command", {"command": named}, "c")), text("A done")],
         }
     )
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
@@ -256,24 +260,22 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
         with client.app.state.session_factory() as session:
             session.get_one(Conversation, cid).read_in = [str(project_dir)]
             session.commit()
-    client.post(
+    run_id = client.post(
         f"/api/conversations/{cid}/messages",
         headers={"Origin": ORIGIN},
         json={"content": "go on" if kept else f"{named} and look in {project_dir / 'src'}"},
-    )
+    ).json()["run"]["id"]
     assert conversation(client, cid)["read_in"] == ([str(project_dir)] if kept else [])
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(c["command"], c["status"]) for c in snap["commands"]] == [(named, "proposed")]
+    snap = wait_run(client, cid, run_id)
+    assert [(c["command"], c["status"]) for c in snap["commands"]] == [(named, "refused")]
     assert snap["questions"] == []
     assert (
         next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
     )  # (on its branch)
-    # Its card says why it is asked (B-99's Test-Path card said nothing).
-    (asked,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
-    assert asked["status"] == "running" and asked["why_asked"].startswith(
-        f"it names the project folder ({project_dir})"
-    )
-    client.post(f"/api/commands/{snap['commands'][0]['id']}/reject", headers={"Origin": ORIGIN})
+    # The judge is told why (B-99's Test-Path card said nothing).
+    assert judge.asked == [named]
+    said = f"it names the project folder ({json.dumps(str(project_dir))[1:-1]})"
+    assert any(said in one for one in judge.facts[named]), judge.facts
 
 
 def test_a_path_named_by_anybody_but_the_user_opens_nothing(

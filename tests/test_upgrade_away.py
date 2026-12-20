@@ -140,9 +140,9 @@ def test_undecided_parked_rows_stay_undecided_and_no_route_runs_them(make_client
         assert client.post(path, json=body).status_code in (404, 405), path
     for path in (f"/api/away/{night}/waiting", f"/api/projects/{pid}/away"):
         assert client.get(path).status_code == 404, path
-    # its command left "parked" is no card: Approve does not run it
+    # its command left "parked" is no card: Approve does not run it (0.2.1: the route is gone, 410)
     approved = client.post(f"/api/commands/{ids['command']}/approve", json={"remember": False})
-    assert approved.status_code in (404, 409), approved.text
+    assert approved.status_code == 410, approved.text
     with client.app.state.session_factory() as session:
         parked = session.get_one(Parked, row)
         assert (parked.decision, parked.went_on) == (None, None)

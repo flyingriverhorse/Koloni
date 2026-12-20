@@ -83,20 +83,19 @@ def test_a_question_that_waits_is_told_once_on_the_desktop(
     assert len(shown) == 1
 
 
-def test_a_command_card_says_who_waits_and_never_the_command(
+def test_a_change_card_says_who_waits_and_never_what_it_writes(
     make_client, wait_run, project_dir, shown
 ):
-    client, _model = make_client(
-        # (a line that deletes: its card waits at Full auto - a plain echo runs unasked)
-        [step(call("run_command", {"command": "rm -rf build; echo TOKEN=s3cret"}, "c")), text("ok")]
-    )
+    # (0.2.1: a command waits on no card - a file that steers later answers still does)
+    change = {"path": ".github/x.yml", "content": "env:\n  TOKEN: s3cret\n"}
+    client, _model = make_client([step(call("write_file", change, "w")), text("ok")])
     clock = held(client)
     _pid, cid = chat(client, project_dir)
     run_id = say(client, cid)
     snap = wait_status(client, cid, "waiting_approval")
     ((_title, said),) = tell(client, clock, shown)
-    assert said == "Orchestrator waits for you"
-    client.post(f"/api/commands/{snap['commands'][0]['id']}/reject")
+    assert said == "Orchestrator waits for you" and "s3cret" not in said
+    client.post(f"/api/file-changes/{snap['file_changes'][0]['id']}/reject", headers=OWN)
     wait_run(client, cid, run_id)
 
 

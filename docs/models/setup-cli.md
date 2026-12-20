@@ -54,7 +54,7 @@ Models page is left as it is.
   agent's command does: no card waits - Full auto's judge looks at it, and where the CLI asks to run it outside
   its own sandbox, the judge is told so with the CLI's reason as the agent's words
   ([Permission levels](../use/permissions.md#what-the-judge-decides-in-place-of-the-list)).
-  KOLONİ's own team tools reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
+  KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
 - **Reads with its own tools** (agy): it reads, and is started without leave to write or run.

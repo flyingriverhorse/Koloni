@@ -288,6 +288,11 @@ messages.
   a Reviewer's too, as such a read runs unasked: the branch it names is not looked into for a secret.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
+- A push asked with `-u` to another remote than origin (`git push -u mirror feature/x`) goes, but
+  KOLONİ sets no upstream for it: one on another remote would hold the branch's later pushes to
+  origin ("git's config pushes the branch to another remote"). The agent is told "No upstream was
+  set for the branch: …"; set it yourself with `git branch --set-upstream-to=mirror/feature/x` if
+  you want it ([one key](../use/permissions.md#two-keys-for-a-push)).
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
   file's own name is held back there.
 - After you merge a card whose worktree held a file named as a secret back, the worktree - in the
@@ -304,6 +309,9 @@ messages.
 
 - Other OpenAI-compatible servers, such as Ollama, should work but are not tested. The local server
   that is measured is llama.cpp's `llama-server`.
+- The Orchestrator itself made an expert (its role using a knowledge in **Full**, possible since 0.2.1) is not
+  offered **Learn** where its sources are web addresses or a topic to research: nobody opens it, and that
+  learning is checked against its opener's web reach. Learn it on its Knowledge page, or ask an expert role.
 
 ## Commands
 

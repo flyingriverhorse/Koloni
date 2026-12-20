@@ -3,6 +3,7 @@ model (Claude Code too), its cards and its tools - not a night's: the rules K-r1
 a task's turn to at every level are gone from it. ☾ Away's jobs keep theirs; B-413's stop where
 nothing moves stays. Since 0.2.0 the one such turn is ☾ Away's Try again (`task_turn` drives it)."""
 
+import pytest
 from sqlalchemy import select
 
 from app.db.models import Role
@@ -12,7 +13,7 @@ from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import give, server
 from tests.test_spawn import call, role_id, spawn, step
-from tests.test_todo_chat import ended, snap, task, turns
+from tests.test_todo_chat import ended, snap, task
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -39,22 +40,24 @@ def test_a_try_again_asks_on_cards_as_the_chat_does(make_client, project_dir):
     assert (ran["command"], ran["status"]) == ("echo 1 | python", "exited"), ran
 
 
-def test_a_try_agains_harmful_command_waits_on_its_card(make_client, project_dir):
+@pytest.mark.judge
+def test_a_try_agains_harmful_command_is_the_judges_and_its_turn_goes_on(
+    make_client, project_dir, monkeypatch
+):
+    # (0.2.1: no command card - the judge's "risky" refuses it; the turn goes on to its end)
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse")
     client, _model = make_client(
         [step(call("run_command", {"command": "rm -rf build"}, "k1")), text("done")]
     )
     pid, (a,) = setup(client, project_dir, "a")
     cid = chat_of(client, pid, "full_auto")
     task_turn(client, cid, a)
-    until(lambda: turns(client, cid) and turns(client, cid)[-1]["status"] == "waiting_approval")
-    (asked,) = [c for c in snap(client, cid)["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == "rm -rf build"
-    until(lambda: client.get(f"/api/projects/{pid}/backlog").json()[0]["waiting"])
-    assert (
-        client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN).status_code == 200
-    )
     ended(client, cid, 1)
-    assert task(client, a)["status"] == "review"
+    (refused,) = snap(client, cid)["commands"]
+    assert (refused["command"], refused["status"]) == ("rm -rf build", "refused"), refused
+    assert asked == ["rm -rf build"] and task(client, a)["status"] == "review"
 
 
 def test_a_try_again_runs_on_claude_code_and_opens_its_sub_agent(claude_app, project_dir):  # noqa: F811

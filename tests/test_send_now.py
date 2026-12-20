@@ -17,7 +17,7 @@ from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup, write
 from tests.test_parallel import statuses, until
-from tests.test_spawn import step
+from tests.test_spawn import call, step
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -423,7 +423,6 @@ def test_held_for_its_teams_a_word_is_answered_told_who_is_at_work(
 
 
 def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, project_dir):
-    from tests.test_agent_commands import cmd
 
     client, model, cid, run_id = setup(
         make_client,
@@ -434,17 +433,21 @@ def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, proj
                 text("asked"),
                 text("it waits for you"),
             ],
-            # (a line that deletes: its card waits at Full auto)
-            "Coder": [cmd("rm -rf build"), text("ran")],
+            # (a file that steers later answers: its change waits on a card at Full auto - 0.2.1:
+            # a command waits on none)
+            "Coder": [
+                step(call("write_file", {"path": ".github/x.yml", "content": "on: push\n"}, "w1")),
+                text("ran"),
+            ],
         },
         permission_mode="full_auto",
     )
-    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
     until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
     assert now(client, cid, "what does it wait for?").json()["run"]["id"] == run_id
     until(client, cid, lambda s: said(s, "it waits for you"))
-    (asked,) = client.get(f"/api/conversations/{cid}").json()["commands"]
-    assert client.post(f"/api/commands/{asked['id']}/reject", headers=ORIGIN).status_code == 200
+    (asked,) = client.get(f"/api/conversations/{cid}").json()["file_changes"]
+    assert client.post(f"/api/file-changes/{asked['id']}/reject", headers=ORIGIN).status_code == 200
 
 
 def test_the_turns_request_stays_its_first_message(make_client, wait_run, project_dir):

@@ -8,10 +8,10 @@ import pytest
 from app.llm.model_native import _unwrapped
 from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-from tests.test_command_safety_scenarios import waiting
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 
@@ -300,20 +300,24 @@ def test_at_full_auto_the_users_scoped_searches_run_unasked_beside_a_secret(
     assert snap["commands"][0]["danger"] == ""
 
 
-@pytest.mark.parametrize("line", ["git grep x", "Select-String -Path .env -Pattern x"])
-def test_at_full_auto_a_search_of_the_whole_repo_or_a_secret_still_waits(
-    make_client, wait_run, project_dir, line
+@pytest.mark.judge
+@pytest.mark.parametrize(
+    ("line", "fact"),
+    [
+        ("git grep x", "searches the whole folder"),
+        ("Select-String -Path .env -Pattern x", "secret"),
+    ],
+)
+def test_at_full_auto_a_search_of_the_whole_repo_or_a_secret_is_still_judged(
+    make_client, wait_run, project_dir, line, fact
 ):
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
     executor = ScriptedExecutor([])
     client, _ = make_client([cmd(line), text("Understood.")], executor=executor)
+    judge = judge_on(client, LineJudge(default="risky"))
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert asked["danger"] == (
-        commands.SEARCHES_FOLDER if line == "git grep x" else commands.SECRET_FILE
-    )
-    client.post(f"/api/commands/{asked['id']}/reject")
     snap = wait_run(client, cid, run_id)
-    assert executor.started == []
-    # (Once decided, its card is gone: the search's word with it, live and read again alike.)
+    assert executor.started == [] and snap["commands"][0]["status"] == "refused"
+    assert judge.asked == [line] and any(fact in one for one in judge.facts[line]), judge.facts
+    # (the search's word is no row's once judged, live and read again alike; a secret's stays)
     assert snap["commands"][0]["danger"] == ("" if line == "git grep x" else commands.SECRET_FILE)

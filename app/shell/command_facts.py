@@ -6,10 +6,13 @@ the code an interpreter is handed (`node -e "…process.env…"`, `child.kill()`
 reads that code whole, and KOLONİ's word look cannot tell what it does (`without_code`)."""
 
 import fnmatch
+import os
 import re
 from collections.abc import Sequence
+from pathlib import Path, PureWindowsPath
 
 from app.judge import as_json
+from app.shell import link_reads, own_data
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
@@ -33,6 +36,7 @@ from app.shell.commands import (
     _stops_by_name,
     _stops_koloni,
     _sweep,
+    _words,
     harms,
     names_koloni,
     names_koloni_key,
@@ -40,6 +44,7 @@ from app.shell.commands import (
     runs_another,
     secret_words,
     standing_names,
+    with_cwd,
 )
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
@@ -47,7 +52,10 @@ from app.workspace import INSTRUCTION_FILES
 # The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut") -
 # each with one sentence of guidance in the judge's prompt, said only with its fact
 # (`risk_judge.GUIDANCE`).
-KINDS = ("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders")
+KINDS = (
+    *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
+    "lands",
+)
 
 SECRET_NAMED = "it names a file named like a secret: {names}"
 KEY_NAMED = "it names where a run's key to KOLONİ's tools is kept (koloni-cli, bridge.json)"
@@ -75,6 +83,51 @@ SCRATCH_NOT_KNOWN = (
     "scratch, from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
+# Where a harm's path goes through a link (C2 of the s3a fix round: measured, so told - a scratch
+# path that is a junction to `src` deletes `src`): `link_reads.landings`, each as "<named> lands at
+# <where>".
+LANDS = "a path it names goes through a link, and lands elsewhere than it reads: {names}"
+# What an agent's input broke of KOLONİ's own look (B1 of the s3a fix round): told, and the line
+# asked - "could not look → runs" is for a judge absent or broken, never for an input that breaks
+# the look.
+UNREAD_PROGRAM = "KOLONİ could not read the program it runs: {names}"
+LOOK_CUT = "KOLONİ's own look at {what} failed, so it is not told here"
+LOOKS = {
+    "words": "the line's words",
+    "git": "the git repository where it runs",
+    "links": "the links where it runs",
+    "program": "the file it runs",
+    "orders": "its words for orders to a model",
+    "held": "where the paths it names lead",
+}
+
+
+# How much of a line KOLONİ's parsers read (A7 of the s3a fix round: they are quadratic on some
+# lines - a 16 KB `a|a|a…` took ~8 s in each look, on the event loop): as much as the judge is shown
+# (`risk_judge.MOST_COMMAND_CHARS`); a longer line is told so, and asked.
+MOST_READ = 4000
+TOO_LONG = (
+    "KOLONİ could not read this line whole: it is {length} characters long, and its own look read "
+    "the first {most}"
+)
+
+
+def read_cut(command: str) -> str:
+    """What of a line KOLONİ's parsers read (`MOST_READ`)."""
+    return command[:MOST_READ]
+
+
+def too_long(command: str) -> list[tuple[str, str]]:
+    """The `unread` fact of a line longer than `MOST_READ`, [] for none."""
+    if len(command) <= MOST_READ:
+        return []
+    return [("unread", TOO_LONG.format(length=len(command), most=MOST_READ))]
+
+
+def look_cut(what: str) -> tuple[str, str]:
+    """The `unread` fact of a look of KOLONİ's own that an input broke (`LOOKS`' key)."""
+    return "unread", LOOK_CUT.format(what=LOOKS[what])
+
 
 # The code limits (`limit`): what no judge's word and no word in the chat lifts.
 KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which no agent changes"
@@ -88,16 +141,16 @@ KOLONI_SWEEP = (
     "and record, with them"
 )
 STOPS_KOLONI = "it may stop KOLONİ itself"
+# ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
+SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
+# ...and KOLONİ's own data folder in its runtime root (`own_data.reaches`; A1 of the s3a fix round):
+# its database holds the judge's switch, the rules, the providers' keys and the whole record.
+KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
 WEB_OFF = (
     "web access is off on the Tools page ({tool} is off), and this reaches the internet: {what}"
 )
 
-# The code an interpreter is handed on the line - quoted, or a PowerShell here-string (`@'…'@`).
-_CODE = re.compile(
-    r"""(?is)(?:^|(?<=[\s;&|(]))(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?"""
-    r"""(?:\.exe)?\s+(?:-\w+\s+)*?(?:-c|-e|-p|-r|--eval|--print)\s+"""
-    r"""(@'.*?\n'@|@".*?\n"@|"[^"]*"|'[^']*')"""
-)
+_CODE = own_data.CODE  # (the code an interpreter is handed on the line)
 _KOLONI = re.compile(r"(?i)\.koloni(?![\w.-])")
 # A change of folder anywhere in a line (`limit`: a sweep after one is not of the folder's top).
 _CD = re.compile(
@@ -135,13 +188,21 @@ def without_code(line: str) -> str:
     return _CODE.sub(lambda found: found[0][: found.start(1) - found.start()] + '""', line)
 
 
+# Of the names in a fact, the first MOST_NAMES shown, each cut at NAME_CHARS (C5 of the s3a fix
+# round: a 16 KB line of backslashes made a 43.7 KB prompt).
+MOST_NAMES, NAME_CHARS = 10, 200
+
+
 def _said(names: list[str]) -> str:
     """Names in a fact (paths, words of the line), as JSON (`judge.as_json`): never a line of their
-    own in the judge's prompt."""
-    return as_json(list(dict.fromkeys(names)))
+    own in the judge's prompt; the first MOST_NAMES, each cut, then how many more."""
+    named = list(dict.fromkeys(names))
+    shown = [one if len(one) <= NAME_CHARS else f"{one[:NAME_CHARS]} …cut" for one in named]
+    more = len(shown) - MOST_NAMES
+    return as_json(shown[:MOST_NAMES] + ([f"and {more} more"] if more > 0 else []))
 
 
-def line_facts(line: str) -> list[tuple[str, str]]:
+def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
     """What KOLONİ's own look finds in a line the judge is told of (`line` as it runs),
     each (kind, sentence), every one - not only the first an old card said: a secret's name
     (`names_secret`'s words, a run's key, a sign-in folder's variable), a file that steers later
@@ -150,8 +211,15 @@ def line_facts(line: str) -> list[tuple[str, str]]:
     (encoded PowerShell, a line handed to a shell or a wrapper, one too deep), a stop of a program
     it did not start; and, on a line that harms (`harms`), what its old card said of it beside the
     harm itself: a path outside the project, a place built as it runs, a wildcard on a dot-name, a
-    send of the whole folder, git told what to run. None from the code an interpreter is handed
-    (`without_code`). `.koloni` changed is no fact: `limit`."""
+    send of the whole folder, git told what to run. And on EVERY line (C1 of the s3a fix round): a
+    path outside the project it writes or does more than read, or a private place it reads (a
+    home's, a dot-folder, a profile, system config, a startup place: `_private` - a plain read of
+    an ordinary path beside the project is none, so it costs no judge's call), the user's settings
+    it changes outside the project (`SETTINGS_CHANGED`) and a path built from a variable - an
+    absolute path inside `roots` (where the line works, the project) is none, nor a word in a `#`
+    comment, a sed / awk script, a device or a tool's switch. None
+    from the code an interpreter is handed (`without_code`). `.koloni` changed is no fact:
+    `limit`."""
     plain = without_code(line)
     facts: list[tuple[str, str]] = []
     if words := secret_words(plain):
@@ -164,9 +232,19 @@ def line_facts(line: str) -> list[tuple[str, str]]:
     facts += _unread(plain)
     if _stops_by_name(plain):
         facts.append(("kills", KILLS))
-    if harms(plain, False):
-        facts += _harmful(plain)
+    harmful = bool(harms(plain, False))
+    outside = _outside_facts(plain, harmful, roots)
+    if harmful:  # (as its old card said them: what is built first, then what is outside)
+        found = _harmful(plain)
+        built = [one for one in found if one[0] == "unread"]
+        outside = [*built, *outside, *(one for one in found if one[0] != "unread")]
+    facts += outside
+    if _SETTINGS.search(plain):
+        facts.append(("outside", SETTINGS_CHANGED))
     return facts
+
+
+_GIT_TOLD = re.compile(r"(?i)\bgit(?:\.exe)?(?:\s+-[^c\s]\S*(?:\s+\S+)?)*\s+-c\s|--config-env")
 
 
 def _steering(plain: str) -> list[tuple[str, str]]:
@@ -182,13 +260,24 @@ def _steering(plain: str) -> list[tuple[str, str]]:
         facts.append(("steering", PATCHES))
     if names_koloni(plain) and not _changes_koloni(plain) and not _scratch_only(plain):
         facts.append(("steering", KOLONI_READ))
-    if _sweep(plain) == "config":
+    # (git's own `-c` before its subcommand, or `--config-env`: `git switch -c x` makes a branch)
+    if _sweep(plain) == "config" and _GIT_TOLD.search(plain):
         facts.append(("steering", GIT_TOLD))
     return facts
 
 
+# A program's name escaped as a shell reads it (PowerShell's backtick, cmd's caret: `Stop-Pr`ocess`,
+# `task^kill`) - what runs is not what KOLONİ's look reads (A5 of the s3a fix round).
+_ESCAPED_NAME = re.compile(r"(?:^|[\s;&|(])[A-Za-z][\w-]*(?:`|\^)[A-Za-z][\w`^-]*")
+ESCAPED = (
+    "KOLONİ could not read what this runs: a program's name is escaped (a backtick or a caret)"
+)
+
+
 def _unread(plain: str) -> list[tuple[str, str]]:
     """The facts of what KOLONİ could not read in a line (`line_facts`)."""
+    if _ESCAPED_NAME.search(plain):
+        return [("unread", ESCAPED)]
     if _scratch_only(plain):
         return [("unread", SCRATCH_NOT_KNOWN)]
     if _ENCODED.search(plain):
@@ -208,21 +297,6 @@ def _harmful(plain: str) -> list[tuple[str, str]]:
         facts.append(("unread", BUILT.format(names=_said(built))))
     elif _UNSEEN.search(plain):
         facts.append(("unread", BUILT_HERE))
-    out = [
-        word
-        for word in words
-        if word not in built
-        and (
-            _outside(word.strip("'\""))
-            or any(
-                _outside(piece)
-                for piece in re.split(r"[=<>,@]", re.sub(r"^-[\w-]*:", "", _as_read(word)))
-                if piece
-            )
-        )
-    ]
-    if out:
-        facts.append(("outside", OUTSIDE.format(names=_said(out))))
     dots = [word for word in words if _DOT_GLOB.search(_as_read(word))]
     if dots:
         facts.append(("secret", DOT_GLOB.format(names=_said(dots))))
@@ -231,25 +305,326 @@ def _harmful(plain: str) -> list[tuple[str, str]]:
     return facts
 
 
-def limit(line: str, off: frozenset[str] | set[str] = frozenset(), urls: Sequence[str] = ()) -> str:
+# A shell comment: from a `#` that starts a word to the end of its line (`_outside_facts`).
+_COMMENT = re.compile(r"(?m)(?:^|(?<=\s))#.*$")
+# A word that starts at the home folder - `~`, a home or profile variable of each shell's.
+_HOME_WORD = re.compile(
+    r"(?i)^(?:~|\$\{?home\}?|\$env:(?:userprofile|home|appdata|localappdata)"
+    r"|%(?:userprofile|appdata|localappdata)%|\$profile)(?=$|[\\/])"
+)
+# A private place by a path's own words: a dot-folder or dot-file (not `.` nor `..`), a profile's
+# AppData or Library, a startup folder, a history, system config.
+_PRIVATE = re.compile(
+    r"(?i)(?:^|[\\/])\.[^\\/.]|(?:^|[\\/])(?:appdata|application data|library|start menu|startup)"
+    r"(?:[\\/]|$)|history|^(?:/etc|/root|/proc|/sys|/boot|/private/etc)(?:/|$)"
+    r"|^[a-z]:[\\/](?:windows|programdata)(?:[\\/]|$)"
+)
+# What changes the user's settings outside the project, by its command: the registry, the
+# environment kept, a scheduled task, a login item.
+_SETTINGS = re.compile(
+    r"(?i)(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:reg(?:\.exe)?\s+(?:add|import|delete|copy|load|restore)|setx"
+    r"|set-itemproperty|new-itemproperty|remove-itemproperty|schtasks(?:\.exe)?\s+/(?:create|change)"
+    r"|register-scheduledtask|crontab(?!\s+-l)|launchctl\s+(?:load|bootstrap|enable)"
+    r"|systemctl\s+--user\s+(?:enable|edit)|defaults\s+write)(?![\w-])"
+)
+SETTINGS_CHANGED = (
+    "it changes the user's settings outside the project: the registry, the environment kept, a "
+    "scheduled task or a login item"
+)
+
+
+# What is no place a line names: a device (`/dev/null`, `NUL`), cmd's or a Windows tool's switch
+# (`/v`, `/sc`, `/F`).
+_NO_PLACE = re.compile(
+    r"(?i)/dev/(?:null|zero|stdin|stdout|stderr|tty)|nul|\\+|/(?!(?:etc|tmp|home|root|usr|var|opt"
+    r"|dev|proc|sys|bin|sbin|boot|mnt|srv|users|library|private|volumes|system|applications)$)"
+    r"[a-z?]{1,12}:?"
+)
+# A path that starts at a variable (`$X/a`, `${X}\\a`, `$env:X/a`, `%X%\\a`).
+_VARIABLE_PATH = re.compile(r"(?:\$\{?\w+\}?|\$env:\w+|%\w+%)[\\/]")
+# A program whose first quoted word is its script (`sed -i '/x/d' f`, `awk '{...}'`): no place.
+_SCRIPTED = frozenset({"sed", "gsed", "awk", "gawk", "perl"})
+
+
+def _place_words(part: str) -> list[str]:
+    """A part's words that may name a place (`_outside_facts`): a taskkill's switches and a sed /
+    awk / perl script's quoted word taken out."""
+    # (as a shell splits them: a quoted text is one word - a message's, a pattern's or a path's
+    # with spaces; brackets and redirections apart - but a line handed on is a line again)
+    text = re.sub(r"[(){}<>]", " ", _TASKKILL.sub(lambda f: _SWITCH.sub(" ", f[0]), part))
+    words = [one for one in (text.split() if runs_another(part) else _words(text)) if one]
+    if words and words[0].casefold() in _SCRIPTED:
+        quoted = next((at for at, one in enumerate(words) if one[:1] in "'\""), None)
+        words = [one for at, one in enumerate(words) if at != quoted]
+    return words
+
+
+def _away(path: str) -> bool:
+    """`_outside`, but `..` only as a whole first part (`./...`, Go's package pattern, is none)."""
+    if not _outside(path):
+        return False
+    plain = os.path.normpath(path.replace("\\", "/")).replace("\\", "/")
+    return not plain.startswith("..") or plain == ".." or plain.startswith("../")
+
+
+def _private(word: str) -> bool:
+    """Whether a path a line names is a private place (`_HOME_WORD`, `_PRIVATE`, or an absolute
+    path in the home folder) - by its words alone, nothing looked up."""
+    read = _as_read(word).strip("'\"")
+    if _HOME_WORD.match(read) or _PRIVATE.search(read):
+        return True
+    if not (os.path.isabs(read) or PureWindowsPath(read).anchor):
+        return False
+    home = os.path.normcase(os.path.expanduser("~")).rstrip("\\/")
+    here = os.path.normcase(os.path.normpath(read))
+    return here == home or here.startswith(home + os.sep)
+
+
+def _inside(word: str, roots: Sequence[Path]) -> bool:
+    """Whether an absolute path is in one of `roots` by its words (C4: CLIs write the project's own
+    paths whole). On Windows a `\\` is the path's own separator, never sh's escape: `proj\\.venv` is
+    in `proj`."""
+    read = _as_read(word) if os.sep == "/" else re.sub(r"[`^'\"‘-„]", "", word)
+    if not os.path.isabs(read):
+        return False
+    here = os.path.normcase(os.path.normpath(read))
+    tops = [os.path.normcase(os.path.normpath(one)).rstrip("\\/") for one in roots]
+    return any(here == top or here.startswith(top + os.sep) for top in tops)
+
+
+def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
+    """A line's `outside` fact (and, on a line that does not harm, its path built from a variable):
+    the paths outside the project it names (`_outside`; a home word too), not in a `#` comment nor
+    in `roots`. Of a line that harms, those in its parts that harm or change its folder, an
+    option's value too; of any other, whole words - and of a plain read (`only_reads`), only a
+    private place's (`_private`)."""
+    plain = _COMMENT.sub("", plain)
+    # (a change of folder too: `cd ..; Remove-Item -Recurse x` deletes outside the project)
+    parts = [
+        part
+        for part in _PARTS.split(plain)
+        if not harmful or harms(part, False) or _CD.search(part)
+    ]
+    words = [word for part in parts for word in _place_words(part)]
+    home = [word for word in words if _HOME_WORD.match(_as_read(word).strip("'\""))]
+    built = [w for w in words if re.search(r"[$%`{}]", w) and w not in home]
+
+    def out(word: str) -> bool:
+        # (a device, a switch, a place in the project or its copy: none)
+        bare = word.strip("'\"")
+        if word in built or _NO_PLACE.fullmatch(bare) or _inside(bare, roots):
+            return False
+        if word in home or _away(word.strip("'\"")):
+            return True
+        pieces = re.split(r"[=<>,@]", re.sub(r"^-[\w-]*:", "", _as_read(word)))
+        return harmful and any(_away(piece) for piece in pieces if piece)
+
+    found = [word for word in words if out(word)]
+    # (a plain read but for where it reads: only a private place is a fact - `ls ..` costs no call)
+    swapped = plain
+    for word in found:
+        swapped = swapped.replace(word, "koloni-place")
+    if not harmful and found and only_reads(swapped):
+        found = [word for word in found if _private(word)]
+    facts = [("outside", OUTSIDE.format(names=_said(found)))] if found else []
+    pathlike = [word for word in built if _VARIABLE_PATH.match(word.strip("'\""))]
+    if not harmful and pathlike:
+        facts.append(("unread", BUILT.format(names=_said(pathlike))))
+    return facts
+
+
+def limit(
+    line: str,
+    off: frozenset[str] | set[str] = frozenset(),
+    urls: Sequence[str] = (),
+    root: Path | None = None,
+    runtime: Path | None = None,
+) -> str:
     """Why KOLONİ does not run a line whatever is said of it, "" for none - the few limits kept in
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
     off) for a line that reaches the internet; a change of `.koloni` - more than a read
     (`standing_names`), a delete or a send of all of the folder at its top, git's clean or stash of
     the ignored files, a harmful wildcard that takes `.koloni`: a model cannot be the witness of
     its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
-    an interpreter is handed - `child.kill()` there is the judge's to read)."""
+    an interpreter is handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's
+    own data folder, a read too, inline code too (`own_data.reaches`: `root`, where the line
+    works; `runtime`, this app's runtime root)."""
+    if own_data.reaches(line, root, runtime):
+        return KOLONI_DATA
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
-    if changed := _changes_koloni(line):
+    shell = as_shell_splits(line)
+    if changed := _changes_koloni(shell):
         return changed
-    if _sweeps_top(line):
+    if _sweeps_top(shell) or _lists_and_sweeps(shell):
         return KOLONI_SWEEP
-    if harms(line, False) and _globs_koloni(line):
+    if harms(shell, False) and _globs_koloni(shell):
         return KOLONI_WRITE
-    return STOPS_KOLONI if _stops_koloni(without_code(line)) else ""
+    plain = without_code(shell)
+    if _SHUTS_DOWN.search(plain):
+        return SHUTS_DOWN
+    if _stops_own_pid(plain):
+        return STOPS_KOLONI
+    another = _stops_another_port(without_code(line))  # (its port is in its quotes)
+    return STOPS_KOLONI if _stops_koloni(plain) and not another else ""
+
+
+# A line that shuts the machine or the session down (`shutdown /a`, `shutdown -c` cancel one: none).
+_SHUTS_DOWN = re.compile(
+    r"(?i)(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:shutdown(?:\.exe)?(?!\s+(?:/a|-a|-c)\b)|restart-computer|stop-computer"
+    r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl\s+(?:poweroff|reboot"
+    r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
+)
+# A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
+_BY_ID = re.compile(
+    r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+(?:-\S+\s+)*"
+    r"|stop-process\b[^;&|\n]*?-id\s+)(\d+)"
+)
+
+
+def _stops_own_pid(line: str) -> bool:
+    """Whether a line stops KOLONİ's own process or its parent by its id written out (A5: `kill
+    <n>` of KOLONİ's own pid read as a stop of a program it started)."""
+    own = {os.getpid(), os.getppid()}
+    return any(int(found[1]) in own for found in _BY_ID.finditer(line))
+
+
+# A stop by a port, its port written out: `npx kill-port 3000`, `pkill -f 'vite --port 5173'`,
+# `fuser -k 3000/tcp`.
+_BY_PORT = re.compile(
+    r"(?i)^\s*(?:(?:npx\s+(?:-y\s+)?)?kill-port\s+(?P<ports>\d+(?:\s+\d+)*)"
+    r"|pkill\s+-f\s+(?P<q>['\"])[^'\"]*--port[ =](?P<port>\d+)[^'\"]*(?P=q)"
+    r"|fuser\s+-k\s+(?P<tcp>\d+)/tcp)\s*$"
+)
+
+
+def _stops_another_port(line: str) -> bool:
+    """Whether a line stops what listens on a port written out that is none of KOLONİ's own
+    (KOLONI_PORT, else 8790; Vite's 5173 where KOLONI_DEV is on): the judge's to read, told it stops
+    a program (A5: `npx kill-port 3000` was a stop of KOLONİ no word lifts)."""
+    parts = [part for part in _PARTS.split(line) if part.strip()]
+    if len(parts) == 2 and in_folder_cd(parts[0].strip()):
+        parts = parts[1:]  # (`with_cwd`'s folder first)
+    found = _BY_PORT.match(parts[0]) if len(parts) == 1 else None
+    if not found:
+        return False
+    ports = {
+        int(one) for one in re.findall(r"\d+", found["ports"] or found["port"] or found["tcp"])
+    }
+    own = {int(os.environ.get("KOLONI_PORT") or 8790)}
+    own |= {5173} if os.environ.get("KOLONI_DEV") == "1" else set()
+    return not ports & own
+
+
+# A listing of the folder's top handed to a delete (A4: K1's sweep look missed these): `ls -A |
+# xargs rm -rf`, `rm -rf $(ls -A)`, `Get-ChildItem -Force | Remove-Item -Recurse`, a mirror of an
+# empty folder onto it (`robocopy empty . /MIR`, `rsync -a --delete empty/ .`).
+_LISTS_TOP = r"(?:ls|dir|gci|get-childitem|find\s+\.)(?:\s+-[\w-]+)*(?:\s+(?:\.|\./|\*))?"
+_SWEEPS_LISTED = re.compile(
+    rf"(?i)(?:^|[;&|(]\s*){_LISTS_TOP}\s*\|\s*(?:xargs\s+(?:-\S+\s+)*rm|remove-item|ri|rm|del"
+    r"|erase|rd|rmdir)\b"
+    rf"|\brm\b[^;&|\n]*(?:\$\(|`)\s*{_LISTS_TOP}\s*(?:\)|`)"
+    r"|\brobocopy(?:\.exe)?\s+\S+\s+(?:\.|\.\\|\./|\"\.\")(?=\s)[^;&|\n]*/(?:mir|purge)\b"
+    r"|\brsync\b[^;&|\n]*--delete[^;&|\n]*\s(?:\.|\./)\s*(?:$|[;&|])"
+)
+
+
+def _lists_and_sweeps(line: str) -> bool:
+    """Whether a line deletes all of the folder's top by a listing of it handed to a delete, or a
+    mirror of another folder onto it (`_SWEEPS_LISTED`), where that folder is the top (as
+    `_sweeps_top` reads it)."""
+    if not _SWEEPS_LISTED.search(line):
+        return False
+    parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
+    return not (parts and in_folder_cd(parts[0]) and not any(map(_CD.search, parts[1:])))
+
+
+def limit_at(
+    command: str,
+    cwd: str | None,
+    off: frozenset[str] | set[str] = frozenset(),
+    urls: Sequence[str] = (),
+    root: Path | None = None,
+    runtime: Path | None = None,
+) -> str:
+    """`limit` of `command` run in `cwd` of `root` - and, where none, a path it names that lands
+    in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    if len(command) > MOST_READ and own_data.reaches(with_cwd(command, cwd), root, runtime):
+        return KOLONI_DATA  # (the data folder's look is no parser's: the whole line)
+    why = limit(with_cwd(read_cut(command), cwd), off, urls, root, runtime)
+    if why or root is None:
+        return why
+    if _lands_in_data(command, cwd, root, runtime):
+        return KOLONI_DATA
+    return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
+
+
+def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | None) -> bool:
+    """Whether a path a line names lands, through a link, in KOLONİ's own data (`own_data.held`) - a
+    read too. A look that fails: not so (the judge reads the line). Blocking."""
+    try:
+        landed = link_reads.landings(command, root, cwd or ".", root) or []
+    except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
+        return False
+    return any(os.path.isabs(where) and own_data.held(where, runtime) for _piece, where in landed)
+
+
+def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
+    """Whether a path a line names lands, through a link, in `.koloni` but the agents' scratch
+    (`link_reads.landings`; A2 of the s3a fix round: `k` a junction to `.koloni` made `rm
+    k/rules.md` no limit - K1 reads words), where the line is no plain read (`only_reads`) - by
+    the disk, whatever git tracks. Past MOST_NAMED names, or a look that fails: not so - the
+    judge reads the line (and is told of a look that failed). Blocking."""
+    if only_reads(command):
+        return False
+    try:
+        landed = link_reads.landings(command, root, cwd or ".", root) or []
+    except Exception:  # noqa: BLE001  (the judge's own look says so: `risk_judge_mixin._looked`)
+        return False
+    for _piece, where in landed:
+        at = where.replace("\\", "/").casefold()
+        if (at == ".koloni" or at.startswith(".koloni/")) and not (
+            at == ".koloni/tmp" or at.startswith(".koloni/tmp/")
+        ):
+            return True
+    return False
+
+
+# A quoted text with words in it (a space between two letters): a commit's message, an echo's or a
+# search's words - one argument to its program (not `".koloni "`, whose end Windows trims).
+_QUOTED_WORDS = re.compile(r"'[^']*\S\s+\S[^']*'|" + r'"[^"]*\S\s+\S[^"]*"')
+
+
+# What runs inside double quotes: a substitution.
+_RUNS_IN = re.compile(r"\$\(|`")
+# Quotes this look cannot pair surely: one escaped (`\"`), or doubled (`""` - cmd's and PowerShell's
+# quote inside a quote): such a line is read whole, as before.
+_UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
+
+
+def as_shell_splits(line: str) -> str:
+    """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
+    quoted text with words in it (`_QUOTED_WORDS`) one plain argument - `commands._parts` splits
+    inside quotes, as a line handed on is split, which fails closed for the judge, never for a
+    limit: `git commit -m 'Add a file; rm -rf / ...'` is a commit, no sweep. As it is where a part
+    hands a line on (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`_CODE`),
+    or PowerShell an encoded one, or the line holds a substitution: there quoted text runs; nor
+    where a quote is escaped, doubled or left open (`_UNSURE_QUOTES`): read whole, it fails closed.
+    shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
+    alone (it harms: asked) - read such a path's words if one is seen."""
+    if (
+        runs_another(line)
+        or _CODE.search(line)
+        or _ENCODED.search(line)
+        or _RUNS_IN.search(line)
+        or _UNSURE_QUOTES.search(line)
+        or line.count('"') % 2
+        or line.count("'") % 2
+    ):
+        return line
+    return _QUOTED_WORDS.sub("'words'", line)  # (a word of its own: `killall "a b"` names one)
 
 
 def _changes_koloni(line: str) -> str:

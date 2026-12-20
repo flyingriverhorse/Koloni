@@ -33,6 +33,7 @@ from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
 from app.agent.take_in_texts import (
     AT_WORK,
+    CONFIG_UNSAID,
     CONFLICTED,
     DISCARD_HOLDS,
     FROM_HEAD_FACT,
@@ -48,9 +49,11 @@ from app.agent.take_in_texts import (
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
+    NOT_ON_GITHUB,
     SECRET_CARD,
     SECRET_THEIRS,
     SENT,
+    SENT_STAYS,
     STAYS_HERE,
     TAKE_IN_SCHEMA,
     WAITS,
@@ -104,15 +107,6 @@ NO_PLACE_TOLD = (
 )
 # On an on_branch the Orchestrator names where the turn began with git holding none.
 NO_BRANCH_ASK = "leave on_branch out"
-# Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
-NOT_ON_GITHUB = "origin is not on GitHub"
-# git gave no digest of its config (`config_digest`): no push on a config nobody looked at.
-CONFIG_UNSAID = "git did not say its config"
-# A merged card whose branch went up to origin on an earlier click whose pull request failed.
-SENT_STAYS = (
-    "{branch} was pushed to origin on an earlier click: it is still there - delete it there if "
-    "you do not want it"
-)
 
 
 class TakeInMixin(TakeInWaysMixin):
@@ -306,7 +300,10 @@ class TakeInMixin(TakeInWaysMixin):
         takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        return await self._branch_waits(owner, copy, ended, status == "completed")
+        said = await self._branch_waits(owner, copy, ended, status == "completed")
+        # (G110: after its answer - where it said none, its first write came after it ended)
+        self._say_landed(owner.cid, owner.run_id, True, again=True, late=True)
+        return said
 
     def _kept_for_lead(
         self: "AgentRunner",
@@ -565,8 +562,9 @@ class TakeInMixin(TakeInWaysMixin):
             )
             why = why or self._gone_said(state, unasked)
             before = state.get("named_told")
-            if pr is None and unasked:  # (take_in's merge: the names told once - `_told_once`)
-                why = why or _told_once(state, state["named"], look["tip"], said.get("step"))
+            if pr is None and unasked and not why:  # (names told once, with its edits)
+                named = _told_once(state, state["named"], look["tip"], said.get("step"))
+                why = waiting.and_lead(named, lead)
             if pr is not None:  # (take_in's: never off the branch the card was made for)
                 drift = look["drift"] if unasked else None
                 why = why or drift or _pr_held(state, pr, look, secret, said.get("step"), unasked)
@@ -746,7 +744,9 @@ class TakeInMixin(TakeInWaysMixin):
             done["notes"] = [*(done["notes"] or []), WORKTREE_KEPT.format(folder=copy.root)]
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            merge.branch, merge.commit = state, done
+            # (merged: what its note said before it went in holds no more - G108's own edits)
+            merge.branch = {**state, "note": None} if done["state"] == "committed" else state
+            merge.commit = done
             session.commit()
         if done["state"] == "committed" and (made := done.get("sha")):  # (a command's file too)
             await branch_rows.written(self, ctx, copy.project, str(made), look["files"])
@@ -822,6 +822,8 @@ class TakeInMixin(TakeInWaysMixin):
         date first (`_bring_up`). False where there is none: not a card being decided
         (`_deciding`), nor one whose folder cannot be read - where it is gone, git's record of the
         worktree goes too, so that the branch opens again at its tip (`_branch_again`)."""
+        from app.judge.push_judge import at_start  # (as `config_digest` is, below: not at import)
+
         runtime = self.settings.runtime_root
         with self._factory() as session:
             kept = session.scalars(
@@ -857,6 +859,9 @@ class TakeInMixin(TakeInWaysMixin):
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
                 copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
+                # (what a push from it goes by, read in it as a new copy's is - k-push-4 G119: none
+                # read it as "a copy of the files, not a git worktree", `_push_held`)
+                copy.push_at = at_start(copy.root)
                 session.commit()
                 self.bus.emit(run.conversation_id, run.id, "merge.updated", merge_out(merge))
                 break

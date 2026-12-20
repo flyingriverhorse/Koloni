@@ -1,27 +1,16 @@
-/** K-uzman: an expert advises and reads only - these, never a tool that writes or runs. */
+/** What an expert made on the Agents page is given (roles.py EXPERT_TILES with the reads): tiles like any role's, the user's to change. */
 export const EXPERT_TOOLS = [
-  'list_dir',
-  'read_file',
-  'search',
-  'view_image',
-  'message_agent',
-  'post_note',
-  'read_notes',
-  'recall',
-]
-/** What an expert may hold at most (roles.py EXPERT_MAY): a role with any other tool cannot use a knowledge in full. */
-export const EXPERT_MAY = [
   'list_dir',
   'read_file',
   'search',
   'view_image',
   'ask_user',
   'message_agent',
-  'discuss',
   'post_note',
   'read_notes',
-  'remember',
   'recall',
+  'learn',
+  'lookup',
 ]
 
 /** The groups a role's tools are shown in, in this order. */
@@ -34,8 +23,7 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a command KOLONİ or Full
-   * auto's judge holds; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
+  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
    * outside the project. */
   asks?: true
 }
@@ -93,8 +81,8 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Commands',
     label: 'Run commands',
     line: 'tests, builds, git',
-    hint: 'run shell commands',
-    asks: true,
+    // (0.2.1: no card - Full auto's judge looks at a command, KOLONİ's code limits refuse a few)
+    hint: 'run shell commands - Full auto’s judge looks at the risky ones, no card',
   },
   {
     name: 'web_search',
@@ -247,6 +235,21 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Change tasks',
     line: 'at once; done with its evidence',
     hint: 'change a task of the To-do list',
+  },
+  // k-uzman-kutucuk: tiles like any other; offered only where the role uses a knowledge here.
+  {
+    name: 'learn',
+    group: 'Memory',
+    label: 'Learn',
+    line: 'read its sources again',
+    hint: 'read the sources of the knowledge it uses in full again and write its guide (an expert’s)',
+  },
+  {
+    name: 'lookup',
+    group: 'Memory',
+    label: 'Look up',
+    line: 'in its knowledge’s pages',
+    hint: 'look a question up in the pages of the knowledge it uses',
   },
   {
     name: 'post_note',

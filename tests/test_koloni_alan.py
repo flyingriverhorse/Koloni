@@ -17,7 +17,9 @@ from pathlib import Path
 import pytest
 
 from app import git
+from app.judge.risk_judge import NOT_RUN
 from app.shell import commands, scratch_delete
+from app.shell.command_facts import KOLONI_REACH, KOLONI_READ
 from app.workspace import (
     OWN_TREE,
     Workspace,
@@ -32,6 +34,7 @@ from app.workspace import (
 )
 from app.workspace.project_view import ProjectView, standing
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import LineJudge, judge_first, looked  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import start_in_mode, text
@@ -253,19 +256,35 @@ def test_at_full_auto_a_look_into_koloni_worktrees_runs_with_no_card(
         "pytest --basetemp=.koloni/worktrees/abc",
         "cp hello.py .koloni/worktrees/abc/a1/no-hooks/pre-commit",
         "echo x > .koloni/rules.md",
-        "cat .koloni/tmp/../rules.md",
         "echo x > .koloni/allowed.json",
     ],
 )
-def test_at_full_auto_another_agents_tree_and_the_settings_still_ask(
-    make_client, project_dir, line
+def test_at_full_auto_a_change_of_another_agents_tree_or_the_settings_is_not_run(
+    make_client, wait_run, project_dir, line
 ):
+    # (0.2.1: no card - a change of `.koloni` is KOLONİ's code limit, `KOLONI_REACH`)
     tree_in(project_dir, "worktrees")
     tree_in(project_dir, "copies")
     (project_dir / ".koloni" / "tmp").mkdir(parents=True)
     client, cid, executor = probe(make_client, project_dir, "full_auto", cmd(line))
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["status"] == "proposed" and executor.started == []
+    snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
+    (asked,) = snap["commands"]
+    assert asked["status"] == "refused" and executor.started == []
+    assert looked(client, asked["id"])["not_run"] is True
+    assert snap["tool_calls"][0]["result"] == NOT_RUN.format(why=KOLONI_REACH)
+
+
+@pytest.mark.judge
+def test_at_full_auto_a_read_of_the_settings_climbing_out_of_the_scratch_is_judged(
+    make_client, wait_run, project_dir, judge_first
+):
+    line = "cat .koloni/tmp/../rules.md"
+    (project_dir / ".koloni" / "tmp").mkdir(parents=True)
+    judge = judge_first(LineJudge(default="risky"))
+    client, cid, executor = probe(make_client, project_dir, "full_auto", cmd(line))
+    snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
+    assert snap["commands"][0]["status"] == "refused" and executor.started == []
+    assert judge.asked == [line] and KOLONI_READ in judge.facts[line], judge.facts
 
 
 @pytest.mark.parametrize(

@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from app.agent.limits_mixin import LIVED_TOO_LONG
 from tests.conftest import Gate
 from tests.keyed import OWN
-from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import (
@@ -134,13 +133,20 @@ def test_its_ceiling_goes_as_it_ends(make_client, project_dir):
 def test_one_whose_card_waits_for_you_is_spared_and_looked_at_a_minute_later(
     make_client, project_dir
 ):
-    # (a line that deletes: its card waits at Full auto)
-    client, clock, cid, _coder, _gate = living(
-        make_client, project_dir, [cmd("rm -rf build"), text("A done")], "full_auto", turn_hours=1
-    )
-    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    # (a card of KOLONİ's for it waits on the user - a CLI's leave, as one is put on record; 0.2.1:
+    # a command's never waits, and a Coder in its copy has no other card of its own)
+    from app.db.models import Agent, Question
+
+    client, clock, cid, coder, gate = living(make_client, project_dir, turn_hours=1)
+    with client.app.state.session_factory() as session:
+        run_id = session.get_one(Agent, coder).run_id
+        session.add(
+            Question(run_id=run_id, agent_id=coder, question="Leave?", options=[], leave=True)
+        )
+        session.commit()
     (ceiling,) = timers(clock, 3600.0)
     client.portal.call(ceiling.fire)
     assert timers(clock, 60.0) and statuses(client.get(f"/api/conversations/{cid}").json())[
         "Coder"
     ] in ("running", "waiting")
+    gate.release()

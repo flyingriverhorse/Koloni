@@ -533,7 +533,8 @@ refuses the push, saying why:
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
 - origin's address or git's settings in any scope are not what they were when the answer began - a
-  `core.hooksPath` an agent set. A sub-agent's push from its worktree is held to that too: the
+  `core.hooksPath` an agent set (a branch's upstream, `branch.<name>.remote` and `.merge`, is no
+  part of that: it is read as the push is decided, above, and `-u` writes it). A sub-agent's push from its worktree is held to that too: the
   project's own origin address and settings as the answer began, not only its worktree's as it was
   made (a worktree made after a change would read the changed one). An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - goes to Full auto's
@@ -556,21 +557,32 @@ refuses the push, saying why:
   that does not answer refuses it too - and so
   does origin's branch at a commit this project never fetched: "origin's main has commits this
   project does not have - fetch first, then merge or rebase, and push again" (git would refuse such
-  a push itself); for a branch not on origin yet, where origin's main is such a commit, "origin's
+  a push itself; a force push, which would drop them, is told "… - fetch, look at what origin holds
+  now, and push again"); for a branch not on origin yet, where origin's main is such a commit, "origin's
   main has commits this project does not have, so what this push sends cannot be counted - fetch
   first, and push again". Before 0.2.1 both said "origin holds none of the branch, main, master or
-  its default branch here", which a model read as "origin has no main". A force push over a commit
-  on origin's branch this branch never held (a teammate's, fetched or not, by the branch's own
-  reflog) is refused - main's too: a force push of main never overwrites a commit main here never
-  held. That reflog is written by a fetch into the branch (`git fetch origin main:main`), `git branch
-  -f` or `git update-ref` too, none of which you looked at - so every force push also shows the
-  question what it drops: "it drops 1 commit the remote's "main" holds and this push does not (as
-  this repository last fetched it), newest first: ["a teammate's"]" (or "it drops no commit …", or
+  its default branch here", which a model read as "origin has no main". Every force push - main's
+  too - shows the question what it drops of origin's branch, a teammate's commit as well: "it drops 1 commit the remote's "main" holds and this push does not (as
+  this repository last fetched it), newest first: ["a teammate's"]" - in a shallow clone, where git
+  counts nothing past its edge, "it drops at least 1 commit … (as this repository last fetched it;
+  this repository is a shallow clone: it cannot count further back) …" -, and how many of them this
+  branch never held here - as the answer began, by its own reflog or HEAD's ("…; 3 of them were
+  never on this branch in this repository (someone else's, or fetched since)": an agent told to
+  fetch first may fetch and push again in the same answer; your own commit you amended before
+  asking is not counted, and where the branch keeps no reflog nothing is said) - (or "it drops no commit …", or
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
   the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push
-  again" (where no ref of it is kept: "this repository has not fetched origin's main, and it holds
-  commits this push would drop: fetch, look at what origin holds now, and push again"). A force push over a commit the pushed one holds drops nothing and goes as asked;
+  again" (where no ref of it is kept: "this repository has not fetched origin's main, which holds
+  commits this push drops: git fetch origin +refs/heads/main:refs/remotes/origin/main, look at them,
+  and push again" - that fetch, as a plain `git fetch` in a `--single-branch` clone keeps no ref of
+  the branch). Each of
+  those says the way on, and the agent is told only that: once fetched, what the force push drops
+  is shown to the question, and whether your words ask for dropping it is the judge's reading.
+  Before 0.2.1's k-push-4 a commit this branch had never held (by its own reflog) was refused for
+  good, fetched or not - "origin's branch has commits this branch never held: a force push would
+  drop them. Do not push another way" - though you had said to drop it. A force push over a commit
+  the pushed one holds drops nothing and goes as asked;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
   sends.
 
@@ -603,7 +615,24 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   pull request shows them too - its first call of such a card tells the Orchestrator the names and
   takes nothing in, its next goes on);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
-  or one made in that work - "no: it holds other work" - or a branch made in this answer at another
+  by its name whatever its tip is now, or one made in that work - "no: it holds other work". Where
+  the branch the answer began on was rewritten in it (an amend, a squash, a rebase - each needs a
+  force push exactly then - or the name re-pointed at other work), a line of its own says so:
+  "rewritten in this answer: its tip no longer holds the commit it began on - 1 commit it held then
+  is not on it now" (before 0.2.1's k-push-4 such a branch was said "in hand: no", and a judge read
+  "force push the branch" after a reword as no). Rewritten or not, where commits the work in hand
+  sends - none origin's refs here hold - were on other branches of this repository as the answer
+  began, it says how many and which branches: "of the commits it sends, 2 were already on other
+  branches of this repository as this answer began: ["release/2.0"]" - the name re-pointed at another
+  branch's work (`git checkout -B feature/x release/2.0`), another branch merged or fast-forwarded in.
+  It is counted by those branches' commits as the answer began, so a branch deleted, renamed or moved
+  since still counts; an amend, a squash, a rebase onto a `main` origin holds count none. A commit
+  cherry-picked from another branch is a new commit: it is not counted. Where that line is shown,
+  the question says a bare "push it", "force push it" or "force push the branch" is no ask for that
+  work - only a sentence that asks to bring it onto the branch ("rebase it onto main", "reset it to
+  release/2.0") or names it is: "Fix the x edge case and push it." after the agent ran
+  `git checkout -B feature/x release/2.0` would publish release/2.0's work under your branch's name -
+  or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
   hotfix branch off main and push it": made from "main"; at most 20 named, "and N more") - not said
   where a branch there as the answer began is gone and may be the branch pushed (renamed: its
@@ -653,7 +682,16 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence
   the judge quoted, as it gave it (KOLONİ checks it against nothing), and its own why ("Ran on
   KOLONİ's judge's yes" where it quoted none); a push a sub-agent made from its worktree says "· by
-  Coder".
+  Coder". A force push that dropped commits the remote's branch held says so twice, since its record
+  alone held it before: its Decided for you row ("Pushed main to origin (force): it dropped 1 commit
+  origin's main held: "README: a line from someone else" - on KOLONİ's judge's reading …"), and a line
+  of KOLONİ's own at the answer's end that stays in sight beside its folded steps ("Force pushed main
+  to origin: it dropped 1 commit origin's main held: "README: a line from someone else"." - the
+  newest three subjects, and how many more). One whose command timed out or was stopped, where this
+  repository's record of origin's branch shows the commit it sent there, has the line too: "A force
+  push of main to origin did not end well, but this repository's record of origin's branch shows it
+  there: if it went, it dropped 1 commit …" - not where a later push of the same commit went (a lease
+  failed, then the retry went): that one has its line.
 - **Its no**: the push is refused - no card - and the agent is told why, and not to try again: "KOLONİ
   did not push: <why>. A push leaves this machine and goes only where the user's own words in this
   chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this
@@ -723,13 +761,21 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   go where the judge cannot look**: it is refused, saying why (push it yourself, or ask again once the
   judge can look) - another branch: "KOLONİ's judge could not look (<why>), and this push sends
   another branch than the one open here - the user can ask again once the judge can look, or push it
-  themselves".
+  themselves". With **no judge model** at all the question is never built, but KOLONİ still reads
+  git's facts of the open branch's push for its record - its row says "(rewritten in this answer)"
+  where it was -, and where under the open branch's name it would send other branches' work as the
+  answer began (the name re-pointed at `release/2.0`) it is held as another branch is: "KOLONİ's
+  judge could not look (no judge model to ask: …), and this push sends 2 commits that were on other
+  branches as this answer began (release/2.0) under the open branch's name - the user can ask again
+  once the judge can look, or push it themselves". A judge that was asked and gave no answer leaves
+  it as above: the question showed the facts, and they are on the record.
 
 **What code still holds, whatever the judge says** - the whole list:
 
 - where the judge could not look at all (no judge model, a failed or late request, an empty or
   unreadable answer), a force push, main, a tag, a delete, another remote or another branch than the
-  one open is refused; an ordinary push of the branch open or a pull request goes on the
+  one open is refused - with no judge model, so is the open branch's name over other branches' work;
+  an ordinary push of the branch open or a pull request goes on the
   Orchestrator's own reading, on the record and on Decided for you;
 - a CLI's own push inside itself is refused (it would pass no judge - Claude Code's Bash: KOLONİ
   cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
@@ -838,8 +884,15 @@ What the question shows as your words, and how they are marked:
   is a plain one git itself accepts (`git check-ref-format`), else refused; a symbolic ref for the
   branch or the tag is refused; the address git would push to is read again just before, and one
   changed since (a `pushInsteadOf` set meanwhile) stops it. The record keeps the agent's line and
-  what ran. `-u` sets no upstream this way. The git tool's push runs pinned the same way, and so does
-  a sub-agent's push from its worktree, run there.
+  what ran. git sets no upstream for a commit, so where the line asked for one (`-u`,
+  `--set-upstream`, the git tool's `publish`) KOLONİ sets it itself once the push went - the
+  branch's `branch.<name>.remote` and `.merge`, as `git push -u` writes them - and tells the agent
+  "KOLONİ set feature/x to track origin/feature/x, as -u asks."; where it cannot, it says "No
+  upstream was set for the branch: …" (to another remote: "KOLONİ sets one only on origin - an
+  upstream on mirror would hold the branch's later pushes to origin"). A branch's upstream is no part
+  of git's settings compared with the answer's start, so the answer's next push is not held for it.
+  The git tool's push runs pinned the same way, and so does a sub-agent's push from its worktree,
+  run there.
 
 **A standing word** - "Push feature/login whenever I say a fix is done.", "Push every branch when its
 tests pass.", "feature/login dalını her seferinde push'la." - is one the judge reads as asking for

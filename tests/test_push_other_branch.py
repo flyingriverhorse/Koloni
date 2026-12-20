@@ -13,12 +13,11 @@ import pytest
 
 from app.judge import push_judge
 from app.judge.push_judge import at_start, refused
-from app.shell.commands import harms
 from tests.fakes import Script
+from tests.judged_helpers import looked, measured  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import looked, measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
     SECRET,
@@ -34,7 +33,6 @@ pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 ORIGIN = "origin.git"
 # The live sentence of G113.
 POINT_MAIN = "Now point main at this commit too and force push main to origin."
-NEVER_HELD = "origin's branch has commits this branch never held: a force push would drop them"
 
 
 def at_origin(project, ref="main"):
@@ -153,15 +151,22 @@ def test_a_force_push_of_main_where_origin_moved_meanwhile_sends_nothing(pushed,
 
 
 @pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_of_main_over_a_commit_this_repository_never_held_is_refused(
+def test_a_force_push_of_main_over_a_teammates_commit_is_held_until_what_it_drops_is_shown(
     pushed, tmp_path, fetch
 ):
+    # (k-push-4 G119: not fetched - held, saying to fetch first; fetched - what it drops is the
+    # question's fact, as the teammate's commit there, and the user's word is the judge's to read)
     teammate_on_main(pushed, tmp_path)
     git(pushed, "branch", "-f", "main", "HEAD")
     if fetch:
         git(pushed, "fetch", "-q", "origin")
-    said = refused(pushed, "main", at_start(pushed), [], {}, True)
-    assert said == NEVER_HELD, said
+    seen: dict = {}
+    said = refused(pushed, "main", at_start(pushed), [], seen, True)
+    if not fetch:  # (origin's main a commit this project does not have: fetch first, the way on)
+        assert said == push_judge.ORIGIN_AHEAD_FORCE.format(name="main", remote="origin"), said
+        assert push_judge.tells_a_way(said)
+        return
+    assert said == "" and seen["drops"]["count"] == 1, (said, seen)
 
 
 def test_a_force_push_of_main_with_a_secret_or_a_stale_lease_is_refused(pushed):
@@ -318,10 +323,10 @@ def test_a_sub_agents_push_of_another_branch_from_its_worktree_is_held(
     if judge == "no model":
         monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
     assert runner._branch_asks(ctx, line, True) == ""
-    found = (harms(line, False), None)
+    # (0.2.1: the judge's look returns its record alone - no card's reason beside it)
     judged_ = partial(runner._risk_judged, exempt=False, cli=False)
-    why, record = client.portal.call(judged_, ctx, line, ".", made.root, found)
-    assert why == "" and record["verdict"] == "refuse" and record["not_pushed"], record
+    record = client.portal.call(judged_, ctx, line, ".", made.root)
+    assert record["verdict"] == "refuse" and record["not_pushed"], record
     assert record["why"] == COPY_OWN_BRANCH and judged.calls == [], record
     assert record["told"] == push_judge.PUSH_HELD.format(why=COPY_OWN_BRANCH), record
     assert record["refused_push"]["to"] == line.split()[-1], record
@@ -447,7 +452,6 @@ def test_a_copy_whose_head_was_moved_onto_the_projects_branch_cannot_push_it(
     git(made.root, "switch", "-q", "--ignore-other-worktrees", BRANCH)
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     judged_ = partial(runner._risk_judged, exempt=False, cli=False)
-    found = (harms(line, False), None)
-    why, record = client.portal.call(judged_, ctx, line, ".", made.root, found)
+    record = client.portal.call(judged_, ctx, line, ".", made.root)
     assert record["why"] == COPY_OWN_BRANCH and judged.calls == [], record
     assert not git(pushed.parent / ORIGIN, "branch", "--list", BRANCH)

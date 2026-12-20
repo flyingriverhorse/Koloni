@@ -86,7 +86,8 @@ test('a new role: the Orchestrator picks its model unless told, its packs tick t
   // a pack ticks its tools, as one by one; one of its tools off unticks it
   await userEvent.click(within(form).getByRole('checkbox', { name: /^Read and search/ }))
   await userEvent.click(within(form).getByRole('checkbox', { name: /^Run commands/ }))
-  expect(within(form).getByRole('checkbox', { name: /^Run commands/ })).toHaveAccessibleName(/asks/)
+  // (0.2.1: a command waits on no card - Full auto's judge looks at it)
+  expect(within(form).getByRole('checkbox', { name: /^Run commands/ })).not.toHaveAccessibleName(/asks/)
   await userEvent.click(within(form).getByText('Pick tools one by one'))
   for (const name of ['list_dir', 'read_file', 'search', 'view_image', 'run_command'])
     expect(within(form).getByRole('switch', { name })).toBeChecked()
@@ -100,7 +101,7 @@ test('a new role: the Orchestrator picks its model unless told, its packs tick t
     'be called Data checker, in Check',
     'run on the first fast model of your team guide',
     'read and search · run commands; nothing else',
-    'ask you first before it may run commands, as the chat’s permission level says',
+    'never wait for your yes',
   ])
   await userEvent.click(within(form).getByRole('button', { name: 'Create role' }))
   expect(h.onCreate).toHaveBeenCalledWith(

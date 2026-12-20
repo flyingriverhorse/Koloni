@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0233 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0234 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -149,8 +149,14 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   ([Roles](../agents/roles.md#a-roles-panel)).
 - **KOLONİ runs no test of a candidate's.** `/candidates` and `/evolve` in a chat no longer run the project's
   tests in each candidate's copy: a candidate whose change breaks a test is no longer out of KOLONİ's order for it,
-  and "tests passed" no longer ranks one above another. The order goes by the score, the flags and the smaller
+  and "tests passed" no longer ranks one above another. The order goes by the score and the smaller
   change; what each candidate ran is in its report, with KOLONİ's record of its commands under it (The pick).
+  What a candidate changed in the tests, in what steers them or in what the measure runs is said beside it
+  by file name and no longer puts it behind another or holds its score back: `/evolve`'s best is the highest
+  score, and the Orchestrator judges whether that score was earned ([KOLONİ's
+  evidence](../use/candidates.md#kolonis-evidence)). A score at the target no longer ends an `/evolve`:
+  after each round the Orchestrator runs another or ends it, and the chat says which and why
+  ([Evolve](../use/candidates.md#evolve)).
 - **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
   the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
   every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
@@ -164,12 +170,19 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **A sub-agent has its own role's tiles, no longer capped by the Orchestrator's.** What you had switched off on
   the Orchestrator for everyone - commands, web - stays off: KOLONİ unticked it on each role, and switched
   **Search the web** or **Web requests** off on the [Tools page](../tools/built-in.md) where the Orchestrator lacked
-  it, so an expert - whose learning from addresses or a topic and search while answering follow its knowledge, not
-  a tile - reaches the web no more than before either. Nothing an agent or an expert can reach changes at the
+  it, so an expert - whose search while answering follows its knowledge, not a tile (its learning is its **Learn**
+  tile since migration 0234) - reaches the web no more than before either. Nothing an agent or an expert can reach changes at the
   upgrade. To give web access back: switch it on on the Tools page, then tick it on the roles that should have it.
   Commands come back per role on the Agents page. Browser tiles are not carried so: a browser tile unticked on the
   Orchestrator no longer keeps the browser from roles that hold it - untick it on those roles. A role an agent
   makes gets no tool its maker's role lacks.
+- **An expert's tools are its tiles, and the Planner has an off switch.** **Look up** and **Learn** are tiles now
+  (Memory group), offered only to a role that uses a knowledge here; migration 0234 ticks them where a role was
+  given them before with no tile, so nothing it could do is lost. "An expert reads only" is gone: any role, a
+  built-in one too, may use a knowledge in **Full**, and an expert may be given **Write files** or **Run commands**
+  as any role. The Planner can be switched off as any role (only the Orchestrator is always on); off, it opens only
+  where your message names it - **Plan first** is the Orchestrator's own step and plans without it
+  ([Roles](../agents/roles.md#a-roles-panel)).
 - **A Claude Code Orchestrator's own tools go at Full auto without a card**, as any agent's (before, an
   Orchestrator that handed code on was asked on a card). So does a tool of your own MCP servers with **Use my
   own Claude Code setup** (a pull request, a chat post), for every agent that may both write and run commands,
@@ -254,6 +267,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Where it lacks **Search the web** or **Web requests**, that tool is switched off on the Tools page too (**Read pages** goes off with **Web requests**), so an expert's own web reads, which are no tiles, stay off as well. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, ticks nothing again and switches nothing on again. |
 | 0232 | A decision the Orchestrator noted for you can say which earlier one it replaces (`noted_decisions.replaced_by`); every row there is now stands. Going back drops it: which rows were replaced is not kept. |
 | 0233 | Recipes, teams and team leads go (KOLONİ copies the database to `runtime/data/backups/` first, as before every migration; saved recipes and teams are not kept). The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
+| 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
 
 ### 0.2.0
 

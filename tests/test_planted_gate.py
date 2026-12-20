@@ -20,7 +20,7 @@ from app.shell.planted import planted_in
 from tests.conftest import migrated_copy, scaled
 from tests.fakes import ScriptedExecutor
 from tests.keyed import OWN
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_chat_flow import PASS, begin, text
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 
@@ -280,8 +280,8 @@ def by_rule(judging, wait_run, project_dir, first, line, cwd=None, scripts=4):
     """W2-W7 at Full auto (0.2.1, the one level, where the card's own words of a planted program
     went with Auto-edit): a first turn (`first`), then the chat's narrow "Always run" rule for
     `line`'s very words, then a turn that runs `line` (in `cwd`). Full auto's judge says "risky" of
-    any line put to it - a card (Ask me). (client, cid, its run, judge, executor, the judge's calls
-    before it.)"""
+    any line put to it - refused (0.2.1: no card). (client, cid, its run, judge, executor, the
+    judge's calls before it.)"""
     from tests.test_agent_commands import cmd
     from tests.test_full_auto_judge import said
 
@@ -289,9 +289,6 @@ def by_rule(judging, wait_run, project_dir, first, line, cwd=None, scripts=4):
         [*first, cmd(line, "k1", **({"cwd": cwd} if cwd else {})), text("asked")],
         [said("risky", "An agent's program.")],
         [PASS] * scripts,
-    )
-    assert (
-        client.patch("/api/settings", json={"judge_risky": "ask"}, headers=OWN).status_code == 200
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
@@ -308,25 +305,23 @@ def covered_or_judged(  # noqa: PLR0913
     client, cid, run_id, judge, executor, before, line, planted, wait_run, shown=False
 ):
     """Unplanted, the rule's very line runs and nobody judges it; planted, the judge looks at it
-    whatever the rule says - its card, the line not run; `shown`: what the agent wrote is in what
+    whatever the rule says - refused, the line not run; `shown`: what the agent wrote is in what
     the judge was shown (where the line is judged with no plant too, that tells the two apart)."""
     if not planted:
         snap = wait_run(client, cid, run_id)
         (ran,) = [one for one in snap["commands"] if one["command"] == line]
         assert ran["status"] == "exited" and len(judge.calls) == before, snap["commands"]
         return
-    snap = wait_status(client, cid, "waiting_approval")
+    from tests.judged_helpers import looked
+
+    snap = wait_run(client, cid, run_id)
     (card,) = [one for one in snap["commands"] if one["command"] == line]
-    assert card["status"] == "proposed", snap["commands"]
-    assert (
-        len(judge.calls) == before + 1 and card["danger"] == "KOLONİ's judge: An agent's program."
-    )
-    assert card["suggested_prefix"] == ""  # (Y2: a rule would not cover it - none is offered)
+    assert card["status"] == "refused", snap["commands"]
+    assert len(judge.calls) == before + 1
+    assert looked(client, card["id"])["why"] == "An agent's program."
     assert line not in [one for one, _cwd in executor.started]
     if shown:
         assert "PLANTED" in json.dumps(judge.calls[before:]), judge.calls[before:]
-    client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, run_id)
 
 
 @pytest.mark.judge

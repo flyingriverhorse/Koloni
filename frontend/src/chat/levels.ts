@@ -6,8 +6,8 @@ export const LEVELS: Record<PermissionMode, { name: string; short: string; says:
   full_auto: {
     name: 'Full auto',
     short: 'Full auto',
-    // (Risky: refused or asked, by Settings' When the judge finds a command risky - this line is shown where it is not read.)
-    says: 'Changes and commands run; harmful ones ask, risky ones as Settings says',
+    // (0.2.1: no command card - the judge's "risky" is refused, and the user can allow it from Not done.)
+    says: 'Changes and commands run; a command the judge finds risky is not run - you can allow it from Not done',
     cells: 2,
   },
 }
