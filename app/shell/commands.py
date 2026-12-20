@@ -1890,8 +1890,7 @@ def _switches_branch(command: str) -> bool:
 # (`reaches_shared_git`, an allow-list): what is not on it is asked at every level.
 SHARED_GIT = (
     "it runs git in a branch's worktree beyond its own work there - git there is the "
-    "user's own repository (their stash, branches, history, settings, remotes): asked "
-    "at every level"
+    "user's own repository (their stash, branches, history, settings, remotes)"
 )
 # The subcommands an agent's own work needs, each with the exact options it may be given
 # (`_own_git`): (options alone, options whose value is the next word, `--x=` forms that take one).
@@ -2155,7 +2154,7 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
 BUILT_TARGET = (
     "it writes to a place built at run time ($(...), a variable, Join-Path, git "
     "rev-parse), which may be the project's shared git - another worktree's link, HEAD "
-    "or history, the user's branches and remotes: asked at every level"
+    "or history, the user's branches and remotes"
 )
 # What builds a path at run time: a substitution or a variable (`$(`, `${`, `$x` - not `$null`), a
 # backtick, a bracket (PowerShell's `( ... )`), cmd's `%x%` and a `for` loop's `%i` / `%%i`, xargs'

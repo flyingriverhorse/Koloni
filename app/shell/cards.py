@@ -77,6 +77,9 @@ CLI_ASKED = "The CLI asked for it in words of its own"
 # KOLONİ's own reasons whose kind is the reason itself, never its first words (F605: these three
 # were "Another reason").
 _KINDS = {SHARED_GIT: "shared_git", BUILT_TARGET: "built", CLI_ASKED: "cli"}
+# ...as an old card's record says them (before 0.2.1, "asked at every level" after each).
+_KINDS |= {f"{SHARED_GIT}: asked at every level": "shared_git"}
+_KINDS |= {f"{BUILT_TARGET}: asked at every level": "built"}
 
 
 def family(sentence: str) -> str:

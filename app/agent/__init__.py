@@ -537,7 +537,7 @@ GIT_ON_BRANCH = (
     "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
     "commit work there with a few plain options, and your commits go onto {branch}. Any other "
     "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - is asked about every time."
+    "merge, push, config - goes to KOLONİ's judge every time."
 )
 # Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
@@ -548,12 +548,12 @@ LINKED_IN = (
     "node_modules, .venv and venv are the project's own, shared with it and with every other "
     "agent: your file tools read there and do not write there; do not install into them, "
     "rebuild them or write in them - say in your report what to install. A command that "
-    "deletes or writes there reaches the project's: such a command is asked about every time."
+    "deletes or writes there reaches the project's: such a command is judged every time."
 )
 RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
     " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
     "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
-    "a line that names the project's folder waits for the user."
+    "a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
 )
 # A copy made without links (`_links_in_copy`).
 NOT_LINKED_IN = (
