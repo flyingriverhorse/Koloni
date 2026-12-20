@@ -127,16 +127,20 @@ def _said_of(answer: str) -> dict:
 
 
 def _secrets_sent(root: Path, sends: str, remote: str) -> list[str]:
-    """The files named like secrets a push of `sends` brings in, by this repository's refs of
-    `remote` (`git_tool_mixin._secret_in_push`, no network). git.Refused where git does not say."""
+    """The files named like secrets a push of `sends` brings in: what `remote` itself says it
+    holds (`git.remote_held`, `ls-remote`) taken off (`git_tool_mixin._secret_in_push`) - never
+    this repository's refs of it, files any script may write (a `refs/remotes/origin/x` forged at
+    HEAD hid a `.env` from the push question: the s3a fix round). git.Refused where git or the
+    remote does not say."""
     from app.agent.git_tool_mixin import _secret_in_push  # (a cycle: by `app.agent`)
 
-    return _secret_in_push(root, {"remote": remote, "to": "", "publish": True}, None, sends)
+    _listed, held = git.remote_held(root, remote)
+    return _secret_in_push(root, {"remote": remote, "to": "", "publish": True}, held, sends)
 
 
 async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
-    """The files named like secrets a push sends (`push`'s own, else as this repository's refs of
-    the remote have them - no network), every one as the question prints it (`push_ask._described`
+    """The files named like secrets a push sends (`push`'s own, else as the remote itself says
+    what it holds: `_secrets_sent`), every one as the question prints it (`push_ask._described`
     caps the list) - shown to the judge and on the push's record. git.Refused where git does not
     say (`refused`; else none: with no judge model they are for the record alone)."""
     secrets = push.get("secrets")
