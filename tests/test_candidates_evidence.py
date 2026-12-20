@@ -52,7 +52,7 @@ def test_a_candidates_line_says_its_change_and_its_new_tests():
         Change("a.py", True, False, START, GOOD),
         Change("test_b.py", False, False, None, "x\n"),
     ]
-    assert candidates.said(candidates.evidence_of(changes)) == "2 files, +4 −0; new tests: 1"
+    assert candidates.said(candidates.evidence_of(changes)) == "2 files, +4 −0; new test files: 1"
 
 
 def test_changed_nothing_and_no_evidence_are_said_so():

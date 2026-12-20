@@ -231,7 +231,7 @@ def conftest_names(_texts: list[str | None]) -> None:
 
 
 def said(evidence: Evidence | None) -> str:
-    """KOLONİ's own line on a candidate - "2 files, +18 −3; new tests: 1", "changed nothing" -
+    """KOLONİ's own line on a candidate - "2 files, +18 −3; new test files: 1", "changed nothing" -
     with its facts. "" for none (a candidate that stopped: it has no evidence)."""
     if not evidence:
         return ""
@@ -245,7 +245,7 @@ def said(evidence: Evidence | None) -> str:
         else f"{files}, lines not counted"
     ]
     if new_tests := evidence["new_tests"]:
-        parts.append(f"new tests: {new_tests}")
+        parts.append(f"new test files: {new_tests}")
     return "; ".join(parts + evidence["facts"])
 
 

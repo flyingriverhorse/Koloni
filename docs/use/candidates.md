@@ -94,7 +94,7 @@ branch is deleted only by a Discard.
 ## KOLONİ's evidence
 
 KOLONİ's line on a candidate says how many files it changed and how many code lines it added and
-removed (tests and documents apart), how many new test files it wrote (*new tests*), and these facts,
+removed (tests and documents apart), how many new test files it wrote (*new test files*), and these facts,
 each by file name:
 
 | KOLONİ says | When |
