@@ -701,6 +701,54 @@ NOT_NAMED_REASON = "KOLONİ's judge read no ask {naming} in your messages"
 REASON_CHARS = 200
 
 
+# What a force push that went dropped of the remote's branch (`push.drops`, `push_judge.
+# drops_here`; k-push-4 G118: it was on its record alone): KOLONİ's line at the answer's end
+# (`dropped_lines`) and its Decided for you row (`decisions._pushed_row`) say it - the newest few
+# subjects, cleaned and cut as the line's other words are.
+DROPPED = "it dropped {count} {commits} {remote}'s {name} held{subjects}"
+DROPPED_LINE = "Force pushed {name} to {remote}: {dropped}."
+MOST_DROPPED = 3
+
+
+def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
+    """What a force push dropped of the remote's branch (`DROPPED`, or `said` - the Decided for
+    you row's form of a command that did not end well), "" for nothing: its count, and its newest
+    `MOST_DROPPED` subjects quoted, how many more after them; `clean`: how a word is shown (the
+    line's `_clean` where none)."""
+    shown_as = clean or (lambda one: _clean(one, SUBJECT_CHARS))
+    found = push.get("drops")
+    drops: dict = found if isinstance(found, dict) else {}
+    found_count = drops.get("count")
+    count = found_count if isinstance(found_count, int) else 0
+    if not push.get("force") or count <= 0:
+        return ""
+    quoted = [f"'{shown_as(str(one))}'" for one in (drops.get("commits") or [])[:MOST_DROPPED]]
+    more = f" and {count - len(quoted)} more" if quoted and count > len(quoted) else ""
+    subjects = (", newest first: " if count > 1 else ": ") + ", ".join(quoted) if quoted else ""
+    return said.format(
+        count=count,
+        commits="commit" if count == 1 else "commits",
+        remote=shown_as(str(push.get("remote") or "origin")),
+        name=shown_as(str(push.get("to") or push.get("branch") or "")),
+        subjects=subjects + more,
+    )
+
+
+def dropped_lines(records: Sequence[tuple[object, bool]]) -> list[str]:
+    """KOLONİ's lines of an answer's force pushes that went and dropped commits of the remote's
+    branch (`DROPPED_LINE`), from its commands' records in order (`not_pushed`'s)."""
+    lines = []
+    for judged, ended in records:
+        record = judged if isinstance(judged, dict) else {}
+        push = record.get("push")
+        if record.get("verdict") != "fine" or not ended or not isinstance(push, dict):
+            continue
+        if said := dropped(push):
+            name, remote = _clean(push.get("to") or push.get("branch")), _clean(push.get("remote"))
+            lines.append(DROPPED_LINE.format(name=name, remote=remote or "origin", dropped=said))
+    return lines
+
+
 def refused_push(push: dict) -> dict:
     """What a refused push's record keeps of it for `not_pushed` (`push_judge.refusal`): where it
     went and as what, its kinds, and what the user can say for them."""

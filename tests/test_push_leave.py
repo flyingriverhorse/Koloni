@@ -188,6 +188,19 @@ def test_a_push_on_your_word_whose_command_failed_says_whether_it_left(
     assert row.what.startswith(said_ + tail), row.what
 
 
+def test_a_force_push_that_did_not_end_well_says_what_it_drops_if_it_went():
+    # (k-push-4 G118: the row of a force push says what it dropped of the remote's branch - of one
+    # that did not end well, what it dropped if it went)
+    drops = {"at": "a1", "count": 2, "commits": ["theirs", "older"]}
+    push = {"branch": "main", "to": "main", "remote": "origin", "force": True, "drops": drops}
+    record = {"kind": "risk", "verdict": "fine", "quote": "Force push main.", "push": push}
+    row = decisions._pushed_row("c1", record, decisions.utc(now()), ("c", "chat"), ("killed", None))
+    assert row.what.startswith(
+        "A push of main to origin (force): if it went, it dropped 2 commits origin's main held, "
+        "newest first: 'theirs', 'older' - on KOLONİ's judge's reading"
+    ), row.what
+
+
 def test_an_earlier_message_is_shown_as_answered_earlier(measured, wait_run, pushed):  # noqa: F811
     # (the question reads the chat's messages, oldest first, each marked: here the judge reads the
     # earlier push of other work as no ask - measured, `tests/data/day_push_cases.json` day-18 to
@@ -1183,14 +1196,24 @@ def test_the_branch_reworded_in_the_answer_is_in_hand_and_its_force_push_goes(
         return await real(ctx, *args, **kwargs)
 
     monkeypatch.setattr(runner, "_push_takes", reworded)
-    _, cid, run_id = go(client, pushed, REWORD)
+    pid, cid, run_id = go(client, pushed, REWORD)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     (asked,) = asked_of(judged)[1]
     assert push_ask.IN_HAND.format(began=f' ("{BRANCH}")') in asked, asked
     assert "\n" + push_ask.REWRITTEN.format(dropped="1 commit", verb="is") + "\n" in asked, asked
     assert push_ask.NOT_IN_HAND.split(" - ")[0] not in asked
-    assert 'it drops 1 commit the remote\'s "feature/login" holds' in asked, asked
+    # (G118: what it drops is shown to the judge, and once it went, said on its row and in the chat)
+    assert (
+        '\nit drops 1 commit the remote\'s "feature/login" holds and this push does not (as this '
+        'repository last fetched it), newest first: ["login"]\n'
+    ) in asked, asked
+    dropped = "it dropped 1 commit origin's feature/login held: 'login'"
+    what = row_of(client, pid, ran["id"]).what
+    assert what.startswith(f"Pushed {BRANCH} to origin (force): {dropped} - on KOLONİ's"), what
+    snap = client.get(f"/api/conversations/{cid}").json()
+    lines = [one["content"] for one in snap["messages"] if one["role"] == "koloni"]
+    assert lines == [f"Force pushed {BRANCH} to origin: {dropped}."], lines
 
 
 def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  # noqa: F811

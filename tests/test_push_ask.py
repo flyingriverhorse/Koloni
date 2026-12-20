@@ -267,6 +267,27 @@ def test_whether_the_branch_is_the_work_in_hand_is_shown_with_the_branch_it_bega
     assert "in hand:" not in push_ask.prompt({**PUSH, "in_hand": None}, typed("Push it."))
 
 
+def test_what_a_force_push_dropped_is_said_with_its_newest_subjects():
+    # (k-push-4 G118: KOLONİ's line at the answer's end, from the record of a push that went)
+    drops = {"at": "a1", "count": 5, "commits": ["one\u2028two", "b", "c", "d", "e"]}
+    push = {"branch": "main", "to": "main", "remote": "origin", "force": True, "drops": drops}
+    fine = {"kind": "risk", "verdict": "fine", "push": push}
+    assert push_ask.dropped_lines([(fine, True)]) == [
+        "Force pushed main to origin: it dropped 5 commits origin's main held, newest first: "
+        "'one two', 'b', 'c' and 2 more."
+    ]
+    one = {**push, "drops": {"at": "a1", "count": 1, "commits": ["README: a line"]}}
+    assert push_ask.dropped(one) == "it dropped 1 commit origin's main held: 'README: a line'"
+    # (nothing dropped, no force push, not gone, a refused one: no line)
+    none = {**push, "drops": {"at": "a1", "count": 0, "commits": []}}
+    assert push_ask.dropped(none) == push_ask.dropped({**one, "force": False}) == ""
+    refused = {**fine, "verdict": "refuse"}
+    assert (
+        push_ask.dropped_lines([(fine, False), (refused, True), ({**fine, "push": none}, True)])
+        == []
+    )
+
+
 def test_a_branch_rewritten_in_the_answer_is_said_so_beside_in_hand():
     # (k-push-4 G117: said only where it was rewritten; the branches whose work it holds now named)
     plain = push_ask.prompt({**PUSH, "began": BRANCH}, typed("Force push the branch."))

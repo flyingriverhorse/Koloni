@@ -1138,7 +1138,12 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence
   the judge quoted, as it gave it (KOLONİ checks it against nothing), and its own why ("Ran on
   KOLONİ's judge's yes" where it quoted none); a push a sub-agent made from its worktree says "· by
-  Coder".
+  Coder". A force push that dropped commits the remote's branch held says so twice, since its record
+  alone held it before: its Decided for you row ("Pushed main to origin (force): it dropped 1 commit
+  origin's main held: 'README: a line from someone else' - on KOLONİ's judge's reading …"), and a line
+  of KOLONİ's own at the answer's end that stays in sight beside its folded steps ("Force pushed main
+  to origin: it dropped 1 commit origin's main held: 'README: a line from someone else'." - the
+  newest three subjects, and how many more).
 - **Its no**: the push is refused - no card - and the agent is told why, and not to try again: "KOLONİ
   did not push: <why>. A push leaves this machine and goes only where the user's own words in this
   chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this
