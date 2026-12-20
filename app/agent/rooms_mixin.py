@@ -211,7 +211,7 @@ class RoomsMixin:
             # A role a model makes gets no tool the user did not give its maker: its own role's
             # tiles (an agent opened in it later is bounded by its role's tiles alone, `_caps`).
             maker = find_role(session, ctx.role)
-            given = maker.tools if maker else ctx.tools
+            given = [*(maker.tools if maker else ctx.tools), *(EXPERT_TILES if known else ())]
             if more := [tool for tool in tools if tool not in given]:
                 raise ToolError(
                     f"your own role, {ctx.role}, has no {', '.join(more)}, and a role you make has "

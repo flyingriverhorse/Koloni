@@ -295,3 +295,37 @@ def test_an_expert_an_agent_makes_gets_its_tiles_whatever_its_maker_holds(
     assert "It is an expert" in result, result
     role = next(r for r in client.get("/api/roles").json() if r["name"] == "Api expert")
     assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]
+
+
+def test_the_stock_planner_makes_an_expert_naming_learn_and_lookup(
+    make_client, wait_run, project_dir
+):
+    # k-uzman-kutucuk review: a maker without lookup / learn may name them for an expert (they are
+    # its tiles anyway); for a role that is no expert they are still beyond its maker's.
+    docs(project_dir)
+    tools = ["read_file", "learn", "lookup"]
+    client, _model = make_client(
+        {
+            "Lead": [spawn("Planner", "make the experts", "p"), text("done")],
+            "Planner": [
+                step(call("create_role", {"name": "Plain one", "tools": tools}, "r0")),
+                step(
+                    call(
+                        "create_role",
+                        {"name": "Api expert", "tools": tools, "sources": ["docs/api.md"]},
+                        "r1",
+                    )
+                ),
+                text("made"),
+            ],
+        }
+    )
+    cid, run_id = begin(
+        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Planner"
+    )
+    snap = wait_run(client, cid, run_id)
+    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert by_id["r0"]["status"] == "failed" and "has no learn, lookup" in by_id["r0"]["result"]
+    assert by_id["r1"]["status"] == "succeeded", by_id["r1"]["result"]
+    role = next(r for r in client.get("/api/roles").json() if r["name"] == "Api expert")
+    assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]
