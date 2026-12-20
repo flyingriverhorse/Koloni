@@ -94,10 +94,6 @@ _CODE = re.compile(
     r"""(@'.*?\n'@|@".*?\n"@|"[^"]*"|'[^']*')"""
 )
 _KOLONI = re.compile(r"(?i)\.koloni(?![\w.-])")
-# A `git clean` told only to say what it would remove (`-n`, `--dry-run`), alone on its line.
-_DRY_CLEAN = re.compile(
-    r"(?i)git\s+clean\b(?=.*\s(?:--dry-run|-[a-z]*n[a-z]*)(?:\s|$))[^;&|`$<>]*$"
-)
 # A change of folder anywhere in a line (`limit`: a sweep after one is not of the folder's top).
 _CD = re.compile(
     r"(?i)(?<![\w-])(?:cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)(?![\w-])"
@@ -276,8 +272,6 @@ def _sweeps_top(line: str) -> bool:
     if _sweep(line, reverts=False) not in ("lost", "clean"):
         return False
     parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
-    if len(parts) == 1 and _DRY_CLEAN.match(_as_read(parts[0])):
-        return False  # (git's clean told only to say what it would remove: `-n` wins over `-f`)
     if parts and in_folder_cd(parts[0]):
         return any(map(_CD.search, map(_as_read, parts[1:])))
     return True
@@ -298,10 +292,12 @@ def _globs_koloni(line: str) -> bool:
         globbed = (
             [piece for piece in pieces if piece.startswith(".")] if _DOT_GLOB.search(read) else []
         )
-        # (a quoted word is no wildcard to a shell: `echo "* @x"` names no file)
-        # (a wildcard alone - `*`, `***` - is a sweep's, `_sweeps_top`, or a patch's text)
+        # (a wildcard alone - `*`, `***` - is a sweep's, `_sweeps_top`, or a patch's text; a piece
+        # of a quoted text is none - `echo "* @x"` -, a whole quoted word is: PowerShell's -Path
+        # globs `'*oloni'`)
         named = re.search(r"[*?\[]", top) and re.search(r"[A-Za-z]", top)
-        if not below and not re.search("['\"]", word) and named:
+        loose = word.count("'") % 2 or word.count('"') % 2
+        if not below and not loose and named:
             globbed.append(top)
         if any(fnmatch.fnmatchcase(".koloni", piece.casefold()) for piece in globbed):
             return True
