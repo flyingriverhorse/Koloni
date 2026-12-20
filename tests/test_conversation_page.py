@@ -231,3 +231,18 @@ def test_an_old_record_of_the_words_check_waits_for_nothing(client, project_dir)
         session.commit()
     page = client.get(f"/api/conversations/{cid}", params={"turns": 5}).json()
     assert [run["id"] for run in page["runs"]] == ids[7:]
+
+
+def test_an_old_command_that_ran_on_an_allow_on_not_done_still_reads_as_it_was(client, project_dir):
+    """Not done's Allow went in 0.2.1; a command that ran on it before keeps its record, served
+    whole ("allowed", by you, done), and waits for nothing."""
+    cid, ids = chat_of(client, project_dir, 3)
+    judged = {"kind": "risk", "verdict": "allowed", "by": "you", "why": "", "done": True}
+    with client.app.state.session_factory() as session:
+        row = Command(run_id=ids[0], agent_id=lead_of(client, ids[0]), command="curl x.io")
+        session.add(row)
+        row.location, row.status, row.judged, row.timeout_seconds = "host", "exited", judged, 60
+        session.commit()
+    page = client.get(f"/api/conversations/{cid}").json()
+    (old,) = [one for one in page["commands"] if one["command"] == "curl x.io"]
+    assert (old["judged"]["verdict"], old["judged"]["by"]) == ("allowed", "you")

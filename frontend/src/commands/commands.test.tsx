@@ -277,6 +277,13 @@ test('a command Full auto’s judge refused says so under its row, with its sent
   expect(screen.getByText("KOLONİ's judge refused: it gave no reason")).toBeInTheDocument()
 })
 
+test('an old chat’s command that ran on your Allow on Not done (before 0.2.1) still says so on its row', () => {
+  const ran = judgeCard({ status: 'exited', danger: '', judged: judged({ kind: 'risk', verdict: 'allowed' }) })
+  render(<CommandRow command={{ ...ran, judged: { ...ran.judged!, by: 'you', why: '' } }} />)
+  expect(screen.getByText('Ran on your Allow (Not done, before 0.2.1)')).toBeInTheDocument()
+  expect(screen.queryByText(/KOLONİ's judge refused/)).toBeNull()
+})
+
 test('a delete that ran with no card as disposable says so on its row', () => {
   const { unmount } = render(
     <CommandRow

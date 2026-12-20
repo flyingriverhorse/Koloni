@@ -96,6 +96,13 @@ function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
   )
 }
 
+/** What a row says of a command that ran unjudged - with the judge's switch off, or where it could not look (R2 of
+ *  the s3a fix round) - or, in an old chat, on your Allow on "Not done" (gone in 0.2.1); null for any other. */
+function ranSaid(judged: NonNullable<Command['judged']>): string | null {
+  if (judged.verdict === 'unasked' || judged.verdict === 'off') return judged.why ?? ''
+  return judged.verdict === 'allowed' ? 'Ran on your Allow (Not done, before 0.2.1)' : null
+}
+
 /** Full auto's judge (0.1.9; 0.2.1: no command card) under a command's row: one it refused, with its sentence; one a
  *  code limit kept from running (`not_run`), why; one it could not look at, that it ran on its agent's own reading; one
  *  run with the judge switched off, that it was not judged; and,
@@ -107,11 +114,11 @@ function JudgedRisky({ command }: { command: Command }) {
   const saw = judged.facts?.length ? (
     <div className="tool-row-note muted">{`KOLONİ saw: ${judged.facts.join('; ')}`}</div>
   ) : null
-  // (one it would have looked at, run with its switch off: its row says so - R2 of the s3a fix round)
-  if (judged.verdict === 'unasked' || judged.verdict === 'off')
+  const ran = ranSaid(judged)
+  if (ran !== null)
     return (
       <>
-        <div className="tool-row-note muted">{judged.why}</div>
+        <div className="tool-row-note muted">{ran}</div>
         {saw}
       </>
     )
