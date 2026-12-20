@@ -9,8 +9,6 @@ import sqlite3
 
 from alembic import command
 
-from app.shapes.schemas import RecipeGraph
-from app.teams.recipes import _loops
 from tests.test_migration_0002 import _config
 
 READ = ["list_dir", "read_file", "search", "view_image"]
@@ -62,18 +60,6 @@ def test_bugfix_as_drawn_gets_its_test_loop_and_failing_test_step(tmp_path):
     # (Nothing else moved: the same arrows, ends and Who.)
     assert {**now, "steps": was["steps"], "loops": was["loops"]} == was
     assert [s["who"] for s in now["steps"]] == [s["who"] for s in was["steps"]]
-    # A migration skips the save's check: its two loops are ones a saved recipe may have.
-    graph = RecipeGraph.model_validate(now)
-    said: list = []
-    _loops(
-        graph,
-        {s.id: s for s in graph.steps},
-        {},
-        {s.id: s.name for s in graph.steps},
-        {a.from_: [a.to] for a in graph.arrows},
-        lambda at, msg: said.append((at, msg)),
-    )
-    assert said == []
 
 
 def test_a_changed_bugfix_is_left_alone(tmp_path):

@@ -1,21 +1,21 @@
 """The Candidates a chat's message asks for (0.2.0: ordinary agents, `chat_candidates`; with Plan
 first on they only read and write plans, `candidates_plans`) stay inside the chat's door: the role
-the Orchestrator opens them of is held to the chat's teams as any agent it opens; the user's number
+the Orchestrator opens them of is held to its switch as any agent it opens; the user's number
 to Settings as they stand when the turn begins; a sub-agent opens none; no other maker of a turn
 carries the wish, and a queued wish message keeps it till its turn begins - not past a restart:
 Send again sends it as a plain message. Most run on Plan first's path: no repository needed."""
 
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from app.agent import chat_candidates
 from app.api.conversations import requeued
-from app.db.models import Message, Role, Run, Team
+from app.db.models import Message, Role, Run
 from tests.conftest import Gate
 from tests.test_candidates_chat import OWN, chat, offered, sent, spawns
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 
@@ -42,12 +42,6 @@ def planners(role, n=2):
     return {name: [text(f"PLAN of {name}")] for name in names}
 
 
-def docs_only(client, project_dir, **more):
-    """A Manual chat whose only team is the ready Docs team."""
-    docs = teams_of(client)["Docs"]["id"]
-    return chat(client, project_dir, teams_mode="manual", teams=[{"team_id": docs}], **more)
-
-
 def last_told(model) -> str:
     """What the Orchestrator's spawn_agent said at its last step ("" where none was offered)."""
     return (offered(model)[-1] or ({}, ""))[1]
@@ -57,10 +51,16 @@ def opened(snap, run_id):
     return sorted(a["name"] for a in snap["agents"] if a["run_id"] == run_id and a["depth"])
 
 
-# --- the role is held to the chat's teams ----------------------------------------------------
+# --- the role is held to its switch --------------------------------------------------------------
 
 
-def test_a_wish_turns_candidates_are_held_to_the_chats_teams(make_client, wait_run, project_dir):
+def coder_off(client):
+    with client.app.state.runner._factory() as session:
+        session.scalars(select(Role).where(Role.name == "Coder")).one().enabled = False
+        session.commit()
+
+
+def test_a_wish_turns_candidates_are_held_to_the_roles_switch(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
             "Lead": [
@@ -71,28 +71,14 @@ def test_a_wish_turns_candidates_are_held_to_the_chats_teams(make_client, wait_r
             **planners("Docs writer"),
         }
     )
-    cid = docs_only(client, project_dir, plan_first=True)
+    coder_off(client)
+    cid = chat(client, project_dir, plan_first=True)
     run_id = sent(client, cid, wish=WISH)
     snap = wait_run(client, cid, run_id, timeout=60)
     said = {t["provider_call_id"]: t for t in spawns(snap)}
     assert said["coder"]["status"] == "failed", said["coder"]
-    assert "Docs" in said["coder"]["result"], said["coder"]["result"]
+    assert "the Coder role is off" in said["coder"]["result"], said["coder"]["result"]
     assert opened(snap, run_id) == ["Docs writer", "Docs writer 2"]
-
-
-def test_a_role_only_in_a_team_the_orchestrator_may_not_pick_is_refused(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client({"Lead": [step(plain("Docs writer", "docs")), text("PLAN")]})
-    with client.app.state.runner._factory() as session:
-        session.scalars(select(Team).where(Team.name == "Docs")).one().lead_may_pick = False
-        session.commit()
-    cid = chat(client, project_dir, measure=None, plan_first=True, teams_mode="lead")
-    run_id = sent(client, cid, wish=WISH)
-    snap = wait_run(client, cid, run_id, timeout=60)
-    (docs,) = spawns(snap)
-    assert "the Docs writer role is only in teams the Orchestrator may not pick" in docs["result"]
-    assert opened(snap, run_id) == []
 
 
 def test_a_look_alike_role_name_opens_no_candidate(make_client, wait_run, project_dir):
@@ -105,7 +91,7 @@ def test_a_look_alike_role_name_opens_no_candidate(make_client, wait_run, projec
     assert opened(snap, run_id) == []
 
 
-def test_a_role_of_the_users_made_before_the_message_and_named_in_it_still_opens(
+def test_a_role_of_the_users_switched_off_and_named_in_the_message_still_opens(
     make_client, wait_run, project_dir
 ):
     client, _model = make_client(
@@ -114,14 +100,51 @@ def test_a_role_of_the_users_made_before_the_message_and_named_in_it_still_opens
             "parser": [text("parsed")],
         }
     )
-    # (the user's own role, made on the Agents page before the message)
+    # (the user's own role, made on the Agents page before the message, and off)
     with client.app.state.runner._factory() as session:
-        session.add(Role(name="parser", tools=["read_file"], created_by_agent=False))
+        session.add(Role(name="parser", tools=["read_file"], created_by_agent=False, enabled=False))
         session.commit()
-    cid = docs_only(client, project_dir)
+    cid = chat(client, project_dir)
     run_id = sent(client, cid, "write a parser for the logs")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert opened(snap, run_id) == ["parser"]
+
+
+MAIL = "Fix the typo in the page.\nDear team, the translator is away this week."
+
+
+WRAP = "The Translator's review found two typos. Fix them.\n\nThe user's words: go on"
+
+
+@pytest.mark.parametrize(
+    ("content", "more", "opens"),
+    [
+        (MAIL, {"pasted": [[26, len(MAIL)]]}, False),  # (the role named only in a pasted mail)
+        ("Ask the translator.\n" + MAIL, {"pasted": [[46, len(MAIL) + 20]]}, True),
+        (MAIL, {}, True),  # (no paste marks - an older page, an API caller: the whole message)
+        # (typed on the pasted text's own line, or with the paste beginning on a line break)
+        ("Ask the translator: Dear team, hi.", {"pasted": [[20, 34]]}, True),
+        ("Ask the translator.\nDear team, hi.", {"pasted": [[19, 34]]}, True),
+        ("Fix it.Dear translator", {"pasted": [[7, 22]]}, False),  # (a paste glued to a typed word)
+        (WRAP, {"typed": "go on", "pasted": []}, False),  # (the page's own wrap: not their words)
+    ],
+)
+def test_an_off_role_named_only_in_what_they_pasted_is_not_opened(
+    make_client, wait_run, project_dir, content, more, opens
+):
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Translator", "task": "go"}, "open"))],
+            "Translator": [text("done")],
+        }
+    )
+    with client.app.state.runner._factory() as session:
+        session.scalars(select(Role).where(Role.name == "Translator")).one().enabled = False
+        session.commit()
+    cid = chat(client, project_dir)
+    run_id = sent(client, cid, content, **more)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert opened(snap, run_id) == (["Translator"] if opens else []), snap["agents"]
 
 
 # --- the number against Settings as the turn begins ------------------------------------------
@@ -181,7 +204,7 @@ def test_no_other_maker_of_a_turn_carries_the_wish(make_client, wait_run, projec
         session.add(word)
         session.flush()
         (again,) = requeued(session, wish_turn, [word], [None])
-        assert again.teams is None and again.id not in runner.__dict__.get("_chat_wishes", {})
+        assert again.id not in runner.__dict__.get("_chat_wishes", {})
         session.rollback()
     later = sent(client, cid, "/candidates 2 again")
     wait_run(client, cid, later)

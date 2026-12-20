@@ -40,7 +40,7 @@ export function quoteOf({ path, from, to, text }: Picked, writer: Writer | null,
 
 /** Whose change to `path` is the last on record (K-devir-4's file history), and whether that agent of this chat is at work. */
 export async function writerOf(path: string): Promise<Writer | null> {
-  const { projectId, conv, teams } = useApp.getState()
+  const { projectId, conv } = useApp.getState()
   if (!projectId) return null
   const found = await api
     .get<FileHistory[] | null>(`/projects/${projectId}/file-history?path=${encodeURIComponent(path)}`)
@@ -48,7 +48,7 @@ export async function writerOf(path: string): Promise<Writer | null> {
   const last = Array.isArray(found) ? found[0] : undefined
   if (!last || !WROTE.has(last.status)) return null
   const agent = conv?.agents.find(one => one.id === last.agent_id)
-  return { name: titleOf(last.agent_role, teams), atWork: agent !== undefined && AT_WORK.has(agent.status) }
+  return { name: titleOf(last.agent_role), atWork: agent !== undefined && AT_WORK.has(agent.status) }
 }
 
 const LINE = '.diff-line, .diff-half'

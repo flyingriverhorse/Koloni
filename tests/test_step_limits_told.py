@@ -9,11 +9,11 @@ from types import SimpleNamespace
 from app.agent.limits_mixin import AGENT_IDLE, STOPPED_CIRCLING, TRY_ANOTHER_WAY
 from app.llm.model_client import ModelUnavailable
 from app.toolbox import signs
+from tests.kept_helpers import agent
 from tests.test_b413 import fails, lead_heard
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_stuck import quiet, quiet_spell  # noqa: F401  (`quiet`: a fixture)
-from tests.test_team_requests_scenarios import agent
 
 ONE_UP = "\n\nOne tier up: a stronger model"
 

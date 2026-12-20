@@ -25,25 +25,5 @@ plan, changing nothing; the Orchestrator tells you the plans and ends with the o
 approve as any plan - or say "use the second one"
 ([Candidates from the chat](../use/candidates.md#with-plan-first-on-the-candidates-write-plans)).
 
-## In a recipe: the Evolve recipe
-
-The ready recipe **Evolve** does this inside a team's recipe, with three Coders.
-
-1. **Make the recipe.** Agents → **Recipes**: pick **Evolve** and press **Copy it**, or choose a step of
-   your own and press **+ Candidates** (one round) or **+ Evolve** (round after round). Click its comb, left
-   of the step, and choose how many (2 to 5), their models (**Auto, the Orchestrator picks**, **Same
-   model** or **I pick each**); for Evolve its **Rounds** and a **Target** score. With no measure
-   command, Evolve runs one round.
-2. **Use it.** On the canvas, **Teams for this chat** → **Manual**, pick a team and this recipe. Then
-   write your message.
-3. **KOLONİ picks the winner** - no card. Each candidate works in its own copy and is scored; one that
-   did not finish or changed nothing is out. The highest score with no flag goes on; with no score, a tie or
-   a flagged top score, the Judge reads them once and the one it scores highest goes on. The team's
-   lead is told the scores and KOLONİ's pick and why ([The pick](../use/candidates.md#the-pick)).
-   The others' copies stay on disk; nothing takes them in.
-4. **The lead's branch waits** at the recipe's end: the Orchestrator reads its report and takes it in
-   or sends it back.
-
-A new round's result replaces the kept one only if it scores higher.
-
-See [Recipes and candidates](../agents/recipes.md).
+See [Candidates from the chat](../use/candidates.md) for KOLONİ's evidence, its order, and where it is
+refused.

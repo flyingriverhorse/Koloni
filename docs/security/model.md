@@ -44,15 +44,14 @@ way, and where that ends.
   programs' data, a list of such a folder or of one program's folder in it, a file holding a key and a
   folder too wide to judge are not read, the agent told why
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
-  read outside, the day's push question and the candidates' Judge read an answer only where it is the JSON object alone: one an answer
+  read outside and the day's push question read an answer only where it is the JSON object alone: one an answer
   quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
   page, in a chat with a project folder, is your word: that file's folder is read in that chat with
   no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
   a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
-- Since 0.2.0 a recipe step's pick of its candidates goes on with no card at every level, on a measured
-  score or, where none decides, the Judge's one reading: a model reading the candidates' own text - a
-  net, not a wall ([Candidates](../use/candidates.md#the-pick)). The picked work goes only into the
-  team lead's worktree; the Orchestrator decides what of it goes into the project. With Plan first on, a
+- `/candidates` and `/evolve`: KOLONİ measures each candidate and tells its order, read from what each
+  changed on its branch, never from its own words; the Orchestrator takes in the one it judges best,
+  as it takes in any agent's work ([Candidates](../use/candidates.md)). With Plan first on, a
   `/candidates` answer writes a plan: its candidates may only read, and its Orchestrator only read and
   open, watch and stop them.
 - KOLONİ has no sandbox of its own: an agent's commands run on this machine, as you (since 0.2.1 they
@@ -92,8 +91,8 @@ may still do only this - nothing that lets an agent do more:
 Everything else that changes something needs the app's own page (403 otherwise): a card's answer, a chat's
 level raised, its model or provider, a file for the next message, a provider added or changed (the
 program KOLONİ starts, the server its agents' words and its key go to), a role (its instructions, tools,
-model), a project opened or its settings (its secret variables, its folders, its teams), the app's
-settings, teams and categories - and a message.
+model), a project opened or its settings (its secret variables, its folders), the app's
+settings and categories - and a message.
 
 A chat refuses a message from elsewhere at every level ("KOLONİ takes a message only from its own page: send it
 from there."): only your page starts the work on a message. (Not a wall either: a program on your machine can say it comes from
@@ -329,7 +328,7 @@ What is not framed:
 
 ## Other walls
 
-- **Sub-agents** work on git branches of their own (a recipe step's candidates in plain copies), not in your
+- **Sub-agents** work on git branches of their own, not in your
   folder, until their work is taken in - by `take_in` or your click, never by itself; where git holds no
   branch they write in the project itself, asked as the Orchestrator's own writes are. The commands of
   Claude Code run **Native** there are not sandboxed, nor those of GitHub Copilot CLI run **Native** where its session
@@ -394,7 +393,7 @@ What is not framed:
   commands, a skill's script, Web requests and any MCP server's tool (Remember and the To-do's tools
   stay: they wait for your OK). **Stop** on one agent is yours from the app's
   own page; the Orchestrator's `stop_agent` stops only an agent at work in its own chat - one of this
-  message's work, or one still working on after an earlier answer -, never a step of a team's recipe. A background agent's desktop notice says only its name and how it ended
+  message's work, or one still working on after an earlier answer. A background agent's desktop notice says only its name and how it ended
   ([Talking while agents work](../use/talk-while-agents-work.md)).
 - **The Orchestrator's own tools beside its agents** (0.1.11). `agents_at_work` reads only its chat's
   agents at work; their last words come back quoted, cut and masked. `ask_advisor` sends the Orchestrator's

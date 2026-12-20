@@ -12,12 +12,10 @@ from app.db.models import (
     Agent,
     BacklogTask,
     Conversation,
-    ConversationTeam,
     Merge,
     Message,
     Project,
     Run,
-    Team,
     now,
 )
 
@@ -66,11 +64,10 @@ def _report(session, chat, turn, to, sender, after=True, delivered=False):
 
 
 def _seed(session, chats: int) -> None:
-    """`chats` chats, of a project or none; some with waiting reports, a team, a To-do task at
+    """`chats` chats, of a project or none; some with waiting reports, a To-do task at
     work or a kept working copy - each of what the list shows of a chat."""
     project = Project(name=f"zz project {chats}", root_path=f"/zz/{now().timestamp()}-{chats}")
-    team = Team(name=f"zz team {chats}")
-    session.add_all([project, team])
+    session.add(project)
     session.flush()
     for at in range(chats):
         chat, turn, lead, sub = _chat(session, project if at % 2 else None)
@@ -78,7 +75,6 @@ def _seed(session, chats: int) -> None:
             for _ in range(1 + at % 4):
                 _report(session, chat, turn, lead, sub)
         if at % 2:
-            chat.teams = [ConversationTeam(team_id=team.id, picked_by="user", position=0)]
             session.add(
                 BacklogTask(
                     project_id=project.id,
@@ -134,7 +130,7 @@ def test_the_list_asks_the_same_number_of_times_for_5_chats_and_for_25(client):
     many, sent_many = _counted(client)
     assert (len(few), len(many)) == (5, 25)
     assert sum(one["reports"] for one in many) > sum(one["reports"] for one in few) > 0
-    for key in ("kept", "teams", "backlog_task"):  # (each shown: each a part of the count)
+    for key in ("kept", "backlog_task"):  # (each shown: each a part of the count)
         assert any(one[key] for one in few), key
     assert len(sent_many) == len(sent_few), (len(sent_few), len(sent_many), sent_many)
 

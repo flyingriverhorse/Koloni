@@ -1,7 +1,7 @@
 """The words of "the Orchestrator takes work in, not the program" (0.2.0), drafted to be measured
 before any of them ships: the take_in tool, the facts an opener gets where an agent's work waits,
-the list of work still waiting from earlier turns, take_in's answers, and the lines of a recipe's
-end and of a ☾ Away job. Constants only, read by `take_in_mixin`, `waiting` and
+the list of work still waiting from earlier turns, take_in's answers, and the lines of a ☾ Away
+job's end. Constants only, read by `take_in_mixin`, `waiting` and
 `scripts/measure_take_in.py`. A sentence that fails its measurement changes here first, and is
 measured again."""
 

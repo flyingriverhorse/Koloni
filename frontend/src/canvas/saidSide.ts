@@ -20,12 +20,11 @@ const overWindow = (left: number, top: number) =>
       w.top < top + SAID_BOX.height,
   )
 
-/** The user's (6 Nov): on the canvas's right, under the Teams button (by its right edge, so left of the inspector too)
- * and above the buttons at its foot; null where it does not go there - too short, too narrow, or over the chat or another window. */
+/** The user's (6 Nov): on the canvas's right (by its right edge, so left of the inspector too) and above the buttons at
+ * its foot; null where it does not go there - too short, too narrow, or over the chat or another window. */
 function rightSide(canvas: DOMRect): Place | null {
-  const teams = rectOf('.chat-teams')
-  const [top, right] = teams?.width ? [teams.bottom + GAP, teams.right] : [canvas.top + 15, canvas.right - 15]
-  const feet = ['.react-flow__controls', '.canvas-fold-all'].map(rectOf).flatMap(b => (b?.height ? [b.top] : []))
+  const [top, right] = [canvas.top + 15, canvas.right - 15]
+  const feet = ['.react-flow__controls'].map(rectOf).flatMap(b => (b?.height ? [b.top] : []))
   const foot = Math.min(canvas.bottom, ...feet) - GAP
   const left = right - SAID_BOX.width
   if (top + SAID_BOX.height > foot || left < canvas.left || overWindow(left, top)) return null

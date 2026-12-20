@@ -127,7 +127,6 @@ test('the role editor shows the levels of the model picked for the role, before 
     tier_max: null,
     kind: 'build',
     enabled: true,
-    teams: [],
     pick_from: null,
     max_tokens: null,
     effort: null,

@@ -12,8 +12,8 @@ with `read_file`: each part names its source on its first line and is framed as 
 A site is read from the address given and only under its path, in this order: its own list
 (`llms-full.txt`, the documents in one file, then `llms.txt`), its `sitemap.xml`, else the links
 of its pages; `robots.txt` is obeyed. What is fetched goes through `web.fetch` (public addresses
-only, no redirect to another site); the user's source and their Learn - a click, a recipe's Learn
-step they started, the card of `create_role` they approved - is the leave for these plain GETs. A
+only, no redirect to another site); the user's source and their Learn - a click, the card of
+`create_role` they approved - is the leave for these plain GETs. A
 topic to research ("research: <topic>") is searched for as the agents' web_search does, and each
 page found is read as a site is from that page, under the same leave.
 This folder is written by KOLONİ here, for an expert, as `koloni.write` writes the folder's own
@@ -40,6 +40,7 @@ import sys
 import tempfile
 import time
 import tomllib
+import unicodedata
 from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, datetime
 from html import unescape
@@ -55,11 +56,18 @@ from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.llm import models_dev
 from app.llm.providers import mode_of
-from app.teams.recipes import file_name
 from app.toolbox import web
 from app.workspace import SKIP_DIRS, attachments, koloni, project_files, views
 from app.workspace.project_view import UNREAD_FOLDERS
 from app.workspace.views import Refused
+
+
+def file_name(name: str) -> str:
+    """A topic's folder, from its name: letters and digits only (`ship-it`), so no name of the
+    user's leads anywhere else."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-")
+
 
 FOLDER = "knowledge"  # in `.koloni/`
 GUIDE, LEARNED, PAGES = "guide.md", "learned.json", "pages"

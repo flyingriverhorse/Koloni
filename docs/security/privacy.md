@@ -31,7 +31,7 @@ and in a discussion, where a Native Copilot speaks as a session - its home is an
 for KOLONİ's own short questions: its version, what is left of your plan), removed when its run ends. On
 GitHub's plan it signs in with the token you gave the provider, or else your own `gh` login.
 
-KOLONİ's own files in a project are under `.koloni/`: rules, settings, recipes and Knowledge.
+KOLONİ's own files in a project are under `.koloni/`: rules, settings and Knowledge.
 
 **API keys are kept in plain text** in the database and its backups. They are never sent back to the
 browser, and they are hidden in logs and in command output. Keep `runtime/` private.
@@ -75,7 +75,7 @@ Only these, and each only when you set it up or an agent is allowed to:
   kept under `cli-homes/` (each one's transcript and file history; anything else Claude Code keeps of a
   session stays), their Codex threads' records there, and their Copilot sessions' homes under
   `cli-homes/copilot-sessions/`, whole.
-- **Providers, roles, skills, MCP servers, teams, recipes, knowledge** and **To-do tasks** can
+- **Providers, roles, skills, MCP servers, knowledge** and **To-do tasks** can
   each be deleted on their page. A provider's sign-in folder under `cli-homes/` goes with it, its login
   and kept sessions with it.
 - **Memory** is never deleted from the page: removing a fact hides it from agents and keeps it in

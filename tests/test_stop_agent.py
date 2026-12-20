@@ -206,23 +206,52 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
         )  # KOLONİ's own look, alive (not terminal; the run still ends)
         opened("Tester", lead, "koloni_proof_test_1")  # a look that ended
         opened("Earlier", lead, "c-e", how="message_agent")  # gone on with
-        team_lead = opened("Team lead", lead, "c-t")
-        opened("Helper", team_lead, "c-h", depth=2)  # a team lead's own
+        planner = opened("Planner", lead, "c-t")
+        opened("Helper", planner, "c-h", depth=2)  # the Planner's own
         opened("Writer", lead, "c-w")  # finished (all are: none holds the turn)
         session.commit()
     assert client.get(f"/api/conversations/{cid}").status_code == 200  # the seeded rows serialise
     gate.release()
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
-    assert results["x1"] == (
-        "error: Reviewer is KOLONİ's - a step of a recipe, not one you opened: "
-        "the user's Stop of its team stops it"
-    )
+    assert results["x1"] == "error: Reviewer is KOLONİ's own, not one you opened"
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"
     assert results["x4"] == "error: no agent named Nobody in this turn"
     assert results["x5"] == "error: Tester has finished"
     assert results["x6"] == "error: Earlier is not one you opened in this turn"
+
+
+def test_the_users_stop_reaches_an_agent_a_sub_agent_opened(make_client, wait_run, project_dir):
+    # 0.2.1: with no team, any agent opened with spawn_agent - at any depth - has its own Stop on
+    # the page (`canStop`), and the server takes it.
+    gate = Gate()
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Planner", "task": "plan it"}, "s1")),
+                text("led"),
+            ],
+            "Planner": [
+                step(call("spawn_agent", {"role": "Coder", "task": "code it"}, "s2")),
+                text("planned"),
+            ],
+            "Coder": [gate.step(text("never"))],
+        },
+    )
+    gate.wait_partial()
+    snap = until(client, cid, lambda s: statuses(s).get("Coder") == "running")
+    coder = agent(snap, "Coder")
+    assert (coder["depth"], coder["parent_agent_id"]) == (2, agent(snap, "Planner")["id"])
+    assert stop(client, coder["id"]).status_code == 204
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert statuses(snap) == {"Lead": "completed", "Planner": "completed", "Coder": "cancelled"}
+    told = tool_result(model.calls_of["Planner"][1], "s2")
+    assert "Coder failed: stopped by the user" in told
 
 
 def test_the_orchestrators_stop_agent_stops_its_own(
@@ -476,29 +505,3 @@ def test_a_word_to_the_orchestrator_about_an_agent_wakes_it_while_it_waits(
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-
-
-def test_a_stop_is_told_to_an_agent_as_the_users():
-    """The user reads "Stopped by you"; an agent, which does not know who "you" is, "by the user"."""
-    from app.agent import AgentRunner
-    from app.teams import recipe_run
-
-    state = {"status": "stopped", "why": recipe_run.BY_YOU, "recipe": "Build"}
-    assert (
-        AgentRunner.__new__(AgentRunner)._where("Web", state)
-        == "the Build recipe of Web is stopped (Stopped by the user)"
-    )
-
-
-def test_a_ready_rows_why_reaches_a_model_with_no_you():
-    from app.agent import AgentRunner
-    from app.teams import recipe_run
-
-    why = recipe_run.FINISHED_BY_YOU.format(at="Build it")
-    told = AgentRunner.__new__(AgentRunner)._where(
-        "Web", {"status": "ready", "why": why, "recipe": "Build"}
-    )
-    assert told == (
-        "the Build recipe of Web is ready (finished by the user at its Build it step: "
-        "what was found so far is left to the user)"
-    )

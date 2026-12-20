@@ -8,16 +8,12 @@ import sys
 import pytest
 
 from app.memory import knowledge
-from tests.conftest import over
+from tests.kept_helpers import OWN, offered_to
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
-from tests.test_experts_scenarios import learn as learned_by
-from tests.test_experts_work_scenarios import docs as project_docs
-from tests.test_experts_work_scenarios import expert, offered_to, payments
+from tests.test_experts_scenarios import READS
 from tests.test_knowledge_fresh import learn
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import manual, recipe_named, row, strip
-from tests.test_spawn import begin, opens, spawn
+from tests.test_knowledge_page import expert
+from tests.test_spawn import begin, spawn
 
 GUIDE = {"topic": "KOLONİ guide", "sources": ["koloni-guide:"]}
 
@@ -122,8 +118,15 @@ def test_a_junction_inside_docs_is_not_followed(docs, tmp_path):
     assert sorted(name for name, _text in read) == ["index.md", "use/chat.md"]
 
 
-def guide_expert(client, project_dir, teams=()):
-    return expert(client, project_dir, "Guide expert", "koloni-guide:", teams)
+def guide_expert(client, project_dir):
+    """An expert whose knowledge is KOLONİ's own guide."""
+    body = {
+        "name": "Guide expert",
+        "description": "Knows Guide.",
+        "tools": READS,
+        "knowledge": {"topic": "Guide", "sources": ["koloni-guide:"]},
+    }
+    return expert(client, project_dir, body)
 
 
 def test_its_expert_is_not_given_learn_nor_told_to_learn(make_client, wait_run, project_dir):
@@ -149,25 +152,3 @@ def test_its_expert_is_not_given_learn_nor_told_to_learn(make_client, wait_run, 
     told = model.calls_of["Guide expert"][0][0]["content"]
     assert "You have no guide yet in this project: say you have not learned yet." in told
     assert "(learn)" not in told
-
-
-def test_a_recipe_learn_step_does_not_open_it_however_old_its_guide(make_client, project_dir):
-    """Its guide is old after each update of KOLONİ, and its expert cannot learn: a Learn step
-    ("experts": "stale") opening it would pay for a turn that learns nothing."""
-    project_docs(project_dir)
-    client, _model = make_client(
-        {
-            "Lead": opens("Payments lead"),
-            "Payments lead": [spawn("Guide expert", "learn", "p0"), text("so"), text("so")],
-            # (Its lead's own call opens it since k-tarif - outside the step, which passes it.)
-            "Guide expert": [text("nothing to learn")],
-        }
-    )
-    team, pay = payments(client, project_dir)
-    learned_by(project_dir, pay["knowledge"])
-    guide_expert(client, project_dir, teams=[team["id"]])
-    cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
-    snap = until(client, cid, over)  # (its lead ends: what it left undone is drawn skipped)
-    assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "skipped", 0)]
-    assert row(snap)["steps"][0]["unmet"] == "no expert's guide is to be learned"
-    assert row(snap)["passes"] == []  # (not opened for the step: KOLONİ passed it)

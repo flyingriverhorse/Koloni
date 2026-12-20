@@ -1,36 +1,20 @@
 # Roles
 
 A role is what an agent is for: a description, instructions, the tools it may use and, if you like,
-its own model. Open **Agents** on the left rail ("Who does the work, in which teams, by which
-recipes"). The page has three tabs: **Teams & roles**, **Recipes** and **History**.
+its own model. Open **Agents** on the left rail ("Who does the work: the roles the Orchestrator opens
+agents in"). The page has two tabs: **Roles** and **History**.
 
 ## The roles
 
 The Orchestrator is the agent you talk to. It opens other roles as sub-agents when a part of the work
-needs them. KOLONİ comes with these roles:
+needs them - whichever roles it judges fit, as a Claude Code session opens its subagents. The roles are
+one flat list; KOLONİ comes with these 31:
 
 Orchestrator, Planner, Coder, Tester, Reviewer, Researcher, Debugger, Architect, Security reviewer,
 Docs writer, Refactorer, UI designer, Data analyst, DevOps, Spec writer, Performance engineer,
 Database engineer, Dependency keeper, Translator, Summarizer, Hive keeper, Scout, Data engineer,
 ML engineer, Data scientist, Model evaluator, MLOps engineer, Designer, SEO specialist, Copywriter,
-Accessibility reviewer, Judge.
-
-The **Judge** compares [candidates](../use/candidates.md)' work on the same task. It has no tools:
-KOLONİ asks it in one request - your message, and each candidate's change under a letter, with no
-agent's or model's name - and it answers with a score from 0 to 100, a reason and what is still
-missing for each. No agent opens it: not by naming it in a message, a recipe step or a team. Its
-instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
-own request, and the form of the answer stays KOLONİ's. Since 0.1.12 KOLONİ asks it at a candidates'
-pick that no measured fact decides - no score, a tie, or a flagged top score: once, at every level, and
-the one it scores highest goes on with no card ([Candidates](../use/candidates.md#the-judge)). It also
-reads the plans of
-`/candidates` with Plan first on. It is asked on the
-model you give the role here (its models, its own model or a tier), else your Judge model in Settings,
-else the Fast tier's first - never the strongest unless you set it so. Switch the role off and it is
-never asked: the pick's line says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent
-made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
-asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
-"(built-in)" or "(built-in 2)": that ending is KOLONİ's own.
+Accessibility reviewer.
 
 Two are named for KOLONİ's hive. The **Hive keeper** keeps the To-do list: it turns a goal into
 tasks, each with what makes it done, and puts them in order. The **Scout** keeps watch on the To-do
@@ -40,36 +24,40 @@ of your own that already had one of these names keeps it; the built-in one is th
 (built-in)" or "Scout (built-in)". A slash command of yours named `scout` would hide behind the
 role's chip in the message box: it is renamed `scout-command`.
 
-Before 0.1.7 they were the Product owner and the Assistant product owner. Your recipes and saved
-slash commands that named the old roles were changed to name the new ones, and an agent that asks
-for an old name is told the new one ("Product owner is now the Hive keeper"). Past conversations
-keep the names they had. A recipe kept in a folder's `.koloni/recipes` is a file of yours, not
-changed: one that names an old role is renamed there, by hand.
+Before 0.1.7 they were the Product owner and the Assistant product owner. Your saved slash commands
+that named the old roles were changed to name the new ones, and an agent that asks for an old name is
+told the new one ("Product owner is now the Hive keeper"). Past conversations keep the names they had.
 
-The **Roles** list on the **Teams & roles** tab shows them all. **Filter roles…** searches it, and the
-buttons **All**, **In no team** and **Off** narrow it. Each role has an on / off switch. The
-Orchestrator and the Planner are always on. Every other role is yours to switch off, the Coder,
-Tester, Reviewer, Debugger and Security reviewer too: a ready recipe that needs one that is off
-says so as it starts ("… cannot run: Reproduce it with a failing test: no role that is on to open")
-and you switch it on again on this page.
+The **Roles** list on the **Roles** tab shows them all, by category. **Filter roles…** searches it, and
+the buttons **All** and **Off** narrow it. Each role has an on / off switch, and that switch is your
+limit on what the Orchestrator opens: it opens any role that is on, as its judgement says, and a role
+that is off only where your message names it ("have the Translator do it" opens the Translator even
+while it is off; the Orchestrator is told so otherwise: "the Translator role is off: it is opened only
+when the user names it in their message"). Only words you typed count: a role's name in text you
+pasted into the message - a mail, a log - opens nothing. The Orchestrator and the Planner are always on. Every other
+role is yours to switch off, the Coder, Tester, Reviewer, Debugger and Security reviewer too. Beside
+the list, the Orchestrator's own card opens its panel.
 
-In a window narrower than 1280 px the list folds to a **Roles ▸ N** button over the teams, which opens it
-as a drawer; it stays at the top of the page however far you scroll.
+To have roles work in an order - a spec first, then the build, then a review - say so in your message,
+or keep it in the project's AGENTS.md: the Orchestrator opens the roles in that order ([Which way to
+work](which-way.md#an-order-of-work-that-sticks)). Until 0.2.1 roles also sat in teams with a lead and
+stages, run by recipes; those are gone ([upgrade notes](../reference/upgrade-notes.md#021)).
+
+In a window narrower than 1280 px the list folds to a **Roles ▸ N** button over the Orchestrator's card,
+which opens it as a drawer; it stays at the top of the page however far you scroll.
 
 ## A role's panel
 
 Click a role to open its panel. It has four tabs:
 
-- **Overview**: its category, the teams it is in, what it may do, and its **Model** as four answers:
+- **Overview**: its category, what it may do, and its **Model** as four answers:
   **Which model**, **How hard it thinks**, **How much it reads** and **Who may move it** (and **Runs as**
   where a role can run inside the CLI). Click an answer, or **Edit**, to change it.
 - **Instructions**: what the role is told.
 - **Tools**: the tools it may use, grouped (Files, Commands, Web, Browser, Team, To-do, Memory). A
   click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
-  yours, the built-in roles' too (since 0.2.1; before, the five roles the ready recipes use kept
-  theirs), and **Reset to default** gives a built-in role its own tools back. A Tester without
-  **Run commands** checks by reading, and its recipe's lead is not told it has no test run of its own
-  (it could run none). A role can do what its tiles say, and no more: the Reviewer and Security
+  yours, the built-in roles' too (since 0.2.1), and **Reset to default** gives a built-in role its own
+  tools back. A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
   reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
   file and it works as any agent that writes, on a branch of its own. The Orchestrator's
@@ -168,7 +156,7 @@ Click a role to open its panel. It has four tabs:
   **Native** ([experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol
   (1.0.114 on), where its provider is in the team guide. Cheaper, and counts neither as
   one of the answer's sub-agents nor toward a role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
-  Not for the Orchestrator or a team's lead. The agent's window and the
+  Not for the Orchestrator. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside
   it. It has its role's own tools only, each asked about as its agent's are (a card where your level
   says so): none of KOLONİ's tools, which are its agent's, and no sub-agent of its own. In Copilot it
@@ -186,21 +174,21 @@ Press **Save**. A built-in role has **Reset to default**; your own has **Delete 
 
 ## A new role
 
-**New role** (on the **Teams & roles** tab) opens a form. "Agents in this role are opened by the
-Orchestrator or a team lead." Start from:
+**New role** (on the **Roles** tab) opens a form. "Agents in this role are opened by the
+Orchestrator." Start from:
 
 - **Blank**;
 - **An expert**: it reads only; an expert changes nothing;
-- **A copy** of another role: it gets that role's servers, skills and knowledge, but not its teams.
+- **A copy** of another role: it gets that role's servers, skills and knowledge.
 
 Press **Create role**. An agent can also propose a role while it works: it is made at once (its **Create this
-role?** card went with Auto-edit files in 0.2.1), in no team. A name is taken where another role's reads the same, whatever its case or a
+role?** card went with Auto-edit files in 0.2.1). A name is taken where another role's reads the same, whatever its case or a
 look-alike letter - "çevirmen" beside "Çevirmen", "Docſ writer" beside **Docs writer** - for a new role,
-a rename, an agent's proposal and a new team's lead alike: pick another.
+a rename and an agent's proposal alike: pick another.
 
 ## History
 
-The **History** tab shows what the roles, teams and recipes did in the **Last 30 days** or **Last 7
-days**: how many agents were opened and ended done, and the team and recipe runs. Filter by role, team
-or recipe, or tick **Failed only**. Each row shows when, the role, the chat, the model and how it
+The **History** tab shows what the roles did in the **Last 30 days** or **Last 7 days**: how many agents
+were opened and ended done, and the answers the Orchestrator gave. Filter by role, or tick **Failed
+only**. Each row shows when, the role, the chat, the model and how it
 ended; click the chat to open it.

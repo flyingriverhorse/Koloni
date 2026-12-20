@@ -1,9 +1,9 @@
 """The user's `/candidates` and `/evolve` in a chat (0.2.0): no row and no step of their own. The
 Orchestrator opens the candidates as ordinary agents - each on a git branch of its own, as every
-agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch, as a
-recipe's candidate is measured (`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's
+agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch
+(`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's
 evidence go under its report and into the chat. Once the last of a round has reported, KOLONİ's
-order of them (`candidates.pick`, ranked as a recipe's step ranks them) goes with that report as a
+order of them (`candidates.pick`) goes with that report as a
 fact; which one is taken in is the Orchestrator's judgement (`take_in`), and why it says. The others
 wait on their cards: nothing is discarded by itself. `/evolve`: round after round, each opened by
 the Orchestrator from the project as it is then, up to Settings' rounds and the target - one round
@@ -15,8 +15,7 @@ branch, no measure; KOLONİ says only who reported (`PLANS_REPORTED`), and the O
 answer is the turn's one plan, which waits for the user's approval as any plan's does.
 
 The wish lives in memory from its message's send (`asked`) to its last order (`Wish`): never read
-from the message's text, and a restart ends its agents anyway - their cards stay. The chat's teams
-sit its turns out (`ChatRowsMixin._rows`)."""
+from the message's text, and a restart ends its agents anyway - their cards stay."""
 
 import contextlib
 import re
@@ -27,7 +26,7 @@ from sqlalchemy import select
 
 from app.db.models import Conversation, Merge, Project
 from app.db.settings_models import app_settings
-from app.teams import candidates, evolve, recipe_run
+from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
 from app.teams.roles import can_change_things
 from app.toolbox.tools import ToolError
@@ -36,7 +35,7 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
 
-TARGET = 80  # (the wish's own target, as a recipe's Evolve step gives one)
+TARGET = 80  # (the wish's own target where its message names none)
 # Refused at send, before anything is written (`app.api.conversations._wish_refused`).
 NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start an answer of their own: send it without Send now"
@@ -91,7 +90,7 @@ NOT_MEASURED = "the measure did not run"
 STOPPED = "{name} ended before its work was done: it is not measured."
 # The why of no score that is said as it is: KOLONİ's own words (any other: `NOT_MEASURED`).
 SAID_WHY = (
-    recipe_run.NO_MEASURE,
+    evolve.NO_MEASURE,
     "no number",
     "the measure command was declined",
     "it has no copy of its own",
@@ -127,11 +126,6 @@ UNSCORED = "No candidate has a score: the evolve ends here."
 FLAGGED = "Each candidate with a score is flagged: no score of theirs counts toward the target. "
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
 CUT_SHORT = "A candidate was stopped before its round was done: the evolve ends here."
-# pick_teams in a turn of a wish (`_wish_turn`): the chat's teams sit it out.
-NO_PICK_HERE = (
-    "this message is the user's Candidates: the chat's teams sit it out - open them with "
-    "spawn_agent as it says"
-)
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
 
@@ -284,7 +278,7 @@ def _said(runner: "AgentRunner", agent: str) -> str:
     scored = runner._scored.get(agent) or {}
     why = scored.get("why") or NOT_MEASURED
     score = (
-        SCORE.format(score=recipe_run.number(scored["score"]))
+        SCORE.format(score=evolve.number(scored["score"]))
         if scored.get("score") is not None
         else NO_SCORE.format(why=why if why in SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED)
     )
@@ -398,11 +392,10 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
 
 
 def _round(runner: "AgentRunner", wish: Wish, run_id: str, cands: list) -> tuple[str, bool]:
-    """`/evolve`'s round note (`ROUND`), KOLONİ's - put on the turn's notebook too, as a recipe's
-    round's is -, and whether a next round opens: a score below the target, rounds left, and no
-    Stop of its turn. Its best is the highest score of those KOLONİ could pick unflagged
-    (`candidates.flagless`): a flagged one's score is its own code's - KOLONİ's pick is the best
-    flagless one, as a recipe's round keeps its pick's score."""
+    """`/evolve`'s round note (`ROUND`), KOLONİ's - put on the turn's notebook too -, and whether a
+    next round opens: a score below the target, rounds left, and no Stop of its turn. Its best is
+    the highest score of those KOLONİ could pick unflagged (`candidates.flagless`): a flagged one's
+    score is its own code's - KOLONİ's pick is the best flagless one."""
     scored = [one for one in cands if one.score is not None and candidates.gate(one) is None]
     best = max((one.score for one in scored if candidates.flagless(one)), default=None)
     again = AGAIN.format(next=wish.round + 1)
@@ -418,8 +411,8 @@ def _round(runner: "AgentRunner", wish: Wish, run_id: str, cands: list) -> tuple
     note = ROUND.format(
         n=wish.round,
         rounds=wish.rounds,
-        best="none" if best is None else recipe_run.number(best),
-        target=recipe_run.number(wish.target or TARGET),
+        best="none" if best is None else evolve.number(best),
+        target=evolve.number(wish.target or TARGET),
         then=then,
     )
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)

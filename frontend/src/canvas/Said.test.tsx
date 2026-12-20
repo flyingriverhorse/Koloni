@@ -89,29 +89,24 @@ function laidOut(at: Record<string, [number, number, number, number]>) {
   })
 }
 
-test('it opens on the canvas’s right, under the Teams button and above the buttons at its foot - else where it opened before', () => {
-  for (const name of ['react-flow', 'chat-teams', 'react-flow__controls', 'chat'])
+test('it opens on the canvas’s right, at its top and above the buttons at its foot - else where it opened before', () => {
+  for (const name of ['react-flow', 'react-flow__controls', 'chat'])
     document.body.append(Object.assign(document.createElement('div'), { className: name }))
   const canvas: [number, number, number, number] = [0, 0, 1000, 700]
-  const [teams, chat] = [
-    [900, 14, 86, 36],
-    [14, 400, 420, 286],
-  ] as [number, number, number, number][]
-  laidOut({ '.react-flow': canvas, '.chat-teams': teams, '.react-flow__controls': [950, 450, 36, 235], '.chat': chat })
-  // Its right edge the button's, 8px under it.
-  expect(saidSide()).toEqual({ position: 'top-right', style: { marginTop: 58, marginRight: 14 } })
+  const chat: [number, number, number, number] = [14, 400, 420, 286]
+  laidOut({ '.react-flow': canvas, '.react-flow__controls': [950, 450, 36, 235], '.chat': chat })
+  // At React Flow's 15px panel margin.
+  expect(saidSide()).toEqual({ position: 'top-right', style: { marginTop: 15, marginRight: 15 } })
   // The chat put at the top right: the top left, as before.
   laidOut({
     '.react-flow': canvas,
-    '.chat-teams': teams,
     '.react-flow__controls': [950, 450, 36, 235],
     '.chat': [600, 0, 400, 300],
   })
   expect(saidSide()).toEqual({ position: 'top-left' })
-  // Too short between the Teams button and the buttons: its foot, the chat being at the top left.
+  // Too short between the top and the buttons: its foot, the chat being at the top left.
   laidOut({
     '.react-flow': canvas,
-    '.chat-teams': teams,
     '.react-flow__controls': [950, 300, 36, 235],
     '.chat': [14, 14, 420, 300],
   })
@@ -119,11 +114,10 @@ test('it opens on the canvas’s right, under the Teams button and above the but
 })
 
 test('beside the open chat’s column (0.1.4) it opens at the canvas’s top just past the column - where no window lies there', () => {
-  for (const name of ['react-flow', 'chat-teams', 'chat', 'agent-window'])
+  for (const name of ['react-flow', 'chat', 'agent-window'])
     document.body.append(Object.assign(document.createElement('div'), { className: name }))
   const at: Record<string, [number, number, number, number]> = {
     '.react-flow': [0, 0, 1376, 800],
-    '.chat-teams': [1262, 14, 100, 30],
     '.chat': [0, 0, 420, 800],
   }
   // An agent's window at the top right: not on the right, nor under the column - past it.

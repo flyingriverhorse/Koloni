@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Agent, Run, Team, WebRequest } from '../api/types'
+import type { Agent, Run, WebRequest } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import type { SharedData } from './sharedColumn'
 import {
@@ -310,8 +310,7 @@ test('a waiting agent names who it waits for and a proposed one waits for you', 
   expect((asked.nodes.find(n => n.id === 'agent:kid')!.data as AgentData).status).toBe('proposed')
 })
 
-test('a waiting agent calls the Lead the Orchestrator, and a team’s lead “<Team> lead”, as their nodes do', () => {
-  const docs = { id: 'docs', name: 'Docs', roles: [], lead: { name: 'Docs lead' }, lead_on: true } as unknown as Team
+test('a waiting agent calls the Lead the Orchestrator, and an old chat’s team lead by its name, as their nodes do', () => {
   const asked = (to: string) =>
     toolCall(`m-${to}`, 'r', 'message_agent', 'running', JSON.stringify({ to, message: 'Which file?' }), {
       agent_id: 'kid',
@@ -327,7 +326,6 @@ test('a waiting agent calls the Lead the Orchestrator, and a team’s lead “<T
         agent('r', 'running', { id: 'dl', parent_agent_id: 'lead', role_name: 'Docs lead', depth: 1 }),
       ],
     }),
-    [docs],
   )
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Docs lead')
 })

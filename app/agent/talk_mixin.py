@@ -1,5 +1,5 @@
 """How agents talk to each other: message_agent and its delivery, into a CLI's turn too.
-`TalkMixin` also holds which agents an agent can reach and which team it works in, the tools an
+`TalkMixin` also holds which agents an agent can reach, the tools an
 agent is offered at each step, the notes and files handed on with a message, report_git,
 command_output and stop_command, and the turn's shared notebook (post_note; read_notes is
 `AttachmentsMixin`'s).
@@ -7,7 +7,7 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 
 import asyncio
 import logging
-from collections.abc import Callable, Collection
+from collections.abc import Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,15 +18,12 @@ from app.agent import candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
-from app.agent.words import CANT_UNDO, FROM, LEADS_LATER, NOT_HEARD
-from app.api.recipes import agents_of
+from app.agent.words import CANT_UNDO, FROM, NOT_HEARD
 from app.db.models import (
     Agent,
     BoardPost,
     Conversation,
     Message,
-    Recipe,
-    Role,
     Run,
     ShownFile,
     now,
@@ -37,14 +34,13 @@ from app.llm import models_dev
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import list_providers
 from app.memory import knows
-from app.shapes.schemas import RecipeAgents, RecipeGraph
 from app.shapes.serialize import board_post_out, message_out
 from app.shell import command_wait
 from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
-from app.teams import board, candidates, candidates_apart, recipe_run, team_requests
+from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
+from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
 from app.toolbox import web
@@ -62,7 +58,6 @@ from app.toolbox.tools import (
     ToolError,
     capped,
     earlier_line,
-    pick_schema,
     skill_schemas,
     tool_schemas_for,
     who_line,
@@ -71,9 +66,6 @@ from app.workspace import Workspace, WorkspaceError, copies, project_map, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-# The turn's steps of candidates and its agents' openers (`TalkMixin._candidates_of_turn`).
-Turn = tuple[list[set[str]], dict[str, str | None]]
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 # add_task's and change_task's words scanned for orders (`injection.scan`), and where the warning
@@ -117,41 +109,7 @@ def _named(name: str) -> str:
     return "a sub-agent" if injection.scan(name) else name
 
 
-# What a recipe's runner is told with where its recipe is (else an Orchestrator asks mid-recipe
-# whether to copy the work into the project, then ends its turn). The recipe is its instructions
-# (k-tarif): nothing refuses another way; where it departs, it says why, and the strip shows the
-# steps as they ran.
-RECIPE_RULES = (
-    "A chosen team's recipe is your instructions for the work it covers: open each step's "
-    "roles, step by step to its end. Where the work needs another way - a role the step does "
-    "not name, a step left out or done another way - you may take it: say what and why in "
-    "that agent's task and in your report; the strip shows the steps as they ran. A step "
-    "marked Ask the Orchestrator needs the Orchestrator's approval of its work before the next "
-    "step, also where you leave the order past it: the team's lead that runs the recipe asks it "
-    "with ask_user, and the Orchestrator answers from the user's words and instructions, or asks "
-    "the user with its own ask_user where they want to decide. Its work "
-    "waits on its lead's branch card, for the Orchestrator's take_in or the user's Merge - "
-    "never offer to copy it in another way. With findings left it goes back along its loop by "
-    "itself: open the step it names; your report says them and the Orchestrator decides. When "
-    "the user says to stop, open no other agent"
-)
-
 log = logging.getLogger(__name__)
-# The stored recipes that no longer read, each said once (read at every Orchestrator step).
-_UNREAD: set[str] = set()
-
-
-def _counted(name: str, graph: dict) -> tuple[str, RecipeAgents | None] | None:
-    """A recipe as pick_teams lists it: its name and its agents (`agents_of`). None where its
-    stored drawing no longer reads: it is left out and logged once, so one old recipe fails no
-    turn."""
-    try:
-        return name, agents_of(RecipeGraph.model_validate(graph))
-    except Exception as exc:  # (a stored row is untrusted here: whatever it breaks)
-        if name not in _UNREAD:
-            _UNREAD.add(name)
-            log.warning("recipe %r is not offered to pick_teams: %s", name, exc)
-        return None
 
 
 class TalkMixin:
@@ -260,47 +218,15 @@ class TalkMixin:
         self: "AgentRunner", ctx: Ctx, tools, always: bool = False, show: bool = False
     ) -> list[dict]:
         """The schemas of `tools` for this agent, as things stand right now."""
-        door, running, marks = None, False, {}
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
-            off = tools_off(session) | self._kept_from_candidates(session, ctx)
+            off = tools_off(session)
             tools = [tool for tool in tools if tool not in off]
-            conversation = session.get_one(Conversation, ctx.cid)
             roles = []
             if "spawn_agent" in tools:
-                # Only those it may open now: on, in the chat's teams (its recipe's step), or
-                # named; and the teams' leads beside each other.
-                door = self._door(session, ctx)
-                # A recipe it runs is at work (or starts with its next agent).
-                running = any(
-                    state["status"] == recipe_run.RUNNING
-                    if (state := self._live_state(row, ctx.run_id))
-                    else self._recipe_of(session, row, team) is not None
-                    for row, team in self._runs(session, ctx)
-                )
-                named = self._names_past(session, ctx)
-                roles = [role for role in list_roles(session) if not closed(role, door, named)] + [
-                    lead for _r, _t, lead in self._rows(session, ctx.cid) if lead and not ctx.depth
-                ]
-                marks = self._lead_marks(session, ctx, door)
-            # Orchestrator decides: the Orchestrator at its own work picks the chat's teams.
-            may = [] if self._no_pick(ctx, conversation) else pickable(session)
-            pick = (
-                [
-                    pick_schema(
-                        [(team, team_roles(session, team)) for team in may],
-                        [  # (each with its agents, as the Recipes list says them)
-                            one
-                            for name, graph in session.execute(
-                                select(Recipe.name, Recipe.graph).order_by(Recipe.created_at)
-                            )
-                            if (one := _counted(name, graph)) is not None
-                        ],
-                    )
-                ]
-                if may
-                else []
-            )
+                # Only those it may open now: on, or named.
+                named = self._named(session, ctx.run_id)
+                roles = [role for role in list_roles(session) if not closed(role, named)]
             # Read at every step, like the roles: what the user unticks is gone at once.
             team = (
                 guide(list_providers(session), models_dev.load(self.settings.runtime_root))
@@ -310,8 +236,6 @@ class TalkMixin:
             files = self._files_of(session, ctx)
             # (what run_command's schema says is its most - the app's longest command)
             cap = longest_seconds(session)
-            between = team_requests.schemas(self, session, ctx)
-            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
         also = [] if ctx.depth else self._living_in(ctx.cid)
         facts = self._who(ctx.run_id, also) if {"message_agent", "discuss"} & set(tools) else {}
         reachable = (
@@ -328,7 +252,6 @@ class TalkMixin:
                 who_line(other.name, other.role, *known)
                 for agent_id, known in facts.items()
                 if agent_id != ctx.agent_id
-                and agent_id not in apart
                 and (other := self._ctxs.get(agent_id))
                 and known[2] in ("running", "queued", "waiting", "blocked", "completed", "failed")
             ]
@@ -369,7 +292,6 @@ class TalkMixin:
             others,
             earlier,
             show,
-            marks,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)
@@ -381,8 +303,6 @@ class TalkMixin:
         )
         # (and read_status)
         schemas[at:at] = self._status_schemas(ctx)
-        if door is not None and door.step and door.step[1]:
-            self._offered_step(ctx, schemas, door.step, running)
         if self._reports_git(ctx):
             schemas = [*schemas, REPORT_GIT_SCHEMA]
         if files:
@@ -411,30 +331,9 @@ class TalkMixin:
             self,
             ctx,
             schemas
-            + between
             + [mcp_client.schema(server.name, tool) for server, tool in self._mcp(ctx).values()]
-            + skill_schemas(known, "run_command" in tools)
-            + pick,
+            + skill_schemas(known, "run_command" in tools),
         )
-
-    def _offered_step(
-        self: "AgentRunner",
-        ctx: Ctx,
-        schemas: list[dict],
-        step: tuple[frozenset[str], str],
-        running: bool,
-    ) -> None:
-        """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
-        and, while the recipe runs, how it is read (`RECIPE_RULES`). The Orchestrator reads it
-        first, before the list of roles (k-tarif-2: a cheap model opened the team's roles in it)."""
-        # Where the chat's recipes are, read at every step as the roles are.
-        for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-            now = f"Now: {step[1]}."
-            if not ctx.depth:
-                spawn["description"] = f"{now}\n{spawn['description']}"
-            else:
-                spawn["description"] += f"\n{now}"
-            spawn["description"] += f"\n{RECIPE_RULES}." if running else ""
 
     def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
         """The schemas where the user attached files: spawn_agent and message_agent take
@@ -539,11 +438,10 @@ class TalkMixin:
                 .where(or_(Agent.run_id == ctx.run_id, Agent.id.in_(living)))
                 .order_by(Agent.created_at, literal_column("agents.rowid"))
             ).all()
-            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
         found: list[tuple[Ctx, str]] = []
         for agent_id, status in rows:
             other = self._ctxs.get(agent_id)
-            if other is None or agent_id == ctx.agent_id or agent_id in apart:
+            if other is None or agent_id == ctx.agent_id:
                 continue
             # One that is answering somebody is, for everyone else, still what it was.
             status = self._answering.get(agent_id, status)
@@ -561,7 +459,7 @@ class TalkMixin:
                 # work too: the message is handed to it at its next step, in its work, with all its
                 # tools (the owner, 15 Dec 2026; F640: a read-only side answer of a lead's was
                 # taken for the lead's own state). Never a second turn of it beside its work.
-                if agent_id in self._halted:  # (its team was stopped - no next step)
+                if agent_id in self._halted:  # (it was stopped - no next step)
                     continue
                 # One that waits for a file is at work: it takes its next step when the
                 # file is its own.
@@ -599,7 +497,6 @@ class TalkMixin:
             raise ToolError("missing required argument: message")
         to, body = " ".join(to.split()), _lines_written_out(body.strip())
         # An agent told of the Orchestrator may write to it by that title.
-        # shortcut: a team's coordinator is not mapped back to its lead's name; add it if seen.
         if to.casefold() == ORCHESTRATOR.casefold():
             to = LEAD
         if len(body) > MAX_MESSAGE_CHARS:
@@ -622,11 +519,6 @@ class TalkMixin:
         # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
         if target.run_id != ctx.run_id and candidates_plans.of(self, ctx.run_id):
             raise ToolError(candidates_plans.EARLIER_AGENT.format(name=target.name))
-        with self._factory() as session:  # (before `how`: leave and now are refused too)
-            rows = self._rows_of_turn(session, ctx.cid, ctx.run_id)
-            states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
-        if candidates.picked_work(states, target.agent_id):
-            raise ToolError(candidates.WORK_PICKED.format(name=target.name))
         if how != "reply":
             return await message_modes.left(
                 self, ctx, call_id, target, kind, body, handed_files, how
@@ -688,15 +580,7 @@ class TalkMixin:
         listed = ", ".join([other.name for other, _kind in reachable] + [e.name for e in before])
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."
         if known is None:
-            with self._factory() as session:
-                if self._a_lead(session, ctx.cid, to):
-                    raise ToolError(f"{to} is not at work yet: {LEADS_LATER}")
             raise ToolError(f"there is no agent named {to} in this turn. {can}")
-        with self._factory() as session:
-            if known.agent_id in self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id):
-                raise ToolError(
-                    f"{candidates_apart.NOT_TO_A_SIBLING.format(name=known.name)}. {can}"
-                )
         why = self._message_why_not(known)
         raise ToolError(f"{known.name} cannot be messaged by you now: {why}. {can}")
 
@@ -707,7 +591,7 @@ class TalkMixin:
         if state in ("proposed", "rejected"):
             why = "it never ran"
         elif known.agent_id in self._halted:
-            why = "its team was stopped, and it takes no next step"
+            why = "it was stopped, and it takes no next step"
         elif not getattr(known.model, "collaborates", True):
             # A CLI with none of KOLONİ's tools: nothing reaches it while it works.
             why = (
@@ -939,9 +823,7 @@ class TalkMixin:
             }
             from_notebook = [
                 board.handed(
-                    board.labelled(names.get(m.from_agent_id, "another agent"), of[m.board_post_id])
-                    if m.from_agent_id
-                    else None,
+                    names.get(m.from_agent_id, "another agent") if m.from_agent_id else None,
                     self._note_from(ctx, m.from_agent_id, of[m.board_post_id]),
                     m.content,
                     of[m.board_post_id].koloni,
@@ -997,11 +879,7 @@ class TalkMixin:
         """Who a note on the notebook is from, to the agent handed it. The agent that
         opened it is the one it works for - and its note is still no task."""
         return (
-            board.FROM_ABOVE.format(
-                whom="your team"
-                if post.team_id and not post.everyone
-                else "every agent of this turn"
-            )
+            board.FROM_ABOVE.format(whom="every agent of this turn")
             if (writer and writer == ctx.parent_id)
             else FROM["other"]
         )
@@ -1009,7 +887,7 @@ class TalkMixin:
     def _hand_notes(self: "AgentRunner", session, ctx: Ctx) -> list[Message]:
         """Write the notebook's notes this agent has not seen into its conversation, and
         move its mark past them - in the caller's transaction, which commits both. Its
-        own notes are passed over, and another team's (its mark moves past them too). The
+        own notes are passed over (its mark moves past them too). The
         mark only moves from where it was read: were two deliveries to the same agent ever
         under way, the second hands over nothing."""
         seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
@@ -1020,7 +898,6 @@ class TalkMixin:
         ).all()
         if not posts:
             return []
-        reads = self._reader(session, ctx)
         moved = session.execute(
             update(Agent)
             .where(Agent.id == ctx.agent_id, Agent.board_seen == seen)
@@ -1042,158 +919,10 @@ class TalkMixin:
                 board_post_id=post.id,
             )
             for post in posts
-            if post.agent_id != ctx.agent_id and reads(post)
+            if post.agent_id != ctx.agent_id
         ]
         session.add_all(rows)
         return rows
-
-    def _team_of(
-        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str
-    ) -> tuple[str, str] | None:
-        """The team an agent of a turn works in, as (id, name), by the rule the canvas frames its
-        agents by. Where a row of the chat's teams ran in the turn: the row whose agents it is
-        among. Otherwise by roles: the team whose lead opened it or an agent above it; else the
-        first of the chat's teams that has its role or is led by it; else the same for the agent
-        that opened it. So a Coder that Backend's lead opened, and its helper, are Backend's,
-        though the Web app team comes first and has a Coder too. None: the Orchestrator, an agent
-        of no team, a chat with no teams.
-        shortcut: where a row ran, an agent in none (one kept beside a recipe) is of no team, and
-        every team reads its notes; give it its opener's team if that is met."""
-        rows = self._rows(session, cid)
-        if not rows:
-            return None
-        ran = [
-            (row.state or {}, team)
-            for row, team, _lead in rows
-            if (row.state or {}).get("run_id") == run_id
-        ]
-        if ran:
-            return next(
-                (
-                    (team.id, team.name)
-                    for state, team in ran
-                    if agent_id in state.get("agents", ())
-                ),
-                None,
-            )
-        roles = self._chat_roles(session, rows)
-        led = {lead.name: team for _row, team, lead in rows if lead}
-        walk = session.get(Agent, agent_id)
-        while walk is not None and walk.depth > 0:  # (what a lead opened, and all under it)
-            opener = session.get(Agent, walk.parent_agent_id or "")
-            if opener is not None and opener.role_name in led:
-                return led[opener.role_name].id, led[opener.role_name].name
-            walk = opener
-        while agent_id:
-            agent = session.get(Agent, agent_id)
-            if agent is None or agent.depth == 0:
-                return None
-            found = next(
-                (team for _row, team, _lead in rows if agent.role_name in roles[team.id]), None
-            )
-            if found is not None:
-                return found.id, found.name
-            agent_id = agent.parent_agent_id or ""
-        return None
-
-    @staticmethod
-    def _chat_roles(session, rows) -> dict[str, set[str]]:
-        """Each of the chat's teams' roles by the team's id: those that are on, and its lead."""
-        return {
-            team.id: {
-                *team_roles(session, team),
-                *session.scalars(select(Role.name).where(Role.id == team.lead_role_id)),
-            }
-            for _row, team, _lead in rows
-        }
-
-    def _leads_teams(self: "AgentRunner", session, ctx: Ctx) -> bool:
-        """Whether this agent leads teams: the Lead, or the lead of one of the chat's teams that
-        runs it beside another (`_rows`)."""
-        return ctx.depth == 0 or any(
-            lead is not None and lead.name == ctx.role
-            for _row, _team, lead in self._rows(session, ctx.cid)
-        )
-
-    def _reader(
-        self: "AgentRunner", session, ctx: Ctx, turn: Turn | None = None
-    ) -> Callable[[BoardPost], bool]:
-        """Which notes an agent reads: the Lead every team's; any other its own team's, the
-        whole turn's (a note of no team) and one for every team - but none by an agent it is kept
-        apart from (`_candidates_apart`: a candidate beside it; `turn`, where read already)."""
-        if ctx.depth == 0:
-            return lambda _post: True
-        team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
-        mine = team[0] if team else None
-        apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
-        return lambda post: (
-            post.agent_id not in apart
-            and (post.team_id is None or post.everyone or post.team_id == mine)
-        )
-
-    def _candidates_apart(
-        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str, turn: Turn | None = None
-    ) -> set[str]:
-        """The agents of the turn kept apart from this one, each way (no note, message or talk):
-        the other candidates of its step and their helpers (`candidates_apart`); none for an agent
-        that is no candidate's. `turn`: `_candidates_of_turn`, where the caller read it already."""
-        groups, parents = turn or self._candidates_of_turn(session, cid, run_id)
-        return candidates_apart.kept_from(agent_id, groups, parents)
-
-    def _a_candidate(
-        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str, turn: Turn | None = None
-    ) -> bool:
-        """Whether this agent is a candidate of a step, or a helper of one - before the others
-        beside it are on record too."""
-        groups, parents = turn or self._candidates_of_turn(session, cid, run_id)
-        return candidates_apart.candidate_of(agent_id, set().union(*groups), parents) is not None
-
-    def _candidates_of_turn(self: "AgentRunner", session, cid: str, run_id: str) -> Turn:
-        """The turn's steps of candidates as seen so far (`candidates_apart.grown`), and each agent
-        of the turn with the one that opened it - ([], {}) in a turn with none, its agents unread.
-        shortcut: what was seen is kept on the runner for the turn (`_apart_seen`), so a restart
-        forgets a step whose row began again; keep it on the turn's record if that is met."""
-        rows = [
-            (row.team_id, row.state or {})
-            for row, _team, _lead in self._rows_of_turn(session, cid, run_id)
-        ]
-        groups = self._saw_candidates(rows, run_id)
-        if not groups:
-            return [], {}
-        return groups, self._turn_parents(session, run_id)
-
-    def _saw_candidates(self: "AgentRunner", rows: list[tuple[str, dict]], run_id: str) -> list:
-        """What is seen of the turn's steps of candidates in these rows (each its team's id and
-        its state), added to what was seen before (`_apart_seen`, the one place that holds it):
-        as each is opened (`_change_rows`) and as the rule is read. Kept only while the turn is
-        at work - a turn over, or one with none, holds nothing."""
-        held = self.__dict__.setdefault("_apart_seen", {})
-        live = any(one.run_id == run_id for one in self._ctxs.values())
-        groups = candidates_apart.grown(
-            held.setdefault(run_id, {}) if live else {},
-            candidates_apart.steps(rows, run_id),
-        )
-        if not groups:
-            held.pop(run_id, None)
-        return groups
-
-    def _turn_parents(self: "AgentRunner", session, run_id: str) -> dict[str, str | None]:
-        """Each agent of the turn by its id, with the agent that opened it."""
-        return dict(
-            session.execute(
-                select(Agent.id, Agent.parent_agent_id).where(Agent.run_id == run_id)
-            ).all()
-        )
-
-    def _kept_from_candidates(self: "AgentRunner", session, ctx: Ctx) -> frozenset[str]:
-        """The tools a candidate, or a helper of one, is not offered: none of what it keeps in the
-        project's memory may reach the candidates beside it (`candidates_apart.NO_MEMORY`)."""
-        mine = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id)
-        return frozenset({"remember"} if mine else ())
-
-    def _forget_apart(self: "AgentRunner", run_id: str) -> None:
-        """The turn is over: what was seen of its candidates goes (`_candidates_of_turn`)."""
-        self.__dict__.get("_apart_seen", {}).pop(run_id, None)
 
     # --- the shared notebook ---------------------------------------------------
 
@@ -1203,14 +932,12 @@ class TalkMixin:
         cid: str,
         agent_id: str | None,
         content: str,
-        team: tuple[str, str] | None = None,
-        everyone: bool = False,
         koloni: bool = False,
     ) -> dict:
-        """Put a note on a turn's notebook (the user's, with no agent; KOLONİ's own with
-        `koloni`) - on its team's (id, name), or for every team; ToolError when the note does not
-        fit the notebook's room (`board.room`: every agent is handed all of it). No count of notes:
-        G51, live - one answer of two teams ran out of 40 (the message limit's family, gone too).
+        """Put a note on a turn's notebook (the user's, with no agent; KOLONİ's own with `koloni`);
+        ToolError when the note does not fit the notebook's room (`board.room`: every agent is
+        handed all of it). No count of notes: G51, live - one answer of two teams ran out of 40 (the
+        message limit's family, gone too).
 
         Nothing here waits (no await), and it is only ever called on the event loop: a
         note's place in the order is taken and written in one go, so no note can land
@@ -1231,9 +958,6 @@ class TalkMixin:
                 agent_id=agent_id,
                 content=content,
                 seq=last + 1,
-                team_id=team[0] if team else None,
-                team=team[1] if team else None,
-                everyone=everyone,
                 koloni=koloni,
             )
             session.add(post)
@@ -1245,9 +969,9 @@ class TalkMixin:
     def _into_notebook(
         self: "AgentRunner", run_id: str, by: str, content: str, agent: bool = True
     ) -> str | None:
-        """Put a note for the whole turn (no team's, or for every team) into the job's notebook
-        too, in a job's turn: a story's, a To-do task's or a night job's (`stories.from_board`).
-        Returns what its writer is told of that; None in a plain chat's turn."""
+        """Put a note for the whole turn into the job's notebook too, in a job's turn: a story's, a
+        To-do task's or a night job's (`stories.from_board`). Returns what its writer is told of
+        that; None in a plain chat's turn."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             said = stories.from_board(session, run, by, content, agent)
@@ -1300,54 +1024,29 @@ class TalkMixin:
         return said
 
     def _post_note(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """An agent writes on the notebook - its team's, where it works in one; nobody is
-        waited for. Any agent with the tool may write for every team (`everyone`)."""
-        note, everyone = board.plan_note(args)
-        with self._factory() as session:
-            team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
-            turn = self._candidates_of_turn(session, ctx.cid, ctx.run_id)
-            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
-            alone = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
-        payload = self._write_note(
-            ctx.run_id, ctx.cid, ctx.agent_id, note, team, everyone and team is not None
-        )
-        # (Not a candidate's: the job's notebook is read by every agent of the job.)
-        kept = (
-            self._into_notebook(ctx.run_id, ctx.name or ctx.role, note)
-            if (team is None or everyone) and not alone
-            else None
-        )
+        """An agent writes on the turn's notebook; nobody is waited for."""
+        note = board.plan_note(args)
+        self._write_note(ctx.run_id, ctx.cid, ctx.agent_id, note)
+        kept = self._into_notebook(ctx.run_id, ctx.name or ctx.role, note)
         also = f" {kept[0].upper()}{kept[1:]}." if kept else ""
-        with self._factory() as session:
-            post = session.get_one(BoardPost, payload["id"])
-            # (Those that read it: not another team's, nor a candidate beside it.)
-            at_work = sum(
-                1
-                for agent_id, known in self._who(ctx.run_id).items()
-                if agent_id != ctx.agent_id
-                and agent_id not in apart
-                and known[2] in ("running", "queued", "waiting", "blocked")
-                and (
-                    agent_id not in self._ctxs
-                    or self._reader(session, self._ctxs[agent_id], turn)(post)
-                )
-            )
+        at_work = sum(
+            1
+            for agent_id, known in self._who(ctx.run_id).items()
+            if agent_id != ctx.agent_id and known[2] in ("running", "queued", "waiting", "blocked")
+        )
         # No promise that it is read: an agent that takes no further step, or a CLI at
         # work with its own tools that asks KOLONİ for nothing, is never handed it.
         if not at_work:
             return (
-                candidates_apart.NOTED_NONE_APART
-                if alone
-                else "noted: nobody else is at work right now; an agent that starts or goes on "
-                "later in this turn sees it if it takes a step."
-            ) + also
+                "noted: nobody else is at work right now; an agent that starts or goes on "
+                "later in this turn sees it if it takes a step." + also
+            )
         who = (
             "1 other agent at work sees this at its next step, if it takes one"
             if at_work == 1
             else f"{at_work} other agents at work see this at their next step, if they take one"
         )
-        but = f" {candidates_apart.NOTED_APART}" if alone else ""
-        return f"noted: {who}.{but} Nobody replies to a note; go on with your own work.{also}"
+        return f"noted: {who}. Nobody replies to a note; go on with your own work.{also}"
 
     async def _record_made(
         self: "AgentRunner", ctx: Ctx, root: Path, paths: Collection[str], copy: copies.Copy | None

@@ -3,8 +3,8 @@
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
 chat, a chat with no folder too (0.1.11). A chat keeps only its own **Plan first** and model, under the message box
 (since 0.2.1 there is one permission level, **Full auto**) - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
-teams, folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
-its commands run, its map, tests and git, the teams and folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
+folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
+its commands run, its map, tests and git, the folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
 ## Opening Settings
 
@@ -124,7 +124,6 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 | Setting | Where |
 |---|---|
 | Permission level, **Plan first**, model | Under the message box ([Chat and canvas](use/chat-and-canvas.md#writing-a-message)). |
-| Teams | **Teams for this chat** over the canvas ([Teams](agents/teams.md#teams-for-a-chat)). |
 | Folders | The [folder button](use/chat-and-canvas.md#the-folder-button) at the top left. |
 | A page's scripts | Over the page's preview in the Workspace: **Run once**, **Always run in this chat** or **Don’t run**; **Ask each time** (or, over a page its agents never showed, **Turn off Always**) turns Always off ([A page's scripts](use/workspace.md#page-scripts)). |
 | Runs without asking | A chat with a folder: on the [Project page](use/project-page.md#runs-without-asking), by chat. A chat with no folder has no Project page: its ⚙ beside the folder button (**Runs without asking in this chat**) opens its list. |
@@ -136,7 +135,7 @@ agents answer in, and what a new chat starts with. Whether the Orchestrator chan
 0.2.1: its role's Tools tiles say it, as for any role ([Roles](agents/roles.md#a-roles-panel)) - as it comes it does
 small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (it is told so, and
 not to make the change itself through a command - but with **Run commands** still on, a command of its own can change files - not on
-Codex, which then starts read-only). The teams and
+Codex, which then starts read-only). The
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
@@ -246,10 +245,10 @@ spend - see [What stops an agent](agents/step-limits.md).
 | **At most this many agents at work** | Counted over all of KOLONİ's chats together, chats with no folder too (0.1.11: before, each project's own; the upgrade added them up). A new agent waits for a free place. Empty: no limit. |
 | **Agents at the same time** | The most agents at work at once in one answer, counting the messages you send into it with **Send now**. 1 to 32. Each provider has its own limit too. Above 8 the page warns that this may strain this machine and your subscription. |
 | **Sub-agent levels** | How deep sub-agents may open their own, from 1 to 4. |
-| **Sub-agents per request** | The most sub-agents opened in one answer outside a recipe, counting the messages you send into it with **Send now**. 1 to 20. |
+| **Sub-agents per request** | "In one answer the Orchestrator opens at most this many in all." The most sub-agents opened in one answer, counting the messages you send into it with **Send now**. 1 to 20. |
 | **A discussion's tokens, at most** | A token budget for each discussion. Empty: no limit. Its speakers count toward the job's budget too: above that, the job stops first. See [Discussions](agents/discussions.md#when-it-ends). |
 | **Candidates at most** | When you ask for Candidates in a chat, the Orchestrator decides how many to open - at most this many, each one an agent run - and a number you type with the request may not ask for more. 3 unless you change it, a whole number from 2 to 5. See [Candidates from the chat](use/candidates.md). |
-| **Evolve rounds** | Rounds in all, the first one too: where a new Evolve starts - one added in the recipe editor with **+ Evolve**, or asked for in a chat with `/evolve`. Each recipe's Evolve keeps its own number. 4 unless you change it, a whole number from 2 to 6. **+ Evolve** and `/evolve` read it. |
+| **Evolve rounds** | "How many rounds an Evolve asked for in a chat with /evolve runs at most." Rounds in all, the first one too. 4 unless you change it, a whole number from 2 to 6. See [Evolve](use/candidates.md#evolve). |
 | **Stuck after this many minutes with no progress** | An agent that works on after the Orchestrator's answer - one it opened in the background, as work you [leave running](automation/overnight.md) - is told once, then stopped, its work kept, once nothing of its own work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way keeps the minutes from running out. 30 unless you change it, a whole number from 5 to 1,440. An agent below an answer that is still at work has 10 minutes ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)); an agent on a CLI has no such clock. |
 | **A background agent runs at most (hours)** | A last resort: an agent that works on after the Orchestrator's answer is stopped after this many hours however it goes, its work kept - an agent on a CLI too, for which it is the only clock - but not while a card of it waits for you. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so such an agent runs until it ends, Stop everything or your provider's limit stops it. |
 
@@ -330,7 +329,7 @@ cannot be changed here.
 
 ### New chats start with
 
-The teams and the other folders a new chat in a project starts with: the Project page's
+The other folders a new chat in a project starts with: the Project page's
 [New chats here start with](use/project-page.md#new-chats-here-start-with). Its level, Plan first and model:
 [A new chat starts with](#a-new-chat-starts-with).
 

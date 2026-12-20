@@ -5,8 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
-import { keptNote } from '../agents/teamRun'
-import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
 
@@ -345,48 +344,6 @@ test('the chat shows the commit under the agent after its changes are in, and wh
     'blob.bin — changed in the project meanwhile',
   )
   cleanup()
-})
-
-test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended early ended, and what Take in takes in too', () => {
-  const kept = merge({ agent_id: 'lead', status: 'interrupted', kept_in: 'C:/copies/lead' })
-  const stopped = (team: string, agents: string[], more = {}) => ({
-    team_id: team,
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team,
-      recipe: 'Build then test',
-      status: 'stopped' as const,
-      why: 'Test it was not run as a step',
-      steps: [],
-      agents,
-      ended_ready: false,
-      passes: [],
-      ...more,
-    },
-  })
-  // (Docs was at Ready for you as the turn ended: it did not end early.)
-  const teams = [
-    stopped('Web app', ['coder']),
-    stopped('Docs', ['writer'], { why: 'the turn ended before Take in', ended_ready: true }),
-  ]
-  const also = keptNote(
-    teams,
-    [
-      fileChange('f1', 'r', { agent_id: 'coder', status: 'in_copy' }),
-      fileChange('f2', 'r', { agent_id: 'writer', status: 'in_copy' }),
-    ],
-    'r',
-  )
-  render(<MergeCard merge={kept} name="Lead" also={also} onDecide={vi.fn()} />)
-  expect(
-    screen.getByText(
-      'Web app: Test it was not run as a step. The card also takes in what Web app left before it stopped.',
-    ),
-  ).toBeInTheDocument()
 })
 
 test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of its files; none on a clean card', () => {

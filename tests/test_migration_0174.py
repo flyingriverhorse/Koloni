@@ -141,7 +141,7 @@ def test_a_built_in_by_its_new_name_after_a_users_role_resets_and_is_listed_in_i
 
     from app.db.models import Role
     from app.teams.roles import list_roles, seed_builtin_roles
-    from tests.test_chat_teams_scenarios import OWN
+    from tests.kept_helpers import OWN
 
     client, _model = make_client([])
     with client.app.state.session_factory() as session:

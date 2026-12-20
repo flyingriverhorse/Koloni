@@ -8,8 +8,8 @@ from sqlalchemy import select
 from app.api import usage
 from app.api.deps import FROM_NO_PAGE
 from app.db.models import Agent
+from tests.kept_helpers import patch_role, spawn
 from tests.keyed import NO_ORIGIN
-from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
 from tests.test_day_note import MIDNIGHT, words

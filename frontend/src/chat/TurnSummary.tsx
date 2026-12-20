@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
-import { keptNote, turnTeams } from '../agents/teamRun'
 import { workOf, workText } from '../canvas/turns'
 import { inScratch, isKept } from '../changes/copies'
 import { partTokens, turnTokens } from '../shell/tokens'
@@ -25,7 +24,7 @@ const leftOpen = (merges: number, proposed: boolean, serving: boolean) =>
     .join(', ')
 
 /**
- * The questions the turn's agents put to you ('': none). Not KOLONİ's own cards (leave for a tool, a recipe's Go on?),
+ * The questions the turn's agents put to you ('': none). Not KOLONİ's own cards (leave for a tool),
  * which are asked as a command's are - not counted here either - nor those the Orchestrator answered for you: Decided
  * for you has those.
  */
@@ -72,10 +71,9 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
   const proposed = state.fileChanges.some(f => f.run_id === run.id && f.status === 'proposed')
   // (a server it started keeps running after it: slice 42b)
   const serving = state.commands.some(c => c.run_id === run.id && c.keep_running && c.status === 'running')
-  const note = keptNote(turnTeams(state, run.id), state.fileChanges, run.id)
   const left = leftOpen(merges, proposed, serving)
   const line = [workText(work, true), askedOf(state, run.id), left].filter(Boolean).join(' · ')
-  if (!line && !note) return null
+  if (!line) return null
   const rows: [string, ReactNode][] = [
     [
       'Files changed',
@@ -95,8 +93,6 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
     ['Tokens', tokensSaid(partTokens(state, run), sent, wrote)],
     ['Known cost', spent ? totalCost(spent, prices) : '–'],
     ['Left open', left || 'nothing'],
-    // G1.3, B-84: its recipes' teams that ended before their end, and what Take in takes in with the kept copy.
-    ...(note ? [['Teams', note] as [string, ReactNode]] : []),
   ]
   return (
     <section className="turn-summary" aria-label="What it did">

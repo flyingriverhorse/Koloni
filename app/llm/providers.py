@@ -598,7 +598,7 @@ async def ask_own(
     **more,
 ):
     """Ask a model once, as `ask_once` does, for a request KOLONİ makes with no turn.
-    Such a request is the day's words, a recipe's draft, a role's guide, or a Check that runs a CLI.
+    Such a request is the day's words, a role's guide, or a Check that runs a CLI.
     It goes on record as it ends, well or not (`own_request`), for Usage's "KOLONİ itself". `asked`:
     the provider's name and how it runs (`mode_of`), read while its row is at hand."""
     name, mode = asked

@@ -12,13 +12,11 @@ from app.teams.roles import ALL_TOOLS
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import manual, one_step, over
 from tests.test_spawn import begin, call, names, role_id, spawn, step
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -103,18 +101,17 @@ def test_unticked_the_lead_is_not_offered_its_writes_and_its_coder_keeps_them(
     assert NO_WRITES_PROMPT not in model.calls[2][0]["content"]
 
 
-def test_unticked_the_leads_team_lead_opens_a_coder_that_writes(make_client, wait_run, project_dir):
+def test_unticked_the_leads_sub_agent_opens_a_coder_that_writes(make_client, wait_run, project_dir):
+    # (Two deep: until 0.2.1 through a team lead; a Planner opens sub-agents of its own.)
     client, _model = make_client(
         {
-            "Lead": [spawn("Web app lead", "the page", "l1"), text("done")],
-            "Web app lead": [spawn("Coder", "build a.py", "c"), text("web done")],
+            "Lead": [spawn("Planner", "the page", "l1"), text("done")],
+            "Planner": [spawn("Coder", "build a.py", "c"), text("planned")],
             "Coder": [step(write("a.py", "a\n")), text("built")],
         }
     )
     lead_tiles(client, no_writes())
-    build = one_step(client, "Just build", "Coder")
-    cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], build))
-    until(client, cid, over)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
     assert {"write_file", "edit_file"} <= set(coder["tools"])

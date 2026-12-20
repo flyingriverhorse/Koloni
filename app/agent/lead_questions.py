@@ -1,5 +1,5 @@
 """A sub-agent's question goes to the Orchestrator, as a subagent's does in a Claude Code session:
-its `ask_user` (at any depth below the Orchestrator, a team lead's too) is one note of KOLONİ's in
+its `ask_user` (at any depth below the Orchestrator) is one note of KOLONİ's in
 the chat Orchestrator's conversation, the question quoted as data, while the asker waits. The
 Orchestrator answers with message_agent to it (`answered`): its own words, never the user's - no
 question is on record for it, so nothing reads it as what the user said. What it does not know it
@@ -66,10 +66,8 @@ QUESTION_FOR_YOU = (
     "your words, not the user's. Answer what you know from this chat and the user's own words; "
     "what you do not know, or what the user said they want to be asked about, ask the user with "
     "ask_user, "
-    'then send {name} their answer. Never answer "ask the user" - ask them yourself. Where it asks '
-    "you to approve a recipe step's work, approve it yourself where the user's words or "
-    "instructions cover it; where they want to see or decide it themselves, ask them with your "
-    "own ask_user. If you do not answer, {name} goes on without an answer."
+    'then send {name} their answer. Never answer "ask the user" - ask them yourself. If you do '
+    "not answer, {name} goes on without an answer."
 )
 # ...once more, where its steps ended with the question read and no answer (`unanswered`).
 REMINDER = (
@@ -129,7 +127,7 @@ REPLY_LATER = (
     "A question came while you waited for {name}'s reply: its reply comes to you as a message once "
     "it ends."
 )
-# What the asker reads where its team or it is stopped before the answer.
+# What the asker reads where it is stopped before the answer.
 STOPPED = "interrupted: it was stopped before the Orchestrator answered - nothing was decided"
 
 
@@ -672,7 +670,7 @@ def _left_for_later(runner: AgentRunner, asked: _Asked, run_id: str) -> bool:
 
 
 def stopped(runner: AgentRunner, agents: list[str]) -> None:
-    """These agents are stopped (a team's Stop): their questions with the Orchestrator end."""
+    """These agents are stopped (`_halt`): their questions with the Orchestrator end."""
     for agent_id in agents:
         asked = runner._to_lead.get(agent_id)
         if asked is not None and not asked.future.done():

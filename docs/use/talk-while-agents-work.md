@@ -71,7 +71,7 @@ of a file or folder it reads outside the project - waits however
 long you take, also where its CLI finishes or gives up on the call first (Codex did, minutes
 after asking). The work waits with it: until you answer, the agent that asked only reads - files,
 notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
-runs no command or check, opens no other agent, asks no model, starts no next step of its recipe
+runs no command or check, opens no other agent, asks no model
 and asks nothing more - and is not started again; then it is started again with your answer and
 goes on. Only **Stop**, the agent's own work ending (it failed, say) or a restart of KOLONİ
 closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
@@ -213,16 +213,6 @@ Claude Code session does:
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.
-- A team's recipe runs on behind the answer the same way: the Orchestrator opens the team's lead, its
-  answer ends, the lead runs the steps on its own branch, and its report wakes an answer that reads its
-  card's facts and may take the branch in ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
-  **Stop** on the answer leaves the recipe running; the team's **Stop** ends it as your Stop on one agent
-  does - its lead's branch on its card, no answer woken, its agents marked Stopped (not Failed). The
-  branch's facts, as the Orchestrator reads them, say *the user stopped it before it finished* beside
-  its tests: it decides what to do with half-done work knowing that. An agent the team's Stop halted
-  before it had a branch of its own cannot be gone on with later - as with your Stop on one agent: the
-  Orchestrator opens a new one. A recipe's lead asking the Orchestrator at a step marked **Ask
-  the Orchestrator** holds that lead alone, and while the lead runs, a later answer sends it new work rather than opening it again.
 - What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
   are waited for in it; the work of the plan you approve is not), an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
@@ -263,7 +253,7 @@ goes - only to an agent it could message anyway:
 An agent that waits for its own sub-agents is at work too: a message to it - its own sub-agent's
 included - is handed to it at its next step, in its work, where it acts on it with all its tools and
 replies by messaging, if it does. It takes no side turn to answer (until 0.2.0 it answered there
-"read-only", which another team once took for its own state). Only a finished agent, asked by one
+"read-only", which another agent once took for its own state). Only a finished agent, asked by one
 not above it, still replies in one answer of its own that changes nothing.
 
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
@@ -296,10 +286,6 @@ its node on the canvas and in its window's head:
   its report will start a new answer; Stop everything ends that."* - and the agent's own **Stop** or
   **Stop everything** ends it.
 - **Message** opens the agent's window at its Tell box.
-
-The agents of a team's recipe (the team's Stop) are stopped
-their own way, so they have no Stop of their own here - but a recipe's lead or step agent that works on
-past its answer has its own **Stop**: no answer, lead or team at work may be left to stop it through.
 
 An agy agent cannot hear messages while it works: its box says so - "Coder can't hear messages while
 it works (agy). Tell the Orchestrator instead - it can stop it and start it again." - and sends your

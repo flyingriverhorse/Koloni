@@ -20,7 +20,6 @@ from app import git
 from app.agent import branch_held
 from app.agent.chain import busy_runs, outlived
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
-from app.api.teams import chat_rows
 from app.db.models import (
     Agent,
     AllowedCommand,
@@ -55,7 +54,6 @@ from app.shapes.schemas import (
     ProjectMapOut,
     ProjectOut,
     ProjectPatch,
-    SharedFileOut,
     SharedPathIn,
 )
 from app.shapes.serialize import allowed_command_out, allowed_web_out
@@ -71,7 +69,6 @@ from app.workspace import (
     opening,
     project_files,
     project_map,
-    shared,
     views,
 )
 
@@ -627,30 +624,6 @@ def open_file(project_id: str, body: ProjectPathIn, session: Session = Depends(g
     _answer(opening.open_document, _answer(opening.document, _root(session, project_id), body.path))
 
 
-# The teams' shared folder, on the canvas; a file of it taken into the project
-# (the user's word: from the app's own page only).
-@router.get(
-    "/{project_id}/shared",
-    response_model=list[SharedFileOut],
-    dependencies=[Depends(require_origin)],
-)
-def shared_files(project_id: str, session: Session = Depends(get_session)):
-    """The files in the teams' shared folder, for the canvas."""
-    return shared.listing(_root(session, project_id))
-
-
-@router.post("/{project_id}/shared/take", dependencies=[Depends(require_own_origin)])
-def take_shared(
-    project_id: str, body: SharedPathIn, session: Session = Depends(get_session)
-) -> SharedPathIn:
-    """Take a file of the shared folder into the project (the user's word: from the app's own
-    page only); answers with its path."""
-    try:
-        return SharedPathIn(path=_answer(shared.take, _root(session, project_id), body.path))
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-
-
 # The user's "Save as PNG / SVG" in the Workspace - their own write, no card (as the
 # attachments they save): the picture the viewer drew, beside the diagram, by its name.
 @router.post(
@@ -779,18 +752,11 @@ def project_raw(
     return Response(data, media_type=kind, headers=views.headers_of(kind))
 
 
-def _change_teams_and_folders(
+def _change_folders(
     session: Session, request: Request, project: Project, body: ProjectPatch
 ) -> None:
-    """Apply the teams its new chats work with, and the folders it also works in or
-    reads in; each is the user's to say, from the app's own page."""
-    if body.teams_mode is not None or body.teams is not None:
-        # The teams its new chats work with: the user's to say, as a chat's are.
-        require_own_origin(request)
-        project.teams_mode = body.teams_mode or project.teams_mode
-        rows = chat_rows(session, project.teams_mode, body.teams)
-        if rows is not None or project.teams_mode != "manual":
-            project.teams = rows or []
+    """Apply the folders it also works in or reads in; each is the user's to say, from the app's
+    own page."""
     for name in ("also_in", "read_in"):
         if getattr(body, name) is not None:
             # Where its agents work without asking to go there: the user's to say, from the
@@ -820,8 +786,7 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 
 
 # On the event loop, as everything that reaches the runner is. A project's settings - the command
-# that scores an agent's work, how a team's branch reaches the user's, its secret variables, its
-# folders and teams - are the user's to say,
+# that scores an agent's work, its secret variables, its folders - are the user's to say,
 # from the app's own page: not a command's that an agent runs against the app's address (the
 # whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
@@ -831,14 +796,14 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a project's settings - the command that scores an agent's work, how a team's branch
-    reaches the user's, its secret variables, its folders and teams. Every field is the user's to
+    """Change a project's settings - the command that scores an agent's work, its secret
+    variables, its folders. Every field is the user's to
     say, from the app's own page: not a command's that an agent runs against the app's address. On
     the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
-    _change_teams_and_folders(session, request, project, body)
+    _change_folders(session, request, project, body)
     _change_commands(project, body)
     _change_memory(session, project, body)
     session.commit()

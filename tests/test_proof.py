@@ -67,15 +67,6 @@ def test_kind_of(path, kind):
     assert proof.kind_of(path) == kind
 
 
-def test_needs_tests():
-    assert proof.needs_tests(["README.md"]) is False
-    assert proof.needs_tests(["README.md", "deck.pptx", "data.csv", "flow.drawio"]) is False
-    assert proof.needs_tests(["README.md", "app.py"]) is True
-    assert proof.needs_tests([]) is False
-    assert proof.needs_tests(["requirements.txt"]) is True
-    assert proof.needs_tests(["index.html"]) is True
-
-
 # CL-316 (BULGU C): pytest's real output with `--color=yes` (and `FORCE_COLOR`, as Playwright starts
 # KOLONİ) - a code stands before each number - and the same runs without colour.
 COLOURED = {

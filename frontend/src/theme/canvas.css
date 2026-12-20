@@ -286,40 +286,11 @@
   font-size: var(--text-meta);
 }
 
-/* Where findings handed on leave and come in (slice 84c), and where a team's line meets its card
+/* Where findings handed on leave and come in (slice 84c), and where an agent's line meets its card
    (K-shared-bagli, its door drawn by the line): only the line shows. */
 .react-flow__handle.found-handle,
 .react-flow__handle.shared-handle {
   opacity: 0;
-}
-
-/* K-canvas-dili (W). A team frame's door, by its header: where the Lead's line comes in and its work line starts. */
-.react-flow__handle.team-door {
-  top: 38px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--border-strong);
-  background: var(--bg);
-}
-
-/* batch-26: where a member's dotted line to a discussion between teams leaves a frame (memberLine) - low on its right
-   edge (layout.ts TEAM_OUT), under the card at its top-right; the layout makes a frame tall enough for that. */
-.react-flow__handle.team-out {
-  top: auto;
-  bottom: 18px;
-  transform: translate(50%, 50%);
-}
-
-/* A recipe's steps at once, round their agents in the frame: a dashed box, its name at its top. */
-.team-at-once {
-  position: absolute;
-  padding: 2px 8px;
-  border: 1px dashed color-mix(in srgb, var(--team) 60%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--team) 5%, var(--bg));
-  color: var(--muted);
-  font-size: var(--text-meta);
-  pointer-events: none;
 }
 
 /* Where a line across leaves one frame and comes into the other. */
@@ -329,9 +300,8 @@
   stroke-width: 2;
 }
 
-/* Talk on a line: the last words and how many messages, a button that shows who said what. */
-/* K-shared-bagli (mockup Z3; cards, batch-26): a small card by each team's frame (or agent, or the Lead): its rows by
-   kind - file, notebook, memory - at most two of each, its edge in its team's colour. Its heights are the layout's
+/* K-shared-bagli (mockup Z3; cards, batch-26): a small card by each agent (or the Lead): its rows by kind - file,
+   notebook, memory - at most two of each, its edge in its colour. Its heights are the layout's
    (layout.ts BLOCK_WHO, BLOCK_ROW, BLOCK_PAD, CARD_EDGE). */
 .shared-block {
   box-sizing: border-box;
@@ -363,7 +333,7 @@
   cursor: pointer;
 }
 
-/* (Its team's colour: a mark, never text to read.) */
+/* (Its colour: a mark, never text to read.) */
 .shared-who::before {
   content: '';
   width: 8px;
@@ -408,10 +378,6 @@ button.shared-row:hover,
   letter-spacing: 0.03em;
 }
 
-.shared-kind-file {
-  color: var(--request);
-}
-
 .shared-kind-notebook {
   color: var(--tool-team);
 }
@@ -438,66 +404,12 @@ button.shared-row:hover,
   text-align: left;
 }
 
-.shared-take,
-.shared-taken {
-  flex: none;
-  margin-left: auto;
-  font-size: var(--text-meta);
-}
-
-.shared-taken {
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .shared-more {
   padding-left: 8px;
   font-size: var(--text-meta);
 }
 
-/* A request between teams in the chat (K-takimlar-arasi): who asked which team for what, and how it stands. */
-.request-card {
-  margin: 6px 0;
-  padding: 7px 9px;
-  border: 1px solid var(--request);
-  border-radius: 9px;
-  font-size: var(--text-body);
-}
-
-.request-card-who {
-  color: var(--request);
-  text-transform: uppercase;
-}
-
-.request-card-line {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: var(--text-meta);
-  text-align: left;
-}
-
-/* A request between teams (K-takimlar-arasi): its label on its line, dashed while it is at work; and its badges on the
-   agents - who asked whom. */
-.edge-request {
-  position: absolute;
-  padding: 1px 6px;
-  border: 1px dashed var(--request);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--request);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: all;
-}
-
-.edge-request-done {
-  border-style: solid;
-}
-
+/* Talk on a line: its 💬 count, a button. */
 .edge-talk {
   position: absolute;
   max-width: 220px;
@@ -525,11 +437,6 @@ button.shared-row:hover,
   vertical-align: middle;
 }
 
-/* "Fold all", beside the canvas's controls in the corner rather than over the work. */
-.canvas-fold-all {
-  margin-right: 56px;
-}
-
 /* Findings handed back, said at the top (or foot) of their arc. */
 .edge-arc {
   position: absolute;
@@ -550,10 +457,6 @@ button.shared-row:hover,
 
 .react-flow__edge.edge-faded {
   opacity: 0.12;
-}
-
-.react-flow__node.canvas-dim {
-  opacity: 0.55;
 }
 
 /* Who said what on what is picked (W's box). */
@@ -1296,7 +1199,7 @@ button.shared-row:hover,
   }
 
   /* B-157: lying over the stage's right side, the inspector is kept clear of by the windows over the stage - the
-     agent's, a discussion's, Workspace - and the Teams button: they stand to its left (--inspector-w). */
+     agent's, a discussion's, Workspace: they stand to its left (--inspector-w). */
   .stage:has(~ .inspector) {
     --inspector-w: var(--inspector-size);
   }
@@ -1636,327 +1539,4 @@ button.shared-row:hover,
 
 .tl-mark-stop {
   color: var(--muted);
-}
-
-/* "Teams for this chat" (slice 84b): its button over the canvas's top right, its window under it. */
-.chat-teams {
-  position: absolute;
-  top: 14px;
-  right: calc(14px + var(--inspector-w, 0px));
-  z-index: 6;
-}
-
-/* An agent's or a discussion's window stands in the same corner (.agent-window): the button goes to its left, by its
-   width. shortcut: one resized wider, or a stage too narrow for both, still lies over the button; move the button into
-   the top bar if that is met. */
-.stage:has(> .agent-window) > .chat-teams {
-  --room: calc(100% - var(--inspector-w, 0px));
-  right: calc(
-    22px + var(--inspector-w, 0px) +
-      max(min(320px, calc(var(--room) - 28px)), min(520px, calc(var(--room) - min(480px, var(--room) - 28px) - 42px)))
-  );
-}
-
-.chat-teams > .btn {
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-}
-
-.chat-teams-panel {
-  width: 380px;
-}
-
-.chat-team-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.chat-team-row > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.chat-team-picks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.chat-team-picks .input {
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.chat-team-by {
-  font-size: var(--text-meta);
-}
-
-.chat-team-tools {
-  display: flex;
-  flex: none;
-}
-
-/* A row's run and its team's colour in "Teams for this chat" (slice 84b-2). */
-.chat-team-row {
-  flex-wrap: wrap;
-}
-
-.chat-team-row > .chat-team-by {
-  flex-basis: 100%;
-  order: 3;
-}
-
-.team-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 6px;
-  border-radius: 3px;
-  vertical-align: baseline;
-}
-
-/* An agent that works for a chat team's recipe: its team's colour, a strip on its left. */
-.group-team {
-  border-left: 4px solid var(--team);
-}
-
-/* The user's (4 Nov), in a step with rounds: a finished agent of the newest round is a chip - its name, how it ended -,
-   an earlier round one dashed line that opens its agents under it (layout.ts CHIP_H, ROUND_W, ROUND_H). */
-.node-chip,
-.node-round {
-  height: 32px;
-}
-
-/* (A chip's window icon at its right, beside its button.) */
-.node-chip {
-  display: flex;
-  align-items: center;
-}
-
-.node-chip .node-open {
-  margin: 0 8px 0 -4px;
-}
-
-/* (Its button may shrink below its words' width: its picked text is cut short, its window icon kept in place.) */
-.node-chip .node-chip-button {
-  min-width: 0;
-}
-
-.node-round {
-  width: 100%;
-}
-
-.node-chip-button,
-.node-round-button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  height: 100%;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-meta);
-  text-align: left;
-  cursor: pointer;
-}
-
-.node-round-button {
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.node-round-button:hover {
-  border-color: var(--team, var(--accent));
-}
-
-/* (An Evolve's newest round: a line over its cards, nothing to open or fold.) */
-.node-round-newest,
-.node-round-newest:hover {
-  border-color: var(--border-strong);
-}
-
-.node-chip-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Whose word picked it ("picked by KOLONİ, on the Judge's word"): what is left after its name, cut short first - the
-   name ("Coder 7") keeps its width. Whole in its aria-label. */
-.node-chip-button > .muted {
-  flex-shrink: 1000;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A chat team's frame (slice 84b-2), behind its agents' boxes: a soft wash of its colour, its header above them. */
-.team-frame {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  border: 1.5px solid color-mix(in srgb, var(--team) 55%, transparent);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--team) 6%, transparent);
-  cursor: default;
-}
-
-.team-frame.team-ready,
-.team-frame.team-done,
-.team-frame.team-in {
-  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
-}
-
-.team-frame.team-stopped,
-.team-frame.team-failed,
-.team-frame.team-interrupted {
-  border-style: dashed;
-}
-
-.team-shut {
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-/* (Scoped: the Agents page's .team-head, a flex row, came later and put the steps beside the title - B-139.) */
-.team-frame > .team-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 8px 12px;
-}
-
-/* B-139: one line at the frame's width, whatever its buttons: the words give way (cut short), the buttons never do -
-   live, Stop and Finish now pushed it out of the frame and over the steps. */
-.team-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.team-title > * {
-  flex: none;
-}
-
-.team-title > .team-name,
-.team-title > .team-recipe,
-.team-title > .team-tokens {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.team-name {
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.team-tick {
-  color: var(--ok);
-  font-weight: 600;
-}
-
-.team-recipe {
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 99px;
-  background: var(--surface);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-.team-tokens {
-  margin-left: auto;
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-/* (On one line too, in the head's height the layout keeps: a long step's words are cut short, its name on hover.) */
-.team-steps {
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-  margin: 0;
-  /* (Its door's line comes in level with the steps, up to DOOR_PAD / 2 into the frame - layout.ts headOf: they start past
-     it, not under it - the owner's, 11 Dec.) */
-  padding: 0 0 0 14px;
-  list-style: none;
-  font-size: var(--text-meta);
-}
-
-.team-step {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0 7px;
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  background: var(--surface);
-  color: var(--muted);
-}
-
-/* (Its end - "You", "Report" - short: whole; the long step before it gives way - the owner's, 11 Dec: "Y…". A long end is
-   still cut at the strip's width, with its "…".) */
-.team-step:last-child {
-  flex-shrink: 0;
-  max-width: 100%;
-}
-
-.team-step-done {
-  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
-  color: var(--ok);
-}
-
-/* B-83: a step its runner ended before - dashed and struck, its word said too. */
-.team-step-skipped {
-  border-style: dashed;
-  border-color: var(--warn);
-  text-decoration: line-through;
-}
-
-/* A step passed as no problem was found before it: dashed, quiet - nothing went wrong. */
-.team-step-unmet {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-/* The step now: filled. (The text is the theme's own on a wash of the team's colour: readable in both themes.) */
-.team-step-now {
-  border-color: var(--team);
-  background: color-mix(in srgb, var(--team) 30%, var(--surface));
-  color: var(--text);
-  font-weight: 600;
-}
-
-/* Under its agents' boxes, at the frame's foot. */
-.team-foot {
-  margin: auto 0 0;
-  padding: 0 12px 8px;
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.team-ready .team-foot,
-.team-done .team-foot,
-.team-in .team-foot {
-  color: var(--ok);
 }

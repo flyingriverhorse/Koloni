@@ -8,7 +8,7 @@ the rest for you (0.2.1). Since 0.2.1 no other model answers anything "for you".
 
 ## Your agents' questions
 
-When a sub-agent - a Coder, a team's lead, a helper a lead opened - asks with `ask_user`, the question goes into the
+When a sub-agent - a Coder, say, or a helper another agent opened - asks with `ask_user`, the question goes into the
 Orchestrator's own conversation, quoted as the agent's words, and the agent shows **waiting**. The chat shows it as a
 row between the two, "Coder → Orchestrator: …" with its options, in place of KOLONİ's note to the Orchestrator's
 model, and `agents_at_work` says the agent waits for the Orchestrator's answer. In **Talk** the question's row
@@ -24,8 +24,8 @@ Orchestrator, and you are warned, as for any agent's message to it.
 The Orchestrator hears the question where it is: at its next step, while it waits for its agents, or - its answer
 over - in an answer woken for it as for an agent's report, also where the agent asks just as the answer ends. Where
 it waits for that agent inside its own call - it opened it with `background: false` or in a plan turn; on a CLI that
-works with its own tools (Claude Code, Codex), it opened an agent on such a CLI that works in its own place - a team's
-lead that changes nothing itself, say: one such CLI works in a place at a time; or, on an API model, it waits for the
+works with its own tools (Claude Code, Codex), it opened an agent on such a CLI that works in its own place - one
+that changes nothing itself, say: one such CLI works in a place at a time; or, on an API model, it waits for the
 reply of an agent of this answer to its message - the question ends that wait: the call tells it who asks, and the
 agent's report or reply comes to it later as a message. (On a CLI the agent, its answer read, goes on once the
 Orchestrator next steps out of its place: its next call to KOLONİ, or its step's end.) In a plan turn it answers a candidate
@@ -44,7 +44,7 @@ agent is told nobody answered: it goes on with what it can decide safely and say
 stops and says what it needs. The chat says so in a line of KOLONİ's that stays in sight when the turn's steps fold:
 "Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one." You can answer
 it in a message; the Orchestrator's next answer reads that the question ended and the agent no longer waits for an
-answer. Stopping the agent, or its team, ends its question. One case is slower, not silent: an Orchestrator busy in a
+answer. Stopping the agent ends its question. One case is slower, not silent: an Orchestrator busy in a
 long call of its own - a long command, its own question to you - hears the question when that call ends; meanwhile
 the agent shows **waiting** and the chat shows the question's row.
 
@@ -57,9 +57,7 @@ ask in its reply.", also in sight. These waits are:
 - an Orchestrator on a CLI waiting for an agent's reply to its message;
 - any Orchestrator going on with an agent of an earlier message;
 - an agent still at work answering the Orchestrator's message in a turn of its own;
-- an agent opened inside an answer to another agent's question, or inside a discussion;
-- another team's lead KOLONİ opens beside the one a CLI Orchestrator opened, on a CLI working in the same place as
-  it.
+- an agent opened inside an answer to another agent's question, or inside a discussion.
 
 ## When you are not at the screen
 
@@ -87,26 +85,12 @@ it): then it is a card again. A sub-agent's question it passed on to you comes b
 same way: it then answers the agent itself.
 
 The minutes count only the Orchestrator's own question. KOLONİ's cards - a command, a sub-agent to open, a push or a
-pull request, a folder, a secret, a step's failure - wait for you at either choice. The same holds in an answer your
+pull request, a folder, a secret - wait for you at either choice. The same holds in an answer your
 message did not start - a To-do task's, an answer a report woke: its question waits the minutes, then it goes on.
 
 You can also just say it: "I'm going to bed", "don't ask me, just decide". The Orchestrator reads that itself - no
 switch of KOLONİ's: it does not ask and wait, decides what can be undone and records it, leaves what goes out or cannot
 be undone for you, and says so in its answer. Your later word that you are back undoes that.
-
-## A recipe's Ask the Orchestrator
-
-A recipe step marked **Ask the Orchestrator** (it was "Ask me" before 0.2.1; a saved recipe keeps its mark) asks for
-approval of its work before the next step. KOLONİ raises no card at the step: the team's lead is told to ask the
-Orchestrator with its own question, and goes on - or has the step done again - as the Orchestrator answers. The
-Orchestrator approves it from your words and instructions ("don't ask me along the way" is enough), or asks you with
-its own question where you wanted to see or decide it yourself; while you are away, that question goes on after your
-minutes (above). While the lead's question to the Orchestrator for the step is open, the recipe's step strip shows the
-step "asking the Orchestrator" - a last step marked so on a row already done; till the lead ends, that step's role
-may be opened again. A step that ran and that the lead went past
-without asking says so in the recipe's why - "Write the spec: the Orchestrator was not asked" -, and one it moved past
-without running it "Write the spec (the Orchestrator was not asked) was not run as a step". See
-[Recipes](../agents/recipes.md).
 
 ## What always waits for you
 

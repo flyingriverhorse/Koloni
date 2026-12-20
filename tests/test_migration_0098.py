@@ -50,7 +50,7 @@ def test_a_users_choice_and_a_renamed_quality_are_left_alone_and_going_back_puts
             (AT,),
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
     with sqlite3.connect(db) as conn:
         found = _defaults(conn)
     assert (found["Checks"], found["Quality"]) == ("Review only", "Review only")
@@ -62,7 +62,7 @@ def test_a_users_choice_and_a_renamed_quality_are_left_alone_and_going_back_puts
             "UPDATE teams SET name = 'Quality', default_recipe_id = 'mine' WHERE name = 'Checks'"
         )
     command.downgrade(cfg, "0093")
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
     with sqlite3.connect(db) as conn:
         assert _defaults(conn)["Quality"] == "Mine"
 

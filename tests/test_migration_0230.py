@@ -4,16 +4,18 @@ who the team's work goes to; one the user wrote keeps theirs. Going back gives t
 where the new ones stand. A fresh install's built-in leads come through the chain: they end with
 the new words."""
 
-import importlib.util
 import sqlite3
 
 from alembic import command
 
-from app.config import REPO_ROOT
-from app.teams.roles import LEAD_DESCRIPTION
 from tests.test_migration_0002 import _config
 
 OLD = "Runs its team's stages when the team works beside another team."
+# The words 0230 wrote (written out: the code that held them went in 0.2.1).
+NEW = (
+    "The one to give its team's work to in a chat that chose the team: it runs the team's "
+    "recipe, or its stages where there is none."
+)
 MINE = "Mine: runs the web work, asks me before the UI review."
 
 
@@ -33,17 +35,6 @@ def test_the_leads_with_0103s_words_get_the_new_ones_and_the_users_keep_theirs(t
         conn.execute("UPDATE roles SET description = ? WHERE name = ?", (MINE, mine))
     command.upgrade(cfg, "0230")
     now = _said(db)
-    assert now == {**dict.fromkeys(was, LEAD_DESCRIPTION), mine: MINE}
+    assert now == {**dict.fromkeys(was, NEW), mine: MINE}
     command.downgrade(cfg, "0229")
     assert _said(db) == {**was, mine: MINE}
-
-
-def test_the_migrations_words_are_the_codes_today():
-    # (A migration keeps its own copy; written when they were the same.)
-    spec = importlib.util.spec_from_file_location(
-        "lead_description", REPO_ROOT / "alembic" / "versions" / "0230_lead_description.py"
-    )
-    assert spec and spec.loader
-    found = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(found)
-    assert (found.OLD, found.NEW) == (OLD, LEAD_DESCRIPTION)

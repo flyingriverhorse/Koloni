@@ -21,7 +21,7 @@ SQLite, and runs agents as asyncio tasks.
   package docstring lists them.
 - **`db/`** and **`alembic/`**: SQLAlchemy models and migrations. The database is backed up before a
   migration.
-- **`git/`**: running git - a file merged line by line, your commits, and a team's branch and
+- **`git/`**: running git - a file merged line by line, your commits, and an agent's branch and
   worktree, made from a snapshot of your folder.
 - **`executors/`**: running a command on this machine.
 
@@ -39,9 +39,9 @@ package: `app/shell/commands.py` is imported as `from app.shell import commands`
 | `nights/` | Decided for you (`decisions.py`), Change and redo (`redo.py`), Not done (`not_done.py`) - the parts of ☾ Away's package that were never the night. Its runner, rules, parked cards and clock went in 0.2.0; an older night's rows (`away_runs`, `parked`) stay as a record nothing reads. | `decisions.py`, `redo.py`, `not_done.py` |
 | `todo/` | To-do: the tasks the user and the Orchestrator edit (nothing runs from it); stories and their notebook. | `backlog.py`, `stories.py`, `topics.py` |
 | `memory/` | Memory and knowledge: the project's notes, an expert's knowledge, the map of the project's code and what was said in earlier messages. | `__init__.py`, `knowledge.py`, `code_map.py`, `earlier.py` |
-| `teams/` | Roles, teams and recipes, and the work between agents: hand-offs, the shared board, discussions and each role's record. | `roles.py`, `team.py`, `recipes.py`, `recipe_run.py`, `handoff.py` |
+| `teams/` | Roles (one flat list) and the work between agents: hand-offs, the answer's notebook, discussions, the candidates' evidence and Evolve's rounds, each role's record, and the providers' team guide (`team.py`). | `roles.py`, `team.py`, `handoff.py`, `board.py`, `candidates.py`, `evolve.py` |
 | `extensions/` | What you add to the agents: your MCP servers, with KOLONİ as their client, and skills. | `mcp_client.py`, `skills.py`, `package_look.py` |
-| `workspace/` | The project's files. The package itself confines file access to the project folder and the folders you open; each sub-agent works on a git branch of its own (a recipe step's candidates in a copy), and a branch goes in by a git merge. | `__init__.py`, `copies.py`, `changes.py`, `attachments.py`, `views.py` |
+| `workspace/` | The project's files. The package itself confines file access to the project folder and the folders you open; each sub-agent works on a git branch of its own, and a branch goes in by a git merge. | `__init__.py`, `copies.py`, `changes.py`, `attachments.py`, `views.py` |
 | `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams, and what an agent waits on. | `tools.py`, `browser.py`, `web.py`, `diagram.py` |
 | `shapes/` | The API's request and answer shapes (pydantic), and `serialize`, which turns a row into JSON. | `schemas.py`, `serialize.py` |
 
@@ -82,10 +82,10 @@ The same answer, step by step: where it waits for you, and how the page hears of
 
 The database is SQLite, its tables in `app/db/models.py`. A project has chats; a chat has answers (runs);
 an answer has agents, and an agent has messages, tool calls, file changes, commands and take-ins (merges).
-Memory, knowledge and to-do tasks belong to a project; providers, roles, teams and recipes are
+Memory, knowledge and to-do tasks belong to a project; providers and roles are
 the same for every project. Working copies are folders, not rows.
 
-[![The data model: project, chat, answer (run), agent, message, tool call, file change, command and merge; discussions; memory, knowledge, to-do tasks and an older night's record; providers, roles, teams and recipes](../diagrams/data-model.svg)](../diagrams/data-model.svg)
+[![The data model: project, chat, answer (run), agent, message, tool call, file change, command and merge; discussions; memory, knowledge, to-do tasks and an older night's record; providers and roles](../diagrams/data-model.svg)](../diagrams/data-model.svg)
 
 *The main tables, their keys and how they link. ([full size](../diagrams/data-model.svg))*
 

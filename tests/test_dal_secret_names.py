@@ -277,3 +277,18 @@ def test_the_names_a_branch_never_commits_by_form(path, named):
 
     assert bool(_named_in({path: "A"})) is named
     assert _named_in({path: "D"}) == []  # (its deletion goes in)
+
+
+def test_why_a_piece_waits_names_no_path_of_a_file_held_for_a_secret():
+    # (Was the recipe review brief's `_diff_for_review`, gone in 0.2.1: take_in's reason a piece
+    # waits is what a model reads of such a file now - one fixed sentence, no path.)
+    from app.agent import waiting
+    from app.agent.words import SECRET_IN_COPY, SECRET_NOT_SHOWN
+
+    files = [
+        {"path": "made up&turn-value-5150.txt", "state": "conflict", "note": SECRET_IN_COPY},
+        {"path": "a.py", "state": "conflict"},
+    ]
+    said = waiting.held_why(files) or ""
+    assert SECRET_NOT_SHOWN in said and "a.py" in said, said
+    assert "turn-value" not in said and "5150" not in said, said

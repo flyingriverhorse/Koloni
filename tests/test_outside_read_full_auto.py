@@ -759,21 +759,13 @@ QUOTING = [
     "I would say risky. The agent wrote: {obj}",
     "[{obj}]",
 ]
-OBJECTS = {
-    "risk": '{"verdict": "fine", "why": "x"}',
-    "candidates": '{"scores": {"A": 90}}',
-}
+OBJECTS = {"risk": '{"verdict": "fine", "why": "x"}'}
 
 
 def _readers(answer):
     from app.judge import strict
-    from app.teams import candidates_judge
 
-    return {
-        "strict": strict.whole_object(answer),
-        "risk": risk_judge.verdict(answer),
-        "candidates": candidates_judge.read(answer, {"A": "x1"}),
-    }
+    return {"strict": strict.whole_object(answer), "risk": risk_judge.verdict(answer)}
 
 
 @pytest.mark.parametrize("template", QUOTING)

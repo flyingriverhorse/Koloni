@@ -243,32 +243,28 @@ def test_findings_from_an_unknown_agent_or_one_with_none_is_refused(
     assert not [m for m in snap["channel_messages"] if m["kind"] == "findings"]
 
 
-def test_disputed_lines_are_found_as_before_and_a_line_of_spaces_at_once():
-    # G1.4's DISPUTED, over a fixer's whole report on the server's loop. Before (Sonar S8786) a
-    # line of spaces took time cubic in them: 2k took 1.3 s (2.7 s on a loaded machine); now well
-    # under a millisecond. (2k first: on the old pattern 100k would never come back, not fail.)
-    import os
-    import time
+def test_a_key_in_a_failing_test_runs_command_is_hidden_in_its_finding(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (Moved from the recipe tests when recipes went, 0.2.1: a check role's failing test run is a
+    # blocking finding on record - `_failing_held` -, handed on and shown on the card.)
+    from tests.fakes import Script, ScriptedExecutor
 
-    from app.agent.spawn_mixin import DISPUTED
-
-    report = (
-        "- a.py:3 wrong | disputed: it is right\n  * x |disputed: y\n   | disputed: x\n"
-        "a | fixed: b\n-|disputed:z\n\t• q | DISPUTED: r\nb"
+    key = "kg-0123456789abcdefghijklmnop"
+    monkeypatch.setenv("KG_TEST_TOKEN", key)
+    executor = ScriptedExecutor([Script(["1 failed\n"], exit_code=1)])
+    client, _model = make_client(
+        {
+            "Lead": [spawn("Tester", "run the tests", "t1"), text("done")],
+            "Tester": [
+                step(call("run_command", {"command": f"pytest --token {key}"}, "c1")),
+                text("Findings: none"),
+            ],
+        },
+        executor=executor,
     )
-    assert DISPUTED.findall(report) == [
-        "a.py:3 wrong | disputed: it is right",
-        "x |disputed: y",
-        " | disputed: x",
-        "-|disputed:z",
-        "q | DISPUTED: r",
-    ]
-    began = time.perf_counter()
-    assert DISPUTED.findall("a | fixed: y\n" + " " * 2000 + "\n") == []
-    took = time.perf_counter() - began
-    limit = 2.0 if os.environ.get("CI") else 0.5
-    assert took < limit, took
-    began = time.perf_counter()
-    assert DISPUTED.findall("a | fixed: y\n" + " " * 100_000 + "x\n") == []
-    took = time.perf_counter() - began
-    assert took < limit, took
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
+    said = [f["what"] for f in tester["findings"] or [] if "exit 1" in f["what"]]
+    assert said and key not in said[0] and "pytest --token" in said[0], tester["findings"]

@@ -16,8 +16,8 @@ import asyncio
 import pytest
 
 from app.memory import knowledge
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_research_scenarios import fake_search
 from tests.test_experts_scenarios import EXPERT, asker, known
 from tests.test_experts_scenarios import learn as learned_from

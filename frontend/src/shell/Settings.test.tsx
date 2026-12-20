@@ -24,8 +24,6 @@ const project: Project = {
   memory_links: [],
   also_in: [],
   read_in: [],
-  teams_mode: 'none',
-  teams: [],
   pass_env: null,
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },
@@ -563,20 +561,17 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
   act(() => useSettings.setState({ settings: appSettings }))
   await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
   expect(screen.getByLabelText('Answer in')).toBeVisible()
-  expect(screen.queryByLabelText('New chats’ teams')).toBeNull()
   expect(screen.queryByRole('list', { name: 'New chats’ other folders' })).toBeNull()
   act(() => useApp.getState().askSettings('new-chats'))
   expect(screen.getByRole('dialog', { name: 'Project · demo' })).toBeVisible()
-  expect(screen.getByLabelText('New chats’ teams')).toHaveValue('none')
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' }))
       .getAllByRole('listitem')
       .map(li => li.textContent),
   ).toEqual(['D:/lib read and write', 'D:/notes read only'])
-  await userEvent.selectOptions(screen.getByLabelText('New chats’ teams'), 'Orchestrator decides')
   await userEvent.click(screen.getByRole('button', { name: 'Remove D:/notes from new chats' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ teams_mode: 'lead', teams: [], also_in: ['D:/lib'], read_in: [] })
+  expect(onSave).toHaveBeenLastCalledWith({ also_in: ['D:/lib'], read_in: [] })
 })
 
 test('the Project page, asked for, opens in a window of its own - modal, titled, the focus in it - and goes with its project; Settings has no line of it', async () => {

@@ -1,8 +1,8 @@
 import { expect, type APIRequestContext, type Page, test } from './fixtures'
 import { OWN, contrasts, openFreshConversation, say, settled, shot } from './helpers'
 
-// Slice 81b, 63b: the Agents page - the Lead's strip, every role once in the library by category (teams: 63a's spec);
-// off roles stay in their group, muted; a role opens beside, read first, its teams marked. And the canvas node says the
+// Slice 81b, 63b: the Agents page - the Orchestrator's strip, every role once in the library by category; off roles stay
+// in their group, muted; a role opens beside, read first. (Teams and recipes are gone: 0.2.1.) And the canvas node says the
 // tier an agent ran at. Nothing leaves the machine: the fake model answers, and a Reviewer is opened on its balanced tier.
 type Named = { id: string; name: string }
 let local: { id: string; models: unknown[] }
@@ -38,10 +38,10 @@ test.afterEach(async ({ request }) => {
   }
 })
 
-/** Every line of every library row and team row is whole: none wider or taller than its box (a row widens, never cuts). */
+/** Every line of every library row is whole: none wider or taller than its box (a row widens, never cuts). */
 const cutLines = (page: Page) =>
   page
-    .locator('.lib-row-open, .team-toggle')
+    .locator('.lib-row-open')
     .evaluateAll(rows =>
       rows.flatMap(row =>
         [...row.children]
@@ -72,7 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
     await settled(page)
     await shot(page, `81b-node-${theme}`)
 
-    // Teams & roles (slice 63b): the Lead's strip on top, every role once in the library by category, how many teams it is in.
+    // Roles (slice 63b): the Orchestrator's strip, every role once in the library by category - and no team anywhere.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await expect(page.locator('.lead-strip')).toContainText('Orchestrator · Talks with the user')
     await expect(page.locator('.lead-strip')).toContainText('Last: fake-qwen')
@@ -80,8 +80,9 @@ for (const theme of ['light', 'dark'] as const) {
     for (const kind of ['Plan', 'Build', 'Data', 'ML', 'Ops', 'Check', 'Write & keep up'])
       await expect(library.getByRole('region', { name: kind, exact: true })).toBeVisible()
     const check = library.getByRole('region', { name: 'Check' })
-    // (Of KOLONİ's ready teams, Web app and Quality since 0.1.10's three - migration 0194.)
-    await expect(check.getByRole('button', { name: /^Reviewer/ })).toContainText('Reviewer2 teams')
+    await expect(check.getByRole('button', { name: /^Reviewer/ })).toHaveText(/^RReviewer$/)
+    await expect(page.getByRole('button', { name: 'New team' })).toHaveCount(0)
+    await expect(page.getByRole('tab')).toHaveText(['Roles', 'History'])
     // off: muted in its own group, and counted
     const write = library.getByRole('region', { name: 'Write & keep up' })
     await expect(write.locator('.lib-row-off')).toHaveCount(1)
@@ -99,15 +100,11 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `81b-kind-1440-${theme}`)
     expect(await lowContrast(page)).toEqual([])
 
-    // A role opened beside: read first, its overview in words, the teams it is in marked; its history, the jobs with their conversations.
+    // A role opened beside: read first, its overview in words; its history, the jobs with their conversations.
     await check.getByRole('button', { name: /^Reviewer/ }).click()
     const panel = page.getByRole('complementary', { name: 'Role Reviewer' })
     await expect(panel.getByLabel("Reviewer's category")).toHaveValue('check')
-    await expect(panel).toContainText('Web app · Check')
-    await expect(
-      page.getByText(/^Reviewer is in 2 of \d+ teams · the others are faded while it is open$/),
-    ).toBeVisible()
-    await expect(page.locator('.team-box-hit')).toHaveCount(2)
+    await expect(panel).not.toContainText('In teams')
     await expect(panel).toContainText('Which modelOrchestrator · fast–strongest')
     await expect(panel.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
     expect(await cutLines(page)).toEqual([])
@@ -118,7 +115,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('region', { name: 'Roles' })).toContainText('Reviewer')
     await page.getByRole('combobox', { name: 'Role' }).selectOption('Reviewer')
     await expect(page.getByRole('region', { name: 'Jobs' }).getByRole('row').nth(1)).toContainText('fake-qwen')
-    await page.getByRole('tab', { name: 'Teams & roles' }).click()
+    await page.getByRole('tab', { name: 'Roles' }).click()
     await panel.getByRole('tab', { name: 'Instructions' }).click()
     await expect(panel.getByRole('textbox', { name: 'Instructions' })).toHaveCount(0)
     await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -140,7 +137,7 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('button', { name: 'Cancel' }).click()
     await panel.getByRole('button', { name: 'Close the role' }).click()
 
-    // 1280 px: the library, the teams and the role beside; no line is cut and the page never scrolls sideways.
+    // 1280 px: the library, the Orchestrator and the role beside; no line is cut and the page never scrolls sideways.
     await page.setViewportSize({ width: 1280, height: 800 })
     expect(await cutLines(page)).toEqual([])
     expect(await pageScrollsSideways(page)).toBe(false)
@@ -148,7 +145,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await cutLines(page)).toEqual([])
     expect(await pageScrollsSideways(page)).toBe(false)
     await shot(page, `81b-kind-1280-${theme}`)
-    // Narrower: the library folds to "Roles ▸ N", a drawer over the teams.
+    // Narrower: the library folds to "Roles ▸ N", a drawer over the page.
     await page.setViewportSize({ width: 1100, height: 800 })
     await expect(library).toBeHidden()
     await page.getByRole('button', { name: /^Roles ▸ \d+$/ }).click()

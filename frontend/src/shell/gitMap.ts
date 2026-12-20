@@ -1,4 +1,4 @@
-import type { Agent, GitStatus } from '../api/types'
+import type { GitStatus } from '../api/types'
 import { since } from '../board/columns'
 import { copyFiles, copyLine, copyStands } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
@@ -43,7 +43,7 @@ export function gitLabel(git: GitStatus): string {
 }
 
 /**
- * K-dal-takim D2: the team working on a `koloni/` branch - the agent whose copy is its worktree, and the agents below it -
+ * K-dal-takim D2: the agents working on a `koloni/` branch - the agent whose copy is its worktree, and the agents below it -
  * by name; null where no agent of the open chat is on it.
  * shortcut: only the open chat's agents, as the copies above; read it from the server if a branch of another chat is missed.
  */
@@ -63,15 +63,11 @@ export function team(state: ConvState | null, branch: string): string | null {
 const folder = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 
 /**
- * How an agent at work's copy reaches the project's branch: a branch waits on its card when it finishes - the
- * Orchestrator's take_in or your Merge puts it in; KOLONİ takes nothing in by itself, whatever the turn. A plain copy
- * (its record names no `on_branch`) is a recipe step's candidate's - since 0.2.0 no other agent gets one, and no other
- * mark on the record says candidate: no card waits for it; the pick brings the winner into its lead's branch.
+ * How an agent at work's copy reaches the project's branch: its branch - or the plain copy an agent of before 0.2.0
+ * goes on in - waits on its card when it finishes; the Orchestrator's take_in or your Merge puts it in, KOLONİ takes
+ * nothing in by itself, whatever the turn.
  */
-const wayIn = (agent: Agent, trunk: string) =>
-  agent.copy?.on_branch
-    ? `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
-    : "no card: the pick brings the winner into its lead's branch, the others stay on disk"
+const wayIn = (trunk: string) => `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
 
 /**
  * The open chat's working copies (`state`, of this project), each by how it stands (`copyStands`). An agent at work's
@@ -108,7 +104,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
     else if (stands === 'at work') {
       const n = copyFiles(state, agent)
       const how = `${where}${agent.provider_name ? ` (${agent.provider_name})` : ''}`
-      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(agent, trunk))
+      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(trunk))
       rows.push({
         key,
         section: 'copies',
@@ -138,7 +134,7 @@ function branchRows(git: GitStatus, state: ConvState | null): Row[] {
     // commit). Add an Open that the server checks, and the merge's date from its commit, if missed.
     const what = report
       ? `${report.agent} said it made the branch ${b.name}`
-      : `${b.remote ? 'Remote branch' : 'Branch'} ${b.name}${crew ? ` · team ${crew}` : ''}`
+      : `${b.remote ? 'Remote branch' : 'Branch'} ${b.name}${crew ? ` · agents ${crew}` : ''}`
     if (b.joined)
       return {
         key: `b:${b.ref}`,

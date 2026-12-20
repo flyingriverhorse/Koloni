@@ -145,7 +145,6 @@ export interface CardsProps {
   uses: Uses
   pick: (one: Uses) => void
   isLead: boolean
-  teamLead: boolean
   providers: Provider[]
   onModels?: LoadModels
   onFacts?: LoadFacts
@@ -218,8 +217,8 @@ export function ModelCards(props: CardsProps) {
         at={props.at}
       />
       {providers.length > 0 && <PicksCard values={values} set={props.set} from={props.from} providers={providers} />}
-      {/* 89g: not for the Lead or a team's lead - neither is opened by a Lead. */}
-      {!props.isLead && !props.teamLead && <InsideCard values={values} set={props.set} />}
+      {/* 89g: not for the Lead - it is opened by no Lead. */}
+      {!props.isLead && <InsideCard values={values} set={props.set} />}
     </>
   )
 }
@@ -1034,16 +1033,14 @@ export function ModelAnswers({
   role,
   runs,
   providers,
-  teamLead,
   onEdit,
 }: {
   role: Role
   runs?: RoleModel
   providers: Provider[]
-  teamLead: boolean
   onEdit: (part: Part) => void
 }) {
-  const inside = !teamLead && !leadRole(role)
+  const inside = !leadRole(role)
   const [think, thinkLine] = thinkingSaid(
     role.effort,
     role.max_effort,
@@ -1091,7 +1088,7 @@ export function ModelAnswers({
           />
         )}
       </div>
-      <Cannot said={cannotOf(runs, 'step')} />
+      <Cannot said={cannotOf(runs)} />
     </section>
   )
 }

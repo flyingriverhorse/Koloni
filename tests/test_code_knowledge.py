@@ -5,8 +5,8 @@ each file defines, imports and is imported by, a name's callers by file:line, it
 import json
 import os
 
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_knowledge_page import _learned, _pid
 
 CODE = {"topic": "Code", "sources": ["code:"], "max_usd": 0.5, "removed": []}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Discussion, Merge, Team, WebRequest } from '../api/types'
+import type { Discussion, Merge, WebRequest } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, question, run, toolCall } from '../test-fixtures'
 import { place, timeline, took } from './timeline'
 
@@ -419,8 +419,7 @@ test('B-316: an agent waiting on the agents it opened says whom it waits for; on
   ])
 })
 
-test('the timeline calls the Lead the Orchestrator and a team’s lead “<Team> lead”, as the canvas does', () => {
-  const docs = { id: 'docs', name: 'Docs', roles: [], lead: { name: 'Docs lead' }, lead_on: true } as unknown as Team
+test('the timeline calls the Lead the Orchestrator, and an old chat’s team lead by its name, as the canvas does', () => {
   const state = convState({
     runs: [run('r', 'running', { started_at: T(0) })],
     agents: [
@@ -444,7 +443,7 @@ test('the timeline calls the Lead the Orchestrator and a team’s lead “<Team>
       }),
     ],
   })
-  const [lead, dl, co] = timeline(state, 'r', ms(90), [docs])!.lanes
+  const [lead, dl, co] = timeline(state, 'r', ms(90))!.lanes
   expect([lead.name, dl.name, lead.status[0]]).toEqual(['Orchestrator', 'Docs lead', 'waits for Docs lead, Coder'])
   expect(co.waits.map(w => w.who)).toContain('Orchestrator')
 })

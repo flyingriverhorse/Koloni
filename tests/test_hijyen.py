@@ -10,10 +10,10 @@ import pytest
 import app.workspace.copies
 from app.config import load_settings
 from app.main import serve as real_serve  # (before `no_real_server` replaces it)
+from tests.kept_helpers import kept_at_close
 from tests.test_copy_later_scenarios import again
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git
-from tests.test_yeni_duzen import kept_at_close
 
 
 def _copy_folder(settings_env):

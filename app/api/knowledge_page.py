@@ -293,7 +293,7 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
     """A role uses it so (None: no more). In full only a role of the user's own that reads only
     (an expert, in it alone where it applies: `knows.one_expertise`); as a map, any role."""
     if mode == knows.FULL:
-        if role.builtin or roles.is_team_lead(session, role):
+        if role.builtin:
             raise HTTPException(422, "only a role of your own can be an expert")
         try:
             roles.expert_tools(role.tools, row)

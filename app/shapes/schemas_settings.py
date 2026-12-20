@@ -198,6 +198,12 @@ LEAD_WORK_GONE_SAID = (
     "untick its write tiles on the Agents page to have it hand every change on (reload a page "
     "left open from before)"
 )
+# A chat's or a project's teams, gone in 0.2.1 with recipes and team leads.
+TEAMS_GONE = frozenset({"teams", "teams_mode"})
+TEAMS_GONE_SAID = (
+    "gone in 0.2.1 - recipes and teams are gone: the Orchestrator opens the roles that are on "
+    "(reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -205,4 +211,5 @@ GONES = (
     (WAY_GONE, WAY_GONE_SAID),
     (DOCKER_GONE, DOCKER_GONE_SAID),
     (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
+    (TEAMS_GONE, TEAMS_GONE_SAID),
 )

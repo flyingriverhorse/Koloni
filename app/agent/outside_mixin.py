@@ -1,7 +1,7 @@
 """Outside the project: the web tools (`app.toolbox.web`) and their rules, and the tools of the
 MCP servers the user added (`app.extensions.mcp_client`). `OutsideMixin` also holds the folders
-and files outside a working copy or the project and the cards that ask for them, a plain chat's
-reads, and which teams a turn picks.
+and files outside a working copy or the project and the cards that ask for them, and a plain
+chat's reads.
 """
 
 import asyncio
@@ -14,25 +14,20 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, select
 
-from app.agent import chat_candidates
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.merge import _kept
 from app.agent.not_done_mixin import identity
 from app.agent.words import (
     ANSWER_PREFIX,
-    MAX_WHY,
     NOT_IN_THE_PART,
-    SAME_MESSAGE,
     WEB_REJECTED,
 )
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     AllowedWeb,
     Conversation,
-    ConversationTeam,
     McpServer,
-    Recipe,
     WebRequest,
     now,
     project_of,
@@ -45,11 +40,10 @@ from app.memory import knows
 from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here
-from app.teams.roles import LEAD, find_role, pickable
+from app.teams.roles import find_role
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import (
-    MAX_CHAT_TEAMS,
     MAX_LINE_CHARS,
     MAX_QUESTION_CHARS,
     READ_TOOLS,
@@ -1117,94 +1111,3 @@ class OutsideMixin:
         # The card names where it really leads ("DOCUME~1", "a\..\.."), as the user knows it.
         await self._ask_outside(ctx, call_id, str(target), None, "read", why=why, shown=target)
         return ws, {**args, "path": str(target)}
-
-    def _no_pick(self: "AgentRunner", ctx: Ctx, conversation: Conversation) -> str | None:
-        """Why this agent picks no team for the chat now; None: it may. An Orchestrator on a CLI
-        session is offered pick_teams with KOLONİ's other tools, over the MCP bridge
-        (`_offered`); one that cannot be handed KOLONİ's tools is not."""
-        if (
-            ctx.role != LEAD
-            or ctx.depth
-            or ctx.answering
-            or (not getattr(ctx.model, "collaborates", True))
-        ):
-            return "pick_teams is the Orchestrator's, at its own work"
-        if self._wish_turn(ctx):  # (the chat's teams sit out this turn: `_rows`)
-            return chat_candidates.NO_PICK_HERE
-        if conversation.teams_mode == "manual":
-            return (
-                "this chat's teams are the user's (Manual): they are the teams you may use - "
-                f"open only those the message needs; {SAME_MESSAGE}; the user changes them "
-                "in Teams for this chat"
-            )
-        if conversation.teams_mode != "lead":
-            return "this chat works with no teams: open any role with spawn_agent"
-        return None
-
-    def _pick_teams(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The Orchestrator's pick of the chat's teams, each with its recipe and why: the chat's
-        rows from now on, in place of its picks before.
-        shortcut: a plan turn's picks stand at once, before the user's yes (and after a no), and
-        the plan card does not show them; hold them on the plan if that is felt."""
-        picks = args.get("teams")
-        if (
-            not isinstance(picks, list)
-            or not 1 <= len(picks) <= MAX_CHAT_TEAMS
-            or not all(isinstance(one, dict) for one in picks)
-        ):
-            raise ToolError(
-                f"teams is a list of 1 to {MAX_CHAT_TEAMS} picks, each "
-                "{team, recipe (optional), why}"
-            )
-        with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            if why_not := self._no_pick(ctx, conversation):
-                raise ToolError(why_not)
-            teams = {team.name.casefold(): team for team in pickable(session)}
-            recipes = {r.name.casefold(): r for r in session.scalars(select(Recipe))}
-            rows: list[ConversationTeam] = []
-            said: list[str] = []
-            for at, one in enumerate(picks):
-                name = " ".join(str(one.get("team") or "").split())
-                team = teams.get(name.casefold())
-                if team is None:
-                    raise ToolError(
-                        f"{name or 'a team'} is not a team you may pick. Teams: "
-                        f"{', '.join(t.name for t in teams.values()) or 'none'}"
-                    )
-                if any(row.team_id == team.id for row in rows):
-                    raise ToolError(f"{team.name} is picked twice: once is enough")
-                wanted = " ".join(str(one.get("recipe") or "").split())
-                recipe = recipes.get(wanted.casefold())
-                if wanted and recipe is None:
-                    raise ToolError(
-                        f"{wanted} is not a recipe. Recipes: "
-                        f"{', '.join(r.name for r in recipes.values()) or 'none'}"
-                    )
-                why = " ".join(str(one.get("why") or "").split())
-                if not why or len(why) > MAX_WHY:
-                    raise ToolError(
-                        f"why is one sentence, at most {MAX_WHY} characters, for {team.name}"
-                    )
-                rows.append(
-                    ConversationTeam(
-                        team_id=team.id,
-                        recipe_id=recipe.id if recipe else None,
-                        picked_by="lead",
-                        why=why,
-                        position=at,
-                    )
-                )
-                said.append(team.name)
-            conversation.teams = rows
-            session.commit()
-            self._picked.add(ctx.run_id)
-            payload = conversation_out(conversation)
-            ways = [self._way(session, row, ctx.root) for row in rows]
-        self.bus.emit(ctx.cid, None, "conversation.updated", payload)
-        return (
-            f"picked {', '.join(said)}: spawn_agent opens their roles now, and a built-in role "
-            "beside them where the work needs one - a team with a recipe is run by its lead: "
-            "open the lead, which opens the recipe's steps one after another."
-            + "".join(f"\n{way}" for way in ways if way)
-        )

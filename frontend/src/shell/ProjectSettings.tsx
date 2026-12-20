@@ -1,5 +1,3 @@
-import type { Project } from '../api/types'
-
 /** What the Project page's Save sends (`PATCH /api/projects/{id}`): a project's own settings, each sent only when
  *  changed. (0.1.11: the rest of what This project had - the checks, the limits and the budget, the search and the
  *  notifications - is the app's: `AppSettingsPatch`. Forget the test command found, gone with Checked.) */
@@ -13,9 +11,6 @@ export interface ProjectSettingsValues {
   /** The extra folders a new chat in this folder starts with (slice 86b), to work and to read only in: each whole list. */
   also_in?: string[]
   read_in?: string[]
-  /** The teams a new chat in this folder starts with (slice 84b), from "Teams for this chat". */
-  teams_mode?: Project['teams_mode']
-  teams?: Project['teams']
 }
 
 /** "Answer in"'s short list; any other language is typed. Auto: the agents answer in the language you write in. */

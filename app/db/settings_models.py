@@ -75,7 +75,7 @@ class AppSettings(Base):
     spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
     discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
     # The most candidates the Orchestrator may open when a chat asks for Candidates (2 to 5), and
-    # a new Evolve's rounds in all (2 to 6; a recipe's part keeps its own): a message's wish for
+    # a new Evolve's rounds in all (2 to 6): a message's wish for
     # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")

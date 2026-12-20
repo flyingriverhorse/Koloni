@@ -15,8 +15,7 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   the record says the Orchestrator did it, which files it brought in and the words it quoted. Its
   `way` (0.2.1) does what the card's Merge, Open pull request or Discard does: a pull request past
   the git tool's own asking of its push (`_pr_asked`: the push question), a discard that destroys
-  nothing holding work (`_left_waiting`).
-A recipe's work is its team lead's branch, on one card (T2)."""
+  nothing holding work (`_left_waiting`)."""
 
 import asyncio
 import contextlib
@@ -72,7 +71,7 @@ from app.agent.waiting import NO_START, NOTHING_TO_MERGE
 from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
-from app.agent.words import AGENT_TERMINAL, STOPPED_BY, TEAM_STOPPED
+from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
@@ -206,21 +205,16 @@ class TakeInMixin(TakeInWaysMixin):
 
     def _gets_branch(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether an agent the Orchestrator opens works on a git branch of its own unasked (step
-        6): one that may change things - or a team's lead, whatever its tools (T2): its helpers,
-        a recipe's steps' agents, write in its worktree -, opened by the Orchestrator of a turn
-        that takes work in itself (`_takes_in`: any but a plan turn) - an agent of one part too: its
-        branch holds the whole project, its commands run in its part (K2) - not a candidate (it
-        still has a copy of its kind), nor a
-        CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer
-        (`_review_commands`: it looks at the work where it is, `_copy_owner`)."""
-        lead = ctx.agent_id in self._leads
+        6): one that may change things, opened by the Orchestrator of a turn that takes work in
+        itself (`_takes_in`: any but a plan turn) - an agent of one part too: its branch holds the
+        whole project, its commands run in its part (K2) - not a CLI that works in the project
+        itself (`only_in_project`: waited for), nor a Reviewer (`_review_commands`: it looks at the
+        work where it is, `_copy_owner`)."""
         return (
             ctx.depth == 1
-            and (lead or can_change_things(ctx.tools))
+            and can_change_things(ctx.tools)
             and ctx.agent_id not in self._review_commands
             and not only_in_project(ctx.model, ctx.tools)
-            and ctx.agent_id not in self._candidates
-            and (lead or ctx.agent_id not in self._in_recipe)
             and self._takes_in(ctx.run_id)
             and self._opened_by_lead(ctx)  # (not one KOLONİ opened itself before 0.2.0)
         )
@@ -269,13 +263,11 @@ class TakeInMixin(TakeInWaysMixin):
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
-        work in (`_takes_in`), not a candidate's, its copy of the project itself - whoever opened
-        it (K3b-1: one an agent opened too - its card is in the Orchestrator's list, take_in finds
-        it by name): a recipe's lead's branch too, one card a team."""
+        work in (`_takes_in`), its copy of the project itself - whoever opened it (K3b-1: one an
+        agent opened too - its card is in the Orchestrator's list, take_in finds it by name)."""
         return (
             bool(owner.depth)
             and self._takes_in(owner.run_id)
-            and owner.agent_id not in self._candidates
             and owner.root is not None
             and _project_key(copy.project) == _project_key(owner.root)
         )
@@ -285,7 +277,7 @@ class TakeInMixin(TakeInWaysMixin):
         message_agent going on with an earlier turn's agent: its facts go to the Orchestrator,
         which can take its work in. Not an agent KOLONİ opens by
         itself (`PROOF_CALL`: its fix ladder, a reviewer's fixer - the Orchestrator's answer is
-        over by then), nor one a sub-agent opened (a team's lead hears its facts): no branch at
+        over by then), nor one a sub-agent opened (its opener hears its facts): no branch at
         their spawn - their line's first write makes one (`_line_on_branch`)."""
         from app.checked.proof import PROOF_CALL
 
@@ -362,8 +354,9 @@ class TakeInMixin(TakeInWaysMixin):
         """`_waits_aside`'s step for a finished branch: committed, looked at, and - a secret given
         this turn on it - dropped (`_branch_ready`, one step a Stop does not split); then kept on a
         card (`_kept_for_lead`), its branch on it - no test runs first (0.2.0): where the user
-        stopped its agent or its team, its card says so (`by_user`, in its facts) - and, its agent
-        stopped otherwise before it finished, that (`unfinished`). Nothing waits on that card: the
+        stopped its agent or the one it worked for, its card says so (`by_user`, in its facts) -
+        and, its agent stopped otherwise before it finished, that (`unfinished`). Nothing waits on
+        that card: the
         turn ends. A Stop that came during the finish lands once it is done, on every way out
         (`_landed`). Git refused the commit, or no start is on record: a waiting
         branch card all the same
@@ -390,13 +383,14 @@ class TakeInMixin(TakeInWaysMixin):
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
-        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, its
-        # team's or Stop everything said as theirs; any other - the answer's Stop, an error, a
-        # limit, KOLONİ's - as its agent's stop. Neither where it finished its work.)
+        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, or the
+        # one of an agent it works for, or Stop everything said as theirs; any other - the answer's
+        # Stop, an error, a limit, KOLONİ's - as its agent's stop. Neither where it finished its
+        # work.)
         users = STOPPED_BY.format(who="the user")
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
         if not finished:
-            by_user = stops[0] == users or stops[1] in (users, TEAM_STOPPED)
+            by_user = users in stops
             state["by_user" if by_user else "unfinished"] = True
         ended()
         if not cut:
@@ -1043,7 +1037,7 @@ class TakeInMixin(TakeInWaysMixin):
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
         ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked - any
         other argument (an `although` of before 0.2.0) is not read. ToolError where it is not
-        offered - not in a recipe's turn either -, no `agent`, or a `way` that is none."""
+        offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
