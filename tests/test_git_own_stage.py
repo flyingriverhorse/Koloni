@@ -449,9 +449,8 @@ def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
     # A property: where `_own` builds content, it is the committed file with only the chat's
     # changes put where it wrote them - every way its change reads (`_readings`: lines repeat) that
     # has one place giving those same lines; where none has (its change on the user's lines,
-    # inside their block, by lines they took out) it builds nothing. (Two pairings of as many lines
-    # that cross, which no diff reads, are `_pairings`' shortcut: about 1 in 10,000 such cases of a
-    # few repeated lines slipped, in 400,000 tried.)
+    # inside their block, by lines they took out) it builds nothing. (Readings of its change not
+    # read are `_readings`' shortcut: `test_a_reading_of_its_change_not_read_slips`.)
     rnd = random.Random(0)
     built = 0
     for _ in range(3000):
@@ -538,3 +537,22 @@ def test_a_plain_stage_tells_own_first_only_of_a_file_that_holds_its_own_lines(
     )
     assert tool_result(model.calls_of["Lead"][-1], "g1") == want
     assert "own true" in IN_THE_WAY_MIXED and "git apply --cached" in IN_THE_WAY_MIXED
+
+
+@pytest.mark.xfail(
+    strict=True, reason="_readings' shortcut: not every reading of its change is read"
+)
+@pytest.mark.parametrize(
+    ("base", "before", "after"),
+    [  # (the smallest the property found, in 280,000 generated cases: which lines its deletion or
+        # insertion took is no fact, and a reading not read puts it elsewhere in git's copy)
+        ("a a { b { }", "u { b } { } { {", "u { b } { {"),
+        ("} { b b { b b b b", "} u a { { b b b b b b", "} u a { { b b X b b"),
+    ],
+)
+def test_a_reading_of_its_change_not_read_slips(base, before, after):
+    def lines_of(words: str) -> list[str]:
+        return [one + "\n" for one in words.split()]
+
+    was, now = lines_of(before), lines_of(after)
+    assert isinstance(own_stage._own(lines_of(base), now, [(was, now)]), str)

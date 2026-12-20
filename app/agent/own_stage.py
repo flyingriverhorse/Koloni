@@ -12,9 +12,7 @@ Where it cannot be done exactly it guesses nothing: the file is left as it was a
 one sentence (`WHY_*`) - the old way (a patch by a command, or asking the user) stands for it.
 """
 
-import bisect
 import difflib
-import itertools
 import os
 import re
 from pathlib import Path
@@ -24,10 +22,10 @@ from app.agent import waiting
 from app.workspace import copies, sha256_text
 
 MOST = 2**20  # (a write's text is kept up to 1 MiB: a bigger file is never built)
-# (the replay's time grows with the square of a file's lines: measured on this project's machine, a
-# write's build and check of a 4000-line file took 0.8 s - 2.4 s where nearly every line repeats)
+# (the replay's time grows with a file's lines and how many differ: measured on this project's
+# machine, a write's build and check of a 4000-line file took 0.5 s - 1.6 s, 480 of its lines the
+# user's; difflib's pairing alone grows with the square of the lines)
 MOST_LINES = 4000
-MOST_TRIES = 5000  # (other pairings read for one change: past that it has no one place)
 MOST_OFF = 500  # (lines that differ between two texts `_fewest` pairs: its time and memory grow so)
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
@@ -89,6 +87,8 @@ def whole(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
     """Of `paths`, those whose change is wholly the chat's own writes (`waiting.whose`): `staged`
     stages them whole - not one where a write since HEAD was recorded by watching a CLI at work
     (`WHY_WATCHED`: it can hold the user's own save; `built` says so). Blocking: it reads git."""
+    if cid is None:
+        return []
     writes = waiting.own_writes(factory, cid)
     return [
         path
@@ -170,52 +170,53 @@ def _applied(
     """`after`'s change from `before` put on `target` (lists of lines): each changed run of
     `before` replaced where it stands in `target` unchanged; one inserted goes beside the line it
     followed or the one it came before, whichever `target` still holds unchanged; one `target`
-    holds already as `after` has it is left. Unclear (near a line of `after`) where `target` changed
-    that run otherwise, or nothing tells where it goes - and, `sure`, where the lines `before` and
-    `target` share pair otherwise too (`_pairings`, `_Pairs`) and it lands elsewhere then. Where
-    the change itself reads otherwise too (`_readings`: lines that repeat), each reading that has
-    one place must give the same lines."""
+    holds already as `after` has it is left (`_place`). Unclear (near a line of `after`) where
+    nothing tells where it goes. `sure`: in every longest pairing of `before`'s lines with
+    `target`'s (`_Longest`: where lines repeat, which are the user's is no fact) it lands in the
+    same place - a change read so that has a place in none of them aside -, and every way the
+    change itself reads (`_readings`) that has a place gives the same lines; not `sure` (the
+    check of what was built against the folder): `difflib`'s pairing and reading alone."""
     if target == before:
         return list(after)
-    pairs = [_Pairs(one, before, target) for one in _pairings(before, target, sure)]
-    done: list[str] | None = None
-    why = None
-    for changes in _readings(before, after, sure):
-        try:
-            one = _put(target, before, after, changes, pairs[0].at, pairs if sure else [])
-        except Many:
-            raise
-        except Unclear as unclear:  # (read so, it has no one place: another reading may)
-            why = why or unclear
+    if not sure:
+        at, edits = _paired(before, target), []
+        for i1, i2, j1, j2 in next(_readings(before, after, False)):
+            place = _place(at.get, len(before), target, i1, i2, after[j1:j2])
+            if place is None:
+                raise Unclear(j1 + 1)
+            if place is not True:
+                edits.append((*place, after[j1:j2]))
+        return _put(target, edits)
+    pairs, done, whole, why = _Longest(before, target), None, False, None
+    for changes in _readings(before, after, True):
+        outs = [pairs.outcomes(i1, i2, after[j1:j2]) for i1, i2, j1, j2 in changes]
+        near = [
+            j1 + 1 for one, (_i1, _i2, j1, _j2) in zip(outs, changes, strict=True) if None in one
+        ]
+        why = why or (near[0] if near else None)
+        if {None} in outs:  # (read so, it has a place in no longest pairing)
             continue
-        if done is not None and one != done:
-            raise Unclear(_first_off(one, done))
-        done = one
-    if done is None:
-        raise why or Unclear(1)
+        for one, (_i1, _i2, j1, _j2) in zip(outs, changes, strict=True):
+            if MIXED in one or len(one - {None}) != 1:
+                raise Unclear(j1 + 1)
+        whole = whole or all(None not in one for one in outs)
+        picked = [next(iter(one - {None})) for one in outs]
+        edits = [
+            (*place, after[j1:j2])
+            for place, (_i1, _i2, j1, j2) in zip(picked, changes, strict=True)
+            if place is not True
+        ]
+        made = _put(target, edits)
+        if done is not None and made != done:
+            raise Unclear(_first_off(made, done))
+        done = made
+    if done is None or not whole:  # (in some longest pairing, no reading of it has a place)
+        raise Unclear(why or 1)
     return done
 
 
-def _put(target, before, after, changes, at: dict[int, int], pairs: list) -> list[str]:
-    """`_applied` of one reading of the change (`changes`: (i1, i2, j1, j2) of `before`, `after`):
-    each part where `at` puts it, checked against `pairs`."""
-    edits: list[tuple[int, int, list[str]]] = []
-    for i1, i2, j1, j2 in changes:
-        lines = after[j1:j2]
-        place = _place(at.get, len(before), target, i1, i2, lines)
-        # (the same lines paired as another diff pairs them, or with a run on no record moved over
-        # lines equal to it: where it lands then too, or it has no one place - nor where there are
-        # more such pairings than are read)
-        others = itertools.chain.from_iterable(
-            itertools.chain((one.at.get,), one.others(i1, i2)) for one in pairs
-        )
-        if place is None or any(
-            n >= MOST_TRIES or _place(get, len(before), target, i1, i2, lines) != place
-            for n, get in enumerate(others)
-        ):
-            raise Unclear(j1 + 1)
-        if place is not True:
-            edits.append((*place, lines))
+def _put(target: list[str], edits: list[tuple[int, int, list[str]]]) -> list[str]:
+    """`target` with each (start, end, lines) put in - Unclear where two fall on one place."""
     done = list(target)
     for (start, end, _lines), later in zip(edits, [one[0] for one in edits[1:]], strict=False):
         if end > later:  # (two runs on one place: never guessed in what order)
@@ -227,10 +228,12 @@ def _put(target, before, after, changes, at: dict[int, int], pairs: list) -> lis
 
 def _readings(before: list[str], after: list[str], sure: bool):
     """The ways the change from `before` to `after` reads, as (i1, i2, j1, j2) of each changed
-    part: `difflib`'s - and, `sure`, the fewest lines changed read from each end (where lines
-    repeat, which of them it changed is no fact either).
-    shortcut: past `MOST_OFF` changed lines only `difflib`'s - read the others in parts if a big
-    rewrite beside equal lines is seen to slip."""
+    part: `difflib`'s - and, `sure`, the fewest lines changed read from each end, each side first
+    (where lines repeat, which of them it changed is no fact either).
+    shortcut: not every reading of as few lines changed is read - lines it took out beside lines
+    equal to them, beside the user's edits, read otherwise land elsewhere (2 of 280,000 generated
+    cases of a few repeated lines slipped); read every one (`_Longest` of `before` and `after`) if
+    one is seen to. Past `MOST_OFF` changed lines only `difflib`'s."""
     yield [
         (i1, i2, j1, j2)
         for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
@@ -242,7 +245,13 @@ def _readings(before: list[str], after: list[str], sure: bool):
         return
     n, m = len(before), len(after)
     try:
-        ways = [_fewest(before, after), _turned(_fewest(before[::-1], after[::-1]), n, m)]
+        back = [before[::-1], after[::-1]]
+        ways = [
+            _fewest(before, after),
+            _turned(_fewest(*back), n, m),
+            {i: j for j, i in _fewest(after, before).items()},
+            _turned({i: j for j, i in _fewest(*back[::-1]).items()}, n, m),
+        ]
     except Many:
         return
     for way in ways:
@@ -258,31 +267,6 @@ def _readings(before: list[str], after: list[str], sure: bool):
 def _turned(way: dict[int, int], n: int, m: int) -> dict[int, int]:
     """Pairs of two lists read from their ends (of `n` and `m` lines), as pairs of them."""
     return {n - 1 - i: m - 1 - j for i, j in way.items()}
-
-
-def _pairings(before: list[str], target: list[str], sure: bool = True) -> list[dict[int, int]]:
-    """How diffs pair `before`'s lines with `target`'s (line -> line), `difflib`'s first (the
-    longest run first), then the fewest lines changed, read from the start and from the end, each
-    side first - where lines repeat, each may pair them otherwise: which lines are the user's is
-    then no fact. Only `difflib`'s where not `sure`.
-    shortcut: two such pairings of as many lines that cross (rare: lines that repeat, both edits
-    beside them) are not all read - read every shortest one (an n x m table) if one is seen to
-    slip."""
-    if not sure:
-        return [_paired(before, target)]
-    n, m = len(before), len(target)
-    back = [before[::-1], target[::-1]]
-
-    def swapped(way: dict[int, int]) -> dict[int, int]:
-        return {i: j for j, i in way.items()}
-
-    return [
-        _paired(before, target),
-        _fewest(before, target),
-        _turned(_fewest(*back), n, m),
-        swapped(_fewest(target, before)),
-        _turned(swapped(_fewest(*back[::-1])), n, m),
-    ]
 
 
 def _paired(before: list[str], target: list[str]) -> dict[int, int]:
@@ -360,88 +344,128 @@ def _place(get, n: int, target: list[str], i1: int, i2: int, lines: list[str]):
     return None
 
 
-class _Pairs:
-    """The other ways a diff may pair `before`'s lines with `target`'s near a change (`at`): beside
-    a run of lines on one side with no pair on the other (the user's block, lines the user took
-    out), the paired lines next to it taken by lines of the run equal to them - the user's `}`
-    paired where the `}` above it was, the chat's line under it then inside the user's block."""
-
-    def __init__(self, at: dict[int, int], before: list[str], target: list[str]):
-        self.at, self.before, self.target = at, before, target
-        self.back = {j: i for i, j in at.items()}
-        self.runs = _runs([i not in at for i in range(len(before))])  # (`before`'s lines)
-        self.gaps = _runs([j not in self.back for j in range(len(target))])  # (`target`'s)
-
-    def others(self, i1: int, i2: int):
-        """A getter of each other pairing that moves a run near `before[i1:i2]`."""
-        at, before = self.at, self.before
-        for s, e in _near(self.runs, i1 - 1, i2):
-            for i, k in _moves(before, at.__contains__, s, e):
-                yield _moved(at, s, e, i, k)
-        # (in `target`: around the lines the change's neighbours stand on there)
-        held = [one for i in range(i1 - 1, i2 + 1) if (one := at.get(i)) is not None]
-        if held:
-            for p, q in _near(self.gaps, min(held), max(held) + 1):
-                for i, k in _moves(self.target, self.back.__contains__, p, q):
-                    yield _shifted(at, p, q, i, k)
+_OFF = -(10**9)  # (a place no longest pairing passes)
+MIXED = "mixed"  # (`_Longest`: more than one, not read one by one)
 
 
-def _runs(off: list[bool]) -> list[tuple[int, int]]:
-    """The runs (start, end) of True in `off`."""
-    runs, start = [], None
-    for i, one in enumerate([*off, False]):
-        if one and start is None:
-            start = i
-        elif not one and start is not None:
-            runs.append((start, i))
-            start = None
-    return runs
+class _Longest:
+    """Every longest pairing of `before`'s lines with `target`'s - an end line added at each side,
+    paired with each other -, read from two tables: the most lines the two share before each pair
+    of places and after it (on the diagonals alone a longest pairing can pass: as far apart as the
+    lines that differ, `_fewest`'s count)."""
 
+    def __init__(self, before: list[str], target: list[str]):
+        # (no line holds a NUL: such a file is no text here - `WHY_TEXT`)
+        a, b = ["\0start", *before, "\0end"], ["\0start", *target, "\0end"]
+        self.a, self.b, self.n, self.m, self.target = a, b, len(a), len(b), target
+        self.most = most = len(_fewest(a, b))
+        self.lo, self.hi = most - self.m, self.n - most  # (line - line, along such a pairing)
+        self.ahead = self._table(forward=True)
+        self.behind = self._table(forward=False)
 
-def _near(runs: list[tuple[int, int]], lo: int, hi: int) -> list[tuple[int, int]]:
-    """Of `runs` (in order, apart), those on lines `lo`..`hi`, the last one before them and the
-    first one after: no other moves over them without passing one of these."""
-    first = bisect.bisect_right(runs, lo, key=lambda run: run[1]) - 1
-    return runs[max(0, first) : bisect.bisect_right(runs, hi, key=lambda run: run[0]) + 1]
+    def _cols(self, i: int) -> range:
+        return range(max(0, i - self.hi), min(self.m, i - self.lo) + 1)
 
+    def _table(self, forward: bool) -> list[dict[int, int]]:
+        a, b, n, m = self.a, self.b, self.n, self.m
+        rows: list[dict[int, int]] = [{} for _ in range(n + 1)]
+        for i in range(n + 1) if forward else range(n, -1, -1):
+            row, cols = rows[i], self._cols(i)
+            for j in cols if forward else reversed(cols):
+                if forward:
+                    row[j] = (
+                        0
+                        if i == 0 or j == 0
+                        else rows[i - 1].get(j - 1, _OFF) + 1
+                        if a[i - 1] == b[j - 1]
+                        else max(rows[i - 1].get(j, _OFF), row.get(j - 1, _OFF))
+                    )
+                else:
+                    row[j] = (
+                        0
+                        if i == n or j == m
+                        else rows[i + 1].get(j + 1, _OFF) + 1
+                        if a[i] == b[j]
+                        else max(rows[i + 1].get(j, _OFF), row.get(j + 1, _OFF))
+                    )
+        return rows
 
-def _moves(lines: list[str], paired, s: int, e: int):
-    """The other pairings beside the run `lines[s:e]` (no pair), as (i, k): the k paired lines
-    after it taken by the lines from i on that equal them (k > 0; i in the run), or the k paired
-    lines before it by the lines up to i (k < 0; i - 1 in the run)."""
-    for i in range(s, e):
-        k = 0
-        while e + k < len(lines) and paired(e + k) and lines[i + k] == lines[e + k]:
-            k += 1
-            yield i, k
-    for i in range(s + 1, e + 1):
-        k = 0
-        while s - k > 0 and paired(s - k - 1) and lines[i - k - 1] == lines[s - k - 1]:
-            k += 1
-            yield i, -k
+    def _f(self, i: int, j: int) -> int:
+        return self.ahead[i].get(j, _OFF)
 
+    def _g(self, i: int, j: int) -> int:
+        return self.behind[i].get(j, _OFF) if i <= self.n else _OFF
 
-def _moved(at: dict[int, int], s: int, e: int, i: int, k: int):
-    """`at` with `_moves`' (i, k) of `before`'s run `s:e`."""
-    if k > 0:  # (lines i..i+k take the pairs of e..e+k; the rest of s..e+k has none)
-        return lambda x: at[e + x - i] if i <= x < i + k else None if s <= x < e + k else at.get(x)
-    # (lines i-k..i take the pairs of s-k..s; the rest of s-k..e has none)
-    return lambda x: at[s - i + x] if i + k <= x < i else None if s + k <= x < e else at.get(x)
+    def _pairs(self, x: int, y: int, x_next: int) -> bool:
+        """Whether line x pairs with y in a longest pairing that leaves the lines up to x_next
+        unpaired."""
+        return (
+            y < self.m
+            and self.a[x] == self.b[y]
+            and (self._f(x, y) + 1 + self._g(x_next, y + 1) == self.most)
+        )
 
+    def _forced(self, x: int) -> int | str | None:
+        """Line x's one place in every longest pairing: its partner, None (paired in none), or
+        MIXED where it has more than one."""
+        ys = [y for y in self._cols(x) if self._pairs(x, y, x + 1)]
+        free = any(self._f(x, c) + self._g(x + 1, c) == self.most for c in self._cols(x))
+        if len(ys) == 1 and not free:
+            return ys[0]
+        return None if not ys and free else MIXED
 
-def _shifted(at: dict[int, int], p: int, q: int, i: int, k: int):
-    """`at` with `_moves`' (i, k) of `target`'s run `p:q`: what was paired with the lines taken
-    is paired with the lines that took them."""
+    def outcomes(self, i1: int, i2: int, lines: list[str]) -> set:
+        """What `_place` gives `before[i1:i2]` replaced by `lines` in each longest pairing:
+        (start, end) of `target`, True (there already, or only the user's lines taken out), None
+        (no place) - {MIXED} where that is not read line by line."""
+        got = {x: self._forced(x) for x in range(i1, i2 + 2)}  # (with an end line: x - 1)
+        inner = [got[x] for x in range(i1 + 1, i2 + 1)]
+        if inner and not lines and all(one is None for one in inner):
+            return {True}
+        if MIXED not in got.values():
 
-    def get(x: int) -> int | None:
-        j = at.get(x)
-        if j is not None and k > 0 and q <= j < q + k:
-            return j - q + i
-        if j is not None and k < 0 and p + k <= j < p:
-            return j - p + i
-        return j
+            def get(i: int) -> int | None:
+                one = got[i + 1]
+                return one - 1 if isinstance(one, int) else None
 
-    return get
+            return {_place(get, self.n - 2, self.target, i1, i2, lines)}
+        if not inner:
+            return self._spots(i1, i1 + 1)
+        ints = [one for one in inner if isinstance(one, int)]
+        if len(ints) == len(inner):
+            run = ints == list(range(ints[0], ints[0] + len(ints)))
+            return {(ints[0] - 1, ints[0] - 1 + len(ints))} if run else {None}
+        return {None} if None in inner and ints else {MIXED}
+
+    def _spots(self, xp: int, xn: int) -> set:
+        """`outcomes` of lines put between lines xp and xn: (spot, spot) of `target`, None."""
+        most, f, g, out = self.most, self._f, self._g, set()
+        if any(f(xp, c) + g(xn + 1, c) == most for c in self._cols(xp)):
+            out.add(None)  # (neither paired: inside lines with no pair)
+        out |= {(p, p) for p in self._cols(xp) if self._pairs(xp, p, xn + 1)}
+        cols = self._cols(xn)
+        out |= {
+            (q - 1, q - 1)
+            for q in cols
+            if q < self.m and self.a[xn] == self.b[q] and f(xp, q) + 1 + g(xn + 1, q + 1) == most
+        }
+        best, tail = _OFF, {}
+        for q in reversed(cols):  # (the most lines after a partner of xn from q on)
+            if q < self.m and self.a[xn] == self.b[q]:
+                best = max(best, g(xn + 1, q + 1))
+            tail[q] = best
+        for p in self._cols(xp):
+            if p >= self.m or self.a[xp] != self.b[p]:
+                continue
+            if p + 2 < cols.stop and f(xp, p) + 2 + tail.get(max(p + 2, cols.start), _OFF) == most:
+                out.add(None)  # (both paired, lines apart: lines between taken out)
+            if (
+                p + 1 < self.m
+                and self.a[xn] == self.b[p + 1]
+                and (f(xp, p) + 2 + g(xn + 1, p + 2) == most)
+            ):
+                out.add((p, p))
+        return out
 
 
 def _within(gap: list[str], lines: list[str]) -> bool:
