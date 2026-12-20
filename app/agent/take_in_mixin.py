@@ -306,7 +306,9 @@ class TakeInMixin(TakeInWaysMixin):
         takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        return await self._branch_waits(owner, copy, ended, status == "completed")
+        said = await self._branch_waits(owner, copy, ended, status == "completed")
+        self._say_landed(owner.cid, owner.run_id, True, again=True)  # (G110: after its answer)
+        return said
 
     def _kept_for_lead(
         self: "AgentRunner",
