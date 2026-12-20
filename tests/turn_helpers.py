@@ -330,9 +330,11 @@ def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
             return real_judges(self, session, ctx, conversation)
         return [(replace(ctx, provider="Fast", model_name="quick"), None, "stand-in")], ""
 
-    async def answers(_self, _ctx, _asking, _mode, text, _room=None):
-        if text not in lines:  # (no command's prompt: no answer to go by)
-            return None, FAILED
+    real_once = RiskJudgeMixin._judge_once
+
+    async def answers(self, ctx, asking, mode, text, room=None):
+        if text not in lines:  # (no command's prompt - the read-outside judge's: the app's own)
+            return await real_once(self, ctx, asking, mode, text, room)
         says = verdict if only is None or lines[text] in only else "fine"
         if says == "unasked":
             return None, FAILED

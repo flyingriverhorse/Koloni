@@ -114,6 +114,11 @@ def refused_one(client, cid, run_id, wait_run):
     return refused
 
 
+# shortcut: the old name, for a file the sibling branch re-aims (`test_removed_old_shapes`) - take
+# it out once no file imports it.
+carded = refused_one
+
+
 def where(pattern):
     return sorted(
         path.relative_to(APP).as_posix()

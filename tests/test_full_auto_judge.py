@@ -1199,3 +1199,23 @@ def test_a_delete_only_in_the_scratch_is_judged_as_any_line_not_as_a_harm(
     asked = [one[0]["content"] for one in judge.calls]
     assert [json.dumps(scratch) in one for one in asked] == [True, False, False]
     assert [c["status"] for c in snap["commands"]] == ["exited"] * 4
+
+
+def test_a_clis_delete_only_in_the_scratch_at_the_root_is_judged_as_any_line(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    # (Q4, as at c5eac1fed, in a CLI's own shell too: Codex names its folder - the project's root
+    # - so a delete only in the scratch is no harm there, its "fine" kept for the turn)
+    from tests.test_native_agent import start as start_native
+    from tests.turn_helpers import judge_says
+
+    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
+    line = "rm -rf .koloni/tmp/w2"
+    asked = judge_says(monkeypatch, "fine")
+    client, provider, _ = native_app([{"run": line, "cwd": str(project_dir)}] * 2 + [{"say": "ok"}])
+    cid, run_id = start_native(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert asked == [line] and [c["status"] for c in snap["commands"]] == ["exited"] * 2
