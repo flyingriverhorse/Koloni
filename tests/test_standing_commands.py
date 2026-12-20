@@ -14,6 +14,7 @@ import pytest
 
 from app.llm.model_native import _unwrapped
 from app.shell import commands, scratch_delete
+from app.shell.command_facts import STEERS
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
@@ -23,9 +24,9 @@ from tests.test_claude_native import (
 )
 from tests.test_claude_native import start as start_claude
 from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-from tests.test_command_safety_scenarios import waiting
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
+from tests.turn_helpers import judge_says
 
 LIVE = (
     "New-Item -ItemType Directory -Force C:\\p\\.claude; Set-Content -Path "
@@ -272,18 +273,22 @@ def test_b307_at_full_auto_native_codexs_live_lines(native_app, wait_run, projec
 
 
 # (its Auto-edit case, a line that writes AGENTS.md, went with that level: at Full auto it runs -
-# test_at_full_auto_a_command_naming_an_instruction_file_alone_runs_unasked)
+# test_at_full_auto_a_command_naming_an_instruction_file_alone_runs_unasked). 0.2.1: no card - the
+# line goes to Full auto's judge told it steers later answers; its "risky" refuses it.
+@pytest.mark.judge
 @pytest.mark.parametrize("mode, name", [("full_auto", ".github\\x.yml")])
-def test_b307_one_that_writes_one_still_waits(make_client, wait_run, project_dir, mode, name):
+def test_b307_one_that_writes_one_is_judged_told_it_steers(
+    make_client, wait_run, project_dir, monkeypatch, mode, name
+):
+    asked = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     line = f'powershell -Command "Get-Location; Set-Content {name} x"'
     client, _ = make_client([cmd(line), text("Understood.")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, mode)
-    asked = waiting(client, cid, 1)[0]
-    assert name.split("\\")[0].lower() in asked["danger"].lower()
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert executor.started == []
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["status"] == "refused" and executor.started == []
+    (steers,) = [said for kind, said in asked.facts[line] if kind == "steering"]
+    assert name.split("\\")[0].lower() in steers.lower(), asked.facts
 
 
 # K-fullauto-sorma 2: at Full auto a command that only names an instruction file (AGENTS.md,
@@ -654,18 +659,19 @@ def test_an_ordinary_command_names_none(line):
     assert commands.names_standing(line) == "" and commands.danger(line) == ""
 
 
-def test_at_full_auto_koloni_s_own_command_writing_claude_settings_waits(
-    make_client, wait_run, project_dir
+@pytest.mark.judge
+def test_at_full_auto_koloni_s_own_command_writing_claude_settings_is_judged_told_it_steers(
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    asked = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     line = "Set-Content .claude\\settings.json x"
     client, _ = make_client([cmd(line), text("Understood.")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert ".claude" in asked["danger"] and "later turns" in asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["status"] == "refused"
     assert executor.started == [] and not (project_dir / ".claude").exists()
+    assert ("steering", STEERS.format(names='[".claude"]')) in asked.facts[line], asked.facts
 
 
 def test_at_full_auto_an_ordinary_command_is_not_asked(make_client, wait_run, project_dir):
@@ -687,16 +693,18 @@ def test_at_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     assert snap["commands"][0]["status"] == "exited" and snap["commands"][0]["danger"] == ""
 
 
-def test_at_full_auto_a_native_clis_command_writing_claude_settings_is_a_card(
-    claude_app, wait_run, project_dir
+@pytest.mark.judge
+def test_at_full_auto_a_native_clis_command_writing_claude_settings_is_judged(
+    claude_app, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
+    asked = judge_says(monkeypatch, "refuse")
     bash = {"tool": "Bash", "ask": True, "input": {"command": LIVE}, "result": "x"}
     client, provider, _ = claude_app([bash, {"say": "done"}])
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert asked["origin"] == "cli" and ".claude" in asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    (refused,) = snap["commands"]
+    assert (refused["origin"], refused["status"]) == ("cli", "refused"), refused
+    assert "steering" in asked.kinds(LIVE), asked.facts
     assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
 
 
