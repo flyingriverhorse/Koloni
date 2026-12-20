@@ -188,8 +188,9 @@ def cleans(sub: str | None, words: list[str]) -> bool:
 
 def dry_run(words: list[str]) -> bool:
     """Whether a `git clean`'s words make it a dry run (`-n`, `--dry-run`): it deletes nothing. An
-    exclude's pattern is none (`-e -n`, `-xe n`: the pattern "-n", "n")."""
-    args, at = words[2:], 0
+    exclude's pattern is none (`-e -n`, `-xe n`: the pattern "-n", "n"), nor git's own option
+    before the subcommand (`git -C -n clean`: a folder "-n") - its words from the first `clean`."""
+    args, at = words[words.index("clean") + 1 :] if "clean" in words else [], 0
     while at < len(args) and args[at] != "--":
         one = args[at]
         if one == "--dry-run":

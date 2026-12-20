@@ -150,7 +150,9 @@ _WHOLE = re.compile(
     rf"|(?:^|[\s({{])ls{_OPTS}(?-i:-[a-zA-Z]*R)"  # (ls -R, not ls -r: that is a reverse sort)
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
-_HOME = re.compile(r"(?i)^(?:\$\{?home\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
+_HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
+# A change of folder with no folder: sh's and PowerShell's go home (cmd's stays - read as home).
+_CD_HOME = re.compile(r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|sl|set-location)\s*$")
 
 
 def _short(path: str) -> str:
@@ -290,6 +292,8 @@ def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, 
         if here is not None and (moved := _CD.match(part)):
             here = os.path.join(here, _spellings(moved[1], own)[0])
             yield part, "", here
+        elif here is not None and _CD_HOME.match(part):
+            here = home_of("~")
 
 
 def reaches(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:

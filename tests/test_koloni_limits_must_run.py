@@ -12,12 +12,21 @@ import pytest
 from app.judge import risk_judge
 from app.shell import command_facts
 from app.shell.commands import with_cwd
+from tests.fakes import Script
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
+from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
+    _no_python_path,
+    go,
+    said,
+)
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_koloni_limits_seams import (  # noqa: F401  (a fixture)
     LAYOUTS,
     layout,
     limit_of,
-    said,
 )
+from tests.test_koloni_limits_seams import said as written
 
 DATA = Path(__file__).parent / "data"
 _NAMES_OURS = re.compile(r"(?i)\.koloni|runtime|koloni\.db|koloni_runtime_root")
@@ -128,7 +137,7 @@ def test_no_limit_refuses_ordinary_work(layout, line):
 
 def _facts(line: str, layout) -> list[str]:
     _kind, project, runtime = layout
-    plain = with_cwd(said(line, runtime), ".")
+    plain = with_cwd(written(line, runtime), ".")
     return [kind for kind, _ in command_facts.line_facts(plain, [project], runtime)]
 
 
@@ -186,3 +195,20 @@ def test_the_fact_reaches_the_judge_with_its_guidance_only(layout):
         None,
     )
     assert risk_judge.GUIDANCE["own_data"] not in plain
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_line_with_the_fact_is_asked(judging, wait_run, project_dir):
+    # (a fact is a reason to ask - `_risk_judged`: `..` beside the project holds the runtime root;
+    # the judge is told so, with its guidance, and its "fine" runs it)
+    client, _lead, judge, executor = judging(
+        [cmd("ls -R ..", id="k1"), text("left")], [said("fine")], [Script([])]
+    )
+    _pid, cid, run_id = go(client, project_dir)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], ran["judged"]["verdict"]) == ("exited", "fine"), ran
+    assert len(judge.calls) == 1 and len(executor.started) == 1
+    (prompt,) = (one[0]["content"] for one in judge.calls)
+    assert '"ls -R .."' in prompt and risk_judge.GUIDANCE["own_data"] in prompt
+    assert "- it names, in a recursive copy, search, archive, delete or move, a folder" in prompt

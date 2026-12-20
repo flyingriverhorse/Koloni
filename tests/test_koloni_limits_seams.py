@@ -53,7 +53,7 @@ def layout(request, tmp_path, monkeypatch):
 def said(line: str, runtime: Path) -> str:
     """A case's line with the runtime root's places written in: {rt} (with `/`), {rtw} (as the
     platform writes it), {par} (its parent), {first} / {most} (its name's first letter / all but
-    its last)."""
+    its last), {fromhome} (it from the home folder)."""
     name = runtime.name
     places = {
         "{rt}": runtime.as_posix(),
@@ -61,6 +61,7 @@ def said(line: str, runtime: Path) -> str:
         "{par}": runtime.parent.as_posix(),
         "{first}": name[0],
         "{most}": name[:-1],
+        "{fromhome}": runtime.relative_to(os.environ["HOME"]).as_posix(),
     }
     for place, written in places.items():
         line = line.replace(place, written)
@@ -125,6 +126,8 @@ QUOTED += [
     ("git --no-pager clean -fdx", KOLONI_SWEEP),
     ("git clean -fd q1 q2 -x", KOLONI_SWEEP),
     ("git clean -fdx -e -n", KOLONI_SWEEP),
+    ("git -C -n clean -fdx", KOLONI_SWEEP),
+    ("git --namespace -n clean -fdx", KOLONI_SWEEP),
     ("systemctl --no-wall poweroff", SHUTS_DOWN),
 ]
 
@@ -225,6 +228,9 @@ DATA = [
     "python -c \"import sqlite3; sqlite3.connect('x/koloni.db')\"",
     'cat "{rt}/data/x y/../koloni.db"',
     "git commit -m 'a b' && cat {rt}/data/koloni.db",
+    "cd; cat {fromhome}/data/koloni.db",
+    "cat $USERPROFILE/{fromhome}/cli-homes/x",
+    "cat ${HOME}/{fromhome}/data/koloni.db",
 ]
 
 
