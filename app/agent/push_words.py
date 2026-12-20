@@ -230,6 +230,28 @@ def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> l
     ]
 
 
+def heard(session, cid: str) -> list[str]:
+    """What of `_others` Full auto's command judge reads beside the user's messages (0.2.1, S2 of
+    its review: "ask for it again" said as an answer or a Tell): their answers to the
+    Orchestrator's own questions, each with its question, and their words told to an agent at work
+    - oldest first, each one JSON line marked as what it is (no line of a model's can stand as a
+    block or a mark of the prompt's), masked. Never an answer `_users_own` does not hold the user's
+    own (a card of KOLONİ's, a sub-agent's question, one the Orchestrator gave for them, Change and
+    redo's), never an agent's own message nor its word to another (`TOLD`, `from_agent_id`)."""
+    found = []
+    for at, id_, parts in _others(session, cid):
+        if parts and parts[0].asked:
+            answer = "\n".join(one.text for one in parts[1:])
+            line = {"orchestrator_asked": parts[0].text, "user_answered": answer}
+        elif parts and parts[0].text.startswith(TOLD):
+            line = {"user_told_an_agent_at_work": parts[0].text}
+        else:
+            continue
+        masked = {key: raw.hidden(one) for key, one in line.items()}
+        found.append((at, id_, json.dumps(masked, ensure_ascii=False)))
+    return [line for _at, _id, line in sorted(found)]
+
+
 def _users_own():
     """Whether a question's answer is the user's own word to the Orchestrator's own question
     (k-push-2 G103), by what its record can tell: asked by the Orchestrator itself (its agent at

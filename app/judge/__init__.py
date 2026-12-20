@@ -21,6 +21,10 @@ HEADS = {
     "preferences": "The user's preferences",
     "rules": "This project's rules, as saved",
     "message": "The user's messages in this chat, newest first",
+    # (only where there is one: a chat with none is asked as measured - `sections`)
+    "answered": "The user's answers to the Orchestrator's questions and their words to an agent at "
+    "work, oldest first - each one JSON line: the question is the Orchestrator's words, the "
+    "answer and the words told are the user's",
 }
 # Where a sentence of the user's ends, for a quote that must be one whole (`push_ask`): `.` `!`
 # `?` `;` before a space - not after "e.g.", "i.e." or "vs.", whose tail is the same sentence. A
@@ -60,7 +64,7 @@ def sections(said: dict[str, list[str]]) -> str:
     """`said` under its heads, "(none)" for an empty one (Full auto's judge reads them so too)."""
     return "\n\n".join(
         f"[{HEADS[source]}]\n" + ("\n".join(f"- {one}" for one in said[source]) or "(none)")
-        for source in SOURCES
+        for source in (*SOURCES, *(["answered"] if said.get("answered") else []))
     )
 
 
