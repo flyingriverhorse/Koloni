@@ -2,7 +2,7 @@
 command is - the line KOLONİ writes for it, at Full auto (the one level since 0.2.1) the judge's
 where it is on (a test not marked `judge`: it runs - those that are, tests/test_git_tool_judged.py),
 a push on the push question's one key - and done by Source Control's engine. What no word opens: a
-secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
+hard link is not staged by it. Real git, a remote that is a folder; no model."""
 
 import json
 import os

@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 from app import git
-from app.agent.git_tool_mixin import STASH_WAITS, THE_USERS, _subject
+from app.agent.git_tool_mixin import STASH_WAITS, _subject
 from app.judge.push_judge import MOVED_PUSH, ORIGIN_AHEAD_BASE, PUSH_AGAIN
 from app.judge.risk_judge import REFUSED
 from tests.judged_helpers import (  # noqa: F401
@@ -115,28 +115,6 @@ def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(
     assert _subject("nai\u0308ve") == "nai\u0308ve"
     assert _subject("\u0338fix it") == "?fix it"
     assert _subject("a `\u0301b \u0301c") == "a ??b ?c"
-
-
-def test_a_secret_staged_while_the_judge_looked_at_the_commit_is_not_committed(
-    make_client, wait_run, repo, judge_first
-):  # noqa: F811
-    filtered(repo)
-    count = run(repo, "rev-list", "--count", "HEAD")
-    (repo / "a.txt").write_text("changed\n")
-    run(repo, "add", "a.txt")
-
-    def meanwhile(line):
-        if line == "git commit -m 'Change a'":
-            (repo / ".env").write_text("TOKEN=made-up\n")
-            subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-
-    judge_first(LineJudge(meanwhile=meanwhile))
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "commit", "message": "Change a"})
-    )
-    wait_run(client, cid, run_id)
-    assert "a secret by its name is staged now" in told(model, 1)
-    assert run(repo, "rev-list", "--count", "HEAD") == count
 
 
 def test_a_cli_orchestrator_is_given_the_tool_in_a_repository_and_uses_it_over_the_bridge(
@@ -495,28 +473,28 @@ def test_staging_and_a_commit_are_judged_and_a_push_goes_on_the_push_question(
     assert "Signed-off-by: The User" in run(repo, "log", "-1", "--format=%b")
 
 
-def test_a_secret_is_not_staged_or_committed_by_the_tool(
+def test_a_file_named_like_a_secret_is_staged_and_committed_and_named(
     make_client, wait_run, repo, origin, judge_first
 ):  # noqa: F811
+    # (it was left out and its commit refused; a commit is local - leaving is the push's question)
     run(repo, "switch", "-q", "-c", "feat/keys")
     (repo / ".env").write_text("TOKEN=made-up\n")
     (repo / "plain.txt").write_text("plain\n")
     judge_first(LineJudge())
     client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "stage", "paths": [".env", "plain.txt"]})
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": [".env", "plain.txt"]},
+            {"action": "commit", "message": "with a secret's name"},
+        ),
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1).startswith("Staged 1: plain.txt\nLeft out")
-    assert THE_USERS in told(model, 1)
-    assert [one["path"] for one in git.state(repo)["staged"]] == ["plain.txt"]
-    # The user staged the secret themselves (or an agent's command did): no commit by the tool.
-    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "commit", "message": "with a secret staged"})
-    )
-    wait_run(client, cid, run_id)
-    assert "a secret by its name is staged (.env)" in told(model, 1)
-    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
+    assert told(model, 1).startswith(
+        "Staged 2: .env, plain.txt\nThese are named like secrets: .env - add them to .gitignore"
+    ), told(model, 1)
+    assert "It holds files named like secrets: .env" in told(model, 2), told(model, 2)
+    assert run(repo, "show", "--name-only", "--format=", "HEAD").split() == [".env", "plain.txt"]
 
 
 def secret_asked(judge):
