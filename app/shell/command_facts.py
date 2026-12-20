@@ -284,8 +284,11 @@ def _scratch_only(line: str) -> bool:
     if not line.startswith(_NOT_KNOWN) or not (entered := _ENTERS.match(line[len(_NOT_KNOWN) :])):
         return False
     after = line[len(_NOT_KNOWN) + entered.end() :]
+    # (and no more free than the same line read at the root: a path built as it runs - `$(...)`,
+    # a backtick - is no read there either)
     return not (
-        _CLIMBS.search(_as_read(after))
+        _changes_koloni(line[len(_NOT_KNOWN) :])
+        or _CLIMBS.search(_as_read(after))
         or names_koloni(after)
         or ".koloni" in standing_names(after)
         or _globs_koloni(after)

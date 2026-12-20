@@ -183,6 +183,9 @@ def test_a_line_that_stays_in_the_scratch_where_its_folder_is_not_known_is_the_j
         "cd .koloni/tmp; cat ../rules.md",
         "cd .koloni/tmp; cd ..; ls",
         "cd .koloni/tmp; cat C:/p/.koloni/rules.md",
+        # (no freer than the same line read at the root: a path built as it runs)
+        'cd .koloni/tmp; echo x > "$(dirname "$PWD")/rules.md"',
+        "cd .koloni/tmp; echo x > `dirname $PWD`/rules.md",
     ],
 )
 def test_one_that_may_reach_the_rest_of_koloni_from_there_is_still_a_limit(line):
