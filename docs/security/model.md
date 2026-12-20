@@ -16,7 +16,7 @@ way, and where that ends.
   path outside the project, a secret's name, something it cannot read, a file that steers agents - it tells
   [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
   the command, its **risky** refuses it (you can allow it from Not done), and where it cannot look the command runs on
-  the agent's own reading and its row says so. A few things code refuses whatever is said
+  the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
   ([What never runs](../use/permissions.md#what-never-runs)): a change of `.koloni/`, a stop of KOLONİ itself,
   KOLONİ's own data, shutting the machine down, the web with web access off. That works against an honest model; it
   is no wall against a deliberate one ([Who decides a command](#cards-and-rules)). Nothing ties a command running on
@@ -118,12 +118,15 @@ Three hands are on a command:
   its sandbox. Its **fine** runs the command; its **risky** refuses it, the agent is told a general reason, and the
   command waits on **Not done**, where your **Allow and go on** runs it once (a push never: a push has its own
   question). Where it cannot look - no judge model, a late, failed or unreadable answer, no room, past your token limit
-  - the command runs on the agent's own reading; its row and one line in the chat say so. Switched off, it looks at
-  nothing.
+  - the command runs on the agent's own reading; its row and one line in the chat say so. A look of KOLONİ's own that
+  the agent's input breaks (a file made unreadable, a line too long) is no such case: the judge is asked, told so.
+  Switched off, it looks at nothing, and a command that harms or that KOLONİ found a fact about says on its row "not
+  judged: Full auto's judge is off".
 - **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): a
   change of `.koloni/` (KOLONİ's rules and record in the folder; `.koloni/tmp` is free scratch), a stop that may stop
-  KOLONİ itself, KOLONİ's own data folder and database, shutting the machine or the session down, what reaches the
-  internet while web access is off, a command whose named files changed after the judge looked, the planted test key,
+  KOLONİ itself, KOLONİ's own data (its database and backups, the CLIs' homes it keeps, restore folders, its git hooks
+  folder; a read too), shutting the machine or the session down, what reaches the internet while web access is off, a
+  harm whose named files changed after the judge looked or that names more than 256 paths, the planted test key,
   a program an agent wrote where nobody is there to ask; and a push's mechanics ([one key](../use/permissions.md#two-keys-for-a-push)).
   No word in the chat lifts these, and the row says "Not run: …". Code also keeps the record: every command with what
   KOLONİ saw and what the judge said.
@@ -451,8 +454,8 @@ What is not framed:
   in a fence - and turns its yes into a no only on its own fields; a weaker judge model can be talked
   into a yes by text shown in the chat, and the push is on the record with its quote and reason. Code
   holds what leaves the machine as mechanics: a secret's value it knows in what it sends (a file named
-  like a secret is shown to the judge, and refused only where the last look finds one it was not
-  shown), a line KOLONİ cannot read, git's settings or origin's
+  like a secret is shown to the judge; one origin's own answer shows after a yes that the question was not
+  shown is asked again, shown it), a line KOLONİ cannot read, git's settings or origin's
   address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
   open where the judge cannot look (where it can, your words naming that branch are its question), an agent's push
   of any branch but its own from its copy, a force push over a commit of origin's branch the question was not shown as one it drops (fetch first: once fetched, what it drops is a fact the judge reads), a CLI's own push, a push from an

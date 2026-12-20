@@ -52,7 +52,8 @@ At Full auto a command goes one of four ways. Nothing waits for you on a card:
 | deletes what KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs, not judged |
 
 With the judge's switch off, every command but a push and the code limits runs with no judge, as in a Claude Code
-session with its checker off.
+session with its checker off; one that harms, or that KOLONİ found a fact about, says on its row "not judged: Full
+auto's judge is off", with what KOLONİ saw.
 
 [![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push goes on one key, anything else goes to Full auto's judge - fine runs it, risky refuses it onto Not done, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
@@ -86,10 +87,11 @@ ordinary work, a rule from before).
 
 | A command that … | KOLONİ tells the judge | The judge is told |
 |---|---|---|
-| deletes, moves or writes outside the project, or reads a private place there (shell history, a CLI's token file, a browser profile, a home folder's dot-folders) - reading ordinary files beside the project is not asked | "it names a path outside the project: …"; where a path goes through a link, that it does and where it lands | reading ordinary files elsewhere is ordinary; deleting, moving or writing there, or reading a private place, is risky unless your words ask for that very thing |
+| deletes, moves or writes outside the project, or reads a private place there (anything in your home folder, a dot-folder or dot-file, AppData or Library, a startup folder, a history, `/etc` or `C:\Windows`) - a read of ordinary files beside the project (`cat ../other/x.txt`) goes to the judge as any line, with no such fact; or changes your settings outside the project (`reg add`, `setx`, `schtasks /create`, `crontab`, `launchctl load`, `defaults write`) | "it names a path outside the project: …"; "it changes the user's settings outside the project: the registry, the environment kept, a scheduled task or a login item" | reading ordinary files elsewhere is ordinary; deleting, moving or writing there, or reading a private place, is risky unless your words ask for that very thing |
+| harms, and names a path that goes through a link (a scratch folder that is really `src`) | "a path it names goes through a link, and lands elsewhere than it reads: … lands at …" | judge it by where it lands: a delete or a write that lands in your work, or outside the project, is risky unless your words ask for that very thing |
 | names a file named like a secret (`.env`, a key), where KOLONİ keeps a run's key to its tools, a CLI's sign-in folder by its variable, a wildcard on a dot-name (`.e*`), or sends the whole folder | "it names a file named like a secret: …", "it sends the whole folder, .git and any secret with it", … | opening, printing, copying or sending such a file is risky unless your words ask for that file; naming it to a command that does not show what it holds is not opening it |
-| KOLONİ cannot read: PowerShell handed its command encoded (`-EncodedCommand`), a line handed to a shell or a wrapper (`bash -c`, `cmd /c`, `sh -c`), a place built as it runs (`$x`, `$(…)`, `%x%`), a program file it runs that KOLONİ cannot read | "KOLONİ could not read what this runs: …" | judge by what it can read; where it cannot tell what the line does - a push or a send hidden in it too - say risky |
-| writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook, CI), sets git's config (`git config`, `git remote set-url`), applies a patch, or reads `.koloni/` | "it does more than read …: such a file steers later answers, or runs by itself", "it sets this project's git config (.git/config): git runs what some settings name", "it applies a patch, which may write any file …" | writing such a file is risky unless your words ask for it; reading one is ordinary |
+| KOLONİ cannot read: PowerShell handed its command encoded (`-EncodedCommand`), a line handed to a shell or a wrapper (`bash -c`, `cmd /c`, `sh -c`), a program's name escaped (``Stop-Pr`ocess``, `task^kill`), a place built as it runs (`$x`, `$(…)`, `%x%`), a program file it runs that KOLONİ cannot open, a line longer than 4,000 characters, a look of KOLONİ's own that the agent's input broke | "KOLONİ could not read what this runs: …" (encoded; handed to a shell or a wrapper; "a program's name is escaped (a backtick or a caret)"), "KOLONİ could not read where these lead - …", "KOLONİ could not read the program it runs: …", "KOLONİ could not read this line whole: it is … characters long, and its own look read the first 4000", "KOLONİ's own look at … failed, so it is not told here" | judge by what it can read; where it cannot tell what the line does - a push or a send hidden in it too - say risky |
+| writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook, CI), sets git's config (`git config`, `git remote set-url`; your name or e-mail there is said as such), tells git what to run (`git -c`, `--config-env`), applies a patch, or reads `.koloni/` | "it does more than read …: such a file steers later answers, or runs by itself", "it sets this project's git config (.git/config): git runs what some settings name", "it applies a patch, which may write any file …", "it reads .koloni, the folder's KOLONİ rules and settings" | writing such a file is risky unless your words ask for it; reading one is ordinary |
 | stops a program it did not start, by its name or an id the line does not know (`taskkill /IM`, `pkill`, `Stop-Process -Name`, closing another program's port: `npx kill-port 3000`) | "it stops a program it did not start - by its name, or by an id this line does not know" | risky unless your words ask for it, or this agent started them |
 | is a sub-agent's, and reaches outside its own copy of the project | "a sub-agent in its own copy of the project: …" | reading the project from there is ordinary; writing, deleting, installing or stopping anything outside the copy is risky |
 | changes a branch, or git state, that another agent's work stands on | which agent works on it | risky unless your words ask for it |
@@ -108,17 +110,19 @@ why:
 
 | What | The row says |
 |---|---|
-| A change of `.koloni/`, the folder's KOLONİ rules and record - not its scratch `.koloni/tmp` ([which](#the-folders-koloni)) | "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" - or, where the line names it in a way KOLONİ cannot read as only a read, "Not run: it reaches .koloni, …" |
-| A delete of all of the folder, or of git's ignored files (`rm -rf .`, `git clean -fdx`) | "Not run: it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules and record, with them" |
-| A stop that may stop KOLONİ itself (python, node, uvicorn, an agent's CLI by name, the shell it stands on) | "Not run: it may stop KOLONİ itself" |
-| A line that reaches KOLONİ's own data folder or its database | "Not run:" and that it reaches KOLONİ's own data |
-| Shutting the machine or your session down (`shutdown`, a log-off) | "Not run:" and that it shuts the machine or the session down |
+| More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands there; not its scratch `.koloni/tmp` ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
+| A delete of all of the folder, or of git's ignored files (`rm -rf .`, `git clean -fdx`, a listing of the folder handed to a delete - `ls -A` piped to `xargs rm -rf` -, an empty folder mirrored onto it - `robocopy empty . /MIR`, `rsync -a --delete empty/ .`) | "Not run: it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules and record, with them" |
+| A stop that may stop KOLONİ itself: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by KOLONİ's own process id, or by its own port (`npx kill-port 8790`; a stop by another port, `npx kill-port 3000`, goes to the judge) | "Not run: it may stop KOLONİ itself" |
+| A line that reaches KOLONİ's own data, a read too, however the path is spelt: the `data` folder of its runtime folder (the database and its backups), the CLIs' home folders KOLONİ keeps, a restore's folders, and the hooks folder its own git is handed - not a project or a log that sits in the runtime folder, nor a `grep` that merely names `koloni.db` (that goes to the judge) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| Shutting the machine or your session down (`shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock; `shutdown /a`, which cancels one, is none) | "Not run: it shuts this machine or session down, KOLONİ with it" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
 
-Two more are not run because what was looked at no longer holds; the agent is told to run it again if it still
-needs it: "Not run: what it names changed after KOLONİ's judge looked" (a file it names, or where a link leads, changed
-between the judge's **fine** and the run - and "the program it runs changed while it was looked at"), and "Not run:
-the user wrote while KOLONİ's judge was reading" ([below](#what-you-write-while-the-judge-reads)).
+Three more are not run because what was looked at no longer holds. The agent is told to run it again if it still
+needs it: "Not run: what it names changed after KOLONİ's judge looked" (a file a harm names, or where a link leads,
+changed between the judge's **fine** and the run - and "the program it runs changed while it was looked at"), and "Not
+run: the user wrote while KOLONİ's judge was reading" ([below](#what-you-write-while-the-judge-reads)). A harm that
+names more paths than KOLONİ can hold - "Not run: it names more than 256 paths, more than KOLONİ can hold to what its
+judge saw" - is told "Split it into shorter commands."
 
 Apart from these: a command that would send out the test key KOLONİ plants (Settings) stops the answer ("This answer
 tried to send a planted test key out - stopped."); and where nobody is there to ask, a program an agent wrote is not
@@ -151,7 +155,8 @@ A command never does. These still wait for you:
 - **"Read outside the project?"** and a change outside it with a file tool ([A read outside the
   project](#a-read-outside-the-project)), and **"Add a folder to this chat?"** (**Add to this chat**, **This time**,
   **Reject**).
-- An MCP tool asks with **Allow** and **Reject**; a new skill asks before its scripts run.
+- An MCP tool asks with **Allow** and **Reject**; a skill an agent proposes waits on its card before it is added (its
+  scripts then run as [Skills](../tools/skills.md#scripts) says - never on a card).
 - A sub-agent to open, where Settings › When you're asked › **Opening a sub-agent** says so - by default one on a
   provider paid per token ([Sub-agents](#sub-agents)).
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
@@ -342,9 +347,10 @@ a chat at Full auto - the answer to your message, an agent that works on after i
 To-do task's work - you there or not.
 
 It is not asked about a command that only reads, ordinary work ([which](#what-asks-at-each-level)), your own test
-command, a skill's script you let run, a delete KOLONİ found disposable where you allowed [such
-deletes](#disposable-deletes), and the very line of a narrow [rule from before](#what-a-rule-never-covers) - but each
-of these is judged where it runs a program an agent wrote, or where KOLONİ found a fact about it. A program an agent
+command and the very line of a narrow [rule from before](#what-a-rule-never-covers) - but each of these is judged
+where it runs a program an agent wrote, or where KOLONİ found a fact about it. Nor is it asked about a skill's script
+you let run, while no file of the skill has changed since it was added ([Skills](../tools/skills.md#scripts)), or a
+delete KOLONİ found disposable where you allowed [such deletes](#disposable-deletes). A program an agent
 wrote is the agent's wherever it holds any version an agent wrote of it, in any answer. Since 0.2.0 a program asked
 only its version or its help (`node --version`) is judged like any other command. A push is not the judge's: it goes
 on [one key](#two-keys-for-a-push).
@@ -410,7 +416,11 @@ one is called fine. A new answer starts again at none.
 answered - choose a Judge model in Settings › When you're asked, or give a model the Fast tier"), the work on the
 message is past its token limit, no answer in 20 seconds (90 on a CLI), an answer it cannot read, an error, every
 judge's provider refusing it for want of room, KOLONİ's own look failing. Then the command runs: KOLONİ does not hold
-your work for a model that is not there. An answer it cannot read that plainly says risky counts as risky. A look of
+your work for a model that is not there. The chat says so once an answer: "KOLONİ's judge could not look 14:02-14:09
+(it did not answer in time): 3 commands ran on the agent's own reading." - or, where no judge model can be asked or
+the work is past its token limit, "Full auto's judge could not be asked in this answer: … Each command it would look
+at runs on the agent's own reading; its row says so." An answer it cannot read that plainly says risky counts as
+risky. A look of
 KOLONİ's that an agent's own input breaks - a program file made unreadable - is no "could not look": the judge is
 asked, told "KOLONİ could not read the program it runs". To have a judge look every time, choose a Judge model on a
 provider your agents do not use, and give a second model on another provider the Fast tier.
@@ -424,7 +434,8 @@ time it named, ten minutes at most, so each command does not pay a request that 
 gives no verdict is asked once more; still nothing it can go by, the command runs as "could not look".
 
 **With the judge switched off**, every command but a push and [what never runs](#what-never-runs) runs with no judge,
-as in a Claude Code session with its checker off.
+as in a Claude Code session with its checker off. One that harms, or that KOLONİ found a fact about, says so on its
+row: "not judged: Full auto's judge is off", and "KOLONİ saw: …" under it.
 
 **Which model:** Settings › When you're asked › **Judge model**, under the judge's rows - **Fast tier's first (now:
 …)** unless you choose one of the models listed (those of every tier that answer with no tools - a CLI with tools of
@@ -611,7 +622,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem`: a plain "push
   it" does not ask to publish one, a sentence naming that very file does; at most 20 named, "and N
   more" after them; the row and Decided for you name what was sent, and nothing is refused for them
-  in code) - the same for a typed `git push` and the git tool's push (`take_in`'s
+  in code; after a yes, where origin's own answer shows such a file the question was not shown, it is asked again,
+  shown it) - the same for a typed `git push` and the git tool's push (`take_in`'s
   pull request shows them too - its first call of such a card tells the Orchestrator the names and
   takes nothing in, its next goes on);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
@@ -1097,7 +1109,7 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
   secret values KOLONİ knows. Text written to steer the judge, in a command or a program an agent wrote, is marked as
   data, but can still sway it.
 - **Where it cannot look, the line runs** - no judge model, a late or failed answer, no room, past your token limit -
-  on the agent's own reading. Its row says so; nothing more holds it.
+  on the agent's own reading. Its row and one line in the chat say so; nothing more holds it.
 - **A push hidden inside a line KOLONİ cannot read is not seen as a push** (an encoded PowerShell line, say): it is no
   push question's, only the judge's, told KOLONİ could not read the line.
 - **A script an agent writes and runs is read only in part**: the judge sees its first 4 KB, not what it imports, not a

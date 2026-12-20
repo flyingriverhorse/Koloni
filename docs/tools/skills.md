@@ -69,7 +69,9 @@ A skill steers every agent that has it, so give each one only to the roles that 
 Files ending in `.py`, `.js`, `.mjs`, `.cjs`, `.sh` or `.ps1` count as scripts. **Run the scripts of …
 without asking** is on by default. "Saying yes to this is agreeing to run them. Any other command is
 asked about as before, and once a file of the skill has changed since it was added its scripts are
-asked about too."
+asked about too." At Full auto, since 0.2.1, "asked about" means Full auto's judge looks at it as at any command:
+no card waits for you, and with the judge off, or where it cannot look, it runs
+([known limits](../reference/known-limits.md#commands)).
 
 A skill's scripts need the role to be able to run commands.
 

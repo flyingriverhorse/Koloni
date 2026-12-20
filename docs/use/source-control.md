@@ -393,8 +393,8 @@ a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, a
 token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you
 push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
 program of the repository's. With a
-web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
-level, as a command that reaches the internet is. What an action writes stays, a file that steers
+web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are not run ("Not run: web access
+is off on the Tools page …"), as a command that reaches the internet is not. What an action writes stays, a file that steers
 agents too (a pull that brings a `.claude/settings.json`): `git status` and the commit show it.
 
 Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop

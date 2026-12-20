@@ -322,7 +322,9 @@ messages.
   one level) is not seen as a push: it goes to Full auto's judge as any line KOLONİ could not read, and
   on its "fine" it runs as written - not held to the push question nor to the commit that was looked at.
 - Where Full auto's judge cannot look at a command (no judge model, no answer in time, a turn past its
-  token limit), the command runs on its agent's own reading; its row says so.
+  token limit), the command runs on its agent's own reading; its row and one line in the chat say so.
+- A skill's script whose files changed since the skill was added is judged as any command, never put on a card:
+  with the judge off, or where it cannot look, it runs.
 - A command that writes a file that steers later work without naming it (a script, a path it builds) is
   not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
   any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
