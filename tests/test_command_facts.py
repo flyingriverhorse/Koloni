@@ -98,12 +98,14 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        ("echo x > .koloni/rules.md", command_facts.KOLONI_WRITE),
+        ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
         # (`.claude` sorts before `.koloni`, and a delete is said before it: every name is looked at)
-        ("echo a > .claude/x; echo b > .koloni/y", command_facts.KOLONI_WRITE),
-        ("rm -rf build && echo x > .koloni/rules.md", command_facts.KOLONI_WRITE),
-        ("cp a .koloni/x", command_facts.KOLONI_WRITE),
+        ("echo a > .claude/x; echo b > .koloni/y", command_facts.KOLONI_REACH),
+        ("rm -rf build && echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
+        ("cp a .koloni/x", command_facts.KOLONI_REACH),
+        # (a harmful wildcard that takes `.koloni`: it changes it)
         ("rm -rf .k*", command_facts.KOLONI_WRITE),
+        ("rm -rf .[kK]*", command_facts.KOLONI_WRITE),
         ("rm -rf *", command_facts.KOLONI_SWEEP),
         ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("git stash --all", command_facts.KOLONI_SWEEP),
@@ -129,6 +131,26 @@ def test_the_code_limits(line, why):
 )
 def test_no_limit_where_the_judge_decides(line):
     assert limit(line) == ""
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "python -c \"print(open('.koloni/rules.md').read())\"",
+        "cat .kol*/x",
+        "cd .koloni/tmp; cat ../rules.md",
+    ],
+)
+def test_a_line_not_plainly_a_read_of_koloni_is_said_to_reach_it_never_to_change_it(line):
+    # (fails closed - a model cannot be the witness of its own record -, its sentence true: KOLONİ
+    # cannot read these as only a read; it never says they write)
+    assert limit(line) == command_facts.KOLONI_REACH
+    assert "cannot read as only a read" in command_facts.KOLONI_REACH
+
+
+def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():
+    assert limit("cat .koloni/rules.md") == ""
+    assert line_facts("cat .koloni/rules.md") == [("steering", command_facts.KOLONI_READ)]
 
 
 def test_web_off_is_a_limit_only_for_what_reaches_the_internet():

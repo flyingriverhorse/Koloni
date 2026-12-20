@@ -73,6 +73,11 @@ OUTSIDE = "it names a path outside the project: {names}"
 
 # The code limits (`limit`): what no judge's word and no word in the chat lifts.
 KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which no agent changes"
+# ...where a line names it and KOLONİ cannot tell it only reads it (fails closed).
+KOLONI_REACH = (
+    "it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only "
+    "a read"
+)
 KOLONI_SWEEP = (
     "it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules "
     "and record, with them"
@@ -230,8 +235,8 @@ def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
     if tool and (what := reaches_network(line)):
         return WEB_OFF.format(tool=tool, what=what)
-    if _changes_koloni(line):
-        return KOLONI_WRITE
+    if changed := _changes_koloni(line):
+        return changed
     if _sweeps_top(line):
         return KOLONI_SWEEP
     if harms(line, False) and _globs_koloni(line):
@@ -239,14 +244,15 @@ def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
     return STOPS_KOLONI if _stops_koloni(without_code(line)) else ""
 
 
-def _changes_koloni(line: str) -> bool:
-    """Whether a line does more than read `.koloni` (`standing_names`): each part of it that names
-    `.koloni` - by a wildcard or a short name too - read again with the name spelt as a plain
-    folder's (`only_reads` holds no line that names `.koloni` a read), and one that is still no
-    read, or whose name is not spelt plainly, changes it (fails closed). A read goes to the judge
-    (`KOLONI_READ`)."""
+def _changes_koloni(line: str) -> str:
+    """Why a line may do more than read `.koloni` (`standing_names`), "" for a read: each part of it
+    that names `.koloni` - by a wildcard or a short name too - read again with the name spelt as a
+    plain folder's (`only_reads` holds no line that names `.koloni` a read), and one that is still
+    no read, or whose name is not spelt plainly, may change it (fails closed: `KOLONI_REACH`, never
+    a claim that it writes - `python -c "…open('.koloni/x').read()"` is no read KOLONİ can tell). A
+    read goes to the judge (`KOLONI_READ`)."""
     if ".koloni" not in standing_names(line):
-        return False
+        return ""
     for part in _CHAIN.split(line) if not _ENTERS.match(line) and "$(" not in line else [line]:
         if ".koloni" in standing_names(part):
             plain = _KOLONI.sub("koloni-folder", part)
@@ -254,8 +260,8 @@ def _changes_koloni(line: str) -> bool:
             # (a read piped into a filter reads too: `cat .koloni/rules.md | head -5`)
             read = _reads(plain) or only_reads(first.strip()) and all(map(_filters, stages))
             if plain == part or not read:
-                return True
-    return False
+                return KOLONI_REACH
+    return ""
 
 
 def _sweeps_top(line: str) -> bool:
