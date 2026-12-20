@@ -17,9 +17,11 @@ equal to it. A line whose text only the user wrote is never staged.
 import difflib
 import os
 import re
+import time
 from array import array
 from bisect import bisect_left, bisect_right
 from collections import Counter
+from contextvars import ContextVar
 from itertools import accumulate
 from pathlib import Path
 
@@ -39,6 +41,13 @@ MOST_OFF = 500  # (lines that differ between two texts `_fewest` pairs: its time
 # (`_unread`: the cells of the tables that count the ways a write reads - 2000 lines, 250 of them
 # taken out among repeats, took 2.7 s here; past it, as many ways as can be)
 MOST_COUNTED = 10**6
+# (a file's look, by the wall clock, as git's own merge of a file of 1 MiB - `git.SHORT_SECONDS`:
+# code at the 4000-line cap builds in 0.5 s - 1.6 s here, ten times that is room on a loaded
+# machine; where nearly every line repeats one write took 88 s and three 171 s in the review, in a
+# thread a stopped answer cannot stop. Past it the file is refused, `WHY_SLOW`.)
+MOST_SECONDS = 15.0
+MOST_WRITES = 50  # (writes followed since HEAD, each a whole replay: past it, `WHY_WRITES`)
+_UNTIL: ContextVar[float] = ContextVar("own_stage_until", default=float("inf"))
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
 WHY_GONE = "it is not in the folder"
@@ -88,6 +97,13 @@ WHY_MANY = (
 WHY_SAVED_MANY = (
     f"over {MOST_OFF} of its lines were changed after a write of yours there, by changes KOLONİ "
     "has no record of you making: too many to follow your lines through"
+)
+WHY_SLOW = (
+    "placing your lines exactly would take too long in a file this repetitive (nearly every line "
+    "repeats)"
+)
+WHY_WRITES = (
+    f"over {MOST_WRITES} writes of yours there since its last commit: too many to follow one by one"
 )
 WHY_NONE = "no change of yours is left in it beyond what git holds already"
 WHY_UNWRITTEN = (
@@ -230,6 +246,25 @@ class Repeats(Unclear):
     """A change with more than one place: the lines around it repeat (`WHY_PLACE`)."""
 
 
+class Late(Unclear):
+    """The file's look took longer than `MOST_SECONDS` (`WHY_SLOW`)."""
+
+
+class _Matcher(difflib.SequenceMatcher):
+    """`difflib`'s, Late past the file's time: its longest-match search alone took 44 s at the cap
+    where lines of two kinds fall in runs of falling length (the review's shape)."""
+
+    def find_longest_match(self, alo=0, ahi=None, blo=0, bhi=None):
+        _late()
+        return super().find_longest_match(alo, ahi, blo, bhi)
+
+
+def _late() -> None:
+    """Late where the file's look is past its time (`built` sets it; none: no bound)."""
+    if time.monotonic() > _UNTIL.get():
+        raise Late(0)
+
+
 class Taken(Unclear):
     """A reading of a change takes out lines with no place in git's copy (`WHY_TAKEN`)."""
 
@@ -253,6 +288,7 @@ def _applied(
     pairs, done, whole, why = _Longest(before, target), None, False, None
     placeless, doubt, taken, read = False, False, None, []
     for changes in _readings(before, after):
+        _late()
         read.append(changes)
         outs = [pairs.outcomes(i1, i2, after[j1:j2]) for i1, i2, j1, j2 in changes]
         near = [
@@ -341,9 +377,7 @@ def _readings(before: list[str], after: list[str]):
     `before` and `after`) if that is not enough. Past `MOST_OFF` changed lines only `difflib`'s."""
     yield [
         (i1, i2, j1, j2)
-        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
-            None, before, after, autojunk=False
-        ).get_opcodes()
+        for tag, i1, i2, j1, j2 in _Matcher(None, before, after, autojunk=False).get_opcodes()
         if tag != "equal"
     ]
     n, m = len(before), len(after)
@@ -378,6 +412,8 @@ def _fewest(a: list[str], b: list[str]) -> dict[int, int]:
     lines that differ."""
     n, m, v, seen = len(a), len(b), {1: 0}, []
     for d in range(n + m + 1):
+        if d % 16 == 0:
+            _late()
         if d > MOST_OFF:
             raise Many(d)
         seen.append(dict(v))
@@ -466,6 +502,8 @@ class _Longest:
         a, b, n, m, hi, width = self.a, self.b, self.n, self.m, self.hi, self.width
         rows = [array("i", [_OFF]) * width for _ in range(n + 1)]
         for i in range(n + 1) if forward else range(n, -1, -1):
+            if i % 64 == 0:
+                _late()
             row, cols = rows[i], self._cols(i)
             if forward:
                 up = rows[i - 1]
@@ -514,6 +552,8 @@ class _Longest:
         both before and above another -, so the ones a pair can follow are a run of them.)"""
         ranks: list[list[tuple[int, int]]] = [[] for _ in range(self.most)]
         for x in range(self.n):
+            if x % 64 == 0:
+                _late()
             for y in self._cols(x):
                 if self._pairs(x, y, x + 1):
                     ranks[self._f(x, y)].append((x, y))
@@ -605,7 +645,7 @@ def _within(gap: list[str], lines: list[str]) -> bool:
 def _parts(was: list[str], now: list[str]) -> list[tuple[int, int]]:
     """The changed parts from `was` to `now`: each as the lines of `now` it spans (1-based, end
     included; (n, n - 1) for lines taken out after line n)."""
-    ops = difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes()
+    ops = _Matcher(None, was, now, autojunk=False).get_opcodes()
     return [(j1 + 1, j2) for tag, _i1, _i2, j1, j2 in ops if tag != "equal"]
 
 
@@ -668,12 +708,18 @@ def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | 
         (form(before).splitlines(True), form(after).splitlines(True)) for before, after in writes
     ]
     beside: list[int] = []
-    target = _own(was, there, lines, beside)
-    if isinstance(target, str):
-        return target
-    if target == was:
-        return WHY_NONE
-    own, rest = _parts(was, target), _parts(target, there)
+    until = _UNTIL.set(time.monotonic() + MOST_SECONDS)
+    try:
+        target = _own(was, there, lines, beside)
+        if isinstance(target, str):
+            return target
+        if target == was:
+            return WHY_NONE
+        own, rest = _parts(was, target), _parts(target, there)
+    except Late:
+        return WHY_SLOW
+    finally:
+        _UNTIL.reset(until)
     n, s = len(own), "" if len(own) == 1 else "s"
     said = (
         OWN_STAGED.format(path=path, n=n, s=s, rest=_said(rest))
@@ -699,6 +745,11 @@ def _own(
             if not _only_written(target, done, before, after):
                 return WHY_UNWRITTEN
             target = done
+        # (nothing of its own left - all in HEAD, or only others' lines taken out: nothing to
+        # follow, `built` says WHY_NONE)
+        return target if target == was else _standing(writes, there) or target
+    except Late:
+        return WHY_SLOW
     except Many:
         return WHY_MANY
     except Taken as unclear:
@@ -707,11 +758,6 @@ def _own(
         return WHY_PLACE.format(n=unclear.line)
     except Unclear as unclear:
         return WHY_OVERLAP.format(n=unclear.line)
-    # (nothing of its own left - all in HEAD, or only others' lines taken out: nothing to follow,
-    # `built` says WHY_NONE)
-    if target == was:
-        return target
-    return _standing(writes, there) or target
 
 
 # (`_standing`: lines of a text the chat wrote, by index; lines it took out - (lo, hi, lines):
@@ -878,7 +924,7 @@ def _first_off(one: list[str], other: list[str]) -> int:
 def _since(root: Path, path: str, rows: list[tuple]) -> list[tuple[str, str]] | str:
     """The chat's own writes of `path` since what HEAD holds of it, as texts (before, after) - those
     before the last that left the file as HEAD has it, or began from that, are in HEAD already; or
-    why they cannot be used (`WHY_DIGESTS`, `WHY_DELETED`, `WHY_WATCHED`)."""
+    why they cannot be used (`WHY_DIGESTS`, `WHY_DELETED`, `WHY_WATCHED`, `WHY_WRITES`)."""
     start = waiting.held_as(root, "HEAD", path) or set()
     cut = 0
     for n, (_kind, before_sha, after_sha, *_rest) in enumerate(rows):
@@ -890,6 +936,8 @@ def _since(root: Path, path: str, rows: list[tuple]) -> list[tuple[str, str]] | 
     # `whose` may say "probably"; this is a claim of exact lines)
     if any(row[5] == "cli" for row in rows[cut:]):
         return WHY_WATCHED
+    if len(rows) - cut > MOST_WRITES:
+        return WHY_WRITES
     texts = []
     for kind, before_sha, after_sha, before, after, _origin in rows[cut:]:
         if kind == "delete":

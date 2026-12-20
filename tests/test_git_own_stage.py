@@ -1003,3 +1003,56 @@ def test_its_write_on_the_users_lines_stages_exactly_its_own_or_says_where_it_re
         assert not [one for one in got if one.startswith("u")], (shape, base, writes, got)
         assert got == want if want is not None else beside, (shape, base, writes, there, got)
     assert staged > 800, staged
+
+
+def test_a_look_past_its_time_is_refused_and_ends_soon_after(tmp_path):
+    # (review: at the 4000-line cap, lines of two kinds in runs of falling length, `difflib`'s
+    # longest-match search alone took 44 s and one write's look 88 s, in a thread a stopped answer
+    # cannot stop. The bomb rule: ~6 KB here, in a process of its own with a time limit; the look
+    # is timed, not the interpreter's start. Unbounded this shape took 5.4 s here.)
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from tests.conftest import scaled
+
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import random, time\n"
+        "from app.agent import own_stage as o\n"
+        "rnd = random.Random(1)\n"
+        "was = [rnd.choice(['}\\n', '\\n']) for _ in range(2000)]\n"
+        "at, pos = set(), 0\n"
+        "for i in range(240):\n"
+        "    pos += max(1, 2 * (2000 // 240) * (240 - i) // 240)\n"
+        "    at.add(pos)\n"
+        "mine = [one for i, line in enumerate(was) for one in (['u\\n'] if i in at else []) + [line]]\n"
+        "users, after = was[:5] + ['v\\n'] * 20 + was[5:], mine[:5] + ['v\\n'] * 20 + mine[5:]\n"
+        "o._UNTIL.set(time.monotonic() + 0.5)\n"
+        "at = time.monotonic()\n"
+        "said = o._own(was, after, [(users, after)])\n"
+        "print(round(time.monotonic() - at, 2))\n"
+        "print(said == o.WHY_SLOW)\n",
+        encoding="utf-8",
+    )
+    assert len(probe.read_text(encoding="utf-8")) < 16_000
+    here = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    done = subprocess.run(
+        [sys.executable, str(probe)], capture_output=True, text=True, timeout=scaled(120), env=here
+    )
+    assert done.returncode == 0, done.stderr
+    took, slow = done.stdout.split()
+    assert slow == "True" and float(took) < scaled(3), done.stdout
+
+
+def test_a_file_written_more_times_than_it_follows_is_refused(repo, monkeypatch):  # noqa: F811
+    committed(repo, HEAD)
+    users(repo, TODO + HEAD)
+    rows, text = [], TODO + HEAD
+    for n in range(own_stage.MOST_WRITES + 1):
+        rows.append(wrote(repo, text, text + f"// {n}\n"))
+        text += f"// {n}\n"
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_WRITES), said
+    assert index(repo) == HEAD.encode()

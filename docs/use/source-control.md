@@ -358,6 +358,9 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
   after its writes, and the lines there repeat;
 - over 500 of the file's lines differ from git's copy, or were changed by a save of yours after one of its writes;
 - the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, or a filter runs on it;
+- placing its lines exactly would take too long in a file this repetitive - over 15 seconds, where nearly every
+  line repeats (a look at such a file took one and a half minutes before);
+- it wrote the file over 50 times since its last commit: too many writes to follow one by one;
 - KOLONİ keeps only digests of a write there, or a write of its deleted it;
 - a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked (what it saw change then can hold
   your own save too: such lines are never staged as its own);
