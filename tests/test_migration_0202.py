@@ -7,9 +7,11 @@ into `merged` for going back, which gives each project its own value from before
 
 import json
 import math
+import shutil
 import sqlite3
 import sys
 import traceback
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -67,12 +69,24 @@ def _app(db) -> tuple[dict, dict]:
     return {name: row[name] for name in DEFAULTS}, merged
 
 
+_AT_0201: dict[str, Path] = {}  # (`_built`'s)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _built(tmp_path_factory):
+    """One database at 0201 for the module, copied for each test (`_upgraded`): 201 migrations in
+    each of 97 tests ran a Windows CI part past its 45 minutes (a fresh migration takes ~60 s there)."""
+    db = tmp_path_factory.mktemp("at_0201") / "old.db"
+    command.upgrade(_config(db), "0201")
+    _AT_0201["db"] = db
+
+
 def _upgraded(tmp_path, fill, merged_before: str | None = None) -> tuple[dict, dict]:
     """The app's 20 after 0202 over projects `fill(conn)` made at 0201, and `merged` less 0200's
     entries (none where the projects agreed in 0200's settings)."""
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0201")
+    shutil.copyfile(_AT_0201["db"], db)
     with sqlite3.connect(db) as conn:
         fill(conn)
         if merged_before is not None:
@@ -630,7 +644,7 @@ def test_going_back_removes_only_its_own_keys_and_0200_still_goes_back(tmp_path)
 def test_no_row_fails_before_anything_changes(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0201")
+    shutil.copyfile(_AT_0201["db"], db)
     with sqlite3.connect(db) as conn:
         conn.execute("DELETE FROM app_settings")
     with pytest.raises(RuntimeError, match="no row 1"):
@@ -657,7 +671,7 @@ def test_a_failure_while_merging_changes_nothing_and_the_upgrade_runs_again(tmp_
     what follows it fails, and a retry would find the columns there."""
     db = tmp_path / "old.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0201")
+    shutil.copyfile(_AT_0201["db"], db)
     with sqlite3.connect(db) as conn:
         _project(conn, "a", monthly_budget=5.0)
     with monkeypatch.context() as patched:
