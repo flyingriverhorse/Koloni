@@ -19,12 +19,12 @@ pytestmark = needs_git
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
 
-def spawns(n, first=0):
-    """`n` spawn_agent calls of a Coder."""
+def spawns(n, first=0, **more):
+    """`n` spawn_agent calls of a Coder (`more`: other arguments, `round_why`)."""
     return [
         call(
             "spawn_agent",
-            {"role": "Coder", "task": "write a.py", "background": True},
+            {"role": "Coder", "task": "write a.py", "background": True, **more},
             f"s{first + at}",
         )
         for at in range(n)
@@ -189,7 +189,7 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
                 text("round 1 at work"),
                 text("one back"),
                 step(call("take_in", {"agent": "Coder 2"}, "t1")),
-                step(*spawns(2, 2)),
+                step(*spawns(2, 2, round_why="12 is far from 80: one more try")),
                 text("took Coder 2, round 2 at work"),
                 text("one back"),
                 text("round 2 done"),
@@ -207,9 +207,28 @@ def test_evolve_in_a_chat_opens_rounds_through_the_orchestrator(make_client, wai
         gate.wait_partial()
         back(client, cid, gate, at)
     lines = "\n".join(said(client, cid))
-    assert "Evolve round 1 of 2 (/evolve): best 12 (target 80). Take in the one" in lines, lines
-    assert "Evolve round 2 of 2 (/evolve): best 40 (target 80). That was its last round" in lines
+    # The round's facts, then the Orchestrator's word: it took Coder 2 in and ran another round.
+    assert (
+        "Evolve round 1 of 2 (/evolve): best 12 (target 80) - under the target you were given. 1 "
+        "round left. Yours to decide: end the evolve"
+    ) in lines, lines
+    assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80: one more try." in (
+        said(client, cid)
+    )
+    assert (
+        "Evolve round 2 of 2 (/evolve): best 40 (target 80) - under the target you were given. That "
+        "was its last round of the 2 Settings allows: no other round can be opened"
+    ) in lines, lines
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 12  # (round 1's, taken)
+    # spawn_agent takes round_why only while the evolve waits for its word.
+    offered = [
+        "round_why" in t["function"]["parameters"]["properties"]
+        for one in model.tool_args
+        for t in one
+        if t["function"]["name"] == "spawn_agent"
+    ]
+    assert offered[0] is False and True in offered, offered
+    assert not chat_candidates._wishes(client.app.state.runner)
 
 
 def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, project_dir):
@@ -455,7 +474,7 @@ def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_chan
                 text("round 1 at work"),
                 text("one back"),
                 step(call("take_in", {"agent": "Coder 2"}, "t1")),
-                step(*spawns(2, 2)),
+                step(*spawns(2, 2, round_why="12 is far from 80: one more try")),
                 text("took Coder 2, round 2 at work"),
                 text("one back"),
                 text("round 2 done"),

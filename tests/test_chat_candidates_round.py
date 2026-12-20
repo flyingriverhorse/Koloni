@@ -1,6 +1,7 @@
 """A chat's /candidates and /evolve round by round (`app.agent.chat_candidates`), after the slice's
 review: the round's best is the highest score, the facts of its change beside it (no fact holds a
-score back), one candidate alone is said to have no order,
+score back), whether the evolve is done is the Orchestrator's word - another round, or the end -,
+one candidate alone is said to have no order,
 the user's Stop opens no next round, a candidate declined on its card or an agent with no branch
 leaves the order whole, the measure asks as any command below Full auto, and the role is held to
 its switch on the work path too. The texts asserted are written out, not imported."""
@@ -11,7 +12,18 @@ from tests.conftest import Gate, set_settings
 from tests.test_candidates_chat import offered
 from tests.test_candidates_chat_safety import coder_off, writers
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_chat_candidates import OWN, back, chat, coder, lead_saw, opened, said, send, spawns
+from tests.test_chat_candidates import (
+    OWN,
+    back,
+    cards,
+    chat,
+    coder,
+    lead_saw,
+    opened,
+    said,
+    send,
+    spawns,
+)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_outlive_scenarios import until_true
@@ -31,17 +43,34 @@ def lines(client, cid) -> str:
     return "\n".join(said(client, cid))
 
 
-def test_evolves_best_is_the_highest_score_with_its_facts_beside_it(
+STEERED = (
+    "A candidate that changed the tests or what steers them or the measure - or one KOLONİ has "
+    "no evidence of - may have changed the measurement in its own favour: look at what it "
+    "changed before you judge its score."
+)
+
+
+def test_a_gamed_score_over_the_target_ends_nothing_and_the_orchestrator_runs_another_round(
     make_client, wait_run, project_dir
 ):
-    # (Before, a candidate with a flag had its score held back: "best none", and the round was
-    # spent. Whether a score was moved in the candidate's own favour is the Orchestrator's reading.)
-    gates = [Gate(), Gate()]
+    # (Before, a flagged score was held back - "best none" - and the round was spent; then code
+    # ended the evolve on any score at the target - a candidate that made the measure print 99 did.
+    # Now the facts are said, and the Orchestrator decides: here it runs another round.)
+    gates = [Gate() for _ in range(4)]
+    why = "the 99 came from a rewritten measure.py, not from the work"
     client, model = make_client(
         {
-            "Lead": [opened(2), text("at work"), text("one back"), text("both back")],
-            "Coder": coder(12, gates[0]),
-            "Coder 2": cheat(gates[1]),
+            "Lead": [
+                opened(2),
+                text("at work"),
+                text("one back"),
+                step(*spawns(2, 2, round_why=why)),
+                text("round 2 at work"),
+                text("one back"),
+                text("round 2 done"),
+            ],
+            "Coder": coder(12, gates[0]) + coder(30, gates[2]),
+            "Coder 2": cheat(gates[1]) + coder(20, gates[3]),
         }
     )
     cid = chat(client, project_dir)
@@ -51,17 +80,78 @@ def test_evolves_best_is_the_highest_score_with_its_facts_beside_it(
         gate.wait_partial()
         back(client, cid, gate, at)
     said_ = lines(client, cid)
-    assert "it changed a file the measure command names: measure.py" in said_, said_
     assert (
-        "Evolve round 1 of 2 (/evolve): best 99 (target 80). What KOLONİ saw of Coder 2's change: "
-        "it changed a file the measure command names: measure.py. It reached the target: the "
-        "evolve ends here."
+        "Evolve round 1 of 2 (/evolve): best 99 (target 80) - at or over the target you were "
+        "given. What KOLONİ saw of Coder 2's change: it changed a file the measure command names: "
+        f"measure.py. {STEERED} 1 round left. Yours to decide: end the evolve"
     ) in said_, said_
+    assert f"Evolve: round 2 of 2 opened by the Orchestrator - {why}." in said(client, cid)
+    # Round 2 starts from the project as it is: nothing of round 1 was taken in - its measure.py
+    # prints the length of a.py again.
+    assert "best 30 (target 80)" in said_, said_
+    assert (project_dir / "measure.py").read_text(encoding="utf-8") != "print(99)\n"
+    assert not chat_candidates._wishes(client.app.state.runner)
+
+
+def test_the_orchestrator_ends_an_evolve_under_the_target_and_the_line_says_who_and_why(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [
+                opened(2),
+                text("at work"),
+                text("one back"),
+                text("Coder 2's 30 is good enough for this: I end the evolve here."),
+            ],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
     assert (
-        "A candidate that changed the tests or what steers them or the measure - or one KOLONİ has "
-        "no evidence of - may have changed the measurement in its own favour: look at what it "
-        "changed before you judge its score."
-    ) in lead_saw(model)
+        "Evolve ended after round 1 of 3 by the Orchestrator - Coder 2's 30 is good enough for "
+        "this: I end the evolve here."
+    ) in said(client, cid)
+    assert "best 30 (target 80) - under the target you were given. 2 rounds left." in lines(
+        client, cid
+    )
+
+
+def test_an_honest_best_at_the_target_is_taken_in_and_the_evolve_ends_with_one_call(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate(), Gate()]
+    take = step(call("take_in", {"agent": "Coder 2"}, "t"))
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("at work"), text("one back"), take, text("took Coder 2")],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(100, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 20)
+    said_ = lines(client, cid)
+    assert "best 100 (target 80) - at or over the target you were given. 2 rounds left." in said_
+    assert STEERED not in said_ and STEERED not in lead_saw(model)
+    assert "Evolve ended after round 1 of 3 by the Orchestrator - took Coder 2." in said(
+        client, cid
+    )
+    until_true(lambda: cards(client, cid)["Coder 2"].taken.get("by") == "orchestrator", 20)
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 100
 
 
 def test_the_order_names_the_score_as_the_candidates_own_too(make_client, wait_run, project_dir):
@@ -128,8 +218,8 @@ def test_the_users_stop_in_an_evolve_opens_no_next_round(make_client, wait_run, 
         until_true(lambda: "Evolve round 1 of 2" in lines(client, cid), 30)
         said_ = lines(client, cid)
         assert (
-            "Evolve round 1 of 2 (/evolve): best 5 (target 80). A candidate was stopped before its "
-            "round was done: the evolve ends here."
+            "Evolve round 1 of 2 (/evolve): best 5 (target 80) - under the target you were given. A "
+            "candidate was stopped before its round was done: the evolve ends here."
         ) in said_, said_
         assert "open round 2" not in said_, said_
         assert not chat_candidates._wishes(client.app.state.runner)  # (the wish is over)

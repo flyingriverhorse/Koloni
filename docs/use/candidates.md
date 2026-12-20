@@ -159,26 +159,48 @@ argument names (`python run.py measure`, with `measure.py` changed) is not said 
 
 ## Evolve
 
-`/evolve` does the same round after round, each round opened by the Orchestrator: it takes in the one
-it judges best, then opens the next round from the project as it is then. KOLONİ tells it the rounds
-(**Evolve rounds**, Settings › Limits and money › **More limits**) and the target (80), and with each
-round's order adds its note - also on the answer's notebook:
+`/evolve` does the same round after round. **KOLONİ measures and counts the rounds; the Orchestrator
+decides when it is done.** KOLONİ tells it the rounds (**Evolve rounds**, Settings › Limits and money
+› **More limits**) and the target (80), and with each round's order adds its note - also on the
+answer's notebook - with the best score, whether it is at or over the target or under it, the facts
+of the best's change, and how many rounds are left:
 
 ```text
-Evolve round 1 of 4 (/evolve): best 62 (target 80). Take in the one you judge best, then open round 2 as you were told.
+Evolve round 1 of 4 (/evolve): best 99 (target 80) - at or over the target you were given. What KOLONİ
+saw of Coder 2's change: it changed a file the measure command names: measure.py. A candidate that
+changed the tests or what steers them or the measure - or one KOLONİ has no evidence of - may have
+changed the measurement in its own favour: look at what it changed before you judge its score.
+3 rounds left. Yours to decide: end the evolve - take in the one you judge best, or none, and end
+your answer saying why - or run another round: open round 2 with spawn_agent from the project as it
+is then, saying why in round_why.
 ```
 
-The best is the highest score of the round, and where its candidate changed the tests, what steers
-them or what the measure runs, the note says so beside it ("Evolve round 1 of 4 (/evolve): best 100
-(target 80). What KOLONİ saw of Coder 2's change: it changed a test file: tests/a.test.cjs. It
-reached the target: the evolve ends here."); where KOLONİ has no evidence of its change, the note
-says that ("KOLONİ has no evidence of Coder 2's change."). Only the measure ends a round: no fact holds a score
-back - whether it was earned is the Orchestrator's reading, and yours. It ends at the target, after its last round, where no
-candidate of a round has a score, or when a candidate is stopped - your Stop, **Stop
+The answer that reads it decides - the same model step whether you watch or not, with no card to
+wait for:
+
+- **Another round:** it opens the next round's candidates (`spawn_agent`, with `round_why`). They
+  start from the project as it is then, so what it took in - or left out - is their base. The chat
+  says so: "Evolve: round 2 of 4 opened by the Orchestrator - the 99 came from a rewritten
+  measure.py, not from the work."
+- **The end:** it takes in the one it judges best, or none, and ends its answer without opening
+  another round. The chat says so with its words: "Evolve ended after round 1 of 4 by the
+  Orchestrator - Coder 2's 30 is good enough for this." An answer that was stopped or failed before
+  it decided ends the evolve too, and says that.
+
+Reaching the target ends nothing by itself: a score is printed by the candidate's own code, and **a
+candidate can game a measure** - rewrite `measure.py` to print 99, change the test it should pass.
+The facts beside the best are there so that the Orchestrator - or you, reading the chat - can see
+it and go on. Where KOLONİ has no evidence of the best's change, the note says that ("KOLONİ has no
+evidence of Coder 2's change.").
+
+What still ends an evolve by itself is mechanics, never a judgement of its work: the last of the
+rounds Settings allows ("That was its last round of the 4 Settings allows: no other round can be
+opened - take in the one you judge best, or none. The evolve ends here."), a round in which no
+candidate has a score (nothing to tell a round by), and a candidate stopped - your Stop, **Stop
 everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
-measure command, `/evolve` is one round** - nothing would tell a later round better.
-Nothing stops the Orchestrator from opening more than it was told: each answer is on record, and
-every round's work waits on its own cards.
+measure command, `/evolve` is one round** - nothing would tell a later round better. Nothing is ever
+taken in by itself, and every round's work waits on its own cards. To go on after an evolve ended,
+send `/evolve` again: it starts from the project as it is.
 
 ## With Plan first on: the candidates write plans
 

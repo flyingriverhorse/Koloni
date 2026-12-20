@@ -129,7 +129,9 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // answered, or that it was told to ask in its reply, both said mid-turn (`lead_questions.NO_ANSWER_LINE`,
 // `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has no record of the Orchestrator
 // making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
-// sent after (`push_ask.NOT_PUSHED`). (An old chat's "…recipe was not used…" line is folded as any other.)
+// sent after (`push_ask.NOT_PUSHED`) - and the Orchestrator's word on an /evolve: another round, or its end
+// (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`). (An old chat's "…recipe was not used…" line is
+// folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
   /^.+'s question got no answer from the Orchestrator: /,
@@ -137,6 +139,8 @@ const UNFOLDED = [
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,
+  /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
+  /^Evolve ended after round \d+ of \d+/,
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */

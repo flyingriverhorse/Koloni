@@ -19,8 +19,10 @@ Give one job to several agents, score each result, and keep the best.
    was earned or came from a change to the tests. The others wait on their cards: take one in or
    **Discard** it yourself ([Candidates from the chat](../use/candidates.md#what-happens)).
 
-`/evolve make the search faster` goes on round after round: after each, the Orchestrator takes the
-best in and opens the next round from there, until one scores 80 or the rounds run out.
+`/evolve make the search faster` goes on round after round: after each, KOLONİ says the best score,
+whether it is at the target (80) and what the best changed, and the Orchestrator decides - take the
+best in and open the next round from there, or end the evolve - until the rounds run out. A score
+at the target ends nothing by itself: a candidate can make the measure print 99.
 
 With [Plan first](../use/plan-first.md) on, `/candidates` works differently: each candidate writes a
 plan, changing nothing; the Orchestrator tells you the plans and ends with the one it takes, which you

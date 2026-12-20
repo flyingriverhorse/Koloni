@@ -1851,6 +1851,25 @@ test('KOLONİ’s line of a push not sent stays in sight beside the fold', () =>
   expect(fold).not.toContainElement(screen.getByText(line))
 })
 
+test('KOLONİ’s lines of the Orchestrator’s word on an /evolve stay in sight beside the fold', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const again = 'Evolve: round 2 of 3 opened by the Orchestrator - the 99 came from a rewritten measure.py.'
+  const ended = 'Evolve ended after round 1 of 3 by the Orchestrator - Coder 2’s 30 is good enough.'
+  const lines = [said('k1', again), said('k2', ended), said('k3', 'Tester was not opened.')]
+  const { container } = render(
+    <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(again))
+  expect(fold).not.toContainElement(screen.getByText(ended))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
 test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, stay in sight beside the fold', () => {
   const said = (id: string, content: string): Message => ({
     ...assistantMessage(id, 'r', content),
