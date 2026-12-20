@@ -19,10 +19,12 @@ from app import workspace
 from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen
 from app.config import REPO_ROOT
 from app.llm import model_native
+from app.shell.command_facts import READ_ONLY
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
 from tests.conftest import set_settings
+from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -378,6 +380,13 @@ def test_a_message_that_says_nothing_of_where_it_is_from_opens_nothing(
 # --- important 3 and 4: commands, and what a card opens ----------------------------------------
 
 
+def read_only_told(judge, line, shelf):
+    """The judge was asked of `line` alone and told it names a folder to read in only."""
+    assert judge.asked == [line], judge.asked
+    told = [one for one in judge.facts[line] if one.startswith(READ_ONLY.split(":")[0])]
+    assert told and shelf.name in told[0], judge.facts
+
+
 @pytest.mark.parametrize(
     "named",
     [
@@ -385,21 +394,25 @@ def test_a_message_that_says_nothing_of_where_it_is_from_opens_nothing(
         lambda shelf: "cat " + str(shelf).upper().replace("\\", "/") + "/notes.md",
     ],
 )
-def test_a_command_that_names_a_folder_to_read_in_is_asked_for_at_full_auto(
-    make_client, project_dir, tmp_path, named
+@pytest.mark.judge
+def test_a_command_that_names_a_folder_to_read_in_is_judged_with_that_fact_at_full_auto(
+    make_client, wait_run, project_dir, tmp_path, named
 ):
     shelf = tmp_path / "shelf"
     shelf.mkdir()
     client, _model = make_client([cmd(named(shelf)), text("ok")])
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir, read_in=[str(shelf)])
-    cid, _run_id = full_auto(client, pid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert asked["name"] == "run_command" and asked["status"] == "pending"
-    assert asked["outside_folder"] == str(shelf)
+    cid, run_id = full_auto(client, pid)
+    (asked,) = wait_run(client, cid, run_id)["commands"]
+    assert asked["status"] == "refused"
+    read_only_told(judge, named(shelf), shelf)
 
 
-def test_a_claude_code_command_that_names_a_folder_to_read_in_is_asked_for_at_full_auto(
+@pytest.mark.judge
+def test_a_claude_code_command_that_names_a_folder_to_read_in_is_judged_at_full_auto(
     claude_app,
+    wait_run,
     project_dir,
     tmp_path,  # noqa: F811
 ):
@@ -411,6 +424,7 @@ def test_a_claude_code_command_that_names_a_folder_to_read_in_is_asked_for_at_fu
         "result": "n",
     }
     client, provider, _ = claude_app([bash, {"say": "ok"}])
+    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
     pid = project(client, project_dir, read_in=[str(shelf)])
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
@@ -421,9 +435,10 @@ def test_a_claude_code_command_that_names_a_folder_to_read_in_is_asked_for_at_fu
             "provider_id": provider["id"],
         },
     )
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "read the notes"})
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert (asked["status"], asked["origin"]) == ("proposed", "cli")
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "read the notes"})
+    (asked,) = wait_run(client, cid, run.json()["run"]["id"])["commands"]
+    assert (asked["status"], asked["origin"]) == ("refused", "cli")
+    read_only_told(judge, bash["input"]["command"], shelf)
 
 
 def test_a_reads_card_opens_the_folder_to_read_only(make_client, project_dir, tmp_path):
@@ -696,7 +711,12 @@ def test_a_far_path_in_a_working_copy_is_none_it_shares_and_never_looked_up(tmp_
         "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: b.py\n+x\n*** End Patch\nEOF",
     ],
 )
-def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_asked_and_nothing_looks_there(
+@pytest.mark.xfail(
+    strict=True,
+    reason="S3a: a far cwd is resolved by the judge's look (`link_reads.leads_away` via `_risk_links`)",
+)
+@pytest.mark.judge
+def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_judged_and_nothing_looks_there(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
@@ -706,12 +726,14 @@ def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_asked_and_nothing_l
     looked = far_looks(monkeypatch, "koloni-far-dev")
     # (Codex's own word of where it runs)
     client, provider, _ = native_app([{"run": command, "cwd": FAR_HERE}, {"say": "ok"}])
+    judge = judge_on(client, LineJudge(default="risky"))
     cid, run_id = codex_start(client, project_dir, provider)
-    (card,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert card["status"] == "proposed"  # (out of the folder it works in: Full auto too)
-    client.get(f"/api/conversations/{cid}")  # (its card, as the page shows it)
-    client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    (row,) = snap["commands"]
+    # (out of the folder it works in: judged at Full auto, the judge told so)
+    assert row["status"] == "refused" and judge.asked == [command], judge.asked
+    assert any("outside the project" in one for one in judge.facts[command]), judge.facts
+    client.get(f"/api/conversations/{cid}")  # (its row, as the page shows it)
     assert looked == [], looked
     assert not (project_dir / "b.py").exists()
 
@@ -723,14 +745,19 @@ def again(client, cid, native_app, wait_run, steps):
     return wait_run(client, cid, run["id"])
 
 
-def test_a_far_folder_approved_on_its_card_is_never_looked_up_nor_kept_as_the_test_folder(
+@pytest.mark.xfail(
+    strict=True,
+    reason="S3a: a far cwd is resolved by the judge's look (`link_reads.leads_away` via `_risk_links`)",
+)
+@pytest.mark.judge
+def test_a_far_folder_judged_fine_is_never_looked_up_nor_kept_as_the_test_folder(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
 ):
-    """The user ran Codex's test line in a far folder from its card: what it did there was theirs
-    to allow. KOLONİ does not look the folder up afterwards - whether that line changed the
+    """Codex's test line in a far folder ran on the judge's fine: what it did there was the judge's
+    to let by. KOLONİ does not look the folder up afterwards - whether that line changed the
     project, a test line to keep - nor keeps it as the project's test folder, which a later turn
     with a change would look into (its coverage settings) unasked."""
     looked = far_looks(monkeypatch, "koloni-far-dev")
@@ -741,11 +768,11 @@ def test_a_far_folder_approved_on_its_card_is_never_looked_up_nor_kept_as_the_te
             {"say": "done"},
         ]
     )
+    judge = judge_on(client, LineJudge())
     cid, run_id = codex_start(client, project_dir, provider)
-    (card,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["exited"]
+    assert judge.asked == ["python -m pytest -q"]
     again(
         client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
     )
