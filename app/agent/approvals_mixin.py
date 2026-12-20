@@ -669,7 +669,7 @@ class ApprovalsMixin:
         # Web off on the Tools page, a change of `.koloni`, a stop of KOLONİ: never run; else Full
         # auto's judge (where it runs: its copy, else the project).
         seen = copy.root if copy is not None else root
-        judged = self._limited(command, at) or await self._risk_judged(
+        judged = self._limited(command, at, urls) or await self._risk_judged(
             ctx,
             command,
             at,

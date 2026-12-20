@@ -171,3 +171,6 @@ def test_web_off_is_a_limit_only_for_what_reaches_the_internet():
     assert limit("curl https://x.example", {"http_request"}).startswith("web access is off")
     assert limit("pytest -q", {"http_request"}) == ""
     assert limit("curl https://x.example") == ""
+    # (what a CLI says its command may reach - Copilot's possibleUrls - counts as in the line)
+    said = limit("python fetch.py", {"http_request"}, ["https://x.test/data"])
+    assert said.startswith("web access is off") and "x.test" in said

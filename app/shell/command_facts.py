@@ -224,7 +224,7 @@ def _harmful(plain: str) -> list[tuple[str, str]]:
     return facts
 
 
-def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
+def limit(line: str, off: frozenset[str] | set[str] = frozenset(), urls: Sequence[str] = ()) -> str:
     """Why KOLONİ does not run a line whatever is said of it, "" for none - the few limits kept in
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
     off) for a line that reaches the internet; a change of `.koloni` - more than a read
@@ -233,7 +233,8 @@ def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
     its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
     an interpreter is handed - `child.kill()` there is the judge's to read)."""
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
-    if tool and (what := reaches_network(line)):
+    # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
+    if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
     if changed := _changes_koloni(line):
         return changed

@@ -532,11 +532,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
 
-    def _limited(self: "AgentRunner", command: str, cwd: str | None) -> dict | None:
+    def _limited(
+        self: "AgentRunner", command: str, cwd: str | None, urls: Sequence[str] = ()
+    ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
         on the Tools page, a change of `.koloni`, a stop of KOLONİ), as its record (`not_run`); None
         for none. Never the judge's to lift, nor the user's on Not done."""
-        why = command_facts.limit(with_cwd(command, cwd), set(self._off()))
+        why = command_facts.limit(with_cwd(command, cwd), set(self._off()), urls)
         return not_run(why) if why else None
 
     async def _risk_judged(
