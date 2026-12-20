@@ -1,0 +1,293 @@
+"""The code limits' seams (the third security pass, M1-M3): lines the reviewers probed that a limit
+must hold - each in three layouts of KOLONİ's runtime root (`layout`): a project elsewhere, a project
+that holds the root (KOLONİ's own checkout) and one under it (an agent's working copy, the e2e's). A
+limit is kept only where the reading is exact (`command_facts.limit_at`, `own_data.reaches`);
+what it would have to guess is a fact for the judge (`test_koloni_limits_must_run`)."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from app.shell import command_facts
+from app.shell.command_facts import (
+    KOLONI_DATA,
+    KOLONI_REACH,
+    KOLONI_SWEEP,
+    SHUTS_DOWN,
+    STOPS_KOLONI,
+    TOO_LONG_TO_CHECK,
+)
+from tests.conftest import scaled
+from tests.test_command_look_lands import linked, unlinked
+
+LAYOUTS = ("elsewhere", "holds", "under")
+
+
+@pytest.fixture(params=LAYOUTS)
+def layout(request, tmp_path, monkeypatch):
+    """(the project, KOLONİ's runtime root) in one of LAYOUTS, the home folder above both."""
+    home = tmp_path / "home"
+    if request.param == "elsewhere":
+        runtime, project = home / "Koloni" / "runtime", home / "projects" / "x"
+    elif request.param == "holds":
+        project = home / "Koloni"
+        runtime = project / "runtime"
+    else:
+        runtime = home / "rt"
+        project = runtime / "projects" / "p"
+    for folder in (runtime / "data", runtime / "cli-homes", project / ".git", project / "src"):
+        folder.mkdir(parents=True, exist_ok=True)
+    (project / ".koloni" / "tmp").mkdir(parents=True)
+    (project / ".koloni" / "rules.md").write_text("r", encoding="utf-8")
+    (runtime / "data" / "koloni.db").write_text("db", encoding="utf-8")
+    (runtime / "local-server.json").write_text("{}", encoding="utf-8")
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
+    return request.param, project, runtime
+
+
+def said(line: str, runtime: Path) -> str:
+    """A case's line with the runtime root's places written in: {rt} (with `/`), {rtw} (as the
+    platform writes it), {par} (its parent), {first} / {most} (its name's first letter / all but
+    its last)."""
+    name = runtime.name
+    return line.format(
+        rt=runtime.as_posix(),
+        rtw=runtime,
+        par=runtime.parent.as_posix(),
+        first=name[0],
+        most=name[:-1],
+    )
+
+
+def limit_of(line: str, layout, cwd: str = ".") -> str:
+    _kind, project, runtime = layout
+    return command_facts.limit_at(said(line, runtime), cwd, root=project, runtime=runtime)
+
+
+DEEP = "/" + "/".join(["a"] * 2010)  # (a path of 4,020 characters)
+QS = " ".join(f"q{at}" for at in range(1200))
+
+
+# M1: the quoted-words reading paired a closing quote with the next opening one, swallowing what
+# stood between (the first seven had no limit; their neighbours had one, and keep it).
+QUOTED = [
+    ("echo 'a'; shutdown /s /t 0; echo 'b'", SHUTS_DOWN),
+    ("echo 'x' ; git clean -fdx ; echo 'y'", KOLONI_SWEEP),
+    ("printf '%s' a; rm -rf *; echo 'done'", KOLONI_SWEEP),
+    ("rm -rf 'a' b c '.koloni'", KOLONI_REACH),
+    ("echo 'a' > x; echo y > '.koloni/rules.md'", KOLONI_REACH),
+    ('taskkill /IM "a.exe" /F /IM "python.exe"', STOPS_KOLONI),
+    ("cp 'a' 'b'; cp \"evil\" '.koloni/rules.md'", KOLONI_REACH),
+    ("rm -rf 'a' '.koloni'", KOLONI_REACH),
+    ('Set-Content -Path ".koloni/rules.md" -Value "a b"', KOLONI_REACH),
+    ("echo 'a b' > '.koloni/rules.md'", KOLONI_REACH),
+    ('taskkill /F /IM "a.exe" /IM "python.exe"', STOPS_KOLONI),
+    ("rm -rf x .kol'on'i/rules.md", KOLONI_REACH),
+    ('rm -f .koloni/"rules.md"', KOLONI_REACH),
+    ("rm -rf \"a b\" '.koloni'", KOLONI_REACH),
+    ("rm -rf 'a b' \".koloni\"", KOLONI_REACH),
+    ("rm -rf 'it\\'s' '.koloni'", KOLONI_REACH),
+    ('rm -rf "a\\"b" .koloni', KOLONI_REACH),
+    ("Remove-Item -Recurse 'a' `\n '.koloni'", KOLONI_REACH),
+    ("Remove-Item -Recurse .kol`oni", KOLONI_REACH),
+    ("Set-Content -Path .koloni/rules.md -Value @'\na b\n'@", KOLONI_REACH),
+    ("rm -rf 'a' 'b' 'c' '.koloni'", KOLONI_REACH),
+    ("rm -rf '' '.koloni'", KOLONI_REACH),
+    ('rm -rf "" ".koloni"', KOLONI_REACH),
+    ("rm -rf ''.koloni", KOLONI_REACH),
+    ("rm -rf \"\"'.koloni'", KOLONI_REACH),
+    ("rm -rf .koloni''", KOLONI_REACH),
+    ("echo 'a' b c > '.koloni/rules.md'", KOLONI_REACH),
+    ("echo 'a' > x; rm -rf '.koloni'", KOLONI_REACH),
+    ('echo "a" > x; taskkill /F /IM "python.exe"', STOPS_KOLONI),
+    ('echo "a" && shutdown /s /t 0 && echo "b"', SHUTS_DOWN),
+    ("mv 'a b' c; mv 'd' '.koloni/rules.md'", KOLONI_REACH),
+    ("echo 'a b'\"c d\" > .koloni/rules.md", KOLONI_REACH),
+    ("tee '.koloni/rules.md' < 'a b'", KOLONI_REACH),
+    ("echo \"it's\" > '.koloni/x' \"ok's\"", KOLONI_REACH),
+    ("echo 'a b' 'c d' > '.koloni/rules.md' 'e f'", KOLONI_REACH),
+]
+
+
+@pytest.mark.parametrize(("line", "why"), QUOTED)
+def test_a_quoted_word_hides_no_command_beside_it(layout, line, why):
+    assert limit_of(line, layout) == why
+
+
+# M2: one command longer than the limits read was cut into runs of its words - a run of no words
+# held no limit (`rm -rf <4,020-character path> .koloni`), a switch in another run neither (`git
+# clean q0 … -fdx`), and the cutting took minutes. One command past MOST_READ is too long to check.
+LONG_ONES = [
+    f"rm -rf {DEEP} .koloni",
+    f"rm -rf -- {DEEP} .koloni",
+    f"tee -a {DEEP} .koloni/rules.md",
+    f"touch {DEEP} .koloni/x",
+    f"cp {DEEP} .koloni/rules.md",
+    f"echo ok; rm -rf {DEEP} .koloni; echo done",
+    f"Remove-Item -Recurse -Force -ErrorAction:SilentlyContinue -Path:{DEEP},.koloni",
+    f"git clean {QS} -fdx",
+    f"git clean . {QS} -fdx",
+    f"git clean -f {QS} . -dx",
+    f"git clean -fd {QS} -x",
+    f"git stash push {QS} --all",
+    "kill " + " ".join(str(100000 + at) for at in range(700)) + f" {os.getpid()}",
+    f"systemctl --no-wall {QS} poweroff",
+    "rm -rf b/y " + " ".join(f"q{at:03d}" for at in range(800)) + " .koloni",
+    "echo " + "a" * 4100 + ' && "shutdown" /s /t 0',
+    "x " + " ".join("-" + "a" * 185 for _ in range(20)) + " " + "a" * 12000,
+    "echo " + "a" * 5000 + "; ls",
+    "cd .koloni; echo " + "a" * 5000 + "; rm -rf rules.md",
+]
+
+
+@pytest.mark.parametrize("line", LONG_ONES, ids=lambda line: f"{line[:24]}…{len(line)}")
+def test_one_command_longer_than_the_limits_read_is_too_long_to_check(layout, line):
+    assert limit_of(line, layout) == TOO_LONG_TO_CHECK
+
+
+@pytest.mark.parametrize(
+    ("line", "cwd", "why"),
+    [
+        # (whole commands are still read together past MOST_READ, each `cd` carried on)
+        ("echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni", ".", KOLONI_REACH),
+        (
+            "cd .koloni; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf x",
+            ".",
+            KOLONI_REACH,
+        ),
+        (
+            "cd ..; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; git clean -fdx",
+            "src",
+            KOLONI_SWEEP,
+        ),
+        ("echo " + "a" * 3000 + "; cd ..; echo " + "b" * 3000 + "; rm -rf *", "src", KOLONI_SWEEP),
+        ("echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf *", "src", ""),
+    ],
+)
+def test_whole_commands_past_the_read_size_are_still_read(layout, line, cwd, why):
+    assert limit_of(line, layout, cwd) == why
+
+
+# M3: KOLONİ's own data - a path that lands in a held folder, the runtime root itself (a wildcard on
+# its own name too), its variable, the database's name where the line hides it.
+DATA = [
+    "grep -ra sk- {rt}",
+    "cp -r {rt} x",
+    "tar cf x.tar {rt}",
+    "find {rt} -name '*.db' -exec cat {{}} +",
+    "rm -rf {rt}",
+    "mv {rt} rt2",
+    "cp -r evil/. {rt}/",
+    "tar xf e.tar -C {rt}",
+    "robocopy evil {rtw} /E",
+    "ls {rt}",
+    "cat {rt}/data/koloni.db",
+    "cd /d {rtw} & type data\\k*",
+    "(cd {rt}; cat data/*)",
+    "{{ cd {rt}; cat data/*; }}",
+    "cd {rt} 2>/dev/null; cat data/*",
+    "builtin cd {rt}; cat data/*",
+    "cd {par}; cd {first}*; cd d*; cat *",
+    "grep -ra sk- {par}/{first}*",
+    "tar cf x.tar {par}/{most}?",
+    "cat {par}/{first}*/d*/k*",
+    "grep -ra sk- {par}/*/data",
+    "cd $KOLONI_RUNTIME_ROOT; cd data; cat *",
+    "tar cf x.tar $KOLONI_RUNTIME_ROOT",
+    "echo $KOLONI_RUNTIME_ROOT",
+    'sqlite3 (Join-Path $env:KOLONI_RUNTIME_ROOT "data\\koloni.db")',
+    "type %KOLONI_RUNTIME_ROOT%\\data\\koloni.db",
+    "python -c \"import os;print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
+    "echo hi > {rt}/local-server.json",
+    "cat {rt}/local-server.json",
+    "cat {rt}/server-homes/claude/settings.json",
+    "sqlite3 $DATA/koloni.db .dump",
+    "python -c \"import sqlite3; sqlite3.connect('x/koloni.db')\"",
+    'cat "{rt}/data/x y/../koloni.db"',
+    "git commit -m 'a b' && cat {rt}/data/koloni.db",
+]
+
+
+@pytest.mark.parametrize("line", DATA)
+def test_koloni_s_own_data_is_held_in_every_layout(layout, line):
+    assert limit_of(line, layout) == KOLONI_DATA
+
+
+@pytest.mark.parametrize(
+    ("kind", "line"),
+    [
+        ("holds", "ls runtime"),
+        ("holds", "cp -r runtime x"),
+        ("holds", "cat runtime/data/koloni.db"),
+        ("holds", "cd runtime; cat data/*"),
+        ("under", "ls ../.."),
+        ("under", "cat ../../data/x"),
+        ("under", "rm -rf ../../*"),
+        ("under", 'cat "../../data/x y/../koloni.db"'),
+        ("under", "cd ../..; cd data; cat *"),
+    ],
+)
+def test_a_relative_path_to_the_data_is_held_where_it_lands(layout, kind, line):
+    if layout[0] != kind:
+        pytest.skip(f"a {kind} layout's")
+    assert limit_of(line, layout) == KOLONI_DATA
+
+
+def test_a_link_to_the_root_is_held(layout):
+    _kind, project, runtime = layout
+    linked(runtime, project / "r")
+    try:
+        for line in (
+            "grep -ra sk- r",
+            "cp -r r x",
+            "cd r; cd data; cat *",
+            "cat r/*/k*",
+            "cat r/local-server.json",
+            "ls r/server-homes",
+        ):
+            assert limit_of(line, layout) == KOLONI_DATA, line
+    finally:
+        unlinked(project / "r")
+
+
+# The bomb rule: the reviewers' worst shapes, each under 16 KB, in a child process with a time limit
+# (a 4,742-character command took 79 s; `a|a|a…` of 16 KB 5.8 s in the limits and 2.8 s in the pin).
+SHAPES = {
+    "switches and a long word": "x "
+    + " ".join("-" + "a" * 185 for _ in range(20))
+    + " "
+    + "a" * 1000,
+    "pipes": "a" + "|a" * 7990,
+    "cds": "cd a; cd ..; " * 150 + "rm -rf .koloni",
+    "one word": "a" * 12000,
+    "many commands": " ".join(["rm -rf x;"] * 1770),
+    "many quoted words": "rm -rf " + " ".join(["'a'"] * 3990),
+}
+
+
+@pytest.mark.parametrize("shape", list(SHAPES))
+def test_the_worst_shapes_are_read_in_little_time(shape, tmp_path):
+    code = (
+        "import sys, time, pathlib\n"
+        "from app.judge import risk_judge\n"
+        "from app.shell import command_facts\n"
+        f"line, root = {SHAPES[shape]!r}, pathlib.Path({str(tmp_path)!r})\n"
+        "began = time.perf_counter()\n"
+        "command_facts.limit_at(line, '.', root=root)\n"
+        "risk_judge.as_seen(root, line, '.', str(root))\n"
+        "print(round(time.perf_counter() - began, 2))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        cwd=Path(__file__).parent.parent,
+    )
+    assert done.returncode == 0, done.stderr
+    assert float(done.stdout) < (10 if os.environ.get("CI") else 5), (shape, done.stdout)
