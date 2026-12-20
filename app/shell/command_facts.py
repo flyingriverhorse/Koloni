@@ -284,14 +284,33 @@ def limit(
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
-    if changed := _changes_koloni(line):
+    shell = as_shell_splits(line)
+    if changed := _changes_koloni(shell):
         return changed
-    if _sweeps_top(line):
+    if _sweeps_top(shell):
         return KOLONI_SWEEP
-    if harms(line, False) and _globs_koloni(line):
+    if harms(shell, False) and _globs_koloni(shell):
         return KOLONI_WRITE
-    return STOPS_KOLONI if _stops_koloni(without_code(line)) else ""
+    return STOPS_KOLONI if _stops_koloni(without_code(shell)) else ""
 
+
+# A quoted text with words in it (a space between two letters): a commit's message, an echo's or a
+# search's words - one argument to its program (not `".koloni "`, whose end Windows trims).
+_QUOTED_WORDS = re.compile(r"'[^']*\S\s+\S[^']*'|" + r'"[^"]*\S\s+\S[^"]*"')
+
+
+def as_shell_splits(line: str) -> str:
+    """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
+    quoted text with words in it (`_QUOTED_WORDS`) an empty argument - `commands._parts` splits
+    inside quotes, as a line handed on is split, which fails closed for the judge, never for a
+    limit: `git commit -m 'Add a file; rm -rf / ...'` is a commit, no sweep. As it is where a part
+    hands a line on (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`_CODE`),
+    or PowerShell an encoded one: there quoted text runs.
+    shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
+    alone (it harms: asked) - read such a path's words if one is seen."""
+    if runs_another(line) or _CODE.search(line) or _ENCODED.search(line):
+        return line
+    return _QUOTED_WORDS.sub('""', line)
 
 
 def _changes_koloni(line: str) -> str:
