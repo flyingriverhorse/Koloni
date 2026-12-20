@@ -908,6 +908,12 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
     return why
 
 
+def _reached_by(provider: Provider) -> tuple:
+    """What a provider is reached by - its address, key, program and options: a reading of it
+    is of these (`availability`; a change clears it, `patch_provider`)."""
+    return provider.base_url, provider.api_key, provider.executable, provider.options
+
+
 @router.get(
     "/{provider_id}/availability",
     response_model=AvailabilityOut,
@@ -951,6 +957,7 @@ async def availability(
     )
     told: dict = {"installed": None}
     why = None  # why none of them can be used
+    read_as = _reached_by(provider)
     if kind in CLI_NAMES:
         why = await _cli_ready(request, provider, told)
     elif kind == "anthropic" and not provider.api_key:
@@ -963,7 +970,10 @@ async def availability(
     # As the page says it. A list nothing answered for: its server is not answering - for a
     # while, as one started later answers; a status or an answer that is no list says
     # nothing of its chat, which may work without /models.
-    if why:
+    session.refresh(provider)
+    if _reached_by(provider) != read_as:  # (changed as it was read: how it looked is the old one's)
+        pass
+    elif why:
         down[provider.id] = ({"needs an API key": "without an API key"}.get(why, why), None)
     elif failed and failed.startswith(UNREACHABLE):
         down[provider.id] = ("not answering", monotonic() + LIST_DOWN_SECONDS)

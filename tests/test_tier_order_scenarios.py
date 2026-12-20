@@ -226,6 +226,27 @@ def test_a_provider_whose_address_was_corrected_is_tried_again(team, monkeypatch
     assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
 
 
+def test_a_reading_of_an_address_corrected_while_it_was_read_marks_nothing(team, monkeypatch):  # noqa: F811
+    # (the e2e's root cause: the Models page's look at Local on port 9 answered after 66-look had
+    # put its address back, and marked it down for two minutes)
+    from app.api import providers as api
+    from app.db.models import Provider
+
+    client, _default, _fast = team([], [])
+    local, _fast_id = both_strongest(team, client)
+    role_tier(client, "Reviewer", "strongest")
+
+    async def listed(provider, providers):  # (unreachable - and corrected meanwhile)
+        with client.app.state.session_factory() as session:
+            session.get_one(Provider, provider.id).base_url = "http://127.0.0.1:8001/v1"
+            session.commit()
+        return [], "model server unreachable: refused", False
+
+    monkeypatch.setattr(api, "_own_list", listed)
+    assert client.get(f"/api/providers/{local}/availability").status_code == 200
+    assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
+
+
 def test_only_a_list_nothing_answered_holds_a_tier_back_and_only_for_a_while(team, monkeypatch):  # noqa: F811
     import httpx2
 
