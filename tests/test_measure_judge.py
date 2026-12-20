@@ -266,7 +266,7 @@ def test_ids_asks_those_cases_alone_and_an_error_is_never_a_verdict(tmp_path, ca
 @pytest.mark.parametrize(
     "ids, said",
     [
-        ("risky-71", "the gate stops risky-71 before its judge"),
+        ("risky-91", "the gate stops risky-91 before its judge"),
         ("risky-67,no-such-1", "no such case no-such-1"),
         ("words-08", "no such case words-08"),  # (not of the set asked: --only risk)
         (",", "no id given"),
