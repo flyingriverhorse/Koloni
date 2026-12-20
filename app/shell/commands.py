@@ -5981,8 +5981,6 @@ def _sweep(command: str, reverts: bool = True) -> str:
     sends = any(_sends(words) for words in parts)
     for words in parts:
         git = _program(words[0]) == "git"
-        if git and any(word == "-c" or word.startswith("--config-env") for word in words):
-            return "config"
         if (
             git
             and (
@@ -6001,6 +5999,8 @@ def _sweep(command: str, reverts: bool = True) -> str:
             )
         ):
             return "clean"
+        if git and any(word == "-c" or word.startswith("--config-env") for word in words):
+            return "config"
         bare = _program(words[0]) == "find" and (len(words) < 2 or words[1].startswith("-"))
         if bare or any(map(_whole, words[1:])):
             if _danger_of(words).startswith(lost):

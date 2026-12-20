@@ -490,7 +490,7 @@ def limit(
 # A line that shuts the machine or the session down (`shutdown /a`, `shutdown -c` cancel one: none).
 _SHUTS_DOWN = re.compile(
     r"(?i)(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:shutdown(?:\.exe)?(?!\s+(?:/a|-a|-c)\b)|restart-computer|stop-computer"
-    r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl\s+(?:poweroff|reboot"
+    r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl(?:\s+-\S+)*\s+(?:poweroff|reboot"
     r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
 )
 # A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.

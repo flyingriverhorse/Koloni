@@ -323,7 +323,12 @@ def holders(line: str, root: Path | None = None, runtime: Path | None = None) ->
     found = [
         spelt
         for part, spelt, landed in _places(line, root, own)
-        if spelt and landed is not None and _WHOLE.search(part) and _above(landed, roots)
+        # (a lone `\` is sh's escape of a `;` - `find . -exec cat {} \;` - far more often than
+        # cmd's top of the drive)
+        if spelt not in ("", "\\")
+        and landed is not None
+        and _WHOLE.search(part)
+        and _above(landed, roots)
     ]
     return list(dict.fromkeys(found))
 

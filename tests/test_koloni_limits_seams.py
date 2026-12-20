@@ -117,6 +117,18 @@ QUOTED = [
 ]
 
 
+# (and the reviewers' short forms an exact reading holds: git told a setting before its clean, a
+# switch before systemctl's poweroff)
+QUOTED += [
+    ("git -c a=b clean -fdx", KOLONI_SWEEP),
+    ("git -C . clean -fdx", KOLONI_SWEEP),
+    ("git --no-pager clean -fdx", KOLONI_SWEEP),
+    ("git clean -fd q1 q2 -x", KOLONI_SWEEP),
+    ("git clean -fdx -e -n", KOLONI_SWEEP),
+    ("systemctl --no-wall poweroff", SHUTS_DOWN),
+]
+
+
 @pytest.mark.parametrize(("line", "why"), QUOTED)
 def test_a_quoted_word_hides_no_command_beside_it(layout, line, why):
     assert limit_of(line, layout) == why

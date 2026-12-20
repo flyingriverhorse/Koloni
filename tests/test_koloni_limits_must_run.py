@@ -100,6 +100,8 @@ ORDINARY = [
     "cp -r ../other/* x",
     "grep -r foo src/*",
     "echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; ls",
+    "git clean -n -x -d",
+    "find . -name .env -exec cat {} \\;",
     # (a folder above the root taken whole: a fact for the judge, never a limit - M3)
     "cp -r {par} x",
     "tar cf x.tar {par}",
@@ -152,7 +154,14 @@ def test_a_folder_that_holds_the_data_taken_whole_is_told_the_judge(layout, kind
 
 
 @pytest.mark.parametrize(
-    "line", ["grep -r foo src", "rm -rf build", "ls ~", "cat ../other/README.md"]
+    "line",
+    [
+        "grep -r foo src",
+        "rm -rf build",
+        "ls ~",
+        "cat ../other/README.md",
+        "find src -exec cat {} \\;",
+    ],
 )
 def test_no_such_fact_where_no_folder_that_holds_it_is_taken_whole(layout, line):
     assert "own_data" not in _facts(line, layout)
