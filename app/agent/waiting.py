@@ -312,6 +312,13 @@ def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, s
     return look, BRANCH_OVER_USERS_LEAD.format(files=paths_said(held)) if held else ""
 
 
+def and_lead(named: str | None, lead: str | None) -> str | None:
+    """take_in's first call of a branch that holds files named like secrets (`NAMED_TOLD`, `named`)
+    and began over uncommitted edits (`lead_look`'s words, `lead`): both said in one call, so its
+    next one after its commit goes in. `named` alone where there is no `lead` (or "": let go)."""
+    return f"{named}; and {lead}" if named and lead else named
+
+
 def merged_over(name: str, files: list[str], sha: str) -> str:
     """`MERGED_OVER`: KOLONİ's line where take_in merged a branch over uncommitted changes it took,
     by its record, for the chat Orchestrator's own (`lead_look`'s "own_over")."""
