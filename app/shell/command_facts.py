@@ -75,6 +75,25 @@ SCRATCH_NOT_KNOWN = (
     "scratch, from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
+# What an agent's input broke of KOLONİ's own look (B1 of the s3a fix round): told, and the line
+# asked - "could not look → runs" is for a judge absent or broken, never for an input that breaks
+# the look.
+UNREAD_PROGRAM = "KOLONİ could not read the program it runs: {names}"
+LOOK_CUT = "KOLONİ's own look at {what} failed, so it is not told here"
+LOOKS = {
+    "words": "the line's words",
+    "git": "the git repository where it runs",
+    "links": "the links where it runs",
+    "program": "the file it runs",
+    "orders": "its words for orders to a model",
+    "held": "where the paths it names lead",
+}
+
+
+def look_cut(what: str) -> tuple[str, str]:
+    """The `unread` fact of a look of KOLONİ's own that an input broke (`LOOKS`' key)."""
+    return "unread", LOOK_CUT.format(what=LOOKS[what])
+
 
 # The code limits (`limit`): what no judge's word and no word in the chat lifts.
 KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which no agent changes"

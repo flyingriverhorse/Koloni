@@ -342,14 +342,19 @@ def prompt(
     facts = command.get("facts") or ()
     told = "".join(GUIDANCE[kind] for kind in GUIDANCE if any(one[0] == kind for one in facts))
     asked = asked.replace(_HARM_ENDS, _HARM_ENDS + told, 1) if told else asked
-    return asked.format(
-        sections=judge.sections(said),
-        earlier=json.dumps(earlier, ensure_ascii=False) if earlier else "(none)",
-        program=shown,
-        facts=facts_block(facts),
-        command=json.dumps(
-            {key: value for key, value in command.items() if key != "facts"}, ensure_ascii=False
-        ),
+    # (a lone surrogate - a CLI's JSON may hold "\ud83d" alone - is no UTF-8: the request with it
+    # failed, "could not look" - shown as the replacement character, `judge.whole`)
+    return judge.whole(
+        asked.format(
+            sections=judge.sections(said),
+            earlier=json.dumps(earlier, ensure_ascii=False) if earlier else "(none)",
+            program=shown,
+            facts=facts_block(facts),
+            command=json.dumps(
+                {key: value for key, value in command.items() if key != "facts"},
+                ensure_ascii=False,
+            ),
+        )
     )
 
 
@@ -667,4 +672,4 @@ def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> d
 def leads_at(root: Path, command: str, cwd: str | None, project: str | None) -> str:
     """The digest of where the paths a line names land through links (`link_reads.leads_away`)."""
     led = link_reads.leads_away(command, root, cwd or ".", Path(project) if project else None)
-    return hashlib.sha256(led.encode()).hexdigest()
+    return hashlib.sha256(led.encode(errors="surrogatepass")).hexdigest()

@@ -33,7 +33,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import masking, no_room, push_ask, push_judge, risk_judge
+from app.judge import as_json, masking, no_room, push_ask, push_judge, risk_judge
 from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (named here too)
 from app.judge.risk_judge import RUN_AGAIN, as_seen, not_run
 from app.llm import raw
@@ -132,6 +132,12 @@ NOT_LOOKED_PUSH = (
 NOT_ASKED_LINE = (
     "Full auto's judge could not be asked in this answer: {why}. Each command it would look at "
     "runs on the agent's own reading; its row says so."
+)
+#  ...and of each other reason a command ran where it could not look (a late, unreadable or failed
+# answer, KOLONİ's own look failing): said once an answer for each (R1 of the s3a fix round).
+UNLOOKED_LINE = (
+    "KOLONİ's judge could not look at a command of this answer ({why}): it ran on the agent's own "
+    "reading; its row says so."
 )
 CHANGED = "the program it runs changed while it was looked at"
 # (its "fine" was to words of the user's that changed while it read them - asked once more)
@@ -500,6 +506,53 @@ def _refused(judged: object) -> bool:
     )
 
 
+def _looked(what: str, unread: list[tuple[str, str]], fallback, look, *args):
+    """`look(*args)` - a look of KOLONİ's own at what an agent made: its line, the disk it names -,
+    or, where it raised, `fallback` and an `unread` fact into `unread` (`command_facts.look_cut`):
+    an agent's input may break such a look (a file held unreadable, a word a parser chokes on), and
+    then its line is asked, never run as "could not look" (B1 of the s3a fix round)."""
+    try:
+        return look(*args)
+    except Exception:
+        log.warning("KOLONİ's own look at %s failed", what, exc_info=True)
+        if (fact := command_facts.look_cut(what)) not in unread:
+            unread.append(fact)
+        return fallback
+
+
+def _first_look(
+    command: str,
+    cwd: str | None,
+    root: Path,
+    known: bool,
+    scratch: str | None,
+    unread: list[tuple[str, str]],
+) -> tuple[bool, bool, bool]:
+    """KOLONİ's first look at a line (`_risk_judging`): whether git runs where another repository
+    may stand (`risk_judge.git_below`: a folder below, one not known, a bare root), whether it
+    harms (`harms`; a delete only in `scratch`'s scratch none: `scratch_delete_only`) and whether
+    it only reads - each, where an input broke it, as fails closed (`_looked`). Blocking."""
+    line = with_cwd(command, cwd)
+    where = cwd if known else None
+    below = _looked("git", unread, True, risk_judge.git_below, command, where, root)
+    harm = _looked("words", unread, True, harms, line, False)
+    harm = bool(harm) and not _looked("words", unread, False, scratch_delete_only, line, scratch)
+    return below, harm, _looked("words", unread, False, only_reads, command) and not below
+
+
+def _held(
+    root: Path, command: str, cwd: str | None, project: str | None
+) -> tuple[dict, list[tuple[str, str]]]:
+    """What a harm names as it is on the disk before the judge is asked (`as_seen`: the gate holds
+    a "fine" to it, K3), and the facts of it: a look an input broke (`_looked`: held as not so - the
+    gate's look then differs, and the line does not run). Blocking."""
+    told: list[tuple[str, str]] = []
+    held = _looked(
+        "held", told, {"on_disk": False, "leads_at": ""}, as_seen, root, command, cwd, project
+    )
+    return held, told
+
+
 def _facts_of(facts: Sequence[tuple[str, str]]) -> dict:
     """What a record keeps of the facts the judge was told: their sentences ("KOLONİ saw")."""
     return {"facts": [sentence for _kind, sentence in facts]} if facts else {}
@@ -525,7 +578,8 @@ def _pinned(digest: str, links: str) -> str:
     """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
     Run or "don't ask again" kept for a line does not cover it once a link is re-pointed. As it
     was where there are none: a kept key of before holds."""
-    return hashlib.sha256(f"{digest}\0{links}".encode()).hexdigest() if links else digest
+    said = f"{digest}\0{links}".encode(errors="surrogatepass")  # (a name git read as no UTF-8)
+    return hashlib.sha256(said).hexdigest() if links else digest
 
 
 class RiskJudgeMixin(JudgeRoomMixin):
@@ -597,23 +651,29 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return self._push_refused(PUSH_FAILED)[1]
         facts = list(context)
         try:
-            facts = [*command_facts.line_facts(with_cwd(command, cwd)), *context]
+            unread: list[tuple[str, str]] = []
+            line = with_cwd(command, cwd)
+            found = _looked("words", unread, [], command_facts.line_facts, line)
+            facts = [*found, *unread, *context]
             judged = await self._risk_judging(
-                ctx, command, cwd, root, known, facts, spends, scratch
+                ctx, command, cwd, root, known, facts, spends, scratch, bool(context or unread)
             )
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
             raise
-        except Exception:  # (Q1, the owner: KOLONİ's own look failing is "could not look")
+        except Exception:  # (Q1: KOLONİ's own failing - a bug; what an input breaks is `_looked`'s)
             log.warning("run %s: Full auto's judge failed", ctx.run_id, exc_info=True)
             record = {"kind": "risk", "verdict": "unasked", "why": "", "model": "", "looked": False}
-            return self._unlooked({**record, **_facts_of(facts)}, NOT_LOOKED)
+            return self._unlooked(ctx, {**record, **_facts_of(facts)}, NOT_LOOKED)
 
-    @staticmethod
-    def _unlooked(record: dict, why: str) -> dict:
+    def _unlooked(self: "AgentRunner", ctx: Ctx, record: dict, why: str, say: bool = True) -> dict:
         """A line the judge could not look at (`why`), as it runs: on its agent's own reading, its
         record "unasked" saying so (`UNLOOKED`; `unjudged`: `why` alone, for the lines that count
-        such commands, `no_room.unlooked_why`) - never kept for the turn."""
+        such commands, `no_room.unlooked_why`) - never kept for the turn -, and said in the chat
+        once an answer for each reason (`UNLOOKED_LINE`; `say` False: said already as
+        `NOT_ASKED_LINE`)."""
+        if say:
+            self._koloni_line(ctx.cid, ctx.run_id, UNLOOKED_LINE.format(why=why))
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
 
@@ -857,6 +917,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         ruled: bool = False,
         below: bool = False,
         judged: bool = False,
+        unread: list[tuple[str, str]] | None = None,
     ) -> tuple[bool, Path | None, tuple[str, str | None, int] | None, str, bool]:
         """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or
         by a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program
@@ -869,7 +930,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         output, a fetched page; text None) -; its digest whoever wrote it ("": no file found); and
         whether that file is all the line runs (`_Files.exact`). `judged`: an ordinary line judged
         all the same (for the links git tracks): its file is found too, as `_risk_moved` finds it
-        once the judge answered. Blocking."""
+        once the judge answered. A file found that KOLONİ cannot read (held, denied) is no program
+        shown and no key: its `unread` fact goes into `unread`, and the line is judged. Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
@@ -894,7 +956,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # turn - a Makefile recipe's script, a package script - is not looked at)
             unknown = ruled and not ordinary and (_hands_on(command) or _builds_and_runs(command))
             return plain and not unknown, None, None, "", False
-        shown, digest = _program_read(path, root)
+        try:
+            shown, digest = _program_read(path, root)
+        except (OSError, ValueError):  # (B1: an agent can hold a file unreadable - told, asked)
+            rel = path.relative_to(root.resolve()).as_posix()
+            fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
+            (unread if unread is not None else []).append(fact)
+            return False, path, None, "", False
         written = _agents(self._factory, ctx.cid, root, path)
         if not (written or in_scratch(shown[0])):
             return plain, path, None, digest, exact
@@ -911,19 +979,20 @@ class RiskJudgeMixin(JudgeRoomMixin):
         facts: list[tuple[str, str]],
         spends: bool = True,
         scratch: str | None = None,
+        asked: bool = False,
     ) -> dict | None:
-        """`_risk_judged`'s work, which may raise. A line is judged all the same - whatever its
-        words, a rule or an earlier allow - where it harms (`harms`; a delete only in `scratch`'s
-        scratch folder none, as at c5eac1fed: `scratch_delete_only`) or the caller found a fact of
-        its own (more `facts` than the line's: a copy's, a branch's...); else it is let by where it
+        """`_risk_judged`'s work, which may raise (a bug of KOLONİ's: what an input breaks of its
+        look is an `unread` fact, `_looked`). A line is judged all the same - whatever its words, a
+        rule or an earlier allow - where it harms (`harms`; a delete only in `scratch`'s scratch
+        folder none, as at c5eac1fed: `scratch_delete_only`), the caller found a fact of its own
+        (`asked`: a copy's, a branch's...) or a look of KOLONİ's failed; else it is let by where it
         only reads, is ordinary, the user's own test command or a narrow rule's, and where git
         tracks no link here that leads away (`_risk_links`)."""
-        line = with_cwd(command, cwd)
-        # (git where another repository may stand: a folder below, or one not known; a bare root)
-        below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
-        harm = bool(harms(line, False)) and not scratch_delete_only(line, scratch)
-        must = harm or len(facts) > len(command_facts.line_facts(line))
-        reads = only_reads(command) and not below
+        unread: list[tuple[str, str]] = []
+        below, harm, reads = await asyncio.to_thread(
+            _first_look, command, cwd, root, known, scratch, unread
+        )
+        must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             if (
@@ -931,7 +1000,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 or not app_settings(session).full_auto_judge
             ):
                 return None
-        links, led, pin = await asyncio.to_thread(self._risk_links, ctx, command, cwd, root, known)
+        links, led, pin = await asyncio.to_thread(
+            _looked, "links", unread, ("", "", ""), self._risk_links, ctx, command, cwd, root, known
+        )
+        must = must or bool(unread)
         if reads and not (links or led or must):
             return None
         with self._factory() as session:
@@ -958,8 +1030,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
         plain, path, program, digest, exact = await asyncio.to_thread(
-            self._risk_line, ctx, command, cwd or ".", root, known, ruled, below, bool(links or led)
+            _looked,
+            "program",
+            unread,
+            (False, None, None, "", False),
+            self._risk_line,
+            *(ctx, command, cwd or ".", root, known, ruled, below, bool(links or led), unread),
         )
+        must = must or bool(unread)
+        own = own and not must
         plain = plain and not must
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
@@ -969,7 +1048,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
         # run as with the judge off where there is no judge model: `_not_asked`, `_risk_asked`)
         listed = reads or plain
-        pin = hashlib.sha256(f"{pin}\0{led}".encode()).hexdigest() if led else pin
+        pin = (
+            hashlib.sha256(f"{pin}\0{led}".encode(errors="surrogatepass")).hexdigest()
+            if led
+            else pin
+        )
         # (fails closed: a verdict kept for the turn only where all it runs is known as it is: one
         # plain command, the file found, hashed, all of it, or it runs none of the folder's code -
         # and what KOLONİ found of it: a branch's fact changes in the turn)
@@ -992,10 +1075,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record |= {"root": str(root), "file": digest}
         # (Q1, the owner: a line too long, or words that read like orders - in it, its program, an
         # earlier action, the links - are facts the judge is told, never a refusal of KOLONİ's)
-        facts = [
-            *facts,
-            *risk_judge.look_facts(command, program[1] if program else None, earlier, links + led),
-        ]
+        shown = program[1] if program else None
+        look = _looked(
+            "orders", unread, [], risk_judge.look_facts, command, shown, earlier, links + led
+        )
+        facts = list(dict.fromkeys([*facts, *look, *unread]))
         record |= _facts_of(facts)
         settled = self._not_asked(ctx, command, cwd, record, spends, capped=not listed)
         if settled is not None:
@@ -1198,7 +1282,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return None
             if why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
-                return self._unlooked(record, why)
+                return self._unlooked(ctx, record, why, say=False)
+        # (a harm's "fine" holds for what it named as it was BEFORE the judge was asked - the gate
+        # holds it there; one pinned after the answer let a link made while it read run: K3)
+        if harm and held is None:
+            held, told = await asyncio.to_thread(_held, seen.root, command, cwd, ctx.root)
+            facts = list(dict.fromkeys([*facts, *told]))
+            record = {**record, **_facts_of(facts)}
         program, most = seen.program, risk_judge.MOST_COMMAND_CHARS
         asked = risk_judge.prompt(
             said,
@@ -1215,16 +1305,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if program
             else None,
         )
-        # (a harm's "fine" holds for what it named as it was BEFORE the judge was asked - the gate
-        # holds it there; one pinned after the answer let a link made while it read run: K3)
-        if harm and held is None:
-            held = await asyncio.to_thread(as_seen, seen.root, command, cwd, ctx.root)
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
         if got is None and len(refused) == len(judges):
             return self._as_off(ctx, refused, record)
         record = {**record, **answered}
         if got is None:
-            return self._unlooked(record, failed)
+            return self._unlooked(ctx, record, failed)
         if got["verdict"] == "fine" and not self._words_still(ctx, digest):
             if again:
                 return {**record, **not_run(WORDS_MOVED_RISK, RUN_AGAIN)}

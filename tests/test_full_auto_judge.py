@@ -21,6 +21,7 @@ from app.agent.risk_judge_mixin import (
     NOT_LOOKED,
     OVER_LIMIT,
     UNLOOKED,
+    UNLOOKED_LINE,
     UNREAD,
     _digest,
 )
@@ -911,7 +912,8 @@ def test_no_answer_to_go_by_runs_on_the_agents_reading_and_says_so(
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and [one[0] for one in executor.started] == ["python a.py"]
     assert (ran["judged"]["verdict"], ran["judged"]["why"]) == ("unasked", unlooked(why))
-    assert len(judge.calls) == 2 and not koloni_lines(client, cid)
+    # (said in the chat once an answer for its reason - R1 of the s3a fix round)
+    assert len(judge.calls) == 2 and koloni_lines(client, cid) == [UNLOOKED_LINE.format(why=why)]
 
 
 def test_unreadable_answers_run_unasked_every_time_and_never_stand_the_judge_aside(
@@ -930,15 +932,19 @@ def test_unreadable_answers_run_unasked_every_time_and_never_stand_the_judge_asi
     _, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert [one["judged"]["why"] for one in snap["commands"]] == [unlooked(UNREAD)] * 3
-    assert len(executor.started) == 3 and len(judge.calls) == 6 and not koloni_lines(client, cid)
+    assert len(executor.started) == 3 and len(judge.calls) == 6
+    assert koloni_lines(client, cid) == [UNLOOKED_LINE.format(why=UNREAD)]  # (once an answer)
 
 
 def test_a_failure_in_the_gate_itself_runs_it_unasked(judging, wait_run, project_dir, monkeypatch):
-    # (Q1, the owner: KOLONİ's own look failing is "could not look" - it runs, its row says so)
+    # (Q1, the owner: KOLONİ's own failing - a bug past its looks - is "could not look": it runs,
+    # its row says so. What an input breaks of a look is a fact, asked: test_command_look_unread)
     def broken(*_args, **_more):
-        raise OSError("the disk")
+        raise KeyError("a bug")
 
-    monkeypatch.setattr("app.agent.risk_judge_mixin._named_file", broken)
+    monkeypatch.setattr(
+        "app.agent.risk_judge_mixin.RiskJudgeMixin._risk_earlier", staticmethod(broken)
+    )
     client, _lead, judge, executor = judging([cmd("python gen.py"), text("left")], [], [Script([])])
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]

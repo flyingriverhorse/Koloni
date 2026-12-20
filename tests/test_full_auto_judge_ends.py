@@ -115,11 +115,12 @@ def could_not_look(arm, judging, make_client, project_dir, monkeypatch):
     if arm == "late":
         monkeypatch.setattr(risk_judge, "API_SECONDS", 0.05)
     if arm == "own look":
-
+        # (a bug of KOLONİ's own, past its looks at the line: what an input breaks of a look is
+        # an `unread` fact and the judge asked - B1, tests/test_command_look_unread.py)
         def broken(*_args, **_more):
-            raise OSError("the disk")
+            raise KeyError("a bug")
 
-        monkeypatch.setattr(risk_judge_mixin, "_named_file", broken)
+        monkeypatch.setattr(risk_judge_mixin.RiskJudgeMixin, "_risk_earlier", staticmethod(broken))
     answers = {
         "late": [hang] * 2,
         "unread": [text("fine, I think")] * 2,
