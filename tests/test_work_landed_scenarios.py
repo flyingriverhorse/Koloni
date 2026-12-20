@@ -147,6 +147,35 @@ def test_work_whose_first_write_came_after_its_answer_ended_gets_the_line_that_a
     assert note["run_id"] == run_id  # (under that answer)
 
 
+def test_a_foreground_agents_work_is_not_said_to_wait_while_its_answer_still_runs(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G110's late line: in every chat with a sub-agent, its work came to wait as the
+    # Coder ended, and "Not in the project yet: a.py waits on its card ... Merge puts it in." stood
+    # under an answer still running - while the Orchestrator was about to take it in)
+    from tests.conftest import Gate
+
+    lead_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", "do A", "s1"),
+                lead_on.step(step(call("take_in", {"agent": "Coder"}, "t1"))),
+                text("done"),
+            ],
+            "Coder": [step(write("a.py", "a = 1\n")), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto", spawn_approval="never")
+    lead_on.wait_partial()  # (the Coder has ended; the Lead's answer still runs)
+    assert landed(client.get(f"/api/conversations/{cid}").json()) == []
+    lead_on.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert landed(snap) == ["In the project: a.py (+1 −0)."], landed(snap)
+
+
 def test_an_agent_that_changed_nothing_after_its_answer_leaves_its_line_as_it_was(
     make_client,
     wait_run,
