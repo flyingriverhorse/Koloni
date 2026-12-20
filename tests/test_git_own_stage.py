@@ -180,6 +180,18 @@ def test_a_file_it_never_wrote_stages_nothing(repo, monkeypatch):  # noqa: F811
     assert index(repo) == HEAD.encode()
 
 
+def test_a_file_it_wrote_after_the_users_block_and_the_user_saved_again_is_built(repo, monkeypatch):  # noqa: F811
+    # (review: `whose` reads "theirs" here - its write did not begin from HEAD, nor is the file as it
+    # left it - and the tool said "KOLONİ has no record of you changing it", staging nothing)
+    committed(repo, HEAD)
+    users(repo, TODO + HEAD)
+    rows = [wrote(repo, TODO + HEAD, TODO + HEAD + OWN)]
+    users(repo, TODO.replace("yet", "yet, more") + HEAD + OWN)
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said.startswith("Staged your own changes in lib.js (1 changed part)"), said
+    assert index(repo) == (HEAD + OWN).encode()
+
+
 def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     rows = [wrote(repo, HEAD, HEAD + OWN)]

@@ -93,7 +93,9 @@ def staged(
         said.append(f"Staged {len(taken)}: {', '.join(taken)}" if taken else "")
     on = {waiting.path_key(one["path"]) for one in seen["staged"]}
     for path in [one for one in paths if by[one] != "yours"]:
-        if by[path] == "theirs" or cid is None:
+        # (a file it wrote whose look says "theirs" - the user's block there first, saved again
+        # after its write - is built: `built` refuses where it must)
+        if cid is None or not writes.get(waiting.path_key(path)):
             said.append(THEIRS.format(path=path))
             continue
         made = (
