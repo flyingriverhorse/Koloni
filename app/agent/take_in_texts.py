@@ -409,3 +409,12 @@ FROM_HEAD_FACT = (
 )
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
+# Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
+NOT_ON_GITHUB = "origin is not on GitHub"
+# git gave no digest of its config (`config_digest`): no push on a config nobody looked at.
+CONFIG_UNSAID = "git did not say its config"
+# A merged card whose branch went up to origin on an earlier click whose pull request failed.
+SENT_STAYS = (
+    "{branch} was pushed to origin on an earlier click: it is still there - delete it there if "
+    "you do not want it"
+)

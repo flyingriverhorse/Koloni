@@ -33,6 +33,7 @@ from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
 from app.agent.take_in_texts import (
     AT_WORK,
+    CONFIG_UNSAID,
     CONFLICTED,
     DISCARD_HOLDS,
     FROM_HEAD_FACT,
@@ -48,9 +49,11 @@ from app.agent.take_in_texts import (
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
+    NOT_ON_GITHUB,
     SECRET_CARD,
     SECRET_THEIRS,
     SENT,
+    SENT_STAYS,
     STAYS_HERE,
     TAKE_IN_SCHEMA,
     WAITS,
@@ -104,15 +107,6 @@ NO_PLACE_TOLD = (
 )
 # On an on_branch the Orchestrator names where the turn began with git holding none.
 NO_BRANCH_ASK = "leave on_branch out"
-# Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
-NOT_ON_GITHUB = "origin is not on GitHub"
-# git gave no digest of its config (`config_digest`): no push on a config nobody looked at.
-CONFIG_UNSAID = "git did not say its config"
-# A merged card whose branch went up to origin on an earlier click whose pull request failed.
-SENT_STAYS = (
-    "{branch} was pushed to origin on an earlier click: it is still there - delete it there if "
-    "you do not want it"
-)
 
 
 class TakeInMixin(TakeInWaysMixin):
