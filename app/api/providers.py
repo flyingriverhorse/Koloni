@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
@@ -586,6 +586,7 @@ async def patch_provider(
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
+    was = _reached_by(provider)
     if "max_running" in sent:
         provider.max_running = body.max_running
     for limit in sent & set(LIMITS) - ({"plan"} if body.plan is None else set()):
@@ -596,6 +597,9 @@ async def patch_provider(
         provider.default_model = _model(body.default_model, DEFAULT_HINT)
     if "executable" in sent and provider.kind not in HTTP_KINDS:
         provider.executable = _text(body.executable)
+    # (how it looked was of what it was reached by: the editor sends these on every Save)
+    if _reached_by(provider) != was:
+        looked_down(session).pop(provider.id, None)
     if "mode" in sent and body.mode is not None:
         provider.mode = _mode(provider.kind, body.mode)
     if body.for_agents is not None:
@@ -906,6 +910,12 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
     return why
 
 
+def _reached_by(provider: Provider) -> tuple:
+    """What a provider is reached by - its address, key, program and options: a reading of it
+    is of these (`availability`; a change clears it, `patch_provider`)."""
+    return provider.base_url, provider.api_key, provider.executable, provider.options
+
+
 @router.get(
     "/{provider_id}/availability",
     response_model=AvailabilityOut,
@@ -949,6 +959,7 @@ async def availability(
     )
     told: dict = {"installed": None}
     why = None  # why none of them can be used
+    read_as = _reached_by(provider)
     if kind in CLI_NAMES:
         why = await _cli_ready(request, provider, told)
     elif kind == "anthropic" and not provider.api_key:
@@ -961,7 +972,13 @@ async def availability(
     # As the page says it. A list nothing answered for: its server is not answering - for a
     # while, as one started later answers; a status or an answer that is no list says
     # nothing of its chat, which may work without /models.
-    if why:
+    try:
+        session.refresh(provider)
+    except InvalidRequestError:  # (deleted while it was read)
+        raise HTTPException(404, "no such provider") from None
+    if _reached_by(provider) != read_as:  # (changed as it was read: how it looked is the old one's)
+        pass
+    elif why:
         down[provider.id] = ({"needs an API key": "without an API key"}.get(why, why), None)
     elif failed and failed.startswith(UNREACHABLE):
         down[provider.id] = ("not answering", monotonic() + LIST_DOWN_SECONDS)

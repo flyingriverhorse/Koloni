@@ -30,7 +30,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, or_, select, update
 
 from app.agent.ctx import TERMINAL, Ctx
-from app.db.models import Message, Question, Run, now
+from app.agent.push_words import _users_own
+from app.db.models import Agent, Message, Question, Run, now
 from app.judge import injection
 from app.shapes.serialize import message_out
 from app.shell.commands import OutputMask
@@ -704,3 +705,21 @@ def asks_below(runner: AgentRunner, ctx: Ctx, child_id: str) -> str:
         if line is not None:
             return ASKS_YOU.format(name=one.name)
     return ""
+
+
+def users_answers(session, runs: list[str]) -> str:
+    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
+    chain), as the push question reads them (`push_words._users_own`): what they chose or typed -
+    never the question, which the model wrote, an answer that went on unanswered, a sub-agent's
+    question or one the Orchestrator answered for them (`lead_why`). One a line."""
+    found = session.scalars(
+        select(Question.answer)
+        .join(Agent, Agent.id == Question.agent_id)
+        .where(
+            Question.run_id.in_(runs),
+            Question.answer.is_not(None),
+            Question.lead_why.is_(None),
+            _users_own(),
+        )
+    )
+    return "\n".join(one for one in found if one)

@@ -27,7 +27,7 @@ test('a plan turn still queued, or ended with no plan, has no card', () => {
 test('a proposed plan says which model wrote it, and is approved as it is', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   const { rerender } = render(<PlanCard run={proposed()} onDecide={onDecide} />)
-  expect(screen.getByText(/big-model/)).toHaveTextContent('the team’s strongest model')
+  expect(screen.getByText(/big-model/)).toHaveTextContent('the Strongest tier’s model')
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   expect(onDecide).toHaveBeenCalledWith('approve', undefined)
   rerender(<PlanCard run={proposed(false)} onDecide={onDecide} />)

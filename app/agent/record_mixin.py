@@ -425,14 +425,22 @@ class RecordMixin:
         self.bus.emit(cid, run_id, "message.completed", payload)
 
     def _say_landed(
-        self: "AgentRunner", cid: str, run_id: str, due: bool, again: bool = False
+        self: "AgentRunner",
+        cid: str,
+        run_id: str,
+        due: bool,
+        again: bool = False,
+        late: bool = False,
     ) -> None:
         """Say where the turn's work is, under the Orchestrator's answer - a "landed" message of
         KOLONİ's own, from the records (`merge.landed`), which no agent is given. Nothing said
         where not `due`, nor for a turn that changed no file. `again`: its kept copy was taken in
         or discarded after the turn (`_decide_kept`) - the line it said is written anew; none
-        where it said none. (At its end, too, its line of commands run as with Full auto's judge
-        off is said anew from its records: `_unasked_said`.)"""
+        where it said none - unless `late`: work of an agent that outlived the answer came to
+        wait on its card (`_waits_aside`), said where nothing was once the answer is over (while
+        it runs, the answer's own end says it). One line an answer. (At its
+        end, too, its line of commands run as with Full auto's judge off is said anew from its
+        records: `_unasked_said`.)"""
         if not again:
             try:  # (its line of commands run as with the judge off: never in the turn's way)
                 self._unasked_said(cid, run_id, [], coming=False)
@@ -448,7 +456,12 @@ class RecordMixin:
                 note = session.scalar(
                     select(Message).where(Message.run_id == run_id, Message.role == "landed")
                 )
-                if said is None or (again and (note is None or note.content == said)):
+                # (late, where it said none: only once its answer is over - a foreground agent's
+                # work waits while the answer runs, and the Orchestrator may yet take it in)
+                over = late and session.get_one(Run, run_id).status in TERMINAL
+                if said is None or (
+                    again and (note.content == said if note is not None else not over)
+                ):
                     return
                 note = note or Message(conversation_id=cid, run_id=run_id, role="landed")
                 note.content = said

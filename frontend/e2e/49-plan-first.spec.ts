@@ -64,7 +64,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(card).toBeVisible({ timeout: 20_000 })
     await expect(chat.getByText('PLAN: 1. Read hello.py.')).toBeVisible()
     // (a provider an earlier spec gave the strongest tier writes it, if there is one)
-    await expect(card).toContainText(/Planned by .+ · (the team’s strongest model|this conversation’s model)/)
+    await expect(card).toContainText(/Planned by .+ · (the Strongest tier’s model|this conversation’s model)/)
     // at the turn's start on the canvas
     await expect(page.locator('.react-flow__node-plan')).toContainText('proposed')
     await reads(card, 4)

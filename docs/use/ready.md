@@ -172,7 +172,9 @@ These have a grey edge. Nothing waits on them.
   the project yet: server.py waits in Ready for you - Take in to apply it." (of a branch's card, "…
   waits on its card in Ready for you - Merge puts it in."), or "Nothing reached the project." The line
   is written when the answer ends, from KOLONİ's records at that moment, and again when a kept copy
-  of its work is taken in or discarded later.
+  of its work is taken in or discarded later - or when an agent it opened in the background ends
+  after it, and that agent's work comes to wait on its card: the same line then names it (where the
+  answer ended with no line, its agent having written nothing yet, the line is written then, under it).
 - When KOLONİ starts again, work that was open is marked interrupted - an agent that worked in the
   background too, its work on its card. Nothing is ever run again by itself: a message that was still
   queued says "Not sent: KOLONİ restarted", and runs only when you press its **Send**; a report that

@@ -19,6 +19,7 @@ from app.agent.take_in_texts import (
     COMMITTED_UNSEEN,
     MERGED_OVER,
     STAGED_NOT_YOURS,
+    STAGED_OWN_FIRST,
     TAKE_BACK_FIRST,
 )
 from tests.test_background_spawn import tool_result
@@ -175,7 +176,11 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     assert told["g1"] == "Staged 1: own.txt", told
     assert told["g2"].startswith("Committed ") and "\n" not in told["g2"], told
     staged = tool_result(model.calls_of["Lead"][-1], "g3")
-    assert staged == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others)
+    own_first = STAGED_OWN_FIRST.format(files="lib.txt")  # (theirs.txt holds no line of its own)
+    assert (
+        staged
+        == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others) + own_first
+    )
     back = COMMIT_BACK.format(sha=shas[1][:12])
     assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others) + back), told["g4"]
     # (its own lines alone, staged by a command - not by the tool: said as staged it did not see)
@@ -252,6 +257,9 @@ def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
         assert BRANCH_YOURS_LEAD.format(files="lines.txt") in first_take, first_take
         assert second_take.startswith("MERGED "), second_take
         assert lines(project_dir)[4] == "FIVE-agent"
+        # (applied: the card keeps no note of a hold that was let go - the API serves none)
+        (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+        assert merge["status"] == "applied" and merge["branch"]["note"] is None, merge
         return
     said = BRANCH_USERS_LEAD.format(files="lines.txt")
     assert first_take.startswith("WAITS: ") and said in first_take, first_take
@@ -667,8 +675,8 @@ def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_go
 ):
     # (the joined release: take_in names files named like secrets once (`NAMED_TOLD`, k-push-2),
     # and says a branch over its own uncommitted edits in its own terms (`BRANCH_YOURS_LEAD`, G108):
-    # the names first, its own edits on the next call - each once -, and once it committed them
-    # the work goes in, the names not said again)
+    # both on its first call, so its next call after it committed its edits goes in - the names
+    # not said again. Before, the names came first and its edits on a second call: three calls)
     from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_claim_scenarios import write
 
@@ -677,10 +685,9 @@ def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_go
         step(edit("five", "FIVE-lead", "e5")),
         step(call("spawn_agent", spawn, "s")),
         step(call("take_in", {"agent": "Coder"}, "t1")),
-        step(call("take_in", {"agent": "Coder"}, "t2")),
         step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
         step(call("git", {"action": "commit", "message": "Five"}, "g2")),
-        step(call("take_in", {"agent": "Coder"}, "t3")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
         text("done"),
     ]
     coder = [
@@ -691,9 +698,30 @@ def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_go
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     model = client.app.state.runner.providers.override
-    first, second, third = (result_of(model, one) for one in ("t1", "t2", "t3"))
+    first, second = (result_of(model, one) for one in ("t1", "t2"))
     yours = BRANCH_YOURS_LEAD.format(files="lines.txt")
-    assert NAMED_TOLD.format(files="id_rsa") in first and yours not in first, first
-    assert second.startswith("WAITS: ") and yours in second and "id_rsa" not in second, second
-    assert third.startswith("MERGED "), third
+    named = NAMED_TOLD.format(files="id_rsa")
+    assert first.startswith("WAITS: ") and f"{named}; and {yours}" in first, first
+    assert second.startswith("MERGED "), second
     assert lines(project_dir)[4] == "FIVE-agent" and (project_dir / "id_rsa").exists()
+
+
+def test_names_beside_a_wait_for_the_users_merge_tell_no_next_call_of_take_in():
+    # (review: joined with a lead that waits for the user's Merge, the names' "call take_in again to
+    # take it in as it is" stood beside "this waits for the user on its card")
+    from app.agent import waiting
+    from app.agent.take_in_texts import BRANCH_USERS_LEAD, BRANCH_YOURS_LEAD, NAMED_TOLD
+
+    named = NAMED_TOLD.format(files="id_rsa")
+    joined = waiting.and_lead(named, BRANCH_USERS_LEAD.format(files="a.txt"))
+    assert joined == (
+        "this work holds files named like secrets: id_rsa - decide before it goes in: where such a "
+        "file should not be in the project's history or leave the machine, have it left out (tell "
+        "the agent, or have it added to .gitignore and taken out of the commits); take it in as it "
+        "is only where it is meant to be there (an example file, a test fixture); and the agent "
+        "changed a.txt where there were changes not committed when the agent began that KOLONİ has "
+        "no record of you making - the user's, or a command's of yours: this waits for the user on "
+        "its card (Merge) - say so in your answer"
+    ), joined
+    yours = waiting.and_lead(named, BRANCH_YOURS_LEAD.format(files="a.txt"))
+    assert "call take_in again to take it in as it is" in yours  # (its own: its next call goes in)

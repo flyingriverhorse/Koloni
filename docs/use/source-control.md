@@ -318,11 +318,38 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
 
-**Your uncommitted work in a file it commits.** The tool stages whole files. Where a file it stages, or one in a
-commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat - yours, or
-yours beside its own lines -, it still does what was asked, and its answer says so: look at the diff before
-committing; to commit only its own lines, unstage the file and stage a patch of them with a command (`git apply
---cached`, which you are asked about), or ask you. A file in a commit that is staged only in part - your own work staged before, its edit on
+**Only its own changes of a file.** Its `stage` with `own` stages only what the Orchestrator wrote in this chat
+of each file and leaves the rest - your unfinished block, say - uncommitted in the file, as `git add -p` would if
+you picked its lines yourself. KOLONİ builds that itself from its record of the chat's writes (it keeps the text
+of each): the file as git's index holds it, with the Orchestrator's writes since then put on it - each changed
+run of lines where it still stands unchanged there, a new line beside the one it followed or came before - and
+writes that to the index alone (no hook, no filter); the file in your folder is not touched, and `git diff`
+shows what stays. Its answer says what it did and that it is as KOLONİ's record has the chat's writes: "Staged your
+own changes in lib/text.js (1 changed part) as KOLONİ's record has them; the rest stays uncommitted in the file:
+lines 1-4 (git diff -- lib/text.js shows it). Look at git diff --cached -- lib/text.js before you commit." - where
+lines repeat right beside your edits, which lines its change took is not always certain, so it looks before it
+commits. Its line is `git add --patch --
+lib/text.js`, ordinary local git: at Full auto it runs with no card. A file whose change is all its own is staged
+whole, as a plain `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this
+chat"). Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence - the
+file is staged already (it unstages it first), a change of its own touches a line you changed too, a line of
+its own stands inside your block or beside it where lines repeat (a `}` like the `}` above it) so that it could
+belong in more than one place in git's copy, what it would stage adds or takes out lines its writes did not (lines
+it moved past yours can read as your line moved), a line it wrote was changed again after, the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, over 500 of its lines differ from git's copy, a filter runs on it,
+KOLONİ keeps only digests of a write there, a write of its deleted it, a write KOLONİ recorded by watching the
+folder while a CLI Orchestrator worked (what it saw change then can hold your own save too: such lines are never
+staged as its own), or its line ends in the folder and in git
+differ where git keeps them as they are (with `core.autocrlf` on, git turns them as it stages: that is done the
+same way - but a file with a CR that has no LF after it git keeps as it is, and it is not staged so) - and then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which
+you are asked about), or a question to you. A commit of what it staged so is no "staged only in part" one, and
+KOLONİ's line below says nothing of it.
+
+**Your uncommitted work in a file it commits.** The plain `stage` stages whole files. Where a file it stages, or
+one in a commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat -
+yours, or yours beside its own lines -, it still does what was asked, and its answer says so: look at the diff
+before committing; and, for a file that holds its own lines too, that to commit only those it unstages the file
+and stages it again with `own` (a file it never wrote has no lines of its own to stage: only the fact is said).
+A file in a commit that is staged only in part - your own work staged before, its edit on
 top, say - is said too: "…holds changes in lib/text.js that were staged only in part - KOLONİ cannot tell whose lines
 went in". Where a file in a commit holds both the Orchestrator's own changes and changes KOLONİ has no record of
 it making, where a commit holds a file the Orchestrator never wrote beside one it did (a `git commit -am` or `git

@@ -210,6 +210,65 @@ def test_a_provider_that_looked_down_is_passed_over_until_it_is_seen_again(team,
     assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
 
 
+def test_a_provider_whose_address_was_corrected_is_tried_again(team, monkeypatch):  # noqa: F811
+    # (seen in e2e: 66-look pointed Local at port 9 and back, Local stayed passed over for two
+    # minutes and a later push found "no judge model: the Fast tier has none")
+    client, _default, _fast = team([], [])
+    local, _fast_id = both_strongest(team, client)
+    role_tier(client, "Reviewer", "strongest")
+    _down(client, monkeypatch, local)
+    assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
+    # (a change that is not of where or how it is reached leaves the reading as it was)
+    assert client.patch(f"/api/providers/{local}", json={"max_running": 3}).status_code == 200
+    assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
+    # (nor does a Save of the editor, which sends the address and the program as they are)
+    same = client.get("/api/providers").json()
+    (base_url,) = [one["base_url"] for one in same if one["id"] == local]
+    assert client.patch(f"/api/providers/{local}", json={"base_url": base_url}).status_code == 200
+    assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
+    put = client.patch(f"/api/providers/{local}", json={"base_url": "http://127.0.0.1:8000/v1"})
+    assert put.status_code == 200, put.text
+    assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
+
+
+def test_a_reading_of_an_address_corrected_while_it_was_read_marks_nothing(team, monkeypatch):  # noqa: F811
+    # (the e2e's root cause: the Models page's look at Local on port 9 answered after 66-look had
+    # put its address back, and marked it down for two minutes)
+    from app.api import providers as api
+    from app.db.models import Provider
+
+    client, _default, _fast = team([], [])
+    local, _fast_id = both_strongest(team, client)
+    role_tier(client, "Reviewer", "strongest")
+
+    async def listed(provider, providers):  # (unreachable - and corrected meanwhile)
+        with client.app.state.session_factory() as session:
+            session.get_one(Provider, provider.id).base_url = "http://127.0.0.1:8001/v1"
+            session.commit()
+        return [], "model server unreachable: refused", False
+
+    monkeypatch.setattr(api, "_own_list", listed)
+    assert client.get(f"/api/providers/{local}/availability").status_code == 200
+    assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
+
+
+def test_a_provider_deleted_while_it_was_read_is_no_error(team, monkeypatch):  # noqa: F811
+    from app.api import providers as api
+    from app.db.models import Provider
+
+    client, _default, _fast = team([], [])
+    local, _fast_id = both_strongest(team, client)
+
+    async def listed(provider, providers):  # (deleted meanwhile)
+        with client.app.state.session_factory() as session:
+            session.delete(session.get_one(Provider, provider.id))
+            session.commit()
+        return [], "model server unreachable: refused", False
+
+    monkeypatch.setattr(api, "_own_list", listed)
+    assert client.get(f"/api/providers/{local}/availability").status_code == 404
+
+
 def test_only_a_list_nothing_answered_holds_a_tier_back_and_only_for_a_while(team, monkeypatch):  # noqa: F811
     import httpx2
 
