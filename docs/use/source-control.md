@@ -340,9 +340,10 @@ local git: at Full auto it runs with no card. A file whose change is all its own
 Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence:
 
 - the file is staged already (it unstages it first, then stages with `own` again);
-- a change of its own touches a line you changed too;
-- where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits (its
-  line in your unfinished function, under a `}` like the `}` above it), so it could belong in more than one place;
+- a change of its own touches a line you changed too, or stands inside your block (its line in your unfinished
+  function, under a `}` like the `}` above it);
+- where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits, so
+  it could belong in more than one place;
 - what it would stage adds or takes out lines its writes did not (lines it moved past yours can read as your line
   moved);
 - a line it wrote was changed again after, by a save of yours;
