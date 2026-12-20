@@ -349,7 +349,7 @@ def test_an_agent_whose_role_is_gone_says_it_will_not_come_back(make_client, wai
     snap, second = turn(client, wait_run, cid, SECOND)
     ((status, said),) = calls_of(snap, second["id"], "message_agent")
     assert status == "failed" and said.endswith(
-        "Scribe cannot be gone on with: its role, Scribe, no longer exists (a role can be deleted, "
-        "and KOLONİ 0.2.1 removed team leads): it will not come back - open a sub-agent in a role "
-        "that exists with spawn_agent and tell it what it needs to know."
+        "Scribe cannot be gone on with: its role, Scribe, no longer exists - it will not come "
+        "back: open a sub-agent in a role that exists with spawn_agent and tell it what it needs "
+        "to know."
     ), said

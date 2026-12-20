@@ -804,9 +804,8 @@ class SpawnMixin:
             if role is None:
                 raise ToolError(
                     f"{earlier.name} cannot be gone on with: its role, {earlier.role}, no longer "
-                    f"exists{was_named(earlier.role)} (a role can be deleted, and KOLONİ 0.2.1 "
-                    "removed team leads): it will not come back - open a sub-agent in a role that "
-                    "exists with spawn_agent and tell it what it needs to know."
+                    f"exists{was_named(earlier.role)} - it will not come back: open a sub-agent in "
+                    "a role that exists with spawn_agent and tell it what it needs to know."
                 )
             conversation = session.get_one(Conversation, ctx.cid)
             # Going on with an agent opens one: the same door as spawn_agent's.
