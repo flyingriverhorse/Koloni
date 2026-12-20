@@ -262,7 +262,7 @@ from app.shapes.serialize import (
 )
 from app.shell import disposable
 from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
-from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact, line_facts
+from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
 from app.shell.commands import (
@@ -272,14 +272,12 @@ from app.shell.commands import (
     POWERSHELL,
     OutputMask,
     copy_reason,
-    harms,
     hide_keys,
     installs,
     plain,
     search_reason,
     sends_canary,
     spellings_of,
-    with_cwd,
 )
 from app.shell.web_reach import web_off_reason
 from app.teams import handoff
@@ -3318,18 +3316,9 @@ class AgentRunner(
         found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
         free = bool(found and found["allowed"])
         noted = self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
-        # (a sub-agent's first judged command gets its copy first: the judge sees its tree - K3)
-        if owner and made is None and not free and not unasked:
-            line = with_cwd(planned.command, planned.cwd_rel)
-            if (
-                harms(line, False)
-                or line_facts(line)
-                or noted
-                or self._command_context(ctx, planned.command, planned.cwd_rel, owner, linked, None)
-            ):
-                made = await self._working_copy(ctx, owner)
-                judged_in(made and made.root)
-                place = made.root if made else None
+        # (a sub-agent's first command: its copy is made only once it may run - the judge looks
+        # at the project's tree, and a harm's "fine" holds in the copy only where what it names
+        # is as the judge saw it: `CommandRunner.run`, K3)
         context = [
             *noted,
             *self._command_context(

@@ -163,6 +163,22 @@ def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
     return ask and disposable is not None and disposable["allowed"] and allows
 
 
+async def _first_seen(
+    where: Callable[[], Awaitable[Workspace]] | None, seen: Path | None, judgement: dict | None
+) -> Path | None:
+    """The tree a harm's "fine" is held to as it runs (`seen`) - for a sub-agent's first command,
+    its copy made only now that it may run (`where`): the judge looked at the project's tree, and
+    what it names must be so in the copy too (K3). None: none could be made - not run."""
+    if where is None or seen is not None or "on_disk" not in (judgement or {}):
+        return seen
+    if _refuses(judgement):
+        return seen
+    try:
+        return (await where()).root
+    except ToolError:
+        return None
+
+
 def _local(cwd: str | None) -> str:
     """A CLI's folder as the judge's look took it: "." for none, or a share's or a device's."""
     return "." if not cwd or far_or_device(cwd) else cwd
@@ -673,7 +689,8 @@ class CommandRunner:
             free = _free(ask, disposable, apps.disposable_deletes)
         if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
-        elif not await asyncio.to_thread(
+        seen = await _first_seen(where, seen, judgement)
+        if not _refuses(judgement) and not await asyncio.to_thread(
             _gate_open, judgement, seen, planned.command, planned.cwd_rel, project.root_path
         ):  # (K3: what it names changed after the judge looked)
             judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)

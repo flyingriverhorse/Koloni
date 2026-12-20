@@ -177,3 +177,43 @@ def test_a_first_command_before_its_lines_branch_is_made_gets_its_copy_first(
     (one,) = [c for c in snap["commands"] if c["command"] == "rm src/app.py"]
     assert one["status"] == "exited" and one["judged"]["verdict"] == "fine", one
     assert in_a_copy(executor, project_dir) and (project_dir / "src" / "app.py").exists()
+
+
+@pytest.mark.usefixtures("this_python_first")  # (its python, judged fine, runs)
+def test_a_judged_first_command_makes_the_architects_branch_only_once_it_may_run(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """0.2.1 (the pytest sibling's finding): a first command the judge looks at makes nothing -
+    refused, nothing is left behind; let run, it makes the Architect's branch there, and the work
+    waits on the Architect's card."""
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from tests.test_copy_runner import commands, run
+    from tests.test_k3b_routes import ARCHITECT, LONG, agent_named, branches, cards, turn
+    from tests.test_take_in_scenarios import ready
+    from tests.turn_helpers import judge_says
+
+    ready(project_dir)
+    made, secret = "open('notes.txt','w').write('m')", ".env"
+    first, second = f'python -c "print(1)" {secret}', f'python -c "{made}" {secret}'
+    asked = judge_says(monkeypatch, "refuse", only=[first])
+    answer, seen = RiskJudgeMixin._judge_once, []
+
+    async def looking(*args, **more):
+        seen.append(branches(project_dir))  # (what git holds as the judge looks: nothing made)
+        return await answer(*args, **more)
+
+    monkeypatch.setattr(RiskJudgeMixin, "_judge_once", looking)
+    script = {
+        "Lead": [step(call("spawn_agent", ARCHITECT, "a")), text("led")],
+        "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
+        "Coder": [step(run(first, "c1")), step(run(second, "c2")), text("A done")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert asked == [first, second] and seen == ["", ""], (asked, seen)
+    assert [st for _c, st in commands(snap)] == ["refused", "exited"]
+    branch = (agent_named(client, "Architect").copy or {}).get("on_branch") or ""
+    assert branch.startswith("koloni/architect-"), agent_named(client, "Architect").copy
+    (card,) = cards(client)
+    assert card.branch["name"] == branch and card.taken.get("waits"), (card.branch, card.taken)
+    assert not (project_dir / "notes.txt").exists()
