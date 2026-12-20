@@ -85,10 +85,9 @@ not its read counts -, on the provider's first **Fast** model you left on, else 
 first model of its list you left on; a provider with no model left on - or with no list and no default
 model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
 read is a model run on your plan - one more for each further reader tried where the first does not get
-the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
-reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
-every page read is one premium request of your Copilot plan - unasked at Full auto, up to 30 a minute in a
-chat -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
+the page -, and these runs count toward no token limit or budget of KOLONİ's. Nothing counts a chat's
+searches, page reads or web requests a minute (it did until 0.2.1). Where Copilot is the only CLI that can read,
+every page read is one premium request of your Copilot plan - unasked at Full auto -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
 Claude Code or Codex, which read first. Its answer counts only where the CLI's own stream shows it read that very address
 and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
 address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a

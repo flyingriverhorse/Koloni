@@ -45,7 +45,6 @@ from app.teams.roles import (
     landing_kind,
     name_taken,
 )
-from app.toolbox import web
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -330,10 +329,9 @@ class RoomsMixin:
         ("succeeded", words); ToolError where the role has no sources to learn or learns only on the
         Memory page's sources, a web tool of its sources is switched off on the Tools page, it is
         learning already (`knowledge.begin`), it learned in this turn already on a model paid per
-        token (`providers.per_token`; on any other as often as it is asked), or more than 30
-        requests a minute go out of the conversation. Its plain GETs go on the user's leave for its
-        sources (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that
-        makes web requests)."""
+        token (`providers.per_token`; on any other as often as it is asked). Its plain GETs go on
+        the user's leave for its sources (`app.memory.knowledge`; `_open_agent` gives it this only
+        under an opener that makes web requests)."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             known = knows.known_here(
@@ -365,7 +363,6 @@ class RoomsMixin:
         once = (ctx.run_id, knowledge.folder_of(known))
         if paid and once in self._learned_now:
             raise ToolError("it learned in this turn already: answer from that guide")
-        self._within(self._requests, ctx.cid, "30 requests")
         client = self.providers.client(provider, model) if chosen else self._model_of(ctx)
         try:
             knowledge.begin(ctx.folder, known)
@@ -415,18 +412,9 @@ class RoomsMixin:
         added,
     ):
         """`_learn`'s learning itself, begun by its caller: returns the record of what was learned.
-        Each request to the model and each search counts against the conversation's per-minute
-        limits (30 requests, 10 searches), and what the requests spent is on this agent's record
-        under the model asked. ToolError "nothing was learned" where learning fails or the model
-        does not answer (the provider's key is hidden from the words); the learning is ended either
-        way."""
-
-        async def search(query: str) -> list[dict]:
-            try:
-                self._within(self._searches, ctx.cid, "10 searches")
-            except ToolError as exc:
-                raise web.WebError(str(exc)) from None
-            return await searching(query)
+        What its requests to the model spent is on this agent's record under the model asked.
+        ToolError "nothing was learned" where learning fails or the model does not answer (the
+        provider's key is hidden from the words); the learning is ended either way."""
 
         try:
             model = model or (await client.info()).model_id
@@ -437,11 +425,6 @@ class RoomsMixin:
             asking = SimpleNamespace(provider=name, provider_id=provider.id, model_name=model)
 
             async def ask(messages: list[dict]):
-                # (Each of its requests is one of the turn's: a big source makes many.)
-                try:
-                    self._within(self._requests, ctx.cid, "30 requests")
-                except ToolError as exc:
-                    raise knowledge.LearnError(str(exc)) from None
                 answer = None
                 try:
                     said, answer = await ask_once(
@@ -460,7 +443,7 @@ class RoomsMixin:
                 ask,
                 price,
                 f"{name} · {model}",
-                search,
+                searching,
                 added=added,
                 # (nobody clicked: only what changed is written again)
                 extend=False,
