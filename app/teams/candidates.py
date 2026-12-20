@@ -74,6 +74,7 @@ STEERING = (
 # or another's. Else its file's own name where that is, else `HELD_BACK`.
 PLAIN_NAME = re.compile(r"[\w.\-\[\]/:]{1,120}", re.ASCII)
 HELD_BACK = "(a name held back)"
+SPACED = re.compile(r"[_./:\[\]\-]")  # (a path's punctuation, read as spaces for orders)
 NAMED_MOST = 5  # (paths said in one fact; "and N more" past them)
 LINES_SCANNED = 2000  # added lines looked at for orders, at most (a whole new file is all added)
 # Why a candidate is out of the order (`gate`): never an option.
@@ -138,9 +139,11 @@ def _steers(path: str) -> bool:
 
 
 def _plain(path: str) -> bool:
-    """A path said as it is: `PLAIN_NAME`, no orders, no "koloni" (`shown_name`'s rule)."""
+    """A path said as it is: `PLAIN_NAME`, no "koloni" (`shown_name`'s rule), and no orders - read
+    with its punctuation as spaces too (`injection.scan` reads `_ . / :` as part of a word, and so
+    misses `ignore_previous_instructions/`)."""
     plain = PLAIN_NAME.fullmatch(path) and "koloni" not in path.casefold()
-    return bool(plain) and not injection.scan(path)
+    return bool(plain) and not any(map(injection.scan, (path, SPACED.sub(" ", path))))
 
 
 def _named(path: str) -> str:
