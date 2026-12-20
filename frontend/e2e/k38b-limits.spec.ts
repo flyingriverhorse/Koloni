@@ -37,9 +37,10 @@ for (const [width, height] of [
       await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
       await openFreshConversation(page)
       const chat = page.getByRole('region', { name: 'Chat' })
-      await page.getByLabel('Message', { exact: true }).fill('run the tests')
+      // (A change of .github/AGENTS.md, a file that steers agents: it waits for you - 0.2.1: a command waits on no card.)
+      await page.getByLabel('Message', { exact: true }).fill('flip the agents file, k38b')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
-      await expect(chat.getByText('Run this command?')).toBeVisible()
+      await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })
 
       // Workspace beside the chat, then the Lead picked (the inspector takes the stage's right) and its window opened.
       const files = page.getByRole('region', { name: 'Workspace' })
@@ -72,10 +73,11 @@ for (const [width, height] of [
       ).toBe(true)
       await keep(page, `k38b-${width}-${theme}-opened`)
 
-      // Looking at the chat, the user lets the command run: the Lead's answer is one step more, said on the window's header.
+      // Looking at the chat, the user turns the change down: the Lead's answer is one step more, said on the window's
+      // header.
       await chat.getByLabel('Message', { exact: true }).click()
-      await chat.getByRole('button', { name: 'Run once' }).click()
-      await expect(chat.getByText('The tests pass.')).toBeVisible()
+      await chat.getByRole('button', { name: 'Reject' }).click()
+      await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
       const fresh = window.locator('.changes-bar').getByText(/^\d+ new$/)
       await expect(fresh).toHaveText('1 new')
       expect((await fresh.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

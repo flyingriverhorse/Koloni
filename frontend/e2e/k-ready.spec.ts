@@ -3,33 +3,33 @@ import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
 import { OWN, contrasts, openFreshConversation, rail } from './helpers'
 
-// tek-ev §1: Ready for you. Two chats each ask to run a command; the line under the box opens the panel - this chat's card
-// first, the other chat's under Elsewhere - and a Run once there is the chat's own decision: the card is answered in
-// its chat too. The page has the same list. Nothing leaves the machine: the fake model plays it.
+// tek-ev §1: Ready for you. Two chats each ask a question (0.2.1: a command never waits on a card - a question still
+// does); the line under the box opens the panel - this chat's card first, the other chat's under Elsewhere - and an
+// answer there is the chat's own: the card is answered in its chat too. The page has the same list. Nothing leaves the
+// machine: the fake model plays it.
 // (READY_SHOTS: a folder to keep the panel's and the page's pictures in.)
 const SHOTS = process.env.READY_SHOTS
 
 async function asking(page: Page, words: string) {
   const id = await openFreshConversation(page)
-  // (Ask before a command. Its first message names it: its row is found by these words.)
+  // (Its first message names it: its row is found by these words.)
   const set = await page.request.patch(`/api/conversations/${id}`, {
     headers: OWN,
     data: { permission_mode: 'full_auto' },
   })
   expect(set.ok()).toBe(true)
-  await page.getByLabel('Message', { exact: true }).fill(`run the tests, ${words}`)
+  await page.getByLabel('Message', { exact: true }).fill(`which greeting, ${words}`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Run this command?')).toBeVisible({
-    timeout: 20_000,
-  })
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText(QUESTION)).toBeVisible({ timeout: 20_000 })
   return id
 }
 
-const commandOf = async (page: Page, id: string) =>
-  ((await (await page.request.get(`/api/conversations/${id}`)).json()).commands as { status: string }[])[0]?.status
+const QUESTION = 'Which greeting should I use?'
+const questionOf = async (page: Page, id: string) =>
+  ((await (await page.request.get(`/api/conversations/${id}`)).json()).questions as { status: string }[])[0]?.status
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Ready for you (${theme}): the chat opens the panel, this chat first; Run once there answers the other chat's card`, async ({
+  test(`Ready for you (${theme}): the chat opens the panel, this chat first; an answer there answers the other chat's card`, async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -64,12 +64,7 @@ for (const theme of ['light', 'dark'] as const) {
     ).toBe(true)
     const row = panel.getByRole('group', { name: new RegExp(first) })
     await expect(row).toBeVisible({ timeout: 15_000 })
-    // Decision 1: the whole command beside Run once, never cut.
-    const shown = row.locator('pre.cmd-approval-command')
-    await expect(shown).toHaveText('python check.py .env')
-    expect(
-      await shown.evaluate(pre => pre.scrollWidth <= pre.clientWidth && pre.scrollHeight <= pre.clientHeight),
-    ).toBe(true)
+    await expect(row).toContainText(QUESTION)
     expect((await panel.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     if (SHOTS) {
       mkdirSync(SHOTS, { recursive: true })
@@ -99,24 +94,24 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1440, height: 900 })
     // Open chat on the first chat's row: that chat on the canvas, and the panel at its card - This chat now.
     const firstRow = list.getByRole('group', { name: new RegExp(first) })
-    const command = await page.request
+    const question = await page.request
       .get(`/api/conversations/${one}`)
-      .then(async read => (await read.json()).commands[0].id as string)
+      .then(async read => (await read.json()).questions[0].id as string)
     await firstRow.getByRole('button', { name: 'Open chat' }).click()
     await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
-    await expect(panel.locator(`#waiting-${command}`)).toBeInViewport()
-    await expect(chat.getByText('Run this command?').first()).toBeVisible()
+    await expect(panel.locator(`#waiting-${question}`)).toBeInViewport()
+    await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible()
 
-    // Run once on the other chat's card, now under Elsewhere: it is that chat's decision.
+    // An answer on the other chat's card, now under Elsewhere: it is that chat's.
     const other = panel.getByRole('group', { name: new RegExp(second) })
-    await other.getByRole('button', { name: 'Run once' }).click()
+    await other.getByRole('button', { name: 'hey' }).click()
     await expect(other).toHaveCount(0, { timeout: 15_000 })
-    await expect.poll(() => commandOf(page, two)).not.toBe('proposed')
+    await expect.poll(() => questionOf(page, two)).toBe('answered')
     // And this chat's, from the panel: gone from the chat as well.
-    await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Run once' }).click()
-    await expect(chat.getByText('Run this command?')).toHaveCount(0, { timeout: 15_000 })
-    await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
-    await expect.poll(() => commandOf(page, one)).not.toBe('proposed')
+    await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'hello' }).click()
+    await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toHaveCount(0, { timeout: 15_000 })
+    await expect(chat.getByText('Going with hello.')).toBeVisible({ timeout: 15_000 })
+    await expect.poll(() => questionOf(page, one)).toBe('answered')
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
   })

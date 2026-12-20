@@ -114,10 +114,11 @@ test('an approval card in Ready for you', async ({ page }) => {
       await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
     ).ok(),
   ).toBe(true)
-  await page.getByLabel('Message', { exact: true }).fill('run the tests')
+  // (0.2.1: a command waits on no card - a change of a file that steers agents, .github/AGENTS.md, still does)
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, shots')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
-  await expect(chat.getByText('Run this command?')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })
   // (the line over the chat opens Ready for you: At work in this turn › Open Ready for you)
   await chat.locator('.at-work-line').click()
   // (exact: the at-work line's own - under the box, "N more wait elsewhere" opens it too where other chats wait)
@@ -132,8 +133,8 @@ test('an approval card in Ready for you', async ({ page }) => {
   await expect(page.getByPlaceholder('Write to the Orchestrator - it reads it while it answers…')).toBeVisible()
   await expect(chat.getByText('1 waits for you', { exact: true })).toBeVisible()
   await picture(page, 'ready-approval')
-  await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Run once' }).click()
-  await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
+  await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Reject' }).click()
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
 })
 
 test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
@@ -143,23 +144,23 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await picture(page, 'models')
   // (As a new project has it, 0.1.5: the harness's own is "everything waits", 10 minutes - and, 0.1.9, Full auto's
   // judge on.)
-  // (0.1.13: and what the judge does with a risky command as a new KOLONİ has it - Refuse and go on.)
-  await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true, judge_risky: 'refuse' })
+  await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true })
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
   await withFastJudge(page, async () => {
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
-    // beside it, when you're away; what it does with a risky command and disposable deletes under More.)
+    // beside it, when you're away; disposable deletes under More - 0.2.1: no row of what it does with a risky command,
+    // which is refused.)
     const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
     // (0.2.0: Check what I said first's box is gone)
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toHaveCount(0)
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
-    // (More open: its first row, what the judge does with a risky command - Refuse and go on, the default since 0.1.13.)
-    const risky = settings.getByLabel('When the judge finds a command risky')
-    await openMore(settings, risky)
-    await expect(risky).toHaveValue('refuse')
+    // (More open: its first row, disposable deletes.)
+    const folded = settings.getByRole('button', { name: /^More ·/ })
+    if ((await folded.getAttribute('aria-expanded')) === 'false') await folded.click()
+    await expect(settings.getByRole('checkbox', { name: /^Agents may delete what is disposable/ })).toBeVisible()
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
@@ -455,8 +456,13 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   expect(
     (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'full_auto' } })).ok(),
   ).toBe(true)
-  await say(page, 'run the tests', 'Run this command?')
-  await name(asks, 'Run the tests')
+  // (0.2.1: a command waits on no card - a change of .github/AGENTS.md, a file that steers agents, still does)
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, shots')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' })).toBeVisible({
+    timeout: 20_000,
+  })
+  await name(asks, 'Change the agents file')
   const hello = await openFreshConversation(page)
   await name(hello, 'Say hello')
   // (Loaded again: the turn's "Done" is not on the bell in the picture.)
@@ -473,7 +479,9 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await rail(page, 'Chats').click()
   await offScreen
   const list = page.locator('.conv-page')
-  await expect(list.getByRole('button', { name: /^Run the tests/ })).toContainText('Waits for your word · Command')
+  await expect(list.getByRole('button', { name: /^Change the agents file/ })).toContainText(
+    'Waits for your word · File change',
+  )
   await expect(list.getByRole('button', { name: /^Review the greeting/ })).toContainText('Done')
   // (0.1.11: a turn that ends while you are here, on Chats - not looked at: "not seen", and Now says so.)
   const sent = await request.post(`/api/conversations/${hello}/messages`, { headers: OWN, data: { content: 'hello' } })
@@ -489,9 +497,9 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   })
   await picture(page, 'chats')
   // (Answered: what runs after finds nothing waiting.)
-  await list.getByRole('button', { name: /^Run the tests/ }).click()
+  await list.getByRole('button', { name: /^Change the agents file/ }).click()
   await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-  await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
@@ -659,27 +667,29 @@ test.describe('the guide’s videos', () => {
     ).toBe(true)
     await video(browser, 'approval', async (shown, poster) => {
       await beat(shown, 500)
-      await shown.getByLabel('Message', { exact: true }).pressSequentially('run the tests', { delay: 50 })
+      // (0.2.1: a command waits on no card - a change of .github/AGENTS.md, a file that steers agents, still does)
+      await shown.getByLabel('Message', { exact: true }).pressSequentially('flip the agents file', { delay: 50 })
       await shown.getByRole('button', { name: 'Send', exact: true }).click()
       const chat = shown.getByRole('tabpanel', { name: 'Chat' })
-      await expect(chat.getByText('Run this command?')).toBeVisible({ timeout: 20_000 })
+      await expect(chat.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
       await poster()
       await beat(shown, 1500)
-      await chat.getByRole('button', { name: 'Run once' }).click()
-      await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
+      await chat.getByRole('button', { name: 'Approve' }).click()
+      await expect(chat.getByText('Updated AGENTS.md.')).toBeVisible({ timeout: 15_000 })
     })
   })
 
   test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
     test.setTimeout(90_000)
-    for (const words of ['run the tests, the shop', 'run the tests, the blog']) {
+    // (0.2.1: a command waits on no card - a question still does)
+    for (const words of ['which greeting, the shop', 'which greeting, the blog']) {
       const id = await openFreshConversation(page)
       expect(
         (
           await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
         ).ok(),
       ).toBe(true)
-      await say(page, words, 'Run this command?')
+      await say(page, words, 'Which greeting should I use?')
     }
     await video(browser, 'ready', async (shown, poster) => {
       await beat(shown, 500)
@@ -689,8 +699,8 @@ test.describe('the guide’s videos', () => {
       await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
       await poster()
       await beat(shown)
-      await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Run once' }).click()
-      await expect(shown.getByRole('region', { name: 'Chat' }).getByText('The tests pass.')).toBeVisible({
+      await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'hello' }).click()
+      await expect(shown.getByRole('region', { name: 'Chat' }).getByText('Going with hello.')).toBeVisible({
         timeout: 15_000,
       })
       await beat(shown)
@@ -701,8 +711,10 @@ test.describe('the guide’s videos', () => {
       await row.getByRole('button', { name: 'Open chat' }).click()
       const chat = shown.getByRole('tabpanel', { name: 'Chat' })
       await beat(shown)
-      await chat.getByRole('button', { name: 'Run once' }).click()
-      await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
+      const card = chat.getByRole('form', { name: 'Orchestrator asks' })
+      await card.getByRole('radio', { name: 'hey' }).check()
+      await card.getByRole('button', { name: 'Submit' }).click()
+      await expect(chat.getByText('Going with hey.')).toBeVisible({ timeout: 15_000 })
     })
   })
 })
@@ -711,9 +723,8 @@ test.describe('the guide’s videos', () => {
 test.describe('proven finish (0.1.6)', () => {
   test('the level menu; what The app’s Agents had, where it is', async ({ page }) => {
     await openFreshConversation(page)
-    // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused, a new
-    // KOLONİ's since 0.1.13.)
-    await setProject(page, { full_auto_judge: true, judge_risky: 'refuse' })
+    // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused.)
+    await setProject(page, { full_auto_judge: true })
     // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
     await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
     await page.reload()

@@ -25,10 +25,11 @@ const apart = (a: Box, b: Box) =>
 
 /** Rejects the change the turn asks about and waits for the turn to end on it. (A bare click resolves before its
  * request leaves the page: the test ended, the page closed, and under load the Reject never reached the backend -
- * the turn waited for the user on, holding hello.py, and every later chat here stood in line for the file.) */
+ * the turn waited for the user on, holding its file, and every later chat here stood in line for the file.) (A change
+ * of .github/AGENTS.md, which steers agents: 0.2.1, no command waits on a card.) */
 async function reject(chat: Locator) {
   await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('The check is done.')).toBeVisible({ timeout: 15_000 })
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 15_000 })
 }
 
@@ -300,7 +301,7 @@ for (const theme of ['light', 'dark'] as const)
       await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
       await openFreshConversation(page)
       const chat = chatOf(page)
-      await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
+      await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 38e')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
       // (Stop is on the line over the message box; After this turn beside Send now, in Send's place.)
@@ -443,7 +444,7 @@ for (const width of [574])
       await page.setViewportSize({ width, height: 900 })
       await openFreshConversation(page)
       const chat = chatOf(page)
-      await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
+      await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 38e')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
       await oneLine(chat)
