@@ -19,6 +19,7 @@ from app.agent.take_in_texts import (
     COMMITTED_UNSEEN,
     MERGED_OVER,
     STAGED_NOT_YOURS,
+    STAGED_OWN_FIRST,
     TAKE_BACK_FIRST,
 )
 from tests.test_background_spawn import tool_result
@@ -175,7 +176,11 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     assert told["g1"] == "Staged 1: own.txt", told
     assert told["g2"].startswith("Committed ") and "\n" not in told["g2"], told
     staged = tool_result(model.calls_of["Lead"][-1], "g3")
-    assert staged == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others)
+    own_first = STAGED_OWN_FIRST.format(files="lib.txt")  # (theirs.txt holds no line of its own)
+    assert (
+        staged
+        == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others) + own_first
+    )
     back = COMMIT_BACK.format(sha=shas[1][:12])
     assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others) + back), told["g4"]
     # (its own lines alone, staged by a command - not by the tool: said as staged it did not see)

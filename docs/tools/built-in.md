@@ -170,7 +170,8 @@ answer unless your setting says otherwise: your **Advisor model**, else another 
 this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
 project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's
 waiting work into the project, [below](#take-in)) and, where the project is a git repository,
-**git** (the repository, one action a call: status, stage, unstage, commit, revert, branch, fetch, pull, push,
+**git** (the repository, one action a call: status, stage - with `own`, only what the Orchestrator wrote in this
+chat of each file, the rest left uncommitted in it -, unstage, commit, revert, branch, fetch, pull, push,
 pull_request, stash, and
 pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
 installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
@@ -259,7 +260,9 @@ no screen showed that choice: say "open a pull request" in your message. Nothing
 uncommitted changes are in the way, or where the branch does not merge cleanly. Uncommitted changes are said by whose
 they are: a file whose every uncommitted change is the Orchestrator's own writes of this chat is its own to commit (the
 git tool) before it calls `take_in` again; a file holding both its own changes and others' is said so, with how to
-commit only its own lines or to ask you; any other is yours to commit first. The last commit counts as git checks it
+commit only its own changes - the git tool's `stage` with `own`, which stages only what it wrote in this chat and
+leaves yours uncommitted in the file (a patch by a command where that tool says it cannot) - or to ask you; any
+other is yours to commit first. The last commit counts as git checks it
 out or as stored, so line ends alone (`core.autocrlf` on Windows) never make the Orchestrator's own file yours. Where the branch does not merge
 cleanly, the answer says to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).

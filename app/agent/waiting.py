@@ -228,27 +228,49 @@ def cleaned(said: str, most: int) -> str:
 Writes = dict[str, list[tuple[str, str | None, str | None]]]
 
 
+def _own_of(cid: str, *columns):
+    """The chat Orchestrator's own writes in the project as a query of `columns` (the path first),
+    oldest first."""
+    return (
+        select(FileChange.path, *columns)
+        .join(Run, Run.id == FileChange.run_id)
+        .join(Agent, Agent.id == FileChange.agent_id)
+        .where(
+            Run.conversation_id == cid,
+            FileChange.status == "applied",
+            Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
+            FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
+        )
+        .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+    )
+
+
 def own_writes(factory, cid: str | None) -> Writes:
     """The chat Orchestrator's own writes in the project, by `path_key`: (kind, before, after
     digests), oldest first - none for None (the user's own click)."""
     writes: Writes = {}
     if cid is None:
         return writes
+    columns = (FileChange.kind, FileChange.before_sha, FileChange.after_sha)
     with factory() as session:
-        for path, kind, before, after in session.execute(
-            select(FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha)
-            .join(Run, Run.id == FileChange.run_id)
-            .join(Agent, Agent.id == FileChange.agent_id)
-            .where(
-                Run.conversation_id == cid,
-                FileChange.status == "applied",
-                Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
-                FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
-            )
-            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-        ).tuples():
+        for path, kind, before, after in session.execute(_own_of(cid, *columns)).tuples():
             writes.setdefault(path_key(path), []).append((kind, before, after))
     return writes
+
+
+def own_texts(factory, cid: str, path: str) -> list[tuple]:
+    """`own_writes` of one file, each with its texts as kept: (kind, before, after digests, before,
+    after text), oldest first (`own_stage`)."""
+    columns = (
+        FileChange.kind,
+        FileChange.before_sha,
+        FileChange.after_sha,
+        FileChange.before_content,
+        FileChange.after_content,
+    )
+    with factory() as session:
+        found = session.execute(_own_of(cid, *columns)).tuples()
+        return [one[1:] for one in found if path_key(one[0]) == path_key(path)]
 
 
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
@@ -325,21 +347,23 @@ def merged_over(name: str, files: list[str], sha: str) -> str:
     return MERGED_OVER.format(name=name, files=paths_said(files), sha=sha[:12])
 
 
-def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
+def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[tuple[str, str]]:
     """G109: of `paths`, those staged whole now (all of their change staged: of one staged in part
     KOLONİ cannot tell whose lines are staged) whose change is not wholly the chat Orchestrator's
-    own writes (`whose`) - a file it never wrote too. Blocking: it reads git."""
+    own writes (`whose`) - a file it never wrote too: each with whose it is ("mixed", "theirs").
+    Blocking: it reads git."""
     seen = git.state(root)
     if seen is None:
         return []
     staged = {path_key(one["path"]) for one in seen["staged"]}
     staged -= {path_key(one["path"]) for one in seen["changed"]}
     writes = own_writes(factory, cid)
-    return [
-        path
+    by = {
+        path: whose(root, path, writes.get(path_key(path)))
         for path in paths
-        if path_key(path) in staged and whose(root, path, writes.get(path_key(path))) != "yours"
-    ]
+        if path_key(path) in staged
+    }
+    return [(path, one) for path, one in by.items() if one != "yours"]
 
 
 MOST_COMMITS = 20  # (an answer's commits looked at, and files of each)

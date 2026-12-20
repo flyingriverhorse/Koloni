@@ -266,19 +266,29 @@ IN_THE_WAY_BOTH = (
 # as "the user's: the user commits those first" - which could not be done; the model then committed
 # the user's unfinished block with its own. Said as it is (`waiting.whose`: "mixed").
 # {holds}: "holds" for one file, "hold" for more (`waiting.in_the_way`).
+# G114 (live, a cheap model twice "corrupt patch at line 17"): the git tool's stage with own true
+# stages only what the chat wrote - offered first; a patch by a command only where it says why not.
 IN_THE_WAY_MIXED = (
     "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
-    "record of you making: commit only your own lines - look at the diff first; the git tool "
-    "stages whole files, so stage a patch of your lines with a command (git apply --cached - the "
-    "user is asked about a patch) - or ask the user what to do with theirs"
+    "record of you making: commit only your own changes - look at the diff first, then stage them "
+    "with the git tool's stage with own true (it stages only what you wrote in this chat and "
+    "leaves the rest uncommitted in the file); where it cannot, it says why - then stage a patch "
+    "of your lines with a command (git apply --cached - the user is asked about a patch) - or ask "
+    "the user what to do with theirs"
 )
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
 # what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
 STAGED_NOT_YOURS = (
     "\nIn {files} there are uncommitted changes KOLONİ has no record of you making - they may be "
-    "the user's unfinished work: look at the diff (git diff --cached) before you commit. To "
-    "commit only your own lines, unstage it (the git tool) and stage a patch of them with a "
-    "command (git apply --cached - the user is asked about a patch), or ask the user."
+    "the user's unfinished work: look at the diff (git diff --cached) before you commit."
+)
+# ...and, of those, the files that hold its own changes too ("mixed"): how to stage those alone. A
+# file it never wrote has no lines of its to stage (F703: that was said of the user's own files).
+STAGED_OWN_FIRST = (
+    " To commit only your own changes in {files}, unstage it and stage it again with own true "
+    "(the git tool: it stages only what you wrote in this chat); where it cannot, it says why - "
+    "then stage a patch of your lines with a command (git apply --cached - the user is asked "
+    "about a patch), or ask the user."
 )
 COMMITTED_NOT_YOURS = (
     "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "
