@@ -315,11 +315,17 @@ def test_a_reviewers_far_or_odd_read_looks_nothing_up_and_goes_to_the_judge(
     import pathlib
 
     looked: list[str] = []
+
+    def at_host(path) -> bool:
+        # (the host dialled: a share's path - `proj/file:/evil-host/x` is a name in the project, looked
+        # up on the disk as any other since KOLONİ's data limit reads where a read's paths land)
+        return str(path).replace("\\", "/").startswith("//evil-host")
+
     for name in ("resolve", "is_file", "is_dir", "exists"):
         real = getattr(pathlib.Path, name)
 
         def look(self, *args, _real=real, **more):
-            if "evil-host" in str(self):
+            if at_host(self):
                 looked.append(str(self))
             return _real(self, *args, **more)
 
@@ -328,9 +334,7 @@ def test_a_reviewers_far_or_odd_read_looks_nothing_up_and_goes_to_the_judge(
     monkeypatch.setattr(
         os.path,
         "lexists",
-        lambda path: (
-            looked.append(str(path)) or lexists(path) if "evil-host" in str(path) else lexists(path)
-        ),
+        lambda path: looked.append(str(path)) or lexists(path) if at_host(path) else lexists(path),
     )
     judged: list[tuple[str, bool]] = []
 

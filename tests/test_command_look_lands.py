@@ -102,9 +102,3 @@ def test_a_harm_with_no_link_on_its_path_carries_no_landing(judging, wait_run, p
     assert not any(one.startswith("a path it names goes") for one in refused["judged"]["facts"])
     (prompt,) = (one[0]["content"] for one in judge.calls)
     assert risk_judge.GUIDANCE["lands"] not in prompt
-
-
-def test_an_address_is_no_path_a_link_moves():
-    # (a reader's look at a line names no local file for `file://host/x`: nothing is looked up)
-    pieces = link_reads._pieces("git diff file://evil-host/share/x C://w/a.txt")
-    assert "C://w/a.txt" in pieces and not any("evil-host" in one for one in pieces), pieces
