@@ -108,8 +108,9 @@ The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a tas
 **Change tasks** (`change_task`) changes its title, detail, what makes it done,
 priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
 done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
-status or one story. It cannot change the status of a task you marked done, and a task that waits for
-one it marked done still waits until your **Done**. Each add and change is a row of
+status or one story. It can open again a task you marked done (since 0.2.1; the change is a row of
+Decided for you and on the task's log, and you set it done again), and a task that waits for one it
+marked done still waits until your **Done**. Each add and change is a row of
 [Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
 not made as asked: the task waits for you as a proposal, the change is refused, and the chat warns you
 ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator
