@@ -115,7 +115,7 @@ def test_a_line_both_changed_is_refused_and_nothing_of_it_staged(repo, monkeypat
     rows = [wrote(repo, now, now.replace("// user", "// user, and the chat's"))]
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
     why = own_stage.WHY_OVERLAP.format(n=2)
-    assert said == own_stage.NOT_STAGED.format(path="lib.js", why=why), said
+    assert said == own_stage.not_staged("lib.js", why), said
     assert index(repo) == HEAD.encode()  # (nothing guessed)
 
 
@@ -154,7 +154,7 @@ def test_line_ends_git_keeps_as_they_are_and_that_differ_are_refused(repo, monke
     crlf = HEAD.replace("\n", "\r\n")
     rows = [wrote(repo, crlf, crlf + OWN.replace("\n", "\r\n"))]
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
-    assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_ENDS), said
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_ENDS), said
     assert index(repo) == HEAD.encode()
 
 
@@ -200,7 +200,7 @@ def test_a_change_recorded_by_watching_a_cli_at_work_is_not_staged_as_its_own(re
     rows = [wrote(repo, "one\ntwo\nthree\n", "// TODO(me)\none\nTWO\nthree\n", origin="cli")]
     users(repo, "// TODO(me)\none\nTWO\nthree\nlater\n")
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
-    assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_WATCHED), said
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_WATCHED), said
     assert index(repo) == b"one\ntwo\nthree\n"
 
 
@@ -211,11 +211,26 @@ def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo
     run(repo, "add", "lib.js")
     users(repo, TODO + HEAD + OWN + "// more\n")
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
-    assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_STAGED), said
+    # (its step is unstage, then stage with own: no patch by a command)
+    assert said == (
+        "lib.js: nothing of it was staged - it is staged already: unstage it first (the git tool), "
+        "then stage your own changes."
+    ), said
     run(repo, "reset", "-q")
     kind, before, after, _text, _after, origin = rows[0]
     said = staged_own(repo, monkeypatch, {"lib.js": [(kind, before, after, None, "", origin)]})
-    assert said == own_stage.NOT_STAGED.format(path="lib.js", why=own_stage.WHY_DIGESTS), said
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_DIGESTS), said
+    assert said.endswith(own_stage.OTHER_WAY)
+    assert own_stage.not_staged("a", own_stage.WHY_NONE).endswith("beyond what git holds already.")
+
+
+def test_a_link_in_the_folder_is_said_as_a_link(repo):  # noqa: F811
+    committed(repo, HEAD)
+    try:
+        (repo / "link.js").symlink_to(repo / "lib.js")
+    except OSError:
+        pytest.skip("no symbolic links here")
+    assert own_stage._texts(repo, "link.js", None) == own_stage.WHY_FOLDER_LINK
 
 
 def test_a_change_put_on_lines_it_cannot_place_is_unclear():
@@ -251,9 +266,7 @@ def test_a_line_it_wrote_inside_the_users_unfinished_function_is_refused(repo, m
     users(repo, SHOUT)
     rows = [wrote(repo, SHOUT, SHOUT.replace("  // todo\n", "  // todo\n  return t + '!'\n"))]
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
-    assert said == own_stage.NOT_STAGED.format(
-        path="lib.js", why=own_stage.WHY_OVERLAP.format(n=7)
-    ), said
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_OVERLAP.format(n=7)), said
     assert index(repo) == JS.encode()
     # (its smallest form: A } -> the user's U1 } after it -> the chat's X inside the user's)
     with pytest.raises(own_stage.Unclear):

@@ -28,6 +28,7 @@ MOST_OFF = 500  # (lines that differ between two texts `_fewest` pairs: its time
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
 WHY_GONE = "it is not in the folder"
+WHY_FOLDER_LINK = "it is a link in the folder, not a file"
 WHY_LINK = "git holds it as a link or a submodule, not as a file"
 WHY_CONFLICT = "it is in conflict"
 WHY_BIG = "it is over 1 MiB"
@@ -62,9 +63,10 @@ OWN_STAGED = (
     "file: {rest} (git diff -- {path} shows it)."
 )
 OWN_WHOLE = "Staged your own changes in {path} ({n} changed part{s}): the whole of its change."
-NOT_STAGED = (
-    "{path}: nothing of it was staged - {why}. To commit only your own lines, stage a patch of "
-    "them with a command (git apply --cached - the user is asked about a patch), or ask the user."
+NOT_STAGED = "{path}: nothing of it was staged - {why}."
+OTHER_WAY = (
+    " To commit only your own lines, stage a patch of them with a command (git apply --cached - "
+    "the user is asked about a patch), or ask the user."
 )
 THEIRS = (
     "{path}: nothing of it was staged - KOLONİ has no record of you changing it in this chat: its "
@@ -108,12 +110,20 @@ def staged(
             else built(root, path, waiting.own_texts(factory, cid, path))
         )
         if isinstance(made, str):
-            said.append(NOT_STAGED.format(path=path, why=made))
+            said.append(not_staged(path, made))
             continue
         content, mode, words = made
         put(root, path, content, mode, no_hooks)
         said.append(words)
     return "\n".join(one for one in said if one)
+
+
+def not_staged(path: str, why: str) -> str:
+    """`NOT_STAGED` of a file, with the way to its own lines left (`OTHER_WAY`) - none where there
+    is none to stage that way: staged already (unstage, then stage with own), nothing of its own
+    left, not in the folder, a link there."""
+    done = why in (WHY_STAGED, WHY_NONE, WHY_GONE, WHY_FOLDER_LINK)
+    return NOT_STAGED.format(path=path, why=why) + ("" if done else OTHER_WAY)
 
 
 class Unclear(Exception):
@@ -522,7 +532,9 @@ def _texts(root: Path, path: str, entry: tuple[str, int] | None) -> tuple[str, s
     if names := git.staging_filters(root, [path]):
         return WHY_FILTER.format(", ".join(names))
     disk = root / path
-    if copies._is_link(disk) or not disk.is_file():
+    if copies._is_link(disk):
+        return WHY_FOLDER_LINK
+    if not disk.is_file():
         return WHY_GONE
     if disk.stat().st_size > MOST:
         return WHY_BIG
