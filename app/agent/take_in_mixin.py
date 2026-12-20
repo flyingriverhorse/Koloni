@@ -746,7 +746,9 @@ class TakeInMixin(TakeInWaysMixin):
             done["notes"] = [*(done["notes"] or []), WORKTREE_KEPT.format(folder=copy.root)]
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            merge.branch, merge.commit = state, done
+            # (merged: what its note said before it went in holds no more - G108's own edits)
+            merge.branch = {**state, "note": None} if done["state"] == "committed" else state
+            merge.commit = done
             session.commit()
         if done["state"] == "committed" and (made := done.get("sha")):  # (a command's file too)
             await branch_rows.written(self, ctx, copy.project, str(made), look["files"])

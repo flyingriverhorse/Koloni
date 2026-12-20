@@ -252,6 +252,9 @@ def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
         assert BRANCH_YOURS_LEAD.format(files="lines.txt") in first_take, first_take
         assert second_take.startswith("MERGED "), second_take
         assert lines(project_dir)[4] == "FIVE-agent"
+        # (applied: the card keeps no note of a hold that was let go - the API serves none)
+        (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+        assert merge["status"] == "applied" and merge["branch"]["note"] is None, merge
         return
     said = BRANCH_USERS_LEAD.format(files="lines.txt")
     assert first_take.startswith("WAITS: ") and said in first_take, first_take
