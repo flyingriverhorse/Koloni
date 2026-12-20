@@ -201,6 +201,12 @@ TEAMS_GONE_SAID = (
     "gone in 0.2.1 - recipes and teams are gone: the Orchestrator opens the roles that are on "
     "(reload a page left open from before)"
 )
+# Full auto's judge's "risky" setting (Ask me or refuse), gone in 0.2.1 with command cards.
+JUDGE_RISKY_GONE = frozenset({"judge_risky"})
+JUDGE_RISKY_GONE_SAID = (
+    "gone in 0.2.1 - no command card: a command Full auto's judge calls risky is refused, and you "
+    "can allow it from Not done (reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -209,4 +215,5 @@ GONES = (
     (DOCKER_GONE, DOCKER_GONE_SAID),
     (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
     (TEAMS_GONE, TEAMS_GONE_SAID),
+    (JUDGE_RISKY_GONE, JUDGE_RISKY_GONE_SAID),
 )
