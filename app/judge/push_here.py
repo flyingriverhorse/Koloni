@@ -174,7 +174,21 @@ def drops_here(root: Path, tip: str, branch: str, remote: str = "origin") -> dic
     subjects = said.decode("utf-8", "replace").split("\n")[:-1]  # (LF alone)
     # (cut as the question cuts them, on the record too)
     commits = [raw.hidden(one)[:SUBJECT_CHARS] for one in subjects]
-    return {"at": at, "count": int(out), "commits": commits}
+    drops = {"at": at, "count": int(out), "commits": commits}
+    # (k-push-4 review M1: past a shallow clone's edge git counts nothing - a teammate's 4 commits
+    # fetched with --depth=1 read as 1: the count is the least it may be, said so)
+    if drops["count"] and _shallow(root, exe):
+        drops["shallow"] = True
+    return drops
+
+
+def _shallow(root: Path, exe: str) -> bool:
+    """Whether the repository is a shallow clone (`drops_here`): git.Refused where git does not
+    say."""
+    said = git._said_or_refused(root, exe, None, "rev-parse", "--is-shallow-repository").strip()
+    if said not in (b"true", b"false"):
+        raise git.Refused("git did not say whether this repository is a shallow clone")
+    return said == b"true"
 
 
 def _tips(root: Path, exe: str, merged: str = "") -> dict[str, str]:

@@ -133,7 +133,7 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // (`push_ask.DROPPED_LINE`). (An old chat's "…recipe was not used…" line is folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
-  /^Force pushed .+: it dropped \d+ commits? /,
+  /^Force pushed .+: it dropped (at least )?\d+ commits? /,
   /^.+'s question got no answer from the Orchestrator: /,
   /^.+ asked while the Orchestrator waited for its reply: /,
   /^You did not answer the Orchestrator's question in /,

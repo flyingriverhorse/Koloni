@@ -1040,7 +1040,9 @@ refuses the push, saying why:
   first, and push again". Before 0.2.1 both said "origin holds none of the branch, main, master or
   its default branch here", which a model read as "origin has no main". Every force push - main's
   too - shows the question what it drops of origin's branch, a teammate's commit as well: "it drops 1 commit the remote's "main" holds and this push does not (as
-  this repository last fetched it), newest first: ["a teammate's"]" (or "it drops no commit …", or
+  this repository last fetched it), newest first: ["a teammate's"]" - in a shallow clone, where git
+  counts nothing past its edge, "it drops at least 1 commit … (as this repository last fetched it;
+  this repository is a shallow clone: it cannot count further back) …" - (or "it drops no commit …", or
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
   the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push

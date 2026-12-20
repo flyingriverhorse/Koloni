@@ -413,8 +413,7 @@ PR_ON = "Opened a pull request of {branch} into {into} - {on}"
 PR_ENDED_ON = "A pull request of {branch} into {into} - {on} - its command {ended}"
 # ...what a force push dropped of the remote's branch, said after its marks (`push_ask.DROPPED`:
 # "Pushed main to origin (force): it dropped 1 commit origin's main held: '...'"); one whose
-# command did not end well says what it drops if it went.
-DROPPED_IF = "if it went, it dropped {count} {commits} {remote}'s {name} held{subjects}"
+# command did not end well says what it drops if it went (`push_ask.DROPPED_IF`).
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
 # ...a pull request whose push went and whose `gh` did not (`take_in_ways._pr_failed`).
@@ -481,7 +480,7 @@ def _pushed_row(
     )
     # (what a force push dropped of the remote's branch - k-push-4 G118: on its record alone)
     went = status == "exited" and code == 0
-    form = push_ask.DROPPED if went else DROPPED_IF
+    form = push_ask.DROPPED if went else push_ask.DROPPED_IF
     drops = push_ask.dropped(pushed, lambda one: said(one) or "", form)
     marks += f": {drops}" if drops else ""
     words = {"branch": branch, "remote": remote, "marks": marks, "on": _went_on(judged, "push")}

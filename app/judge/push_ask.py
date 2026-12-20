@@ -719,9 +719,16 @@ REASON_CHARS = 200
 # drops_here`; k-push-4 G118: it was on its record alone): KOLONİ's line at the answer's end
 # (`dropped_lines`) and its Decided for you row (`decisions._pushed_row`) say it - the newest few
 # subjects, cleaned and cut as the line's other words are.
-DROPPED = "it dropped {count} {commits} {remote}'s {name} held{subjects}"
+DROPPED = "it dropped {count} {commits} {remote}'s {name} held{shallow}{subjects}"
+# ...a force push whose command did not end well (`decisions._pushed_row`'s row).
+DROPPED_IF = "if it went, it dropped {count} {commits} {remote}'s {name} held{shallow}{subjects}"
 DROPPED_LINE = "Force pushed {name} to {remote}: {dropped}."
 MOST_DROPPED = 3
+# ...counted in a shallow clone (`drops.shallow`, `push_judge.drops_here`: k-push-4 review M1 - git
+# counts nothing past its edge, so the count is the least it may be).
+SHALLOW_DROPPED = " (this repository is a shallow clone: it cannot count further back)"
+SHALLOW_DROPS = "; this repository is a shallow clone: it cannot count further back"
+AT_LEAST = "at least {count}"
 
 
 def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
@@ -741,11 +748,13 @@ def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
     quoted = [f"'{shown_as(str(one))}'" for one in (drops.get("commits") or [])[:MOST_DROPPED]]
     more = f" and {count - len(quoted)} more" if quoted and count > len(quoted) else ""
     subjects = (", newest first: " if count > 1 else ": ") + ", ".join(quoted) if quoted else ""
+    shallow = drops.get("shallow") is True
     return said.format(
-        count=count,
+        count=AT_LEAST.format(count=count) if shallow else count,
         commits="commit" if count == 1 else "commits",
         remote=shown_as(str(push.get("remote") or "origin")),
         name=shown_as(str(push.get("to") or push.get("branch") or "")),
+        shallow=SHALLOW_DROPPED if shallow else "",
         subjects=subjects + more,
     )
 
@@ -898,7 +907,7 @@ COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
 # k-push-3: a lease guards what the remote holds, not whether anyone read what it overwrites.
 DROPS = (
     "it drops {count} {commits} the remote's {name} holds and this push does not (as this "
-    "repository last fetched it), newest first: {subjects}"
+    "repository last fetched it{shallow}), newest first: {subjects}"
 )
 DROPS_NONE = "it drops no commit the remote's {name} holds (as this repository last fetched it)"
 DROPS_UNKNOWN = (
@@ -1018,7 +1027,14 @@ def _drops(push: dict) -> str:
         return DROPS_NONE.format(name=name)
     subjects = [str(one)[:SUBJECT_CHARS] for one in (drops.get("commits") or [])[:MOST_COMMITS]]
     commits = "commit" if count == 1 else "commits"
-    return DROPS.format(count=count, commits=commits, name=name, subjects=_json(subjects))
+    shallow = drops.get("shallow") is True
+    return DROPS.format(
+        count=AT_LEAST.format(count=count) if shallow else count,
+        commits=commits,
+        name=name,
+        subjects=_json(subjects),
+        shallow=SHALLOW_DROPS if shallow else "",
+    )
 
 
 def _more(names: list[str]) -> str:

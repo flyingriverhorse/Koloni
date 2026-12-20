@@ -189,3 +189,52 @@ def test_a_fix_pushed_after_the_branch_was_pointed_at_other_work_shows_whose_wor
         'answer began: ["release"]\n'
     ) in asked, asked
     assert push_ask.BROUGHT_NO in asked
+
+
+def _teammate(root, commits):
+    """A teammate's clone of origin pushes `commits` commits onto the branch; their newest."""
+    mate = root.parent / "mate"
+    git(root.parent, "clone", "-q", str(root.parent / "origin.git"), str(mate))
+    git(mate, "config", "user.email", "mate@example.com")
+    git(mate, "config", "user.name", "Mate")
+    git(mate, "switch", "-q", BRANCH)
+    for at in range(commits):
+        commit(mate, "t.txt", f"{at}\n", f"teammate: {at}")
+    git(mate, "push", "-q", "origin", BRANCH)
+    return git(mate, "rev-parse", "HEAD")
+
+
+def test_what_a_force_push_drops_in_a_shallow_clone_is_said_as_the_least_it_may_be(pushed):  # noqa: F811
+    # (k-push-4 review M1, probe_c: a teammate pushed 4 commits; here an amend and a fetch with
+    # --depth=1 - git counts 1 dropped where 5 go. A file:// address: a plain path's fetch may
+    # ignore --depth)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    theirs = _teammate(pushed, 4)
+    start = at_start(pushed)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    url = (pushed.parent / "origin.git").as_uri()
+    git(
+        pushed,
+        "fetch",
+        "-q",
+        "--depth=1",
+        url,
+        f"+refs/heads/{BRANCH}:refs/remotes/origin/{BRANCH}",
+    )
+    assert git(pushed, "rev-parse", "--is-shallow-repository") == "true"
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
+    assert seen["drops"] == {"at": theirs, "count": 1, "commits": ["teammate: 3"], "shallow": True}
+    assert push_ask._drops(seen) == (
+        'it drops at least 1 commit the remote\'s "feature/login" holds and this push does not (as '
+        "this repository last fetched it; this repository is a shallow clone: it cannot count "
+        'further back), newest first: ["teammate: 3"]'
+    )
+    record = {"kind": "risk", "verdict": "fine", "push": seen}
+    assert push_ask.dropped_lines([(record, True)]) == [
+        "Force pushed feature/login to origin: it dropped at least 1 commit origin's feature/login "
+        "held (this repository is a shallow clone: it cannot count further back): 'teammate: 3'."
+    ]
+    # (a whole history: no such words)
+    full = {**seen, "drops": {**seen["drops"], "shallow": False}}
+    assert "shallow" not in push_ask._drops(full) + push_ask.dropped(full)
