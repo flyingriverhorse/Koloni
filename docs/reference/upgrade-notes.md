@@ -36,9 +36,14 @@ your roles, one flat list, each with its on / off switch - the Orchestrator open
 needs them (an off one only where your message names it), each agent on a branch and card of its own; `/candidates`
 and `/evolve` in a chat; one shared notebook a turn. To have work done in an order - a spec first, then the build,
 then a review - say so in your message, or keep it as a preference or in the project's AGENTS.md. Gone with them:
-the chat's **Teams for this chat** picker, a recipe's Candidates / Evolve step and its Judge, the shared
-`contracts/` folder and work requests between teams, **Finish now** and a team's **Stop**, and History's teams and
-recipes boxes. An old chat shows its agents without team frames or a step strip. A page left open from before that
+the Agents page's **Recipes** tab and recipe editor (its ready recipes, **More ready recipes**, **Or write it**, a
+folder's recipes), the ready teams (Web app, Docs, Quality) and the Agents page's team board, the chat's **Teams for this
+chat** picker and a project's teams for its new chats (Settings' team rows too), a recipe's Candidates / Evolve step
+and its Judge, the shared `contracts/` folder and work requests between teams, **Finish now** and a team's **Stop**,
+History's teams and recipes boxes, and on the Canvas the team frames, the recipe strip, the Judge node and the Evolve
+frame. The agents' tools `pick_teams`, `request_work`, `wait_for_team`, `read_shared` and `write_shared` are gone; for
+the API, `/api/recipes`, `/api/projects/{id}/recipes`, `/api/teams`, a team's `/stop` and `/finish`,
+`/api/projects/{id}/shared` and the `teams` / `teams_mode` fields (the CHANGELOG lists each). An old chat shows its agents without team frames or a step strip. A page left open from before that
 changes a chat's or a project's teams is refused by name: reload it.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
@@ -224,11 +229,15 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **KOLONİ runs no tests of its own any more, and an answer has no Checked section.** The Orchestrator runs the
   project's tests itself where they are worth running - your test command on the Project page where you set one,
   else as the project's own files run them - and says what ran; each command's row shows how it ended. Gone with
-  it: `run_checks`, `try_changes_together`, **Check by kind of work**, KOLONİ's test runs at once, the command the
-  Orchestrator named for a project (and its **Use it?** card), **Run these**, **Stop this check** and **Put back** -
+  it: `run_checks`, `try_changes_together`, **Check by kind of work**, **KOLONİ's test runs at once** and **Test
+  processes per run**, the Canvas's **Checks** box and the Inspector's Checks panel, the command the Orchestrator
+  named for a project (the Project page's **Named by the Orchestrator** and its **Use it?** card), **Run these**,
+  **Stop this check** and **Put back** -
   and what KOLONİ's own runs measured: the coverage of the changed lines, the reruns that told a flaky or
   already-failing test from a new failure, the count of tests held against the last passing run, and the rows for
-  new and removed tests. For the API, the `project.changed` event goes too.
+  new and removed tests. For the API: `POST /api/runs/{id}/ci/approve`, `/check/stop`, `/check/put-back`, `/api/test-load`, a project's
+  `tests_found`, `test_runs` and `forget_tests_found`, the settings' `check_kinds`, a message's `checked` and `passes`, a
+  command's `use_it` and the `project.changed` event go too - no migration: their columns stay, read by nothing.
   A command the Orchestrator named before is no longer read: set it on the Project page if you want it told. If
   your machine cannot take two whole test suites at once, say so in the project's AGENTS.md. Old chats open as they
   were, their Checked rows kept on record but not shown. A page left open from before that saves **Check by kind
@@ -244,7 +253,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
 | 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Where it lacks **Search the web** or **Web requests**, that tool is switched off on the Tools page too (**Read pages** goes off with **Web requests**), so an expert's own web reads, which are no tiles, stay off as well. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, ticks nothing again and switches nothing on again. |
 | 0232 | A decision the Orchestrator noted for you can say which earlier one it replaces (`noted_decisions.replaced_by`); every row there is now stands. Going back drops it: which rows were replaced is not kept. |
-| 0233 | Recipes, teams and team leads go. The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
+| 0233 | Recipes, teams and team leads go (KOLONİ copies the database to `runtime/data/backups/` first, as before every migration; saved recipes and teams are not kept). The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
 
 ### 0.2.0
 

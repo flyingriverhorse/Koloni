@@ -58,11 +58,11 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 
 | Group | Tools |
 |---|---|
-| **Files** | List folders · Read files · Search · Look at images · Write files (asks) · Edit files (asks) · Show you a file · Diagram pictures · Ask for a folder (asks) |
+| **Files** | List folders · Read files · Search · Look at images · Write files (asks: only a file that steers agents, or over a secret file) · Edit files (the same) · Show you a file · Diagram pictures · Ask for a folder (asks) |
 | **Commands** | Run commands (asks: no card since 0.2.1 - Full auto's judge looks at a command first) |
-| **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
-| **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
+| **Web** | Search the web · Web requests (asks: only one that sends data) · Read pages |
+| **Browser** | Open a page (asks: a site marked Ask first; a form, sign-in or payment step too) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
+| **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 

@@ -70,8 +70,9 @@ Some ways in open a tab of their own:
 **Ready for you**, from the top:
 
 - **The greeting** and one line: how many things wait for your word.
-- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
-  **Ready to take in** and so on - and whose: a chat's row names its agent, "Orchestrator asks" for its
+- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**, **Web request**, **New agent**, **New skill**,
+  **Outside the folder**, **Plan**, **Take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
+  proposal** or **Suggestion** (a **Command** row is gone since 0.2.1: a command waits on no card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
   own question ("Coder asks" for a request of an agent's, and on a question an earlier version put to
   you - a sub-agent's question goes to the Orchestrator since 0.2.1), "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.

@@ -106,9 +106,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   outside the project, a file named like a secret, a line it cannot read, a file that steers agents): its fine runs
   it, its risky refuses it and the agent goes on, and the answer's **Not done** lets you allow it once; where it
   cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
-  said: a change of `.koloni/`, a delete of the whole folder, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
+  said, such as a change of `.koloni/`, a delete of the whole folder, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
   word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
-  told why. Cards stay for file changes that steer agents, web requests that send data, MCP tools and secret files; in
+  told why. Cards stay for such things as file changes that steer agents, web requests that send data, MCP tools and secret files; in
   a chat you watch the judge also decides a plain read outside the project; a key an agent needs comes through
   `ask_secret` on a hidden card and reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
