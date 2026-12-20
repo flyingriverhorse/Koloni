@@ -13,6 +13,7 @@ from app.judge import as_json
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
+    _CLIMBS,
     _DOT_GLOB,
     _ENCODED,
     _ENTERS,
@@ -69,6 +70,10 @@ BUILT = (
 )
 BUILT_HERE = "KOLONİ could not read a place this line works out as it runs (a group, a .NET call)"
 KILLS = "it stops a program it did not start - by its name, or by an id this line does not know"
+SCRATCH_NOT_KNOWN = (
+    "KOLONİ cannot tell where this line's shell stands: it goes into .koloni/tmp, the agents' "
+    "scratch, from there"
+)
 OUTSIDE = "it names a path outside the project: {names}"
 
 # The code limits (`limit`): what no judge's word and no word in the chat lifts.
@@ -175,7 +180,7 @@ def _steering(plain: str) -> list[tuple[str, str]]:
         facts.append(("steering", GIT_IDENTITY if _sets_identity(plain) else GIT_CONFIG))
     if PATCH in named:
         facts.append(("steering", PATCHES))
-    if names_koloni(plain) and not _changes_koloni(plain):
+    if names_koloni(plain) and not _changes_koloni(plain) and not _scratch_only(plain):
         facts.append(("steering", KOLONI_READ))
     if _sweep(plain) == "config":
         facts.append(("steering", GIT_TOLD))
@@ -184,6 +189,8 @@ def _steering(plain: str) -> list[tuple[str, str]]:
 
 def _unread(plain: str) -> list[tuple[str, str]]:
     """The facts of what KOLONİ could not read in a line (`line_facts`)."""
+    if _scratch_only(plain):
+        return [("unread", SCRATCH_NOT_KNOWN)]
     if _ENCODED.search(plain):
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
@@ -252,7 +259,7 @@ def _changes_koloni(line: str) -> str:
     no read, or whose name is not spelt plainly, may change it (fails closed: `KOLONI_REACH`, never
     a claim that it writes - `python -c "…open('.koloni/x').read()"` is no read KOLONİ can tell). A
     read goes to the judge (`KOLONI_READ`)."""
-    if ".koloni" not in standing_names(line):
+    if ".koloni" not in standing_names(line) or _scratch_only(line):
         return ""
     for part in _CHAIN.split(line) if not _ENTERS.match(line) and "$(" not in line else [line]:
         if ".koloni" in standing_names(part):
@@ -263,6 +270,26 @@ def _changes_koloni(line: str) -> str:
             if plain == part or not read:
                 return KOLONI_REACH
     return ""
+
+
+# How `with_cwd` writes a line whose folder is not known that goes into the scratch first.
+_NOT_KNOWN = "cd .; "
+
+
+def _scratch_only(line: str) -> bool:
+    """Whether a line whose folder is not known (`with_cwd`'s `cd .; `) goes into the agents'
+    scratch, `.koloni/tmp` (`_ENTERS`), and stays there: nothing after climbs or changes folder
+    (`_CLIMBS`), names `.koloni` or a wildcard that takes it. The scratch is free by design (the
+    plan's K1): no limit - the judge looks, told KOLONİ cannot tell where it stands."""
+    if not line.startswith(_NOT_KNOWN) or not (entered := _ENTERS.match(line[len(_NOT_KNOWN) :])):
+        return False
+    after = line[len(_NOT_KNOWN) + entered.end() :]
+    return not (
+        _CLIMBS.search(_as_read(after))
+        or names_koloni(after)
+        or ".koloni" in standing_names(after)
+        or _globs_koloni(after)
+    )
 
 
 def _sweeps_top(line: str) -> bool:

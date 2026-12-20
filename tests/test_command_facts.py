@@ -8,6 +8,7 @@ from app import judge
 from app.judge import push_ask
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
+from app.shell.commands import with_cwd
 
 
 def kinds(line: str) -> list[str]:
@@ -165,6 +166,27 @@ def test_a_line_not_plainly_a_read_of_koloni_is_said_to_reach_it_never_to_change
 def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():
     assert limit("cat .koloni/rules.md") == ""
     assert line_facts("cat .koloni/rules.md") == [("steering", command_facts.KOLONI_READ)]
+
+
+@pytest.mark.parametrize("line", ["cd .koloni/tmp; ls", "cd .koloni/tmp; python a.py"])
+def test_a_line_that_stays_in_the_scratch_where_its_folder_is_not_known_is_the_judges(line):
+    # (`.koloni/tmp` is the agents' free scratch: no limit - the judge is told KOLONİ cannot tell
+    # where the line's shell stands)
+    judged = with_cwd(line, None)
+    assert limit(judged) == ""
+    assert line_facts(judged) == [("unread", command_facts.SCRATCH_NOT_KNOWN)]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cd .koloni/tmp; cat ../rules.md",
+        "cd .koloni/tmp; cd ..; ls",
+        "cd .koloni/tmp; cat C:/p/.koloni/rules.md",
+    ],
+)
+def test_one_that_may_reach_the_rest_of_koloni_from_there_is_still_a_limit(line):
+    assert limit(with_cwd(line, None)) == command_facts.KOLONI_REACH
 
 
 def test_web_off_is_a_limit_only_for_what_reaches_the_internet():
