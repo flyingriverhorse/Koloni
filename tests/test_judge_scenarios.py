@@ -72,14 +72,12 @@ def begin(
     provider=None,
     risky=None,
 ):
-    """A project (`risky`: what Full auto's judge does with a "risky", where given), the user's
+    """A project (`risky`: gone in 0.2.1 - a "risky" is always refused; read nowhere), the user's
     rules and preferences saved,
     a chat at `mode` (its Lead on `provider`, where given) and its first message - sent from the
     app's own page unless `origin` says else (None: not the user's - `not_the_users`)."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if risky is not None:
-        patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
-        assert patched.status_code == 200, patched.text
+    del risky
     if rules is not None:
         assert (
             client.put(f"/api/projects/{pid}/rules", json={"rules": rules}, headers=OWN).status_code

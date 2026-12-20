@@ -279,3 +279,27 @@ def started(settings_env):
     start.stop = stop
     yield start
     stop()
+
+
+def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
+    """Full auto's judge stood in for each command it would look at (0.2.1: no command card): its
+    record of `verdict` - "refuse" (it looked and refused: its agent is told `risk_judge.REFUSED`,
+    the user can allow it from Not done), "fine", or "unasked" (it could not look: the command
+    runs). `only`: the lines it says so of (each other runs, not judged). KOLONİ's code limits come
+    before it, as in the product (`_limited`). The lines it was asked of, as they came."""
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+
+    asked = []
+
+    async def says(_self, _ctx, command, _cwd, _root, context=(), **more):
+        if more.get("exempt"):
+            return None
+        asked.append(command)
+        if only is not None and command not in only:
+            return None
+        record = {"kind": "risk", "verdict": verdict, "why": why, "model": "Fast · quick"}
+        facts = [one for _kind, one in context]
+        return {**record, "looked": verdict != "unasked", **({"facts": facts} if facts else {})}
+
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", says)
+    return asked

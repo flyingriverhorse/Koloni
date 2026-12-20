@@ -40,6 +40,8 @@ from app.shell.commands import (
     OutputMask,
     _program,
     _words,
+    applies_patch,
+    danger,
     for_model,
     held_back,
     recallable,
@@ -72,12 +74,51 @@ CARRY_ON = (
 )
 
 
-def refused_by_rule(judgement: dict) -> str:
-    """What an agent is told of a command Full auto's judge refused: a general reason, never its
-    sentence (`risk_judge.REFUSED`) - and, where it reached the turn's limits (`capped`), once, to
-    stop trying (`STOP_TRYING`). A refused push says its own (`told`, `_push_refused`)."""
-    stop = f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else ""
-    return judgement.get("told") or risk_judge.REFUSED + stop
+# Seen live: a patch sent as a command, refused, and the agent gave up its change. Not the change
+# was refused - the command: it is made with the file tools (B-389, B-393).
+FILE_TOOLS = (
+    "If the change is still needed, make it with edit_file / write_file (or your own file edit "
+    "tool, where you work with your own tools); the user sees it as a file change."
+)
+SAME_EFFECT = "Do not get the same effect another way."
+AS_PATCH = "Do not run it again, or anything else that applies a patch, as a command. " + FILE_TOOLS
+AS_WRITE = "Do not run it again, or anything else that writes a file, as a command. " + FILE_TOOLS
+# apply_patch as the program a part of the command runs (`'@ | apply_patch`, a line of its own),
+# not a word it names (`grep apply_patch`).
+APPLY_PATCH = re.compile(r"(?:^|[|;&])\s*apply_patch\b", re.M)
+# A file written by PowerShell or .NET, or by a redirection - not one into nothing (`>$null`,
+# `2>&1`) nor an arrow or comparison (`=>`, `->`, `>=`).
+# shortcut: blind to quotes - `-m "a > b"` gets this wording too; only the wording.
+WRITES_FILE = re.compile(
+    r"(?i)\[\s*(?:system\s*\.\s*)?io\s*\.\s*file\s*\]\s*::\s*(?:write|append)all"
+    r"|\b(?:set-content|add-content|out-file)\b"
+    r"|(?<![=<>-])>>?(?![>&=])\s*(?!\$null\b|nul\b|/dev/null\b)[^\s|;&]"
+)
+# ...and `New-Item … -Value`, looked for part by part: as one pattern, a long line of `new-item`
+# with no `-value` took seconds.
+NEW_ITEM, WITH_VALUE = re.compile(r"(?i)\bnew-item\b"), re.compile(r"(?i)\s-value\b")
+
+
+def _writes_file(command: str) -> bool:
+    return bool(WRITES_FILE.search(command)) or any(
+        NEW_ITEM.search(part) and WITH_VALUE.search(part) for part in re.split(r"[|;&\n]", command)
+    )
+
+
+def refused_by_rule(judgement: dict, command: str = "") -> str:
+    """What an agent is told of a command refused: a code limit's or a look's own (`told`: R2, R3,
+    a refused push's - `_push_refused`), else the judge's general reason, never its sentence
+    (`risk_judge.REFUSED`, R1) - for a patch or a file written by a command (`command`), told to
+    make the change with the file tools instead - and, where it reached the turn's limits
+    (`capped`), once, to stop trying (`STOP_TRYING`)."""
+    if told := judgement.get("told"):
+        return told
+    said = risk_judge.REFUSED
+    if applies_patch(command) or APPLY_PATCH.search(command):
+        said = said.replace(SAME_EFFECT, AS_PATCH)
+    elif _writes_file(command) and not danger(command):  # (a delete's refusal is the delete's)
+        said = said.replace(SAME_EFFECT, AS_WRITE)
+    return said + (f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else "")
 
 
 def _gate_open(
@@ -676,7 +717,7 @@ class CommandRunner:
             payload = command_out(command)
         self.bus.emit(cid, run_id, "command.created", payload)
         if forbidden and judgement:
-            return "denied", refused_by_rule(judgement)
+            return "denied", refused_by_rule(judgement, planned.command)
         if refused:
             return "denied", PLANTED_REFUSED.format(why=planted)
 

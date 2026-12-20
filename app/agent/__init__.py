@@ -2668,7 +2668,7 @@ class AgentRunner(
             ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
-            raise _GateRefused(refused_by_rule(judged))
+            raise _GateRefused(refused_by_rule(judged, command))
         args = {"command": command, "cwd": "."}
         try:
             status, said = await self.commands.run(

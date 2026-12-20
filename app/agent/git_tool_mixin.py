@@ -956,7 +956,7 @@ class GitToolMixin:
             cwd=".",
             judgement=judged,
         )
-        return allowed, command_id, "" if allowed else refused_by_rule(judged or {})
+        return allowed, command_id, "" if allowed else refused_by_rule(judged or {}, line)
 
     def _git_ended(self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str) -> None:
         """An action's command on record as over: KOLONİ did it itself, and what git said."""

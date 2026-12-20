@@ -692,7 +692,7 @@ class ApprovalsMixin:
             seen=seen,
         )
         if not allowed:
-            said = refused_by_rule(judged or {})
+            said = refused_by_rule(judged or {}, command)
             self._set_call(ctx.cid, call_id, status="denied", result=said, ended_at=now())
             return deny(said, fixed=True)
         if (earlier := watch.commands.get(use_id)) is not None:
