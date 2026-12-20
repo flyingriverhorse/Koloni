@@ -476,7 +476,7 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
 def _unsure(one: Candidate) -> bool:
     """Whether KOLONİ says the score may be the candidate's own doing (`STEERED`): it changed the
     tests, what steers them or what the measure runs, or KOLONİ has no evidence of its change."""
-    return one.evidence is None or bool(one.evidence.get("steered"))
+    return one.evidence is None or one.evidence["steered"]
 
 
 def _round(
