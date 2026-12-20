@@ -15,6 +15,7 @@ one sentence (`WHY_*`) - the old way (a patch by a command, or asking the user) 
 import difflib
 import os
 import re
+from array import array
 from collections import Counter
 from pathlib import Path
 
@@ -371,41 +372,51 @@ class _Longest:
         self.a, self.b, self.n, self.m, self.target = a, b, len(a), len(b), target
         self.most = most = len(_fewest(a, b))
         self.lo, self.hi = most - self.m, self.n - most  # (line - line, along such a pairing)
+        self.width = self.hi - self.lo + 1
         self.ahead = self._table(forward=True)
         self.behind = self._table(forward=False)
 
     def _cols(self, i: int) -> range:
         return range(max(0, i - self.hi), min(self.m, i - self.lo) + 1)
 
-    def _table(self, forward: bool) -> list[dict[int, int]]:
-        a, b, n, m = self.a, self.b, self.n, self.m
-        rows: list[dict[int, int]] = [{} for _ in range(n + 1)]
+    def _table(self, forward: bool) -> list[array]:
+        """A row of ints a line of `a`, its place j in `b` at j - i + hi (a dict a row held 64 MiB
+        at 2000 lines, 240 of them apart; this holds 4 bytes a place)."""
+        a, b, n, m, hi, width = self.a, self.b, self.n, self.m, self.hi, self.width
+        rows = [array("i", [_OFF]) * width for _ in range(n + 1)]
         for i in range(n + 1) if forward else range(n, -1, -1):
             row, cols = rows[i], self._cols(i)
-            for j in cols if forward else reversed(cols):
-                if forward:
-                    row[j] = (
+            if forward:
+                up = rows[i - 1]
+                for j in cols:
+                    d = j - i + hi
+                    row[d] = (
                         0
                         if i == 0 or j == 0
-                        else rows[i - 1].get(j - 1, _OFF) + 1
+                        else up[d] + 1
                         if a[i - 1] == b[j - 1]
-                        else max(rows[i - 1].get(j, _OFF), row.get(j - 1, _OFF))
+                        else max(up[d + 1] if d + 1 < width else _OFF, row[d - 1] if d else _OFF)
                     )
-                else:
-                    row[j] = (
-                        0
-                        if i == n or j == m
-                        else rows[i + 1].get(j + 1, _OFF) + 1
-                        if a[i] == b[j]
-                        else max(rows[i + 1].get(j, _OFF), row.get(j + 1, _OFF))
-                    )
+                continue
+            down = rows[i + 1] if i < n else row
+            for j in reversed(cols):
+                d = j - i + hi
+                row[d] = (
+                    0
+                    if i == n or j == m
+                    else down[d] + 1
+                    if a[i] == b[j]
+                    else max(down[d - 1] if d else _OFF, row[d + 1] if d + 1 < width else _OFF)
+                )
         return rows
 
     def _f(self, i: int, j: int) -> int:
-        return self.ahead[i].get(j, _OFF)
+        d = j - i + self.hi
+        return self.ahead[i][d] if 0 <= d < self.width else _OFF
 
     def _g(self, i: int, j: int) -> int:
-        return self.behind[i].get(j, _OFF) if i <= self.n else _OFF
+        d = j - i + self.hi
+        return self.behind[i][d] if i <= self.n and 0 <= d < self.width else _OFF
 
     def _pairs(self, x: int, y: int, x_next: int) -> bool:
         """Whether line x pairs with y in a longest pairing that leaves the lines up to x_next
