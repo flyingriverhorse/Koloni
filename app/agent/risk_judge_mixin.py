@@ -615,9 +615,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record (`not_run`); None for none. Never the judge's to lift, nor the user's on Not done.
         `root`: where it works (the project, or its copy). Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
-        why = await asyncio.to_thread(
-            command_facts.limit_at, command, cwd, off, urls, root, runtime
-        )
+        try:
+            why = await asyncio.to_thread(
+                command_facts.limit_at, command, cwd, off, urls, root, runtime
+            )
+        except Exception:  # (no limit refuses a line it could not read: the judge's look follows)
+            # shortcut: the judge is told of a look that failed only where its own looks fail too
+            log.warning("KOLONİ's code limits could not read a line", exc_info=True)
+            return None
         return not_run(why) if why else None
 
     async def _risk_judged(

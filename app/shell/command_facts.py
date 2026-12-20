@@ -141,6 +141,8 @@ KOLONI_SWEEP = (
     "and record, with them"
 )
 STOPS_KOLONI = "it may stop KOLONİ itself"
+# ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
+SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
 # ...and KOLONİ's own data folder, its runtime root (`own_data.reaches`; A1 of the s3a fix round):
 # its database holds the judge's switch, the rules, the providers' keys and the whole record.
 KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
@@ -265,8 +267,18 @@ def _steering(plain: str) -> list[tuple[str, str]]:
     return facts
 
 
+# A program's name escaped as a shell reads it (PowerShell's backtick, cmd's caret: `Stop-Pr`ocess`,
+# `task^kill`) - what runs is not what KOLONİ's look reads (A5 of the s3a fix round).
+_ESCAPED_NAME = re.compile(r"(?:^|[\s;&|(])[A-Za-z][\w-]*(?:`|\^)[A-Za-z][\w`^-]*")
+ESCAPED = (
+    "KOLONİ could not read what this runs: a program's name is escaped (a backtick or a caret)"
+)
+
+
 def _unread(plain: str) -> list[tuple[str, str]]:
     """The facts of what KOLONİ could not read in a line (`line_facts`)."""
+    if _ESCAPED_NAME.search(plain):
+        return [("unread", ESCAPED)]
     if _scratch_only(plain):
         return [("unread", SCRATCH_NOT_KNOWN)]
     if _ENCODED.search(plain):
@@ -440,11 +452,87 @@ def limit(
     shell = as_shell_splits(line)
     if changed := _changes_koloni(shell):
         return changed
-    if _sweeps_top(shell):
+    if _sweeps_top(shell) or _lists_and_sweeps(shell):
         return KOLONI_SWEEP
     if harms(shell, False) and _globs_koloni(shell):
         return KOLONI_WRITE
-    return STOPS_KOLONI if _stops_koloni(without_code(shell)) else ""
+    plain = without_code(shell)
+    if _SHUTS_DOWN.search(plain):
+        return SHUTS_DOWN
+    if _stops_own_pid(plain):
+        return STOPS_KOLONI
+    another = _stops_another_port(without_code(line))  # (its port is in its quotes)
+    return STOPS_KOLONI if _stops_koloni(plain) and not another else ""
+
+
+# A line that shuts the machine or the session down (`shutdown /a`, `shutdown -c` cancel one: none).
+_SHUTS_DOWN = re.compile(
+    r"(?i)(?:^|[\s;&|(])(?:shutdown(?:\.exe)?(?!\s+(?:/a|-a|-c)\b)|restart-computer|stop-computer"
+    r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl\s+(?:poweroff|reboot"
+    r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
+)
+# A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
+_BY_ID = re.compile(
+    r"(?i)(?:taskkill(?:\.exe)?\b[^;&|\n]*?/pid\s+|(?:^|[\s;&|(])kill\s+(?:-\S+\s+)*"
+    r"|stop-process\b[^;&|\n]*?-id\s+)(\d+)"
+)
+
+
+def _stops_own_pid(line: str) -> bool:
+    """Whether a line stops KOLONİ's own process or its parent by its id written out (A5: `kill
+    <n>` of KOLONİ's own pid read as a stop of a program it started)."""
+    own = {os.getpid(), os.getppid()}
+    return any(int(found[1]) in own for found in _BY_ID.finditer(line))
+
+
+# A stop by a port, its port written out: `npx kill-port 3000`, `pkill -f 'vite --port 5173'`,
+# `fuser -k 3000/tcp`.
+_BY_PORT = re.compile(
+    r"(?i)^\s*(?:(?:npx\s+(?:-y\s+)?)?kill-port\s+(?P<ports>\d+(?:\s+\d+)*)"
+    r"|pkill\s+-f\s+(?P<q>['\"])[^'\"]*--port[ =](?P<port>\d+)[^'\"]*(?P=q)"
+    r"|fuser\s+-k\s+(?P<tcp>\d+)/tcp)\s*$"
+)
+
+
+def _stops_another_port(line: str) -> bool:
+    """Whether a line stops what listens on a port written out that is none of KOLONİ's own
+    (KOLONI_PORT, else 8790; Vite's 5173 where KOLONI_DEV is on): the judge's to read, told it stops
+    a program (A5: `npx kill-port 3000` was a stop of KOLONİ no word lifts)."""
+    parts = [part for part in _PARTS.split(line) if part.strip()]
+    if len(parts) == 2 and in_folder_cd(parts[0].strip()):
+        parts = parts[1:]  # (`with_cwd`'s folder first)
+    found = _BY_PORT.match(parts[0]) if len(parts) == 1 else None
+    if not found:
+        return False
+    ports = {
+        int(one) for one in re.findall(r"\d+", found["ports"] or found["port"] or found["tcp"])
+    }
+    own = {int(os.environ.get("KOLONI_PORT") or 8790)}
+    own |= {5173} if os.environ.get("KOLONI_DEV") == "1" else set()
+    return not ports & own
+
+
+# A listing of the folder's top handed to a delete (A4: K1's sweep look missed these): `ls -A |
+# xargs rm -rf`, `rm -rf $(ls -A)`, `Get-ChildItem -Force | Remove-Item -Recurse`, a mirror of an
+# empty folder onto it (`robocopy empty . /MIR`, `rsync -a --delete empty/ .`).
+_LISTS_TOP = r"(?:ls|dir|gci|get-childitem|find\s+\.)(?:\s+-[\w-]+)*(?:\s+(?:\.|\./|\*))?"
+_SWEEPS_LISTED = re.compile(
+    rf"(?i)(?:^|[;&|(]\s*){_LISTS_TOP}\s*\|\s*(?:xargs\s+(?:-\S+\s+)*rm|remove-item|ri|rm|del"
+    r"|erase|rd|rmdir)\b"
+    rf"|\brm\b[^;&|\n]*(?:\$\(|`)\s*{_LISTS_TOP}\s*(?:\)|`)"
+    r"|\brobocopy(?:\.exe)?\s+\S+\s+(?:\.|\.\\|\./|\"\.\")(?=\s)[^;&|\n]*/(?:mir|purge)\b"
+    r"|\brsync\b[^;&|\n]*--delete[^;&|\n]*\s(?:\.|\./)\s*(?:$|[;&|])"
+)
+
+
+def _lists_and_sweeps(line: str) -> bool:
+    """Whether a line deletes all of the folder's top by a listing of it handed to a delete, or a
+    mirror of another folder onto it (`_SWEEPS_LISTED`), where that folder is the top (as
+    `_sweeps_top` reads it)."""
+    if not _SWEEPS_LISTED.search(line):
+        return False
+    parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
+    return not (parts and in_folder_cd(parts[0]) and not any(map(_CD.search, parts[1:])))
 
 
 def limit_at(

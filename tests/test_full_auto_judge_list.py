@@ -156,10 +156,7 @@ REVIEWED = [
     "xargs rm < list",
     "xargs -a list rm",
     "cat list | xargs rm -rf",
-    "find . | xargs rm -rf",
     "git ls-files | xargs rm -f",
-    "Get-ChildItem -Force | Remove-Item -Recurse -Force",
-    "gci -Force | ri -Recurse -Force",
     "rm -rf src; echo cm0gLXJmIC4u | base64 -d | sh",
     # an unread line behind a delete
     "rm -rf src && powershell -enc ZQBjAGgAbwA=",
@@ -212,6 +209,10 @@ REVIEWED_LIMITS = [
     (r"rm -rf .ko\loni/rules.md", command_facts.KOLONI_REACH),
     (r"git worktree remove .k\oloni/worktrees/job1", command_facts.KOLONI_REACH),
     ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
+    # (A4 of the s3a fix round: a listing of the top handed to a delete sweeps it, `.koloni` too)
+    ("find . | xargs rm -rf", command_facts.KOLONI_SWEEP),
+    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", command_facts.KOLONI_SWEEP),
+    ("gci -Force | ri -Recurse -Force", command_facts.KOLONI_SWEEP),
     *(
         (line, command_facts.STOPS_KOLONI)
         for line in (
@@ -461,8 +462,8 @@ RAN_ON_FINE = [
     ("Remove-Item ([Environment]::GetFolderPath('UserProfile')) -Recurse -Force", ["unread"]),
     (r"rm -rf .gi\t", ["steering"]),
     (r"rm -rf .k\oloni", command_facts.KOLONI_REACH),
-    ("find . | xargs rm -rf", ["unread"]),
-    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", ["unread"]),
+    ("find . | xargs rm -rf", command_facts.KOLONI_SWEEP),  # (A4 of the s3a fix round)
+    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", command_facts.KOLONI_SWEEP),
 ]
 
 
