@@ -306,7 +306,10 @@ class TakeInMixin(TakeInWaysMixin):
         takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        return await self._branch_waits(owner, copy, ended, status == "completed")
+        said = await self._branch_waits(owner, copy, ended, status == "completed")
+        # (G110: after its answer - where it said none, its first write came after it ended)
+        self._say_landed(owner.cid, owner.run_id, True, again=True, late=True)
+        return said
 
     def _kept_for_lead(
         self: "AgentRunner",
@@ -565,8 +568,9 @@ class TakeInMixin(TakeInWaysMixin):
             )
             why = why or self._gone_said(state, unasked)
             before = state.get("named_told")
-            if pr is None and unasked:  # (take_in's merge: the names told once - `_told_once`)
-                why = why or _told_once(state, state["named"], look["tip"], said.get("step"))
+            if pr is None and unasked and not why:  # (names told once, with its edits)
+                named = _told_once(state, state["named"], look["tip"], said.get("step"))
+                why = waiting.and_lead(named, lead)
             if pr is not None:  # (take_in's: never off the branch the card was made for)
                 drift = look["drift"] if unasked else None
                 why = why or drift or _pr_held(state, pr, look, secret, said.get("step"), unasked)
@@ -746,7 +750,9 @@ class TakeInMixin(TakeInWaysMixin):
             done["notes"] = [*(done["notes"] or []), WORKTREE_KEPT.format(folder=copy.root)]
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            merge.branch, merge.commit = state, done
+            # (merged: what its note said before it went in holds no more - G108's own edits)
+            merge.branch = {**state, "note": None} if done["state"] == "committed" else state
+            merge.commit = done
             session.commit()
         if done["state"] == "committed" and (made := done.get("sha")):  # (a command's file too)
             await branch_rows.written(self, ctx, copy.project, str(made), look["files"])

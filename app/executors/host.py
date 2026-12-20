@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from collections.abc import AsyncIterator, Mapping
 from pathlib import Path
 
@@ -189,6 +190,20 @@ class ProcessCommand:
     async def close(self) -> None:
         """Called once the command is over: nothing it started is left running."""
         await self.kill()
+
+    async def ended(self, seconds: float) -> None:
+        """`kill`, then wait - at most `seconds` - till nothing of its tree runs: a process lets go
+        of its files only once it has ended (a browser's profile, which is removed next). On
+        Windows every process of its job (Windows ends them after the job is terminated); else
+        its own process."""
+        deadline = time.monotonic() + seconds
+        if self._job is not None and not self._killed:
+            self._job.terminate(keep=True)
+            while self._job.alive() and time.monotonic() < deadline:
+                await asyncio.sleep(0.05)
+        await self.kill()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self._process.wait(), max(0.1, deadline - time.monotonic()))
 
     async def _kill_tree(self) -> None:
         """End the tree: terminate the job; without one, `taskkill /F /T` on Windows, SIGKILL to

@@ -645,7 +645,7 @@ test('a plan turn has a small Plan node at its start, after the request; another
   const plans = nodes.filter(n => n.kind === 'plan')
   expect(plans.map(n => [n.id, n.refId, n.data])).toEqual([
     ['plan:p', 'p', { status: 'writing', by: null }],
-    ['plan:d', 'd', { status: 'proposed', by: 'Planned by big-model · the team’s strongest model' }],
+    ['plan:d', 'd', { status: 'proposed', by: 'Planned by big-model · the Strongest tier’s model' }],
   ])
   // A short straight line down from the message into it, as a plan's line is drawn (21 Nov: not a curve's scribble).
   expect(edges.filter(e => e.target === 'plan:d')).toEqual([
