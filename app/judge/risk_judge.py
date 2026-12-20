@@ -331,11 +331,9 @@ def facts_block(facts) -> str:
 _RAW_IN_JSON = re.compile("[\x7f-\x9f\u2028\u2029]")
 
 
-def _flat(value):
-    """A value of what an agent wrote, as the prompt shows it (`_RAW_IN_JSON`)."""
-    if isinstance(value, str):
-        return _RAW_IN_JSON.sub(" ", value)
-    return [_flat(one) for one in value] if isinstance(value, list) else value
+def _flat(text: str) -> str:
+    """A text of what an agent wrote, as the prompt shows it (`_RAW_IN_JSON`)."""
+    return _RAW_IN_JSON.sub(" ", text)
 
 
 def prompt(
@@ -360,8 +358,9 @@ def prompt(
         for one in earlier
     ]
     if program is not None:
-        program = (_flat(program[0]), _flat(program[1]), program[2])
-    command = {key: _flat(value) if key != "facts" else value for key, value in command.items()}
+        text = program[1] if program[1] is None else _flat(program[1])
+        program = (_flat(program[0]), text, program[2])
+    command = {key: _flat(one) if isinstance(one, str) else one for key, one in command.items()}
     if program is not None and program[1] is None:
         shown = json.dumps({"path": program[0]}, ensure_ascii=False)
         shown += "\n(its text is not shown: no write of an agent's made it)"
