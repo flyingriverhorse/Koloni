@@ -17,12 +17,12 @@ question off.
 Since 0.2.1 what waits is shown **by the open project**, as [Chats](chats.md) lists its chats: Work, the
 panel, the rail's count and "2 more wait elsewhere" are the open project's - its chats' cards, its To-do
 and its memory -, and only its waiting chats are read. In a plain chat (one with no folder), or with no
-chat open, they are every project's. Pick **All projects** on the Chats page to see every project's
-here too; that one choice holds until KOLONİ is reloaded, which starts on the project again. A plain
+chat open, they are every project's chats' (To-do and memory are always the open project's). Pick
+**All projects** on the Chats page to see every project's chats here too; that one choice holds until KOLONİ is reloaded, which starts on the project again. A plain
 chat's cards are not shown in a project's Work: they are under **All projects**, as on Chats.
 
 Something that waits in a project that is not open is not lost: the **bell** says when it begins to
-wait ("Orchestrator waits for you · …"), that project's tab over the canvas, where it has one, has an orange dot while one of its chats waits,
+wait while KOLONİ is open ("Orchestrator waits for you · …"), that project's tab over the canvas, where it has one, has an orange dot while one of its chats waits,
 and Chats under **All projects** says "Waits for your word" on its row.
 
 - **Work** on the left rail. When something waits, it shows the count. Its page has two tabs:
