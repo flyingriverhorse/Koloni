@@ -713,6 +713,7 @@ _REASONS = {
 }
 NOT_NAMED_REASON = "KOLONİ's judge read no ask {naming} in your messages"
 REASON_CHARS = 200
+MOST_BEFORE_WAY = 60  # (the least of a reason kept before its way on, `_cut`)
 
 
 # What a force push that went dropped of the remote's branch (`push.drops`, `push_judge.
@@ -875,7 +876,7 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
             left.pop((push.get("remote") or "origin", to, False), None)
     if not left:
         return None
-    pushes = "; ".join(_one_not_pushed(one, why) for one, why, _again in left.values())
+    pushes = "; ".join(_one_not_pushed(one, why, bool(again)) for one, why, again in left.values())
     named = (one["say"] for one, why, _ in left.values() if one.get("say") and why == NO_SENTENCE)
     say, asked = next(named, ""), any(why in _REASONS for _one, why, _again in left.values())
     tail = ASK_NAMED.format(say=_clean(say)) if say else ASK_AGAIN if asked else ""
@@ -891,7 +892,7 @@ def _clean(text: object, most: int = PATH_CHARS * 2) -> str:
     return visible(_RAW.sub(" ", str(text or "")))[:most]
 
 
-def _one_not_pushed(one: dict, why: str) -> str:
+def _one_not_pushed(one: dict, why: str, way: bool = False) -> str:
     """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
     to, remote = _clean(one.get("to")), _clean(one.get("remote"))
     what = (
@@ -909,8 +910,21 @@ def _one_not_pushed(one: dict, why: str) -> str:
     if one.get("say") and why == NO_SENTENCE:
         needs = _clean(one.get("needs"))  # (none on a record kept before k-push-3)
         reason = NOT_NAMED_REASON.format(naming=f"naming {needs}" if needs else "for it by name")
-    cut = reason if len(reason) <= REASON_CHARS else reason[: REASON_CHARS - 1].rstrip() + "…"
-    return f"{what} - {cut.rstrip('. ')}"
+    return f"{what} - {_cut(reason, way).rstrip('. ')}"
+
+
+def _cut(reason: str, way: bool) -> str:
+    """A reason cut at `REASON_CHARS` for the "Not pushed" line (`_one_not_pushed`) - one that says
+    how to send the push (`way`: `push_judge.tells_a_way`) cut BEFORE its last ": ", the way on
+    after it kept whole where it is at most `REASON_CHARS` (the re-check's nit: a long branch
+    name cut "git fetch ..." mid-ref)."""
+    if len(reason) <= REASON_CHARS:
+        return reason
+    head, colon, then = reason.rpartition(": ")
+    if not (way and colon) or len(then) > REASON_CHARS:
+        return reason[: REASON_CHARS - 1].rstrip() + "…"
+    room = max(REASON_CHARS - len(then) - len(colon) - 1, MOST_BEFORE_WAY)
+    return (head if len(head) <= room else head[: room - 1].rstrip() + "…") + colon + then
 
 
 # The files under .github a push sends (`_described`, gate (d) of 0.2.1): a fact, never a hold.

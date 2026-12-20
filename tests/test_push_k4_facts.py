@@ -536,3 +536,19 @@ def test_a_force_push_that_failed_is_not_said_to_have_reached_where_its_retry_we
     other = {**went, "push": {**went["push"], "tip": "t2"}}
     lines = push_ask.dropped_lines([(failed, False), (other, True)], [True, False])
     assert [one[:22] for one in lines] == ["A force push of x to o", "Force pushed x to orig"]
+
+
+def test_the_not_pushed_line_keeps_the_way_on_whole_for_a_long_branch_name():
+    # (the re-check's nit: with a 60-character name the 200-character cut fell inside "git fetch
+    # ... +refs/heads/<name>:refs/remotes/..." - the reason is cut before its way on instead)
+    name = ("feature/" + "long-branch-name-" * 5)[:60]
+    why = push_judge.DROPS_UNFETCHED.format(name=name, remote="origin")
+    record = push_judge.refusal(why, push={"branch": name, "to": name, "remote": "origin"})
+    line = push_ask.not_pushed([(record, False)])
+    fetch = f"git fetch origin +refs/heads/{name}:refs/remotes/origin/{name}"
+    assert line is not None and line.endswith(f"…: {fetch}, look at them, and push again."), line
+    # (a short name: whole; a reason that tells no way on: cut as before)
+    short = push_judge.DROPS_UNFETCHED.format(name="feature/login", remote="origin")
+    line = push_ask.not_pushed([(push_judge.refusal(short, push={"to": "feature/login"}), False)])
+    assert line is not None and short in line, line
+    assert push_ask._cut("x: " + "y" * 300, False) == ("x: " + "y" * 300)[:199] + "…"
