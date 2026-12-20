@@ -28,9 +28,15 @@ from app.workspace import copies, sha256_text
 MOST = 2**20  # (a write's text is kept up to 1 MiB: a bigger file is never built)
 # (the replay's time grows with a file's lines and how many differ: measured on this project's
 # machine, a write's build and check of a 4000-line file took 0.5 s - 1.6 s, 480 of its lines the
-# user's; difflib's pairing alone grows with the square of the lines)
+# user's; difflib's pairing alone grows with the square of the lines. Where nearly every line
+# repeats - four kinds of line, 500 the user's and the chat's -, two writes took 32 s before the
+# check followed the record and 18 s after it; 39 s with the user's saves between and after them,
+# against 32 s; at most 19 MiB, 20 Dec 2026)
 MOST_LINES = 4000
 MOST_OFF = 500  # (lines that differ between two texts `_fewest` pairs: its time and memory grow so)
+# (`_unread`: the cells of the tables that count the ways a write reads - 2000 lines, 250 of them
+# taken out among repeats, took 2.7 s here; past it, as many ways as can be)
+MOST_COUNTED = 10**6
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
 WHY_GONE = "it is not in the folder"
@@ -263,8 +269,13 @@ def _unread(before: list[str], after: list[str], read: list) -> bool:
     """Whether the change from `before` to `after` reads in more ways of as few lines changed than
     `read` (`_readings`': past `MOST_OFF`, `difflib`'s alone - so)."""
     fewest = {tuple(one) for one in read[1:]}
+    if not fewest:
+        return True
+    apart = sum(i2 - i1 + j2 - j1 for i1, i2, j1, j2 in read[1])
+    if (len(before) + 2) * (apart + 3) > MOST_COUNTED:  # (not counted: as many as can be)
+        return True
     try:
-        return not fewest or _Longest(before, after).count(len(fewest) + 1) > len(fewest)
+        return _Longest(before, after).count(len(fewest) + 1) > len(fewest)
     except Many:
         return True
 
@@ -668,6 +679,9 @@ def _standing(writes: list[tuple[list[str], list[str]]], there: list[str]) -> st
     before, the check was a diff of git's copy and the folder's, and lines that repeat beside the
     user's block (`}`, a blank line) read the chat's two adjacent writes as one change the block
     split."""
+    laters = [*(before for before, _after in writes[1:]), there]
+    if all(later == after for later, (_before, after) in zip(laters, writes, strict=True)):
+        return None  # (the record pins every stretch: nobody saved the file after its writes)
     mine: set[int] = set()
     cuts: Cuts = []
     for k, (before, after) in enumerate(writes):
@@ -689,8 +703,10 @@ def _written(
     a cut - where every reading of it (`_readings`) takes them out there and puts nothing in their
     place (lines that repeat can read as a line replaced as well). One it took out that it puts
     back itself is no cut."""
-    readings = list(_readings(before, after))
-    parts = readings[0]
+    ways = _readings(before, after)
+    parts = next(ways)
+    # (the other readings only where `difflib`'s takes lines out with nothing in their place)
+    readings = [parts, *(ways if any(j1 == j2 for _i1, _i2, j1, j2 in parts) else [])]
     kept = dict(_stretches(parts, len(before)))
     new = {kept[x] for x in mine if x in kept}
     new.update(j for _i1, _i2, j1, j2 in parts for j in range(j1, j2))

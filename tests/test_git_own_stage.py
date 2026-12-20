@@ -554,7 +554,7 @@ def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
     # changes put where it wrote them - every way its change reads (`_readings`: lines repeat) that
     # has one place giving those same lines; where none has (its change on the user's lines,
     # inside their block, by lines they took out) it builds nothing. (Readings of its change not
-    # read are `_readings`' shortcut: `test_a_reading_of_its_change_not_read_slips`.) Where it
+    # read are `_readings`' shortcut: `test_a_change_that_reads_in_ways_not_read_is_refused`.) Where it
     # moves or copies lines, which lines are its own is no fact either - but a line only the user
     # wrote ("u0") is never built: a move of its lines past the user's line reads, by fewest lines,
     # as the user's line moved (`_only_written`).
