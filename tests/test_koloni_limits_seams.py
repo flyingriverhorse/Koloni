@@ -18,7 +18,6 @@ from app.shell.command_facts import (
     KOLONI_SWEEP,
     SHUTS_DOWN,
     STOPS_KOLONI,
-    TOO_LONG_TO_CHECK,
 )
 from tests.conftest import scaled
 from tests.test_command_look_lands import linked, unlinked
@@ -139,39 +138,43 @@ def test_a_quoted_word_hides_no_command_beside_it(layout, line, why):
 
 # M2: one command longer than the limits read was cut into runs of its words - a run of no words
 # held no limit (`rm -rf <4,020-character path> .koloni`), a switch in another run neither (`git
-# clean q0 … -fdx`), and the cutting took minutes. One command past MOST_READ is too long to check.
+# clean q0 … -fdx`), and the cutting took minutes. Such a command is read no further now, and its
+# length is no limit (the owner, 24 Dec 2026): it is the `unread` fact, and asked.
 LONG_ONES = [
     f"rm -rf {DEEP} .koloni",
     f"rm -rf -- {DEEP} .koloni",
     f"tee -a {DEEP} .koloni/rules.md",
     f"touch {DEEP} .koloni/x",
     f"cp {DEEP} .koloni/rules.md",
-    f"echo ok; rm -rf {DEEP} .koloni; echo done",
     f"Remove-Item -Recurse -Force -ErrorAction:SilentlyContinue -Path:{DEEP},.koloni",
     f"git clean {QS} -fdx",
-    f"git clean . {QS} -fdx",
-    f"git clean -f {QS} . -dx",
-    f"git clean -fd {QS} -x",
     f"git stash push {QS} --all",
     "kill " + " ".join(str(100000 + at) for at in range(700)) + f" {os.getpid()}",
     f"systemctl --no-wall {QS} poweroff",
     "rm -rf b/y " + " ".join(f"q{at:03d}" for at in range(800)) + " .koloni",
-    "echo " + "a" * 4100 + ' && "shutdown" /s /t 0',
     "x " + " ".join("-" + "a" * 185 for _ in range(20)) + " " + "a" * 12000,
     "echo " + "a" * 5000 + "; ls",
-    "cd .koloni; echo " + "a" * 5000 + "; rm -rf rules.md",
+    "x" * 20_000,
+    " && ".join(["cd x"] * 4000),
 ]
 
 
+def unread(line: str) -> bool:
+    """Whether a line carries the `unread` fact of its length (`command_facts.too_long`)."""
+    return bool(command_facts.too_long(line))
+
+
 @pytest.mark.parametrize("line", LONG_ONES, ids=[f"long-{at}" for at in range(len(LONG_ONES))])
-def test_one_command_longer_than_the_limits_read_is_too_long_to_check(layout, line):
-    assert limit_of(line, layout) == TOO_LONG_TO_CHECK
+def test_a_command_longer_than_the_limits_read_is_no_limit_but_unread(layout, line):
+    assert limit_of(line, layout) == "" and unread(line)
 
 
 @pytest.mark.parametrize(
     ("line", "cwd", "why"),
     [
-        # (whole commands are still read together past MOST_READ, each `cd` carried on)
+        # (what the limits do read of a long line is still limited: its commands before a long one,
+        # whole commands together past MOST_READ, each `cd` carried on)
+        (f"echo ok; rm -rf .koloni; rm -rf {DEEP} x", ".", KOLONI_REACH),
         ("echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni", ".", KOLONI_REACH),
         (
             "cd .koloni; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf x",
@@ -179,16 +182,63 @@ def test_one_command_longer_than_the_limits_read_is_too_long_to_check(layout, li
             KOLONI_REACH,
         ),
         (
-            "cd ..; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; git clean -fdx",
+            "cd ..; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni",
             "src",
-            KOLONI_SWEEP,
+            KOLONI_REACH,
         ),
-        ("echo " + "a" * 3000 + "; cd ..; echo " + "b" * 3000 + "; rm -rf *", "src", KOLONI_SWEEP),
-        ("echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf *", "src", ""),
+        (
+            "echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; taskkill /F /IM python.exe",
+            ".",
+            STOPS_KOLONI,
+        ),
+        ("rm -rf .koloni; echo 'it''s " + "a" * 5000 + "'", ".", KOLONI_REACH),
     ],
 )
 def test_whole_commands_past_the_read_size_are_still_read(layout, line, cwd, why):
     assert limit_of(line, layout, cwd) == why
+
+
+# The fourth pass's MUST 1: a window cut at a `;` INSIDE a quoted text paired its stray quote with
+# the next window's around the command between them - no limit for any of these (12 of 12). A cut is
+# made only outside quoted texts now: what is read is limited, what is not is unread (and asked).
+HARMS = [
+    ("rm -rf .koloni", KOLONI_REACH),
+    ("taskkill /F /IM python.exe", STOPS_KOLONI),
+    ("shutdown /s /t 0", SHUTS_DOWN),
+    ("echo x > .koloni/rules.md", KOLONI_REACH),
+]
+SEAMED = [
+    (f"echo {q}" + "a" * size + f";z{q}; {harm}; echo {q}x y;" + "b" * size + f" w{q}" + tail, why)
+    for harm, why in HARMS
+    for q in "'\""
+    for size in (3993, 2000)
+    for tail in ("", "; echo ok" * 450)
+]
+
+
+@pytest.mark.parametrize(("line", "why"), SEAMED, ids=[f"seamed-{at}" for at in range(len(SEAMED))])
+def test_a_window_never_cuts_inside_a_quoted_text(layout, line, why):
+    found = limit_of(line, layout)
+    assert found == why or found == "" and unread(line), (found, line[-80:])
+    if line.startswith(("echo '" + "a" * 2000 + ";", 'echo "' + "a" * 2000 + ";")):
+        assert found == why  # (each command shorter than a window: every one is read)
+
+
+# ...and where the quoting cannot be read surely past a window - a quote escaped (sh's `\'`,
+# PowerShell's backtick) or doubled, or left open - only the commands before its first quote are
+# read: never a cut that pairs a stray quote.
+UNSURE = [
+    "echo 'it''s " + "a" * 3990 + ";z'; rm -rf .koloni; echo 'x;" + "b" * 3997 + "w'",
+    'echo "a\\" ' + "a" * 3990 + ';z"; rm -rf .koloni; echo "x;' + "b" * 3997 + 'w"',
+    'echo "a`" ' + "a" * 3990 + ';z"; rm -rf .koloni; echo "x;' + "b" * 3997 + 'w"',
+    'echo "a"" ' + "a" * 3990 + ';z"; rm -rf .koloni; echo "x;' + "b" * 3997 + 'w"',
+    "echo 'a " + "a" * 3990 + ";z; rm -rf .koloni; echo x;" + "b" * 3997,
+]
+
+
+@pytest.mark.parametrize("line", UNSURE, ids=[f"unsure-{at}" for at in range(len(UNSURE))])
+def test_quoting_not_read_surely_past_a_window_is_unread(layout, line):
+    assert limit_of(line, layout) == "" and unread(line)
 
 
 # M3: KOLONİ's own data - a path that lands in a held folder, the runtime root itself (a wildcard on

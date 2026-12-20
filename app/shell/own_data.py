@@ -79,7 +79,7 @@ CODE = re.compile(
 )
 # Each quoted text of a line, in order (M1 of the third pass: a closing quote is never paired with
 # the next opening one, which swallowed the command between them).
-_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 # ...that holds words (a space between two letters): a commit's message, an echo's or a search's
 # words (not `".koloni "`, whose end Windows trims).
 _HOLDS_WORDS = re.compile(r"\S\s+\S")
@@ -90,6 +90,17 @@ _RUNS_IN = re.compile(r"\$\(|`")
 _UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
 # What would split a word in a line (`_WORD`, `_PARTS`).
 _SPLITS = re.compile(r"[\s;&|()<>]")
+
+
+def quotes_unsure(line: str) -> bool:
+    """Whether a line's quoting cannot be read surely: a quote escaped (sh's `\\"`, PowerShell's
+    backtick), doubled (cmd's and PowerShell's quote inside a quote) or left open."""
+    return bool(
+        _UNSURE_QUOTES.search(line)
+        or re.search(r"`[\"']", line)
+        or line.count('"') % 2
+        or line.count("'") % 2
+    )
 
 
 def as_shell_splits(line: str, keep: bool = False) -> str:
@@ -119,7 +130,7 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
             return found[0]  # (a word of its own: `killall "a.exe"`, `'.koloni'`)
         return _SPLITS.sub("\x1f", found[0]) if keep else "'words'"
 
-    return _QUOTED.sub(one, line)
+    return QUOTED.sub(one, line)
 
 
 # What ends a path in a line (a word's own letters go on: `data2` is another folder).
@@ -340,8 +351,8 @@ def holders(line: str, root: Path | None = None, runtime: Path | None = None) ->
 def _really_held(folder: str, runtime: Path | None) -> bool:
     """Whether a folder a line moves to is held where it really is (a link `r` to the runtime
     root: `cd r; cd data; cat *`) - a share's or a device's never looked up. Blocking."""
-    if far_or_device(folder):
-        return False
+    if far_or_device(folder) or not os.path.exists(folder):
+        return False  # (a folder that is not there leads nowhere: realpath of a deep one is slow)
     try:
         return held(os.path.realpath(folder), runtime)
     except (OSError, ValueError):

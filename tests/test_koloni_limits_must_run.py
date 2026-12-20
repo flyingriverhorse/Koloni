@@ -110,6 +110,9 @@ ORDINARY = [
     "grep -r foo src/*",
     "echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; ls",
     "git clean -n -x -d",
+    # (quoted texts with a `;` in them, a line past a window: cut only between whole commands)
+    "echo 'a b; c'; " * 300 + 'echo "d; e f"',
+    "git commit -m 'x; y z'; " * 200 + "echo ok",
     "find . -name .env -exec cat {} \\;",
     # (a folder above the root taken whole: a fact for the judge, never a limit - M3)
     "cp -r {par} x",

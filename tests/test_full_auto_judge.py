@@ -633,14 +633,14 @@ def test_a_shells_dash_e_hides_no_script(judging, wait_run, project_dir):
 
 def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project_dir):
     # (M1: four 3,900-character commits made a 16,874-character prompt; a refused 20,000-
-    # character line rode in too - since M2 of the re-check it is too long for KOLONİ's own limits:
-    # refused before any judge)
+    # character line rode in too - its length is no limit (the owner, 24 Dec 2026): asked, told it
+    # is unread, and refused by the judge)
     giant = "python -c 1 " + "G" * 20000
     long = [f'git commit -m "{"B" * 3900}{n}"' for n in range(4)]
     client, _lead, judge, _executor = judging(
         [cmd(giant, id="k0"), *(cmd(one, id=f"c{n}") for n, one in enumerate(long))]
         + [cmd("python gen.py", id="k9"), text("done")],
-        [said("fine")],
+        [said("risky"), said("fine")],
         [Script([])] * 5,
     )
     _, cid, run_id = go(client, project_dir)
@@ -648,10 +648,11 @@ def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project
     # CI runner, measuring coverage, the turn went past 80 s. What it sends the judge is tested
     # here, not how fast.
     snap = wait_run(client, cid, run_id, timeout=60)
-    (prompt,) = (one[0]["content"] for one in judge.calls)
+    first, prompt = (one[0]["content"] for one in judge.calls)
+    assert "G" * 4001 not in first  # (the giant line itself: shown cut, refused)
     (giant_row,) = [c for c in snap["commands"] if c["command"] == giant]
-    assert giant_row["status"] == "refused", giant_row
-    assert giant_row["judged"]["why"] == command_facts.TOO_LONG_TO_CHECK, giant_row
+    assert giant_row["status"] == "refused" and not giant_row["judged"].get("not_run"), giant_row
+    assert command_facts.too_long(giant)[0][1] in giant_row["judged"]["facts"], giant_row
     assert "GGGG" not in prompt and prompt.count(" …cut") == 4 and len(prompt) < 6000
 
 

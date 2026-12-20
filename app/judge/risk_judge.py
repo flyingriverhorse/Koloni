@@ -21,7 +21,7 @@ from app.judge import injection
 from app.judge.masking import masked
 from app.judge.strict import whole_object
 from app.shell import link_reads
-from app.shell.command_facts import MOST_CHECKED, in_folder_cd
+from app.shell.command_facts import MOST_LIMITED, in_folder_cd
 from app.shell.commands import (
     _PARTS,
     KILLS_BY_NAME,
@@ -720,9 +720,9 @@ def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> d
     where not so, where its paths land through links: `link_reads.leads_away`'s digest) - the gate
     runs it only where both are still the same (K3, `command_runner._gate_open`). The whole line
     (M2 of the security re-check: a path past the judge's cut swapped to a junction after the look
-    left the gate open); one longer than the limits read (`command_facts.MOST_CHECKED`, refused
-    before) holds nothing: TOO_MANY. Blocking."""
-    if len(command) > MOST_CHECKED:
+    left the gate open); one longer than the limits read (`command_facts.MOST_LIMITED` - its cost)
+    holds nothing: TOO_MANY, so a "fine" never runs what KOLONİ could not pin. Blocking."""
+    if len(command) > MOST_LIMITED:
         return {"on_disk": False, "leads_at": TOO_MANY}
     held = on_disk(root, with_cwd(command, cwd))
     return {"on_disk": held, "leads_at": "" if held else leads_at(root, command, cwd, project)}
@@ -732,8 +732,8 @@ def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> d
 # holds nothing it was not shown, so such a harm is not run on a "fine" (A6 of the s3a fix round).
 TOO_MANY = "too many to pin"
 TOO_MANY_TO_PIN = (
-    f"it names more than {link_reads.MOST_NAMED} paths, more than KOLONİ can hold to what its "
-    "judge saw"
+    f"it names more than {link_reads.MOST_NAMED} paths, or is longer than {MOST_LIMITED:,} "
+    "characters: more than KOLONİ can hold to what its judge saw"
 )
 TOO_MANY_TOLD = "KOLONİ did not run this: {why}. Split it into shorter commands."
 

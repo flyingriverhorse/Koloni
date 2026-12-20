@@ -565,18 +565,14 @@ def limit_at(
     root: Path | None = None,
     runtime: Path | None = None,
 ) -> str:
-    """`limit` of `command` run in `cwd` of `root` - the whole line, in windows (`_windows`; past
-    MOST_CHECKED characters it is too long to check: `TOO_LONG_TO_CHECK`) - and, where none, a
-    path it names that lands in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`).
-    Blocking."""
-    if len(command) > MOST_CHECKED:
-        return TOO_LONG_TO_CHECK
-    if len(command) > MOST_READ and own_data.reaches(with_cwd(command, cwd), root, runtime):
-        return KOLONI_DATA  # (the data folder's look is no parser's: the whole line)
-    windows = _windows(command)
-    if windows is None:
-        return TOO_LONG_TO_CHECK
-    for window in windows:
+    """`limit` of `command` run in `cwd` of `root` - as far as the limits read it (`_windows`: what
+    they do not read is no limit of its length - such a line is longer than MOST_READ, told so and
+    asked, `too_long`) - and, where none, a path it names that lands in `.koloni` through a link
+    (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    long = len(command) > MOST_READ
+    if long and own_data.reaches(with_cwd(_cut(command), cwd), root, runtime):
+        return KOLONI_DATA  # (the data folder's look is no parser's: the line as far as it goes)
+    for window in _windows(command):
         if why := limit(with_cwd(window, cwd), off, urls, root, runtime):
             return why
     if root is None:
@@ -586,42 +582,54 @@ def limit_at(
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
 
 
-# The most of a line the code limits read (M2 of the security re-check: past MOST_READ they read
-# it in windows of its whole commands); a longer line is refused as too long to check, and so is
-# one command longer than a window (M2 of the third pass: cut into runs of its words, it held no
-# limit where a run had no words, and took minutes) - such a command is to be split.
-MOST_CHECKED = 16_000
-TOO_LONG_TO_CHECK = "it is longer than KOLONİ can check for its own limits: split it"
+# The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s at
+# worst): past it, or past what they can read surely (`_windows`), a line is read no further. Its
+# length is no limit (the owner, 24 Dec 2026): what is not read is the `unread` fact (`too_long`).
+MOST_LIMITED = 16_000
 
 
-def _windows(command: str) -> list[str] | None:
+def _cut(command: str) -> str:
+    """`command` up to MOST_LIMITED, cut where a word ends."""
+    return command if len(command) <= MOST_LIMITED else command[:MOST_LIMITED].rpartition(" ")[0]
+
+
+def _windows(command: str) -> list[str]:
     """`command` for the limits in windows of about MOST_READ characters (M2 of the security
     re-check: padding of 4 KB hid what came after it): whole, where it is no longer as the limits
     read it (`as_shell_splits`: a long commit message is one word); else its whole commands
-    together, cut only where one ends (its `;`, `&&` or `|` kept), each after every `cd` command
-    before it. None - too long to check - for one command longer than a window, or `cd` commands
-    that fill a quarter of one."""
+    together, cut only at a separator outside every quoted text (the fourth pass: a cut inside one
+    paired its stray quote with the next window's around a command), each after every `cd` command
+    before it - as far as the first command longer than a window, MOST_LIMITED read, or `cd`s that
+    fill a quarter of one; where its quoting cannot be read surely (a quote escaped, doubled or
+    left open), only the commands before its first quote."""
     if len(as_shell_splits(command)) <= MOST_READ:
         return [command]
-    pieces = _parts_of(command)
-    if any(len(piece) > MOST_READ for piece in pieces):
-        return None
+    if own_data.quotes_unsure(command):
+        first = re.search(r"[\\'\"`]", command)  # (its first quote or escape)
+        head = command[: first.start()] if first else command
+        pieces = _parts_of(head)[:-1]  # (the command its first quote stands in: not whole)
+    else:
+        pieces = _parts_of(command)
     windows: list[str] = []
-    cds, now = "", ""
+    cds, now, read = "", "", 0
     for piece in pieces:
+        if len(piece) > MOST_READ or read + len(piece) > MOST_LIMITED:
+            break
         if now and len(cds) + len(now) + len(piece) > MOST_READ:
             windows.append(cds + now)
             cds += "".join(one for one in _parts_of(now) if _CD.search(one))
-            if len(cds) > MOST_READ // 4:
-                return None
             now = ""
+            if len(cds) > MOST_READ // 4:
+                return windows
         now += piece
+        read += len(piece)
     return [*windows, cds + now] if now else windows
 
 
 def _parts_of(text: str) -> list[str]:
-    """A text's commands, each with its separator (`_windows`)."""
-    ends = [found.end() for found in _PARTS.finditer(text)]
+    """A text's commands, each with its separator, cut only outside its quoted texts."""
+    masked = own_data.QUOTED.sub(lambda found: "q" * len(found[0]), text)
+    ends = [found.end() for found in _PARTS.finditer(masked)]
     return [text[a:b] for a, b in zip([0, *ends], [*ends, len(text)], strict=True)]
 
 
