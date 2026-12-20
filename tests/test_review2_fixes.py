@@ -11,6 +11,7 @@ import pytest
 from app.executors.host import HostExecutor
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
 from app.shell.commands import is_allowed, matches, suggest_prefix
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
@@ -232,6 +233,18 @@ async def test_a_child_that_outlives_the_shell_can_still_be_killed(tmp_path):
         else ["kill", "-9", str(child)],
         capture_output=True,
     )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a job's processes: Windows only")
+@pytest.mark.anyio
+async def test_ended_returns_once_nothing_of_its_tree_runs(tmp_path):
+    # (a browser's profile is removed after it: on a Windows CI runner one was left once, its
+    # children still holding its files after the browser's own process ended - `Browser.close`)
+    running = await HostExecutor().start("k3", detached_child(tmp_path), tmp_path)
+    child = int("".join([chunk async for chunk in running]).split()[-1])
+    assert alive(child)
+    await running.ended(scaled(10))
+    assert not alive(child)  # (no wait here: `ended` waited till it was gone)
 
 
 def test_nothing_a_finished_command_started_is_left_running(make_client, wait_run, project_dir):
