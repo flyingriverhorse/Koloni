@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from app import git
+from app.judge.push_ask import SUBJECT_CHARS
 from app.llm import raw
 from app.workspace import standing_names
 
@@ -122,9 +123,9 @@ def drops_here(root: Path, tip: str, branch: str, remote: str = "origin") -> dic
     """What a force push of `branch` at `tip` drops, as this repository last fetched `remote`'s
     branch (`refs/remotes/<remote>/<branch>`): that ref's commit (`at`, "" where there is none -
     then nothing more is known here), how many commits it holds that `tip` does not (`count`), and
-    the newest 10 of their subjects (`commits`, an agent's words: masked) - the push question's
-    fact (k-push-3: a force push's lease guards what origin holds now, not what nobody read).
-    git.Refused where git does not answer."""
+    the newest 10 of their subjects (`commits`, an agent's words: masked, cut at `SUBJECT_CHARS`)
+    - the push question's fact (k-push-3: a force push's lease guards what origin holds now, not
+    what nobody read). git.Refused where git does not answer."""
     exe, _folder = git.repository(root)
     code, out, _said = git._in(
         root,
@@ -170,4 +171,6 @@ def drops_here(root: Path, tip: str, branch: str, remote: str = "origin") -> dic
     if code != 0:
         raise git.Refused("git did not say what the force push drops")
     subjects = said.decode("utf-8", "replace").split("\n")[:-1]  # (LF alone)
-    return {"at": at, "count": int(out), "commits": [raw.hidden(one) for one in subjects]}
+    # (cut as the question cuts them, on the record too)
+    commits = [raw.hidden(one)[:SUBJECT_CHARS] for one in subjects]
+    return {"at": at, "count": int(out), "commits": commits}

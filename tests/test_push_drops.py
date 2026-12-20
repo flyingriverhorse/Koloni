@@ -152,3 +152,13 @@ def test_a_force_push_over_a_branch_never_fetched_here_says_so(pushed, tmp_path)
     said = refused(pushed, "main", at_start(pushed), [], {}, True)
     assert said == push_judge.DROPS_UNFETCHED.format(name="main", remote="origin"), said
     assert push_judge.tells_a_way(said)
+
+
+def test_what_a_force_push_drops_is_cut_on_the_record_as_in_the_question(pushed):  # noqa: F811
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "x" * 255)
+    git(pushed, "push", "-q", "-f", "origin", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "reworded again")
+    seen: dict = {}
+    assert refused(pushed, BRANCH, at_start(pushed), [], seen, True) == ""
+    assert seen["drops"]["commits"] == ["x" * push_ask.SUBJECT_CHARS], seen["drops"]
