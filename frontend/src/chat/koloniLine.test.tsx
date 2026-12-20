@@ -64,7 +64,6 @@ test('G110: where an answer’s work is, said after a later message came, stands
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       state={convState({
         runs: [run('a', 'completed'), run('b', 'completed')],
         messages: [
