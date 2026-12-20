@@ -704,3 +704,24 @@ def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_go
     assert first.startswith("WAITS: ") and f"{named}; and {yours}" in first, first
     assert second.startswith("MERGED "), second
     assert lines(project_dir)[4] == "FIVE-agent" and (project_dir / "id_rsa").exists()
+
+
+def test_names_beside_a_wait_for_the_users_merge_tell_no_next_call_of_take_in():
+    # (review: joined with a lead that waits for the user's Merge, the names' "call take_in again to
+    # take it in as it is" stood beside "this waits for the user on its card")
+    from app.agent import waiting
+    from app.agent.take_in_texts import BRANCH_USERS_LEAD, BRANCH_YOURS_LEAD, NAMED_TOLD
+
+    named = NAMED_TOLD.format(files="id_rsa")
+    joined = waiting.and_lead(named, BRANCH_USERS_LEAD.format(files="a.txt"))
+    assert joined == (
+        "this work holds files named like secrets: id_rsa - decide before it goes in: where such a "
+        "file should not be in the project's history or leave the machine, have it left out (tell "
+        "the agent, or have it added to .gitignore and taken out of the commits); take it in as it "
+        "is only where it is meant to be there (an example file, a test fixture); and the agent "
+        "changed a.txt where there were changes not committed when the agent began that KOLONİ has "
+        "no record of you making - the user's, or a command's of yours: this waits for the user on "
+        "its card (Merge) - say so in your answer"
+    ), joined
+    yours = waiting.and_lead(named, BRANCH_YOURS_LEAD.format(files="a.txt"))
+    assert "call take_in again to take it in as it is" in yours  # (its own: its next call goes in)

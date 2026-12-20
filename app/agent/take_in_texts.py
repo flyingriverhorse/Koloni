@@ -341,15 +341,15 @@ MERGED_OVER = (
 )
 # (review: KOLONİ knows only that it has no record of them - a command of the Orchestrator's own, a
 # formatter or a lockfile, writes no record - so "the user's" is not said as a fact)
+# (how both end: `waiting.and_lead` tells no next call of take_in beside it)
+USERS_MERGE = "this waits for the user on its card (Merge) - say so in your answer"
 BRANCH_USERS_LEAD = (
     "the agent changed {files} where there were changes not committed when the agent began that "
-    "KOLONİ has no record of you making - the user's, or a command's of yours: this waits for the "
-    "user on its card (Merge) - say so in your answer"
+    "KOLONİ has no record of you making - the user's, or a command's of yours: " + USERS_MERGE
 )
 BRANCH_OVER_USERS_LEAD = (
     "{files}: the agent changed what was not committed when it began, changes KOLONİ has no "
-    "record of you making - the user's, or a command's of yours: this waits for the user on its "
-    "card (Merge) - say so in your answer"
+    "record of you making - the user's, or a command's of yours: " + USERS_MERGE
 )
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
 # k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
@@ -390,12 +390,12 @@ HELD_CARD = (
 # decides - a filled .env can go to .gitignore") - take_in's first call of such a card at its tip
 # tells it the names and takes nothing in (NAMED_TOLD, `_told_once`); its next goes on. Said on
 # the card before the user's Merge (NAMED_CARD). Names only, never a value.
+NAMED_AGAIN = ". Said once: call take_in again to take it in as it is, or deal with the file first"
 NAMED_TOLD = (
     "this work holds files named like secrets: {files} - decide before it goes in: where such a "
     "file should not be in the project's history or leave the machine, have it left out (tell the "
     "agent, or have it added to .gitignore and taken out of the commits); take it in as it is "
-    "only where it is meant to be there (an example file, a test fixture). Said once: call "
-    "take_in again to take it in as it is, or deal with the file first"
+    "only where it is meant to be there (an example file, a test fixture)" + NAMED_AGAIN
 )
 NAMED_CARD = (
     "This branch's commits hold {files}, named as a secret: Merge brings them into your branch's "

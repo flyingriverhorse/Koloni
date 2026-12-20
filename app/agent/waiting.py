@@ -34,6 +34,7 @@ from app.agent.take_in_texts import (
     LOCK_FACT,
     MAY,
     MERGED_OVER,
+    NAMED_AGAIN,
     NAMED_FACT,
     NOTHING_WAITS,
     ON_BRANCH,
@@ -44,6 +45,7 @@ from app.agent.take_in_texts import (
     TAKE_BACK_FIRST,
     USERS_CARD,
     USERS_DISCARDS,
+    USERS_MERGE,
     USERS_TAKES,
     WAITING_HEAD,
     WAITING_LINE,
@@ -339,7 +341,11 @@ def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, s
 def and_lead(named: str | None, lead: str | None) -> str | None:
     """take_in's first call of a branch that holds files named like secrets (`NAMED_TOLD`, `named`)
     and began over uncommitted edits (`lead_look`'s words, `lead`): both said in one call, so its
-    next one after its commit goes in. `named` alone where there is no `lead` (or "": let go)."""
+    next one after its commit goes in - or, where the work waits for the user's Merge
+    (`USERS_MERGE`), with no next call of take_in told. `named` alone where there is no `lead`
+    (or "": let go)."""
+    if named and lead and lead.endswith(USERS_MERGE):
+        named = named.removesuffix(NAMED_AGAIN)
     return f"{named}; and {lead}" if named and lead else named
 
 
