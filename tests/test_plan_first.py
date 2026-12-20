@@ -141,3 +141,32 @@ def test_claude_code_plans_with_its_writing_and_running_tools_disallowed_and_no_
     assert {"Write", "Edit", "Bash"} <= set(argv[argv.index("--disallowedTools") + 1].split(","))
     assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny", "deny"]
     assert hello(project_dir) == "print('hi')\n" and snap["agents"][0]["mcp"] == []
+
+
+def test_a_plan_first_answer_keeps_the_orchestrators_look_up_into_its_knowledge(
+    make_client, wait_run, project_dir
+):
+    # k-uzman-kutucuk review: lookup is a tile now and passes the plan turn's filter (PLAN_TOOLS,
+    # a read) - an Orchestrator that uses a knowledge still looks into its pages while it plans.
+    from app.memory import knows
+    from tests.kept_helpers import OWN
+    from tests.test_knowledge_page import PAY, _pages, _pid
+    from tests.test_spawn import call, step
+
+    client, model = make_client(
+        [step(call("recall", {"query": "champion alias"}, "k")), text(PLAN)]
+    )
+    _pages(project_dir, {"0001.md": 'set_alias("m", "champion", 3)'}, ["0001.md"])
+    row = client.post(f"/api/projects/{_pid(client, project_dir)}/knowledge", json=PAY, headers=OWN)
+    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
+    used = client.put(
+        f"/api/knowledge/{row.json()['id']}/roles/{lead['id']}", json={"mode": "map"}, headers=OWN
+    )
+    assert used.status_code == 200, used.text
+    cid, run_id = begin(client, project_dir, plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    offered = {schema["function"]["name"]: schema for schema in model.tool_args[0]}
+    assert offered["recall"] == knows.RECALL_BOTH  # (recall and lookup, one look-up)
+    (found,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "k"]
+    assert knows.LOOKED in found and 'set_alias("m", "champion", 3)' in found, found
+    assert next(r for r in snap["runs"] if r["id"] == run_id)["plan"]["text"] == PLAN
