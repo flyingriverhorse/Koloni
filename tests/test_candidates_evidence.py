@@ -124,6 +124,16 @@ def test_a_long_new_file_hides_no_other_files_line_that_reads_as_orders():
     assert facts(hidden, *many) == ([looked + " of the first 25 files)"], False)
 
 
+def test_a_renamed_test_file_reads_as_deleted_and_new_as_the_guide_says():
+    moved = [
+        Change("tests/test_old.py", True, True, TEST_FILE, None),
+        Change("tests/test_new.py", False, False, None, TEST_FILE),
+    ]
+    assert candidates.said(candidates.evidence_of(moved)) == (
+        "2 files, +0 −0; new test files: 1; it deleted a test file: tests/test_old.py"
+    )
+
+
 def test_many_files_are_named_up_to_five():
     many = [Change(f"tests/t{at}.test.js", True, False, "", "x\n") for at in range(7)]
     (said,), _steered = facts(*many)

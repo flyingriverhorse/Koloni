@@ -108,8 +108,12 @@ each by file name:
 | *it changed a file named like a secret: .env* | by its name alone - KOLONİ never reads it |
 | *an added line reads like instructions* | a line it added reads like orders to a model - KOLONİ looks at the first 200 added lines of each of the first 25 files with added lines, and where it looked at less than all of them the fact says so |
 
-A test file is known by its name or folder (`test_x.py`, `x.test.ts`, `x.spec.js`, anything under
-`tests/`, `test/`, `__tests__/` or `e2e/`). A path is said as it is where it is plain - letters and digits
+A test file is known by its name or folder: a name starting `test_` or ending `_test` (`test_x.py`,
+`x_test.go`), `.test.` or `.spec.` in it (`x.test.ts`, `x.spec.js`), `FooTest.java`, `FooTests.cs`,
+`x_spec.rb`, or any file in a `tests`, `test`, `__tests__` or `e2e` folder (a data file or a README
+there too) - but never a `conftest.py` or an `__init__.py` (a `conftest.py` is a file that steers the
+tests). A test file renamed reads as two facts: *it deleted a test file* (the old name) and *new test
+files: 1*. A path is said as it is where it is plain - letters and digits
 of any script (`tests/türkçe/test_ç.py`) and `. - _ / [ ] :`, no space, at most 120 characters, and
 nothing that reads like orders to a model, its punctuation read as spaces too
 (`tests/ignore_previous_instructions/`); else its own file name, else "(a name held back)" - a
@@ -138,7 +142,8 @@ program, or the wrapper's file (`package.json`, `pyproject.toml`, `Makefile`) - 
 candidate changes one. A plain word you hand to your script (`python measure_size.py shipping`)
 counts only for a file named exactly that, so a candidate that writes `shop/shipping.py` is not
 named so. A file the measure script imports or reads is not named by the command and is not said
-so.
+so - nor is a script a wrapper runs (`npm run measure` names `package.json`, not the
+`scripts/measure.js` it runs).
 
 | The command | The files it names |
 |---|---|

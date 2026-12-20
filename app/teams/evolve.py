@@ -155,8 +155,8 @@ def _named_by_shape(command: str, paths: list[str]) -> bool:
     a program the command runs by a name with no extension (`measure`: measure.cmd, `node
     measure`: measure.js), or the file a wrapper runs from (`npm run`: package.json). A bare
     word - "shipping", a -k expression - names no other file: shop/shipping.py is not it.
-    shortcut: a file the measure script imports or reads is not seen here; the gate's other
-    flags and the card stand for it."""
+    shortcut: a file the measure script imports or reads is not seen here; the candidate's other
+    facts and its change stand for it."""
     files, programs, modules = _named(command)
     for path in paths:
         low = PurePosixPath(path.replace("\\", "/").casefold())
