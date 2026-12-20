@@ -9,22 +9,18 @@ import { PROJECT_DIR } from './paths.mjs'
 test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-bekleyenler, tek-ev §1: everything that waits for you is on Ready for you - the chat's line over it opens its
-// panel (At work in this turn › Open Ready for you), the open chat's first - and answered from there: a question, a decision
-// (a command). Nothing leaves the machine: the fake model plays it.
+// panel (At work in this turn › Open Ready for you), the open chat's first - and answered from there: a question. (0.2.1:
+// the step's command runs as it comes - no command waits on a card.) Nothing leaves the machine: the fake model plays it.
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'bekleyen-shots')
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a question and a command are answered from Ready for you, and the work goes on (${theme})`, async ({
-    page,
-    request,
-  }) => {
+  test(`a question is answered from Ready for you, and the work goes on (${theme})`, async ({ page, request }) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
     const file = path.join(PROJECT_DIR, `bekleyen-${theme}.txt`)
     rmSync(file, { force: true })
     const id = await openFreshConversation(page, { leadWrites: false })
-    // (Its command names a secret file: asked about at Full auto - fake-model.mjs CARDED.)
     await setProject(page, { spawn_approval: 'never' })
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
@@ -62,15 +58,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('.ready-node')).toHaveCount(0)
     await questions.getByRole('button', { name: 'plain' }).click()
 
-    // Then a decision: the command, run from here.
-    const decisions = questions
-    await expect(decisions).toContainText('python check.py', { timeout: 20_000 })
-    await expect(questions).not.toContainText('Which name for it?')
-    await panel.screenshot({ path: path.join(SHOTS, `decision-${theme}.png`) })
-    await decisions.getByRole('button', { name: 'Run once' }).click()
-
-    // Then nothing waits: here (a folder inside the checkout's repository: git holds no branch) the Coder works in the
-    // project itself, so its write is written at once at Full auto; the work is in at its end.
+    // Then nothing waits - its command runs as it comes: here (a folder inside the checkout's repository: git holds no
+    // branch) the Coder works in the project itself, so its write is written at once at Full auto; the work is in at
+    // its end.
     await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
     await expect(panel.getByText('Nothing waits for you.')).toBeVisible({ timeout: 20_000 })
     await expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeVisible()

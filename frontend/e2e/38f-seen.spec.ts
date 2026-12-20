@@ -44,8 +44,9 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    // (Ends in "slowly": the scripted model takes a moment over each step, and asks to run a command.)
-    const title = `seen ${theme} ${Date.now()} run it slowly`
+    // (Ends in "slowly": the scripted model takes a moment over each step, and changes .github/AGENTS.md - a file that
+    // steers agents, so the change waits for you; 0.2.1: a command waits on no card.)
+    const title = `seen ${theme} ${Date.now()} flip the agents file slowly`
     const chat = page.getByRole('region', { name: 'Chat' })
     const bell = page.locator('.topbar').getByRole('button', { name: /^Notifications/ })
     const list = page.getByRole('dialog', { name: 'Recent notifications' })
@@ -76,9 +77,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     // Open goes there; the card is decided, and what waits goes down again.
     await mine.getByRole('button', { name: 'Open' }).click()
-    await expect(chat.getByText('Run this command?')).toBeVisible()
     await chat.getByRole('button', { name: 'Reject' }).click()
-    await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 15_000 })
+    await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
     await expect.poll(() => waiting(page)).toBe(before)
     // Its turn ended on screen: no note for it.
     await bell.click()

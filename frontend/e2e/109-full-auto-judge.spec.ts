@@ -1,9 +1,10 @@
 // Full auto's judge (0.1.9) in the browser: the Judge model chosen in Settings › When you’re asked, the app's switch
 // turned on in the level menu - a command the list does not stop is first sent to the stand-in judge, which finds one
-// with JUDGE-RISKY risky: with Refuse and go on chosen it is refused with no card, its row and Decided for you say why,
-// and the agent goes on; with Ask me - the default from 0.1.11 to 0.1.12, Refuse and go on a new KOLONİ's since 0.1.13 -
-// chosen under Settings › When you’re asked › More it waits on a card that says so, with no Always run and the box to keep its line. With the switch turned off, the same command runs with no card. Nothing
-// leaves the machine: the fake model is the judge.
+// with JUDGE-RISKY risky: it is refused with no card (0.2.1: no command card at all), its row and Decided for you say
+// why, the agent goes on, and Not done's Allow and go on runs it. A line KOLONİ found a fact on (a file named like a
+// secret) is told to the judge, and its row says what KOLONİ saw; with no Judge model the judge could not look, and the
+// line runs on the agent's own reading - its row says so. With the switch turned off, the same command runs with no
+// record. Nothing leaves the machine: the fake model is the judge.
 import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -23,6 +24,9 @@ import {
 type Model = { name: string; tier: string | null }
 let local: { id: string; models: Model[] }
 const COMMAND = 'python hello.py JUDGE-RISKY'
+// (hello.py reads no argument: the name is only a fact KOLONİ finds on the line)
+const SECRET = 'python hello.py .env'
+const SAW = 'KOLONİ saw: it names a file named like a secret: [".env"]'
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', '109-shots')
 
 test.beforeEach(async ({ request }) => {
@@ -37,7 +41,7 @@ test.afterEach(async ({ page, request }) => {
   expect((await request.put('/api/judge', { headers: OWN, data: none })).ok()).toBe(true)
   const models = local.models
   expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models } })).ok()).toBe(true)
-  await setProject(page, { full_auto_judge: false, judge_risky: 'ask' })
+  await setProject(page, { full_auto_judge: false })
 })
 
 /** The level menu's switch for Full auto's judge, clicked; the app's setting then (every project's), as the server has it. */
@@ -51,24 +55,32 @@ async function flipJudge(page: Page, pid: string, now: boolean) {
   await page.keyboard.press('Escape')
 }
 
-test('a command the judge finds risky is refused and the agent goes on where Refuse and go on is chosen; with Ask me it waits on its card; with the switch off, it runs with no card', async ({
+/** A line sent to the fake Orchestrator, which runs it; its answer, once there are `n` of it. */
+async function run(page: Page, command: string, answer: string, n = 1) {
+  await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${command}`)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText(answer, { exact: true })).toHaveCount(n, {
+    timeout: 20_000,
+  })
+}
+
+test('a command the judge finds risky is refused, the agent goes on, and Allow and go on runs it; a fact is told and shown; with no Judge model it runs on its agent’s reading; with the switch off, it runs with no record', async ({
   page,
   request,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(150_000)
   await openFreshConversation(page)
   const pid = await e2eProject(page)
   const chat = page.getByRole('region', { name: 'Chat' })
-  // (the specs' own settings put Ask me back - `helpers.ts`: Refuse and go on chosen for the first command - Ask me in the
-  // page, below)
-  await setProject(page, { judge_risky: 'refuse' })
 
-  // Settings › When you’re asked: the Judge model, beside the judge (0.1.11), kept as it is chosen.
+  // Settings › When you’re asked: the Judge model, beside the judge (0.1.11), kept as it is chosen - and no row of
+  // what it does with a risky command any more (0.2.1: refused, never a card).
   const app = await appSettings(page, 'When you’re asked')
   const model = app.getByLabel('Judge model', { exact: true })
   await expect(model).toBeEnabled()
   await model.selectOption({ label: 'Local · fake-qwen (fast)' })
   await expect.poll(async () => (await (await request.get('/api/judge')).json()).model_id).toBe('fake-qwen')
+  await expect(app.getByLabel('When the judge finds a command risky')).toHaveCount(0)
   await page.getByRole('button', { name: 'Close settings' }).click()
 
   await level(page, 'full_auto')
@@ -91,12 +103,10 @@ test('a command the judge finds risky is refused and the agent goes on where Ref
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await page.keyboard.press('Escape')
   await flipJudge(page, pid, true)
-  // Refuse and go on, as chosen: no card - the row says refused, with the judge's sentence, and the agent goes
-  // on; Ready for you's Decided for you, from the chat's line, lists it - not seen until OK.
+  // Risky: no card - the row says refused, with the judge's sentence, and the agent goes on; Ready for you's Decided
+  // for you, from the chat's line, lists it - not seen until OK.
   const refused = "KOLONİ's judge refused: The stand-in judge was told it is risky."
-  await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${COMMAND}`)
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Went another way, 109.')).toBeVisible({ timeout: 20_000 })
+  await run(page, COMMAND, 'Went another way, 109.')
   await expect(chat.getByText('Run this command?')).toHaveCount(0)
   await expect(chat.locator('.tool-row-note', { hasText: refused })).toHaveCount(1)
   await expect(chat.locator('.tool-row', { hasText: refused })).toContainText('refused')
@@ -148,40 +158,37 @@ test('a command the judge finds risky is refused and the agent goes on where Ref
     .getByRole('listitem')
     .filter({ hasText: COMMAND })
   await expect(line.locator('.decision-why')).toHaveText('The stand-in judge was told it is risky.')
-  await expect(line.getByRole('button', { name: 'Allow and go on' })).toBeVisible()
   await expect(row).toContainText('or tell the Orchestrator what you want done')
-  await line.getByRole('button', { name: 'Leave' }).click()
-  await expect(line.getByRole('button', { name: 'Leave' })).toHaveCount(0)
+  // Allow and go on: one going-on answer of the chat, in which the command runs once.
+  await line.getByRole('button', { name: 'Allow and go on' }).click()
+  await expect(line.getByRole('button', { name: 'Allow and go on' })).toHaveCount(0)
   await rail(page, 'Canvas').click()
+  await expect(chat.getByText('Ran it, as you allowed.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.locator('.tool-row-note', { hasText: refused })).toHaveCount(1)
 
-  // Ask me, chosen in Settings › When you’re asked › More (0.1.11): its card.
-  const settings = await appSettings(page, 'When you’re asked')
-  const risky = settings.getByLabel('When the judge finds a command risky')
-  const folded = settings.getByRole('button', { name: /^More ·/ })
-  // (Refuse and go on is a new KOLONİ's default since 0.1.13: not named among yours)
-  await expect(folded).not.toHaveAccessibleName(/a command the judge finds risky/)
-  if ((await folded.getAttribute('aria-expanded')) === 'false') await folded.click()
-  await expect(risky).toHaveValue('refuse')
-  await risky.selectOption('ask')
-  await saveSettings(page, 'When you’re asked')
-  await expect.poll(async () => (await (await request.get('/api/settings')).json()).judge_risky).toBe('ask')
-  await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${COMMAND}`)
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const card = chat.locator('.cmd-approval:not(.decided)').filter({ hasText: COMMAND })
-  await expect(card).toContainText("KOLONİ's judge: The stand-in judge was told it is risky.", { timeout: 20_000 })
-  await expect(card.getByRole('button', { name: /Always run/ })).toHaveCount(0)
-  // (Its box is not ticked here: a kept line would outlive a retry of this spec.)
-  await expect(card.getByRole('checkbox', { name: 'Don’t ask about this line again here' })).not.toBeChecked()
-  await card.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Left it alone, 109.')).toBeVisible({ timeout: 20_000 })
-  // Answered, its sentence stays under the command's row.
-  await expect(chat.locator('.tool-row-note', { hasText: "KOLONİ's judge: The stand-in" })).toHaveCount(1)
+  // A fact KOLONİ found on the line (0.2.1: it was a card's reason) is told to the judge: found fine, the line ran,
+  // and its row says what KOLONİ saw.
+  await run(page, SECRET, 'Ran it, 109.')
+  await expect(chat.locator('.tool-row-note', { hasText: SAW })).toHaveCount(1)
 
+  // No Judge model: the judge could not look - the line runs on its agent's own reading, and its row says so.
+  const none = { provider_id: null, model_id: null }
+  expect((await request.put('/api/judge', { headers: OWN, data: none })).ok()).toBe(true)
+  expect(
+    (await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: local.models } })).ok(),
+  ).toBe(true)
+  await run(page, SECRET, 'Ran it, 109.', 2)
+  const unlooked = chat.locator('.tool-row-note', { hasText: "KOLONİ's judge could not look" })
+  await expect(unlooked).toHaveCount(1)
+  await expect(unlooked).toHaveText(
+    /^KOLONİ's judge could not look \(no judge model answered[^)]*\): it ran on the agent's own reading$/,
+  )
+  await expect(chat.locator('.tool-row-note', { hasText: SAW })).toHaveCount(2)
+
+  // The switch off: the same risky line runs, with no record and no note under its row.
   await flipJudge(page, pid, false)
-  await page.getByLabel('Message', { exact: true }).fill(`Judge 109: run ${COMMAND}`)
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Ran it, 109.')).toBeVisible({ timeout: 20_000 })
+  const notes = await chat.locator('.tool-row-note').count()
+  await run(page, COMMAND, 'Ran it, 109.', 3)
   await expect(chat.getByText('Run this command?')).toHaveCount(0)
-  // (the refused one's line and the card's: none for the one that ran)
-  await expect(chat.locator('.tool-row-note', { hasText: "KOLONİ's judge" })).toHaveCount(2)
+  await expect(chat.locator('.tool-row-note')).toHaveCount(notes)
 })

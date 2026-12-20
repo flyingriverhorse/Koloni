@@ -13,13 +13,13 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    // (Ends in "slowly": the scripted Lead asks to run a command, and its turn waits for the answer.)
+    // (Ends in "slowly": the scripted Lead runs slow.py, 30 s - 0.2.1: it waits on no card -, and its turn is at work.)
     const title = `hold ${theme} ${Date.now()} run it slowly`
     const chat = page.getByRole('region', { name: 'Chat' })
     await openFreshConversation(page)
     await page.getByLabel('Message', { exact: true }).fill(title)
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chat.getByText('Run this command?')).toBeVisible({ timeout: 15_000 })
+    await expect(chat.locator('.tool-row-detail')).toContainText('tick 1', { timeout: 15_000 })
 
     const bar = page.locator('.topbar')
     await bar.getByRole('button', { name: 'Stop everything' }).click()
@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(held.getByRole('region', { name: 'Stopped' }).getByRole('button', { name: title })).toBeVisible()
     await expect(held.getByRole('region', { name: 'Held' })).toContainText('A report that would wake an answer')
     await expect(held).toContainText(/Resume: \d+ stopped answers? stays? stopped - send a message to go on\./)
-    await expect(chat.getByText('Run this command?')).toHaveCount(0)
+    await expect(chat.getByText('killed')).toBeVisible()
     await shot(page, `hold-stopped-${theme}`)
     await page.keyboard.press('Escape')
     await expect(held).toHaveCount(0)
