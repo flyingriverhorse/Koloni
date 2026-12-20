@@ -1,7 +1,11 @@
 """k-push-4's independent review (must-fix and should-fix): the push question's facts held TRUE in
 every shape the reviewer measured. S2: of the commits the work in hand sends, those other branches
 held as the answer began - by their commit ids then, whatever they are named or at now
-(`push_judge.from_others`). Real git, a bare origin beside the project."""
+(`push_judge.from_others`) -, and M2's sentence beside that fact; M1: what a force push drops in a
+shallow clone, said as the least it may be; S3: how many of those the branch never held here; S1:
+both facts on the record and the Decided for you row; S4: a dropped commit's subject quoted as
+JSON; S5: the line of a force push that timed out but reached origin; the unfetched hold's fetch.
+Real git, a bare origin beside the project."""
 
 import asyncio
 from types import SimpleNamespace
