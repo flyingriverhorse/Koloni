@@ -9,6 +9,8 @@ import time
 
 import pytest
 
+from app.agent.risk_judge_mixin import CLI_PUSH
+from app.judge.push_judge import NOT_READ_AT_START
 from app.judge.risk_judge import REFUSED
 from app.shell.commands import _parts, _sends, danger, harms, runs_another, suggest_prefix
 from tests.fakes import Script, ScriptedExecutor
@@ -275,14 +277,14 @@ def test_at_full_auto_what_deletes_or_sends_off_is_judged_and_its_risky_never_ru
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     (asked,) = snap["commands"]
-    # (a push is not the judge's: KOLONİ's own push from a folder with no branch is refused first)
+    # (a push is not the judge's: here, no git, what it goes by was not read - refused unasked)
     push = command.startswith("git push")
     assert asked["status"] == "refused", asked
     assert len(judge.calls) == (not push), judge.calls
     # (R118: the record carries the harm, a push's too - not `danger`'s alone, which is none)
     assert (asked["danger"], asked["suggested_prefix"]) == (harms(command), "")
     told = snap["tool_calls"][0]["result"]
-    assert told.startswith("KOLONİ did not push") if push else told == REFUSED
+    assert NOT_READ_AT_START in told if push else told == REFUSED
     assert executor.started == []
 
 
@@ -308,6 +310,7 @@ def test_at_full_auto_a_native_clis_push_is_refused_with_no_rule(native_app, wai
     (asked,) = snap["commands"]
     assert (asked["status"], asked["origin"], asked["suggested_prefix"]) == ("refused", "cli", "")
     assert asked["danger"] == harms("git push origin main") and judge.calls == []
+    assert CLI_PUSH in snap["tool_calls"][0]["result"], snap["tool_calls"]
     assert answers(native_app) == [(RUN, DECLINE)]
 
 

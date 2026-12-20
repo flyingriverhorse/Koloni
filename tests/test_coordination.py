@@ -16,6 +16,8 @@ import app.agent as agent_module
 from app import git
 from app.agent import ALONGSIDE, recover_copies
 from app.db.models import Agent
+from app.judge.risk_judge import REFUSED
+from app.shell.command_facts import IN_COPY
 from app.shell.commands import (
     KILLS_BY_NAME,
     NAMES_PROJECT,
@@ -38,12 +40,12 @@ from app.toolbox.tools import ON_BRANCH_PROPERTY, OPENED_TOGETHER
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import judge_on, looked
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, agent, calls, git_project, setup, write
 from tests.test_dal_takim import on_branch, repo, run, runtime, worktrees  # noqa: F401
-from tests.test_full_auto_harm import why_asked
+from tests.test_full_auto_judge import said as judge_said
 from tests.test_full_auto_reads import LIVE
 from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401
 from tests.test_spawn import spawn, step
@@ -1710,14 +1712,25 @@ def chat(make_client, folder, scripts, executor):
     return client, cid, posted["run"]["id"]
 
 
+def told_of_copy(asked, record, said_):
+    """The judge was told a copy's fact - `said_`, its first word in small letters - in its prompt
+    (`asked`: the call made of it) and the command's record keeps it."""
+    fact = IN_COPY.format(said=f'"{said_[:1].lower()}{said_[1:]}"')
+    assert fact in asked[0]["content"], asked[0]["content"]
+    assert record["facts"] == [fact], record
+
+
 @needs_git
-def test_an_install_into_a_linked_copy_waits_at_full_auto_and_the_leads_own_runs(
-    make_client, wait_run, project_dir, monkeypatch
+@pytest.mark.judge
+@pytest.mark.parametrize("verdict", ["fine", "risky"])
+def test_an_install_into_a_linked_copy_is_judged_with_its_fact_and_the_leads_own_runs(
+    make_client, wait_run, project_dir, monkeypatch, verdict
 ):
-    # (K3a: the Coder's worktree, in a git project, the project's node_modules linked into it)
+    # (K3a: the Coder's worktree, in a git project, the project's node_modules linked into it;
+    # 0.2.1: no card - the judge is told the copy's fact, its "fine" runs it, its "risky" refuses it)
     git_project(project_dir, monkeypatch, ignore="node_modules/\n")
     (project_dir / "node_modules").mkdir()  # (linked into the copy: the project's own)
-    executor = ScriptedExecutor([Script(["added 1 package\n"])])
+    executor = ScriptedExecutor([Script(["added 1 package\n"]), Script(["added 1 package\n"])])
     client, cid, run_id = chat(
         make_client,
         project_dir,
@@ -1731,35 +1744,47 @@ def test_an_install_into_a_linked_copy_waits_at_full_auto_and_the_leads_own_runs
         },
         executor,
     )
-    snap = wait_status(client, cid, "waiting_approval")
+    # (the Lead's own install is judged too, with no fact of a copy: here the judge's "fine")
+    judge = judge_on(
+        client,
+        [
+            judge_said("fine", "The user's install."),
+            judge_said(verdict, "It installs into a shared folder."),
+        ],
+    )
+    snap = wait_run(client, cid, run_id)
     leads, coders = snap["commands"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"
-    assert leads["status"] == "exited" and coders["status"] == "proposed"
-    assert why_asked(snap, coders) == installs("npm install left-pad")
-    assert client.post(f"/api/commands/{coders['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert [command for command, _cwd in executor.started] == ["npm install left-pad"]
+    assert leads["status"] == "exited" and len(judge.calls) == 2, judge.calls
+    told_of_copy(judge.calls[1], looked(client, coders["id"]), installs("npm install left-pad"))
+    assert IN_COPY.format(said="") not in judge.calls[0][0]["content"]
+    ran = ["npm install left-pad"] * (2 if verdict == "fine" else 1)
+    assert [command for command, _cwd in executor.started] == ran
+    told = next(t for t in snap["tool_calls"] if t["id"] == coders["tool_call_id"])["result"]
+    assert coders["status"] == "exited" if verdict == "fine" else told.startswith(REFUSED), told
 
 
 @pytest.mark.no_po
+@pytest.mark.judge
 @pytest.mark.parametrize(
-    "command, said",
+    "command, said_",
     [
         ("cp x ../../b/tree/y", OUT_OF_COPY.format(path="../../b/tree/y")),
-        # (a delete the user's words allow takes no install past its card)
+        # (a delete the user's words allow takes no install past the judge)
         ("rm notes.txt; npm install left-pad", installs("npm install left-pad")),
     ],
 )
 @needs_git
-def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folders_waits(
+def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folders_is_judged(
     judging,
     wait_run,
     project_dir,
     monkeypatch,
     command,
-    said,  # noqa: F811
+    said_,  # noqa: F811
 ):
-    # (K3a: the Coder's worktree, in a git project, the project's .venv linked into it)
+    # (K3a: the Coder's worktree, in a git project, the project's .venv linked into it; 0.2.1: no
+    # card - the judge is told the copy's fact whatever the user's rules say, its "risky" refuses)
     git_project(project_dir, monkeypatch, ignore=".venv/\n")
     (project_dir / ".venv").mkdir()  # (linked into the copy: the project's own)
     client, _model, judge, executor = judging(
@@ -1767,7 +1792,7 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
             "Lead": [spawn("Coder", "tidy up"), text("done")],
             "Coder": [cmd(command, id="k1"), text("left it")],
         },
-        [],
+        [judge_said("risky", "It reaches past its own copy.")],
         [],
     )
     _, cid, run_id = begin(
@@ -1776,14 +1801,13 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
         "tidy up",
         rules=f"{RULE} You may delete notes.txt and copy files anywhere.",
     )
-    snap = wait_status(client, cid, "waiting_approval")
+    snap = wait_run(client, cid, run_id)
     (asked,) = snap["commands"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"
-    assert asked["status"] == "proposed" and why_asked(snap, asked) == said
-    assert judge.calls == []  # (asked at every level: no judge is asked)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert executor.started == []
+    assert asked["status"] == "refused" and len(judge.calls) == 1, judge.calls
+    told_of_copy(judge.calls[0], looked(client, asked["id"]), said_)
+    told = next(t for t in snap["tool_calls"] if t["id"] == asked["tool_call_id"])["result"]
+    assert told.startswith(REFUSED) and executor.started == []
 
 
 # --- what agents are told ---------------------------------------------------------------------

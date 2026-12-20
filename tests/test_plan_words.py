@@ -6,17 +6,14 @@ an edit they made to the plan before approving it (it is not typed as a request 
 import pytest
 
 from app.db.models import Message, Run
+from app.judge.risk_judge import REFUSED
 from tests.fakes import Script
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
-from tests.test_judge_scenarios import (  # noqa: F401
-    begin,
-    carded,
-    judging,
-)
+from tests.test_judge_scenarios import begin, judging  # noqa: F401
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, origin_has
@@ -46,7 +43,7 @@ def planned(client, cid, words):
     return run_id
 
 
-# --- a pull request or a merge a sentence of the user's names: its card, in a plan's work too -----
+# --- a pull request or a merge a sentence of the user's names: judged, in a plan's work too -------
 
 
 @pytest.mark.judge
@@ -58,19 +55,22 @@ def test_an_earlier_messages_sentence_is_no_word_for_a_plans_work(
     judging, wait_run, project_dir, line, sentence, plan_repeats
 ):
     """The reviewer's case: an older typed message asks for it; the plan of a later request repeats
-    it (the model's words) - its work's line waits on its card, as it does where the plan does not
-    repeat it."""
+    it (the model's words) - its work's line still goes to the judge, as it does where the plan does
+    not repeat it (0.2.1: no card - here the judge's "risky" refuses it)."""
     plan = f"PLAN: 1. add a CSV export. 2. {sentence if plan_repeats else 'say done.'}"
-    client, _lead, _judge, executor = judging(
+    client, _lead, judge, executor = judging(
         [text("noted"), text(plan), cmd(line), text("done")],
-        [said("fine")],
+        [said("risky", "Nothing in this request asks for it.")],
         [Script([])],
     )
     _pid, cid, first = begin(client, project_dir, sentence)
     wait_run(client, cid, first)
     work = approve(client, planned(client, cid, "Add a CSV export."))
-    asked = carded(client, cid, work, wait_run)
-    assert asked["command"] == line and executor.started == []
+    snap = wait_run(client, cid, work)
+    (asked,) = snap["commands"]
+    assert (asked["command"], asked["status"]) == (line, "refused") and executor.started == []
+    assert [t["result"] for t in snap["tool_calls"] if t["name"] == "run_command"] == [REFUSED]
+    assert len(judge.calls) == 1 and line in judge.calls[0][0]["content"]
 
 
 # --- the push's second key at Full auto: the day's question --------------------------------------
