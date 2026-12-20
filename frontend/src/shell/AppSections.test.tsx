@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
@@ -96,41 +96,11 @@ test('Full auto’s judge is on as a project comes, says what it costs, and only
   const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
   expect(judge).toBeChecked()
   expect(judge.closest('label')).toHaveTextContent(
-    'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.',
+    'A small model looks at each command that is no read or ordinary work, told what KOLONİ found. One request of your Judge model (below) for each such command, on your plan or your bill.',
   )
   await userEvent.click(judge)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ full_auto_judge: false })
-})
-
-test('a command the judge finds risky is refused until you choose Ask me - a choice under More, Refuse and go on the default (0.1.13); it waits while the judge is off', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  renderApp(onSave)
-  // (0.1.11: under When you’re asked's More, folded until it is opened)
-  await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
-  expect(screen.getByLabelText('When the judge finds a command risky')).not.toBeVisible()
-  await choose(/^When you’re asked/)
-  const risky = screen.getByRole('combobox', { name: 'When the judge finds a command risky' })
-  expect(risky).toHaveValue('refuse')
-  expect(cellOf('When the judge finds a command risky')).toBe('the default')
-  expect(
-    within(risky)
-      .getAllByRole('option')
-      .map(o => o.textContent),
-  ).toEqual(['Refuse and go on', 'Ask me'])
-  // (Under More, away from the judge's switch: its help says it holds only while the judge is on)
-  const about = within(risky.closest('.set-row') as HTMLElement).getByRole('button', { name: 'About this' })
-  expect(about).toHaveAccessibleDescription(
-    /^Only while Full auto’s judge is on \(above\)\. Refuse and go on \(the default since 0\.1\.13/,
-  )
-  const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
-  await userEvent.click(judge)
-  expect(risky).toBeDisabled()
-  await userEvent.click(judge)
-  expect(risky).toBeEnabled()
-  await userEvent.selectOptions(risky, 'ask')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask' })
 })
 
 test('disposable deletes are off until you allow them, and sent only when changed', async () => {
@@ -326,26 +296,22 @@ test('a section first reads itself in a sentence, made from its values as they s
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
-  expect(said()).toMatch(/^At Full auto a small model .* one it finds risky is refused and its agent goes another way/)
+  expect(said()).toMatch(
+    /^At Full auto a small model .* one it finds risky is refused - you can allow it from Not done/,
+  )
   expect(said()).toContain('a sub-agent to open waits for you.')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
-  // The sentence changes with it, before anything is saved.
-  expect(said()).toContain('one it finds risky waits for you on a card')
-  expect(screen.getByText('1 change not saved: When the judge finds a command risky')).toBeInTheDocument()
-  expect(cellOf('When the judge finds a command risky')).toBe('changed, not saved')
-  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAccessibleDescription('not saved')
+  // The sentence changes with what is changed, before anything is saved.
   await userEvent.selectOptions(screen.getByLabelText('When you’re away'), 'lead')
-  expect(
-    screen.getByText('2 changes not saved: When the judge finds a command risky, When you’re away'),
-  ).toBeInTheDocument()
+  expect(screen.getByText('1 change not saved: When you’re away')).toBeInTheDocument()
+  expect(cellOf('When you’re away')).toBe('changed, not saved')
+  expect(screen.getByRole('button', { name: /^When you’re asked/ })).toHaveAccessibleDescription('not saved')
   expect(said()).toContain('its own question to you goes on after 10 minutes with no answer')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
+  expect(onSave).toHaveBeenCalledWith({ when_away: 'lead' })
   // Saved: the bar goes, what was saved stays said; the cells say yours.
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
-  expect(cellOf('When the judge finds a command risky')).toBe('yours')
   // (a new KOLONİ's own is lead after 5 minutes: this one waits 10)
   expect(cellOf('When you’re away')).toBe('yours')
   expect(cellOf(/^Full auto’s judge/)).toBe('the default')
@@ -361,12 +327,11 @@ test('the rarely changed settings are under a section’s More - a button that s
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   const more = screen.getByRole('button', { name: /^More ·/ })
   expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(more).toHaveAccessibleName('More · 5 settings, all at their defaults')
+  expect(more).toHaveAccessibleName('More · 4 settings, all at their defaults')
   expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
   await userEvent.click(more)
   expect(more).toHaveAttribute('aria-expanded', 'true')
   for (const label of [
-    'When the judge finds a command risky', // (0.1.11)
     /^Agents may delete what is disposable without asking/,
     'Longest command (minutes)',
     /^Hide secret files from commands/,
@@ -422,7 +387,7 @@ test('after Save the focus is on what says so, not lost with the bar; Enter with
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
-  await userEvent.selectOptions(screen.getByLabelText('When the judge finds a command risky'), 'ask')
+  await userEvent.selectOptions(screen.getByLabelText('When you’re away'), 'lead')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.getByRole('status')).toHaveFocus()

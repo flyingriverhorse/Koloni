@@ -265,7 +265,8 @@ test('Ready for you in three parts: what needs your answer, what is ready to tak
   render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
   const needs = screen.getByRole('region', { name: 'Needs your answer' })
   expect(within(needs).getByText('Which greeting?')).toBeInTheDocument()
-  expect(within(needs).getByText('npm test')).toBeInTheDocument()
+  // (0.2.1: an old chat's command still "proposed" is no card here)
+  expect(within(needs).queryByText('npm test')).toBeNull()
   expect(
     within(screen.getByRole('region', { name: 'Ready to take in' })).getByText("Teams' work is ready"),
   ).toBeInTheDocument()

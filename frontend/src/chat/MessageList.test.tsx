@@ -681,7 +681,6 @@ const asking = convState({
 
 test('what sub-agents ask for is answered in the chat, each request naming who asks', async () => {
   const onDecideRole = vi.fn().mockResolvedValue(undefined)
-  const onDecideCommand = vi.fn().mockResolvedValue(undefined)
   const onDecideSpawn = vi.fn().mockResolvedValue(undefined)
   const onDecide = vi.fn().mockResolvedValue(undefined)
   render(
@@ -694,33 +693,14 @@ test('what sub-agents ask for is answered in the chat, each request naming who a
     />,
   )
   expect(screen.getAllByText('Planner asks')).toHaveLength(1) // the Tester it wants
-  expect(screen.getAllByText('Coder asks')).toHaveLength(2) // its command and its file change
-  await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
-  expect(onDecideCommand).toHaveBeenCalledWith('k1', 'once')
+  // (its file change - 0.2.1: its command waits on no card)
+  expect(screen.getAllByText('Coder asks')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
   expect(onDecideSpawn).toHaveBeenCalledWith('tester', 'approve')
   expect(screen.getByText('src/deep.py')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   expect(onDecide).toHaveBeenCalledWith('f1', 'approve')
-})
-
-test('a sub-agent’s command card says why it is asked, as its call’s record says', () => {
-  const why =
-    'it names the project folder (C:\\p), outside the working copy it works in: there it would act on the project itself'
-  const state = {
-    ...asking,
-    toolCalls: [
-      ...asking.toolCalls,
-      toolCall('c', 'r', 'run_command', 'running', '{"command":"pytest -q"}', {
-        agent_id: 'coder',
-        message_id: 'coder-step',
-        why_asked: why,
-      }),
-    ],
-    commands: [{ ...asking.commands[0], tool_call_id: 'c' }],
-  }
-  render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByText(why)).toHaveAttribute('role', 'note')
 })
 
 test('requests that were answered leave the chat', () => {
@@ -1473,8 +1453,9 @@ test('a call you decided keeps its own row afterwards: an approved command runs 
       ],
       { commands: [command('k', 'r', { tool_call_id: 'ml-e2', status, exit_code: null, ended_at: null })] },
     )
+  // (0.2.1: an old chat's command still "proposed" waits on no card - its row alone)
   const { rerender } = render(<MessageList {...handlers} state={state('proposed')} />)
-  expect(screen.getByRole('button', { name: /Run once|Allow once|Approve/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Run once|Allow once|Approve/ })).toBeNull()
   rerender(<MessageList {...handlers} state={state('running')} />)
   expect(screen.queryByRole('button', { name: /calls/ })).not.toBeInTheDocument()
   expect(screen.getByText('pytest -q')).toBeInTheDocument()

@@ -109,7 +109,6 @@ test('the three kinds, in order: questions, decisions, ready - the last turn’s
   expect(waitingOf(state).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
     ['question', 'question', 'q', true],
     ['question', 'question', 'late', false],
-    ['decision', 'command', 'cmd', true],
     ['decision', 'merge', 'clash', true],
     ['ready', 'question', 'ready', true],
     ['ready', 'merge', 'kept', true],
