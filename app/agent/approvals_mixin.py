@@ -609,6 +609,16 @@ class ApprovalsMixin:
         # (Judged in its folder, as in the project: the path to the project names no protected
         # folder. One out of it is judged as the CLI gave it, and the judge told so.)
         at = (cwd if where is None else where) if isinstance(cwd, str) and cwd else unnamed
+        # (Live: `rm -rf .koloni/tmp/w2` of Claude Code's Bash asked, where KOLONİ's own
+        # command did not. A delete only in the scratch is no harm where it is known to run at
+        # the project's own root - not a copy's, nor a cwd the model wrote. Nor Copilot's in a
+        # new shell: 1.0.67 has no sandbox, and a link a script makes there after the look is
+        # followed - `scratch_delete_only`.)
+        scratch_of = (
+            str(root)
+            if at in ("", ".") and copy is None and not claimed and (not new_shell)
+            else None
+        )
         if where is None:
             facts.append(context_fact("outside", CWD_ELSEWHERE, names=[str(cwd)]))
         # One that names a folder to read in only by its full path: the judge is told.
@@ -669,6 +679,7 @@ class ApprovalsMixin:
             known=at is not None and not claimed,
             spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
             cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
+            scratch=scratch_of,
         )
         call_id = self._note(ctx, transcript, "run_command", noted, None, None, parent=under)
         await self._why_on(ctx, call_id, command, None if claimed else at, seen, "", judged)

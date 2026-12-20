@@ -278,14 +278,23 @@ def _sweeps_top(line: str) -> bool:
 
 
 def _globs_koloni(line: str) -> bool:
-    """Whether a word of a line is a wildcard on a dot-name that takes `.koloni` (`.k*`)."""
+    """Whether a word of a line is a wildcard that takes `.koloni`: on a dot-name anywhere (`.k*`),
+    or at the folder's top one with no dot of its own (`*oloni`, `?koloni`, `[.]koloni`:
+    PowerShell's wildcards take a leading dot, sh's do not - fails closed). Not the top where the
+    line runs below it (run_command's folder: one plain `cd` first, none after - `_sweeps_top`)."""
+    parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
+    below = bool(parts) and in_folder_cd(parts[0])
+    below = below and not any(map(_CD.search, map(_as_read, parts[1:])))
     for word in re.split(r"[\s;&|(){}]+", line):
-        read = _as_read(word).replace("\\", "/")
-        if _DOT_GLOB.search(read) and any(
-            fnmatch.fnmatchcase(".koloni", piece.casefold())
-            for piece in read.split("/")
-            if piece.startswith(".")
-        ):
+        read = _as_read(word.strip("'\"")).replace("\\", "/")
+        pieces = read.split("/")
+        top = next((piece for piece in pieces if piece not in ("", ".")), "")
+        globbed = (
+            [piece for piece in pieces if piece.startswith(".")] if _DOT_GLOB.search(read) else []
+        )
+        if not below and re.search(r"[*?\[]", top):
+            globbed.append(top)
+        if any(fnmatch.fnmatchcase(".koloni", piece.casefold()) for piece in globbed):
             return True
     return False
 

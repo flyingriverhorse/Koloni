@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Decision, DecisionLog } from '../api/types'
+import type { Command, Decision, DecisionLog } from '../api/types'
 import { Decisions } from './Decisions'
 import { heardOf, markdown, markdownRow, weekStart } from './decisionLog'
 import { useApp } from '../state/store'
-import { conversation, convState, question } from '../test-fixtures'
+import { command, conversation, convState, question } from '../test-fixtures'
+import { unaskedCommands } from '../chat/waiting'
 import { since } from '../usage/period'
 
 type Log = Omit<DecisionLog, 'more'> & { more?: boolean }
@@ -397,6 +398,21 @@ test('what the store hears is made again only where an array it reads is another
   expect(heardOf(null, { ...conv, questions: [...questions, decided] })).toBe('q2')
 })
 
+test('every command run where the judge could not look waits for its OK, whatever the why - not only no room', () => {
+  const unasked = (id: string, why: string, seen = false) =>
+    command(id, 'r1', { judged: { kind: 'risk', verdict: 'unasked', why, model: '', seen } as Command['judged'] })
+  const could = "KOLONİ's judge could not look ({why}): it ran on the agent's own reading"
+  const commands = [
+    unasked('k1', could.replace('{why}', 'no judge model answered')),
+    unasked('k2', could.replace('{why}', 'it did not answer in time')),
+    unasked('k3', could.replace('{why}', 'Fast: no room')),
+    unasked('k4', could.replace('{why}', 'its answer could not be read'), true),
+    command('k5', 'r1', { judged: { kind: 'risk', verdict: 'fine', why: '', model: 'Fast · quick', seen: false } }),
+  ]
+  expect(unaskedCommands(convState({ commands })).map(one => one.id)).toEqual(['k1', 'k2', 'k3'])
+  expect(heardOf(null, convState({ commands }))).toBe('k1,k2,k3')
+})
+
 test('a read outside the project the judge let through: its path as code, its reason, no OK and nothing to undo', async () => {
   const read: Decision = {
     ...ran,
@@ -418,14 +434,14 @@ test('a read outside the project the judge let through: its path as code, its re
   expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
 })
 
-test('a turn’s commands run as with Full auto’s judge off are one row: its count, its lines on unfold, one OK for all', async () => {
+test('a turn’s commands run where Full auto’s judge could not look are one row: why, its count, its lines on unfold, one OK for all', async () => {
   const calls = server()
   const unasked: Decision = {
     ...ran,
     id: 'unasked:k1',
     kind: 'unasked',
     who: 'judge',
-    what: "Judge could not be asked 03:50-03:55 (Fast, Spare: no room): 2 commands ran as with Full auto's judge off.",
+    what: "KOLONİ's judge could not look 03:50-03:55 (no judge model answered; Fast, Spare: no room): 2 commands ran on the agent's own reading.",
     quote: null,
     why: null,
     lines: [
@@ -437,7 +453,9 @@ test('a turn’s commands run as with Full auto’s judge off are one row: its c
   const { onLoad } = view({ rows: [unasked], judge_fine: 0 })
   const list = await screen.findByRole('list', { name: 'Decisions, newest first' })
   const [row] = within(list).getAllByRole('listitem')
-  expect(row).toHaveTextContent('Judge could not be asked 03:50-03:55 (Fast, Spare: no room): 2 commands ran')
+  expect(row).toHaveTextContent(
+    "KOLONİ's judge could not look 03:50-03:55 (no judge model answered; Fast, Spare: no room): 2 commands ran on the agent's own reading.",
+  )
   const lines = within(row).getByText('The 2 commands').closest('details') as HTMLElement
   expect(Array.from(lines.querySelectorAll('code'), code => code.textContent)).toEqual([
     'python gen.py',

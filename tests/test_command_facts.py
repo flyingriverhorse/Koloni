@@ -106,6 +106,11 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
         # (a harmful wildcard that takes `.koloni`: it changes it)
         ("rm -rf .k*", command_facts.KOLONI_WRITE),
         ("rm -rf .[kK]*", command_facts.KOLONI_WRITE),
+        # (PowerShell's wildcards take a leading dot: at the folder's top, these take `.koloni`)
+        ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
+        ("rm -rf ?koloni", command_facts.KOLONI_WRITE),
+        ("Remove-Item [.]koloni -Recurse", command_facts.KOLONI_WRITE),
+        ("rm -rf ./*oloni", command_facts.KOLONI_WRITE),
         ("rm -rf *", command_facts.KOLONI_SWEEP),
         ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("git stash --all", command_facts.KOLONI_SWEEP),
@@ -125,6 +130,8 @@ def test_the_code_limits(line, why):
         "echo x > .koloni/tmp/a",
         "cd build; rm -rf *",  # (run_command's folder: build's own, not the project's top)
         "rm -rf build",
+        "rm -rf build/*",  # (a wildcard below the top: never `.koloni`)
+        "rm -rf *.log",
         "cat .env",
         "git stash drop",
     ],

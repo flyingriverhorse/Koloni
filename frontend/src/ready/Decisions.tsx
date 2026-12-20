@@ -246,7 +246,7 @@ function Row({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: str
   )
 }
 
-/** A turn's commands run as with Full auto's judge off (`kind` "unasked"): its count, and each line on unfold. */
+/** A turn's commands run where Full auto's judge could not look (`kind` "unasked"): its count, and each line on unfold. */
 function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
   return (
     <details className="decision-lines">

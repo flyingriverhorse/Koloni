@@ -55,6 +55,7 @@ from app.shell.commands import (
     rules_here,
     with_cwd,
 )
+from app.shell.scratch_delete import scratch_delete_only
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import far_or_device, in_scratch, project_map
@@ -72,7 +73,7 @@ NO_MODEL = (
 )
 NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' Judge's)
 OVER_LIMIT = "the work on this message is past its token limit"
-UNLOOKED = "KOLONİ's judge could not look ({why}): it ran on the agent's own reading"
+UNLOOKED = no_room.UNLOOKED
 # A push refused (0.2.1: no card) - what its agent is told: `push_judge.PUSH_NO` (the push
 # question's no) or `PUSH_HELD` (a hold of KOLONİ's own). The holds (`_push_held`, `_push_takes`,
 # `_push_goes`):
@@ -551,6 +552,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         spends: bool = True,
         cli: bool = False,
         tool: bool = False,
+        scratch: str | None = None,
     ) -> dict | None:
         """Full auto's judge of `command` (run in `cwd` of `root`, the project or the copy it works
         in; 0.2.1: no command card): the record its command runs or is refused by - None, not
@@ -573,7 +575,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         runs (`_git_pinned`). `cli`: a CLI's own shell's line. `spends`: False for a call made
         inside a CLI's own sub-agent - it never spends its Lead's allowance (`_not_asked`). `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
-        read, nothing is kept for its line."""
+        read, nothing is kept for its line. `scratch`: the folder it runs in where a delete only in
+        its scratch (`scratch_delete_only`) is no harm - judged as any line, not as a harm; None, a
+        copy's or a CLI's folder not known to be the project's root."""
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
         if pushes and (held := self._push_held(ctx, cli)):
             return self._push_refused(held)[1]
@@ -592,7 +596,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         facts = list(context)
         try:
             facts = [*command_facts.line_facts(with_cwd(command, cwd)), *context]
-            judged = await self._risk_judging(ctx, command, cwd, root, known, facts, spends)
+            judged = await self._risk_judging(
+                ctx, command, cwd, root, known, facts, spends, scratch
+            )
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
             raise
@@ -604,8 +610,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
     @staticmethod
     def _unlooked(record: dict, why: str) -> dict:
         """A line the judge could not look at (`why`), as it runs: on its agent's own reading, its
-        record "unasked" saying so (`UNLOOKED`) - never kept for the turn."""
-        return {**record, "verdict": "unasked", "why": UNLOOKED.format(why=why), "looked": False}
+        record "unasked" saying so (`UNLOOKED`; `unjudged`: `why` alone, for the lines that count
+        such commands, `no_room.unlooked_why`) - never kept for the turn."""
+        said = UNLOOKED.format(why=why)
+        return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
 
     def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the user watches this turn: not a To-do task's - where the judge decides in
@@ -900,16 +908,19 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         facts: list[tuple[str, str]],
         spends: bool = True,
+        scratch: str | None = None,
     ) -> dict | None:
         """`_risk_judged`'s work, which may raise. A line is judged all the same - whatever its
-        words, a rule or an earlier allow - where it harms (`harms`) or the caller found a fact of
+        words, a rule or an earlier allow - where it harms (`harms`; a delete only in `scratch`'s
+        scratch folder none, as at c5eac1fed: `scratch_delete_only`) or the caller found a fact of
         its own (more `facts` than the line's: a copy's, a branch's...); else it is let by where it
         only reads, is ordinary, the user's own test command or a narrow rule's, and where git
         tracks no link here that leads away (`_risk_links`)."""
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
-        must = bool(harms(line, False)) or len(facts) > len(command_facts.line_facts(line))
+        harm = bool(harms(line, False)) and not scratch_delete_only(line, scratch)
+        must = harm or len(facts) > len(command_facts.line_facts(line))
         reads = only_reads(command) and not below
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -964,9 +975,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         hashed = bool(digest) and exact and one
         kept = known and (hashed or _no_local_code(root, command, cwd or "."))
         found = "\0".join(sentence for _kind, sentence in facts)
+        # (a harm's by its words, spaced as they are read, whatever it runs - `rm  -rf src` is the
+        # line refused before: its "fine" is never kept, its refusal is - the review of K3)
+        words = " ".join(_words(command.strip())) if harm else command.strip()
         key = (
-            (command.strip(), cwd or "", _pinned(digest if hashed else "", pin), str(root), found)
-            if kept or listed
+            (words, cwd or "", _pinned(digest if hashed else "", pin), str(root), found)
+            if kept or listed or harm
             else None
         )
         if key and not must and self._risk_allowed(project_id, key):
@@ -987,7 +1001,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         seen = _Seen(
             root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
         )
-        return await self._risk_asked(ctx, command, cwd, seen, key, record, facts, listed=listed)
+        return await self._risk_asked(
+            ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm
+        )
 
     @staticmethod
     def _risk_links(
@@ -1147,6 +1163,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         facts: list[tuple[str, str]],
         again: bool = False,
         listed: bool = False,
+        harm: bool = True,
+        held: dict | None = None,
     ) -> dict | None:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are -, what it reads masked (`raw.hidden`), what KOLONİ found in its block
@@ -1160,10 +1178,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         words, gathered again once it answered, are not those it was shown (`_words_still`) - it
         is asked once more of the words now (`again`), and where they changed again, not run
         (`WORDS_MOVED_RISK`); nor where the program it runs changed while it looked (`CHANGED`).
-        A "fine" on a harm keeps what it named as it was on the disk (`on_disk`, `leads_at`): the
-        gate holds it to that as it runs (`command_runner._gate_open`). `listed`: a line judged only
-        for the links git tracks, which runs where there is no judge model, as with the judge
-        off."""
+        A "fine" on a harm keeps what it named as it was on the disk as the judge was asked
+        (`held`: `on_disk`, `leads_at`): the gate holds it to that as it runs
+        (`command_runner._gate_open`). `listed`: a line judged only for the links git tracks,
+        which runs where there is no judge model, as with the judge off."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
@@ -1195,6 +1213,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if program
             else None,
         )
+        # (a harm's "fine" holds for what it named as it was BEFORE the judge was asked - the gate
+        # holds it there; one pinned after the answer let a link made while it read run: K3)
+        if harm and held is None:
+            held = await asyncio.to_thread(as_seen, seen.root, command, cwd, ctx.root)
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
         if got is None and len(refused) == len(judges):
             return self._as_off(ctx, refused, record)
@@ -1205,14 +1227,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if again:
                 return {**record, **not_run(WORDS_MOVED_RISK, RUN_AGAIN)}
             return await self._risk_asked(
-                ctx, command, cwd, seen, key, record, facts, again=True, listed=listed
+                ctx, command, cwd, seen, key, record, facts, True, listed, harm, held
             )
         # ("looked": the model's own verdict on the line as it is)
         record = {**record, **got, "why": raw.hidden(got["why"]), "looked": True}
         if await asyncio.to_thread(self._risk_moved, command, seen):
             return {**record, **not_run(CHANGED, RUN_AGAIN)}
-        if got["verdict"] == "fine" and harms(with_cwd(command, cwd), False):
-            record |= await asyncio.to_thread(as_seen, seen.root, command, cwd, ctx.root)
+        if got["verdict"] == "fine" and held is not None:
+            record |= held
         # (a "fine" on a harm is never kept for the turn: what the turn did since changes it -
         # `rm -rf build` fine once is not after the agent filled `build`)
         if full and not ("on_disk" in record and got["verdict"] == "fine"):

@@ -2665,7 +2665,7 @@ class AgentRunner(
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         judged = self._limited(command, ".") or await self._risk_judged(
-            ctx, command, ".", ws.root, context, exempt=False
+            ctx, command, ".", ws.root, context, exempt=False, scratch=str(ws.root)
         )
         if judged is not None and judged["verdict"] == "refuse":
             raise _GateRefused(refused_by_rule(judged, command))
@@ -3347,6 +3347,8 @@ class AgentRunner(
                 place or ws.root,
                 context,
                 exempt=unasked or free,
+                # (a delete only in the scratch is no harm where it runs in the project itself)
+                scratch=None if owner else ctx.root,
             )
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
