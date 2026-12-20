@@ -325,3 +325,31 @@ def test_only_the_users_own_answer_in_this_chain_names_a_role(make_client, wait_
     lead_said = {"answer": "Translator", "lead_why": "the user is away"}
     assert "translator" not in named(run_id, **lead_said)
     assert "translator" not in named(first, answer="Use the Translator")  # (an earlier message's)
+
+
+def test_an_agent_whose_role_is_gone_says_it_will_not_come_back(make_client, wait_run, project_dir):
+    # (live: "its role, Web app lead, no longer exists" - and the model offered the user to wait for
+    # the team to be restored)
+    from app.db.models import Role
+    from tests.test_spawn import call
+    from tests.test_topic_scenarios import FIRST, MORE, SECOND, calls_of, setup, turn
+
+    go_on = step(call("message_agent", {"to": "Scribe", "message": MORE}, "m1"))
+    made = {"name": "Scribe", "description": "Writes notes.", "tools": ["read_file"]}
+    scripts = {
+        "Lead": [step(spawn("Scribe")), text("made"), go_on, text("done")],
+        "Scribe": [text("noted"), text("must not be asked")],
+    }
+    client, _model, _pid, cid = setup(make_client, project_dir, scripts)
+    assert client.post("/api/roles", json=made, headers=OWN).status_code in (200, 201)
+    turn(client, wait_run, cid, FIRST)
+    with client.app.state.session_factory() as session:
+        session.query(Role).filter(Role.name == "Scribe").delete()
+        session.commit()
+    snap, second = turn(client, wait_run, cid, SECOND)
+    ((status, said),) = calls_of(snap, second["id"], "message_agent")
+    assert status == "failed" and said.endswith(
+        "Scribe cannot be gone on with: its role, Scribe, no longer exists (a role can be deleted, "
+        "and KOLONİ 0.2.1 removed team leads): it will not come back - open a sub-agent in a role "
+        "that exists with spawn_agent and tell it what it needs to know."
+    ), said
