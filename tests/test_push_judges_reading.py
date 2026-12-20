@@ -147,3 +147,8 @@ def test_a_push_of_a_kind_says_what_force_push_it_names_and_that_less_is_asked()
     )
     ordinary = push_ask.prompt({"branch": BRANCH, "commits": ["x"]}, [push_ask.Said(True, "Push.")])
     assert "does LESS" not in ordinary
+    # (beside a tag, a delete or another remote alone it could be stretched: not said there)
+    for other in ({"tag": "v1", "to": "v1"}, {"delete": True, "to": "old"}, {"remote": "mirror"}):
+        shown = push_ask.prompt({"branch": BRANCH, "commits": [], **other}, [])
+        assert "This is not an ordinary push" in shown and "does LESS" not in shown, other
+        assert "Force push the branch" not in shown, other
