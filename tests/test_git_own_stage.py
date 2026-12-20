@@ -65,7 +65,8 @@ def staged_own(repo, monkeypatch, rows: dict, paths=("lib.js",)) -> str:  # noqa
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: digests)
     monkeypatch.setattr(waiting, "own_texts", lambda _factory, _cid, path: rows.get(path, []))
     take, _left = git.sorted_to_stage(repo, list(paths))
-    return own_stage.staged(None, "c", repo, take, [], repo.parent / "no-hooks")
+    said, _later = own_stage.staged(None, "c", repo, take, [], repo.parent / "no-hooks")
+    return said
 
 
 @pytest.mark.parametrize("users_first", [False, True])
@@ -247,6 +248,30 @@ def test_a_file_over_the_lines_it_replays_on_is_refused_before_any_replay(repo, 
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
     assert said == own_stage.not_staged("lib.js", "it is over 4000 lines long"), said
     assert replayed == [] and index(repo) == many.encode()
+
+
+def test_a_filter_on_a_file_staged_by_parts_is_not_asked_about(repo, monkeypatch):  # noqa: F811
+    # (review: with own, the card asked the user about the filter of a file `built` then refused
+    # for that filter; only a file staged whole runs it)
+    from types import SimpleNamespace
+
+    from app.agent.git_tool_mixin import GitToolMixin
+
+    committed(repo, HEAD)
+    (repo / ".gitattributes").write_text("*.js filter=mine\n")
+    run(repo, "add", ".gitattributes")
+    run(repo, "commit", "-qm", "attributes")
+    run(repo, "config", "filter.mine.clean", "cat")
+    rows = {"lib.js": [wrote(repo, HEAD, HEAD + OWN)]}
+    users(repo, TODO + HEAD + OWN)
+    digests = {waiting.path_key(p): [one[:3] for one in found] for p, found in rows.items()}
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: digests)
+    monkeypatch.setattr(waiting, "own_texts", lambda _factory, _cid, path: rows.get(path, []))
+    runner = SimpleNamespace(_factory=None, settings=SimpleNamespace(runtime_root=repo.parent))
+    args = {"paths": ["lib.js"], "own": True}
+    _line, why, stage = GitToolMixin._git_staging(runner, repo, "stage", args, "c")  # type: ignore[arg-type]
+    assert why is False
+    assert stage() == own_stage.not_staged("lib.js", own_stage.WHY_FILTER.format("mine"))
 
 
 def test_a_link_in_the_folder_is_said_as_a_link(repo):  # noqa: F811
@@ -465,6 +490,7 @@ def test_the_git_tools_own_stage_and_commit_hold_only_its_function_and_nothing_i
     sha = run(repo, "rev-parse", "HEAD")
     assert tool_result(calls, "g2") == f"Committed {sha[:12]}: Seven", tool_result(calls, "g2")
     assert COMMITTED_UNSEEN.format(files="lib.js") not in tool_result(calls, "g2")
+    assert not own_stage.ours(repo, "lib.js")  # (what it staged is committed: its mark goes)
     shown = run(repo, "show", "HEAD:lib.js")
     assert "SEVEN-lead" in shown and "TODO(me)" not in shown
     assert (repo / "lib.js").read_text().startswith("// TODO(me): not finished\n")

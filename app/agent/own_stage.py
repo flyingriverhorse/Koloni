@@ -85,26 +85,37 @@ THEIRS = (
 _STAGED: dict[tuple[str, str], str] = {}
 
 
+def whole(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
+    """Of `paths`, those whose change is wholly the chat's own writes (`waiting.whose`): `staged`
+    stages them whole. Blocking: it reads git."""
+    writes = waiting.own_writes(factory, cid)
+    return [
+        path
+        for path in paths
+        if waiting.whose(root, path, writes.get(waiting.path_key(path))) == "yours"
+    ]
+
+
 def staged(
     factory, cid: str | None, root: Path, paths: list[str], filters: list[str], no_hooks: Path
-) -> str:
+) -> tuple[str, list[str]]:
     """The git tool's stage with `own`, of `paths` (as `git.sorted_to_stage` took them): a file
-    whose change is wholly the chat's own writes (`waiting.whose`) staged whole, as a plain stage
-    does (with `filters`, the ones asked about); one that holds others' changes too, its own alone
+    whose change is wholly the chat's own writes (`whole`) staged whole, as a plain stage does
+    (with `filters`, the ones asked about); one that holds others' changes too, its own alone
     (`built`, `put`) - or why not, and the old way for it; one the chat never wrote, nothing. What
-    was done, a line a file. Blocking: it reads and writes git's index."""
+    was done, a line a file; and those `git.stage` left out as it ran (a secret's link meanwhile).
+    Blocking: it reads and writes git's index."""
     writes = waiting.own_writes(factory, cid)
     seen = git.state(root)
     if seen is None:
         raise git.Refused(git.NO_ANSWER_HERE)
-    by = {path: waiting.whose(root, path, writes.get(waiting.path_key(path))) for path in paths}
-    said = []
-    if whole := [path for path in paths if by[path] == "yours"]:
-        later = git.stage(root, whole, no_hooks=no_hooks, filters=filters)
-        taken = [path for path in whole if path not in later]
+    said, later, mine = [], [], whole(factory, cid, root, paths)
+    if mine:
+        later = git.stage(root, mine, no_hooks=no_hooks, filters=filters)
+        taken = [path for path in mine if path not in later]
         said.append(f"Staged {len(taken)}: {', '.join(taken)}" if taken else "")
     on = {waiting.path_key(one["path"]) for one in seen["staged"]}
-    for path in [one for one in paths if by[one] != "yours"]:
+    for path in [one for one in paths if one not in mine]:
         # (a file it wrote whose look says "theirs" - the user's block there first, saved again
         # after its write - is built: `built` refuses where it must)
         if cid is None or not writes.get(waiting.path_key(path)):
@@ -121,7 +132,7 @@ def staged(
         content, mode, words = made
         put(root, path, content, mode, no_hooks)
         said.append(words)
-    return "\n".join(one for one in said if one)
+    return "\n".join(one for one in said if one), later
 
 
 def not_staged(path: str, why: str) -> str:
@@ -632,6 +643,12 @@ def put(root: Path, path: str, content: bytes, mode: str, no_hooks: Path) -> Non
     if code != 0:
         raise git.Refused(f"git update-index failed: {git._text(out, said)[-git.TAIL :]}")
     _STAGED[(os.path.normcase(str(root.resolve())), waiting.path_key(path))] = blob
+
+
+def forget(root: Path, paths: list[str]) -> None:
+    """What `put` wrote of `paths` is committed (or is no more): no later commit is said by it."""
+    for path in paths:
+        _STAGED.pop((os.path.normcase(str(root.resolve())), waiting.path_key(path)), None)
 
 
 def ours(root: Path, path: str) -> bool:
