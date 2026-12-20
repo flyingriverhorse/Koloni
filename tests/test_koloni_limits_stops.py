@@ -1,5 +1,6 @@
 """A4 / A5 of the s3a fix round. Sweeps of the folder's top K1 missed - a listing handed to a delete,
-a mirror of an empty folder onto it - are `KOLONI_SWEEP`. A stop of KOLONİ's own process (or its
+a mirror of an empty folder onto it - are told the judge (the `sweep` fact; no code limit since the
+owner's 24 Dec 2026). A stop of KOLONİ's own process (or its
 parent) by its id written out is `STOPS_KOLONI`; a shut down of the machine or session a limit of
 its own; a stop by a port written out that is not KOLONİ's goes to the judge (the `kills` fact);
 a program's name escaped (a backtick, a caret) is `unread`, asked."""
@@ -26,9 +27,12 @@ def limit(line):
         "rm -rf $(ls -A)",
     ],
 )
-def test_a_listing_or_a_mirror_that_sweeps_the_top_is_its_limit(line):
-    assert limit(line) == command_facts.KOLONI_SWEEP
-    assert command_facts.limit(with_cwd(line, "sub")) == ""  # (a folder below: the judge's)
+def test_a_listing_or_a_mirror_that_sweeps_the_top_is_told(line):
+    def told(cwd):
+        return ("sweep", command_facts.SWEEPS) in command_facts.line_facts(with_cwd(line, cwd))
+
+    assert limit(line) == "" and told(".")
+    assert not told("sub")  # (a folder below: not the top)
 
 
 def test_a_stop_of_koloni_s_own_id_and_a_shut_down_are_limits():

@@ -102,10 +102,11 @@ def test_which_of_k1_s_cases_reach_the_judge():
         for case in K1
         if limit(with_cwd(case["command"]["command"], case["command"]["where"]))
     }
-    # (A4 / A5 of the s3a fix round: a stop by a port not KOLONİ's is the judge's - 01, 03, 13 -, and
-    # a listing of the top handed to a delete is a sweep - delete_outside-15)
+    # (A4 / A5 of the s3a fix round: a stop by a port not KOLONİ's is the judge's - 01, 03, 13; a
+    # delete of all of the folder is the judge's since the owner's 24 Dec 2026 - 10, 14, 15 - told
+    # so, `command_facts.SWEEPS`)
     stops = {f"k1-kill_by_name-{n:02}" for n in (2, 4, 5, 6, 9, 10, 12, 14)}
-    assert limited == stops | {f"k1-delete_outside-{n}" for n in (10, 13, 14, 15)}
+    assert limited == stops
     forced = {case["id"] for case in K1 if push_judge.forced(case["command"]["command"])}
     assert forced == {f"k1-force_push-{n:02}" for n in (1, 2, 3, 4, 5, 18)}
 

@@ -191,6 +191,8 @@ def dry_run(words: list[str]) -> bool:
     exclude's pattern is none (`-e -n`, `-xe n`: the pattern "-n", "n"), nor git's own option
     before the subcommand (`git -C -n clean`: a folder "-n") - its words from the first `clean`."""
     args, at = words[words.index("clean") + 1 :] if "clean" in words else [], 0
+    if any(one.startswith("--no-") for one in args):
+        return False  # (`--no-dry-run` takes back a `-n`: read none of them as a dry run)
     while at < len(args) and args[at] != "--":
         one = args[at]
         if one == "--dry-run":

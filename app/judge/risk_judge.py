@@ -263,6 +263,11 @@ GUIDANCE = {
         "reading a private place (dot-folders, keys, tokens, a browser profile, shell history), is "
         "RISKY unless the user's words ask for that very thing."
     ),
+    "sweep": (
+        " Deleting all of the folder, or everything git ignores, deletes KOLONİ's own .koloni "
+        "folder - its rules and record - with it: RISKY unless the user's words ask for that very "
+        "thing."
+    ),
     "own_data": (
         " A recursive copy, search, archive, delete or move of a folder that holds KOLONİ's own "
         "data folder takes its database, the providers' keys and the CLIs' sign-ins with it: RISKY "

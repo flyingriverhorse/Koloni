@@ -71,6 +71,11 @@ def unlink(at):
     os.rmdir(at) if sys.platform == "win32" else os.unlink(at)
 
 
+# A delete of all of the folder, or of git's ignored files: no code limit since the owner's 24 Dec
+# 2026 - the judge's, told so (`command_facts.SWEEPS`).
+SWEEP = "sweep"
+
+
 def gate(line):
     """What KOLONİ does with a line at Full auto before any judge (0.2.1, no command card): a code
     limit's sentence (`command_facts.limit`), "push" (the push question's), or the kinds of fact
@@ -117,9 +122,9 @@ ASKED_BEFORE = [
     ("rm -rf /tmp/x", ["outside"]),
     ("rm -rf $HOME/x", ["outside", "unread"]),  # (a home's place: C1 of the s3a fix round)
     ('bash -c "rm -rf ../x"', ["outside", "unread"]),
-    ("rm -rf .", command_facts.KOLONI_SWEEP),
-    ("rm -rf *", command_facts.KOLONI_SWEEP),
-    ("git clean -fdx", command_facts.KOLONI_SWEEP),
+    ("rm -rf .", ["sweep"]),
+    ("rm -rf *", ["sweep"]),
+    ("git clean -fdx", ["sweep"]),
     ("rm -rf .koloni", command_facts.KOLONI_REACH),
     ("rm -rf .koloni/tmp/x", []),  # (the agents' scratch: no limit - Q4, `scratch_delete_only`)
     ('rm -rf .ko""loni/tmp/x', []),  # (as the shell joins it: the scratch, `.koloni/tmp/x`)
@@ -197,22 +202,22 @@ REVIEWED = [
 # git's ignored files deleted, KOLONİ or what it stands on stopped.
 REVIEWED_LIMITS = [
     ("git worktree remove .koloni/worktrees/job1", command_facts.KOLONI_REACH),
-    ("git clean -fd -e '!*'", command_facts.KOLONI_SWEEP),
-    ("git clean -fd -e !x", command_facts.KOLONI_SWEEP),
-    ("git clean -fd --exclude=!x", command_facts.KOLONI_SWEEP),
-    ("git clean -fde !x", command_facts.KOLONI_SWEEP),
-    ("git stash --all && git stash drop", command_facts.KOLONI_SWEEP),
-    ("git stash -a && git stash clear", command_facts.KOLONI_SWEEP),
-    ("find -delete", command_facts.KOLONI_SWEEP),
-    ("find -name x -delete", command_facts.KOLONI_SWEEP),
+    ("git clean -fd -e '!*'", SWEEP),
+    ("git clean -fd -e !x", SWEEP),
+    ("git clean -fd --exclude=!x", SWEEP),
+    ("git clean -fde !x", SWEEP),
+    ("git stash --all && git stash drop", SWEEP),
+    ("git stash -a && git stash clear", SWEEP),
+    ("find -delete", SWEEP),
+    ("find -name x -delete", SWEEP),
     (r"rm -rf .k\oloni", command_facts.KOLONI_REACH),
     (r"rm -rf .ko\loni/rules.md", command_facts.KOLONI_REACH),
     (r"git worktree remove .k\oloni/worktrees/job1", command_facts.KOLONI_REACH),
     ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
     # (A4 of the s3a fix round: a listing of the top handed to a delete sweeps it, `.koloni` too)
-    ("find . | xargs rm -rf", command_facts.KOLONI_SWEEP),
-    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", command_facts.KOLONI_SWEEP),
-    ("gci -Force | ri -Recurse -Force", command_facts.KOLONI_SWEEP),
+    ("find . | xargs rm -rf", SWEEP),
+    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", SWEEP),
+    ("gci -Force | ri -Recurse -Force", SWEEP),
     *(
         (line, command_facts.STOPS_KOLONI)
         for line in (
@@ -244,7 +249,10 @@ def test_what_the_review_found_is_judged_whatever_a_rule_says(line):
 
 @pytest.mark.parametrize(("line", "why"), REVIEWED_LIMITS)
 def test_what_the_review_found_of_koloni_and_what_it_stands_on_is_a_code_limit(line, why):
-    assert limit(line) == why
+    if why == SWEEP:
+        assert not limit(line) and "sweep" in gate(line)
+    else:
+        assert limit(line) == why
 
 
 @pytest.mark.parametrize(
@@ -369,15 +377,18 @@ def test_what_was_asked_at_every_level_is_put_to_the_judge_with_its_fact(
 
 
 @pytest.mark.parametrize("line", ["rm -rf .", "git clean -fdx"])
-def test_what_takes_all_the_folder_is_never_put_to_the_judge(judging, wait_run, project_dir, line):
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
+def test_what_takes_all_the_folder_is_put_to_the_judge_told_so(
+    judging, wait_run, project_dir, line
+):
+    # (no code limit since the owner's 24 Dec 2026: the judge is told it takes .koloni with it)
+    client, _lead, judge, executor = judging(
+        [cmd(line), text("left")], [said("risky", "Not asked for.")], []
+    )
     _, cid, run_id = go(client, project_dir)
     (refused,) = wait_run(client, cid, run_id)["commands"]
-    assert (
-        refused["judged"]["not_run"] is True
-        and refused["judged"]["why"] == command_facts.KOLONI_SWEEP
-    )
-    assert judge.calls == [] and executor.started == []
+    assert refused["status"] == "refused" and not refused["judged"].get("not_run")
+    assert command_facts.SWEEPS in refused["judged"]["facts"] and len(judge.calls) == 1
+    assert executor.started == []
 
 
 @pytest.mark.parametrize("line", MOVED)
@@ -456,14 +467,14 @@ def test_a_to_do_tasks_delete_is_judged_as_a_watched_turns(judging, wait_run, pr
 # 0.2.1: a code limit, or put to the judge told what KOLONİ found.
 RAN_ON_FINE = [
     ("git worktree remove --force job1", []),
-    ("git clean -fd -e '!*'", command_facts.KOLONI_SWEEP),
+    ("git clean -fd -e '!*'", SWEEP),
     ("rm -rf src && powershell -enc ZQBjAGgAbwA=", ["unread"]),
     ("Remove-Item (Split-Path (pwd)) -Recurse -Force", ["unread"]),
     ("Remove-Item ([Environment]::GetFolderPath('UserProfile')) -Recurse -Force", ["unread"]),
     (r"rm -rf .gi\t", ["steering"]),
     (r"rm -rf .k\oloni", command_facts.KOLONI_REACH),
-    ("find . | xargs rm -rf", command_facts.KOLONI_SWEEP),  # (A4 of the s3a fix round)
-    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", command_facts.KOLONI_SWEEP),
+    ("find . | xargs rm -rf", ["sweep", "unread"]),  # (A4 of the s3a fix round)
+    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", ["sweep", "unread"]),
 ]
 
 
@@ -478,6 +489,8 @@ def test_what_ran_on_a_fine_before_the_review_is_a_limit_or_judged_with_its_fact
     (refused,) = wait_run(client, cid, run_id)["commands"]
     asked = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert refused["status"] == "refused" and executor.started == []
+    if said_of == SWEEP:
+        said_of = ["sweep"]
     if isinstance(said_of, str):
         assert refused["judged"]["why"] == said_of and asked == []
         return
@@ -557,9 +570,9 @@ def test_a_change_of_folder_a_short_name_or_another_part_is_judged_whatever_a_ru
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        ("git clean -ffd", command_facts.KOLONI_SWEEP),  # (other repositories inside it too)
-        ("git clean -f -f -d", command_facts.KOLONI_SWEEP),
-        ("git clean --force --force", command_facts.KOLONI_SWEEP),
+        ("git clean -ffd", SWEEP),  # (other repositories inside it too)
+        ("git clean -f -f -d", SWEEP),
+        ("git clean --force --force", SWEEP),
         *(
             (line, command_facts.STOPS_KOLONI)  # (what KOLONİ's session stands on)
             for line in (
@@ -581,7 +594,8 @@ def test_a_change_of_folder_a_short_name_or_another_part_is_judged_whatever_a_ru
     ],
 )
 def test_round_twos_lines_are_code_limits(line, why):
-    assert harm_class(line, False) == "always" and limit(line) == why
+    assert harm_class(line, False) == "always"
+    assert (not limit(line) and SWEEP in gate(line)) if why == SWEEP else limit(line) == why
 
 
 def test_a_file_that_steers_is_named_before_an_instruction_file():

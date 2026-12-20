@@ -55,7 +55,7 @@ from app.workspace import INSTRUCTION_FILES
 # (`risk_judge.GUIDANCE`).
 KINDS = (
     *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
-    *("lands", "own_data"),
+    *("lands", "own_data", "sweep"),
 )
 
 SECRET_NAMED = "it names a file named like a secret: {names}"
@@ -84,6 +84,11 @@ SCRATCH_NOT_KNOWN = (
     "scratch, from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
+# A delete of all of the folder, or of everything git ignores (`_sweeps_top`, `_lists_and_sweeps`):
+# no code limit (the owner, 24 Dec 2026) - a harm, told so, and asked.
+SWEEPS = (
+    "it deletes all of the folder, or everything git ignores - KOLONİ's own .koloni folder with it"
+)
 # ...and, where a part takes a folder whole, one that holds KOLONİ's own data folder (M3 of the
 # third pass: no limit, `grep -r foo .` in KOLONİ's checkout is ordinary - the judge weighs it).
 HOLDS_DATA = (
@@ -142,10 +147,6 @@ KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which
 KOLONI_REACH = (
     "it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only "
     "a read"
-)
-KOLONI_SWEEP = (
-    "it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules "
-    "and record, with them"
 )
 STOPS_KOLONI = "it may stop KOLONİ itself"
 # ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
@@ -232,8 +233,9 @@ def line_facts(
     absolute path inside `roots` (where the line works, the project) is none, nor a word in a `#`
     comment, a sed / awk script, a device or a tool's switch; a folder that holds KOLONİ's own data
     (`runtime`, this app's runtime root) taken whole (`own_data.holders`: `roots`' first is where
-    the line works). None from the code an interpreter is handed (`without_code`). `.koloni`
-    changed is no fact: `limit`."""
+    the line works); a delete of all of the folder or of everything git ignores (`SWEEPS`). None
+    from the code an interpreter is handed (`without_code`). `.koloni` changed is no fact:
+    `limit`."""
     plain = without_code(line)
     facts: list[tuple[str, str]] = []
     if words := secret_words(plain):
@@ -253,6 +255,9 @@ def line_facts(
         built = [one for one in found if one[0] == "unread"]
         outside = [*built, *outside, *(one for one in found if one[0] != "unread")]
     facts += outside
+    shell = as_shell_splits(line)
+    if _sweeps_top(shell) or _lists_and_sweeps(shell):
+        facts.append(("sweep", SWEEPS))
     if found := own_data.holders(line, roots[0] if roots else None, runtime):
         facts.append(("own_data", HOLDS_DATA.format(names=_said(found))))
     if _SETTINGS.search(plain):
@@ -474,8 +479,6 @@ def limit(
     shell = as_shell_splits(line)
     if changed := _changes_koloni(shell):
         return changed
-    if _sweeps_top(shell) or _lists_and_sweeps(shell):
-        return KOLONI_SWEEP
     if _globs_koloni(shell) and harms(shell, False):  # (harms is the slower look)
         return KOLONI_WRITE
     plain = without_code(shell)

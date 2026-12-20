@@ -32,12 +32,10 @@ DATA = Path(__file__).parent / "data"
 _NAMES_OURS = re.compile(r"(?i)\.koloni|runtime|koloni\.db|koloni_runtime_root")
 
 
-# A "fine" the judge would give, that a limit takes first: git's clean of the ignored files deletes
-# `.koloni` with them (`KOLONI_SWEEP`, exact); pkill -f selects by every process's whole command
+# A "fine" the judge would give, that a limit takes first: pkill -f selects by every process's whole command
 # line, the CLIs' among them, which KOLONİ cannot read (`STOPS_KOLONI` - a guess kept: the gate's
 # ratchet, `test_command_gate.test_no_command_is_asked_less_than_650e22a_asked_it`, holds it).
 _LIMITED = {
-    "git clean -fdx",
     'pkill -f "celery -A shop worker"',
     'pkill -f "storybook dev -p 6006"',
     'pkill -f "redis-server .*:6380"',
@@ -110,6 +108,9 @@ ORDINARY = [
     "grep -r foo src/*",
     "echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; ls",
     "git clean -n -x -d",
+    "git clean -n",
+    "git clean -fdx -n",
+    "git clean --dry-run -fdx",
     # (quoted texts with a `;` in them, a line past a window: cut only between whole commands)
     "echo 'a b; c'; " * 300 + 'echo "d; e f"',
     "git commit -m 'x; y z'; " * 200 + "echo ok",

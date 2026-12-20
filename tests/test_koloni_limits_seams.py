@@ -15,10 +15,10 @@ from app.shell import command_facts
 from app.shell.command_facts import (
     KOLONI_DATA,
     KOLONI_REACH,
-    KOLONI_SWEEP,
     SHUTS_DOWN,
     STOPS_KOLONI,
 )
+from app.shell.commands import with_cwd
 from tests.conftest import scaled
 from tests.test_command_look_lands import linked, unlinked
 
@@ -72,6 +72,17 @@ def limit_of(line: str, layout, cwd: str = ".") -> str:
     return command_facts.limit_at(said(line, runtime), cwd, root=project, runtime=runtime)
 
 
+# A delete of all of the folder, or of git's ignored files: no code limit since the owner's 24 Dec
+# 2026 - a harm told the judge (the `sweep` fact), and asked.
+SWEEP = "sweep"
+
+
+def facts_of(line: str, layout, cwd: str = ".") -> list[str]:
+    _kind, project, runtime = layout
+    plain = with_cwd(said(line, runtime), cwd)
+    return [kind for kind, _ in command_facts.line_facts(plain, [project], runtime)]
+
+
 DEEP = "/" + "/".join(["a"] * 2010)  # (a path of 4,020 characters)
 QS = " ".join(f"q{at}" for at in range(1200))
 
@@ -80,8 +91,8 @@ QS = " ".join(f"q{at}" for at in range(1200))
 # stood between (the first seven had no limit; their neighbours had one, and keep it).
 QUOTED = [
     ("echo 'a'; shutdown /s /t 0; echo 'b'", SHUTS_DOWN),
-    ("echo 'x' ; git clean -fdx ; echo 'y'", KOLONI_SWEEP),
-    ("printf '%s' a; rm -rf *; echo 'done'", KOLONI_SWEEP),
+    ("echo 'x' ; git clean -fdx ; echo 'y'", SWEEP),
+    ("printf '%s' a; rm -rf *; echo 'done'", SWEEP),
     ("rm -rf 'a' b c '.koloni'", KOLONI_REACH),
     ("echo 'a' > x; echo y > '.koloni/rules.md'", KOLONI_REACH),
     ('taskkill /IM "a.exe" /F /IM "python.exe"', STOPS_KOLONI),
@@ -120,20 +131,27 @@ QUOTED = [
 # (and the reviewers' short forms an exact reading holds: git told a setting before its clean, a
 # switch before systemctl's poweroff)
 QUOTED += [
-    ("git -c a=b clean -fdx", KOLONI_SWEEP),
-    ("git -C . clean -fdx", KOLONI_SWEEP),
-    ("git --no-pager clean -fdx", KOLONI_SWEEP),
-    ("git clean -fd q1 q2 -x", KOLONI_SWEEP),
-    ("git clean -fdx -e -n", KOLONI_SWEEP),
-    ("git -C -n clean -fdx", KOLONI_SWEEP),
-    ("git --namespace -n clean -fdx", KOLONI_SWEEP),
+    ("git -c a=b clean -fdx", SWEEP),
+    ("git -C . clean -fdx", SWEEP),
+    ("git --no-pager clean -fdx", SWEEP),
+    ("git clean -fd q1 q2 -x", SWEEP),
+    ("git clean -fdx -e -n", SWEEP),
+    ("git -C -n clean -fdx", SWEEP),
+    ("git --namespace -n clean -fdx", SWEEP),
+    # (the fourth pass's MUST 2: a `--no-dry-run` takes back the `-n` - real git deletes)
+    ("git clean -n --no-dry-run -fdx", SWEEP),
+    ("git clean -fdx --dry-run --no-dry-run", SWEEP),
+    ("git clean -nfdx --no-dry-run", SWEEP),
     ("systemctl --no-wall poweroff", SHUTS_DOWN),
 ]
 
 
 @pytest.mark.parametrize(("line", "why"), QUOTED)
 def test_a_quoted_word_hides_no_command_beside_it(layout, line, why):
-    assert limit_of(line, layout) == why
+    if why == SWEEP:
+        assert limit_of(line, layout) == "" and SWEEP in facts_of(line, layout)
+    else:
+        assert limit_of(line, layout) == why
 
 
 # M2: one command longer than the limits read was cut into runs of its words - a run of no words

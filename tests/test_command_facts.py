@@ -113,19 +113,36 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
         ("Remove-Item [.]koloni -Recurse", command_facts.KOLONI_WRITE),
         ("rm -rf ./*oloni", command_facts.KOLONI_WRITE),
         ("Remove-Item '*oloni' -Recurse", command_facts.KOLONI_WRITE),  # (-Path globs it quoted)
-        ("rm -rf *", command_facts.KOLONI_SWEEP),
-        ("git clean -fdx", command_facts.KOLONI_SWEEP),
-        ("git stash --all", command_facts.KOLONI_SWEEP),
-        # (a dry run deletes nothing - `git clean -n -x` is no limit, `test_koloni_limits_must_run`
-        # - but an exclude's pattern is no dry run: `-e -n`, `-xe n`)
-        ("git clean -fdx -e -n", command_facts.KOLONI_SWEEP),
-        ("git clean -fdxe n", command_facts.KOLONI_SWEEP),
-        ("cd build; cd ..; rm -rf *", command_facts.KOLONI_SWEEP),
         ("taskkill /IM python.exe /F", command_facts.STOPS_KOLONI),
     ],
 )
 def test_the_code_limits(line, why):
     assert limit(line) == why
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "rm -rf *",
+        "git clean -fdx",
+        "git stash --all",
+        # (an exclude's pattern is no dry run - `-e -n`, `-xe n` -, nor a `-n` taken back)
+        "git clean -fdx -e -n",
+        "git clean -fdxe n",
+        "git clean -n --no-dry-run -fdx",
+        "cd build; cd ..; rm -rf *",
+    ],
+)
+def test_a_sweep_is_no_limit_but_told(line):
+    # (the owner, 24 Dec 2026: a delete of all of the folder is the judge's, told it takes .koloni)
+    assert limit(line) == "" and ("sweep", command_facts.SWEEPS) in line_facts(line)
+
+
+@pytest.mark.parametrize(
+    "line", ["git clean -n -x", "git clean -fdx -n", "git clean --dry-run -fdx"]
+)
+def test_a_dry_run_is_no_sweep(line):
+    assert "sweep" not in kinds(line)
 
 
 @pytest.mark.parametrize(
