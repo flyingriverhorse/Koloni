@@ -395,10 +395,16 @@ def _inside(word: str, roots: Sequence[Path]) -> bool:
 def _outside_facts(plain: str, harmful: bool, roots: Sequence[Path]) -> list[tuple[str, str]]:
     """A line's `outside` fact (and, on a line that does not harm, its path built from a variable):
     the paths outside the project it names (`_outside`; a home word too), not in a `#` comment nor
-    in `roots`. Of a line that harms, those in its parts that harm, an option's value too; of any
-    other, whole words - and of a plain read (`only_reads`), only a private place's (`_private`)."""
+    in `roots`. Of a line that harms, those in its parts that harm or change its folder, an
+    option's value too; of any other, whole words - and of a plain read (`only_reads`), only a
+    private place's (`_private`)."""
     plain = _COMMENT.sub("", plain)
-    parts = [part for part in _PARTS.split(plain) if not harmful or harms(part, False)]
+    # (a change of folder too: `cd ..; Remove-Item -Recurse x` deletes outside the project)
+    parts = [
+        part
+        for part in _PARTS.split(plain)
+        if not harmful or harms(part, False) or _CD.search(part)
+    ]
     words = [word for part in parts for word in _place_words(part)]
     home = [word for word in words if _HOME_WORD.match(_as_read(word).strip("'\""))]
     built = [w for w in words if re.search(r"[$%`{}]", w) and w not in home]

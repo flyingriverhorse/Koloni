@@ -208,3 +208,10 @@ def test_the_projects_own_dot_folder_named_whole_is_no_path_outside(tmp_path):
     python = project / ".venv" / "Scripts" / "python.exe"
     assert line_facts(f"{python} -m pytest -q", [project]) == []
     assert line_facts(f"{tmp_path / 'proj.venv' / 'python.exe'} -m pytest -q", [project])
+
+
+@pytest.mark.parametrize("line", ["cd ..; Remove-Item -Recurse x", "cd ../other && rm -rf build"])
+def test_a_harm_after_a_change_of_folder_out_of_the_project_is_told_outside(tmp_path, line):
+    (kind, said), *_ = line_facts(line, [tmp_path])
+    assert kind == "outside" and ".." in said
+    assert line_facts("cd src; rm -rf build", [tmp_path]) == []
