@@ -189,6 +189,38 @@ def test_a_new_file_it_made_is_its_own_and_one_the_user_added_to_holds_its_lines
     assert "+// TODO(me)" in run(repo, "diff", "--", "new.js")
 
 
+def test_a_call_that_stages_one_file_and_refuses_another_says_a_patch_holds_the_other_alone(
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    # (F707: the test file was staged whole, lib.js refused; one patch of both then failed on the
+    # staged one - "does not apply")
+    committed(repo, HEAD)
+    committed(repo, "test\n", "test.js")
+    users(repo, HEAD.replace("toUpperCase()", "toUpperCase() // user"))
+    now = (repo / "lib.js").read_text()
+    rows = {
+        "lib.js": [wrote(repo, now, now.replace("// user", "// user, and the chat's"))],
+        "test.js": [wrote(repo, "test\n", "test\nmore\n", "test.js")],
+    }
+    said = staged_own(repo, monkeypatch, rows, ["lib.js", "test.js"])
+    assert said.splitlines() == [
+        "Staged 1: test.js",
+        own_stage.not_staged("lib.js", own_stage.WHY_OVERLAP.format(n=2)),
+        own_stage.STAGED_BESIDE.format(files="test.js", refused="lib.js"),
+    ], said
+    assert index(repo, "test.js") == b"test\nmore\n" and index(repo) == HEAD.encode()
+    # (a file with no patch to stage beside it - staged already: nothing more is said)
+    run(repo, "reset", "-q")
+    run(repo, "add", "lib.js")
+    users(repo, (repo / "lib.js").read_text() + "// more\n")
+    said = staged_own(repo, monkeypatch, rows, ["lib.js", "test.js"])
+    assert said.splitlines() == [
+        "Staged 1: test.js",
+        own_stage.not_staged("lib.js", own_stage.WHY_STAGED),
+    ], said
+
+
 def test_a_file_it_never_wrote_stages_nothing(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     users(repo, TODO + HEAD)

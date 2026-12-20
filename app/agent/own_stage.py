@@ -103,6 +103,10 @@ OTHER_WAY = (
     " To commit only your own lines, stage a patch of them with a command (git apply --cached - "
     "the user is asked about a patch), or ask the user."
 )
+STAGED_BESIDE = (
+    "Staged as said, and they stay staged: {files}. A patch of your own lines must hold only "
+    "{refused} - one that covers a file staged here too does not apply to what is staged now."
+)
 THEIRS = (
     "{path}: nothing of it was staged - KOLONİ has no record of you changing it in this chat: its "
     "uncommitted changes are not yours."
@@ -148,7 +152,7 @@ def staged(
     seen = git.state(root)
     if seen is None:
         raise git.Refused(git.NO_ANSWER_HERE)
-    said, later = [], []
+    said, later, taken, patch = [], [], [], []
     mine = whole(factory, cid, root, paths) if mine is None else mine
     if mine:
         later = git.stage(root, mine, no_hooks=no_hooks, filters=filters)
@@ -168,19 +172,28 @@ def staged(
         )
         if isinstance(made, str):
             said.append(not_staged(path, made))
+            if made not in NO_PATCH:
+                patch.append(path)
             continue
         content, mode, words = made
         put(root, path, content, mode, no_hooks)
         said.append(words)
+        taken.append(path)
+    if taken and patch:  # (F707: one patch of both then failed on the one staged)
+        files, refused = waiting.paths_said(taken), waiting.paths_said(patch)
+        said.append(STAGED_BESIDE.format(files=files, refused=refused))
     return "\n".join(one for one in said if one), later
+
+
+# (a file there is no patch of its own lines to stage for: staged already - unstage, then stage
+# with own -, nothing of its own left, not in the folder, a link there)
+NO_PATCH = (WHY_STAGED, WHY_NONE, WHY_GONE, WHY_FOLDER_LINK)
 
 
 def not_staged(path: str, why: str) -> str:
     """`NOT_STAGED` of a file, with the way to its own lines left (`OTHER_WAY`) - none where there
-    is none to stage that way: staged already (unstage, then stage with own), nothing of its own
-    left, not in the folder, a link there."""
-    done = why in (WHY_STAGED, WHY_NONE, WHY_GONE, WHY_FOLDER_LINK)
-    return NOT_STAGED.format(path=path, why=why) + ("" if done else OTHER_WAY)
+    is none to stage that way (`NO_PATCH`)."""
+    return NOT_STAGED.format(path=path, why=why) + ("" if why in NO_PATCH else OTHER_WAY)
 
 
 class Unclear(Exception):
