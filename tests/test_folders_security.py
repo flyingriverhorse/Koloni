@@ -711,10 +711,6 @@ def test_a_far_path_in_a_working_copy_is_none_it_shares_and_never_looked_up(tmp_
         "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: b.py\n+x\n*** End Patch\nEOF",
     ],
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: a far cwd is resolved by the judge's look (`link_reads.leads_away` via `_risk_links`)",
-)
 @pytest.mark.judge
 def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_judged_and_nothing_looks_there(
     native_app,  # noqa: F811
@@ -745,10 +741,6 @@ def again(client, cid, native_app, wait_run, steps):
     return wait_run(client, cid, run["id"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: a far cwd is resolved by the judge's look (`link_reads.leads_away` via `_risk_links`)",
-)
 @pytest.mark.judge
 def test_a_far_folder_judged_fine_is_never_looked_up_nor_kept_as_the_test_folder(
     native_app,  # noqa: F811

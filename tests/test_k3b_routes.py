@@ -298,10 +298,6 @@ def test_a_refused_commits_card_merges_what_is_committed_and_keeps_the_worktree(
 
 @needs_git
 @pytest.mark.judge
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: the Architect's branch is made before the judge looks at its first command",
-)
 @pytest.mark.usefixtures("this_python_first")  # (its python, judged fine, runs)
 def test_a_judged_first_command_makes_the_architects_branch_only_once_it_may_run(
     make_client, wait_run, project_dir, judge_first

@@ -18,7 +18,7 @@ from app import memory as kept
 from app.db.models import Project
 from app.judge.risk_judge import NOT_RUN
 from app.shell import commands
-from app.shell.command_facts import KOLONI_WRITE
+from app.shell.command_facts import KOLONI_REACH
 from app.workspace import koloni
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
@@ -536,10 +536,11 @@ def test_a_search_for_koloni_cli_and_a_projects_bridge_json_run_unasked(
 
 
 def not_run(client, snap, line):
-    """`line`'s row: not run, KOLONİ's code limit - a change of `.koloni` (`KOLONI_WRITE`)."""
+    """`line`'s row: not run, KOLONİ's code limit - a reach into `.koloni` not read as only a read
+    (`KOLONI_REACH`)."""
     (row,) = [c for c in snap["commands"] if c["command"] == line]
     told = next(t for t in snap["tool_calls"] if t["id"] == row["tool_call_id"])["result"]
-    assert (row["status"], told) == ("refused", NOT_RUN.format(why=KOLONI_WRITE)), (row, told)
+    assert (row["status"], told) == ("refused", NOT_RUN.format(why=KOLONI_REACH)), (row, told)
     assert looked(client, row["id"])["not_run"] is True
     return row
 
@@ -791,15 +792,12 @@ def test_a_command_of_claude_codes_that_names_a_folder_to_run_in_is_judged_with_
     assert CWD_NOT_KNOWN.format(cwd='".claude"') in judge.facts["echo x > settings.json"]
 
 
-@pytest.mark.xfail(strict=True, reason="S3a: .koloni/tmp is free - the limit is being narrowed")
 @pytest.mark.judge
 def test_a_bash_call_of_claude_codes_own_sub_agent_runs_where_it_is_not_known(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # S3a, should (flip at the merge): the line goes to the judge, told where it runs is not
-    # known; its fine runs it (here its risky: refused, REFUSED), its risky refuses it. Today: NOT_RUN, KOLONI_WRITE.
     # (review: the reset was measured for the main agent; its Agent tool's sub-agent may start
     # elsewhere - its `cd` into the scratch may land in `.koloni`: not run, 0.2.1)
     from tests.test_claude_native import AGENT, BASH, SUB
@@ -822,7 +820,6 @@ def test_a_bash_call_of_claude_codes_own_sub_agent_runs_where_it_is_not_known(
     assert judge.asked == ["cd .koloni/tmp; ls"] and not looked(client, asked["id"]).get("not_run")
 
 
-@pytest.mark.xfail(strict=True, reason="S3a: .koloni/tmp is free - the limit is being narrowed")
 @pytest.mark.judge
 @pytest.mark.parametrize("tool", ["PowerShell", "Monitor"])
 def test_only_claude_codes_bash_tool_is_known_to_start_in_the_project(
@@ -831,8 +828,6 @@ def test_only_claude_codes_bash_tool_is_known_to_start_in_the_project(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # S3a, should (flip at the merge): the line goes to the judge, told where it runs is not
-    # known; its fine runs it (here its risky: refused, REFUSED), its risky refuses it. Today: NOT_RUN, KOLONI_WRITE.
     # (review: the reset was measured for Bash alone; its PowerShell tool is said by the CLI to
     # keep its folder - a `cd` into the scratch there may land in `.koloni`: not run. k-copilot-cd: nor is
     # a "new_shell" in its input read - that word is KOLONİ's, for Copilot, and this the model's)

@@ -19,7 +19,7 @@ import pytest
 from app import git
 from app.judge.risk_judge import NOT_RUN
 from app.shell import commands, scratch_delete
-from app.shell.command_facts import KOLONI_READ, KOLONI_WRITE
+from app.shell.command_facts import KOLONI_REACH, KOLONI_READ
 from app.workspace import (
     OWN_TREE,
     Workspace,
@@ -262,7 +262,7 @@ def test_at_full_auto_a_look_into_koloni_worktrees_runs_with_no_card(
 def test_at_full_auto_a_change_of_another_agents_tree_or_the_settings_is_not_run(
     make_client, wait_run, project_dir, line
 ):
-    # (0.2.1: no card - a change of `.koloni` is KOLONİ's code limit, `KOLONI_WRITE`)
+    # (0.2.1: no card - a change of `.koloni` is KOLONİ's code limit, `KOLONI_REACH`)
     tree_in(project_dir, "worktrees")
     tree_in(project_dir, "copies")
     (project_dir / ".koloni" / "tmp").mkdir(parents=True)
@@ -271,7 +271,7 @@ def test_at_full_auto_a_change_of_another_agents_tree_or_the_settings_is_not_run
     (asked,) = snap["commands"]
     assert asked["status"] == "refused" and executor.started == []
     assert looked(client, asked["id"])["not_run"] is True
-    assert snap["tool_calls"][0]["result"] == NOT_RUN.format(why=KOLONI_WRITE)
+    assert snap["tool_calls"][0]["result"] == NOT_RUN.format(why=KOLONI_REACH)
 
 
 @pytest.mark.judge

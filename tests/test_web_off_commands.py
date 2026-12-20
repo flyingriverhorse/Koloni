@@ -258,10 +258,6 @@ def test_in_a_working_copy_web_off_is_the_reason_it_is_not_run(make_client, wait
     not_run(client, snap, "web access is off on the Tools page (http_request is off)", "curl")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: web off, Copilot's possibleUrls set the row's web_off but `_limited` reads the line alone - it runs",
-)
 def test_copilots_own_possible_url_while_web_is_off_is_the_reason(
     copilot_native, wait_run, project_dir
 ):  # noqa: F811

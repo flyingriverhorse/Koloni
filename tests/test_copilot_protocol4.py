@@ -29,7 +29,7 @@ from tests.test_copilot_headless_scenarios import (
     judged,
     refused,
 )
-from tests.test_copilot_shells import SCRATCH_LINE, not_run_in_scratch, scratch
+from tests.test_copilot_shells import SCRATCH_LINE, judged_in_scratch, scratch
 
 
 def p4(copilot_native, script, **more):  # noqa: F811
@@ -206,15 +206,12 @@ def test_scratch_work_runs_unasked_at_full_auto_as_koloni_put_the_command_in_the
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="S3a: .koloni/tmp is free - the limit is being narrowed")
 @pytest.mark.judge
 def test_without_kolonis_own_prefix_its_command_is_not_known_to_start_in_the_project(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # S3a, should (flip at the merge): the line goes to the judge, told where it runs is not
-    # known; its fine runs it (here its default fine: APPROVE and ran, not REJECT), its risky refuses it. Today: NOT_RUN, KOLONI_WRITE.
     scratch(project_dir)
     client, provider = p4(
         copilot_native, [{"shell": SCRATCH_LINE, "hook_shows": "original"}, {"say": "ok"}]
@@ -222,9 +219,9 @@ def test_without_kolonis_own_prefix_its_command_is_not_known_to_start_in_the_pro
     judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider)  # full_auto
     snap = wait_run(client, cid, run_id)
-    asked = not_run_in_scratch(snap, judge)
+    asked = judged_in_scratch(snap, judge)
     assert asked["danger"].startswith("Climbs out of .koloni/tmp")
-    assert answers(copilot_native) == [("hook", REJECT)] and copilot_native.record()["ran"] == []
+    assert answers(copilot_native) == [("hook", APPROVE)]  # (its judge's "fine")
 
 
 @pytest.mark.parametrize(
@@ -511,7 +508,6 @@ def test_a_patch_that_moves_a_file_closes_every_card_it_opened(
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="S3a: .koloni/tmp is free - the limit is being narrowed")
 @pytest.mark.judge
 def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
     copilot_native,
@@ -519,8 +515,6 @@ def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
     project_dir,
     monkeypatch,  # noqa: F811
 ):
-    # S3a, should (flip at the merge): the line goes to the judge, told where it runs is not
-    # known; its fine runs it (here its default fine: APPROVE, not REJECT), its risky refuses it. Today: NOT_RUN, KOLONI_WRITE.
     # (Its own request, with no hook's before it: even a version whose shell was measured on the
     # older protocol is not known to start in the project here - only KOLONİ's prefix says so.)
     monkeypatch.setattr(app.llm.model_native, "_hook_answer", lambda params, root: {})
@@ -531,9 +525,9 @@ def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
     judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider)  # full_auto
     snap = wait_run(client, cid, run_id)
-    asked = not_run_in_scratch(snap, judge)
+    asked = judged_in_scratch(snap, judge)
     assert asked["danger"].startswith("Climbs out of .koloni/tmp")
-    assert answers(copilot_native) == [("shell", REJECT)]
+    assert answers(copilot_native) == [("shell", APPROVE)]  # (its judge's "fine")
 
 
 # --- The review's round (k-copilot-015) -----------------------------------------------------
