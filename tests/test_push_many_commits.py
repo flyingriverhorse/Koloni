@@ -97,19 +97,26 @@ def test_a_scan_past_its_deadline_holds_the_push(pushed, monkeypatch):  # noqa: 
 
 
 def test_the_deadline_is_looked_at_between_the_files_of_one_commit(pushed, monkeypatch):  # noqa: F811
-    # (one commit writing many files: the clock passes the deadline after the second file read)
+    # (one commit writing many files: the deadline passes after the second file read - the look
+    # at the clock is read on the package, `git._in_time`, as every name of `app.git` is)
     from app import git as app_git
-    from app.git import secrets
 
     for at in range(4):
         (pushed / f"f{at}.txt").write_text("x\n")
     git(pushed, "add", "-A")
     git(pushed, "commit", "-q", "-m", "four files")
-    ticks = iter([0.0, 0.0, 0.0, 99.0, 99.0, 99.0])
-    monkeypatch.setattr(secrets, "monotonic", lambda: next(ticks, 99.0))
+    looks: list[float] = []
+
+    def in_time(deadline: float) -> None:  # (the commit's look, then one before each file)
+        looks.append(deadline)
+        if len(looks) > 3:
+            raise app_git.OutOfTime("past it")
+
+    monkeypatch.setattr(app_git, "_in_time", in_time)
     tip = git(pushed, "rev-parse", "HEAD")
     with pytest.raises(app_git.OutOfTime):
         app_git.held_since(pushed, f"{tip}~1", tip, [SECRET.encode()], deadline=1.0)
+    assert looks == [1.0] * 4  # (the commit, then files one, two and three: the fourth not read)
 
 
 # --- the review's probes: the scan covers every commit a push sends ---------------------------
