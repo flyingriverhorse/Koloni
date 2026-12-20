@@ -1,8 +1,8 @@
 """The Orchestrator's `git` tool (0.1.11): one action a call, each that changes something held as a
-command is - the line KOLONİ writes for it, local ones unasked at Full auto (the one level since
-0.2.1), a push on the push question's one key (a test not marked `judge`: the list's card) - and
-done by Source Control's engine. What no word opens: a secret is not staged, committed or pushed by
-it. Real git, a remote that is a folder; no model."""
+command is - the line KOLONİ writes for it, at Full auto (the one level since 0.2.1) the judge's
+where it is on (a test not marked `judge`: it runs - those that are, tests/test_git_tool_judged.py),
+a push on the push question's one key - and done by Source Control's engine. What no word opens: a
+secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
 
 import json
 import os
@@ -15,27 +15,21 @@ from sqlalchemy import select
 from app import git
 from app.agent import risk_judge_mixin
 from app.agent.git_tool_mixin import (
-    FETCH_FIRST,
     IN_A_COPY,
-    MOVED,
     NOT_PLAIN,
-    SECRET_SAID,
-    STASH_WAITS,
-    THE_USERS,
     WENT_WRONG,
     _secret_in_push,
-    _subject,
 )
 from app.agent.judge_mixin import NO_JUDGE
 from app.db.models import Command
-from tests.test_agent_writes import wait_status
+from app.judge.risk_judge import NOT_RUN
+from app.shell.command_facts import WEB_OFF
 from tests.test_background_spawn import tool_result
-from tests.test_chat_flow import text, until
+from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_native_agent import start as native_start
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -68,7 +62,7 @@ def offered(model):
 
 def filtered(repo):
     """A filter driver named for a file of the index, committed: a commit, a stash and a new branch
-    run it, and are cards at Full auto (`test_where_a_filter_is_attached_...`)."""
+    run it, and the judge is told so (`test_git_tool_judged`)."""
     run(repo, "config", "--global", "filter.mark.clean", "cat")
     (repo / ".gitattributes").write_text("*.dat filter=mark\n")
     (repo / "x.dat").write_text("x\n")
@@ -98,118 +92,6 @@ def test_status_reads_the_repository_and_asks_nobody(make_client, wait_run, repo
     assert "Changed, not staged (1):\n  M a.txt" in said
     assert "  ? .env (a secret by its name)" in said and "  ? new.txt" in said
     assert commands(client) == []
-
-
-def test_a_commit_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, repo):  # noqa: F811
-    filtered(repo)  # (its commit a card)
-    (repo / "new file.txt").write_text("new\n")
-    head = run(repo, "rev-parse", "HEAD")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stage", "paths": ["new file.txt"]},
-            {"action": "commit", "message": "Add a file; rm -rf / `whoami` $(id)\n\nAnd why."},
-        ),
-        permission_mode="full_auto",
-    )
-    # (`stage` goes without a card, as a file's edit; the commit runs the filter: a card.)
-    snap = wait_status(client, cid, "waiting_approval")
-    card = snap["commands"][-1]
-    assert (card["status"], card["cwd"]) == ("proposed", ".")
-    assert run(repo, "rev-parse", "HEAD") == head  # (no commit before the yes)
-    # (the message's first line, what could read as anything but text taken out: shown, not run)
-    assert card["command"] == "git commit -m 'Add a file; rm -rf / ?whoami? ?(id)'"
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1).startswith("Staged 1: new file.txt\nIn new file.txt there are")  # (G109)
-    assert told(model, 2).startswith("Committed ")
-    # the whole message is the commit's, as given
-    assert run(repo, "log", "-1", "--format=%B").strip() == (
-        "Add a file; rm -rf / `whoami` $(id)\n\nAnd why."
-    )
-    assert [(status, code, by) for _line, status, code, by in commands(client)] == [
-        ("exited", 0, "koloni"),
-        ("exited", 0, "koloni"),
-    ]
-
-
-def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(make_client, wait_run, repo):  # noqa: F811
-    # (seen: "textkit’s" shown as "textkit?s"; a bidi override, a zero-width space and a backtick still are "?")
-    filtered(repo)  # (its commit a card)
-    (repo / "new.txt").write_text("new\n")
-    message = "KOLONİ’nin düzeltmesi: “textkit’s” – naïve\u202e\u200b`x`"
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts({"action": "stage", "paths": ["new.txt"]}, {"action": "commit", "message": message}),
-        permission_mode="full_auto",
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    shown = "KOLONİ’nin düzeltmesi: “textkit’s” – naïve???x?"
-    assert card["command"] == f"git commit -m '{shown}'"
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 2).split("\n")[0].endswith(f": {shown}")
-    # (read as bytes: `run` reads git's answer in the locale's code page)
-    kept = subprocess.run(
-        ["git", "log", "-1", "--format=%B"], cwd=repo, capture_output=True, check=True
-    )
-    assert kept.stdout.decode("utf-8").strip() == message
-    # a combining mark keeps its letter ("naïve" written decomposed); with none under it, it is "?"
-    assert _subject("nai\u0308ve") == "nai\u0308ve"
-    assert _subject("\u0338fix it") == "?fix it"
-    assert _subject("a `\u0301b \u0301c") == "a ??b ?c"
-
-
-def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client, wait_run, repo):  # noqa: F811
-    filtered(repo)  # (a new branch a card)
-    head = run(repo, "rev-parse", "HEAD")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts({"action": "branch", "name": "feat/no", "new": True}),
-        permission_mode="full_auto",
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    client.post(f"/api/commands/{card['id']}/reject", json={})
-    snap = wait_run(client, cid, run_id)
-    assert run(repo, "rev-parse", "HEAD") == head and "feat/no" not in run(repo, "branch")
-    assert "rejected" in told(model, 1)
-    (done,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
-    assert done["status"] == "denied"
-
-
-def test_staging_and_a_commit_are_not_asked_about_and_a_push_is(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    origin,
-):
-    run(repo, "switch", "-q", "-c", "feat/halve")
-    (repo / "new.txt").write_text("new\n")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stage", "paths": ["new.txt"]},
-            {"action": "commit", "message": "Add new", "signoff": True},
-            {"action": "push", "publish": True},
-        ),
-        permission_mode="full_auto",
-    )
-    # (at Full auto a commit is no card - but where a filter runs; a push sends work off: a card)
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git add -- new.txt", "exited"),
-        ("git commit --signoff -m 'Add new'", "exited"),
-        ("git push -u origin feat/halve", "proposed"),
-    ]
-    assert "feat/halve" not in run(origin, "branch", "--list")
-    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert run(origin, "rev-parse", "feat/halve") == run(repo, "rev-parse", "HEAD")
-    assert "Signed-off-by: The User" in run(repo, "log", "-1", "--format=%b")
 
 
 def refused_push(client, cid, run_id, wait_run):
@@ -253,36 +135,6 @@ def test_a_push_that_goes_to_a_branch_of_another_name_is_refused_at_full_auto(
     assert ran["command"] == "git push origin feature:develop"
     assert ran["judged"]["why"] == risk_judge_mixin.NOT_READ_TOOL_PUSH, ran
     assert run(origin, "rev-parse", "develop") != run(repo, "rev-parse", "HEAD")
-
-
-def test_a_secret_is_not_staged_committed_or_pushed_by_the_tool(
-    make_client, wait_run, repo, origin
-):  # noqa: F811
-    run(repo, "switch", "-q", "-c", "feat/keys")
-    (repo / ".env").write_text("TOKEN=made-up\n")
-    (repo / "plain.txt").write_text("plain\n")
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "stage", "paths": [".env", "plain.txt"]})
-    )
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1).startswith("Staged 1: plain.txt\nLeft out")
-    assert THE_USERS in told(model, 1)
-    assert [one["path"] for one in git.state(repo)["staged"]] == ["plain.txt"]
-    # The user staged the secret themselves (or an agent's command did): no commit by the tool.
-    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "commit", "message": "with a secret staged"})
-    )
-    wait_run(client, cid, run_id)
-    assert "a secret by its name is staged (.env)" in told(model, 1)
-    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
-    run(repo, "commit", "-q", "-m", "the user's own commit of it")
-    client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
-    snap = wait_status(client, cid, "waiting_approval")  # (asked as any push: no judge here)
-    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    wait_run(client, cid, run_id)
-    assert "bring in a secret by its name (.env)" in told(model, 1)
-    assert "feat/keys" not in run(origin, "branch", "--list")
 
 
 def test_what_git_refuses_fails_the_call_in_its_words_and_is_on_record(make_client, wait_run, repo):  # noqa: F811
@@ -558,30 +410,6 @@ def test_an_error_of_koloni_s_own_fails_the_call_not_the_turn(
     assert commands(client) == [("git commit -m 'it breaks'", "exited", 1, "koloni")]
 
 
-def test_a_push_whose_branch_moved_while_its_card_waited_sends_nothing(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    origin,
-):
-    run(repo, "switch", "-q", "-c", "feat/halve")
-    (repo / "new.txt").write_text("new\n")
-    run(repo, "add", "new.txt")
-    run(repo, "commit", "-q", "-m", "Add new")
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="full_auto"
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    # (while the card waits: one more commit - a secret's, say)
-    (repo / ".env").write_text("TOKEN=made-up\n")
-    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-    run(repo, "commit", "-q", "-m", "one more, unseen")
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    wait_run(client, cid, run_id)
-    assert told(model, 1) == MOVED
-    assert "feat/halve" not in run(origin, "branch", "--list")
-
-
 def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_send(repo, origin):  # noqa: F811
     """`git log --name-only` shows no file of a merge: its own commit's are asked for (`-c`)."""
     run(repo, "switch", "-q", "-c", "side")
@@ -597,87 +425,6 @@ def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_sen
     subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
     run(repo, "commit", "-q", "-m", "a merge, with something taken along")
     assert _secret_in_push(repo, git.target(repo)) == [".env"]
-
-
-def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    origin,
-):
-    """`refs/remotes/<remote>/*` is the repository's own file - a script may write one at HEAD, and
-    the look before the card then reads nothing to send. Approved, the push asks the remote itself
-    what it holds (`ls-remote`) and reads what it lacks: the secret is found, nothing is sent."""
-    run(repo, "switch", "-q", "-c", "feat")
-    (repo / ".env").write_text("TOKEN=made-up\n")
-    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-    run(repo, "commit", "-q", "-m", "a secret")
-    run(repo, "update-ref", "refs/remotes/origin/x", "HEAD")
-    assert _secret_in_push(repo, git.target(repo)) == []  # (the forged look, before the card)
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="full_auto"
-    )
-    snap = wait_status(client, cid, "waiting_approval")
-    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    wait_run(client, cid, run_id)
-    assert ".env" in told(model, 1) and "secret" in told(model, 1)
-    assert "feat" not in run(origin, "branch", "--list")
-    # (what the remote does hold is not read again: pushed by the user, nothing is left to send)
-    run(repo, "push", "-q", "origin", "feat")
-    assert _secret_in_push(repo, git.target(repo), git.remote_held(repo, "origin")[1]) == []
-
-
-def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    origin,
-    tmp_path,
-):
-    """The remote's branch moved on and was not fetched here: none of its commits is known, so what
-    the push sends cannot be told from what the remote has held all along (an old `.env` on main).
-    The push asks for a fetch first - naming the file as read now (a Run would send what it lacks) -
-    and goes once fetched."""
-    (repo / ".env").write_text("OLD=1\n")
-    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-    run(repo, "commit", "-q", "-m", "an old .env, on the remote for years")
-    run(repo, "push", "-q", "origin", "main")
-    other = tmp_path / "other"
-    run(tmp_path, "clone", "-q", str(origin), str(other))
-    (other / "b.txt").write_text("b\n")
-    run(other, "add", "b.txt")
-    run(
-        other,
-        "-c",
-        "user.name=Other",
-        "-c",
-        "user.email=o@example.com",
-        "commit",
-        "-q",
-        "-m",
-        "theirs",
-    )
-    run(other, "push", "-q", "origin", "main")
-    run(repo, "switch", "-q", "-c", "harmless")
-    (repo / "c.txt").write_text("c\n")
-    run(repo, "add", "c.txt")
-    run(repo, "commit", "-q", "-m", "mine")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "push", "publish": True},
-            {"action": "fetch"},
-            {"action": "push", "publish": True},
-        ),
-        permission_mode="full_auto",
-    )
-    for _card in range(2):  # (each push: a fetch asks nothing at Full auto)
-        snap = wait_status(client, cid, "waiting_approval")
-        client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    wait_run(client, cid, run_id)
-    assert told(model, 1) == f"{FETCH_FIRST}; as read now, {SECRET_SAID.format('.env')}"
-    assert run(origin, "rev-parse", "harmless") == run(repo, "rev-parse", "HEAD")
 
 
 @pytest.mark.judge
@@ -727,7 +474,7 @@ def test_a_branch_named_like_an_option_is_not_pushed_by_the_tool(
     assert commands(client) == []
 
 
-def test_with_a_web_tool_off_what_reaches_the_internet_is_asked_at_full_auto_too(
+def test_with_a_web_tool_off_what_reaches_the_internet_is_not_run(
     make_client,
     wait_run,
     repo,  # noqa: F811
@@ -738,10 +485,14 @@ def test_with_a_web_tool_off_what_reaches_the_internet_is_asked_at_full_auto_too
     assert client.put("/api/builtin-tools/http_request", json={"on": False}).status_code == 200
     # (a new turn, in a new chat of the project: the tool is off for the whole app)
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "fetch"}))
-    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    assert (card["command"], card["status"]) == ("git fetch", "proposed")
-    client.post(f"/api/commands/{card['id']}/reject", json={})
-    wait_run(client, cid, run_id)
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    assert (row["command"], row["status"], row["judged"]["not_run"]) == (
+        "git fetch",
+        "refused",
+        True,
+    )
+    why = WEB_OFF.format(tool="http_request", what=row["judged"]["why"].split(": ", 1)[1])
+    assert told(model, 1) == NOT_RUN.format(why=why)  # (a code limit: no judge, not on Not done)
 
 
 def test_a_pull_that_brings_a_file_that_steers_agents_leaves_it_as_git_wrote_it(
@@ -808,64 +559,6 @@ def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_ru
     ]
 
 
-def test_a_stage_whose_attributes_run_a_filter_is_a_card_at_full_auto(make_client, wait_run, repo):  # noqa: F811
-    """A clean filter the user's git settings name runs as a file is staged: where a path's
-    attributes (`.gitattributes`, which an agent may write) name one, the stage is asked about -
-    and approved, it runs with the filter, as the user's own `git add` would."""
-    from tests.test_full_auto_harm import why_asked
-
-    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
-    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
-    (repo / "plain.md").write_text("plain\n")
-    (repo / "new.dat").write_text("new\n")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stage", "paths": ["plain.md"]},
-            {"action": "stage", "paths": ["new.dat"]},
-        ),
-        permission_mode="full_auto",
-    )
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git add -- plain.md", "exited"),
-        ("git add -- new.dat", "proposed"),
-    ]
-    assert "filter mark" in why_asked(snap, snap["commands"][-1])
-    assert not (repo / "filter-ran.txt").exists()
-    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert (repo / "filter-ran.txt").exists()
-    assert "new.dat" in run(repo, "diff", "--cached", "--name-only")
-
-
-@pytest.mark.parametrize(("key", "mode"), [("process", "full_auto"), ("clean", "full_auto")])
-def test_a_filter_s_stage_is_a_card_for_a_process_driver_and_at_full_auto(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    key,
-    mode,
-):
-    """A long-running `process` driver runs on staging as a clean one does; and the card is asked at
-    Full auto too."""
-    from tests.test_full_auto_harm import why_asked
-
-    run(repo, "config", "--global", f"filter.mark.{key}", "echo ran >> filter-ran.txt; cat")
-    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
-    (repo / "new.dat").write_text("new\n")
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "stage", "paths": ["new.dat"]}), permission_mode=mode
-    )
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git add -- new.dat", "proposed")
-    ]
-    assert "filter mark" in why_asked(snap, snap["commands"][-1])
-    assert not (repo / "filter-ran.txt").exists()
-
-
 def test_an_unasked_stage_runs_no_filter_on_another_file_git_reads_again(
     make_client,
     wait_run,
@@ -927,85 +620,6 @@ def test_a_stage_whose_file_became_a_filter_s_meanwhile_is_taken_back(
     assert (repo / "filter-ran.txt").exists()
 
 
-@pytest.mark.parametrize(
-    ("asked", "attached"),
-    [
-        ({"action": "commit", "message": "More"}, True),
-        ({"action": "stash", "what": "save"}, True),
-        ({"action": "branch", "name": "side", "new": True}, True),
-        ({"action": "commit", "message": "More"}, False),
-    ],
-)
-def test_where_a_filter_is_attached_a_commit_a_stash_and_a_new_branch_are_cards_at_full_auto(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    asked,
-    attached,
-):
-    """git reads the index's files again as it writes the index (a commit, a stash, a new branch):
-    a driver a file of the index is named for may run. Where one is, each is a card at every level,
-    saying so; a driver no file is named for asks nothing."""
-    from tests.test_full_auto_harm import why_asked
-
-    run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
-    (repo / ".gitattributes").write_text("*.dat filter=mark\n" if attached else "")
-    (repo / "x.dat").write_text("x\n")
-    run(repo, "add", "x.dat", ".gitattributes")
-    run(repo, "commit", "-q", "-m", "x")
-    (repo / "a.txt").write_text("changed\n")
-    run(repo, "add", "a.txt")
-    (repo / "filter-ran.txt").unlink(missing_ok=True)
-    client, model, cid, run_id = setup(make_client, repo, acts(asked))
-    if not attached:
-        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-        assert [status for _line, status, _code, _by in commands(client)] == ["exited"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [one["status"] for one in snap["commands"]] == ["proposed"]
-    assert "filter mark" in why_asked(snap, snap["commands"][-1])
-    assert not (repo / "filter-ran.txt").exists()
-
-
-@pytest.mark.parametrize("committed", [False, True])
-def test_a_switch_where_a_gitattributes_changed_is_a_card_if_it_names_a_filter(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    committed,
-):
-    """A switch to a branch that is there writes its files through the filters their attributes
-    name - attributes an agent may have written into the folder. Where a `.gitattributes` is changed
-    or new there and names a driver for a file, the switch is a card at every level; attributes
-    as committed (Git LFS's) ask nothing."""
-    from tests.test_full_auto_harm import why_asked
-
-    for key in ("clean", "smudge"):
-        run(repo, "config", "--global", f"filter.mark.{key}", "echo ran >> filter-ran.txt; cat")
-    run(repo, "switch", "-q", "-c", "other")
-    (repo / "a.txt").write_text("two two\n")
-    run(repo, "commit", "-q", "-a", "-m", "two")
-    run(repo, "switch", "-q", "main")
-    (repo / ".gitattributes").write_text("a.txt filter=mark\n")
-    if committed:
-        run(repo, "add", ".gitattributes")
-        run(repo, "commit", "-q", "-m", "attributes")
-    (repo / "filter-ran.txt").unlink(missing_ok=True)
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "branch", "name": "other"})
-    )
-    if committed:
-        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-        assert [status for _line, status, _code, _by in commands(client)] == ["exited"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git switch other", "proposed")
-    ]
-    assert "filter mark" in why_asked(snap, snap["commands"][-1])
-    assert not (repo / "filter-ran.txt").exists()
-
-
 def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
     """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
     filter one of them is named for would run - unasked, at Full auto. It runs with filters off
@@ -1030,60 +644,6 @@ def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_clien
     assert told(model, 1) == "Unstaged 1: y.dat"
     assert not (repo / "filter-ran.txt").exists()
     assert run(repo, "diff", "--cached", "--name-only").split() == ["x.dat"]
-
-
-def test_a_secret_staged_while_the_commit_s_card_waited_is_not_committed(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    filtered(repo)  # (its commit a card)
-    count = run(repo, "rev-list", "--count", "HEAD")
-    (repo / "a.txt").write_text("changed\n")
-    run(repo, "add", "a.txt")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts({"action": "commit", "message": "Change a"}),
-        permission_mode="full_auto",
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    (repo / ".env").write_text("TOKEN=made-up\n")
-    subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    wait_run(client, cid, run_id)
-    assert "a secret by its name is staged now" in told(model, 1)
-    assert run(repo, "rev-list", "--count", "HEAD") == count
-
-
-def test_a_push_keeps_what_it_signs_in_with_and_no_token(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    origin,
-    monkeypatch,
-):
-    """A pre-push hook stands in for whatever the push runs: it is given the ssh agent's
-    socket (without it the push the user said yes to cannot be made), and no token."""
-    monkeypatch.setenv("SSH_AUTH_SOCK", "/made/up/agent.sock")
-    monkeypatch.setenv("PROBE_API_KEY", "made-up-secret-value-123")
-    hook = repo / ".git" / "hooks" / "pre-push"
-    hook.parent.mkdir(exist_ok=True)
-    hook.write_bytes(b'#!/bin/sh\necho "sock=[$SSH_AUTH_SOCK] key=[$PROBE_API_KEY]" >&2\nexit 1\n')
-    hook.chmod(0o755)
-    run(repo, "switch", "-q", "-c", "feat/halve")
-    (repo / "new.txt").write_text("new\n")
-    run(repo, "add", "new.txt")
-    run(repo, "commit", "-q", "-m", "Add new")
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "push", "publish": True}), permission_mode="full_auto"
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    wait_run(client, cid, run_id)
-    said = told(model, 1)
-    assert "sock=[/made/up/agent.sock] key=[]" in said
-    assert "The tool's git is not given the secret variables" in said  # (why a sign-in may fail)
 
 
 def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
@@ -1139,30 +699,6 @@ def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
 # --- branch ------------------------------------------------------------------------------------
 
 
-def test_a_branch_is_made_where_the_project_stands_and_what_is_not_committed_comes_along(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    filtered(repo)  # (a new branch a card)
-    (repo / "a.txt").write_text("changed, not committed\n")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts({"action": "branch", "name": "feat/halve", "new": True}, {"action": "status"}),
-        permission_mode="full_auto",
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (card["command"], card["status"]) == ("git switch -c feat/halve", "proposed")
-    assert run(repo, "branch", "--show-current") == "main"
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1) == "Made feat/halve and switched to it."
-    assert told(model, 2).startswith("On feat/halve")
-    assert run(repo, "branch", "--show-current") == "feat/halve"
-    assert (repo / "a.txt").read_text() == "changed, not committed\n"
-
-
 def test_a_branch_that_is_no_plain_name_or_is_not_there_is_not_switched_to(
     make_client,
     wait_run,
@@ -1200,107 +736,7 @@ def test_a_branch_named_as_a_remote_s_is_not_made(make_client, wait_run, repo, o
 # --- a CLI Orchestrator, over KOLONİ's bridge ------------------------------------------------
 
 
-def test_a_cli_orchestrator_is_given_the_tool_in_a_repository_and_uses_it_over_the_bridge(
-    native_app,  # noqa: F811
-    wait_run,
-    repo,  # noqa: F811
-):
-    """Codex at work natively (its stand-in): the tool is one of KOLONİ's it is offered, its
-    stage is done unasked, its commit - where a filter runs - waits on a card as an API model's
-    does."""
-    filtered(repo)
-    count = run(repo, "rev-list", "--count", "HEAD")
-    (repo / "new.txt").write_text("new\n")
-    client, provider, _default = native_app(
-        [
-            {"koloni": "git", "args": {"action": "status"}},
-            {"koloni": "git", "args": {"action": "stage", "paths": ["new.txt"]}},
-            {"koloni": "git", "args": {"action": "commit", "message": "Add new"}},
-            {"say": "Done."},
-        ]
-    )
-    cid, run_id = native_start(client, repo, provider, mode="full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git add -- new.txt", "exited"),
-        ("git commit -m 'Add new'", "proposed"),
-    ]
-    assert run(repo, "rev-list", "--count", "HEAD") == count
-    client.post(
-        f"/api/commands/{snap['commands'][-1]['id']}/approve",
-        json={},
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    seen = native_app.record()
-    assert "git" in seen["tools"]
-    said = [one["content"][0]["text"] for one in seen["results"]]
-    assert said[0].startswith("On main") and "new.txt" in said[0]
-    assert said[1].split("\n")[0] == "Staged 1: new.txt" and said[2].startswith("Committed ")
-    assert run(repo, "log", "-1", "--format=%s") == "Add new"
-
-
 # --- stash -------------------------------------------------------------------------------------
-
-
-def test_the_tool_sets_work_aside_reads_the_stashes_and_brings_one_back(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    (repo / "a.txt").write_text("my work\n")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stash", "what": "save", "message": "for later; rm -rf /"},
-            {"action": "stash", "what": "list"},
-        ),
-        permission_mode="full_auto",
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert card["command"] == "git stash push -m 'for later; rm -rf /'"
-    assert (repo / "a.txt").read_text() == "my work\n"
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert (repo / "a.txt").read_text() == "one\ntwo\n"
-    (only,) = git.stashes(repo)
-    assert told(model, 2).startswith(only["sha"][:12]) and "for later" in told(model, 2)
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "stash", "what": "pop", "stash": only["sha"][:12]})
-    )
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert (repo / "a.txt").read_text() == "my work\n" and git.stashes(repo) == []
-
-
-def test_a_stash_is_dropped_only_on_a_card_at_full_auto_too_and_by_its_id(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    (repo / "a.txt").write_text("my work\n")
-    git.stash_put(repo, "keep this")
-    (only,) = git.stashes(repo)
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stash", "what": "drop", "stash": "stash@{0}"},
-            {"action": "stash", "what": "drop", "stash": only["sha"][:6]},
-            {"action": "stash", "what": "sideways"},
-            {"action": "stash", "what": "drop", "stash": only["sha"][:12]},
-        ),
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (card["command"], card["status"]) == (f"git stash drop {only['sha'][:12]}", "proposed")
-    assert len(git.stashes(repo)) == 1
-    client.post(f"/api/commands/{card['id']}/reject", json={})
-    wait_run(client, cid, run_id)
-    for at in (1, 2):
-        assert "stash: the id of one stash" in told(model, at)
-    assert "what: one of save, list, apply, pop, drop" in told(model, 3)
-    assert len(git.stashes(repo)) == 1
 
 
 def test_the_tool_s_pop_and_drop_run_no_hook_of_the_repository(
@@ -1339,34 +775,9 @@ def test_the_tool_s_pop_and_drop_run_no_hook_of_the_repository(
     client, model, cid, run_id = setup(
         make_client, repo, acts({"action": "stash", "what": "drop", "stash": second[:12]})
     )
-    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    client.post(f"/api/commands/{card['id']}/approve", json={})
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert told(model, 1) == f"Dropped {second[:12]}.", commands(client)
     assert git.stashes(repo) == [] and not ran.exists(), ran.read_text()
-
-
-def test_the_tool_s_stash_is_not_made_under_an_agent_s_work_in_the_project(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    """A stash takes the changed files out of the folder: not while another agent - of this very
-    turn too - works there, as the bar's stash is not. Looked at again as it is done: one that
-    began while its card waited. The Orchestrator is told what it can do of it."""
-    filtered(repo)  # (a stash a card)
-    (repo / "a.txt").write_text("half-done work\n")
-    client, model, cid, run_id = setup(
-        make_client, repo, acts({"action": "stash", "what": "save"}), permission_mode="full_auto"
-    )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    coder_id = at_work(client, run_id)
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    until(lambda: len(model.calls_of["Lead"]) > 1)
-    assert told(model, 1) == STASH_WAITS.format(who="Coder")
-    assert (repo / "a.txt").read_text() == "half-done work\n" and git.stashes(repo) == []
-    at_work(client, run_id, over=coder_id)
-    wait_run(client, cid, run_id)
 
 
 def at_work(client, run_id, over: str | None = None) -> str:
@@ -1384,41 +795,6 @@ def at_work(client, run_id, over: str | None = None) -> str:
         session.add(coder)
         session.commit()
         return coder.id
-
-
-def test_under_an_agent_s_work_a_stash_is_refused_before_its_card_and_a_drop_is_not(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    gate,
-):
-    """The user is not asked for a yes that would then be refused. A drop takes no file out of
-    the folder: it is done while an agent works, as the bar's is."""
-    (repo / "a.txt").write_text("set aside\n")
-    git.stash_put(repo, "drop me")
-    (only,) = git.stashes(repo)
-    (repo / "a.txt").write_text("half-done work\n")
-    (repo / "new.txt").write_text("new\n")
-    script = acts(
-        {"action": "stash", "what": "save"},
-        {"action": "stash", "what": "drop", "stash": only["sha"][:12]},
-    )
-    # (the turn held while its Coder starts)
-    script["Lead"][0] = gate.step(script["Lead"][0])
-    client, model, cid, run_id = setup(make_client, repo, script, permission_mode="full_auto")
-    gate.wait_partial()
-    coder_id = at_work(client, run_id)
-    gate.release()
-    until(lambda: any(line.startswith("git stash drop ") for line, *_ in commands(client)))
-    assert told(model, 1) == f"error: {STASH_WAITS.format(who='Coder')}"
-    assert not any(line.startswith("git stash push") for line, *_ in commands(client))
-    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    until(lambda: len(model.calls_of["Lead"]) > 2)
-    assert told(model, 2) == f"Dropped {only['sha'][:12]}."
-    assert git.stashes(repo) == [] and (repo / "a.txt").read_text() == "half-done work\n"
-    at_work(client, run_id, over=coder_id)
-    wait_run(client, cid, run_id)
 
 
 def test_the_tool_s_stash_holds_the_project_s_one_way_in_as_a_switch_does(

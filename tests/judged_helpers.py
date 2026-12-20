@@ -46,16 +46,18 @@ class LineJudge(ScriptedModel):
     """A scripted judge model that answers by the line it is asked of (`verdicts[line]`, else
     `default`) - KOLONİ's own path to it runs as for any model. `asked`: the lines, as they came;
     `facts[line]`: what KOLONİ told it it found of the line. A question that names no command (the
-    push question) takes the next of `steps`."""
+    push question) takes the next of `steps`. `meanwhile(line)`, where given, is done as it is asked
+    (the line, None for the push question): what changes while the judge looks."""
 
-    def __init__(self, verdicts=None, default="fine", steps=(), model_id="haiku"):
+    def __init__(self, verdicts=None, default="fine", steps=(), model_id="haiku", meanwhile=None):
         super().__init__(list(steps), model_id=model_id)
-        self.verdicts, self.default = verdicts or {}, default
+        self.verdicts, self.default, self.meanwhile = verdicts or {}, default, meanwhile
         self.asked: list[str] = []
         self.facts: dict[str, list[str]] = {}
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
         prompt = str(messages[0]["content"])
+        line = None
         if COMMAND_HEAD in prompt:
             line = json.loads(prompt.split(COMMAND_HEAD, 1)[1].splitlines()[0])["command"]
             found = (
@@ -64,6 +66,8 @@ class LineJudge(ScriptedModel):
             self.asked.append(line)
             self.facts[line] = [one[2:] for one in found.strip().splitlines()]
             self.steps.insert(0, said(self.verdicts.get(line, self.default), "As scripted."))
+        if self.meanwhile is not None:
+            self.meanwhile(line)
         return await super().stream_step(model_id, messages, tools, on_delta, on_thinking)
 
 
@@ -84,7 +88,8 @@ def judge_on(client, steps, kind="claude_cli", model="haiku"):
             "models": [{"name": model, "tier": "fast"}],
         },
     )
-    assert made.status_code == 201, made.text
+    # (a second app over the same data - a test's next chat - has it already)
+    assert made.status_code == 201 or "already a provider named" in made.text, made.text
     client.app.state.providers.named[NAMES[kind]] = judged
     return judged
 
@@ -93,7 +98,8 @@ def judge_on(client, steps, kind="claude_cli", model="haiku"):
 def judge_first(monkeypatch):
     """`judge_on` for each app the test starts from now on, as it starts - before a helper that
     starts a turn at once sends its message (a judge put on after it may come too late: the line is
-    then not looked at). Given a model (a `LineJudge`) or the steps of one; returns the model."""
+    then not looked at). Given a model (a `LineJudge`) or the steps of one; returns the model, its
+    `client` the app last started."""
 
     def put(steps):
         judged = (
@@ -104,6 +110,7 @@ def judge_first(monkeypatch):
         def entered(self):
             started = enter(self)
             judge_on(self, judged)
+            judged.client = self
             return started
 
         monkeypatch.setattr(TestClient, "__enter__", entered)
