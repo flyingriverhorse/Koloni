@@ -217,3 +217,21 @@ def test_a_judged_first_command_makes_the_architects_branch_only_once_it_may_run
     (card,) = cards(client)
     assert card.branch["name"] == branch and card.taken.get("waits"), (card.branch, card.taken)
     assert not (project_dir / "notes.txt").exists()
+
+
+def test_a_first_command_naming_the_project_is_judged_told_so_before_its_copy_is_made(
+    judging, wait_run, own_git
+):
+    # (its copy not made yet: what it names of the project is the judge's `copy` fact all the
+    # same - `copy_reason` with no tree - and refused, it touches neither the project nor a copy)
+    project_dir = own_git
+    line = f"rm -rf {(project_dir / 'src').as_posix()}"
+    client, judge, executor, cid, run_id = coder(
+        judging, project_dir, [cmd(line, id="k2")], [said("risky", RISKY)] * 4
+    )
+    snap = settled(client, cid, run_id)
+    (one,) = [c for c in snap["commands"] if c["command"] == line]
+    assert one["status"] == "refused" and executor.started == []
+    (prompt,) = asked_of(judge)
+    assert risk_judge.GUIDANCE["copy"] in prompt, one["judged"]
+    assert (project_dir / "src" / "app.py").exists()
