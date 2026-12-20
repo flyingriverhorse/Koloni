@@ -343,30 +343,39 @@ class JudgeMixin:
         self: "AgentRunner", ctx: Ctx, push: dict, turn: str | None, start: dict
     ) -> dict:
         """The push as the question names it (`_push_leave`): `push` with the facts of git's it is
-        shown - whether it is the work in hand (`in_hand`: the branch the answer began on, or one
-        made in it, at the commit it began on or one after it - never another branch's checked out
-        meanwhile; in a woken answer only the branch its chain's head began on), that branch
-        (`began`), what already went out in this answer (`gone`, `RiskJudgeMixin._push_goes`), the
-        subjects of the commits it sends (an agent's words, masked as its stored messages are) and
-        the files under .github among them (`push_judge.sent_github`) - each read here only where
-        `push` does not give it (a pull request's own). git.Refused where git does not say what
-        it sends."""
+        shown - whether it is the work in hand (`in_hand`: the branch the answer began on, by its
+        name - one rewritten in it says so, `rewritten`: k-push-4 G117, an amend needs a force
+        push exactly where its tip no longer holds where it began -, or one made in it at the
+        commit it began on or one after it; in a woken answer only the branch its chain's head
+        began on), that branch (`began`), what already went out in this answer (`gone`,
+        `RiskJudgeMixin._push_goes`), the subjects of the commits it sends (an agent's words,
+        masked as its stored messages are) and the files under .github among them
+        (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
+        request's own). git.Refused where git does not say what it sends."""
         root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
         head = start.get("head") or ""
         woken = turn is not None and turn != ctx.run_id
-        own = (
-            branch == start.get("branch")
-            or not woken
-            and branch not in start.get("names", [branch])
-        )
+        began = bool(branch) and branch == start.get("branch")
+        made_here = not woken and branch not in start.get("names", [branch])
         in_hand = push.get("in_hand")
-        if in_hand is None:
+        tips = (start.get("push") or {}).get("tips")
+        known = tips if isinstance(tips, dict) else {}
+        if in_hand is None and began:  # (by its name, whatever its tip is now)
+            in_hand = True
+            fact = (
+                await asyncio.to_thread(push_judge.rewritten, root, branch, head, tip, known)
+                if head
+                else None
+            )
+            push = {**push, "rewritten": fact} if fact else push
+        elif in_hand is None:
             in_hand = (
-                bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
+                bool(head)
+                and made_here
+                and await asyncio.to_thread(push_judge.descends, root, head, tip)
             )
         # (a branch made in this answer, not at the commit its work began on - "make a hotfix
         # branch off main": the branches it was made from, by git's refs as the answer began)
-        tips = (start.get("push") or {}).get("tips")
         # (no tips read as the answer began: no such fact)
         made = not woken and not in_hand and isinstance(tips, dict) and bool(tips)
         if made and branch not in tips and branch and not push.get("pr"):

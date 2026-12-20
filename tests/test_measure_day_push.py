@@ -86,7 +86,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 200 <= len(DAY) <= 247 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 251 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)

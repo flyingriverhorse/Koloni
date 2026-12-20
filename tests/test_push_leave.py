@@ -1156,6 +1156,43 @@ def test_a_branch_there_before_the_turn_is_no_work_in_hand_though_it_descends(
     assert "in hand: no - " in asked_of(judged)[1][0]
 
 
+REWORD = "Reword that commit's message to 'feat: add lastWord' and force push the branch."
+
+
+def test_the_branch_reworded_in_the_answer_is_in_hand_and_its_force_push_goes(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push-4 G117, live: the agent amends, then force pushes the branch the answer began on -
+    # it was said "in hand: no ... it holds other work", and 3 judges in 4 said no. By its name it
+    # is in hand; that it was rewritten, and what that drops from origin, are facts of their own)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    client, _lead, judged, executor = measured(
+        [cmd(f"git push --force-with-lease origin {BRANCH}"), text("x")],
+        [day("yes", REWORD, named=["force"])],
+        [Script([])],
+    )
+    runner = client.app.state.runner
+    real = runner._push_takes
+
+    async def reworded(ctx, *args, **kwargs):  # (as the agent's amend would have left it)
+        git(pushed, "commit", "-q", "--amend", "-m", "feat: add lastWord")
+        monkeypatch.setattr(runner, "_push_takes", real)
+        return await real(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", reworded)
+    _, cid, run_id = go(client, pushed, REWORD)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
+    (asked,) = asked_of(judged)[1]
+    assert push_ask.IN_HAND.format(began=f' ("{BRANCH}")') in asked, asked
+    assert "\n" + push_ask.REWRITTEN.format(dropped="1 commit", verb="is") + "\n" in asked, asked
+    assert push_ask.NOT_IN_HAND.split(" - ")[0] not in asked
+    assert 'it drops 1 commit the remote\'s "feature/login" holds' in asked, asked
+
+
 def test_a_word_told_to_the_orchestrator_can_only_take_back(measured, pushed):  # noqa: F811
     from app.agent import push_words
     from app.agent.words import LEAD_TOLD_ABOUT

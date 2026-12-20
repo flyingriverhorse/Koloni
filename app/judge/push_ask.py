@@ -807,6 +807,17 @@ MADE_IN_HAND = (
     "in hand: it is a branch made in this answer from {made} - not at the commit the work of this "
     "answer began on{began}"
 )
+# ...the branch it began on, whose tip no longer holds the commit it began on (`push.rewritten`,
+# `push_judge.rewritten` - k-push-4 G117: an amend or a rebase needs a force push exactly then;
+# before, "in hand: no" was said of it). Said only where it was rewritten: every other prompt as
+# it was.
+REWRITTEN = (
+    "rewritten in this answer: its tip no longer holds the commit it began on - {dropped} it held "
+    "then {verb} not on it now"
+)
+# ...and where its tip now holds what other branches held as the answer began (a re-point, a
+# rebase onto another): the protection "in hand: no" gave a re-pointed branch, kept as a fact.
+BROUGHT = "; its tip now holds work that was on {names} as this answer began"
 # A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
 # `push_judge.refused`'s - k-push-3, G113).
 OPEN = "open in the project: {open} - this push sends another branch, {branch}"
@@ -865,6 +876,7 @@ def _described(push: dict, answered: bool = False) -> str:
                 or (pr if push.get("pr") else "an ordinary push")
             ),
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
+            *((_rewritten(push["rewritten"]),) if isinstance(push.get("rewritten"), dict) else ()),
             *((_open(push),) if "open" in push and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
             *((COUNT.format(count=count, shown=len(commits)),) if count > len(commits) else ()),
@@ -885,6 +897,20 @@ def _in_hand(push: dict, began: str) -> str:
     shown = [one[:PATH_CHARS] for one in made[:MOST_FILES]]
     named = _json(shown) + _more(made) if made else "a commit no branch was at"
     return MADE_IN_HAND.format(made=named, began=began)
+
+
+def _rewritten(fact: dict) -> str:
+    """How the branch the answer began on was rewritten in it (`REWRITTEN`, `BROUGHT`): the
+    branches named cleaned and capped as a made branch's are (`_in_hand`)."""
+    dropped = fact.get("dropped") if isinstance(fact.get("dropped"), int) else 0
+    said = REWRITTEN.format(
+        dropped=f"{dropped} commit" + ("" if dropped == 1 else "s"),
+        verb="is" if dropped == 1 else "are",
+    )
+    found = fact.get("brought")
+    brought: list[str] = [str(one) for one in found] if isinstance(found, list) else []
+    shown = [_clean(one, PATH_CHARS) for one in brought[:MOST_FILES]]
+    return said + (BROUGHT.format(names=_json(shown) + _more(brought)) if shown else "")
 
 
 def _open(push: dict) -> str:

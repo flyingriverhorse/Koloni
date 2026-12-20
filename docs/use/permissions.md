@@ -1081,7 +1081,14 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   pull request shows them too - its first call of such a card tells the Orchestrator the names and
   takes nothing in, its next goes on);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
-  or one made in that work - "no: it holds other work" - or a branch made in this answer at another
+  by its name whatever its tip is now, or one made in that work - "no: it holds other work". Where
+  the branch the answer began on was rewritten in it (an amend, a squash, a rebase - each needs a
+  force push exactly then - or the name re-pointed at other work), a line of its own says so:
+  "rewritten in this answer: its tip no longer holds the commit it began on - 1 commit it held then
+  is not on it now", and where its tip now holds what other branches held as the answer began, "; its
+  tip now holds work that was on ["release/2.0"] as this answer began" (before 0.2.1's k-push-4 such
+  a branch was said "in hand: no", and a judge read "force push the branch" after a reword as no) -
+  or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
   hotfix branch off main and push it": made from "main"; at most 20 named, "and N more") - not said
   where a branch there as the answer began is gone and may be the branch pushed (renamed: its

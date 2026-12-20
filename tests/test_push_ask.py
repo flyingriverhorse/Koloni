@@ -267,6 +267,22 @@ def test_whether_the_branch_is_the_work_in_hand_is_shown_with_the_branch_it_bega
     assert "in hand:" not in push_ask.prompt({**PUSH, "in_hand": None}, typed("Push it."))
 
 
+def test_a_branch_rewritten_in_the_answer_is_said_so_beside_in_hand():
+    # (k-push-4 G117: said only where it was rewritten; the branches whose work it holds now named)
+    plain = push_ask.prompt({**PUSH, "began": BRANCH}, typed("Force push the branch."))
+    assert "rewritten in this answer" not in plain
+    fact = {"dropped": 3, "brought": ["release/2.0"]}
+    push = {**PUSH, "began": BRANCH, "rewritten": fact}
+    block = push_ask.prompt(push, typed("Force push the branch.")).split("Question:")[0]
+    assert (
+        '("feature/login"), or one made in that work\nrewritten in this answer: its tip no longer '
+        "holds the commit it began on - 3 commits it held then are not on it now; its tip now holds "
+        'work that was on ["release/2.0"] as this answer began\n'
+    ) in block, block
+    one = push_ask.prompt({**push, "rewritten": {"dropped": 1, "brought": []}}, typed("x"))
+    assert "- 1 commit it held then is not on it now\n" in one
+
+
 def test_what_already_went_out_in_this_answer_is_shown_with_its_sentence():
     gone = [
         {"what": push_ask.named(PUSH), "quote": "Push it."},

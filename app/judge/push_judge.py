@@ -1051,6 +1051,39 @@ def descends(root: Path, start: str, tip: str) -> bool:
     return code == 0
 
 
+def rewritten(root: Path, branch: str, head: str, tip: str, tips: dict[str, str]) -> dict | None:
+    """How the branch the answer began on (`branch`, at `head` then) was rewritten in it, where its
+    tip `tip` no longer holds `head` - an amend, a rebase, a reset, a re-point (`git branch -f`,
+    `git checkout -B`): how many commits it held then are not on it now (`dropped`), and the
+    branches whose work as the answer began it holds now and did not then (`brought`: `made_from`
+    of those - [] none of a branch's; None no such fact) - the push question's facts
+    (`JudgeMixin._push_described`, k-push-4 G117: by its name it is the work in hand). None where
+    `tip` holds `head`. git.Refused where git does not say. Blocking."""
+    exe, _folder = git.repository(root)
+    if _ancestor(root, exe, head, tip):
+        return None
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "rev-list",
+        "--count",
+        head,
+        f"^{tip}",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code != 0 or not out.strip().isdigit():
+        raise git.Refused("git did not say what the branch held as the answer began")
+    # (a branch its start held - the one it was made from - brought nothing new)
+    others = {
+        name: sha
+        for name, sha in tips.items()
+        if name != branch and _a_sha(sha) and not _ancestor(root, exe, sha, head)
+    }
+    return {"dropped": int(out), "brought": made_from(root, tip, others) if others else []}
+
+
 def _ref(root: Path, exe: str, name: str, prefix: str) -> str:
     """Where the symbolic ref `name` points, `prefix` off; "" for nowhere, or not under it."""
     code, out, _said = git._in(

@@ -1203,6 +1203,33 @@ def test_descends_is_the_commit_or_one_after_it(pushed):
     assert not push_judge.descends(pushed.parent / "nowhere", start, start)
 
 
+def test_rewritten_says_what_a_branch_lost_and_whose_work_it_holds_now(pushed):
+    # (k-push-4 G117: an amend - one commit no longer on it, nothing of another branch's; a
+    # re-point onto other work - that branch named; a tip that holds the start - no fact)
+    git(pushed, "branch", "release", "main")
+    git(pushed, "switch", "-q", "release")
+    commit(pushed, "notes.md", "2.0\n", "release: 2.0 notes")
+    git(pushed, "switch", "-q", BRANCH)
+    start, tips = git(pushed, "rev-parse", "HEAD"), at_start(pushed)["tips"]
+    commit(pushed, "more.py", "x = 1\n", "more")
+    assert (
+        push_judge.rewritten(pushed, BRANCH, start, git(pushed, "rev-parse", "HEAD"), tips) is None
+    )
+    git(pushed, "reset", "-q", "--hard", start)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    amended = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.rewritten(pushed, BRANCH, start, amended, tips) == {
+        "dropped": 1,
+        "brought": [],
+    }
+    git(pushed, "switch", "-q", "-C", BRANCH, "release")  # (the same name, other work)
+    again = git(pushed, "rev-parse", "HEAD")
+    assert push_judge.rewritten(pushed, BRANCH, start, again, tips) == {
+        "dropped": 1,
+        "brought": ["release"],
+    }
+
+
 # --- round 3 of the review -------------------------------------------------------------------------
 
 
