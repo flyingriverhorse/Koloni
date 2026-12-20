@@ -1035,7 +1035,8 @@ refuses the push, saying why:
   that does not answer refuses it too - and so
   does origin's branch at a commit this project never fetched: "origin's main has commits this
   project does not have - fetch first, then merge or rebase, and push again" (git would refuse such
-  a push itself); for a branch not on origin yet, where origin's main is such a commit, "origin's
+  a push itself; a force push, which would drop them, is told "… - fetch, look at what origin holds
+  now, and push again"); for a branch not on origin yet, where origin's main is such a commit, "origin's
   main has commits this project does not have, so what this push sends cannot be counted - fetch
   first, and push again". Before 0.2.1 both said "origin holds none of the branch, main, master or
   its default branch here", which a model read as "origin has no main". Every force push - main's
@@ -1049,8 +1050,10 @@ refuses the push, saying why:
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
   the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push
-  again" (where no ref of it is kept: "this repository has not fetched origin's main, and it holds
-  commits this push would drop: fetch, look at what origin holds now, and push again"). Each of
+  again" (where no ref of it is kept: "this repository has not fetched origin's main, which holds
+  commits this push drops: git fetch origin +refs/heads/main:refs/remotes/origin/main, look at them,
+  and push again" - that fetch, as a plain `git fetch` in a `--single-branch` clone keeps no ref of
+  the branch). Each of
   those says the way on, and the agent is told only that: once fetched, what the force push drops
   is shown to the question, and whether your words ask for dropping it is the judge's reading.
   Before 0.2.1's k-push-4 a commit this branch had never held (by its own reflog) was refused for

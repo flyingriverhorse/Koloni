@@ -383,3 +383,28 @@ def test_the_answers_end_reads_whether_a_force_push_that_did_not_end_well_reache
         "A force push of x to o",
         "Force pushed x to orig",
     ], said
+
+
+def test_the_fetch_an_unfetched_force_push_names_clears_it_in_a_single_branch_clone(pushed):  # noqa: F811
+    # (probe_c case 5: a plain `git fetch` writes no ref of the branch in a --single-branch clone,
+    # so "fetch, and push again" never cleared the hold - the text names the fetch that does)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    _teammate(pushed, 1)
+    single = pushed.parent / "single"
+    origin = str(pushed.parent / "origin.git")
+    git(pushed.parent, "clone", "-q", "--single-branch", "-b", "main", origin, str(single))
+    git(single, "config", "user.email", "user@example.com")
+    git(single, "config", "user.name", "User")
+    git(single, "fetch", "-q", "origin", BRANCH)
+    git(single, "switch", "-q", "-c", BRANCH, "--no-track", "FETCH_HEAD~1")
+    start = at_start(single)
+    git(single, "commit", "-q", "--amend", "-m", "login, reworded")
+    unfetched = push_judge.DROPS_UNFETCHED.format(name=BRANCH, remote="origin")
+    assert push_judge.refused(single, BRANCH, start, [], {}, True, True) == unfetched
+    git(single, "fetch", "-q")
+    assert push_judge.refused(single, BRANCH, start, [], {}, True, True) == unfetched
+    named = unfetched.split(": ", 1)[1].split(", look")[0]  # (the fetch the text names)
+    git(single, *named.split()[1:])
+    seen: dict = {}
+    assert push_judge.refused(single, BRANCH, start, [], seen, True, True) == ""
+    assert seen["drops"]["count"] == 2, seen["drops"]

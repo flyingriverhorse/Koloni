@@ -164,7 +164,7 @@ def test_a_force_push_of_main_over_a_teammates_commit_is_held_until_what_it_drop
     seen: dict = {}
     said = refused(pushed, "main", at_start(pushed), [], seen, True)
     if not fetch:  # (origin's main a commit this project does not have: fetch first, the way on)
-        assert said == push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"), said
+        assert said == push_judge.ORIGIN_AHEAD_FORCE.format(name="main", remote="origin"), said
         assert push_judge.tells_a_way(said)
         return
     assert said == "" and seen["drops"]["count"] == 1, (said, seen)

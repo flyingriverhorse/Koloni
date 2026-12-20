@@ -422,7 +422,11 @@ def refused(
         if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
             return "origin is a folder in the project, or given by a file: address"
         sent: dict = {}
-        why = _sends(root, exe, url, branch, tip, start["default"], needles, sent) if remote else ""
+        why = (
+            _sends(root, exe, url, branch, tip, start["default"], needles, sent, force=force)
+            if remote
+            else ""
+        )
         why = why or (_stale(lease, sent, branch) if remote else "")
         began = _began(start, branch)
         drops = drops_here(root, tip, branch, "origin", began) if force and not why else None
@@ -491,7 +495,9 @@ def refused_special(
         # (the remote asked only once the push question let it go - `refused`'s `remote`)
         ref = push.tag or push.word
         why = (
-            _sends(root, exe, url, ref, sends, start["default"], needles, sent, push.remote)
+            _sends(
+                root, exe, url, ref, sends, start["default"], needles, sent, push.remote, push.force
+            )
             if remote and sends
             else _deleted(root, exe, url, push, sent)
             if remote and push.delete
@@ -1184,6 +1190,11 @@ ORIGIN_AHEAD = (
     "{remote}'s {name} has commits this project does not have - fetch first, then merge or "
     "rebase, and push again"
 )
+# ...of a force push, which drops them: no merge or rebase - look at them first (k-push-4 review).
+ORIGIN_AHEAD_FORCE = (
+    "{remote}'s {name} has commits this project does not have - fetch, look at what {remote} holds "
+    "now, and push again"
+)
 ORIGIN_AHEAD_BASE = (
     "{remote}'s {name} has commits this project does not have, so what this push sends cannot be "
     "counted - fetch first, and push again"
@@ -1211,9 +1222,10 @@ DROPS_MOVED = (
 )
 # ...where this repository keeps no ref of it at all: the question was told what it drops is not
 # known here.
+# (the fetch named: in a `--single-branch` clone a plain `git fetch` writes no ref of the branch)
 DROPS_UNFETCHED = (
-    "this repository has not fetched {remote}'s {name}, and it holds commits this push would "
-    "drop: fetch, look at what {remote} holds now, and push again"
+    "this repository has not fetched {remote}'s {name}, which holds commits this push drops: git "
+    "fetch {remote} +refs/heads/{name}:refs/remotes/{remote}/{name}, look at them, and push again"
 )
 
 
@@ -1225,6 +1237,7 @@ _AHEAD = re.compile(
         re.escape(one).replace(re.escape("{remote}"), r"\S+").replace(re.escape("{name}"), r"\S+")
         for one in (
             ORIGIN_AHEAD,
+            ORIGIN_AHEAD_FORCE,
             ORIGIN_AHEAD_BASE,
             LEASE_STALE,
             NO_BRANCH,
@@ -1236,9 +1249,9 @@ _AHEAD = re.compile(
 
 
 def tells_a_way(why: str) -> bool:
-    """Whether a hold's why says how to send the push (`refusal`'s `again`): one of `_WAYS`, or
-    origin ahead (`_AHEAD`, the whole sentence - "origin's branch has commits this branch never
-    held" is a hold)."""
+    """Whether a hold's why says how to send the push (`refusal`'s `again`): one of `_WAYS`, or a
+    sentence of `_AHEAD`'s whole - origin ahead, a stale lease, what a force push drops not what
+    was shown, no such branch."""
     return why in _WAYS or _AHEAD.fullmatch(why) is not None
 
 
@@ -1251,14 +1264,18 @@ def _stale(lease: str, sent: dict, branch: str, remote: str = "origin") -> str:
     return LEASE_STALE.format(name=branch, remote=remote) if stale else ""
 
 
-def _not_here(listed: dict[str, str], names: tuple[str, ...], remote: str = "origin") -> str:
+def _not_here(
+    listed: dict[str, str], names: tuple[str, ...], remote: str = "origin", force: bool = False
+) -> str:
     """Why no branch of origin's `names` (the branch pushed first) is a commit to count a push from
     (`_sends`): the first origin holds at a commit this repository does not have - the branch
-    itself (`ORIGIN_AHEAD`) or another (`ORIGIN_AHEAD_BASE`) - else none of them is on origin."""
+    itself (`ORIGIN_AHEAD`; a force push's, `ORIGIN_AHEAD_FORCE`) or another
+    (`ORIGIN_AHEAD_BASE`) - else none of them is on origin."""
     ahead = next((one for one in names if one in listed), None)
     if ahead is None:
         return ORIGIN_HOLDS_NONE.format(remote=remote)
-    text = ORIGIN_AHEAD if ahead == names[0] else ORIGIN_AHEAD_BASE
+    own = ORIGIN_AHEAD_FORCE if force else ORIGIN_AHEAD
+    text = own if ahead == names[0] else ORIGIN_AHEAD_BASE
     return text.format(name=ahead, remote=remote)
 
 
@@ -1303,6 +1320,7 @@ def _sends(
     needles: list[bytes],
     sent: dict | None = None,
     remote: str = "origin",
+    force: bool = False,
 ) -> str:
     """Why what a push of `branch` (at `tip`) sends is its card, "" for none, by what origin itself
     says (`_origin`): its HEAD names no branch, or this one (origin's default, whatever this
@@ -1330,7 +1348,7 @@ def _sends(
         None,
     )
     if base is None:
-        return _not_here(listed, (branch, *sorted(PROTECTED), head, default), remote)
+        return _not_here(listed, (branch, *sorted(PROTECTED), head, default), remote, force)
     code, out, _said = git._in(
         root,
         exe,
