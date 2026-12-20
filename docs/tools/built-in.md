@@ -171,7 +171,8 @@ this task - not kept -, for this project - a card: **This project** / **Every pr
 project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's
 waiting work into the project, [below](#take-in)) and, where the project is a git repository,
 **git** (the repository, one action a call: status, stage - with `own`, only what the Orchestrator wrote in this
-chat of each file, the rest left uncommitted in it -, unstage, commit, revert, branch, fetch, pull, push,
+chat of each file, the rest left uncommitted in it, or nothing of a file where that cannot be told exactly, with
+why ([Only its own changes of a file](../use/source-control.md#the-orchestrators-git-tool)) -, unstage, commit, revert, branch, fetch, pull, push,
 pull_request, stash, and
 pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
 installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
