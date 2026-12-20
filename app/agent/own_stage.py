@@ -15,6 +15,7 @@ one sentence (`WHY_*`) - the old way (a patch by a command, or asking the user) 
 import difflib
 import os
 import re
+from collections import Counter
 from pathlib import Path
 
 from app import git
@@ -61,6 +62,10 @@ WHY_MANY = (
     "whose"
 )
 WHY_NONE = "no change of yours is left in it beyond what git holds already"
+WHY_UNWRITTEN = (
+    "what it would stage adds or takes out lines KOLONİ has no record of you writing or taking out "
+    "(lines moved past others' lines can read so)"
+)
 # What the tool says of each file (`staged`): as KOLONİ's record has them - where lines repeat
 # beside the user's edits, a reading of its change is not always read (`_readings`), so the model is
 # told to look (a check it can make).
@@ -569,7 +574,10 @@ def _own(
     target = was
     try:
         for before, after in writes:
-            target = _applied(target, before, after)
+            done = _applied(target, before, after)
+            if not _only_written(target, done, before, after):
+                return WHY_UNWRITTEN
+            target = done
     except Many:
         return WHY_MANY
     except Unclear as unclear:
@@ -581,6 +589,16 @@ def _own(
     except Unclear as unclear:
         return WHY_AGAIN.format(n=unclear.line)
     return target
+
+
+def _only_written(target: list[str], done: list[str], before: list[str], after: list[str]) -> bool:
+    """Whether `done` (a write's change put on `target`) adds to it, by count, only lines the write
+    added and takes out only lines it took out: where a move of lines past the user's reads as fewer
+    lines moving the other way, the placed change would carry the user's lines along. (Per write is
+    enough: what the whole replay adds to git's copy is within what its writes added, by count.)"""
+    was, now = Counter(target), Counter(done)
+    added, taken = Counter(after) - Counter(before), Counter(before) - Counter(after)
+    return not (now - was) - added and not (was - now) - taken
 
 
 def _texts(root: Path, path: str, entry: tuple[str, int] | None) -> tuple[str, str] | str:

@@ -340,6 +340,42 @@ def test_a_line_it_wrote_inside_the_users_unfinished_function_is_refused(repo, m
         )
 
 
+@pytest.mark.parametrize(
+    ("name", "head", "before", "after", "users_line"),
+    [  # (review of the fix round: its change read by fewest lines was the user's line moved)
+        (  # the chat moves function a below the user's draft line, in one write
+            "lib.js",
+            JS,
+            JS.replace("function b", "const API_KEY_DRAFT = 'do-not-commit-yet'\nfunction b"),
+            "const API_KEY_DRAFT = 'do-not-commit-yet'\n" + JS,
+            "API_KEY_DRAFT",
+        ),
+        (  # Ruby: it takes out the last `end` and blank, adds a function after the user's line
+            "lib.rb",
+            "def c\n  x\nend\n\ndef f1\n  x\nend\n\n",
+            "def c\n  x\nend\n\ndef f1\n  x\nend\n\n  draft_of_the_user\n",
+            "def c\n  x\nend\n\ndef f1\n  x\n  draft_of_the_user\ndef c1\n  nil\nend\n\n",
+            "draft_of_the_user",
+        ),
+    ],
+)
+def test_lines_it_moves_past_the_users_line_never_carry_that_line_into_the_index(
+    repo,  # noqa: F811
+    monkeypatch,
+    name,
+    head,
+    before,
+    after,
+    users_line,
+):
+    committed(repo, head, name)
+    users(repo, before, name)
+    said = staged_own(repo, monkeypatch, {name: [wrote(repo, before, after, name)]}, [name])
+    assert said == own_stage.not_staged(name, own_stage.WHY_UNWRITTEN), said
+    assert index(repo, name) == head.encode()
+    assert users_line not in run(repo, "diff", "--cached")
+
+
 MINE = "function mine() {\n  return 3\n}\n\n"
 
 
@@ -376,31 +412,39 @@ def test_its_own_beside_the_users_block_lands_where_it_wrote_it(target, before, 
 
 def _a_case(rnd: random.Random):
     """A committed file of few, much repeated lines; the user's edits on it (each line with the
-    committed line it is, None: the user's); the chat's change of that (X and Y: never the user's),
-    as lines and as what it changed ((i, j, new) of the user's file). None where the user's edits
-    undo each other somewhere (a line deleted and written back): whose a line is, is no fact."""
+    committed line it is, None: the user's - "u0", "u1"... a line only the user wrote); the chat's
+    change of that (X and Y, copies of lines that are not "u", or such lines moved: never a "u"
+    line), as lines and as what it changed ((i, j, new) of the user's file). None where the user's
+    edits undo each other somewhere (a line deleted and written back): whose a line is, is no fact."""
     base = [rnd.choice("}{ab") + "\n" for _ in range(rnd.randint(0, 6))]
     users: list[tuple[str, int | None]] = [(line, n) for n, line in enumerate(base)]
+    marks = iter(range(99))
+
+    def users_line(other: str = "") -> str:
+        return rnd.choice(
+            [*(one + "\n" for one in "}{a" if one + "\n" != other), f"u{next(marks)}\n"]
+        )
+
     for _ in range(rnd.randint(1, 2)):
         at = rnd.randint(0, len(users))
         if rnd.random() < 0.5 or not users:
-            users[at:at] = [(rnd.choice("}{au") + "\n", None) for _ in range(rnd.randint(1, 3))]
+            users[at:at] = [(users_line(), None) for _ in range(rnd.randint(1, 3))]
         elif rnd.random() < 0.5:
             at = min(at, len(users) - 1)
-            users[at] = (
-                rnd.choice([one + "\n" for one in "}{au" if one + "\n" != users[at][0]]),
-                None,
-            )
+            users[at] = (users_line(users[at][0]), None)
         else:
             del users[min(at, len(users) - 1)]
     before = [line for line, _n in users]
     if _common(base, before) != sum(n is not None for _line, n in users):
         return None
-    changes, at = [], 0
+    copied = [line for line in before if not line.startswith("u")]
+    changes = _moved(rnd, before) if rnd.random() < 0.3 else []
+    at = len(users) + 1 if changes else 0
     while at <= len(users) and len(changes) < 2:
         i = rnd.randint(at, len(users))
         j = i if rnd.random() < 0.5 or i == len(users) else min(len(users), i + rnd.randint(1, 2))
-        changes.append((i, j, [rnd.choice("XY") + "\n" for _ in range(rnd.randint(i == j, 2))]))
+        pool = ["X\n", "Y\n", *(copied if rnd.random() < 0.5 else [])]
+        changes.append((i, j, [rnd.choice(pool) for _ in range(rnd.randint(i == j, 2))]))
         at = j + 1 + (i == j)
     after, last = [], 0
     for i, j, new in changes:
@@ -408,6 +452,18 @@ def _a_case(rnd: random.Random):
         last = j
     after += before[last:]
     return base, users, after, changes
+
+
+def _moved(rnd: random.Random, before: list[str]) -> list:
+    """One or two lines of `before` (no "u" line) moved past others, as `_a_case`'s changes; []
+    where there is no such move."""
+    start = rnd.randrange(len(before)) if before else 0
+    end = min(len(before), start + rnd.randint(1, 2))
+    spots = [k for k in range(len(before) + 1) if k <= start - 2 or k > end]
+    if start == end or any(one.startswith("u") for one in before[start:end]) or not spots:
+        return []
+    k = rnd.choice(spots)
+    return sorted([(start, end, []), (k, k, before[start:end])])
 
 
 def _common(one: list[str], other: list[str]) -> int:
@@ -454,7 +510,10 @@ def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
     # changes put where it wrote them - every way its change reads (`_readings`: lines repeat) that
     # has one place giving those same lines; where none has (its change on the user's lines,
     # inside their block, by lines they took out) it builds nothing. (Readings of its change not
-    # read are `_readings`' shortcut: `test_a_reading_of_its_change_not_read_slips`.)
+    # read are `_readings`' shortcut: `test_a_reading_of_its_change_not_read_slips`.) Where it
+    # moves or copies lines, which lines are its own is no fact either - but a line only the user
+    # wrote ("u0") is never built: a move of its lines past the user's line reads, by fewest lines,
+    # as the user's line moved (`_only_written`).
     rnd = random.Random(0)
     built = 0
     for _ in range(3000):
@@ -472,7 +531,9 @@ def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
         if isinstance(got, str) or got == base:
             continue
         built += 1
-        assert want == {tuple(got)}, (base, users, after, got, want)
+        assert not [one for one in got if one.startswith("u")], (base, users, after, got)
+        if all(one in ("X\n", "Y\n") for _i, _j, new in changes for one in new):
+            assert want == {tuple(got)}, (base, users, after, got, want)
     assert built > 500  # (no test of refusing everything)
 
 
