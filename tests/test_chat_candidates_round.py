@@ -55,8 +55,7 @@ def test_evolves_best_is_the_highest_score_with_its_facts_beside_it(
     assert (
         "Evolve round 1 of 2 (/evolve): best 99 (target 80). What KOLONİ saw of Coder 2's change: "
         "it changed a file the measure command names: measure.py. It reached the target: the "
-        "evolve ends here. If you judge that score the candidate's own doing, take in none of it "
-        "and say so to the user: a new /evolve message starts again from the project as it is."
+        "evolve ends here."
     ) in said_, said_
     assert (
         "A candidate that changed the tests or what steers them or the measure - or one KOLONİ has "
