@@ -61,7 +61,7 @@ Click a role to open its panel. It has four tabs:
 - **Tools**: the tools it may use, grouped (Files, Commands, Web, Browser, Team, To-do, Memory). A
   click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
   yours, the built-in roles' too (since 0.2.1), and **Reset to default** gives a built-in role its own
-  tools back. A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
+  tools back (with **Look up**, and **Learn** in **Full**, while it uses a knowledge). A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
   reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
   file and it works as any agent that writes, on a branch of its own. The Orchestrator's
@@ -76,7 +76,8 @@ Click a role to open its panel. It has four tabs:
   opener lacks, [MCP servers](../tools/mcp.md)). Web search, web requests, attachments, earlier output and
   diagram pictures you switch off for everyone on the [Tools page](../tools/built-in.md); any other tile
   (**Run commands**, **Write files**) you untick on each role that should not have it. A role an agent makes
-  (`create_role`) gets no tool its maker's role lacks. Tools marked
+  (`create_role`) gets no tool its maker's role lacks - but an expert it makes gets **Ask questions**, **Look up**
+  and **Learn** all the same. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
   Two Memory tiles work only for a role that uses a knowledge here (its **Knowledge** tab): **Look up**
