@@ -224,17 +224,54 @@ def test_what_a_force_push_drops_in_a_shallow_clone_is_said_as_the_least_it_may_
     assert git(pushed, "rev-parse", "--is-shallow-repository") == "true"
     seen: dict = {}
     assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
-    assert seen["drops"] == {"at": theirs, "count": 1, "commits": ["teammate: 3"], "shallow": True}
+    drops = {"at": theirs, "count": 1, "commits": ["teammate: 3"], "shallow": True, "never": 1}
+    assert seen["drops"] == drops, seen["drops"]
     assert push_ask._drops(seen) == (
         'it drops at least 1 commit the remote\'s "feature/login" holds and this push does not (as '
         "this repository last fetched it; this repository is a shallow clone: it cannot count "
-        'further back), newest first: ["teammate: 3"]'
+        'further back), newest first: ["teammate: 3"]; at least 1 of them were never on this branch '
+        "in this repository as this answer began (someone else's, or fetched since)"
     )
     record = {"kind": "risk", "verdict": "fine", "push": seen}
     assert push_ask.dropped_lines([(record, True)]) == [
         "Force pushed feature/login to origin: it dropped at least 1 commit origin's feature/login "
-        "held (this repository is a shallow clone: it cannot count further back): 'teammate: 3'."
+        "held, at least 1 of them never on this branch here (this repository is a shallow clone: "
+        "it cannot count further back): 'teammate: 3'."
     ]
     # (a whole history: no such words)
     full = {**seen, "drops": {**seen["drops"], "shallow": False}}
     assert "shallow" not in push_ask._drops(full) + push_ask.dropped(full)
+
+
+def test_what_a_force_push_drops_says_how_many_this_branch_never_held_here(pushed):  # noqa: F811
+    # (k-push-4 review S3, probe_g: after "fetch first" an agent fetches and pushes again in the
+    # same answer - which of what it drops was this branch's here and which a teammate's: a fact)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    _teammate(pushed, 3)
+    git(pushed, "fetch", "-q", "origin")
+    start = at_start(pushed)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
+    drops = seen["drops"]
+    assert (drops["count"], drops["never"], "shallow" in drops) == (4, 3, False), drops
+    assert push_ask._drops(seen).endswith(
+        '["teammate: 2", "teammate: 1", "teammate: 0", "login"]; 3 of them were never on this '
+        "branch in this repository as this answer began (someone else's, or fetched since)"
+    ), push_ask._drops(seen)
+    record = {"kind": "risk", "verdict": "fine", "push": seen}
+    assert push_ask.dropped_lines([(record, True)]) == [
+        "Force pushed feature/login to origin: it dropped 4 commits origin's feature/login held, 3 "
+        "of them never on this branch here, newest first: 'teammate: 2', 'teammate: 1', "
+        "'teammate: 0' and 1 more."
+    ]
+    # (an amend alone: every commit it drops was this branch's - no such words; no start: none)
+    git(pushed, "reset", "-q", "--hard", f"origin/{BRANCH}")
+    start = at_start(pushed)
+    git(pushed, "commit", "-q", "--amend", "-m", "teammate's, reworded")
+    seen = {}
+    assert push_judge.refused(pushed, BRANCH, start, [], seen, True, True) == ""
+    assert seen["drops"]["count"] == 1 and "never" not in seen["drops"], seen["drops"]
+    seen = {}
+    assert push_judge.refused(pushed, BRANCH, {**start, "tips": None}, [], seen, True, True) == ""
+    assert "never" not in seen["drops"]

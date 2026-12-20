@@ -120,13 +120,18 @@ def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
     return [one for one in github if one in held][:MOST_GITHUB]
 
 
-def drops_here(root: Path, tip: str, branch: str, remote: str = "origin") -> dict:
+def drops_here(
+    root: Path, tip: str, branch: str, remote: str = "origin", began: str | None = None
+) -> dict:
     """What a force push of `branch` at `tip` drops, as this repository last fetched `remote`'s
     branch (`refs/remotes/<remote>/<branch>`): that ref's commit (`at`, "" where there is none -
     then nothing more is known here), how many commits it holds that `tip` does not (`count`), and
     the newest 10 of their subjects (`commits`, an agent's words: masked, cut at `SUBJECT_CHARS`)
     - the push question's fact (k-push-3: a force push's lease guards what origin holds now, not
-    what nobody read). git.Refused where git does not answer."""
+    what nobody read) -, whether that count stops at a shallow clone's edge (`shallow`), and how
+    many of them the branch never held here as the answer began (`never`, where `began` - its
+    commit then, "" for a branch there was none of - is given and some were). git.Refused where
+    git does not answer."""
     exe, _folder = git.repository(root)
     code, out, _said = git._in(
         root,
@@ -179,6 +184,14 @@ def drops_here(root: Path, tip: str, branch: str, remote: str = "origin") -> dic
     # fetched with --depth=1 read as 1: the count is the least it may be, said so)
     if drops["count"] and _shallow(root, exe):
         drops["shallow"] = True
+    # (k-push-4 review S3: after "fetch first" the agent fetches and pushes again in the same
+    # answer - which of what it drops was this branch's here, and which came with the fetch)
+    if drops["count"] and began is not None:
+        here = ("rev-list", "--count", at, f"^{tip}", *([f"^{began}"] if began else []))
+        never = git._said_or_refused(root, exe, None, *here).strip()
+        if not never.isdigit():
+            raise git.Refused("git did not say what the force push drops")
+        drops |= {"never": int(never)} if int(never) else {}
     return drops
 
 

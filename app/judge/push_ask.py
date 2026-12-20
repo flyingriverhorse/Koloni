@@ -719,9 +719,11 @@ REASON_CHARS = 200
 # drops_here`; k-push-4 G118: it was on its record alone): KOLONİ's line at the answer's end
 # (`dropped_lines`) and its Decided for you row (`decisions._pushed_row`) say it - the newest few
 # subjects, cleaned and cut as the line's other words are.
-DROPPED = "it dropped {count} {commits} {remote}'s {name} held{shallow}{subjects}"
+DROPPED = "it dropped {count} {commits} {remote}'s {name} held{never}{shallow}{subjects}"
 # ...a force push whose command did not end well (`decisions._pushed_row`'s row).
-DROPPED_IF = "if it went, it dropped {count} {commits} {remote}'s {name} held{shallow}{subjects}"
+DROPPED_IF = (
+    "if it went, it dropped {count} {commits} {remote}'s {name} held{never}{shallow}{subjects}"
+)
 DROPPED_LINE = "Force pushed {name} to {remote}: {dropped}."
 MOST_DROPPED = 3
 # ...counted in a shallow clone (`drops.shallow`, `push_judge.drops_here`: k-push-4 review M1 - git
@@ -729,6 +731,14 @@ MOST_DROPPED = 3
 SHALLOW_DROPPED = " (this repository is a shallow clone: it cannot count further back)"
 SHALLOW_DROPS = "; this repository is a shallow clone: it cannot count further back"
 AT_LEAST = "at least {count}"
+# ...how many of them this branch never held here as the answer began (`drops.never`, k-push-4
+# review S3: after "fetch first" the agent may fetch and push again in the same answer - a
+# teammate's commits, or ones the fetch brought): a fact, no rule.
+NEVER_DROPPED = ", {never} of them never on this branch here"
+NEVER_DROPS = (
+    "; {never} of them were never on this branch in this repository as this answer began "
+    "(someone else's, or fetched since)"
+)
 
 
 def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
@@ -749,14 +759,25 @@ def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
     more = f" and {count - len(quoted)} more" if quoted and count > len(quoted) else ""
     subjects = (", newest first: " if count > 1 else ": ") + ", ".join(quoted) if quoted else ""
     shallow = drops.get("shallow") is True
+    never = _never(drops, shallow)
     return said.format(
         count=AT_LEAST.format(count=count) if shallow else count,
         commits="commit" if count == 1 else "commits",
         remote=shown_as(str(push.get("remote") or "origin")),
         name=shown_as(str(push.get("to") or push.get("branch") or "")),
+        never=NEVER_DROPPED.format(never=never) if never else "",
         shallow=SHALLOW_DROPPED if shallow else "",
         subjects=subjects + more,
     )
+
+
+def _never(drops: dict, shallow: bool) -> str:
+    """How many of what a force push drops the branch never held here (`drops.never`), as said:
+    "" for none or no such fact; "at least" it in a shallow clone."""
+    never = drops.get("never")
+    if not isinstance(never, int) or isinstance(never, bool) or never <= 0:
+        return ""
+    return AT_LEAST.format(count=never) if shallow else str(never)
 
 
 def dropped_lines(records: Sequence[tuple[object, bool]]) -> list[str]:
@@ -907,7 +928,7 @@ COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
 # k-push-3: a lease guards what the remote holds, not whether anyone read what it overwrites.
 DROPS = (
     "it drops {count} {commits} the remote's {name} holds and this push does not (as this "
-    "repository last fetched it{shallow}), newest first: {subjects}"
+    "repository last fetched it{shallow}), newest first: {subjects}{never}"
 )
 DROPS_NONE = "it drops no commit the remote's {name} holds (as this repository last fetched it)"
 DROPS_UNKNOWN = (
@@ -1034,6 +1055,7 @@ def _drops(push: dict) -> str:
         name=name,
         subjects=_json(subjects),
         shallow=SHALLOW_DROPS if shallow else "",
+        never=NEVER_DROPS.format(never=never) if (never := _never(drops, shallow)) else "",
     )
 
 

@@ -424,7 +424,8 @@ def refused(
         sent: dict = {}
         why = _sends(root, exe, url, branch, tip, start["default"], needles, sent) if remote else ""
         why = why or (_stale(lease, sent, branch) if remote else "")
-        drops = drops_here(root, tip, branch) if force and not why else None
+        began = _began(start, branch)
+        drops = drops_here(root, tip, branch, "origin", began) if force and not why else None
         why = why or (_drops_moved(root, exe, drops, sent, branch, tip, "origin") if remote else "")
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -438,6 +439,13 @@ def refused(
         # repository's refs of origin lack: `JudgeMixin._push_described`)
         seen.update({"commits": sent["commits"]} if "commits" in sent else {})
     return why
+
+
+def _began(start: dict, branch: str) -> str | None:
+    """The commit `branch` was at as the answer began (`at_start`'s `tips`; "" for none such),
+    None where its start kept no branches (`drops_here`)."""
+    tips = start.get("tips")
+    return str(tips.get(branch) or "") if isinstance(tips, dict) else None
 
 
 def refused_special(
@@ -491,7 +499,8 @@ def refused_special(
         )
         why = why or (_stale(push.lease, sent, push.word, push.remote) if remote and sends else "")
         forced = push.force and sends and not why
-        drops = drops_here(root, sends, push.word, push.remote) if forced else None
+        began = _began(start, push.word)
+        drops = drops_here(root, sends, push.word, push.remote, began) if forced else None
         moved_ = _drops_moved(root, exe, drops, sent, push.word, sends, push.remote)
         why = why or (moved_ if remote else "")
         tip = _tip(root, exe, head)
