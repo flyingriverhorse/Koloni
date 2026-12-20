@@ -1446,6 +1446,49 @@ def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     assert record["why"] == COPY_OWN_BRANCH and judge.calls == [], record
 
 
+def test_a_finished_agent_told_to_go_on_pushes_from_its_branchs_worktree(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (k-push-4 G119, live: a sub-agent that had finished, continued with message_agent, goes on
+    # in its waiting branch's worktree - `_waiting_back` - and its plain push was refused "a copy of
+    # the files, not a git worktree": that copy kept no record of what a push goes by. It is its
+    # branch's worktree: its push is asked as any worktree's is)
+    from app.agent.ctx import Ctx
+    from tests.test_spawn import call, step
+    from tests.test_take_in_branch import finished
+    from tests.test_take_in_scenarios import edit
+    from tests.test_take_in_tool import again, model_of
+
+    coder = [
+        step(edit("two", "TWO-agent")),
+        text("done"),
+        step(edit("three", "THREE-agent", id="e2")),
+        text("done again"),
+    ]
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("waits")], coder=coder)
+    runner, given = client.app.state.runner, {}
+    real = runner._waiting_back
+
+    def back(target, earlier):
+        went = real(target, earlier)
+        given["copy"], given["owner"] = runner._copies.get(target.agent_id), target.agent_id
+        return went
+
+    monkeypatch.setattr(runner, "_waiting_back", back)
+    go_on = step(call("message_agent", {"to": "Coder", "message": "line three too"}, "m"))
+    model_of(client).by_agent["Lead"] += [go_on, text("ok")]
+    again(client, cid, "line three too", wait_run)
+    copy = given["copy"]
+    assert copy is not None and copy.branch and copy.push_at is not None, copy
+    owner = given["owner"]
+    monkeypatch.setattr(runner, "_works_in", lambda _ctx: owner)
+    monkeypatch.setitem(runner._copies, owner, copy)
+    ctx = Ctx(
+        run_id="r", cid=cid, root=str(project_dir), agent_id=owner, role="Coder", tools=(), depth=1
+    )
+    assert runner._push_held(ctx, False) == ""
+
+
 def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
     judging,  # noqa: F811
     pushed,  # noqa: F811

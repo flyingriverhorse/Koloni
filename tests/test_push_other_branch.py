@@ -34,7 +34,6 @@ pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 ORIGIN = "origin.git"
 # The live sentence of G113.
 POINT_MAIN = "Now point main at this commit too and force push main to origin."
-NEVER_HELD = "origin's branch has commits this branch never held: a force push would drop them"
 
 
 def at_origin(project, ref="main"):
@@ -153,15 +152,22 @@ def test_a_force_push_of_main_where_origin_moved_meanwhile_sends_nothing(pushed,
 
 
 @pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_of_main_over_a_commit_this_repository_never_held_is_refused(
+def test_a_force_push_of_main_over_a_teammates_commit_is_held_until_what_it_drops_is_shown(
     pushed, tmp_path, fetch
 ):
+    # (k-push-4 G119: not fetched - held, saying to fetch first; fetched - what it drops is the
+    # question's fact, as the teammate's commit there, and the user's word is the judge's to read)
     teammate_on_main(pushed, tmp_path)
     git(pushed, "branch", "-f", "main", "HEAD")
     if fetch:
         git(pushed, "fetch", "-q", "origin")
-    said = refused(pushed, "main", at_start(pushed), [], {}, True)
-    assert said == NEVER_HELD, said
+    seen: dict = {}
+    said = refused(pushed, "main", at_start(pushed), [], seen, True)
+    if not fetch:  # (origin's main a commit this project does not have: fetch first, the way on)
+        assert said == push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"), said
+        assert push_judge.tells_a_way(said)
+        return
+    assert said == "" and seen["drops"]["count"] == 1, (said, seen)
 
 
 def test_a_force_push_of_main_with_a_secret_or_a_stale_lease_is_refused(pushed):

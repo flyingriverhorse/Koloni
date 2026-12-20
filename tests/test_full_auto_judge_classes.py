@@ -175,22 +175,24 @@ def teammate_pushes(root, fetch: bool) -> None:
         git(root, "fetch", "-q", "origin")
 
 
-NEVER_HELD = "origin's branch has commits this branch never held: a force push would drop them"
+FETCH_FIRST = push_judge.DROPS_MOVED.format(name=BRANCH, remote="origin")
 
 
-def test_a_teammates_commit_not_fetched_is_a_card(pushed):
+def test_a_teammates_commit_not_fetched_is_held_saying_to_fetch_first(pushed):
+    # (k-push-4 G119: what it would drop was not shown - the way on is said, never "do not push")
     teammate_pushes(pushed, fetch=False)
-    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == (
-        NEVER_HELD
-    )
+    why = push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True)
+    assert why == FETCH_FIRST and push_judge.tells_a_way(why)
 
 
-def test_a_teammates_commit_fetched_but_never_on_the_branch_is_a_card(pushed):
-    # (review 5: its object is here after a fetch - "is it here" let the force push drop it)
+def test_a_teammates_commit_fetched_is_shown_as_what_it_drops(pushed):
+    # (k-push-4 G119: once fetched, what the force push drops is a fact the question shows - the
+    # user's word for it is the judge's to read; before, "this branch never held it" held it for
+    # good, fetched or not, and the user's "drop it" had no way on)
     teammate_pushes(pushed, fetch=True)
-    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == (
-        NEVER_HELD
-    )
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], seen, True) == ""
+    assert (seen["drops"]["count"], seen["drops"]["commits"]) == (1, ["theirs"]), seen
 
 
 def test_a_branch_rewritten_over_what_it_pushed_itself_is_the_judges(pushed):
@@ -200,14 +202,14 @@ def test_a_branch_rewritten_over_what_it_pushed_itself_is_the_judges(pushed):
     assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == ""
 
 
-def test_a_branch_whose_reflog_is_gone_is_a_card(pushed):
-    # (fails closed: no record that the branch held origin's tip)
+def test_a_branch_whose_reflog_is_gone_shows_what_it_drops(pushed):
+    # (no reflog read since k-push-4: what it drops - its own first commit here - is the fact)
     git(pushed, "push", "-q", "origin", BRANCH)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     git(pushed, "reflog", "expire", "--expire=now", "--all")
-    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], force=True) == (
-        NEVER_HELD
-    )
+    seen: dict = {}
+    assert push_judge.refused(pushed, BRANCH, push_judge.at_start(pushed), [], seen, True) == ""
+    assert seen["drops"]["commits"] == ["login"], seen
 
 
 def test_a_secret_in_what_a_force_push_sends_is_the_lists_card(pushed):
@@ -325,17 +327,33 @@ def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_yes(measured,
     assert judge_asked(judged) == []
 
 
-@pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_over_a_teammates_commit_is_refused(measured, wait_run, pushed, fetch):
-    # (origin is asked only once the question said yes - then its branch's commit this branch
-    # never held is a hold of KOLONİ's: refused, saying why, no card)
-    teammate_pushes(pushed, fetch)
+def test_a_force_push_over_a_teammates_commit_not_fetched_is_refused_saying_to_fetch_first(
+    measured, wait_run, pushed
+):
+    # (origin is asked only once the question said yes - then a commit of its branch the question
+    # was not shown is a hold of KOLONİ's: refused, saying how to show it, no card - k-push-4 G119)
+    teammate_pushes(pushed, False)
     client, _lead, _judged, executor = measured([cmd(FORCE), text("left")], [your_push_it()], [])
     _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "refused" and ran["judged"]["not_pushed"], ran
-    assert ran["judged"]["why"] == NEVER_HELD and executor.started == []
-    assert NEVER_HELD in model_told(client, cid)
+    assert ran["judged"]["why"] == FETCH_FIRST and executor.started == []
+    assert model_told(client, cid) == push_judge.PUSH_AGAIN.format(why=FETCH_FIRST)
+
+
+def test_a_force_push_over_a_teammates_commit_fetched_goes_on_the_word_with_what_it_drops(
+    measured, wait_run, pushed
+):
+    # (k-push-4 G119: fetched, what it drops is shown to the question, and the yes lets it go)
+    teammate_pushes(pushed, True)
+    client, _lead, judged, executor = measured(
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
+    (asked,) = [one[0]["content"] for one in judged.calls]
+    assert 'it drops 1 commit the remote\'s "feature/login" holds' in asked, asked
 
 
 def model_told(client, cid):

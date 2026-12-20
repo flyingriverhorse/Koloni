@@ -1038,18 +1038,20 @@ refuses the push, saying why:
   a push itself); for a branch not on origin yet, where origin's main is such a commit, "origin's
   main has commits this project does not have, so what this push sends cannot be counted - fetch
   first, and push again". Before 0.2.1 both said "origin holds none of the branch, main, master or
-  its default branch here", which a model read as "origin has no main". A force push over a commit
-  on origin's branch this branch never held (a teammate's, fetched or not, by the branch's own
-  reflog) is refused - main's too: a force push of main never overwrites a commit main here never
-  held. That reflog is written by a fetch into the branch (`git fetch origin main:main`), `git branch
-  -f` or `git update-ref` too, none of which you looked at - so every force push also shows the
-  question what it drops: "it drops 1 commit the remote's "main" holds and this push does not (as
+  its default branch here", which a model read as "origin has no main". Every force push - main's
+  too - shows the question what it drops of origin's branch, a teammate's commit as well: "it drops 1 commit the remote's "main" holds and this push does not (as
   this repository last fetched it), newest first: ["a teammate's"]" (or "it drops no commit …", or
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
   the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push
   again" (where no ref of it is kept: "this repository has not fetched origin's main, and it holds
-  commits this push would drop: fetch, look at what origin holds now, and push again"). A force push over a commit the pushed one holds drops nothing and goes as asked;
+  commits this push would drop: fetch, look at what origin holds now, and push again"). Each of
+  those says the way on, and the agent is told only that: once fetched, what the force push drops
+  is shown to the question, and whether your words ask for dropping it is the judge's reading.
+  Before 0.2.1's k-push-4 a commit this branch had never held (by its own reflog) was refused for
+  good, fetched or not - "origin's branch has commits this branch never held: a force push would
+  drop them. Do not push another way" - though you had said to drop it. A force push over a commit
+  the pushed one holds drops nothing and goes as asked;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
   sends.
 

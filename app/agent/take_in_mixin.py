@@ -822,6 +822,8 @@ class TakeInMixin(TakeInWaysMixin):
         date first (`_bring_up`). False where there is none: not a card being decided
         (`_deciding`), nor one whose folder cannot be read - where it is gone, git's record of the
         worktree goes too, so that the branch opens again at its tip (`_branch_again`)."""
+        from app.judge.push_judge import at_start  # (as `config_digest` is, below: not at import)
+
         runtime = self.settings.runtime_root
         with self._factory() as session:
             kept = session.scalars(
@@ -857,6 +859,9 @@ class TakeInMixin(TakeInWaysMixin):
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
                 copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
+                # (what a push from it goes by, read in it as a new copy's is - k-push-4 G119: none
+                # read it as "a copy of the files, not a git worktree", `_push_held`)
+                copy.push_at = at_start(copy.root)
                 session.commit()
                 self.bus.emit(run.conversation_id, run.id, "merge.updated", merge_out(merge))
                 break
