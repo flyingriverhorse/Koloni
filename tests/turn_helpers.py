@@ -281,24 +281,42 @@ def started(settings_env):
     stop()
 
 
+class Asked(list):
+    """The lines a stand-in judge was asked of, as they came - and, by line, the facts it was told
+    (`line_facts` of the line in its folder, then the caller's own), and its folder."""
+
+    def __init__(self):
+        super().__init__()
+        self.facts: dict[str, list[tuple[str, str]]] = {}
+        self.cwd: dict[str, str | None] = {}
+
+    def kinds(self, line: str) -> list[str]:
+        return [kind for kind, _sentence in self.facts.get(line, [])]
+
+
 def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
     """Full auto's judge stood in for each command it would look at (0.2.1: no command card): its
     record of `verdict` - "refuse" (it looked and refused: its agent is told `risk_judge.REFUSED`,
     the user can allow it from Not done), "fine", or "unasked" (it could not look: the command
     runs). `only`: the lines it says so of (each other runs, not judged). KOLONİ's code limits come
-    before it, as in the product (`_limited`). The lines it was asked of, as they came."""
+    before it, as in the product (`_limited`). The lines it was asked of, as they came, with the
+    facts it was told (`Asked`)."""
     from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from app.shell.command_facts import line_facts
+    from app.shell.commands import with_cwd
 
-    asked = []
+    asked = Asked()
 
-    async def says(_self, _ctx, command, _cwd, _root, context=(), **more):
+    async def says(_self, _ctx, command, cwd, _root, context=(), **more):
         if more.get("exempt"):
             return None
         asked.append(command)
+        asked.facts[command] = [*line_facts(with_cwd(command, cwd)), *context]
+        asked.cwd[command] = cwd
         if only is not None and command not in only:
             return None
         record = {"kind": "risk", "verdict": verdict, "why": why, "model": "Fast · quick"}
-        facts = [one for _kind, one in context]
+        facts = [one for _kind, one in asked.facts[command]]
         return {**record, "looked": verdict != "unasked", **({"facts": facts} if facts else {})}
 
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", says)

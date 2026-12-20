@@ -71,6 +71,7 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and from 0.2.0 until 0.2.1 the test runs; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
 | This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
 | When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More until 0.2.1; gone with Checked since |
+| When you're asked › More › What the judge does with a command it finds risky (0.1.11 to 0.2.1) | gone in 0.2.1: a command never waits on a card - one the judge finds risky is refused, and you allow it from [Not done](use/permissions.md#not-done-this-turn) |
 | When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([its own tools](tools/built-in.md#the-orchestrators-own-tools)) |
 
 Nothing was deleted: a setting few change is under its section's **More**.
@@ -101,8 +102,8 @@ says them too, "Under More: …"). It stays open, and says so, while one of them
 ## Saving
 
 A section's **Save** is in a bar at its foot, there only while something in the section is changed. The bar says
-what, in a status line a screen reader reads out: "2 changes not saved: When the judge finds a command risky, When
-you're away" - or that a value cannot be saved yet, with **Save** off until it is fixed. After saving, the bar goes,
+what, in a status line a screen reader reads out: "2 changes not saved: When you're away, Opening a
+sub-agent" - or that a value cannot be saved yet, with **Save** off until it is fixed. After saving, the bar goes,
 "Saved" stays in that line, and the focus goes to it. Enter in a field saves only where something changed and can be
 saved.
 
@@ -182,10 +183,10 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with When the judge finds a command risky at Refuse and go on and Agents may delete what is disposable without asking](images/settings-project.png)
+![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with Agents may delete what is disposable without asking](images/settings-project.png)
 
-*Settings at **When you're asked**: **When the judge finds a command risky** is under the section's **More**, at
-**Refuse and go on**, a new KOLONİ's default; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+*Settings at **When you're asked** (the picture is from before 0.2.1: a risky command is always refused now, no choice of it
+under **More**); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
@@ -201,13 +202,12 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### More { #commands-and-secrets }
 
-Under **More**, closed until you open it: what Full auto's judge does with a command it finds risky, disposable deletes, how long a command may take, and what of your secret
+Under **More**, closed until you open it: disposable deletes, how long a command may take, and what of your secret
 files commands see (until 0.1.10 the section Commands and secrets). Where commands run and the secret variables they
 may see are on the [Project page](use/project-page.md#commands).
 
 | Setting | What it does |
 |---|---|
-| **When the judge finds a command risky** | Here since 0.1.11, and only while **Full auto's judge** (above) is on: **Refuse and go on** (the default since 0.1.13 for a new KOLONİ; one you upgrade keeps its choice) or **Ask me**. Refuse and go on works as Claude Code's auto mode: the command does not run and no card opens - its agent is told a general reason ("KOLONİ's judge refused this as risky (it may send data off this machine, …). Do it another way, or ask with ask_user.") - never the judge's sentence, which may quote your messages - and goes on; you see the sentence: the command's row says **refused** with **KOLONİ's judge refused: …** under it, and Decided for you lists it as a line of the answer's [Not done](use/permissions.md#not-done-this-turn), with **Allow and go on** and **Leave**. After 3 refusals in a row (a command that runs ends a row) or 20 in an answer, by any of its agents, the agent is told once to stop trying such commands and to say what is left; for the rest of the answer every command only the judge would look at is refused without asking the judge - no card. Ask me puts a risky command on a card, "KOLONİ's judge: …"; a card you turn down is no refusal and never counts. Only the judge's own "risky" is refused: a card the list opens (a push, a secret, a delete out of the project…), and one the judge gave no verdict for (no answer in time, none it could read, a command too long or with orders in it), stays a card either way. The **Don't ask about this line again here** box is on Ask me's card only. See [Full auto's judge](use/permissions.md#full-autos-judge). |
 | **Agents may delete what is disposable without asking** | Off by default. In a chat you started, a delete KOLONİ checks is disposable runs without a card: a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `coverage`, `.next`, `.turbo`, `target`) below where the command runs, spelt as it is on disk, that git ignores, holding no file git tracks or does not ignore, no link and no repository of its own; a worktree of yours that git lists, not locked and not one of KOLONİ's, holding nothing its commits do not, no link, no secret file and nothing else git ignores; a local branch that neither the project, the answer nor any worktree stands on (with `-D`, only one whose commits the default branch has). Only such a delete alone on its line, in its shell's own form (in PowerShell, KOLONİ's own commands on Windows: `Remove-Item -Recurse dist` or `rm -r build`, never `rm -rf`; in sh, on Linux, macOS and Claude Code's Bash tool: `rm -rf build`; git's `git worktree remove ../wt/x` and `git branch -d old` in any), never a forced worktree remove; a folder's delete by Codex or agy, whose shell is not said, keeps its card; worktrees and branches only by the Orchestrator in the project. Its row says "Ran without asking · disposable: …", or, where it then failed, "… and failed: exit 1". The card of such a delete offers **Allow such deletes in every project**, which turns this on - for every project (0.1.11). See [Disposable deletes](use/permissions.md#disposable-deletes). |
 | **Longest command (minutes)** | No limit by default (the box empty, since 0.1.11; it was 10 minutes, at most 60). Set one to stop any command - an agent's or KOLONİ's own test run - that runs longer: 1 to 1440 minutes. With a limit set, it is also what an agent's command gets where it asks for none, and the most it may ask for; an agent may always give its own command a shorter one. Empty the box to take a limit away. A command that keeps running (a dev server) has no limit. A CLI working with its own tools (**Native**) runs its own commands under its own limits; Codex run Native ends its current answer when one of its own commands runs a minute past the limit you set (with none set, never for that). With no limit, a command that hangs is stopped by you, or, in a background agent's work, by **A background agent runs at most (hours)**: see [Known limits](reference/known-limits.md#a-command-that-hangs). |
 | **Hide secret files from commands** | On by default. Covers commands in Copilot's sandbox; KOLONİ's own commands run on this machine, as you, and are not covered. |

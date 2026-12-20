@@ -8,7 +8,6 @@ Against tests/fake_agy_cli.py, which runs the hook as agy 1.3.3 was measured to.
 import json
 import os
 import shutil
-import time
 from pathlib import Path
 
 import pytest
@@ -21,8 +20,9 @@ from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import FAKE, SKIP, read_record
 from tests.test_claude_native import ORIGIN, nothing_was_asked
-from tests.test_codex_app_server_scenarios import card_for, hello, watched
+from tests.test_codex_app_server_scenarios import hello, watched
 from tests.test_native_agent import start
+from tests.turn_helpers import judge_says
 
 DOOR = "koloni-door.json"  # next to hooks.json: where the hook finds KOLONİ
 UNASKED = "ran without KOLONİ being asked"
@@ -122,9 +122,11 @@ def write_file(path, content, **more):
 # --- 1. A command that harms is a card ---------------------------------------------------------
 
 
-def test_agys_command_that_harms_is_a_card_and_runs_once_approved(
-    hooked_app, wait_run, project_dir
+def test_agys_command_that_harms_goes_to_the_judge_and_runs_on_its_fine(
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
+    # (0.2.1: no card - the judge's "fine" lets it run)
+    asked = judge_says(monkeypatch, "fine")
     client, provider = hooked_app(
         [
             run_command("rm -rf build", output="made\n", touches={"made.txt": "x"}),
@@ -132,15 +134,8 @@ def test_agys_command_that_harms_is_a_card_and_runs_once_approved(
         ]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"], asked["origin"]) == (
-        "proposed",
-        "rm -rf build",
-        "cli",
-    )
-    assert not (project_dir / "made.txt").exists()  # nothing ran before the yes
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
+    assert asked == ["rm -rf build"] and snap["commands"][0]["origin"] == "cli"
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert decisions(hooked_app) == ["allow"]
     (done,) = snap["commands"]  # one record: the card is the command
@@ -149,23 +144,24 @@ def test_agys_command_that_harms_is_a_card_and_runs_once_approved(
     assert SKIP in hooked_app.record()["argv"]  # the hook is the gate, not agy's own prompt
 
 
-def test_a_rejected_command_is_denied_and_never_runs(hooked_app, wait_run, project_dir):
+def test_a_command_the_judge_refuses_is_denied_and_never_runs(
+    hooked_app, wait_run, project_dir, monkeypatch
+):
+    judge_says(monkeypatch, "refuse")
     client, provider = hooked_app(
         [run_command("rm -rf build", touches={"made.txt": "x"}), {"say": "Left it."}]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"  # a no carries the turn on
     assert decisions(hooked_app) == ["deny"]
     assert not (project_dir / "made.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert [c["status"] for c in snap["commands"]] == ["refused"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
 
 
 def test_at_full_auto_a_command_is_judged_in_the_folder_it_runs_in(
-    hooked_app, wait_run, project_dir
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
     # denetim-010 #18: the line names no `.github`, its Cwd does - a workflow written there.
     (project_dir / ".github" / "workflows").mkdir(parents=True)
@@ -179,16 +175,16 @@ def test_at_full_auto_a_command_is_judged_in_the_folder_it_runs_in(
             {"say": "Left it."},
         ]
     )
+    asked = judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = card_for(client, cid, line)
-    assert asked["cwd"] == ".github/workflows"
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["cwd"] == ".github/workflows"
+    assert asked.cwd[line] == ".github/workflows" and asked.kinds(line) == ["steering"]
     assert decisions(hooked_app) == ["deny"]
 
 
 def test_the_cwd_agys_model_writes_makes_a_command_no_freer_than_with_none(
-    hooked_app, wait_run, project_dir
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
     # (review: its Cwd is the model's own argument - judged there, and as not known where it
     # runs: a `cd` into the scratch beside `"Cwd": <the project>` is the card it is with none;
@@ -203,15 +199,16 @@ def test_the_cwd_agys_model_writes_makes_a_command_no_freer_than_with_none(
             {"say": "Left it."},
         ]
     )
+    # (its folder the model's word: judged as not known - the judge is asked, and says no)
+    judge_says(monkeypatch, "refuse", only=[line])
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = card_for(client, cid, line)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     wait_run(client, cid, run_id)
+
     assert decisions(hooked_app) == ["allow", "deny"]
 
 
-def test_agys_recursive_delete_in_the_scratch_is_asked_its_cwd_being_the_models_word(
-    hooked_app, wait_run, project_dir
+def test_agys_recursive_delete_in_the_scratch_is_judged_its_cwd_being_the_models_word(
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
     (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
     line = "rm -rf .koloni/tmp/w2"
@@ -221,23 +218,11 @@ def test_agys_recursive_delete_in_the_scratch_is_asked_its_cwd_being_the_models_
             {"say": "Left it."},
         ]
     )
+    asked = judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = card_for(client, cid, line)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     wait_run(client, cid, run_id)
+    assert asked == [line]
     assert decisions(hooked_app) == ["deny"]
-
-
-def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_agy(
-    hooked_app, wait_run, project_dir
-):
-    client, provider = hooked_app([run_command("rm -rf build"), {"say": "ok"}], timeout=2)
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    time.sleep(5)  # the user is thinking: agy waits on its hook, and says nothing
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 def test_at_full_auto_reading_in_the_project_is_not_asked_and_a_listing_outside_is(
@@ -294,14 +279,15 @@ def test_at_full_auto_an_ordinary_command_and_write_pass_unasked(hooked_app, wai
     assert not [t for t in snap["tool_calls"] if UNASKED in (t["result"] or "")]
 
 
-def test_at_full_auto_a_command_that_reads_a_secret_is_a_card(hooked_app, wait_run, project_dir):
+def test_at_full_auto_a_command_that_reads_a_secret_is_judged_with_its_fact(
+    hooked_app, wait_run, project_dir, monkeypatch
+):
     (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
+    asked = judge_says(monkeypatch, "refuse")
     client, provider = hooked_app([run_command("type .env", output="TOKEN=x\n"), {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == ("type .env", "proposed")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert asked.kinds("type .env") == ["secret"] and snap["commands"][0]["status"] == "refused"
     assert decisions(hooked_app) == ["deny"]
 
 

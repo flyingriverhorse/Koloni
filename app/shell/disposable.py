@@ -18,8 +18,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app import git
-from app.db.models import Command
-from app.db.settings_models import app_settings
 from app.shell import git_looks
 from app.shell.commands import (
     POSIX,
@@ -408,14 +406,3 @@ def _branch(
         and not name.casefold().startswith(git.BRANCH_PREFIX)
         and (not force or git_looks.ahead(project, default, name) == 0)
     )
-
-
-def allow_such_deletes(factory: Callable, command_id: str) -> None:
-    """ "Allow such deletes in every project" on a disposable delete's card: the app's switch on
-    (`AppSettings.disposable_deletes`), from now on - only from a row KOLONİ found disposable (the
-    API takes the word on no other, from the app's own page only)."""
-    with factory() as session:
-        if session.get_one(Command, command_id).disposable is None:
-            return
-        app_settings(session).disposable_deletes = True
-        session.commit()

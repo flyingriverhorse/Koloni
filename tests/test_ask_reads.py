@@ -4,17 +4,19 @@ command, and a one-line patch at Ask opened some five cards (B-49). One that nam
 file, searches the whole folder, reaches outside the project or may write is still asked.
 Written before the code. (0.2.1: one level - what is left here holds at Full auto.)"""
 
+import json
+
 import pytest
 
 from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, text
 from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, DOUBLE, RUN, answers
-from tests.test_command_safety_scenarios import waiting
+from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
+from tests.turn_helpers import judge_says
 
 READS = [
     "Get-Content notes.md",
@@ -96,37 +98,42 @@ def test_a_secret_in_a_powershell_list_is_named():
     assert commands.names_secret("Get-Content README.md,config/.env.local")
 
 
-def test_at_full_auto_a_harmless_read_runs_unasked_and_a_secret_read_is_asked(
-    make_client, wait_run, project_dir
+@pytest.mark.judge
+def test_at_full_auto_a_harmless_read_runs_unasked_and_a_secret_read_is_judged_with_its_fact(
+    judging, wait_run, project_dir
 ):
-    executor = ScriptedExecutor([Script(["hi\n"])])
-    client, _ = make_client(
+    # (0.2.1: no card - the secret read goes to the judge, told what KOLONİ found; its "risky"
+    # refuses it; the harmless read is never asked of)
+    risky = text(json.dumps({"verdict": "risky", "why": "It reads a secret."}), i=30, o=10)
+    client, _lead, judge, executor = judging(
         [cmd("Get-Content README.md", "k1"), cmd("Get-Content .env", "k2"), text("done")],
-        executor=executor,
+        [risky],
+        [Script(["hi\n"])],
     )
-    cid, run_id = start(client, project_dir)
-    first, second = waiting(client, cid, 2)
-    assert first["status"] == "exited" and second["command"] == "Get-Content .env"
-    client.post(f"/api/commands/{second['id']}/reject")
-    wait_run(client, cid, run_id)
+    _pid, cid, run_id = begin(client, project_dir, "show me the readme")
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["commands"]] == ["exited", "refused"]
     assert [c for c, _ in executor.started] == ["Get-Content README.md"]
+    (asked,) = judge.calls
+    assert 'it names a file named like a secret: [".env"]' in asked[0]["content"]
 
 
 @pytest.mark.parametrize("command", ["rg foo"])
-def test_a_search_where_a_secret_is_is_asked(make_client, wait_run, project_dir, command):
+def test_a_search_where_a_secret_is_goes_to_the_judge(
+    make_client, wait_run, project_dir, command, monkeypatch
+):
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    asked = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     client, _ = make_client([cmd(command), text("done")], executor=executor)
     cid, run_id = start(client, project_dir)
-    (asked,) = waiting(client, cid, 1)
-    assert asked["command"] == command
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert asked == [command] and snap["commands"][0]["status"] == "refused"
     assert executor.started == []
 
 
 def test_at_full_auto_native_codexs_read_in_its_powershell_line_runs_unasked(
-    native_app, wait_run, project_dir
+    native_app, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
     client, provider, _ = native_app(
         [
@@ -135,10 +142,8 @@ def test_at_full_auto_native_codexs_read_in_its_powershell_line_runs_unasked(
             {"say": "ok"},
         ]
     )
+    asked = judge_says(monkeypatch, "refuse", only=["Get-Content -LiteralPath '.env' -Raw"])
     cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == "Get-Content -LiteralPath '.env' -Raw"
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
+    assert "Get-Content -LiteralPath '.env' -Raw" in asked
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]
