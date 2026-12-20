@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from app import git
-from app.judge.push_ask import SUBJECT_CHARS
+from app.judge.push_ask import MOST_FILES, SUBJECT_CHARS
 from app.llm import raw
 from app.workspace import standing_names
 
@@ -381,4 +381,8 @@ def from_others(
         raise git.Refused("git did not say what the push sends of other branches")
     count = len(sent) - int(left)
     names = sorted(name for name, sha in others.items() if sha in sent)
-    return {"count": count, "names": names} if count > 0 else None
+    if count <= 0:
+        return None
+    # (kept as the question shows them: the first `MOST_FILES`, and how many in all past those)
+    more = {"named": len(names)} if len(names) > MOST_FILES else {}
+    return {"count": count, "names": names[:MOST_FILES], **more}

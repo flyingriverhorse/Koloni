@@ -552,3 +552,18 @@ def test_the_not_pushed_line_keeps_the_way_on_whole_for_a_long_branch_name():
     line = push_ask.not_pushed([(push_judge.refusal(short, push={"to": "feature/login"}), False)])
     assert line is not None and short in line, line
     assert push_ask._cut("x: " + "y" * 300, False) == ("x: " + "y" * 300)[:199] + "…"
+
+
+def test_the_record_keeps_the_branches_the_question_names_and_how_many_in_all(pushed):  # noqa: F811
+    # (the re-check's nit: 2,000 branches were all kept on the record - now as the question shows
+    # them, the first 20 and the count)
+    _shape(pushed)
+    for at in range(24):
+        git(pushed, "branch", f"zz/b{at:02d}", "release")
+    tips, head = at_start(pushed)["tips"], git(pushed, "rev-parse", BRANCH)
+    git(pushed, "checkout", "-q", "-B", BRANCH, "release")
+    fact = push_judge.from_others(pushed, BRANCH, head, git(pushed, "rev-parse", BRANCH), tips)
+    assert fact is not None and (fact["count"], len(fact["names"]), fact["named"]) == (2, 20, 25)
+    block = push_ask._brought({"brought": fact})
+    assert block.endswith('"zz/b18"] and 5 more'), block
+    assert push_ask.brought_names({"brought": fact}).endswith(", zz/b03 and 20 more")

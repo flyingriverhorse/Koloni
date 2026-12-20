@@ -1051,32 +1051,35 @@ def _rewritten(fact: dict) -> str:
     )
 
 
-def brought(push: dict) -> tuple[int, list[str]]:
-    """How many of the commits a push sends other branches held as the answer began, and their
-    names (`push.brought`); (0, []) for none or no such fact."""
+def brought(push: dict) -> tuple[int, list[str], int]:
+    """How many of the commits a push sends other branches held as the answer began, the names
+    kept of those branches and how many there are in all (`push.brought`; `named` where more were
+    than kept); (0, [], 0) for none or no such fact."""
     found = push.get("brought")
     fact: dict = found if isinstance(found, dict) else {}
-    count, names = fact.get("count"), fact.get("names")
+    count, names, named = fact.get("count"), fact.get("names"), fact.get("named")
     listed = [str(one) for one in names] if isinstance(names, list) else []
-    return (count if isinstance(count, int) and count > 0 else 0), listed
+    total = named if isinstance(named, int) and named > len(listed) else len(listed)
+    return (count if isinstance(count, int) and count > 0 else 0), listed, total
 
 
 def brought_names(push: dict, clean=None, most: int = 5) -> str:
     """The branches of `push.brought` as a line names them: the first `most`, each cleaned
     (`clean`; the line's `_clean` where none), how many more after them."""
-    names = brought(push)[1]
+    _count, names, total = brought(push)
     shown = ", ".join((clean or _clean)(one) or "" for one in names[:most])
-    return shown + (f" and {len(names) - most} more" if len(names) > most else "")
+    return shown + (f" and {total - len(names[:most])} more" if total > len(names[:most]) else "")
 
 
 def _brought(push: dict) -> str:
     """`BROUGHT`, the branches named cleaned and capped as a made branch's are (`_in_hand`); ""
     for none."""
-    count, names = brought(push)
+    count, names, total = brought(push)
     if not count:
         return ""
     shown = [_clean(one, PATH_CHARS) for one in names[:MOST_FILES]]
-    listed = ": " + _json(shown) + _more(names) if shown else ""
+    more = f" and {total - len(shown)} more" if total > len(shown) else ""
+    listed = ": " + _json(shown) + more if shown else ""
     return BROUGHT.format(count=count, verb="was" if count == 1 else "were", names=listed)
 
 
