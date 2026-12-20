@@ -825,11 +825,13 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
     // The push would go to main: the push question (0.2.1, no card - Full auto's judge's switch does not touch it) is told
     // so, and its judge reads "push it" as no ask for main - refused, its row saying why, with the line KOLONİ wrote.
     // Nothing waits, so the turn ends at once: its calls fold into one line that says what was refused; opened, the rows.
+    // (opened until both rows are in sight: a live line is open, and folds as its turn ends)
     const line = chat.getByRole('button', { name: /refused by the judge/ })
-    await expect(line).toBeVisible(WAIT)
-    if ((await line.getAttribute('aria-expanded')) === 'false') await line.click()
-    await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible()
-    await expect(chat.getByText('git push origin main').first()).toBeVisible()
+    await expect(async () => {
+      if ((await line.getAttribute('aria-expanded', { timeout: 1000 })) === 'false') await line.click()
+      await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible({ timeout: 1000 })
+      await expect(chat.getByText('git push origin main').first()).toBeVisible({ timeout: 1000 })
+    }).toPass(WAIT)
     expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
     await expect
       .poll(async () => {
