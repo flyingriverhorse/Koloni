@@ -95,6 +95,7 @@ import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
+import { inScope } from '../ready/ready'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
@@ -775,28 +776,27 @@ export const useApp = create<AppStore>()((set, get) => {
             ]),
           ]),
       )
-      // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its cards
-      // are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40: that card
-      // names the earlier turn its agent goes on from (`continuesFrom`).
-      const pages = new Map(
-        (get().everywhere?.conversations ?? []).map(c => [
-          c.conversation_id,
-          c.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1,
-        ]),
-      )
+      const of = new Map((get().everywhere?.conversations ?? []).map(c => [c.conversation_id, c]))
+      // Only those shown (`scopeOf`, asked again at each): one skipped keeps no mark, so it is read once it is shown.
+      const shown = (id: string) => inScope(of.get(id)?.project_id ?? null, scopeOf(get()))
       for (const id of readyRows.keys()) if (!rows.has(id)) readyRows.delete(id)
       // (Read every few seconds: a new object only when one went, so nothing is drawn again for nothing.)
       if (Object.keys(get().readyChats).some(id => !rows.has(id)))
         set(s => ({ readyChats: Object.fromEntries(Object.entries(s.readyChats).filter(([id]) => rows.has(id))) }))
       await Promise.all(
         [...rows]
-          .filter(([id, row]) => readyRows.get(id) !== row)
+          .filter(([id, row]) => readyRows.get(id) !== row && shown(id))
           .map(async ([id, row]) => {
             const mark = fresh.has(id) ? `read ${++readyReads}` : row
             readyRows.set(id, mark)
+            // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
+            // cards are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40:
+            // that card names the earlier turn its agent goes on from (`continuesFrom`).
+            const page = of.get(id)?.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1
             try {
-              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${pages.get(id) ?? 1}`))
-              // (Not over a later read's answer.)
+              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${page}`))
+              // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
+              if (!shown(id)) readyRows.delete(id)
               set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
             } catch {
               // (Not read again at every reading of the Board: when its row changes, or after a decision on it.)

@@ -1,0 +1,110 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { conversation } from '../test-fixtures'
+import { resetStoreForTests, useApp } from './store'
+
+// Ready for you reads the waiting chats of the open project only (`scopeOf`): `loadReadyChats`.
+
+/** Chats p1, p2 of project p and q1 of project q wait (the Board's rows); each read is held until let go. */
+function waitingInTwoProjects() {
+  const asked: string[] = []
+  const held: (() => void)[] = []
+  const projectOf = (id: string) => (id.startsWith('q') ? 'q' : 'p')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      asked.push(url)
+      await new Promise<void>(resolve => held.push(resolve))
+      const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(url)?.[1] ?? ''
+      const read = {
+        conversation: { ...conversation, id, project_id: projectOf(id) },
+        messages: [],
+        runs: [],
+        tool_calls: [],
+        file_changes: [],
+        agents: [],
+        board_posts: [],
+        last_event_id: 1,
+      }
+      return new Response(JSON.stringify(read), { status: 200 })
+    }),
+  )
+  const row = (id: string) => ({
+    conversation_id: id,
+    title: id,
+    merges_pending: 1,
+    turn: null,
+    project_id: projectOf(id),
+    agents: [],
+  })
+  const conversations = ['p1', 'p2', 'q1'].map(row)
+  useApp.setState({
+    everywhere: { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations } as never,
+  })
+  const letGo = () => held.splice(0).forEach(resolve => resolve())
+  const reads = () => asked.splice(0).sort()
+  return { letGo, reads }
+}
+
+const chats = () => Object.keys(useApp.getState().readyChats).sort()
+
+beforeEach(() => resetStoreForTests())
+afterEach(() => vi.unstubAllGlobals())
+
+test('loadReadyChats reads the open project’s waiting chats only; All projects or no project open, every one’s', async () => {
+  const { letGo, reads } = waitingInTwoProjects()
+  useApp.setState({ projectId: 'p' })
+  let loading = useApp.getState().loadReadyChats()
+  expect(reads()).toEqual(['/api/conversations/p1?turns=1', '/api/conversations/p2?turns=1'])
+  letGo()
+  await loading
+  // All projects picked: q1 is read now - p's, read, are not asked again.
+  useApp.setState({ everyProject: true })
+  loading = useApp.getState().loadReadyChats()
+  expect(reads()).toEqual(['/api/conversations/q1?turns=1'])
+  letGo()
+  await loading
+  expect(chats()).toEqual(['p1', 'p2', 'q1'])
+  // No project open, nothing read before: all three.
+  resetStoreForTests()
+  const again = waitingInTwoProjects()
+  loading = useApp.getState().loadReadyChats()
+  expect(again.reads()).toHaveLength(3)
+  again.letGo()
+  await loading
+})
+
+test('a project switched while its chats are read lands none of them; back on it, they are read again', async () => {
+  const { letGo, reads } = waitingInTwoProjects()
+  useApp.setState({ projectId: 'p' })
+  const first = useApp.getState().loadReadyChats()
+  expect(reads()).toHaveLength(2)
+  // Another project opened meanwhile (as `follow` sets it), and its chats read.
+  useApp.setState({ projectId: 'q' })
+  const second = useApp.getState().loadReadyChats()
+  expect(reads()).toEqual(['/api/conversations/q1?turns=1'])
+  letGo()
+  await Promise.all([first, second])
+  expect(chats()).toEqual(['q1'])
+  // Back on p: its two are read now (no mark was kept for them); q1, held, is not asked again.
+  useApp.setState({ projectId: 'p' })
+  const third = useApp.getState().loadReadyChats()
+  expect(reads()).toEqual(['/api/conversations/p1?turns=1', '/api/conversations/p2?turns=1'])
+  letGo()
+  await third
+  expect(chats()).toEqual(['p1', 'p2', 'q1'])
+})
+
+test('a chat read before its project was left is kept, and shown again as it was when its project is - not read again', async () => {
+  const { letGo, reads } = waitingInTwoProjects()
+  useApp.setState({ everyProject: true })
+  const all = useApp.getState().loadReadyChats()
+  expect(reads()).toHaveLength(3)
+  letGo()
+  await all
+  useApp.setState({ everyProject: false, projectId: 'p' })
+  await useApp.getState().loadReadyChats()
+  useApp.setState({ projectId: 'q' })
+  await useApp.getState().loadReadyChats()
+  expect(reads()).toEqual([])
+  expect(chats()).toEqual(['p1', 'p2', 'q1'])
+})
