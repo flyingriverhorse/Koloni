@@ -3318,8 +3318,7 @@ class AgentRunner(
         found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
         free = bool(found and found["allowed"])
         noted = self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
-        # (a sub-agent's first command that the judge looks at gets its copy first: the judge
-        # looks at the tree it runs in - K3 holds it there)
+        # (a sub-agent's first judged command gets its copy first: the judge sees its tree - K3)
         if owner and made is None and not free and not unasked:
             line = with_cwd(planned.command, planned.cwd_rel)
             if (
@@ -3347,8 +3346,7 @@ class AgentRunner(
                 place or ws.root,
                 context,
                 exempt=unasked or free,
-                # (a delete only in the scratch is no harm where it runs in the project itself)
-                scratch=None if owner else ctx.root,
+                scratch=None if owner else ctx.root,  # (a scratch delete: no harm - Q4)
             )
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
