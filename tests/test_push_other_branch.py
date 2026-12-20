@@ -421,3 +421,33 @@ def test_the_open_branchs_name_is_cleaned_and_cut_as_a_path():
     line = push_ask._open({"open": "a\u202eb" + "n" * 900, "branch": "other"})
     assert "\u202e" not in line and len(line) < push_ask.PATH_CHARS + 80, line
     assert line.endswith('- this push sends another branch, "other"'), line
+
+
+@pytest.mark.parametrize("line", ["git push", f"git push origin {BRANCH}"])
+def test_a_copy_whose_head_was_moved_onto_the_projects_branch_cannot_push_it(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    line,
+):
+    # (k-push-3 review: the hold is of the copy's own branch, by making - not of the branch checked
+    # out there: HEAD moved by hand onto the project's branch is no way round it)
+    from functools import partial
+
+    from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
+    from tests.test_push_judge import _sub_agent, answer_began, copy_of
+
+    client, _lead, judged, _executor = measured([text("ok")], [day("yes", "Push it.")], [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Push it.")
+    wait_run(client, cid, run_id)
+    answer_began(runner, pushed, monkeypatch, run_id)
+    made = copy_of(runner, pushed, monkeypatch)
+    git(made.root, "switch", "-q", "--ignore-other-worktrees", BRANCH)
+    ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
+    judged_ = partial(runner._risk_judged, exempt=False, cli=False)
+    found = (harms(line, False), None)
+    why, record = client.portal.call(judged_, ctx, line, ".", made.root, found)
+    assert record["why"] == COPY_OWN_BRANCH and judged.calls == [], record
+    assert not git(pushed.parent / ORIGIN, "branch", "--list", BRANCH)

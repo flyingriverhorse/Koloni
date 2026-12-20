@@ -1391,7 +1391,7 @@ def test_a_copy_made_after_origin_was_re_pointed_in_the_answer_pushes_nothing(
     assert "in this answer" in record["told"] and "turn" not in record["told"], record
 
 
-def test_a_copys_push_of_another_branch_is_not_in_hand_by_making(
+def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     judging,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
@@ -1412,9 +1412,11 @@ def test_a_copys_push_of_another_branch_is_not_in_hand_by_making(
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     line = "git push -u origin old-work"
     judged = partial(runner._risk_judged, exempt=False, cli=False)
-    client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
-    (asked,) = [one[0]["content"] for one in judge.calls]
-    assert 'branch: "old-work"' in asked and "in hand: no - " in asked, asked
+    why, record = client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
+    # (k-push-3 review: a copy pushes only its own branch - whatever HEAD was moved onto there)
+    from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
+
+    assert record["why"] == COPY_OWN_BRANCH and judge.calls == [], record
 
 
 def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
