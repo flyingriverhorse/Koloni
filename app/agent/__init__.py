@@ -1468,11 +1468,6 @@ class AgentRunner(
             self._take_say(run_id, ctx)
             if t.planning:
                 self._take_plan(run_id, ctx, bool(t.strongest))
-            else:
-                try:
-                    self._roles_not_opened(run_id, cid, ctx)
-                except Exception as exc:  # (it fails nothing of the turn)
-                    log.warning("run %s: roles named not checked: %r", run_id, exc)
         return status, error
 
     async def _lead_after(
