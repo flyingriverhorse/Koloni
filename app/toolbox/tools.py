@@ -566,7 +566,7 @@ def spawn_schema(roles, team=()) -> dict:
         "type": "string",
         "description": "Optional: the name of an agent of this turn whose report had "
         "findings. The sub-agent is given, under your task, those for its role (all of them "
-        "if none is).",
+        "if none is), a suggestion marked so.",
     }
     # (`on_branch`, ON_BRANCH_PROPERTY: where the project can have one.)
     return _fn("spawn_agent", description, properties, ["role", "task"])

@@ -148,15 +148,17 @@ def test_a_finding_is_blocking_unless_marked_a_suggestion_and_a_failing_test_alw
         ("old style", "Coder", True),
         ("test_greet fails", "Coder", True),
     ]
-    # Handed on are the blocking ones only; the Lead is told the suggestion is the user's.
-    assert "name it greeting" not in _carried(found, "Coder") and "greet says Helo" in _carried(
-        found, "Coder"
-    )
+    # Handed on are all of them, a suggestion marked so: what to hand on is the Lead's judgement
+    # (until 0.2.1 a suggestion was "the user's, not to hand on").
+    carried = _carried(found, "Coder")
+    assert "- name it greeting | kind: code | role: Coder | suggestion" in carried
+    assert "- greet says Helo | kind: code | role: Coder\n" in carried
     assert _hand_on(found) == (
-        "\n\nFindings to hand on: Coder (3)\n\nSuggestions for the user, not to hand on: 1"
+        "\n\nFindings to hand on: Coder (3)"
+        "\n\nSuggestions, yours to hand on or to tell the user of: 1"
     )
     assert _hand_on([f for f in found if not f["blocking"]]) == (
-        "\n\nSuggestions for the user, not to hand on: 1"
+        "\n\nSuggestions, yours to hand on or to tell the user of: 1"
     )
 
 

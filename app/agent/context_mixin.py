@@ -184,7 +184,7 @@ FINDINGS_PROMPT = (
     "{roles}. Mark blocking only what must change before the work is done - a bug, what was "
     "asked and not done, a security problem or a test or command that fails (both always "
     "blocking); a nicety, style or "
-    "idea is a suggestion: it is left to the user and sends no work back. "
+    "idea is a suggestion: whether it is done is the judgement of whoever opened you. "
     "With nothing found, end it with `Findings: none`. A finding is about the work "
     "you were given to check; what was already failing before it (an old broken test, say) is "
     "no finding: say it on a line of its own before that section, `Already failing before: "
@@ -217,8 +217,9 @@ NO_CHANGE_TOLD = (
 HAND_ON_PROMPT = (
     "A sub-agent's report may end with findings, each for a role: hand each blocking finding "
     "to the role it names, by opening that role with spawn_agent and findings_from set to the "
-    "agent that found it - one about what the user asked for; tell the user of the others and "
-    "of every suggestion, do not have them done. "
+    "agent that found it - one about what the user asked for; tell the user of the others. A "
+    "suggestion is yours to judge: hand it on the same way where it is worth doing, or tell "
+    "the user of it. "
     # Seen live: "Coder waits for your answer" of a Coder that had finished
     "A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "

@@ -184,6 +184,34 @@ def test_findings_from_gives_the_new_agent_its_role_s_findings_word_for_word(
     assert 'greet() prints "Helo"' in given[0]["content"]
 
 
+def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
+    make_client, wait_run, project_dir
+):
+    # (refused until 0.2.1: "they are the user's, not to hand on"; what to hand on is the Lead's)
+    _, model, _ = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            spawn("Reviewer", "Review hello.py"),
+            step(
+                call(
+                    "spawn_agent",
+                    {"role": "Coder", "task": "Do the rename", "findings_from": "Reviewer"},
+                    "s2",
+                )
+            ),
+            text("done"),
+        ],
+        Reviewer=[
+            text("Fine.\n\n## Findings\n- name it greeting | kind: code | role: Coder | suggestion")
+        ],
+        Coder=[text("renamed")],
+    )
+    first = model.calls_of["Coder"][0][1]["content"]
+    assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
+
+
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):
     _, model, _ = run(
         make_client,

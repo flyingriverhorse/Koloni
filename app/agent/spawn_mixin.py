@@ -24,7 +24,6 @@ from app.agent.model_gate import carried, for_agent, listed_as, on_list
 from app.agent.summary import (
     _SLASH,
     _agent_named,
-    _blocking,
     _carried,
     _hand_on,
     _lines_written_out,
@@ -727,11 +726,6 @@ class SpawnMixin:
                     f"findings_from: {found.name} has no findings to hand on - open "
                     f"{role.name} again without findings_from, and say in its task what "
                     f"{found.name} did"
-                )
-            if not _blocking(found.findings):
-                raise ToolError(
-                    f"findings_from: {found.name} left suggestions only - they "
-                    "are the user's, not to hand on"
                 )
             handed = found.id, _carried(found.findings, role.name)
             if not handed[1]:
