@@ -24,6 +24,7 @@ const done = () =>
 test.each([
   "Not pushed: feature/login → origin - KOLONİ's judge read no ask for it in your messages. Ask for it in a new message to push it.",
   'Force pushed main to origin: it dropped 1 commit origin\'s main held: "README: a line from someone else".',
+  "A force push of main to origin did not end well, but this repository's record of origin's branch shows it there: if it went, it dropped 1 commit origin's main held: \"theirs\".",
   'Force pushed main to origin: it dropped at least 1 commit origin\'s main held (this repository is a shallow clone: it cannot count further back): "theirs".',
 ])('KOLONİ’s push line stays in sight beside the fold: %s', line => {
   const state = done()

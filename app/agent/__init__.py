@@ -1486,7 +1486,7 @@ class AgentRunner(
     ) -> None:
         """The end of `execute`'s turn: put on record, then what is done after it."""
         with contextlib.suppress(Exception):  # (a push refused in it and not sent after)
-            self._not_pushed_said(ctx)
+            await self._not_pushed_said(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)

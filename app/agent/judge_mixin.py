@@ -490,11 +490,13 @@ class JudgeMixin:
         git writes its config) - what the agent is told after what git said; "" for no push."""
         return "\n" + await asyncio.to_thread(push_judge.set_upstream, push) if push else ""
 
-    def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
+    async def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
         """At the answer's end: KOLONİ's line in the chat of each push or pull request refused in it
         and not sent after (`push_ask.not_pushed`, by its commands' records in order) - the
         record's to say, not the model's (k-push-2 G104) - and of each force push that went and
-        dropped commits of the remote's branch (`push_ask.dropped_lines`, k-push-4 G118)."""
+        dropped commits of the remote's branch (`push_ask.dropped_lines`, k-push-4 G118), or that
+        did not end well where the remote's branch shows it there all the same (`push_judge.
+        reached`, read in a thread: k-push-4 review S5)."""
         with self._factory() as session:
             rows = session.execute(
                 select(Command.judged, Command.status, Command.exit_code)
@@ -502,7 +504,13 @@ class JudgeMixin:
                 .order_by(literal_column("commands.rowid"))
             ).all()
         records = [(judged, status == "exited" and code == 0) for judged, status, code in rows]
-        for said in [*push_ask.dropped_lines(records), push_ask.not_pushed(records)]:
+        reached = []  # (only a force push that dropped commits and did not end well is read)
+        for judged, ended in records:
+            push = judged.get("push") if isinstance(judged, dict) else None
+            looks = not ended and isinstance(push, dict) and bool(push_ask.dropped(push))
+            reached.append(looks and await asyncio.to_thread(push_judge.reached, push or {}))
+        dropped = push_ask.dropped_lines(records, reached)
+        for said in [*dropped, push_ask.not_pushed(records)]:
             if said:
                 self._koloni_line(ctx.cid, ctx.run_id, said)
 

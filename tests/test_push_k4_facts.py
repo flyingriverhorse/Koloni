@@ -342,3 +342,44 @@ def test_a_dropped_commits_subject_cannot_close_kolonis_quote():
     ]
     row = decisions._pushed_row("c1", record, decisions.utc(now()), ("c", "chat"), ("exited", 0))
     assert f"newest first: {quoted} - on KOLONİ's" in row.what, row.what
+
+
+def _forced(drops_at="a1"):
+    drops = {"at": drops_at, "count": 2, "commits": ["theirs", "older"]}
+    push = {"branch": "x", "to": "x", "remote": "origin", "force": True, "drops": drops}
+    return {"kind": "risk", "verdict": "fine", "push": {**push, "at_remote": "a1"}}
+
+
+def test_a_force_push_that_timed_out_but_reached_the_remote_says_what_it_dropped_if_it_went():
+    # (k-push-4 review S5: a force push whose command timed out may have reached origin all the
+    # same - this repository's ref of origin's branch shows it there: its line is said)
+    record = _forced()
+    assert push_ask.dropped_lines([(record, False)], [True]) == [
+        "A force push of x to origin did not end well, but this repository's record of origin's "
+        "branch shows it there: if it went, it dropped 2 commits origin's x held, newest first: "
+        '"theirs", "older".'
+    ]
+    assert push_ask.dropped_lines([(record, False)], [False]) == []
+    assert push_ask.dropped_lines([(record, False)]) == []
+
+
+def test_the_answers_end_reads_whether_a_force_push_that_did_not_end_well_reached_the_remote(
+    monkeypatch,
+):
+    # (`_not_pushed_said`: `push_judge.reached` read in a thread, only for such a push)
+    from contextlib import nullcontext
+
+    rows = [(_forced(), "timed_out", None), (_forced(), "exited", 0), ({"verdict": "x"}, "x", 1)]
+    asked, said = [], []
+    session = SimpleNamespace(execute=lambda _query: SimpleNamespace(all=lambda: rows))
+    monkeypatch.setattr(push_judge, "reached", lambda push: asked.append(push) or True)
+    runner = SimpleNamespace(
+        _factory=lambda: nullcontext(session),
+        _koloni_line=lambda _cid, _run, line: said.append(line),
+    )
+    ctx = SimpleNamespace(cid="c", run_id="r")
+    asyncio.run(JudgeMixin._not_pushed_said(runner, ctx))  # ty: ignore[invalid-argument-type]
+    assert len(asked) == 1 and [line[:22] for line in said] == [
+        "A force push of x to o",
+        "Force pushed x to orig",
+    ], said

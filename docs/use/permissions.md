@@ -1161,7 +1161,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   origin's main held: "README: a line from someone else" - on KOLONİ's judge's reading …"), and a line
   of KOLONİ's own at the answer's end that stays in sight beside its folded steps ("Force pushed main
   to origin: it dropped 1 commit origin's main held: "README: a line from someone else"." - the
-  newest three subjects, and how many more).
+  newest three subjects, and how many more). One whose command timed out or was stopped, where this
+  repository's record of origin's branch shows the commit it sent there, has the line too: "A force
+  push of main to origin did not end well, but this repository's record of origin's branch shows it
+  there: if it went, it dropped 1 commit …".
 - **Its no**: the push is refused - no card - and the agent is told why, and not to try again: "KOLONİ
   did not push: <why>. A push leaves this machine and goes only where the user's own words in this
   chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this

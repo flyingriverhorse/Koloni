@@ -725,6 +725,13 @@ DROPPED_IF = (
     "if it went, it dropped {count} {commits} {remote}'s {name} held{never}{shallow}{subjects}"
 )
 DROPPED_LINE = "Force pushed {name} to {remote}: {dropped}."
+# ...of one whose command did not end well (timed out, stopped) where this repository's ref of the
+# remote's branch shows the commit it sent there (`push_judge.reached` - k-push-4 review S5: it
+# may have reached the remote all the same); KOLONİ cannot tell it went: `DROPPED_IF`'s words.
+DROPPED_REACHED = (
+    "A force push of {name} to {remote} did not end well, but this repository's record of "
+    "{remote}'s branch shows it there: {dropped}."
+)
 MOST_DROPPED = 3
 # ...counted in a shallow clone (`drops.shallow`, `push_judge.drops_here`: k-push-4 review M1 - git
 # counts nothing past its edge, so the count is the least it may be).
@@ -782,18 +789,24 @@ def _never(drops: dict, shallow: bool) -> str:
     return AT_LEAST.format(count=never) if shallow else str(never)
 
 
-def dropped_lines(records: Sequence[tuple[object, bool]]) -> list[str]:
+def dropped_lines(
+    records: Sequence[tuple[object, bool]], reached: Sequence[bool] = ()
+) -> list[str]:
     """KOLONİ's lines of an answer's force pushes that went and dropped commits of the remote's
-    branch (`DROPPED_LINE`), from its commands' records in order (`not_pushed`'s)."""
+    branch (`DROPPED_LINE`), from its commits' records in order (`not_pushed`'s) - and of those
+    whose command did not end well where `reached` (one for each record) says the remote's branch
+    shows it there (`DROPPED_REACHED`)."""
     lines = []
-    for judged, ended in records:
+    for at, (judged, ended) in enumerate(records):
         record = judged if isinstance(judged, dict) else {}
         push = record.get("push")
-        if record.get("verdict") != "fine" or not ended or not isinstance(push, dict):
+        there = not ended and at < len(reached) and reached[at]
+        if record.get("verdict") != "fine" or not (ended or there) or not isinstance(push, dict):
             continue
-        if said := dropped(push):
+        line, form = (DROPPED_LINE, DROPPED) if ended else (DROPPED_REACHED, DROPPED_IF)
+        if said := dropped(push, said=form):
             name, remote = _clean(push.get("to") or push.get("branch")), _clean(push.get("remote"))
-            lines.append(DROPPED_LINE.format(name=name, remote=remote or "origin", dropped=said))
+            lines.append(line.format(name=name, remote=remote or "origin", dropped=said))
     return lines
 
 
@@ -1013,10 +1026,11 @@ def _rewritten(fact: dict) -> str:
 def brought(push: dict) -> tuple[int, list[str]]:
     """How many of the commits a push sends other branches held as the answer began, and their
     names (`push.brought`); (0, []) for none or no such fact."""
-    fact = push.get("brought") if isinstance(push.get("brought"), dict) else {}
-    count = fact.get("count") if isinstance(fact.get("count"), int) else 0
-    names = fact.get("names") if isinstance(fact.get("names"), list) else []
-    return max(count, 0), [str(one) for one in names]
+    found = push.get("brought")
+    fact: dict = found if isinstance(found, dict) else {}
+    count, names = fact.get("count"), fact.get("names")
+    listed = [str(one) for one in names] if isinstance(names, list) else []
+    return (count if isinstance(count, int) and count > 0 else 0), listed
 
 
 def _brought(push: dict) -> str:
