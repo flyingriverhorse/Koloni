@@ -22,6 +22,7 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.executors.host import copy_python_path
 from app.judge.risk_judge import REFUSED
 from app.main import create_app
+from app.shell import command_facts
 from app.shell.command_runner import CommandRunner
 from app.workspace import copies
 from app.workspace.claims import Claims
@@ -812,7 +813,8 @@ def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project
     make_client, wait_run, project_dir, settings_env, judge_first
 ):
     """No dependency folder to go through, before the copy is made or after; and KOLONİ on
-    its own repository: its runtime (the copy, a skill's script) is not the project's."""
+    its own repository: its runtime (the copy, a skill's script) is not the project's - a line
+    that names that runtime itself is KOLONİ's data limit (M3 of the security re-check)."""
     runtime = project_dir / "runtime"
     settings_env["KOLONI_RUNTIME_ROOT"] = str(runtime)
     (project_dir / "build").mkdir()
@@ -828,10 +830,11 @@ def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project
     )
     snap = wait_run(client, cid, run_id)
     # (K-fullauto-sorma: the delete is judged at Full auto for deleting, not for the copy - the
-    # judge is told nothing of a dependency folder or the project, nor of KOLONİ's runtime there)
-    assert judge.facts == {"rmdir build": [], own: []}, judge.facts
+    # judge is told nothing of a dependency folder or the project)
+    assert judge.facts == {"rmdir build": []}, judge.facts
     assert snap["commands"][0]["danger"] == "Deletes files or disks."
-    assert [st for _c, st in commands(snap)] == ["exited", "exited"]
+    assert [st for _c, st in commands(snap)] == ["exited", "refused"]
+    assert snap["commands"][1]["judged"]["why"] == command_facts.KOLONI_DATA, snap["commands"][1]
 
 
 def test_a_command_in_a_project_too_big_to_copy_runs_in_the_project(

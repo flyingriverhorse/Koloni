@@ -84,22 +84,20 @@ def test_the_rest_of_the_runtime_root_and_the_names_alone_are_not_its(places, mo
         "ls -la",
         "cat README.md",
         f"cat {project}/README.md",
-        f"ls {runtime}",
         f"ls {runtime}/logs",
+        f"ls {runtime}/logs/x.log",
         f"ls {runtime}/data2",
         'grep -r "koloni.db" app/',
         "grep -rn koloni.db app/ tests/",
-        "echo $KOLONI_RUNTIME_ROOT",
-        "echo %KOLONI_RUNTIME_ROOT%",
         "sqlite3 koloni.db .tables",  # (a project's own file of that name)
         "sqlite3 --db=./koloni.db .tables",
         'git commit -m "fix the koloni.db path"',
         'find . -name "*.py"',
         'grep -rn "koloni.db\\|KOLONI_RUNTIME_ROOT" app/',
-        "python -c \"import os; print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
         "cat <<'EOF' > notes.md\nKOLONI keeps koloni.db in data/\nEOF",
         "ls /*",
-        "ls ../..",
+        "ls ..",
+        "cd ..; ls",
     ):
         assert limit(line, project, runtime) == "", line
         assert limit(line, project, runtime, cwd="sub") == "", line
@@ -131,6 +129,63 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
     assert limit(line, project, runtime) == command_facts.KOLONI_DATA
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (the root itself, or a parent of it taken whole - M3 of the security re-check)
+        "grep -ra sk- {rt}",
+        "cp -r {rt} x",
+        "tar cf x.tar {rt}",
+        "find {rt} -name '*.db' -exec cat {{}} +",
+        "rm -rf {rt}",
+        "mv {rt} rt2",
+        "cp -r evil/. {rt}/",
+        "tar xf e.tar -C {rt}",
+        "robocopy evil {rt} /E",
+        "ls {rt}",
+        "grep -r sk- {up}",
+        "tar cf x.tar {up}",
+        "rm -rf {up}",
+        # (a `cd` wherever it stands in its part)
+        "cd /d {rt} & cd data & type *",
+        "(cd {rt}; cd data; cat *)",
+        "{{ cd {rt}; cd data; cat *; }}",
+        "cd {rt} 2>/dev/null; cd data; cat *",
+        "builtin cd {rt}; cd data; cat *",
+        "cd {up}; cd koloni-runtime-folder; cd data; cat *",
+        # (KOLONİ's own variable, in each shell's form)
+        'cd $KOLONI_RUNTIME_ROOT; cd data; sqlite3 kolo*.d? "update x"',
+        "tar cf x.tar $KOLONI_RUNTIME_ROOT",
+        "echo $KOLONI_RUNTIME_ROOT",
+        "echo %KOLONI_RUNTIME_ROOT%",
+        'sqlite3 (Join-Path $env:KOLONI_RUNTIME_ROOT "data\\koloni.db")',
+        "python -c \"import os; print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
+        # (S2: what KOLONİ itself runs from)
+        "echo x > {rt}/local-server.json",
+        "cp hook {rt}/server-homes/claude/settings.json",
+    ],
+)
+def test_the_root_itself_its_parent_taken_whole_and_its_variable_are_held(
+    places, line, monkeypatch
+):
+    root, runtime = places
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
+    said = line.format(rt=runtime, up=runtime.parent)
+    assert limit(said, root, runtime) == command_facts.KOLONI_DATA, said
+
+
+def test_a_link_to_the_root_is_held(places):
+    root, runtime = places
+    linked(runtime, root / "r")
+    try:
+        for line in ("grep -ra sk- r", "cp -r r x", "cd r; cd data; cat *", "cat r/*/k*"):
+            assert command_facts.limit_at(line, ".", root=root, runtime=runtime) == (
+                command_facts.KOLONI_DATA
+            ), line
+    finally:
+        unlinked(root / "r")
+
+
 def test_a_link_into_the_data_folder_is_its_limit(places):
     root, runtime = places
     linked(runtime / "data", root / "d")
@@ -159,9 +214,10 @@ def test_ordinary_lines_and_an_agents_copy_are_not_its(places):
     for line in ("ls ..", "git status", "pytest -q", "cat ../other/README.md", "rm -rf build"):
         assert limit(line, root, runtime) == "", line
     copy = runtime / "copies" / "c1"
-    for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q", "ls ../.."):
+    for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q"):
         assert limit(line, copy, runtime) == "", line
-    assert limit("ls ../../data", copy, runtime) == command_facts.KOLONI_DATA
+    for line in ("ls ../../data", "ls ../.."):  # (M3: the root itself named is held too)
+        assert limit(line, copy, runtime) == command_facts.KOLONI_DATA, line
 
 
 @pytest.mark.parametrize("state", ["on", "off"])
