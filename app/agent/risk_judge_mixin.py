@@ -19,6 +19,7 @@ from sqlalchemy import func, literal_column, select
 
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
+from app.agent.judge_mixin import unshown_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
 from app.db.judge_models import JudgeAllowed
@@ -874,6 +875,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops", "open")):
             return self._push_refused(MOVED_PUSH, push=pushed)
+        # (the secrets it sends as origin itself says what it holds - this repository's refs of it
+        # are files any script may write: one it was not shown is asked again, shown it; the s3a
+        # fix round, the sibling's finding (b))
+        if not asked.no and (
+            more := await asyncio.to_thread(unshown_secrets, again, asked.secrets)
+        ):
+            asked = await self._push_leave(ctx, {**again, "secrets": more})
+            if asked.no:
+                no = not asked.held
+                return self._push_refused(asked.no, asked.model, no, push=again, said=asked.said)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
