@@ -221,6 +221,28 @@ def test_a_call_that_stages_one_file_and_refuses_another_says_a_patch_holds_the_
     ], said
 
 
+def test_a_file_whose_writes_are_all_committed_has_nothing_of_its_own_and_the_call_goes_on(
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    # (review: the chat wrote lib.js and committed it, the user edited it since; with no write left
+    # since HEAD the check after the replay raised - "went wrong" - and test.js, staged whole
+    # before it in the same call, stayed staged with nothing said)
+    committed(repo, HEAD)
+    committed(repo, "test\n", "test.js")
+    mine = wrote(repo, HEAD, HEAD + OWN)
+    run(repo, "commit", "-qam", "its own")
+    users(repo, TODO + HEAD + OWN)
+    rows = {"lib.js": [mine], "test.js": [wrote(repo, "test\n", "test\nmore\n", "test.js")]}
+    said = staged_own(repo, monkeypatch, rows, ["lib.js", "test.js"])
+    assert said.splitlines() == [
+        "Staged 1: test.js",
+        own_stage.not_staged("lib.js", own_stage.WHY_NONE),
+    ], said
+    assert index(repo) == (HEAD + OWN).encode()
+    assert own_stage._own(["a\n"], ["a\n", "u\n"], []) == ["a\n"]  # (its smallest form)
+
+
 def test_a_file_it_never_wrote_stages_nothing(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     users(repo, TODO + HEAD)
