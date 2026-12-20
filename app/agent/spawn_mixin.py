@@ -395,7 +395,7 @@ class SpawnMixin:
         if at is None or not session.get_one(Run, head).by_user:  # (no message: none named)
             return frozenset()
         said = said if typed is None or pasted is None else typed_said(typed, pasted)
-        said += "\n" + lead_questions.users_answers(session, chain)
+        said = f"{said or ''}\n{lead_questions.users_answers(session, chain)}"
         made = Role.created_by_agent.is_(False) | (Role.created_at < at)  # (a tie: not named)
         return names_said(session.scalars(select(Role.name).where(made)), said)
 
