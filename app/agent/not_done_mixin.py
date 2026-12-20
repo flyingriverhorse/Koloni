@@ -53,8 +53,8 @@ class NotDoneMixin:
         """No allowance is ever given (0.2.1): always empty."""
         return {}
 
-    def _allowed_once(self: "AgentRunner", ctx: Ctx, key: tuple) -> bool:
-        """No call is ever allowed once (0.2.1)."""
+    def _allowed_once(self: "AgentRunner", ctx: Ctx, key: tuple) -> dict | bool:
+        """No call is ever allowed once (0.2.1). (Its old type kept: its caller casts it.)"""
         del ctx, key
         return False
 
