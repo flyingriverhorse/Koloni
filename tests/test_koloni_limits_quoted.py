@@ -36,7 +36,6 @@ def test_words_in_quotes_are_no_limit(line):
         ("python -c \"import shutil; shutil.rmtree('.koloni')\"", command_facts.KOLONI_REACH),
         ('rm -rf ".koloni "', command_facts.KOLONI_REACH),  # (no words: Windows trims its end)
         ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
-        ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("rm -rf '.k*'", command_facts.KOLONI_WRITE),
         # (a quote it cannot pair surely - escaped, doubled, cmd's `'` - reads the line whole)
         ('echo "a \\" b"; rm -rf .koloni; echo "c d"', command_facts.KOLONI_REACH),

@@ -411,6 +411,44 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
+test('in a project’s chat the rail counts that project’s waiting chats, and only they are read; All projects picked on Chats reads the rest at once', async () => {
+  const asking = (id: string, projectId: string) => ({
+    conversation_id: id,
+    title: `chat ${id}`,
+    merges_pending: 0,
+    turn: null,
+    project_id: projectId,
+    agents: [
+      { id: `l-${id}`, name: 'Lead', status: 'waiting_approval', holds: [], changes_to_approve: 0, questions: 1 },
+    ],
+  })
+  const read = (id: string, projectId: string) => ({
+    ...snapshot,
+    conversation: { ...conversation, id, project_id: projectId },
+    runs: [run(`r${id}`, 'waiting_approval')],
+    questions: [question(`q${id}`, `r${id}`)],
+  })
+  const everywhere = { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: [] as unknown[] }
+  everywhere.conversations = [asking('x', 'p'), asking('z', 'q')]
+  const fetch = vi.fn(async (url: string) =>
+    answer(url, {
+      '/api/board': everywhere,
+      '/api/conversations/x': read('x', 'p'),
+      '/api/conversations/z': read('z', 'q'),
+    }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const readOf = (id: string) => fetch.mock.calls.filter(([url]) => url.startsWith(`/api/conversations/${id}?`))
+  render(<App />)
+  expect(await screen.findByText('1 waiting')).toBeInTheDocument()
+  expect(readOf('x')).toHaveLength(1)
+  expect(readOf('z')).toHaveLength(0)
+  // (Picked on Chats: no Board reading in between.)
+  act(() => useApp.setState({ everyProject: true }))
+  expect(await screen.findByText('2 waiting')).toBeInTheDocument()
+  expect(readOf('z')).toHaveLength(1)
+})
+
 test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(

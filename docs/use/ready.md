@@ -14,6 +14,17 @@ question off.
 
 ## Where you see what waits
 
+Since 0.2.1 what waits is shown **by the open project**, as [Chats](chats.md) lists its chats: Work, the
+panel, the rail's count and "2 more wait elsewhere" are the open project's - its chats' cards, its To-do
+and its memory -, and only its waiting chats are read. In a plain chat (one with no folder), or with no
+chat open, they are every project's chats' (To-do and memory are always the open project's). Pick
+**All projects** on the Chats page to see every project's chats here too; that one choice holds until KOLONİ is reloaded, which starts on the project again. A plain
+chat's cards are not shown in a project's Work: they are under **All projects**, as on Chats.
+
+Something that waits in a project that is not open is not lost: the **bell** says when it begins to
+wait while KOLONİ is open ("Orchestrator waits for you · …"), that project's tab over the canvas, where it has one, has an orange dot while one of its chats waits,
+and Chats under **All projects** says "Waits for your word" on its row.
+
 - **Work** on the left rail. When something waits, it shows the count. Its page has two tabs:
   **Ready for you** - what waits for your word and **Decided for you**, what was
   decided for you in the project, with **OK** and **Change** (see [Decisions](decisions.md)) - and
@@ -45,7 +56,8 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
   kept card's copy to take in), then one line on what was decided for you in
   the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
-- **Elsewhere** lists what waits in other chats, the To-do list and memory.
+- **Elsewhere** lists what waits in the project's other chats, its To-do list and memory (every
+  project's chats under **All projects**, or in a plain chat).
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
 <video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, the panel answers this chat, the page lists the other, and Open chat answers it there"></video>
@@ -69,7 +81,8 @@ Some ways in open a tab of their own:
 
 **Ready for you**, from the top:
 
-- **The greeting** and one line: how many things wait for your word.
+- **The greeting** and one line: how many things wait for your word. Over the greeting, "Ready for
+  you · this project" while it shows the open project's.
 - **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**, **Web request**, **New agent**, **New skill**,
   **Outside the folder**, **Plan**, **Take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
   proposal** or **Suggestion** (a **Command** row is gone since 0.2.1: a command waits on no card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
@@ -77,7 +90,7 @@ Some ways in open a tab of their own:
   you - a sub-agent's question goes to the Orchestrator since 0.2.1), "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
   The buttons over the list show one kind at a time: **All**, **Chats**, **To-do**, **Memory** and
-  **Other folders**. When new To-do tasks are proposed, **Approve all** approves
+  **Other folders** (other projects' chats: there are some only under **All projects**). When new To-do tasks are proposed, **Approve all** approves
   them one by one.
 - **Decided for you**: the project's decisions, with **OK** and **Change** - see
   [Decisions](decisions.md).
@@ -108,7 +121,8 @@ To-do lists them under its cards.
 
 What waits:
 
-- **Chat cards** from every chat, including chats in other folders.
+- **Chat cards** from every chat of the open project; under **All projects**, or in a plain chat, from
+  every chat, including chats in other folders.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
   once, a row of **Decided for you**; it waits here as a proposal only where its words read like orders

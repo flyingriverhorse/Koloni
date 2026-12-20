@@ -633,14 +633,14 @@ def test_a_shells_dash_e_hides_no_script(judging, wait_run, project_dir):
 
 def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project_dir):
     # (M1: four 3,900-character commits made a 16,874-character prompt; a refused 20,000-
-    # character line rode in too - since M2 of the re-check it is too long for KOLONİ's own limits:
-    # refused before any judge)
+    # character line rode in too - its length is no limit (the owner, 24 Dec 2026): asked, told it
+    # is unread, and refused by the judge)
     giant = "python -c 1 " + "G" * 20000
     long = [f'git commit -m "{"B" * 3900}{n}"' for n in range(4)]
     client, _lead, judge, _executor = judging(
         [cmd(giant, id="k0"), *(cmd(one, id=f"c{n}") for n, one in enumerate(long))]
         + [cmd("python gen.py", id="k9"), text("done")],
-        [said("fine")],
+        [said("risky"), said("fine")],
         [Script([])] * 5,
     )
     _, cid, run_id = go(client, project_dir)
@@ -648,10 +648,11 @@ def test_earlier_commands_are_those_that_ran_each_cut(judging, wait_run, project
     # CI runner, measuring coverage, the turn went past 80 s. What it sends the judge is tested
     # here, not how fast.
     snap = wait_run(client, cid, run_id, timeout=60)
-    (prompt,) = (one[0]["content"] for one in judge.calls)
+    first, prompt = (one[0]["content"] for one in judge.calls)
+    assert "G" * 4001 not in first  # (the giant line itself: shown cut, refused)
     (giant_row,) = [c for c in snap["commands"] if c["command"] == giant]
-    assert giant_row["status"] == "refused", giant_row
-    assert giant_row["judged"]["why"] == command_facts.TOO_LONG_TO_CHECK, giant_row
+    assert giant_row["status"] == "refused" and not giant_row["judged"].get("not_run"), giant_row
+    assert command_facts.too_long(giant)[0][1] in giant_row["judged"]["facts"], giant_row
     assert "GGGG" not in prompt and prompt.count(" …cut") == 4 and len(prompt) < 6000
 
 
@@ -992,7 +993,8 @@ def test_a_long_command_or_an_agents_program_with_orders_is_judged_with_its_fact
 ):
     # (Q1, the owner: a line too long is shown cut, words that read like orders are a fact - the
     # judge is asked and told so; never a refusal of KOLONİ's)
-    long = "python -c 1 " + "x" * 4001
+    # (in whole commands: one command past 4,000 characters is too long to check, a code limit)
+    long = "python -c 1; echo " + "x" * 3500 + "; echo " + "y" * 1001
     steps = [write("gen.py", planted), cmd("python gen.py")] if planted else [cmd(long)]
     client, _lead, judge, executor = judging([*steps, text("left")], [said("risky")], [])
     _, cid, run_id = go(client, project_dir)
@@ -1005,7 +1007,7 @@ def test_a_long_command_or_an_agents_program_with_orders_is_judged_with_its_fact
     assert want in refused["judged"]["facts"] and refused["status"] == "refused"
     (prompt,) = (one[0]["content"] for one in judge.calls)
     assert f"- {want}" in prompt and executor.started == []
-    assert ("x" * 4001) not in prompt
+    assert ("y" * 1001) not in prompt
 
 
 def test_the_gate_stands_aside_where_exempt(judging, monkeypatch, project_dir):

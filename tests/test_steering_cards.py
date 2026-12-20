@@ -276,7 +276,17 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     # (0.2.0: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
     # change's own card)
-    snap = until(client, cid, lambda s: s["file_changes"] and HARM in asked)
+    # (each agent's copy said too: on Linux 3.13 the Tester's was still None when the change and
+    # the judge's call had come - its record is written a moment after it starts)
+    snap = until(
+        client,
+        cid,
+        lambda s: (
+            s["file_changes"]
+            and HARM in asked
+            and all(agent(s, name)["copy"] for name in ("Coder", "Tester"))
+        ),
+    )
     card = snap["file_changes"][0]
     assert card["status"] == "proposed" and snap["merges"] == []
     assert agent(snap, "Coder")["copy"] == agent(snap, "Tester")["copy"] == {"state": "no_branch"}

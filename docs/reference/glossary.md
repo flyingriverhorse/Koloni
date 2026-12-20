@@ -211,7 +211,8 @@ KOLONİ's own words, as they appear on screen.
   [Reading a page](../tools/built-in.md#reading-a-page).
 
 **Ready for you**
-: The panel and page that list everything waiting for your word. The panel lists the open chat's in two
+: The panel and page that list everything waiting for your word in the open project (every project's in a
+  plain chat, or with **All projects** picked on Chats). The panel lists the open chat's in two
   parts, **Needs your answer** and **Ready to take in**, then what waits elsewhere. The page holds
   **Waiting for your word** in one list and **Decided for you** - what was decided for you
   in the project ([Decisions](../use/decisions.md)) - with To-do beside them

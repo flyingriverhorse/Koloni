@@ -6,6 +6,8 @@ the code an interpreter is handed (`node -e "…process.env…"`, `child.kill()`
 reads that code whole, and KOLONİ's word look cannot tell what it does (`without_code`)."""
 
 import fnmatch
+import glob
+import itertools
 import os
 import re
 from collections.abc import Sequence
@@ -46,6 +48,7 @@ from app.shell.commands import (
     standing_names,
     with_cwd,
 )
+from app.shell.own_data import as_shell_splits
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
 
@@ -54,7 +57,7 @@ from app.workspace import INSTRUCTION_FILES
 # (`risk_judge.GUIDANCE`).
 KINDS = (
     *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
-    "lands",
+    *("lands", "own_data", "sweep"),
 )
 
 SECRET_NAMED = "it names a file named like a secret: {names}"
@@ -83,6 +86,17 @@ SCRATCH_NOT_KNOWN = (
     "scratch, from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
+# A delete of all of the folder, or of everything git ignores (`_sweeps_top`, `_lists_and_sweeps`):
+# no code limit (the owner, 24 Dec 2026) - a harm, told so, and asked.
+SWEEPS = (
+    "it deletes all of the folder, or everything git ignores - KOLONİ's own .koloni folder with it"
+)
+# ...and, where a part takes a folder whole, one that holds KOLONİ's own data folder (M3 of the
+# third pass: no limit, `grep -r foo .` in KOLONİ's checkout is ordinary - the judge weighs it).
+HOLDS_DATA = (
+    "it names, in a recursive copy, search, archive, delete or move, a folder that holds KOLONİ's "
+    "own data folder: {names}"
+)
 # Where a harm's path goes through a link (C2 of the s3a fix round: measured, so told - a scratch
 # path that is a junction to `src` deletes `src`): `link_reads.landings`, each as "<named> lands at
 # <where>".
@@ -135,10 +149,6 @@ KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which
 KOLONI_REACH = (
     "it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only "
     "a read"
-)
-KOLONI_SWEEP = (
-    "it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules "
-    "and record, with them"
 )
 STOPS_KOLONI = "it may stop KOLONİ itself"
 # ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
@@ -206,7 +216,9 @@ def _said(names: list[str]) -> str:
     return as_json(shown[:MOST_NAMES] + ([f"and {more} more"] if more > 0 else []))
 
 
-def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
+def line_facts(
+    line: str, roots: Sequence[Path] = (), runtime: Path | None = None
+) -> list[tuple[str, str]]:
     """What KOLONİ's own look finds in a line the judge is told of (`line` as it runs),
     each (kind, sentence), every one - not only the first an old card said: a secret's name
     (`names_secret`'s words, a run's key, a sign-in folder's variable), a file that steers later
@@ -221,7 +233,9 @@ def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
     an ordinary path beside the project is none, so it costs no judge's call), the user's settings
     it changes outside the project (`SETTINGS_CHANGED`) and a path built from a variable - an
     absolute path inside `roots` (where the line works, the project) is none, nor a word in a `#`
-    comment, a sed / awk script, a device or a tool's switch. None
+    comment, a sed / awk script, a device or a tool's switch; a folder that holds KOLONİ's own data
+    (`runtime`, this app's runtime root) taken whole (`own_data.holders`: `roots`' first is where
+    the line works); a delete of all of the folder or of everything git ignores (`SWEEPS`). None
     from the code an interpreter is handed (`without_code`). `.koloni` changed is no fact:
     `limit`."""
     plain = without_code(line)
@@ -243,6 +257,11 @@ def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
         built = [one for one in found if one[0] == "unread"]
         outside = [*built, *outside, *(one for one in found if one[0] != "unread")]
     facts += outside
+    shell = as_shell_splits(line)
+    if _sweeps_top(shell) or _lists_and_sweeps(shell):
+        facts.append(("sweep", SWEEPS))
+    if found := own_data.holders(line, roots[0] if roots else None, runtime):
+        facts.append(("own_data", HOLDS_DATA.format(names=_said(found))))
     if _SETTINGS.search(plain):
         facts.append(("outside", SETTINGS_CHANGED))
     return facts
@@ -462,9 +481,7 @@ def limit(
     shell = as_shell_splits(line)
     if changed := _changes_koloni(shell):
         return changed
-    if _sweeps_top(shell) or _lists_and_sweeps(shell):
-        return KOLONI_SWEEP
-    if harms(shell, False) and _globs_koloni(shell):
+    if _globs_koloni(shell) and harms(shell, False):  # (harms is the slower look)
         return KOLONI_WRITE
     plain = without_code(shell)
     if _SHUTS_DOWN.search(plain):
@@ -478,7 +495,7 @@ def limit(
 # A line that shuts the machine or the session down (`shutdown /a`, `shutdown -c` cancel one: none).
 _SHUTS_DOWN = re.compile(
     r"(?i)(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:shutdown(?:\.exe)?(?!\s+(?:/a|-a|-c)\b)|restart-computer|stop-computer"
-    r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl\s+(?:poweroff|reboot"
+    r"|reboot|poweroff|halt|logoff(?:\.exe)?|logout|init\s+[06]|systemctl(?:\s+-\S+)*\s+(?:poweroff|reboot"
     r"|halt|suspend|hibernate|kexec)|rundll32(?:\.exe)?\s+\S*user32\S*,\s*lockworkstation)(?![\w-])"
 )
 # A stop by an id written out: taskkill's /PID, kill's, Stop-Process's -Id.
@@ -553,18 +570,14 @@ def limit_at(
     root: Path | None = None,
     runtime: Path | None = None,
 ) -> str:
-    """`limit` of `command` run in `cwd` of `root` - the whole line, in windows (`_windows`; past
-    MOST_CHECKED characters it is too long to check: `TOO_LONG_TO_CHECK`) - and, where none, a
-    path it names that lands in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`).
-    Blocking."""
-    if len(command) > MOST_CHECKED:
-        return TOO_LONG_TO_CHECK
-    if len(command) > MOST_READ and own_data.reaches(with_cwd(command, cwd), root, runtime):
-        return KOLONI_DATA  # (the data folder's look is no parser's: the whole line)
-    windows = _windows(command)
-    if windows is None:
-        return TOO_LONG_TO_CHECK
-    for window in windows:
+    """`limit` of `command` run in `cwd` of `root` - as far as the limits read it (`_windows`: what
+    they do not read is no limit of its length - such a line is longer than MOST_READ, told so and
+    asked, `too_long`) - and, where none, a path it names that lands in `.koloni` through a link
+    (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    long = len(command) > MOST_READ
+    if long and own_data.reaches(with_cwd(_cut(command), cwd), root, runtime):
+        return KOLONI_DATA  # (the data folder's look is no parser's: the line as far as it goes)
+    for window in _windows(command):
         if why := limit(with_cwd(window, cwd), off, urls, root, runtime):
             return why
     if root is None:
@@ -574,77 +587,69 @@ def limit_at(
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
 
 
-# The most of a line the code limits read (M2 of the security re-check: past MOST_READ they read
-# its windows); a longer line is refused as too long to check - 16 KB was read in 2.3 s at most.
-MOST_CHECKED = 16_000
-TOO_LONG_TO_CHECK = "it is longer than KOLONİ can check for its own limits: split it"
-# A program and its switches before the words of a part longer than a window (`_windows`).
-_HEAD = re.compile(r"\s*\S+(?:\s+[-/]\S*){0,20}")
+# The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s at
+# worst): past it, or past what they can read surely (`_windows`), a line is read no further. Its
+# length is no limit (the owner, 24 Dec 2026): what is not read is the `unread` fact (`too_long`).
+MOST_LIMITED = 16_000
 
 
-def _windows(command: str) -> list[str] | None:
-    """`command` for the limits in windows of about MOST_READ characters (M2 of the security
-    re-check: padding of 4 KB hid what came after it): whole parts together, cut only where a part
-    ends (its `;`, `&&` or `|` kept), each after every `cd` part before it; a part longer than a
-    window in pieces of its words, each after the part's program and switches (a word longer than
-    a window in overlapping pieces: `_chopped`). None - too long to check - for `cd` parts that
-    fill a quarter of one."""
-    if len(command) <= MOST_READ:
-        return [command]
-    ends = [found.end() for found in _PARTS.finditer(command)]
-    pieces = [
-        command[start:end] for start, end in zip([0, *ends], [*ends, len(command)], strict=True)
+def holds_data(
+    command: str, cwd: str | None, root: Path | None, runtime: Path | None = None
+) -> list[tuple[str, str]]:
+    """The `own_data` fact (`HOLDS_DATA`) of a line longer than MOST_READ, read over the limits'
+    windows (`_windows`; the facts' own look reads the first MOST_READ: the fourth pass, `"echo ok;
+    " * 450 + "tar cf x.tar .."` lost it). Blocking."""
+    found = [
+        word
+        for window in _windows(command)
+        for word in own_data.holders(with_cwd(window, cwd), root, runtime)
     ]
+    return [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
+
+
+def _cut(command: str) -> str:
+    """`command` up to MOST_LIMITED, cut where a word ends."""
+    return command if len(command) <= MOST_LIMITED else command[:MOST_LIMITED].rpartition(" ")[0]
+
+
+def _windows(command: str) -> list[str]:
+    """`command` for the limits in windows of about MOST_READ characters (M2 of the security
+    re-check: padding of 4 KB hid what came after it): whole, where it is no longer as the limits
+    read it (`as_shell_splits`: a long commit message is one word); else its whole commands
+    together, cut only at a separator outside every quoted text (the fourth pass: a cut inside one
+    paired its stray quote with the next window's around a command), each after every `cd` command
+    before it - as far as the first command longer than a window, MOST_LIMITED read, or `cd`s that
+    fill a quarter of one; where its quoting cannot be read surely (a quote escaped, doubled or
+    left open), only the commands before its first quote."""
+    if len(as_shell_splits(command)) <= MOST_READ:
+        return [command]
+    if own_data.quotes_unsure(command):
+        first = re.search(r"[\\'\"`]", command)  # (its first quote or escape)
+        head = command[: first.start()] if first else command
+        pieces = _parts_of(head)[:-1]  # (the command its first quote stands in: not whole)
+    else:
+        pieces = _parts_of(command)
     windows: list[str] = []
-    cds, now = "", ""
+    cds, now, read = "", "", 0
     for piece in pieces:
-        for bit in _bits(piece):
-            if now and len(cds) + len(now) + len(bit) > MOST_READ:
-                windows.append(cds + now)
-                cds += "".join(one for one in _parts_of(now) if _CD.search(one))
-                if len(cds) > MOST_READ // 4:
-                    return None
-                now = ""
-            now += bit
+        if len(piece) > MOST_READ or read + len(piece) > MOST_LIMITED:
+            break
+        if now and len(cds) + len(now) + len(piece) > MOST_READ:
+            windows.append(cds + now)
+            cds += "".join(one for one in _parts_of(now) if _CD.search(one))
+            now = ""
+            if len(cds) > MOST_READ // 4:
+                return windows
+        now += piece
+        read += len(piece)
     return [*windows, cds + now] if now else windows
 
 
 def _parts_of(text: str) -> list[str]:
-    """The parts of a window's text, each with its separator (`_windows`' `cd`s carried on)."""
-    ends = [found.end() for found in _PARTS.finditer(text)]
+    """A text's commands, each with its separator, cut only outside its quoted texts."""
+    masked = own_data.QUOTED.sub(lambda found: "q" * len(found[0]), text)
+    ends = [found.end() for found in _PARTS.finditer(masked)]
     return [text[a:b] for a, b in zip([0, *ends], [*ends, len(text)], strict=True)]
-
-
-def _bits(piece: str) -> list[str]:
-    """A part as `_windows` reads it: itself, or - longer than a window - its program and switches
-    before each run of its words that fits beside them, each run ending the part (`;`)."""
-    if len(piece) <= MOST_READ:
-        return [piece]
-    head = _HEAD.match(piece)
-    lead = head[0] if head else ""
-    most = MOST_READ - len(lead) - 2
-    words = [bit for word in piece[len(lead) :].split() for bit in _chopped(word, most)]
-    runs, run = [], ""
-    for word in words:
-        if run and len(lead) + len(run) + len(word) + 1 > MOST_READ:
-            runs.append(f"{lead} {run};")
-            run = ""
-        run = f"{run} {word}" if run else word
-    return [*runs, f"{lead} {run};"] if run else runs
-
-
-# How far each piece of a chopped word reaches into the next (`_chopped`): a name a limit reads
-# (`.koloni`, a program's) is never cut by a seam unseen.
-_OVERLAP = 256
-
-
-def _chopped(word: str, most: int) -> list[str]:
-    """A word in pieces of at most `most` characters, each `_OVERLAP` into the next; itself where it
-    fits."""
-    if len(word) <= most:
-        return [word]
-    step = max(most - _OVERLAP, 1)
-    return [word[at : at + most] for at in range(0, len(word) - _OVERLAP, step)]
 
 
 def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | None) -> bool:
@@ -654,7 +659,13 @@ def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | No
         landed = link_reads.landings(command, root, cwd or ".", root) or []
     except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
         return False
-    return any(os.path.isabs(where) and own_data.held(where, runtime) for _piece, where in landed)
+    top = root.resolve()  # (a landing in the project is from its top: one that holds the root)
+    for piece, where in landed:
+        # (with what follows the link's part, up to a wildcard: `r/*/k*` - r a link to the root)
+        rest = list(itertools.dropwhile(lambda part: not glob.has_magic(part), Path(piece).parts))
+        if own_data.held(os.path.join(top, where, *rest), runtime):
+            return True
+    return False
 
 
 def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
@@ -676,42 +687,6 @@ def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
         ):
             return True
     return False
-
-
-# A quoted text with words in it (a space between two letters): a commit's message, an echo's or a
-# search's words - one argument to its program (not `".koloni "`, whose end Windows trims). Each
-# quoted word alone: its letters are no quote (`'a' '.koloni'` is two words, M1 of the re-check).
-_QUOTED_WORDS = re.compile(r"'[^']*[^\s']\s+[^\s'][^']*'|" + r'"[^"]*[^\s"]\s+[^\s"][^"]*"')
-
-
-# What runs inside double quotes: a substitution.
-_RUNS_IN = re.compile(r"\$\(|`")
-# Quotes this look cannot pair surely: one escaped (`\"`), or doubled (`""` - cmd's and PowerShell's
-# quote inside a quote): such a line is read whole, as before.
-_UNSURE_QUOTES = re.compile(r"\\[\"']|\"\"|''")
-
-
-def as_shell_splits(line: str) -> str:
-    """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
-    quoted text with words in it (`_QUOTED_WORDS`) one plain argument - `commands._parts` splits
-    inside quotes, as a line handed on is split, which fails closed for the judge, never for a
-    limit: `git commit -m 'Add a file; rm -rf / ...'` is a commit, no sweep. As it is where a part
-    hands a line on (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`_CODE`),
-    or PowerShell an encoded one, or the line holds a substitution: there quoted text runs; nor
-    where a quote is escaped, doubled or left open (`_UNSURE_QUOTES`): read whole, it fails closed.
-    shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
-    alone (it harms: asked) - read such a path's words if one is seen."""
-    if (
-        runs_another(line)
-        or _CODE.search(line)
-        or _ENCODED.search(line)
-        or _RUNS_IN.search(line)
-        or _UNSURE_QUOTES.search(line)
-        or line.count('"') % 2
-        or line.count("'") % 2
-    ):
-        return line
-    return _QUOTED_WORDS.sub("'words'", line)  # (a word of its own: `killall "a b"` names one)
 
 
 def _changes_koloni(line: str) -> str:
