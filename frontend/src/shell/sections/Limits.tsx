@@ -240,7 +240,7 @@ function AgentLimits({
         from={per.from}
         htmlFor="spawn-agents"
         doc={GUIDE.settingsLimits}
-        why="In one answer the Orchestrator opens at most this many in all. A recipe opens as many sub-agents as its drawing has: this limit is for the ones opened outside a recipe."
+        why="In one answer the Orchestrator opens at most this many in all."
         warn={per.value === undefined && <span className="choice-note">1 to 20.</span>}
       >
         <input

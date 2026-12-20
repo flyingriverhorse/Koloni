@@ -50,7 +50,7 @@ def test_up_down_and_up_again_and_a_users_copy_drawn_the_same_is_left_alone(tmp_
     with sqlite3.connect(db) as conn:
         assert (_graph(conn), _graph(conn, "My quality check")) == (was, was)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
     with sqlite3.connect(db) as conn:
         assert (_graph(conn), _graph(conn, "My quality check")) == (now, was)
 

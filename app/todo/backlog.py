@@ -92,7 +92,7 @@ def waiting(session: Session, tasks: list[BacklogTask]) -> set[str]:
 def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
     """The tasks waiting for review whose chat holds work not in the project yet: changes waiting
     for Take in, or a working copy kept for the user's word. So "done?" is not asked of a task whose
-    recipe stopped before Take in - and those an agent marked done (`po["done"]`), so that the
+    work stopped before Take in - and those an agent marked done (`po["done"]`), so that the
     user's Done is not given before the work is in."""
     review = [
         task.id
@@ -299,7 +299,7 @@ DRAFT = (
 
 
 def draft_question(note: str) -> str:
-    # (Said again over the note, as a recipe's sentence is: a CLI's own rules tell it to do
+    # (Said again over the note: a CLI's own rules tell it to do
     # what the user's turn asks.)
     """The question that drafts the user's `note` as stories and tasks: DRAFT, the note quoted."""
     return f"{DRAFT}\n\nThe note:\n{quoted(note)}"

@@ -62,8 +62,8 @@ class DayUsage(UsageRow):
 class StartUsage(UsageRow):
     """What the agents reported for one kind of starter (`started_by`)."""
 
-    # "koloni": what KOLONİ asked a model itself with no turn (the day's words, a recipe's
-    # draft, a role's guide, a Check that runs a CLI) - in no message.
+    # "koloni": what KOLONİ asked a model itself with no turn (the day's words, a role's
+    # guide, a Check that runs a CLI) - in no message.
     started_by: Literal["user", "trigger", "koloni"]
     # Its models' costs added up, as a budget adds them; None where none of them has one.
     cost: CostOut | None

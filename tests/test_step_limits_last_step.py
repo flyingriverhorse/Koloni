@@ -9,13 +9,14 @@ from types import SimpleNamespace
 
 from app.agent import limits_mixin
 from app.agent.limits_mixin import LAST_STEP, ROLE_TOKENS, TRY_ANOTHER_WAY
-from app.agent.words import TEAM_STOPPED
+from app.agent.living_mixin import USERS_STOP
 from app.config import load_settings
 from app.llm.model_client import ModelUnavailable, OwnStop
 from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent
 from tests.keyed import TestClient
 from tests.test_b413 import GONE, fails, lead_heard
 from tests.test_backlog_auto import until as until_true
@@ -23,7 +24,6 @@ from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_stuck import quiet, quiet_spell  # noqa: F401  (`quiet`: a fixture)
-from tests.test_team_requests_scenarios import agent
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SAID = "I read gone.py ten times and it is not there; left: find where it went."
@@ -345,7 +345,7 @@ def test_a_sessions_last_word_is_held_to_the_turns_own_limit(settings_env, proje
         assert agent(snap, "Coder")["status"] != "completed"
 
 
-def test_an_agent_of_a_team_the_user_stopped_takes_no_last_step(make_client, wait_run, project_dir):
+def test_an_agent_the_user_halted_takes_no_last_step(make_client, wait_run, project_dir):
     held = Gate()
     client, model = make_client(
         {
@@ -357,7 +357,8 @@ def test_an_agent_of_a_team_the_user_stopped_takes_no_last_step(make_client, wai
     held.wait_partial()  # (its 10th step: the one whose call the guard stops it at)
     runner = client.app.state.runner
     coder = next(c for c in runner._ctxs.values() if c.run_id == run_id and c.depth)
-    runner._halt(run_id, [coder.agent_id], TEAM_STOPPED)  # (what stop_team does)
+    # (what the user's Stop of it does first - `stop_agent`; till 0.2.1 a team's Stop too)
+    runner._halt(run_id, [coder.agent_id], USERS_STOP)
     held.release()
     wait_run(client, cid, run_id, timeout=30)
     assert len(of_the(model, "Coder")) == 2 * signs.STOP_AT and TOLD not in str(model.calls)

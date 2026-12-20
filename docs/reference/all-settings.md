@@ -41,7 +41,7 @@ Where the sections were before (Ctrl+K finds them by either name):
 | When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits - both gone in 0.2.1, with Checked |
 | When the work is done › Save each sub-agent's work as a git commit | gone in 0.2.0: taking a branch's work in is a commit ([upgrade notes](upgrade-notes.md#020)) |
 | When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the tests ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)) |
-| This chat (before 0.1.11) | where each is used: under the message box, Teams for this chat, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
+| This chat (before 0.1.11) | where each is used: under the message box, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
 
 ## The Project page
 
@@ -51,7 +51,7 @@ The open chat's project's own page (0.1.11), in a window over the chat: ⚙ besi
 |---|---|
 | **Commands** | Secret variables commands may see |
 | **Tests and git** | Project map · Measure command |
-| **New chats here start with** | New chats' teams · Other folders |
+| **New chats here start with** | Other folders |
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Commands and requests, by chat |
 
@@ -79,7 +79,7 @@ page's preview in the Workspace: **Run once**, **Always run in this chat**, **Do
 
 | Page | Settings |
 |---|---|
-| **Agents** | Each role's model, tools, knowledge, on / off; teams' stages and default recipe; recipes. See [Roles](../agents/roles.md). |
+| **Agents** | Each role's model, tools, knowledge, on / off. See [Roles](../agents/roles.md). |
 | **Tools** | KOLONİ's own tools on / off; each MCP server's trust, tools and roles; each skill's roles and scripts. See [KOLONİ's tools](../tools/built-in.md). |
 | **Memory** | Your preferences · This project's rules. See [Memory](../memory.md). |
 | **Knowledge** | Memory's sources part: each topic's sources, money limit, model and page cap. See [Sources](../knowledge.md). |

@@ -1,11 +1,15 @@
 """What KOLONİ's record under a sub-agent's report says of its last test run (`ledger.did`,
 `did_grades.last_test`), drawn on the page as a tick: the strong words only for a run KOLONİ can read as the
 whole suite; a run that picked particular tests says so; a test command it cannot read passed
-plainly; and no failure is ever lost (review of k-kayit-isaret)."""
+plainly; and no failure is ever lost (review of k-kayit-isaret). Also what it wrote, and whether any
+of it is kept."""
+
+import json
 
 import pytest
 
 from app.checked import did_grades, ledger
+from app.db.models import FileChange, ToolCall
 from tests.test_ledger_tests import factory, record  # noqa: F401  (a fixture)
 
 DID = "What it did, from KOLONİ's record: read 0 files, wrote 0, "
@@ -351,3 +355,61 @@ READ_AS_WHOLE = [
 def test_a_run_narrows_to_particular_tests_by_a_name_a_file_or_a_pick(command, picked):
     test = ledger._test_of(command)
     assert test is not None and did_grades.narrows(test, command) is picked
+
+
+# --- what it wrote, and what of it is kept ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("rows", "line"),
+    [
+        # (a change turned down on its card: never written)
+        ([("a.py", "rejected", "denied")], "wrote 0"),
+        ([("a.py", "discarded", None)], "wrote 0"),  # (asked, never made: the turn stopped)
+        # (written in its copy, the copy turned down or let go after; undone after Take in)
+        ([("a.py", "rejected", "succeeded")], 'wrote 1 ("a.py"), none kept'),
+        ([("a.py", "discarded", "succeeded")], 'wrote 1 ("a.py"), none kept'),
+        ([("a.py", "reverted", "succeeded")], 'wrote 1 ("a.py"), none kept'),
+        (
+            [("a.py", "applied", "succeeded"), ("b.py", "discarded", "succeeded")],
+            'wrote 2 ("a.py", "b.py"), 1 kept',
+        ),
+        (
+            [("a.py", "in_copy", "succeeded"), ("a.py", "discarded", "succeeded")],
+            'wrote 1 ("a.py")',
+        ),
+        ([("a.py", "merged", "succeeded")], 'wrote 1 ("a.py")'),
+    ],
+)
+def test_what_it_wrote_counts_what_was_written_and_says_what_is_kept(factory, rows, line):  # noqa: F811
+    with factory() as s:
+        for at, (path, status, call) in enumerate(rows):
+            s.add(
+                ToolCall(
+                    id=f"w{at}",
+                    run_id="r",
+                    agent_id="t",
+                    message_id="m",
+                    seq=at,
+                    provider_call_id=f"p{at}",
+                    name="write_file",
+                    arguments=json.dumps({"path": path}),
+                    status=call or "interrupted",
+                )
+            )
+            s.flush()
+            s.add(
+                FileChange(
+                    run_id="r",
+                    agent_id="t",
+                    tool_call_id=f"w{at}",
+                    path=path,
+                    kind="create",
+                    after_content="x",
+                    after_sha="0" * 64,
+                    status=status,
+                )
+            )
+            s.commit()
+        said = ledger.did(s, "t")
+    assert f"{line}, ran" in said, said

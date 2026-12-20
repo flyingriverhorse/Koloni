@@ -12,18 +12,7 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, select, text
-from sqlalchemy.orm import Session
 
-from app.db.models import (
-    AwayRun,
-    Conversation,
-    ConversationTeam,
-    Recipe,
-    Team,
-)
-from app.shapes.schemas import RecipeGraph
-from app.teams.recipes import KEPT, READY
 from tests.conftest import scaled
 from tests.test_migration_0002 import _config
 
@@ -34,7 +23,11 @@ assert _spec and _spec.loader
 _migration = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_migration)
 
-NINE = set(READY) - set(KEPT)
+# The ready recipes a fresh install kept (0209): the ready teams' three, Bugfix and Evolve.
+KEPT = {"Feature", "Bugfix", "Quality check", "Docs", "Evolve"}
+NINE = set(_migration.AS_DRAWN)
+READY = KEPT | NINE
+AT = "2026-12-01 10:00:00"
 
 
 def _ready(db) -> dict[str, dict]:
@@ -51,86 +44,82 @@ def _before(tmp_path) -> tuple[Path, object]:
 
 
 def _with(db, make) -> None:
-    """Rows written as the app writes them (its models: 0209 changes no table), on the database
-    before 0209; `make(session, ids)` gets the ready recipes' ids by name."""
-    engine = create_engine(f"sqlite:///{db.as_posix()}")
-    with Session(engine) as session:
-        ids = dict(session.execute(select(Recipe.name, Recipe.id).where(Recipe.ready)).all())
-        make(session, ids)
-        session.commit()
-    engine.dispose()
+    """Rows written by SQL on the database before 0209 (the recipe and team models are gone);
+    `make(conn, ids)` gets the ready recipes' ids by name."""
+    with sqlite3.connect(db) as conn:
+        ids = dict(conn.execute("SELECT name, id FROM recipes WHERE ready = 1"))
+        make(conn, ids)
 
 
-def _chat(session, teams: list | None = None) -> tuple[str, Conversation]:
-    """A project - by SQL, as `test_migration_0200` writes one: its model has columns added after
-    0209 (0218's `git_start`) this database has not - and a chat of it; the project's id."""
-    session.execute(
-        text(
-            "INSERT INTO projects (id, name, root_path, created_at, teams)"
-            " VALUES ('p', 'p', '/p', CURRENT_TIMESTAMP, :teams)"
-        ),
-        {"teams": json.dumps(teams or [])},
+def _chat(conn, teams: list | None = None) -> tuple[str, str]:
+    """A project and a chat of it; their ids."""
+    conn.execute(
+        "INSERT INTO projects (id, name, root_path, created_at, teams) VALUES ('p', 'p', '/p', ?, ?)",
+        (AT, json.dumps(teams or [])),
     )
-    project_id = "p"
-    chat = Conversation(project_id=project_id, title="c")
-    session.add(chat)
-    session.flush()
-    return project_id, chat
+    conn.execute(
+        "INSERT INTO conversations (id, project_id, title, created_at, updated_at) "
+        "VALUES ('c', 'p', 'c', ?, ?)",
+        (AT, AT),
+    )
+    return "p", "c"
 
 
-def _turn(session, chat: Conversation, teams: list) -> None:
-    """A turn's record - by SQL, as `_chat` writes its project: its model has columns added after
-    0209 (0222's `woken`) this database has not."""
-    session.execute(
-        text(
-            "INSERT INTO runs (id, conversation_id, status, created_at, teams)"
-            " VALUES (:id, :chat, 'completed', CURRENT_TIMESTAMP, :teams)"
-        ),
-        {"id": f"r-{chat.id}", "chat": chat.id, "teams": json.dumps(teams)},
+def _turn(conn, chat: str, teams: list) -> None:
+    """A turn's record."""
+    conn.execute(
+        "INSERT INTO runs (id, conversation_id, status, created_at, teams) "
+        "VALUES (?, ?, 'completed', ?, ?)",
+        (f"r-{chat}", chat, AT, json.dumps(teams)),
     )
 
 
-def _team(session) -> Team:
-    team = Team(name="Mine")
-    session.add(team)
-    session.flush()
-    return team
+def _team(conn, default_recipe_id: str | None = None) -> str:
+    conn.execute(
+        "INSERT INTO teams (id, name, created_at, default_recipe_id) VALUES ('t-mine', 'Mine', ?, ?)",
+        (AT, default_recipe_id),
+    )
+    return "t-mine"
 
 
-def test_at_0208_the_nine_are_the_catalogues_and_known_as_drawn(tmp_path):
-    # The catalogue's nine are no longer on a fresh install: here they are still tied to what the
-    # migrations drew, and to the drawings 0209 knows as untouched. (The five are tied to the
-    # catalogue at head: `test_recipes_scenarios.test_the_ready_catalogue_is_what_the_migrations_draw`.)
+def _chat_team(conn, chat: str, team: str, picked_by: str, **more) -> None:
+    conn.execute(
+        "INSERT INTO conversation_teams (id, conversation_id, team_id, recipe_id, picked_by, "
+        "position, state) VALUES (?, ?, ?, ?, ?, 0, ?)",
+        (f"ct-{chat}", chat, team, more.get("recipe_id"), picked_by, json.dumps(more.get("state"))),
+    )
+
+
+def _away(conn, project: str, chat: str, jobs: list) -> None:
+    conn.execute(
+        "INSERT INTO away_runs (id, project_id, conversation_id, run_id, status, jobs, kept_out, "
+        "tried, created_at) VALUES ('a', ?, ?, 'r', 'done', ?, '[]', '[]', ?)",
+        (project, chat, json.dumps(jobs), AT),
+    )
+
+
+def test_at_0208_the_nine_are_known_as_drawn(tmp_path):
+    # The nine as the migrations drew them are the drawings 0209 knows as untouched.
     db, _cfg = _before(tmp_path)
     drawn = _ready(db)
-
-    # (As read: the migrations' ends still say "then", the catalogue's no longer - k-tarif's one end
-    # drops it as a recipe is read, `RecipeEnd`.)
-    def read(graph):
-        return RecipeGraph.model_validate(graph).model_dump(mode="json", by_alias=True)
-
-    assert {name: read(drawn[name]) for name in NINE} == {name: read(READY[name]) for name in NINE}
-    assert set(_migration.AS_DRAWN) == NINE and len(NINE) == 9
+    assert set(drawn) == READY and len(NINE) == 9
     assert {name: _migration.digest(drawn[name]) for name in NINE} == _migration.AS_DRAWN
 
 
 def test_untouched_and_unnamed_go_the_five_stay_and_going_back_changes_nothing(tmp_path):
     db, cfg = _before(tmp_path)
     command.upgrade(cfg, "0209")
-    assert set(_ready(db)) == set(KEPT)
+    assert set(_ready(db)) == KEPT
     command.downgrade(cfg, _migration.down_revision)
-    assert set(_ready(db)) == set(KEPT)
+    assert set(_ready(db)) == KEPT
 
 
-def _every_kind(session, _ids):
+def _every_kind(conn, _ids):
     # (A row of each kind that names no recipe: with each readable, the nine go.)
-    project_id, chat = _chat(session)
-    team = _team(session)
-    session.add(
-        ConversationTeam(conversation_id=chat.id, team_id=team.id, picked_by="lead", position=0)
-    )
-    _turn(session, chat, [])
-    session.add(AwayRun(project_id=project_id, conversation_id=chat.id, run_id="r", jobs=[]))
+    project_id, chat = _chat(conn)
+    _chat_team(conn, chat, _team(conn), "lead")
+    _turn(conn, chat, [])
+    _away(conn, project_id, chat, [])
 
 
 # Values the app never writes, each in a cell 0209 reads to decide.
@@ -163,7 +152,7 @@ def test_the_same_rows_readable_let_the_nine_go(tmp_path):
     db, cfg = _before(tmp_path)
     _with(db, _every_kind)
     command.upgrade(cfg, "0209")
-    assert set(_ready(db)) == set(KEPT)
+    assert set(_ready(db)) == KEPT
 
 
 # Run in a child process with a time limit (the rule for a bomb-like probe): 0208's database is
@@ -196,64 +185,52 @@ def test_nesting_thousands_deep_deletes_nothing_and_the_upgrade_goes_on(tmp_path
     assert done.stdout.split() == [str(len(READY))], done.stdout
 
 
-def _default(session, ids):
-    team = _team(session)
-    team.default_recipe_id = ids["Review only"]
+def _default(conn, ids):
+    _team(conn, ids["Review only"])
 
 
-def _chat_row(session, ids):
-    _project, chat = _chat(session)
-    session.add(
-        ConversationTeam(
-            conversation_id=chat.id,
-            team_id=_team(session).id,
-            recipe_id=ids["Review only"],
-            picked_by="user",
-            position=0,
-        )
-    )
+def _chat_row(conn, ids):
+    _project, chat = _chat(conn)
+    _chat_team(conn, chat, _team(conn), "user", recipe_id=ids["Review only"])
 
 
-def _chat_row_ran_by_name(session, _ids):
+def _chat_row_ran_by_name(conn, _ids):
     # (Its recipe since set back to the team's default: the run's state still names it.)
-    _project, chat = _chat(session)
-    session.add(
-        ConversationTeam(
-            conversation_id=chat.id,
-            team_id=_team(session).id,
-            picked_by="lead",
-            position=0,
-            state={"recipe": "Review only", "steps": []},
-        )
-    )
+    _project, chat = _chat(conn)
+    _chat_team(conn, chat, _team(conn), "lead", state={"recipe": "Review only", "steps": []})
 
 
-def _turns_record(session, ids):
-    _project, chat = _chat(session)
+def _turns_record(conn, ids):
+    _project, chat = _chat(conn)
     row = {"team_id": "t", "recipe_id": ids["Review only"], "picked_by": "user", "why": None}
-    _turn(session, chat, [row])
+    _turn(conn, chat, [row])
 
 
-def _turns_record_by_name(session, _ids):
-    _project, chat = _chat(session)
+def _turns_record_by_name(conn, _ids):
+    _project, chat = _chat(conn)
     row = {"team_id": "t", "recipe_id": None, "state": {"recipe": "Review only"}}
-    _turn(session, chat, [row])
+    _turn(conn, chat, [row])
 
 
-def _new_chats(session, ids):
-    _chat(session, teams=[{"team_id": "t", "recipe_id": ids["Review only"], "no_recipe": False}])
+def _new_chats(conn, ids):
+    _chat(conn, teams=[{"team_id": "t", "recipe_id": ids["Review only"], "no_recipe": False}])
 
 
-def _away_job(session, _ids):
-    project_id, chat = _chat(session)
+def _away_job(conn, _ids):
+    project_id, chat = _chat(conn)
     # (By name, as a job names it; in another case than the recipe's.)
     job = {"title": "Look", "line": "look it over", "team": "Web app", "recipe": "review ONLY"}
-    session.add(AwayRun(project_id=project_id, conversation_id=chat.id, run_id="r", jobs=[job]))
+    _away(conn, project_id, chat, [job])
 
 
-def _changed(session, ids):
-    recipe = session.get_one(Recipe, ids["Review only"])
-    recipe.graph = {**recipe.graph, "loops": [{"from": "end", "to": "code", "rounds": 1}]}
+def _changed(conn, ids):
+    (graph,) = conn.execute(
+        "SELECT graph FROM recipes WHERE id = ?", (ids["Review only"],)
+    ).fetchone()
+    changed = {**json.loads(graph), "loops": [{"from": "end", "to": "code", "rounds": 1}]}
+    conn.execute(
+        "UPDATE recipes SET graph = ? WHERE id = ?", (json.dumps(changed), ids["Review only"])
+    )
 
 
 @pytest.mark.parametrize(
@@ -283,10 +260,14 @@ def test_a_user_recipe_of_a_ready_name_is_never_touched(tmp_path):
     # (Only a ready row goes: the user's own of the same drawing and a ready name stays.)
     db, cfg = _before(tmp_path)
 
-    def mine(session, _ids):
-        session.add(Recipe(name="Spec copy", ready=False, graph=READY["Spec"]))
-        ready_spec = session.scalars(select(Recipe).where(Recipe.name == "Spec")).one()
-        ready_spec.ready = False  # (as if it were the user's: one made before 0103)
+    def mine(conn, _ids):
+        conn.execute(
+            "INSERT INTO recipes (id, name, ready, graph, created_at, updated_at) "
+            "SELECT 'copy', 'Spec copy', 0, graph, ?, ? FROM recipes WHERE name = 'Spec'",
+            (AT, AT),
+        )
+        # (As if it were the user's: one made before 0103.)
+        conn.execute("UPDATE recipes SET ready = 0 WHERE name = 'Spec'")
 
     _with(db, mine)
     command.upgrade(cfg, "0209")

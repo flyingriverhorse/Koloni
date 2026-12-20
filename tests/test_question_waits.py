@@ -35,8 +35,6 @@ from tests.test_native_agent import native_app as native_app  # noqa: F401  (a f
 from tests.test_native_agent import start as native_start
 from tests.test_native_agent import wait_run as wait_run  # noqa: F401  (a fixture)
 from tests.test_parallel import now_snap, until
-from tests.test_recipes_scenarios import graph
-from tests.test_recipes_scenarios import step as part
 from tests.test_session_agent import FAKE as FAKE_SESSION
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
@@ -832,12 +830,6 @@ def test_a_restart_closes_a_question_left_open_and_its_chat_says_so(tmp_path, st
         snap = client.get("/api/conversations/c").json()
     assert snap["questions"][0]["status"] == after
     assert lines(snap) == [said.format(what=json.dumps(ASKED["question"]))]
-
-
-S = graph(
-    [part("one", "Round one", {"role": "Coder"}), part("two", "Round two", {"role": "Coder"})],
-    [("start", "one"), ("one", "two"), ("two", "end")],
-)
 
 
 def _spawn_in_background(task: str, id_: str) -> StepResult:

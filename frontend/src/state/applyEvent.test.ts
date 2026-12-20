@@ -18,8 +18,6 @@ const conversation: Conversation = {
   part: null,
   created_at: 't',
   updated_at: 't',
-  teams_mode: 'none',
-  teams: [],
   archived_at: null,
 }
 const run: Run = {
@@ -595,26 +593,13 @@ test('requests for a skill, files taken off, warnings, what was shown and who ho
   }
 })
 
-test('conversation.updated: a turn keeps its teams’ rows as last seen; a turn none of the rows is of stays the very record', () => {
-  const state = {
-    run_id: 'r',
-    team: 'Web app',
-    recipe: 'Feature',
-    status: 'running' as const,
-    why: null,
-    steps: [],
-    agents: [],
-    ended_ready: null,
-    passes: [],
-  }
+test('conversation.updated: only the chat changes - no turn is touched', () => {
   const other = { ...run, id: 'q' }
   const s = { ...base(), runs: [run, other] }
-  const teams = [{ team_id: 'web', recipe_id: null, no_recipe: false, picked_by: 'user' as const, why: null, state }]
-  const now = applyEvent(s, null, 'conversation.updated', { ...conversation, teams })
-  expect(changed(s, now)).toEqual(['conversation', 'runs'])
-  expect(now.runs[0]).toEqual({ ...run, teams })
+  const now = applyEvent(s, null, 'conversation.updated', { ...conversation, title: 'renamed' })
+  expect(changed(s, now)).toEqual(['conversation'])
+  expect(now.runs[0]).toBe(run)
   expect(now.runs[1]).toBe(other)
-  expect(now.conversation.teams).toBe(teams)
   const live = applyEvent(s, null, 'agent.live', {
     agent_id: 'a',
     context: { used: 1, window: 2 },

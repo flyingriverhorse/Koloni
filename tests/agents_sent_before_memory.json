@@ -483,7 +483,7 @@
    "type": "function",
    "function": {
     "name": "post_note",
-    "description": "Leave a short note on this turn's shared notebook. Every other agent at work is handed it when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use it for what the others should know while they work: what you found, a file you are changing, something not to touch. To ask somebody something, use message_agent. A note has at most 1500 characters: put anything longer in a shared file (write_shared, where you have it) and say in the note where it is.",
+    "description": "Leave a short note on this turn's shared notebook. Every other agent at work is handed it when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use it for what the others should know while they work: what you found, a file you are changing, something not to touch. To ask somebody something, use message_agent. A note has at most 1500 characters.",
     "parameters": {
      "type": "object",
      "properties": {
@@ -693,7 +693,7 @@
    "type": "function",
    "function": {
     "name": "post_note",
-    "description": "Leave a short note on this turn's shared notebook. Every other agent at work is handed it when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use it for what the others should know while they work: what you found, a file you are changing, something not to touch. To ask somebody something, use message_agent. A note has at most 1500 characters: put anything longer in a shared file (write_shared, where you have it) and say in the note where it is.",
+    "description": "Leave a short note on this turn's shared notebook. Every other agent at work is handed it when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use it for what the others should know while they work: what you found, a file you are changing, something not to touch. To ask somebody something, use message_agent. A note has at most 1500 characters.",
     "parameters": {
      "type": "object",
      "properties": {

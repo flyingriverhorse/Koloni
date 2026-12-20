@@ -13,8 +13,8 @@ from app.llm.limits import account, plan_used
 from app.llm.model_client import ModelUnavailable, OwnStop
 from app.llm.providers import looked_down
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import WHY, patch_role, spawn
 from tests.test_agent_writes import wait_status
-from tests.test_agents_teams_scenarios import WHY, patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, reported, step
 from tests.test_team import NativeStub, pick, team  # noqa: F401  (a fixture)

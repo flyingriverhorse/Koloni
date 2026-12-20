@@ -39,7 +39,7 @@ BULLET = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
 # one of kind security (the coordinator's word).
 # shortcut: by its words ("fails", "error", "exit code 1", "hata"), not a command's exit code
 # on record: which command is "the tests" is not known, and a grep with no match exits 1 (as
-# `recipe_run._if_found` says); "could fail on x" is blocking too - the safe way round.
+# a recipe step's check once said); "could fail on x" is blocking too - the safe way round.
 FAILS = re.compile(
     r"\b(?:fail(?:s|ed|ing|ures?)?|errors?|exit(?:s|ed)? [1-9]|exit code [1-9]"
     r"|raises|traceback|başarısız\w*|hata\w*)",
@@ -435,26 +435,12 @@ def _hand_on(findings: list[dict] | None) -> str:
     )
 
 
-def _carried(
-    findings: list[dict], role: str, step: list[str] | None = None, every: bool = False
-) -> str:
+def _carried(findings: list[dict], role: str) -> str:
     """The blocking findings an agent of `role` is handed (`findings_from`), one line each,
-    word for word: those for its role - and, the first role of a recipe's step (`step`, its
-    roles casefolded in order), those for no role of it - or all of them where none is.
-    Suggestions stay the user's - but with `every` (a step of the turn's recipe handing on to
-    the step its arrow goes to): its findings for `role` or for no role, suggestions too, and
-    no others (none: "")."""
-    if every:
-        mine = [f for f in findings if (f["role"] or "").casefold() in ("", role.casefold())]
-    else:
-        findings = _blocking(findings)
-        named = set(step) if step and step[0] == role.casefold() else None
-        mine = [
-            f
-            for f in findings
-            if (f["role"] or "").casefold() == role.casefold()
-            or (named is not None and (f["role"] or "").casefold() not in named)
-        ] or findings
+    word for word: those for its role - or all of them where none is. Suggestions stay the
+    user's."""
+    findings = _blocking(findings)
+    mine = [f for f in findings if (f["role"] or "").casefold() == role.casefold()] or findings
     return "\n".join(
         f"- {f['what']} | kind: {f['kind']} | role: {f['role'] or 'none'}" for f in mine
     )

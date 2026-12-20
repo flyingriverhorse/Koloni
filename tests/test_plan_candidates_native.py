@@ -3,7 +3,7 @@ held to reading as a read-only role is opened on it - Claude Code asking KOLONİ
 of its own, its write and command refused by the role it has there; Codex in its read-only
 sandbox; Copilot with its view tool only. One KOLONİ cannot hold so is refused, saying where to
 open it instead. A plan candidate may read the web (`web_search`, `read_page`), never
-`http_request`. The stand-in CLIs are the read-only roles' (`test_read_only_roles_scenarios`).
+`http_request`. The stand-in CLIs are `kept_helpers.clis`.
 The texts asserted are written out, not imported."""
 
 import json
@@ -14,12 +14,12 @@ import pytest
 from app.agent import candidates_plans
 from app.agent.ctx import Ctx
 from app.db.models import Role
+from tests.kept_helpers import clis, on  # noqa: F401  (a fixture)
 from tests.test_background_spawn import tool_result
 from tests.test_candidates_chat import chat, sent
 from tests.test_chat_flow import text
 from tests.test_claude_native import BASH, WRITE, claude_app  # noqa: F401  (a fixture)
 from tests.test_plan_candidates import offered_to
-from tests.test_read_only_roles_scenarios import clis, on  # noqa: F401  (a fixture)
 from tests.test_spawn import call, role_id, step
 
 WISH = {"kind": "candidates", "most": 2}

@@ -209,6 +209,18 @@ def test_what_a_cli_left_in_koloni_is_no_change_listed_but_kolonis_own_files_are
     ]
 
 
+def test_a_tracked_recipe_deleted_since_0_2_1_shows_and_stages(repo):
+    # (0.2.1 reads no recipe file: a project's own is the user's to delete and commit so.)
+    (repo / ".koloni" / "recipes").mkdir(parents=True)
+    (repo / ".koloni" / "recipes" / "fix.json").write_text("{}")
+    run(repo, "add", ".koloni/recipes/fix.json")
+    run(repo, "commit", "-q", "-m", "a recipe")
+    (repo / ".koloni" / "recipes" / "fix.json").unlink()
+    assert git.changes(repo) == [{"path": ".koloni/recipes/fix.json", "status": "D"}]
+    assert git.stage(repo, [".koloni/recipes/fix.json"]) == []
+    assert "D  .koloni/recipes/fix.json" in run(repo, "status", "--porcelain")
+
+
 def test_kolonis_own_files_are_listed_whatever_their_case(repo):
     # (review: on Windows `.koloni/Rules.md` is the rules file)
     (repo / ".koloni").mkdir()

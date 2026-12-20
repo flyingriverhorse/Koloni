@@ -6,10 +6,6 @@ export const ToggleGroup = createContext<(nodeId: string) => void>(() => {})
 
 /** What a node asks of the canvas it is drawn on. */
 export interface Actions {
-  /** Stop one of the chat's teams, by its team's id. */
-  stopTeam?: (teamId: string) => Promise<void>
-  /** Finish now on a team's looped recipe: its work to its end with what was found so far (batch-17). */
-  finishTeam?: (teamId: string) => Promise<void>
   /** Show who said what on a talk line, by its id, and only that line (K-canvas-dili). */
   showTalk?: (edgeId: string) => void
   /** A talk line hovered or focused - its 💬 or the line - marks it and its two cards; null: none. `byPointer`: a hover,
@@ -17,7 +13,7 @@ export interface Actions {
   hoverTalk?: (edgeId: string | null, byPointer?: boolean) => void
   /** Where each 💬 count sits, none over another (`chipPlaces`). */
   chips?: ChipBoard
-  /** K-shared-bagli: light a card and its team's line - or a team's frame and its card - by its node's id. */
+  /** K-shared-bagli: light a card and its agent's line, by its node's id. */
   light?: (nodeId: string) => void
   /** Open the Memory page, from a block's memory row. */
   openMemory?: () => void

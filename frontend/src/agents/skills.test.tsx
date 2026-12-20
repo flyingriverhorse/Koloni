@@ -61,7 +61,6 @@ const role: Role = {
   tier_max: null,
   kind: 'build',
   enabled: true,
-  teams: [],
   pick_from: null,
   max_tokens: null,
   effort: null,

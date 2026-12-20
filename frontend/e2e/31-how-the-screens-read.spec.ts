@@ -365,8 +365,7 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     await chat.getByRole('button', { name: 'Reject' }).click()
     await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
-    // 5. A role's row in the library (slice 63b): its name, then how many teams it is in beside it - none of it cut; its
-    // tier rule on its panel (slice 81b).
+    // 5. A role's row in the library (slice 63b): its name, not cut; its tier rule on its panel (slice 81b).
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     const library = page.getByRole('complementary', { name: 'Roles' })
     await library.getByRole('button', { name: /^Reviewer/ }).click()
@@ -375,16 +374,12 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     )
     const rows = await library.locator('.lib-row-open').evaluateAll(all =>
       all.map(row => {
-        const [name, uses] = ['.lib-row-name', '.lib-uses'].map(line => row.querySelector(line)!)
-        const whole = (line: Element) => line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight
-        return {
-          beside: uses.getBoundingClientRect().left >= name.getBoundingClientRect().right - 1,
-          whole: [name, uses].every(whole),
-        }
+        const name = row.querySelector('.lib-row-name')!
+        return { whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight }
       }),
     )
     expect(rows.length).toBeGreaterThanOrEqual(11)
-    expect(rows.filter(row => !row.beside || !row.whole)).toEqual([])
+    expect(rows.filter(row => !row.whole)).toEqual([])
 
     // 6. A server of 170 tools: the table scrolls in a box of its own, with none of the tools' inputs open.
     await rail(page, 'Tools').click()

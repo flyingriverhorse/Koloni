@@ -5,18 +5,14 @@ cards (`_cant_card`).
 
 import contextlib
 import fnmatch
-import json
 import re
 import tempfile
 from collections.abc import Collection
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from app.agent.ctx import Ctx
-from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
 from app.db.models import Conversation, Project, Provider
-from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
@@ -110,35 +106,6 @@ def _on(provider: Provider, model: str | None) -> str:
     return shown_name(provider.name) + (f" · {model}" if model else "")
 
 
-def _cant_card(
-    team: str,
-    step: str,
-    child: Ctx,
-    cant: tuple[str, str | None, datetime | None],
-    offer: tuple[str, Provider, str | None] | None,
-) -> tuple[str, list[str]]:
-    """The card of a step whose agent could not run on its provider: run it where
-    there is room; go on with the same agent at its limit's reset - not for a window of a day
-    or more, nor at a time not known - or once signed in again; try it again where nothing
-    says when; skip it; stop. The chosen model is never switched without the user's word."""
-    why, kind, resets = cant
-    role, provider = shown_name(child.role), shown_name(child.provider or "its provider")
-    text, options = f"{team}: {role} can't run on {provider} ({why}).", []
-    if offer:
-        text += f" Run {step} on {_on(offer[1], offer[2])}?"
-        options.append(RUN_THERE)
-    if resets and kind != "long":
-        at = f"{resets.astimezone():%H:%M}"
-        text += f" {GO_ON_AT}{at}: the same agent goes on from what it has done so far."
-        options.append(GO_ON_AT + at)
-    if kind == "sign_in":
-        text += f" Sign in to {provider} first, then {RECONNECT}."
-        options.append(RECONNECT)
-    elif kind != "long" and not resets:
-        options.append("Try again")
-    return text, [*options, "Skip", "Stop"]
-
-
 def _links_in_copy(model: object) -> bool:
     """Whether an agent on this model may work in a copy with the project's dependency
     folders linked in: not one that writes there unasked and unwatched (native agy)."""
@@ -209,15 +176,6 @@ def sandbox_denied(
         str(logins),
         *map(str, keys),
     )
-
-
-def _role_asked(request: ToolCallRequest) -> str:
-    """The role a spawn_agent call asks for, casefolded; "" where it names none readable."""
-    try:
-        role = json.loads(request.arguments).get("role")
-    except (ValueError, AttributeError):
-        return ""
-    return " ".join(role.split()).casefold() if isinstance(role, str) else ""
 
 
 def _goes_on(ctx: Ctx) -> bool:

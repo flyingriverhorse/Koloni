@@ -461,8 +461,8 @@ def unkept(session: Session) -> str | None:
 
 def month_spend(session: Session) -> dict:
     """This calendar month's turns at the user's prices - in every project and in chats with no
-    folder - and what KOLONİ asked for itself (the day's words, a role's guide, a recipe's
-    draft), against the app's monthly budget (all of KOLONİ).
+    folder - and what KOLONİ asked for itself (the day's words, a role's guide), against the app's
+    monthly budget (all of KOLONİ).
     With prices in several currencies no rate between them is known: the budget is held against
     each one's spend on its own - over as soon as any one is - and the one nearest it is said (of
     two as near, the first by name)."""

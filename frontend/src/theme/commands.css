@@ -723,19 +723,9 @@ fieldset.choice > label .choice-note {
   flex: none;
 }
 
-/* The Agents page (slices 81b, 63b): a bar under the tabs (a new team's name, the recipes' note);
-   the roles' library, the teams, and a role opened beside. */
-.agents-bar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  padding: 12px 32px 0;
-}
+/* The Agents page (slices 81b, 63b): the roles' library, the Orchestrator's column, and a role opened beside. */
 
-.agents-pills,
-.agents-new-team {
+.agents-pills {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -758,11 +748,6 @@ fieldset.choice > label .choice-note {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: var(--weight-strong);
-}
-
-.agents-new-team .input {
-  width: 170px;
-  min-height: 30px;
 }
 
 .role-card-now {
@@ -817,7 +802,7 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-meta);
 }
 
-/* The page's tabs (slices 63a, 63b): Teams & roles, Recipes, under the head as the bar is. */
+/* The page's tabs (slices 63a, 63b): Roles and History, under the head. */
 .agents-tabs {
   margin: 8px 32px 0;
   padding: 0;
@@ -1057,16 +1042,6 @@ fieldset.choice > label .choice-note {
   color: var(--muted);
 }
 
-.lib-uses {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-.lib-uses-none {
-  color: var(--accent);
-}
-
 .role-lib-new {
   margin-top: 12px;
 }
@@ -1076,7 +1051,7 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-meta);
 }
 
-/* The teams (slice 63b): the Lead's strip, then each team a folded row; one open. */
+/* The middle column (slice 63b): the Orchestrator's strip, and what the roles are for. */
 .paged > .agents-page > .agents-teams {
   flex: 1;
   min-width: 0;
@@ -1120,408 +1095,25 @@ fieldset.choice > label .choice-note {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.teams-note {
-  margin: 0;
-  font-size: var(--text-meta);
-}
-
-.team-box {
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--c);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--c) 5%, var(--surface));
-}
-
-.team-box-hit {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
 /* Not the open role's: faded by a dashed edge and muted words that still read (no see-through text). */
-.team-box-dim {
-  border-style: dashed;
-  background: transparent;
-}
-
-.team-box-dim :is(.team-name, .team-flow b) {
-  color: var(--muted);
-}
-
-.team-box > .team-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  /* (Its own, scoped: unscoped it styled the canvas's team head too - B-139.) */
-  padding: 8px 12px;
-}
-
-.team-toggle {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.team-chev {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.team-name {
-  min-width: 110px;
-  font-weight: var(--weight-title);
-}
-
-.team-flow {
-  flex: 1 1 220px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.team-flow b {
-  color: var(--text);
-  font-weight: var(--weight-strong);
-}
-
-.team-flow .team-st-hit {
-  color: var(--accent);
-}
-
-.team-faces {
-  display: flex;
-}
-
-.team-faces .role-av {
-  margin-left: -5px;
-  box-shadow: 0 0 0 1.5px var(--surface);
-}
-
-.team-faces .role-av:first-child {
-  margin-left: 0;
-}
 
 .role-av-more {
   --c: var(--border-strong);
 }
 
-.team-pill {
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-.team-pill-none {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-.team-leadmark {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-.team-open {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px 12px;
-  border-top: 1px dashed var(--border);
-}
-
-.team-lead-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 260px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 7px 9px;
-  border: 1.5px solid var(--c);
-  border-radius: 10px;
-  background: var(--surface);
-  font-size: var(--text-note);
-}
-
-.team-lead-off {
-  border-style: dashed;
-}
-
-.team-lead-chosen {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.team-lead-what {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.team-lead-name {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: var(--weight-title);
-  text-align: left;
-  cursor: pointer;
-}
-
-.team-lead-when {
-  font-size: var(--text-meta);
-}
-
-.team-lead-links {
-  display: flex;
-  gap: 10px;
-}
-
-/* Its stages side by side, as many to a row as fit; a new one is a stage-shaped button at the end. */
-.team-lanes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  align-items: start;
-  gap: 8px;
-}
-
-.team-stage {
-  min-height: 86px;
-  padding: 6px 7px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
-}
-
-.team-stage-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-.team-stage-head h4 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: inherit;
-}
-
-.team-stage-n {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-strong);
-}
-
-.team-stage-name {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: var(--weight-title);
-  cursor: text;
-}
-
-/* (On its own line under the name: the same in every stage, however long its name.) */
-.team-stage-together {
-  flex-basis: 100%;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: var(--weight-body);
-}
-
-.team-stage-tools {
-  display: inline-flex;
-  margin-left: auto;
-}
-
-.team-stage-tools .icon-btn {
-  width: 24px;
-  height: 24px;
-}
-
-.team-mini {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 5px;
-  padding: 2px 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  cursor: grab;
-}
-
-.team-mini .role-av {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-}
-
-.team-mini-off {
-  border-style: dashed;
-}
-
-.team-mini-off .team-mini-open {
-  color: var(--muted);
-}
-
-.team-mini-hit {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-.team-mini-open {
-  flex: 1;
-  min-width: 0;
-  padding: 2px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-note);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
-
-/* K-uzman: in a step, what an expert knows goes on its own line under the name; nothing overlaps however narrow. */
-.team-mini:has(.chip-knows) {
-  flex-wrap: wrap;
-}
-
-.team-mini .chip-knows {
-  order: 1;
-  flex-basis: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0 0 0 26px;
-  border: 0;
-  overflow: hidden;
-  color: var(--muted);
-  text-overflow: ellipsis;
-}
-
-.team-mini-open:hover {
-  background: var(--hover);
-}
-
-.team-mini-open[aria-current] {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-/* Where a role being dragged would land, and what an empty stage says. */
-.team-drop,
-.team-empty {
-  margin: 0 0 5px;
-  padding: 6px 4px;
-  font-size: var(--text-meta);
-  text-align: center;
-}
-
-.team-drop {
-  border: 1.5px dashed var(--accent);
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.team-add-stage.agents-add {
-  min-height: 86px;
-  border-radius: 10px;
-}
-
-/* Its foot: Default recipe, the Lead may pick it, Rename, Delete team: one quiet line under a rule. */
-.team-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-meta);
-}
-
-.team-foot > label,
-.team-foot-ask {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.team-foot input {
-  accent-color: var(--accent);
-}
-
-.team-foot-delete {
-  margin-left: auto;
-}
-
-.team-foot .chip {
-  min-width: 0;
-  margin: 0;
-  background: var(--surface);
-  cursor: pointer;
-}
-
-/* A role's panel: its category, and the teams it is in, each with its stage. */
+/* A role's panel: its category. */
 .role-category.input {
   width: auto;
   min-height: 28px;
 }
 
-.role-inteams {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.role-inteam {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* A narrow window (slice 63b): the library folds to "Roles ▸ N", which opens it as a drawer over the teams. */
+/* A narrow window (slice 63b): the library folds to "Roles ▸ N", which opens it as a drawer over the page. */
 @media (max-width: 1279px) {
   .paged > .agents-page > .role-lib {
     display: none;
   }
 
-  /* (On the window, not the page: it stays in sight wherever the teams are scrolled to.) */
+  /* (On the window, not the page: it stays in sight wherever the page is scrolled to.) */
   .paged > .agents-page > .role-lib.role-lib-open {
     display: block;
     position: fixed;
@@ -1536,9 +1128,6 @@ fieldset.choice > label .choice-note {
   }
 
   /* Once a role is dragged from it, it slides aside: every stage can be reached. */
-  .agents-dragging > .role-lib-open {
-    transform: translateX(calc(-100% - 96px));
-  }
 
   .role-lib-close {
     display: inline-flex;
@@ -1551,437 +1140,12 @@ fieldset.choice > label .choice-note {
   }
 }
 
-/* The Recipes tab (slice 84a): the recipes, the drawing on its own board, the chosen part. */
-.recipe-list {
-  width: 230px;
-}
-
-.recipe-item {
-  display: grid;
-  gap: 2px;
-  padding: 9px 11px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.recipe-item .muted {
-  font-size: var(--text-meta);
-}
-
-.recipe-item-chosen {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* More ready recipes, folded under the list: each ready one not here, its summary, and Add. */
-.recipe-more ul {
-  display: grid;
-  gap: 8px;
-  margin: 8px 0;
-  padding: 0 0 0 11px; /* (its words in line with the recipe cards' words above) */
-  list-style: none;
-}
-
-.recipe-more li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 8px;
-}
-
-.recipe-more li > span {
-  display: grid;
-  gap: 2px;
-}
-
-.recipe-more .muted {
-  font-size: var(--text-meta);
-}
-
-.recipe-write {
-  display: grid;
-  gap: 6px;
-  padding: 9px 11px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.recipe-write textarea {
-  resize: vertical;
-  font-size: var(--text-note);
-}
-
-.recipe-note {
-  font-size: var(--text-meta);
-}
-
-.recipe-board {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.recipe-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.recipe-head .grow {
-  flex: 1;
-}
-
-.recipe-name {
-  width: 220px;
-  font-weight: var(--weight-strong);
-}
-
-.recipe-flow {
-  position: relative;
-  flex: 1;
-  min-height: 480px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.recipe-flow .react-flow {
-  --xy-background-color: var(--panel);
-  --xy-edge-label-background-color: var(--panel);
-}
-
-/* Its line kept when empty: a board resized as the line comes and goes is fitted again, and a drawing dragged aside jumps. */
-.recipe-status {
-  min-height: 1.5em;
-}
-
-.recipe-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.recipe-tool {
-  padding: 2px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 99px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-note);
-  cursor: pointer;
-}
-
-.recipe-tool:disabled {
-  color: var(--muted);
-  cursor: default;
-}
-
-.recipe-node {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.recipe-start,
-.recipe-end {
-  border-radius: 99px;
-  text-align: center;
-}
-
-.recipe-group {
-  border-style: dashed;
-  background: transparent;
-}
-
-.recipe-node-chosen {
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* While a comb's knob is dragged: the steps that can take it. */
-.recipe-node-drop {
-  outline: 2px dashed var(--accent);
-  outline-offset: 4px;
-}
-
-.recipe-node-problem {
-  border-color: var(--warn);
-}
-
-/* What stands in a part's way, on it (B-108): its words are its name and tooltip. A long name stops short of it. */
-.recipe-node-warned > .recipe-node-open {
-  padding-right: 26px;
-}
-
-.recipe-node-warn {
-  position: absolute;
-  top: 4px;
-  right: 8px;
-  color: var(--warn);
-}
-
-.recipe-node-open {
-  display: grid;
-  gap: 1px;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-note);
-  text-align: inherit;
-  cursor: pointer;
-}
-
-.recipe-group > .recipe-node-open {
-  padding: 5px 10px;
-  color: var(--muted);
-}
-
-.recipe-node-name {
-  font-weight: var(--weight-title);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recipe-node-sub {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.recipe-chip {
-  margin-left: 5px;
-  padding: 0 5px;
-  border: 1px solid var(--accent);
-  border-radius: 99px;
-  color: var(--accent);
-  font-size: var(--text-kicker);
-  font-weight: var(--weight-body);
-}
-
-/* A step's Attached row: its Candidates or Evolve as a chip that opens their own panel. */
-button.recipe-attached {
-  justify-self: start;
-  margin-left: 0;
-  padding: 1px 8px;
-  background: none;
-  font-size: var(--text-meta);
-  cursor: pointer;
-}
-
-.recipe-loop path {
-  stroke: var(--warn);
-  stroke-dasharray: 5 4;
-}
-
-/* Beside the loop's curve, never on it (`loopCurve`). */
-.recipe-loop-label {
-  position: absolute;
-  padding: 0 3px;
-  background: var(--panel);
-  color: var(--warn);
-  font-size: var(--text-meta);
-  white-space: nowrap;
-}
-
-/* On the part's side, not half outside it: the loop's arrow ends on the side itself. */
-.react-flow__handle.recipe-loop-handle {
-  opacity: 0;
-  transform: translate(0, -50%);
-}
-
-/* Where a comb's knob is dropped, a step's left side: unseen, the knob over it. */
-.react-flow__handle.recipe-attach-handle {
-  opacity: 0;
-  transform: translate(0, -50%);
-}
-
-/* A group's fork and join points (B-374): unseen, and never over its way out, which is dragged from. */
-.react-flow__handle.recipe-branch-handle {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* Candidates or Evolve left of its step: one cell a candidate, one row a round, the plate with its words, the dashed stem to
-   the knob on the step's left edge. Every colour is the theme's. */
-.recipe-comb {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.recipe-comb > svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.recipe-cell {
-  fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 1.4;
-}
-
-.recipe-plate {
-  fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 1.3;
-}
-
-.recipe-cell.on,
-.recipe-plate.on {
-  stroke-width: 2;
-}
-
-.recipe-comb-halo {
-  fill: var(--accent-soft);
-  stroke: none;
-}
-
-.recipe-plate-head {
-  fill: var(--accent);
-  font-size: var(--text-note);
-  font-weight: var(--weight-title);
-}
-
-.recipe-plate-line {
-  fill: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.recipe-stem {
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 3;
-}
-
-.recipe-comb-warned .recipe-cell,
-.recipe-comb-warned .recipe-plate {
-  stroke: var(--warn);
-  stroke-dasharray: 3 2;
-}
-
-.recipe-comb-warned .recipe-plate-head,
-.recipe-comb-warned .recipe-plate-last {
-  fill: var(--warn);
-}
-
-.recipe-comb-open {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  cursor: pointer;
-}
-
-.recipe-comb-open:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.recipe-comb-off {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1px solid var(--accent);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: var(--text-kicker);
-  line-height: 1;
-  cursor: pointer;
-}
-
 /* The knob, half over the step's edge: the stem ends on it. */
-.react-flow__handle.recipe-knob {
-  width: 9px;
-  height: 9px;
-  min-width: 0;
-  min-height: 0;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: var(--surface);
-}
-
-.recipe-comb-chosen .react-flow__handle.recipe-knob {
-  width: 12px;
-  height: 12px;
-  background: var(--accent-fill);
-}
-
-.react-flow__handle.recipe-knob:hover {
-  box-shadow: 0 0 0 5px var(--accent-soft);
-}
-
-.role-panel.recipe-panel {
-  width: 300px;
-}
-
-.recipe-panel h3 {
-  margin: 0 0 2px;
-  font-size: var(--text-heading);
-}
 
 .recipe-rows {
   margin: 8px 0;
   padding: 0;
   border: 0;
-}
-
-.recipe-row {
-  display: grid;
-  grid-template-columns: 82px 1fr;
-  gap: 8px;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-note);
-}
-
-.recipe-row-wide {
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-note);
-}
-
-.recipe-nexts {
-  display: grid;
-  gap: 4px;
-}
-
-.recipe-next {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.recipe-said {
-  margin: 8px 0 0;
-  padding-left: 22px;
 }
 
 .role-panel {
@@ -2052,21 +1216,6 @@ button.recipe-attached {
   color: var(--text);
   font: inherit;
   font-size: var(--text-meta);
-}
-
-.chip-x {
-  display: inline-flex;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.chip-add {
-  border-style: dashed;
-  color: var(--accent);
-  cursor: pointer;
 }
 
 .role-tier-range {
@@ -2720,7 +1869,7 @@ button.recipe-attached {
 
   .paged > .agents-page > *,
   .paged > .agents-page > .agents-teams {
-    /* (The teams too: their own `flex: 1` is more specific, and left them 44px high with the role's form drawn over
+    /* (The middle column too: its own `flex: 1` is more specific, and left them 44px high with the role's form drawn over
        them, their lead switches on its fields - B-130.) */
     flex: none;
     overflow-y: visible;
@@ -2732,8 +1881,8 @@ button.recipe-attached {
     max-height: none;
   }
 
-  /* "Roles ▸ N" stays at the top however far the page scrolls (0.1.0-ui): the teams' box gives way, so the button
-     sticks in the page's own scroll and does not leave with a short teams list above the role's form. */
+  /* "Roles ▸ N" stays at the top however far the page scrolls (0.1.0-ui): the middle column's box gives way, so the
+     button sticks in the page's own scroll and does not leave with a short column above the role's form. */
   .paged > .agents-page > .agents-teams {
     display: contents;
   }
@@ -2774,7 +1923,7 @@ button.recipe-attached {
   color: var(--accent);
 }
 
-/* What stands in a role's way where it runs (B-89): on its panel, a team's stage, a recipe's step. */
+/* What stands in a role's way where it runs (B-89): on its panel. */
 .role-cannot {
   margin: 4px 0 0;
   padding: 0;
@@ -2782,10 +1931,6 @@ button.recipe-attached {
   color: var(--warn);
   font-size: var(--text-note);
   line-height: 1.45;
-}
-
-.team-st-warn {
-  color: var(--warn);
 }
 
 .tool-group {
@@ -4594,22 +3739,6 @@ button.recipe-attached {
   font-size: var(--text-meta);
 }
 
-/* K-not-oda: a turn with teams has a notebook per team, each under its name and colour. */
-.note-team {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.note-team-head {
-  font-size: var(--text-meta);
-  color: var(--muted);
-}
-
-.note-everyone {
-  margin-left: 8px;
-}
-
 /* KOLONİ's own note: where the work stands as a turn ends (G7), told apart from what people wrote. */
 .channel-message.note-koloni {
   background: var(--bg);
@@ -5294,7 +4423,7 @@ button.recipe-attached {
 }
 
 /* 0.1.0-ui (tasarim/specs/2026-11-06-agents-sayfasi-design.md): the roles' head and filter stay at the top of their
-   own scroll; in a narrow window "Roles ▸ N" stays at the top of the teams while they scroll. */
+   own scroll; in a narrow window "Roles ▸ N" stays at the top of the page while it scrolls. */
 .role-lib-top {
   position: sticky;
   z-index: 1;
@@ -5717,7 +4846,7 @@ button.recipe-attached {
   background: var(--surface);
 }
 
-/* The History tab: totals, a box each for roles, teams and recipes, then the jobs. */
+/* The History tab: totals, the roles' box, then the jobs. */
 .paged > .agents-page > .history {
   flex: 1;
   min-width: 0;

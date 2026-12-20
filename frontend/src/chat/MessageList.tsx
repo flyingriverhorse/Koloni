@@ -10,7 +10,7 @@ import { SkillApproval } from '../agents/SkillApproval'
 import { SpawnApproval, type SpawnDecision } from '../agents/SpawnApproval'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
-import { isReadyCard, keptNote, readyLine, turnTeams } from '../agents/teamRun'
+import { isReadyCard } from '../agents/teamRun'
 import { staysOn } from '../agents/staysOn'
 import type {
   Agent,
@@ -50,14 +50,12 @@ import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
 import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
-import { type BranchSaid, useApp } from '../state/store'
+import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
 import { NotSent } from './NotSent'
 import { PlanCard } from './PlanCard'
-import { RequestRow } from './RequestRow'
 import { questionPiece } from './questionNote'
 import { TalkRow, talkOf } from './TalkRow'
-import { requestsOf } from '../agents/teamRequests'
 import { ToolRow } from './ToolRow'
 import { ToolRun } from './ToolRun'
 import { chatMessages, newestTurn } from './checked'
@@ -127,14 +125,12 @@ function sideName(state: ConvState, runId: string): string {
 type Notice = { title: string; text?: string; alert: boolean; step?: string | null; console?: string | null }
 
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
-// KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a chosen recipe passed by
-// (`chat_rows_mixin.RECIPE_UNUSED`: the agents' reports wake a second answer and fold the first one's steps, this line
-// with them), a sub-agent's question nobody answered, or that it was told to ask in its reply, both said mid-turn
-// (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has
-// no record of the Orchestrator making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request
-// refused in the answer, never sent after (`push_ask.NOT_PUSHED`).
+// KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a sub-agent's question nobody
+// answered, or that it was told to ask in its reply, both said mid-turn (`lead_questions.NO_ANSWER_LINE`,
+// `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has no record of the Orchestrator
+// making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
+// sent after (`push_ask.NOT_PUSHED`). (An old chat's "…recipe was not used…" line is folded as any other.)
 const UNFOLDED = [
-  /^.+'s .+ recipe was not used in this answer: /,
   /^Not pushed: /,
   /^.+'s question got no answer from the Orchestrator: /,
   /^.+ asked while the Orchestrator waited for its reply: /,
@@ -212,12 +208,10 @@ const commandFolds = (command: Command) =>
   command.judged?.verdict !== 'run'
 
 /**
- * A call that is a line of its own, never folded into a run: the Lead's pick of the chat's teams (slice 84b), the chat's
- * one line of it; a question it was not let ask, refused or failed, read without opening anything (0.1.4).
+ * A call that is a line of its own, never folded into a run: a question the Lead was not let ask, refused or failed,
+ * read without opening anything (0.1.4). (An old chat's `pick_teams` is a plain row.)
  */
-const ownLine = (call: ToolCall) =>
-  (call.name === 'pick_teams' && call.status === 'succeeded') ||
-  (call.name === 'ask_user' && (call.status === 'denied' || call.status === 'failed'))
+const ownLine = (call: ToolCall) => call.name === 'ask_user' && (call.status === 'denied' || call.status === 'failed')
 
 type CallParts = Record<'asked' | 'web' | 'skill' | 'waits', unknown>
 
@@ -291,7 +285,6 @@ export function SubtreeRequests({
   on: Handlers
   known: Known
 }) {
-  const teams = useApp(s => s.teams)
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
   for (const agent of state.agents) {
@@ -299,8 +292,8 @@ export function SubtreeRequests({
   }
   const lead = state.agents.find(a => a.run_id === root.run_id && a.depth === 0)?.name ?? ''
   const toLead = (call: ToolCall) => talkOf(call).to.trim().toLowerCase() === lead.toLowerCase()
-  // (As the screen calls it, as its question's card does: a team's lead by its team's title.)
-  const who = (agentId: string) => agentTitle(inside.get(agentId)?.name || 'Agent', teams)
+  // (As the screen calls it, as its question's card does: the Lead as the Orchestrator.)
+  const who = (agentId: string) => agentTitle(inside.get(agentId)?.name || 'Agent')
   const asks = (agentId: string) => <div className="asked-by mono">{who(agentId)} asks</div>
   return (
     <>
@@ -318,7 +311,7 @@ export function SubtreeRequests({
             {/* Leave for a tool is KOLONİ's question, about that agent's call: the agent asks nothing. (An agent's own
                 question's card says who asks: 0.1.4.) */}
             {q.leave && <div className="asked-by mono">for {who(q.agent_id)}</div>}
-            <ChatQuestion state={state} question={q} onAnswer={answer => on.onAnswer(q.id, answer)} />
+            <ChatQuestion question={q} onAnswer={answer => on.onAnswer(q.id, answer)} />
           </Fragment>
         ))}
       {state.pendingSkills
@@ -429,30 +422,12 @@ export function SubtreeRequests({
 }
 
 /**
- * A question in the chat, as its card - or, answered, what was asked and said. KOLONİ's Ready for you card is one line
- * here, with its choices and a way to the card in full on the Ready for you list (K-hazir-satir).
+ * A question in the chat, as its card - or, answered, what was asked and said. (An old chat's Ready for you card of its
+ * teams is said as it was asked: what its teams' rows held is not read.)
  */
-function ChatQuestion({
-  state,
-  question,
-  onAnswer,
-}: {
-  state: ConvState
-  question: Question
-  onAnswer: (answer: string) => Promise<void>
-}) {
-  const line = isReadyCard(question)
-    ? readyLine(state, question.run_id, { at: question.created_at, open: question.status === 'pending' })
-    : undefined
-  if (question.status !== 'pending') return <QuestionRow question={question} text={line} />
-  const details = () => useApp.getState().showReady(true, waitingId(question.id))
-  return (
-    <QuestionCard
-      question={question}
-      onAnswer={onAnswer}
-      line={line === undefined ? undefined : { text: line, onDetails: details }}
-    />
-  )
+function ChatQuestion({ question, onAnswer }: { question: Question; onAnswer: (answer: string) => Promise<void> }) {
+  if (question.status !== 'pending') return <QuestionRow question={question} />
+  return <QuestionCard question={question} onAnswer={onAnswer} />
 }
 
 /**
@@ -469,14 +444,10 @@ export function QueuedNote({ state, asks }: { state: ConvState; asks: (question:
   )
 }
 
-/** A merge's card's words on its agent, as the inspector gives them: its name, whether it finished, and - a Lead's, a recipe's copy - what Take in takes in with it. */
-function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: boolean; also: string } {
+/** A merge's card's words on its agent, as the inspector gives them: its name, and whether it finished. */
+function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: boolean } {
   const agent = state.agents.find(a => a.id === merge.agent_id)
-  return {
-    name: agent?.name || agent?.role_name || 'Agent',
-    unfinished: agent?.status === 'failed',
-    also: agent?.depth === 0 ? keptNote(turnTeams(state, merge.run_id), state.fileChanges, merge.run_id) : '',
-  }
+  return { name: agent?.name || agent?.role_name || 'Agent', unfinished: agent?.status === 'failed' }
 }
 
 /**
@@ -498,9 +469,7 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
   const id = useId()
   // (What can be answered now: a question no longer asked waits for nothing - the panel counts these.)
   const rows = waitingOf(state).filter(row => row.current)
-  const teams = useApp(s => s.teams)
-  const nameOf = (agentId: string | null) =>
-    agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent', teams)
+  const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   // B-183: in the same place as below, so Decided for you stays mounted once its last one is changed - and
   // says whom that Change was sent to.
   if (rows.length === 0 && decidedOf(state).length === 0)
@@ -544,9 +513,7 @@ type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Pro
 
 /** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
 export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProps & { row: Waiting }): ReactNode {
-  const teams = useApp(s => s.teams)
-  const nameOf = (agentId: string | null) =>
-    agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent', teams)
+  const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
       return <QuestionCard question={row.item} onAnswer={answer => on.onAnswer(row.item.id, answer)} />
@@ -868,7 +835,6 @@ export function MessageList({
   const [away, setAway] = useState(false)
   // Each comparison's pick as its view last read it: the side not used folds into one closed row (slice 54).
   const [picks, setPicks] = useState<Record<string, string | null>>({})
-  const teams = useApp(s => s.teams)
   const [loadCompare, decideCompare] = useMemo(() => {
     const seen = (compare: Compare) => {
       setPicks(was =>
@@ -889,9 +855,8 @@ export function MessageList({
   })
 
   const runs = new Map(state.runs.map(r => [r.id, r]))
-  // K-isimler: a team's lead by its team's title, as the canvas has it (K-r152).
-  const nameOf = (agentId: string | null) =>
-    agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent', teams)
+  // K-isimler: the Lead as the Orchestrator, as the canvas has it (K-r152).
+  const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   // The chat is the conversation with the lead agent; what sub-agents say among
   // themselves is on the canvas and in Talk.
   const subAgents = new Set(state.agents.filter(a => a.depth > 0).map(a => a.id))
@@ -959,7 +924,7 @@ export function MessageList({
    */
   const askRow = (q: Question) => {
     if (!isLeadAsk(state, q))
-      return <ChatQuestion key={q.id} state={state} question={q} onAnswer={answer => onAnswer(q.id, answer)} />
+      return <ChatQuestion key={q.id} question={q} onAnswer={answer => onAnswer(q.id, answer)} />
     return q.status === 'pending' ? (
       <AskLine key={q.id} question={q} who={nameOf(q.agent_id)} />
     ) : (
@@ -986,17 +951,9 @@ export function MessageList({
 
   /** A call that opened an agent: its row, what it asks, and what the agents under it wait on you for. */
   const agentCall = (call: ToolCall, child: Agent, question: ReactNode) => {
-    // A team's lead KOLONİ opened for another team's request (K-takimlar-arasi): the request's card.
-    const asked = call.parent_call_id
-      ? requestsOf(state, call.run_id).find(r => r.call.id === call.parent_call_id)
-      : undefined
     return (
       <Fragment key={call.id}>
-        {asked ? (
-          <RequestRow request={asked} lead={child} state={state} onSelect={onSelectAgent} />
-        ) : (
-          <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
-        )}
+        <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
         {question}
         {child.status === 'proposed' && (
           <SpawnApproval
@@ -1096,8 +1053,7 @@ export function MessageList({
     const change = state.fileChanges.find(f => f.tool_call_id === call.id)
     const commands = commandsOf(state.commands, call.id)
     const child = state.agents.find(a => a.tool_call_id === call.id)
-    // (A recipe's own questions - "Go on?", then "Take the work in?" - are put in the call that opened the agent of its
-    // step, one after another: B-99.)
+    // (An old chat's recipe put its own questions in the call that opened its step's agent, one after another: B-99.)
     const asks = state.questions.filter(q => q.tool_call_id === call.id)
     const asked = asks[0]
     const pending = asks.some(q => q.status === 'pending')
@@ -1399,7 +1355,7 @@ export function MessageList({
       // answered or closed, it says nothing more (its model spoke; a Stop has KOLONİ's line).
       ...of(
         state.questions.filter(q => q.tool_call_id === null && q.status === 'pending'),
-        q => <ChatQuestion state={state} question={q} onAnswer={answer => onAnswer(q.id, answer)} />,
+        q => <ChatQuestion question={q} onAnswer={answer => onAnswer(q.id, answer)} />,
       ),
       // Text from outside that read like orders to one of the turn's agents (93-A4): the Lead's is not named.
       ...of(state.warnings, w => (

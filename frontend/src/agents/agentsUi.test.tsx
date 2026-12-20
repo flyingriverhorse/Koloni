@@ -22,7 +22,6 @@ const role = (over: Partial<Role>): Role => ({
   tier_max: null,
   kind: 'build',
   enabled: true,
-  teams: [],
   pick_from: null,
   max_tokens: null,
   effort: null,
@@ -56,7 +55,6 @@ const tester = role({
   mcp: ['github'],
   skills: ['tidy'],
   max_tokens: 4000,
-  teams: ['t1'],
   knows: [{ knowledge_id: 'k1', mode: 'map' }] as Role['knows'],
 })
 const summary = () => screen.getByText(/^be called/).closest('[aria-live]') as HTMLElement
@@ -195,8 +193,6 @@ const history: RolesHistory = {
     { name: 'Coder', done: 6, failed: 1, running: 1 },
     { name: 'Tester', done: 0, failed: 2, running: 0 },
   ],
-  teams: [{ name: 'Web app', done: 3, failed: 1, running: 0 }],
-  recipes: [{ name: 'Feature', done: 2, failed: 0, running: 1 }],
   jobs: [
     {
       id: 'a1',
@@ -207,8 +203,6 @@ const history: RolesHistory = {
       provider_name: 'Local',
       model_id: 'qwen',
       created_at: '2026-11-03T10:00:00Z',
-      teams: ['Web app'],
-      recipes: ['Feature'],
     },
     {
       id: 'a2',
@@ -219,8 +213,6 @@ const history: RolesHistory = {
       provider_name: 'Local',
       model_id: null,
       created_at: '2026-11-02T10:00:00Z',
-      teams: [],
-      recipes: [],
     },
     {
       id: 'a3',
@@ -231,13 +223,11 @@ const history: RolesHistory = {
       provider_name: null,
       model_id: null,
       created_at: '2026-11-01T10:00:00Z',
-      teams: ['Web app'],
-      recipes: [],
     },
   ],
 }
 
-test('History: totals, a box each for roles, teams and recipes with how they ended, the Lead apart; the jobs filtered, each opening its chat', async () => {
+test('History: totals, the roles’ box with how they ended, the Lead apart - no teams, no recipes; the jobs filtered, each opening its chat', async () => {
   const onHistory = vi.fn().mockResolvedValue(history)
   const onOpenConversation = vi.fn()
   render(
@@ -252,29 +242,28 @@ test('History: totals, a box each for roles, teams and recipes with how they end
   expect(onHistory).toHaveBeenLastCalledWith(30)
   const stats = await screen.findByText('agents opened')
   // 10 opened; of the 9 that ended, 6 done
-  expect(stats.closest('.history-stats')).toHaveTextContent('10agents opened67%ended done4team runs3recipe runs')
+  expect(stats.closest('.history-stats')).toHaveTextContent('10agents opened67%ended done')
   const roles = screen.getByRole('region', { name: 'Roles' })
   expect(within(roles).getByText('Coder').closest('.history-row')).toHaveTextContent(
     '8 · 86%: 6 done, 1 failed or stopped, 1 in progress',
   )
   expect(within(roles).getByText('Tester').closest('.history-row')).toHaveTextContent('2 · 0%')
   expect(roles).toHaveTextContent('9 answers by the Orchestrator')
-  expect(screen.getByRole('region', { name: 'Teams' })).toHaveTextContent('Web app4 · 75%')
-  expect(screen.getByRole('region', { name: 'Recipes' })).toHaveTextContent('Feature3 · 100%')
+  expect(screen.queryByRole('region', { name: 'Teams' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Recipes' })).toBeNull()
   const jobs = screen.getByRole('region', { name: 'Jobs' })
   const titles = () =>
     within(jobs)
       .queryAllByRole('button')
       .map(b => b.textContent)
   expect(titles()).toEqual(['Paginate the notes', 'Flaky login test', 'Tags on notes'])
-  await userEvent.selectOptions(within(jobs).getByRole('combobox', { name: 'Team' }), 'Web app')
-  expect(titles()).toEqual(['Paginate the notes', 'Tags on notes'])
-  await userEvent.selectOptions(within(jobs).getByRole('combobox', { name: 'Recipe' }), 'Feature')
-  expect(titles()).toEqual(['Paginate the notes'])
+  expect(
+    within(jobs)
+      .getAllByRole('combobox')
+      .map(c => c.getAttribute('aria-label')),
+  ).toEqual(['Role'])
   await userEvent.click(within(jobs).getByRole('button', { name: 'Paginate the notes' }))
   expect(onOpenConversation).toHaveBeenCalledWith('c1')
-  await userEvent.selectOptions(within(jobs).getByRole('combobox', { name: 'Team' }), '')
-  await userEvent.selectOptions(within(jobs).getByRole('combobox', { name: 'Recipe' }), '')
   await userEvent.click(within(jobs).getByRole('checkbox', { name: 'Failed only' }))
   expect(titles()).toEqual(['Flaky login test'])
   await userEvent.selectOptions(within(jobs).getByRole('combobox', { name: 'Role' }), 'Coder')

@@ -64,10 +64,9 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 
-A role needs at least one tool, and its tiles are all it can do: in a chat with teams, a role with
-**Discussions** may invite the chat's other teams' agents, and one with **Leave notes** may write a
-note for every team, not only its own (since 0.2.1; before, only the Orchestrator and the teams'
-leads did).
+A role needs at least one tool, and its tiles are all it can do. The group **Team** holds the tools an
+agent works with others by - opening, asking, messaging, discussing and the answer's one shared
+notebook (**Leave notes**, **Read notes**).
 
 Tools from MCP servers and skills are given to roles on the Tools page;
 see [MCP servers](mcp.md) and [Skills](skills.md). The Orchestrator has tools of its own besides these,
@@ -154,7 +153,7 @@ While its agents work, the Orchestrator also has **stop_agent**: it stops one ag
 with Open sub-agents - in this answer, or one of the chat still at work after an earlier answer -
 alone. Its work so far stays on its branch and waits on its card, nothing of it in the project; one
 that worked in the project itself leaves what it wrote there; one that changed nothing is said so
-("Stopped Coder. It left no change: there is no work of it to take in."). Any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe", "… has finished"). In
+("Stopped Coder. It left no change: there is no work of it to take in."). Any other is refused ("… is not one you opened in this turn", "… has finished"). In
 a chat you write to from the page, every agent the Orchestrator opens works on **in the background**: its
 answer need not wait for it, and the agent's report wakes its next answer
 ([Talk while agents work](../use/talk-while-agents-work.md#agents-in-the-background)). The Orchestrator of an
@@ -271,8 +270,8 @@ it stands - on this work only once it is in. Red work is no harder to take in th
 Orchestrator's judgement, as in your own Claude Code session. Where you asked for it to go in only if
 the tests pass, the Orchestrator leaves work whose report says they failed or did not run - it sends it
 back to its agent or tells you; otherwise it takes it in, runs the project's tests, and where they fail takes
-it out again with the git tool's revert of the `MERGED` commit, and says so. Where you stopped the agent
-or its team, its facts say "the user stopped it before it finished".
+it out again with the git tool's revert of the `MERGED` commit, and says so. Where you stopped the agent,
+its facts say "the user stopped it before it finished".
 
 **Taking it back out.** Say "take that back": the Orchestrator calls the git tool's `revert` with the
 commit a `MERGED` answer named - one new commit that takes the work out again, Full auto's judge's. Work that went in without a commit has its own

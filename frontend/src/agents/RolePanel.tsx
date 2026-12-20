@@ -9,7 +9,6 @@ import {
   type Role,
   type RoleModel,
   type Skill,
-  type Team,
 } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -26,17 +25,7 @@ export type Part = 'what' | 'model' | 'thinking' | 'window' | 'picks' | 'inside'
 export type RoleChange = Partial<
   Pick<
     Role,
-    | 'kind'
-    | 'enabled'
-    | 'teams'
-    | 'tools'
-    | 'mcp'
-    | 'skills'
-    | 'provider_id'
-    | 'model_id'
-    | 'tier'
-    | 'tier_min'
-    | 'tier_max'
+    'kind' | 'enabled' | 'tools' | 'mcp' | 'skills' | 'provider_id' | 'model_id' | 'tier' | 'tier_min' | 'tier_max'
   >
 >
 
@@ -49,11 +38,10 @@ const NEW_CATEGORY = '+new'
 
 interface Props {
   role: Role
-  teams: Team[]
   /** The categories it may be put in (slice 63b), and what makes a new one (answers its key). */
   categories: Category[]
   onNewCategory?: (name: string, colour: Colour) => Promise<string>
-  /** The tab it opens on (a team's lead's links). */
+  /** The tab it opens on. */
   tab?: Tab
   onPatch: (roleId: string, change: RoleChange) => Promise<void>
   /** The Tools page, where a role is given a server: on that server, by its name. */
@@ -97,7 +85,6 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 /** A role, opened from the chart: what it is, its rule, its instructions, tools and knowledge. Read first; Edit opens its form. */
 export function RolePanel({
   role,
-  teams,
   categories,
   onNewCategory,
   tab: first = 'Overview',
@@ -169,30 +156,22 @@ export function RolePanel({
     setTab(one)
     setEditing(null)
   }
-  // A team's lead (slice 63a): its team names it; its switch is its team's.
-  const teamLead = teams.some(team => team.lead.id === role.id)
-  const mine = teams.filter(team => role.teams.includes(team.id))
-  const others = teams.filter(team => !role.teams.includes(team.id))
   const tabId = (one: Tab) => `role-tab-${one.toLowerCase()}`
 
-  /** Its head: face, name, on or off, how it is shown, what it does; its switch and ×. */
+  /** Its head: face, name, on or off, what it does; its switch and ×. */
   const head = () => (
     <div className="role-panel-head">
       <div>
         <h2>
           <Avatar name={role.name} colour={kindColour(categories, role.kind)} />
           {/* (The Lead is the Orchestrator everywhere on the page: said by that name alone.) */}
-          {role.name === 'Lead' ? titleOf(role.name) : role.name}
-          {/* (A team's lead is on or off with its team: said on its team's row.) */}
-          {!teamLead && <span className={`tag${role.enabled ? ' tag-ok' : ''}`}>{role.enabled ? 'on' : 'off'}</span>}
+          {titleOf(role.name)}
+          <span className={`tag${role.enabled ? ' tag-ok' : ''}`}>{role.enabled ? 'on' : 'off'}</span>
         </h2>
-        {role.name !== 'Lead' && titleOf(role.name, teams) !== role.name && (
-          <span className="muted">— shown as {titleOf(role.name, teams)}</span>
-        )}
         <span className="muted">{role.description}</span>
         {role.created_by_agent && <span className="tag tag-accent">Created by an agent</span>}
       </div>
-      {canSwitch(role) && !teamLead && (
+      {canSwitch(role) && (
         <input
           type="checkbox"
           role="switch"
@@ -208,84 +187,43 @@ export function RolePanel({
     </div>
   )
 
-  /** The Overview tab: its category and teams (a team's lead has neither), its model's answers, and what it may do. */
+  /** The Overview tab: its category, its model's answers, and what it may do. */
   const overview = () => (
     <>
-      {/* A team's lead is in no team and no category: it is its team's. */}
-      {!teamLead && (
-        <>
-          <Row label="Category">
-            {newCategory ? (
-              <CategoryForm
-                button="Add"
-                onSave={(name, colour) => {
-                  setError(null)
-                  onNewCategory?.(name, colour)
-                    .then(key => onPatch(role.id, { kind: key }))
-                    .then(
-                      () => setNewCategory(false),
-                      err => setError(errorText(err)),
-                    )
-                }}
-                onCancel={() => setNewCategory(false)}
-              />
-            ) : (
-              <select
-                className="input role-category"
-                aria-label={`${role.name}'s category`}
-                value={role.kind}
-                onChange={e =>
-                  e.target.value === NEW_CATEGORY ? setNewCategory(true) : patch({ kind: e.target.value })
-                }
-              >
-                {/* (A kind no category has is shown as it is, until another is picked.) */}
-                {!categories.some(one => one.key === role.kind) && <option value={role.kind}>{role.kind}</option>}
-                {categories.map(one => (
-                  <option key={one.key} value={one.key}>
-                    {one.name}
-                  </option>
-                ))}
-                {onNewCategory && <option value={NEW_CATEGORY}>+ New category…</option>}
-              </select>
-            )}
-          </Row>
-          <Row label="In teams">
-            <span className="role-inteams">
-              {mine.map(team => (
-                <span key={team.id} className="role-inteam">
-                  <b>{team.name}</b>
-                  <span className="muted"> · {team.stages.find(stage => stage.roles.includes(role.id))?.name}</span>
-                  <button
-                    type="button"
-                    className="chip-x"
-                    aria-label={`Take ${role.name} out of ${team.name}`}
-                    onClick={() => patch({ teams: role.teams.filter(id => id !== team.id) })}
-                  >
-                    <X size={10} />
-                  </button>
-                </span>
-              ))}
-              {others.length > 0 && (
-                <select
-                  className="chip chip-add"
-                  aria-label={`Put ${role.name} in a team`}
-                  value=""
-                  onChange={e => e.target.value && patch({ teams: [...role.teams, e.target.value] })}
-                >
-                  <option value="">+ Add to a team…</option>
-                  {others.map(team => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {mine.length === 0 && others.length === 0 && <span className="muted">No team yet</span>}
-            </span>
-          </Row>
-        </>
-      )}
-      <ModelAnswers role={role} runs={runs} providers={providers} teamLead={teamLead} onEdit={setEditing} />
+      <Row label="Category">
+        {newCategory ? (
+          <CategoryForm
+            button="Add"
+            onSave={(name, colour) => {
+              setError(null)
+              onNewCategory?.(name, colour)
+                .then(key => onPatch(role.id, { kind: key }))
+                .then(
+                  () => setNewCategory(false),
+                  err => setError(errorText(err)),
+                )
+            }}
+            onCancel={() => setNewCategory(false)}
+          />
+        ) : (
+          <select
+            className="input role-category"
+            aria-label={`${role.name}'s category`}
+            value={role.kind}
+            onChange={e => (e.target.value === NEW_CATEGORY ? setNewCategory(true) : patch({ kind: e.target.value }))}
+          >
+            {/* (A kind no category has is shown as it is, until another is picked.) */}
+            {!categories.some(one => one.key === role.kind) && <option value={role.kind}>{role.kind}</option>}
+            {categories.map(one => (
+              <option key={one.key} value={one.key}>
+                {one.name}
+              </option>
+            ))}
+            {onNewCategory && <option value={NEW_CATEGORY}>+ New category…</option>}
+          </select>
+        )}
+      </Row>
+      <ModelAnswers role={role} runs={runs} providers={providers} onEdit={setEditing} />
       <Row label="May" edit={() => setEditing('tools')}>
         {mayDo(role.tools)}
       </Row>
@@ -469,7 +407,6 @@ export function RolePanel({
         ) : tab === 'Knowledge' && knowledge ? (
           <KnowledgeTab
             role={role}
-            teamLead={teamLead}
             projectId={knowledge.projectId}
             items={knowledge.items}
             onUse={knowledge.actions?.useKnowledge}

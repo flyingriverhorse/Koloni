@@ -124,20 +124,6 @@ What waits:
   card of its chat, under **Chats**. What a night parked is on record only and never runs: run it
   yourself, or ask in its chat.
 
-## A team's work: its lead's branch card
-
-Since 0.2.0 a recipe's work is its team lead's git branch, waiting on **one** card - the lead's - like
-any agent's branch: its files and **Merge** / **Discard** - its lead's report says which tests ran. The
-Orchestrator usually takes it in with `take_in` and says so; the card stays yours to merge or discard
-until then. Two teams, two cards. There is no **Teams' work is ready** card any more, no **Fix the
-findings** and no **Ask for changes**: to have the work changed, say so in the chat - the Orchestrator
-sends it back to the lead, which goes on on the same branch. See
-[How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends).
-
-A chat from before 0.2.0 may still show a **Teams' work is ready** card it asked then, answered or
-not: it only tells now. Work an answer kept for it waits as a kept copy, on its own card (**Take in** /
-**Discard**); KOLONİ deletes nothing of it by itself.
-
 ## The kinds of card
 
 | Card | Buttons | When |
@@ -156,7 +142,7 @@ not: it only tells now. Work an answer kept for it waits as a kept copy, on its 
 | **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
-| **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch - a team's recipe on its lead's. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
+| **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
 | **…'s changes did not reach the project — take in what it had changed?** (a kept card) | **Take in**, **Discard** | Work kept on disk as files, a copy or a branch's worktree (a card from before 0.2.0, or one kept where a branch's worktree could not be read or its work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still worked, or after a crash): **Take in** writes what your project did not change since, and lists the rest under **Copy by hand**. See [Taking work in](workspace.md#taking-work-in). |
 | **Take in …'s work?** | **Take in**, **Discard** | A sub-agent's work waits in a plain copy an older KOLONİ made. |
 | An agent's question itself, saying who asks (**Orchestrator asks**; a sub-agent's question goes to the Orchestrator since 0.2.1, so **Coder asks** is a request or an earlier version's card), or a title of KOLONİ's own such as **Allow this?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
@@ -179,12 +165,7 @@ These have a grey edge. Nothing waits on them.
 - When an answer ends or you stop it, what it asked and you did not answer is cancelled or rejected. An
   agent that works on after the Orchestrator's answer is not part of that: its cards and
   questions keep waiting for you, and its report wakes a new answer
-  ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
-  stays on its lead's branch, on its card.
-  A recipe's candidate no pick took in keeps its copy on disk where it is, said in the chat, with
-  no card; so does one that stopped before its end. A later answer never takes one of them in for
-  you, not even at Full auto
-  ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
+  ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under an answer of the Orchestrator's that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in

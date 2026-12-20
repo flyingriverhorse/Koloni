@@ -16,7 +16,7 @@ from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
 from app.llm import catalog, models_dev
 from app.shell.commands import web_off_reason
-from app.teams.roles import find_role, is_team_lead, tools_off
+from app.teams.roles import find_role, tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
 
@@ -209,7 +209,7 @@ class SkillsMixin:
         yes. The model gets "denied" with `SKILL_REJECTED` where the user rejects, else
         "succeeded" and a line naming the skill and the roles it was given to. ToolError where
         `folder`, `github` or `roles` are not as asked, the skill cannot be read or finished,
-        one of that name already exists, or a role is unknown or a team's coordinator. The run
+        one of that name already exists, or a role is unknown. The run
         waits for approval meanwhile; the user's "ask_scripts" keeps the skill's scripts asking
         every time, any other yes lets them run unasked."""
         folder, github, wanted = args.get("folder"), args.get("github"), args.get("roles") or []
@@ -280,19 +280,14 @@ class SkillsMixin:
         return "succeeded", f'added the skill "{found.name}"{given}.'
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
-        """`_add_skill`'s roles as they are named on record: each there is, and no team's lead.
-        ToolError for a role that is not there or is a team's coordinator."""
+        """`_add_skill`'s roles as they are named on record: each there is.
+        ToolError for a role that is not there."""
         roles = []
         with self._factory() as session:
             for name in wanted:
                 role = find_role(session, name)
                 if role is None:
                     raise ToolError(f"there is no role named {name}")
-                if is_team_lead(session, role):
-                    raise ToolError(
-                        f"{role.name} is a team's lead: its skills are the "
-                        "user's to give, on the Agents page"
-                    )
                 roles.append(role.name)
         return roles
 

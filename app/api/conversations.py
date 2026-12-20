@@ -26,7 +26,6 @@ from app.api.deps import (
 )
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
-from app.api.teams import chat_rows
 from app.api.usage import over_budget
 from app.db.models import (
     Agent,
@@ -40,7 +39,6 @@ from app.db.models import (
     Command,
     Compare,
     Conversation,
-    ConversationTeam,
     Discussion,
     DiscussionPost,
     FileChange,
@@ -739,25 +737,6 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
         conversation.page_scripts = body.page_scripts
 
 
-def _change_teams(
-    session: Session, request: Request, conversation: Conversation, body: ConversationPatch
-) -> None:
-    """Apply the teams a patch picks (the user's, from the app's own page)."""
-    if body.teams_mode is not None or body.teams is not None:
-        # Which roles its agents may open: the user's to say, from the app's own page.
-        require_own_origin(request)
-        mode = body.teams_mode or conversation.teams_mode
-        rows = chat_rows(session, mode, body.teams)
-        if mode not in ("manual", conversation.teams_mode):
-            conversation.teams = []  # (going to Manual, the Lead's picks stay, to be changed)
-        conversation.teams_mode = mode
-        if rows is not None:
-            conversation.teams = [
-                ConversationTeam(**row, picked_by="user", position=at)
-                for at, row in enumerate(rows)
-            ]
-
-
 def _change_effort(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     """Apply the Lead's effort level (the user's, from the app's own page)."""
     if "lead_effort" in body.model_fields_set:  # null: the Lead role's level
@@ -858,7 +837,6 @@ async def patch_conversation(
             require_own_origin(request)
         conversation.permission_mode = body.permission_mode
     _change_switches(request, conversation, body)
-    _change_teams(session, request, conversation, body)
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
@@ -883,23 +861,6 @@ async def patch_conversation(
 
 
 @router.post(
-    "/conversations/{conversation_id}/teams/{team_id}/stop",
-    response_model=ConversationOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def stop_team(
-    conversation_id: str, team_id: str, request: Request, session: Session = Depends(get_session)
-):
-    """The user's Stop on one of a chat's teams: its agents stop at their next
-    step, its row says so; the other teams go on."""
-    _conversation(session, conversation_id)
-    if why := request.app.state.runner.stop_team(conversation_id, team_id):
-        raise HTTPException(409, why)
-    session.expire_all()
-    return conversation_out(_conversation(session, conversation_id))
-
-
-@router.post(
     "/conversations/{conversation_id}/warnings/{warning_id}/false-alarm",
     response_model=WarningOut,
     dependencies=[Depends(require_own_origin)],
@@ -911,23 +872,6 @@ def false_alarm(conversation_id: str, warning_id: int, session: Session = Depend
     if warning is None:
         raise HTTPException(404, "no such warning in this conversation")
     return warning
-
-
-@router.post(
-    "/conversations/{conversation_id}/teams/{team_id}/finish",
-    response_model=ConversationOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def finish_team(
-    conversation_id: str, team_id: str, request: Request, session: Session = Depends(get_session)
-):
-    """The user's Finish now on a chat team's running recipe: its loop goes round no
-    more, and its work is at Ready for you with what was found so far."""
-    _conversation(session, conversation_id)
-    if why := request.app.state.runner.stop_team(conversation_id, team_id, finish=True):
-        raise HTTPException(409, why)
-    session.expire_all()
-    return conversation_out(_conversation(session, conversation_id))
 
 
 @router.patch("/topics/{topic_id}", response_model=TopicOut, dependencies=[Depends(require_origin)])
@@ -1035,7 +979,7 @@ def _users_own_message(
         conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
     # The user writes in it again, from the app's own page: it is back.
     conversation.archived_at = None
-    # A role named here is the user's word for it, though off or out of the team.
+    # A role named here is the user's word for it, though off.
     run.by_user = True
 
 

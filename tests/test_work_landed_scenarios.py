@@ -1,91 +1,49 @@
 """B-205: the Orchestrator said the work was done when it was not in the project.
 
 Contract:
-- A recipe's agents work in one copy: what a step's agent wrote before it failed stays there, and
-  the agent the user's Try again opens goes on from it - its opener is told what it wrote.
-- A Lead that ends its turn before its recipe's end leaves the work as a kept copy with its files:
-  the Take in card on Ready for you.
+- What a sub-agent wrote before it failed is on record: its opener is told what it wrote, and its
+  work waits on its card. (Until 0.2.1 a recipe's agents shared one copy, and the agent a Try
+  again opened went on from it.)
 - At a working turn's end KOLONİ says where its work is, from the records - not the model's words:
   a "landed" message ("In the project: ...", "Not in the project yet: ...", "Nothing reached the
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
 from tests.conftest import over
+from tests.kept_helpers import by_call
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import (
-    by_call,
-    made,
-    manual,
-    one_step,
-)
-from tests.test_recipes_scenarios import graph
-from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, spawn, step
+from tests.test_spawn import begin, call, spawn, step
 from tests.test_take_in_scenarios import LONG
-from tests.test_take_in_tool import take
-
-LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
 def landed(snap):
     return [m["content"] for m in snap["messages"] if m["role"] == "landed"]
 
 
-def build_and_review(client):
-    return made(
-        client,
-        "Build and review",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("review", "Review it", {"role": "Reviewer"}, done_when="no_findings"),
-            ],
-            [("start", "build"), ("build", "review"), ("review", "end")],
-        ),
-    )
-
-
-def test_try_again_goes_on_from_what_the_failed_agent_wrote(
+def test_its_opener_is_told_what_a_failed_agent_wrote_and_its_work_waits(
     make_client,
     wait_run,
     repo,  # noqa: F811
 ):
-    # (a git project: the recipe's lead works on a branch, its steps' agents in its worktree; the
-    # Orchestrator takes the lead's work in once it reports)
+    # (a git project: the Coder works on a branch of its own)
     project_dir = repo
     client, _model = make_client(
         {
-            "Lead": [spawn(LEAD, "the user's message", "l1"), take(LEAD), text("in")],
-            LEAD: [
-                spawn("Coder", "build", "c1"),
-                spawn("Coder", "build again", "c2"),
-                text("done"),
-            ],
+            "Lead": [spawn("Coder", "build", "c1"), text("it failed")],
             "Coder": [step(write("a.py", "a = 1\n")), RuntimeError("its model broke")],
-            "Coder 2": [step(call("read_file", {"path": "a.py"}, "rd")), text("it is there")],
         }
     )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
-    )
-    # (its failure's Try again is KOLONİ's own word at Full auto, the one level: no card)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(client, cid, over, timeout=LONG)
-    # The new agent read the failed one's file: the copy is the recipe's, not the agent's.
-    read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
-    assert "a = 1" in read["result"]
-    lead = next(a for a in snap["agents"] if a["name"] == LEAD)
-    assert lead["copy"]["state"] == "own"  # (the recipe's copy: its lead's branch's worktree)
     # Its opener is told from the record what the failed one wrote (K-kanit's line).
-    assert 'wrote 1 ("a.py")' in by_call(snap)[1][1]  # (the lead's: the Orchestrator's opened it)
+    ((status, said),) = by_call(snap)
+    assert status == "failed" and 'wrote 1 ("a.py")' in said, said
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
-    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
-    assert (project_dir / "a.py").read_bytes() == b"a = 1\n"
-    assert landed(snap) == ["In the project: a.py (+1 −0)."]
+    assert not (project_dir / "a.py").exists()
+    assert landed(snap) and landed(snap)[0].startswith("Not in the project yet: a.py"), landed(snap)
 
 
 def test_a_rejected_card_says_nothing_reached_the_project(

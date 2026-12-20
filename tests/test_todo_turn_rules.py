@@ -87,9 +87,9 @@ def test_a_try_again_is_offered_the_chats_mcp_tools(make_client, project_dir, tm
 def test_a_try_again_going_round_asks_the_user_as_the_chats_turn_does(make_client, project_dir):
     # (A night's rule ended it with why, nobody asked: K-r135. Now a card waits in the chat - and
     # the task is not stuck meanwhile. B-413's stop where nothing moves still holds, unasked.)
+    from tests.kept_helpers import answer, asked
     from tests.test_b413 import LOOP, circles
     from tests.test_parallel import until as until_snap
-    from tests.test_recipe_run_scenarios import answer, asked
 
     client, _model = make_client([*circles(3 * LOOP), text("never said")])
     pid, (a,) = setup(client, project_dir, "a")

@@ -21,7 +21,7 @@ function donePart(rows: Count[]) {
   return ended ? Math.round((done / ended) * 100) : null
 }
 
-/** One box (Roles, Teams or Recipes): a bar each, as long as its count beside the box's most, split by how they ended. */
+/** One box (Roles): a bar each, as long as its count beside the box's most, split by how they ended. */
 function Bars({ title, unit, rows, foot }: { title: string; unit: string; rows: Count[]; foot?: string }) {
   const most = Math.max(1, ...rows.map(total))
   return (
@@ -67,15 +67,13 @@ interface Props {
 }
 
 /**
- * 0.1.0-ui: the Agents page's History - what the roles, teams and recipes did, from the record as it is: totals, a box
+ * 0.1.0-ui: the Agents page's History - what the roles did, from the record as it is: totals, a box
  * each with how their work ended, and the jobs, filtered; a job opens its chat. A turn's own Lead is no role's job.
  */
 export function HistoryTab({ onHistory, onOpenConversation, recordOf }: Props) {
   const [days, setDays] = useState(30)
   const [read, setRead] = useState<RolesHistory | string | null>(null)
   const [role, setRole] = useState('')
-  const [team, setTeam] = useState('')
-  const [recipe, setRecipe] = useState('')
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let latest = true
@@ -89,18 +87,10 @@ export function HistoryTab({ onHistory, onOpenConversation, recordOf }: Props) {
   }, [onHistory, days])
   const history = typeof read === 'object' ? read : null
   const jobs = (history?.jobs ?? []).filter(
-    (job: Job) =>
-      (!role || job.role_name === role) &&
-      (!team || job.teams.includes(team)) &&
-      (!recipe || job.recipes.includes(recipe)) &&
-      (!failed || (job.status in ENDED && job.status !== 'completed')),
+    (job: Job) => (!role || job.role_name === role) && (!failed || (job.status in ENDED && job.status !== 'completed')),
   )
   const filters: [string, string, string, (v: string) => void, Count[]][] = history
-    ? [
-        ['Role', 'Every role', role, setRole, history.roles],
-        ['Team', 'Every team', team, setTeam, history.teams],
-        ['Recipe', 'Every recipe', recipe, setRecipe, history.recipes],
-      ]
+    ? [['Role', 'Every role', role, setRole, history.roles]]
     : []
   return (
     <div className="history">
@@ -126,8 +116,6 @@ export function HistoryTab({ onHistory, onOpenConversation, recordOf }: Props) {
               [
                 [history.roles.reduce((n, one) => n + total(one), 0), 'agents opened'],
                 [donePart(history.roles) === null ? '–' : `${donePart(history.roles)}%`, 'ended done'],
-                [history.teams.reduce((n, one) => n + total(one), 0), 'team runs'],
-                [history.recipes.reduce((n, one) => n + total(one), 0), 'recipe runs'],
               ] as const
             ).map(([n, label]) => (
               <div key={label} className="history-stat">
@@ -143,8 +131,6 @@ export function HistoryTab({ onHistory, onOpenConversation, recordOf }: Props) {
               rows={history.roles}
               foot={`${history.lead_turns} ${history.lead_turns === 1 ? 'answer' : 'answers'} by the Orchestrator`}
             />
-            <Bars title="Teams" unit="runs" rows={history.teams} />
-            <Bars title="Recipes" unit="runs" rows={history.recipes} />
           </div>
           <p className="muted history-key" aria-hidden="true">
             <i className="history-done" /> done <i className="history-failed" /> failed or stopped{' '}

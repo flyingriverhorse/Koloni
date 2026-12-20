@@ -11,6 +11,7 @@ from app.shapes.schemas_settings import (
     DOCKER_GONE_SAID,
     GONE_SAID,
     NOT_OWN,
+    TEAMS_GONE_SAID,
     WAY_GONE_SAID,
 )
 
@@ -61,7 +62,6 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
         "permission_mode": "full_auto",
         "plan_first": True,
         "page_scripts": True,
-        "teams_mode": "none",
         "lead_effort": "low",
         "also_in": [str(tmp_path / "other")],
         "part": ".",
@@ -87,8 +87,6 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     [
         {"permission_mode": "full_auto"},
         {"page_scripts": True},
-        {"teams_mode": "none"},
-        {"teams": []},
         {"lead_effort": None},
         {"part": None},
         {"archived": True},
@@ -136,7 +134,6 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(client, plain, chat, mis
     # its own tools went with Auto-edit)
     folder, not_there = missing
     empty, moved = {"title": " \n "}, {"project_id": "nope"}
-    teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}
     # Each alone, as it is refused; then each with the next one: the first one's refusal.
     assert not_own(answer(client, chat, {**empty, "spawn_max_depth": 2}), "spawn_max_depth")
@@ -150,9 +147,7 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(client, plain, chat, mis
     assert answer(client, plain, moved) == (404, "project not found")
     assert answer(client, plain, moved, own=False) == NO_ORIGIN
     assert answer(client, plain, {"project_id": None}, own=False)[0] == 200  # (where it is)
-    assert answer(client, plain, {**moved, **teams}) == (404, "project not found")
-    assert answer(client, plain, teams) == (422, "unknown team")
-    assert answer(client, plain, {**teams, **folders}) == (422, "unknown team")
+    assert answer(client, plain, {**moved, **folders}) == (404, "project not found")
     assert answer(client, plain, folders) == not_there
     assert answer(client, plain, {"read_in": [folder]}) == not_there
     assert answer(client, plain, {**folders, **part}) == not_there
@@ -171,7 +166,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         "memory_links": [],
         "also_in": [str(tmp_path / "other")],
         "read_in": [],
-        "teams_mode": "none",
         "pass_env": " A_KEY ",
     }
     status, out = answer(client, f"/api/projects/{pid}", sent)
@@ -208,8 +202,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {"measure_command": ""},
         {"pass_env": ""},
         {"memory_links": []},
-        {"teams_mode": "none"},
-        {"teams": []},
         {"also_in": []},
         {"read_in": []},
     ],
@@ -222,10 +214,7 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
 def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing):
     folder, not_there = missing
     url = f"/api/projects/{pid}"
-    measure, teams = (
-        {"measure_command": "x"},
-        {"teams_mode": "manual", "teams": [{"team_id": "nope"}]},
-    )
+    measure = {"measure_command": "x"}
     links = {"memory_links": [pid]}
     # An app setting is no project's, whoever sends it: refused before anything else is looked at.
     for app_wide in (
@@ -240,8 +229,6 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing)
     for later in (links,):
         assert answer(client, url, later, own=False) == NO_ORIGIN, later
         assert answer(client, url, {"measure_command": "x", **later}, own=False) == NO_ORIGIN, later
-    assert answer(client, url, teams) == (422, "unknown team")
-    assert answer(client, url, {**teams, "also_in": [folder]}) == (422, "unknown team")
     assert answer(client, url, {"also_in": [folder], "read_in": ["not absolute"]}) == not_there
     assert answer(client, url, {"read_in": [folder], **links}) == not_there
     assert answer(client, url, links) == LINKS
@@ -271,6 +258,19 @@ def test_where_commands_run_gone_in_0_2_1_is_refused_by_name_never_dropped(clien
     status, detail = answer(client, url, {**body, "measure_command": "kept?"})
     assert status == 422 and f"{name}: {DOCKER_GONE_SAID}" in str(detail), detail
     assert client.get(url).json()["measure_command"] is None
+
+
+@pytest.mark.parametrize(
+    "body", [{"teams_mode": "none"}, {"teams": []}, {"teams_mode": "manual", "teams": []}]
+)
+def test_teams_gone_in_0_2_1_are_refused_by_name_never_dropped(client, chat, pid, body):
+    # (0.2.1: recipes and teams are gone. A page left open from before that sends a chat's or a
+    # project's teams is told so with a 422 naming them, and nothing else of that PATCH is saved.)
+    names = ", ".join(sorted(body))
+    for url in (chat, f"/api/projects/{pid}"):
+        status, detail = answer(client, url, {**body, "title": "Kept?"} if url == chat else body)
+        assert status == 422 and f"{names}: {TEAMS_GONE_SAID}" in str(detail), detail
+    assert client.get(chat).json()["conversation"]["title"] != "Kept?"
 
 
 @pytest.mark.parametrize("value", ["off", "on", None])

@@ -72,8 +72,6 @@ const project: Project = {
   memory_links: [],
   also_in: [],
   read_in: [],
-  teams_mode: 'none',
-  teams: [],
   pass_env: null,
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },

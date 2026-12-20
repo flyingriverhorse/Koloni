@@ -665,7 +665,7 @@ class AgyClient(CodexNativeClient):
         env = {**self._inherited(pass_env), **(planted or {})}
         if git_env:
             env = {**env, **git_env(env)}
-        # (An older agy, `cli_surface.checked`, is handed none: not even a Lead's pick_teams.)
+        # (An older agy, `cli_surface.checked`, is handed none.)
         tools = tools if self.collaborates else []
         bridged = _Bridged(frozenset(tool["function"]["name"] for tool in tools or []))
         read_only = "read_only" in withheld

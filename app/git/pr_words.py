@@ -1,5 +1,5 @@
 """What a push's commit and pull request say, and what a note calls origin: a task's line as a
-commit's subject or a pull request's title (`titled`), a team's pull request's body
+commit's subject or a pull request's title (`titled`), an agent's branch's pull request's body
 (`team_pr_body`, what an agent wrote `fenced`) and "GitHub" or "origin" (`origin_name`). Every word
 here is KOLONİ's."""
 
@@ -48,8 +48,8 @@ _CLOSES = re.compile(
     r"(?i)(?<![^\W_])((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b[\s:]*"
     r"(?:(?:[\w.-]+/[\w.-]+)?#|gh-|https?://\S+?/issues/))(?=\d)"
 )
-# A team's pull request: its body (`AgentRunner._pull_request`). What an agent wrote - its task's
-# name, the files' names, its notes, the role's name - goes in fenced (`fenced`): no
+# An agent's branch's pull request: its body (`AgentRunner._pull_request`). What an agent wrote -
+# its task's name, the files' names, its notes, the role's name - goes in fenced (`fenced`): no
 # @mention, closing keyword or link of it is read by GitHub.
 TEAM_PR_BODY = "{task}\n\n{facts}\n### {name}'s notes\n{notes}\n"
 # ...the facts only KOLONİ knows, above the Orchestrator's own words too (take_in's `message`).
@@ -83,10 +83,10 @@ def team_pr_body(
     secrets: list[str],
     told: str | None = None,
 ) -> str:
-    """A team's pull request's body (`TEAM_PR_BODY`): `secrets`, every secret KOLONİ knows and
-    any by its shape masked out of all it says (`masked`: the card that shows it shows what is
-    sent) - its notes before they are cut to `TEAM_PR_NOTES` -, what an agent wrote fenced, at
-    most 200 files listed. `told`: the Orchestrator's own words for it (take_in's `message`,
+    """An agent's branch's pull request's body (`TEAM_PR_BODY`): `secrets`, every secret KOLONİ
+    knows and any by its shape masked out of all it says (`masked`: the card that shows it shows
+    what is sent) - its notes before they are cut to `TEAM_PR_NOTES` -, what an agent wrote fenced,
+    at most 200 files listed. `told`: the Orchestrator's own words for it (take_in's `message`,
     `masked` already) in place of the task and the notes - under KOLONİ's facts (`PR_FACTS`)."""
     listed = "\n".join(f"{path} ({letter})" for path, letter in list(files.items())[:200])
     task, name, branch, listed, notes = (

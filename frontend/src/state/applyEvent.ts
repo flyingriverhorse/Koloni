@@ -22,7 +22,6 @@ import type {
   Topic,
   WebRequest,
 } from '../api/types'
-import { turnTeams } from '../agents/teamRun'
 
 /** Everything the UI knows about one conversation; chat, canvas and Changes derive from it. */
 export interface ConvState {
@@ -391,7 +390,7 @@ function commandEvent(state: ConvState, type: string, payload: unknown): ConvSta
   }
 }
 
-/** The chat itself: what it runs and asks the web for without asking you, its settings and teams, its topics. */
+/** The chat itself: what it runs and asks the web for without asking you, its settings, its topics. */
 function chatEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
     case 'allowed_commands.updated':
@@ -400,16 +399,8 @@ function chatEvent(state: ConvState, type: string, payload: unknown): ConvState 
       return { ...state, webRequests: upsert(state.webRequests, payload as WebRequest) }
     case 'allowed_web.updated':
       return { ...state, allowedWeb: (payload as { rules: AllowedWeb[] }).rules }
-    case 'conversation.updated': {
-      const conversation = payload as Conversation
-      // B-107: a turn keeps its teams' rows as last seen; the chat's teams changed after it do not change it.
-      const runs = state.runs.map(run =>
-        conversation.teams.some(row => row.state?.run_id === run.id)
-          ? { ...run, teams: turnTeams({ conversation, runs: [run] }, run.id) }
-          : run,
-      )
-      return { ...state, conversation, runs }
-    }
+    case 'conversation.updated':
+      return { ...state, conversation: payload as Conversation }
     case 'topic.created':
     case 'topic.updated':
       return { ...state, topics: upsert(state.topics, payload as Topic) }

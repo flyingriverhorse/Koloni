@@ -13,7 +13,7 @@ import asyncio
 import pytest
 
 from app import memory as kept
-from app.agent import COULD_NOT, KEPT_ENGLISH, LANGUAGE_PROMPT
+from app.agent import KEPT_ENGLISH, LANGUAGE_PROMPT
 from app.memory import knowledge
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, spawn
@@ -98,25 +98,6 @@ def test_what_the_kept_markers_say_is_what_koloni_reads():
     assert "none" in NO_FINDINGS
     for marked in ("Pre-existing: x", "x (pre-existing)", "x (already failing before)"):
         assert BEFORE.search(marked)
-
-
-@pytest.mark.parametrize(
-    "said",
-    [
-        "Yazma aracım yok, bu yüzden dosyayı değiştiremedim.",
-        "Dosyaları yazamıyorum.",
-        "Bu dosyayı düzenleyemiyorum.",
-        "Yazma yetkim bulunmuyor.",
-        "I have no write tool.",
-    ],
-)
-def test_a_team_lead_that_says_it_could_not_write_is_heard_in_turkish_too(said):
-    assert COULD_NOT.search(said)
-
-
-@pytest.mark.parametrize("said", ["Testleri yazdım ve hepsi geçti.", "Dosyayı düzenledim."])
-def test_a_lead_that_did_its_work_is_not_taken_for_one_that_could_not(said):
-    assert not COULD_NOT.search(said)
 
 
 def test_auto_adds_nothing(make_client, wait_run, project_dir):

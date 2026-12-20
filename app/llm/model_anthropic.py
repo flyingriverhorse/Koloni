@@ -214,8 +214,8 @@ def to_anthropic(messages: list[dict]) -> tuple[str, list[dict]]:
             == [call["id"] for call in message.get("tool_calls") or ()]
         ):
             # As the API gave it, its thinking first (`StepResult.blocks`): never rebuilt -
-            # unless KOLONİ filed calls of its own under it since (a lead beside, a team's
-            # request), which it does not hold: rebuilt below then, without its thinking.
+            # unless KOLONİ filed calls of its own under it since (a lead beside), which it
+            # does not hold: rebuilt below then, without its thinking.
             kept = message["blocks"]
             out.append(
                 {"role": "assistant", "content": list(kept["content"]), AFTER: kept["after"]}

@@ -198,50 +198,6 @@ test('a server the turn left running is said on the line (slice 42b); once stopp
   expect(screen.queryByRole('region', { name: WORK })).toBeNull()
 })
 
-test('G1.3: under a recipe turn whose team ended before its end, the details say how - and what Take in also takes in', async () => {
-  const stopped = {
-    team_id: 'web',
-    recipe_id: null,
-    no_recipe: false,
-    picked_by: 'user' as const,
-    why: null,
-    state: {
-      run_id: 'r',
-      team: 'Web app',
-      recipe: 'Build then test',
-      status: 'stopped' as const,
-      why: 'Test it was not run as a step',
-      steps: [],
-      agents: ['c'],
-      ended_ready: false,
-      passes: [],
-    },
-  }
-  const state = convState({
-    conversation: { ...convState().conversation, teams_mode: 'manual', teams: [stopped] },
-    runs: [run('r', 'completed')],
-    messages: said('r'),
-    agents: [agent('r', 'completed'), agent('r', 'completed', { id: 'c', depth: 1 })],
-    fileChanges: [fileChange('f1', 'r', { agent_id: 'c', status: 'in_copy' })],
-  })
-  render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={noop}
-      onDecideCommand={noop}
-    />,
-  )
-  const line = screen.getByRole('region', { name: WORK })
-  await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
-  expect(
-    within(line).getByText(
-      'Web app: Test it was not run as a step. The card also takes in what Web app left before it stopped.',
-    ),
-  ).toBeInTheDocument()
-})
-
 test('what is left open is said in its order - changes to approve, then a server running - on the line and in the details', async () => {
   const serving = command('k', 'r', {
     command: 'npm run dev',

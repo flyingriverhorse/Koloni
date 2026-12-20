@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from app.db.models import OwnCommand, Recipe, Role, Team
+from app.db.models import OwnCommand, Role
 from app.teams.roles import name_key
 from tests.conftest import scaled
 from tests.test_migration_0002 import _config
@@ -41,7 +41,8 @@ def _before(tmp_path) -> tuple[Path, object]:
 
 
 def _with(db, make) -> None:
-    """Rows written as the app writes them (its models: 0210 changes no table)."""
+    """Rows written as the app writes them (its models: 0210 changes no table; a recipe and a team,
+    whose models are gone since 0.2.1, by SQL)."""
     engine = create_engine(f"sqlite:///{db.as_posix()}")
     with Session(engine) as session:
         make(session)
@@ -54,6 +55,16 @@ def _role(session, name, minutes=0, **more) -> Role:
     session.add(role)
     session.flush()
     return role
+
+
+def _recipe(session, name, graph) -> None:
+    session.execute(
+        text(
+            "INSERT INTO recipes (id, name, ready, graph, created_at, updated_at) "
+            "VALUES (:name, :name, 0, :graph, :at, :at)"
+        ),
+        {"name": name, "graph": json.dumps(graph), "at": str(T0)},
+    )
 
 
 def _step(id_, **who):
@@ -78,19 +89,23 @@ def _twins(session) -> None:
     _role(session, "Çevirmen (renamed)", 4)  # (the first new name is taken)
     _role(session, "Öps lead", 0)  # (the user's, older than the team whose lead reads as it)
     lead = _role(session, "ÖPS lead", 9)
-    session.add(Team(name="ÖPS", lead_role_id=lead.id))
+    session.execute(
+        text(
+            "INSERT INTO teams (id, name, created_at, lead_role_id) VALUES ('t', 'ÖPS', :at, :lead)"
+        ),
+        {"at": str(T0), "lead": lead.id},
+    )
     _role(session, "x" * 59 + "S", 5)
     _role(session, "x" * 59 + "ſ", 6, created_by_agent=True)
-    session.add(
-        Recipe(
-            name="Mine",
-            graph=_graph(
-                _step("a", role="çevirmen"),
-                _step("b", candidates="Docſ writer", most=2),
-                _step("c", role="Çevirmen"),
-                _step("d", role="Coder"),
-            ),
-        )
+    _recipe(
+        session,
+        "Mine",
+        _graph(
+            _step("a", role="çevirmen"),
+            _step("b", candidates="Docſ writer", most=2),
+            _step("c", role="Çevirmen"),
+            _step("d", role="Coder"),
+        ),
     )
     session.add(OwnCommand(name="doc", template="{args}", role="Docſ writer"))
     session.add(OwnCommand(name="tr", template="{args}", role="Çevirmen"))
@@ -147,7 +162,7 @@ def test_a_database_with_no_twins_is_not_written(tmp_path):
     def plain(session):
         _role(session, "Docs writer", builtin=True)
         _role(session, "Özetçi")
-        session.add(Recipe(name="Mine", graph=_graph(_step("a", role="Özetçi"))))
+        _recipe(session, "Mine", _graph(_step("a", role="Özetçi")))
 
     _with(db, plain)
     was = _dump(db)

@@ -474,8 +474,8 @@ export function Sources({
             Learn again weekly
             {/* shortcut: checked only when an expert of it next works (knowledge.py brief); a Map-only one shows "old" - check it on a timer if that is missed. */}
             <span className="choice-note">
-              Once its guide is a week old, it learns before its next answer or recipe step - only what changed is read
-              and written again.
+              Once its guide is a week old, it learns before its next answer - only what changed is read and written
+              again.
             </span>
           </span>
         </label>

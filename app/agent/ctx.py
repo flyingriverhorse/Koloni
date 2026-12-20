@@ -190,7 +190,7 @@ class _Transcript:
                     runner._hold_to_role(ctx)
                 except OwnStop as stop:
                     end = SessionStop(str(stop))
-                    if runner._halted_by_stop(ctx):  # (your Stop, its team's: Stopped - G33)
+                    if runner._halted_by_stop(ctx):  # (your Stop, its opener's: Stopped - G33)
                         end.ended = "cancelled"
                     raise end from None
             runner._hold_to_limit(ctx)

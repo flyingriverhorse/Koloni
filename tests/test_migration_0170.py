@@ -6,7 +6,6 @@ import sqlite3
 
 from alembic import command
 
-from app.shapes.schemas import RecipeGraph
 from tests.test_migration_0002 import _config
 
 
@@ -37,8 +36,5 @@ def test_ready_recipes_get_the_checks_that_fit_and_lose_them_going_back(tmp_path
         "Evolve": ["tests"],
     }
     assert got["Research"] is None  # (the rest follow the project)
-    with sqlite3.connect(db) as conn:  # (each reads as the app reads a recipe)
-        for (graph,) in conn.execute("SELECT graph FROM recipes WHERE ready = 1"):
-            RecipeGraph.model_validate_json(graph)
     command.downgrade(cfg, "0167")
     assert not any(_checks(db).values())

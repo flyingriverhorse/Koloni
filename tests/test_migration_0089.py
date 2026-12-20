@@ -37,7 +37,7 @@ def test_a_note_from_before_is_the_whole_turns_and_back(tmp_path):
             (AT,),
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the team columns away)
 
     with sqlite3.connect(db) as conn:
         assert columns(conn)[-4:] == NEW
@@ -53,4 +53,4 @@ def test_a_note_from_before_is_the_whole_turns_and_back(tmp_path):
 
 
 def test_one_head(tmp_path):
-    assert ScriptDirectory.from_config(_config(tmp_path / "x.db")).get_heads() == ["0232"]
+    assert ScriptDirectory.from_config(_config(tmp_path / "x.db")).get_heads() == ["0233"]

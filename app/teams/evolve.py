@@ -1,22 +1,15 @@
-"""Score candidates with the project's measure command and pick the best.
-Several candidates (agents working on the same part) are each scored by a command the project
-names; this module reads a score from the command's output and says which candidate is best.
-Pure: what runs the command and what is done with the winner live in `app.agent`."""
+"""Score the chat's candidates with the project's measure command (`/candidates`, `/evolve`):
+this module reads a score from the command's output (`score_of`), says it (`number`) and tells
+whether the command names a file a candidate changed (`names_one`). Pure: what runs the command
+and what is done with its score live in `app.agent`."""
 
 import posixpath
 import re
 from pathlib import PurePosixPath
 
-from app.judge import injection
-from app.teams import candidates, recipe_run
-from app.teams.board import as_data
-
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-_SENTENCE = re.compile(r"(?<=[.!?])\s")
-# What KOLONİ's note of a round of candidates starts with: the next round's lead is given it
-# (`AgentRunner._noted_for_team`), and what notes stored before 0.1.12 start with.
+# What KOLONİ's note of a round of `/evolve` starts with (`chat_candidates.ROUND`).
 ROUND_RESULT = "Evolve round "
-ROUND_RESULT_OLD = "K-evrim round "
 
 
 def score_of(output: str) -> float | None:
@@ -29,171 +22,14 @@ def score_of(output: str) -> float | None:
     return score if score <= 100 else None
 
 
-# A score of the Judge's on a row kept before 0.2.0, said after it (`table`, `recipe_run.number`).
-BY_JUDGE = recipe_run.BY_JUDGE
+NO_MEASURE = "no measure command"
 
 
-def table(
-    scores: dict[str, float | None],
-    why: dict[str, str | None],
-    models: dict[str, str | None] | None = None,
-    evidence: dict[str, candidates.Evidence | None] | None = None,
-    by: dict[str, str | None] | None = None,
-) -> str:
-    """The candidates' scores as KOLONİ says them, best first.
-    For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
-    candidate has no score. With `models`, each name is followed by its model: "Coder 2
-    (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
-    2: 85 - 1 file, +3 −0". `by`: a score's source where it is the Judge's
-    (`recipe_run.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
-
-    def shown(name: str) -> str:
-        return f"{name} ({model})" if models and (model := models.get(name)) else name
-
-    def told(name: str) -> str:
-        words = candidates.said((evidence or {}).get(name))
-        return f" - {words}" if words else ""
-
-    def whose(name: str) -> str:
-        return BY_JUDGE if (by or {}).get(name) == recipe_run.JUDGE else ""
-
-    return " · ".join(
-        f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
-        if (score := scores[name]) is not None
-        else f"{shown(name)}: no score ({why.get(name) or 'none'}){told(name)}"
-        for name in best(scores)
-    )
+def number(score: float | None) -> str:
+    """A score as KOLONİ says it: "62", or "no score"."""
+    return "no score" if score is None else f"{score:g}"
 
 
-def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
-    """The candidates of a part's round that were measured so far, as the strip shows them.
-    The text is `table` with the models, made from what each row of `held` keeps. None when no
-    candidate of that `part` and `round_no` has been measured yet."""
-    mine = [
-        one
-        for one in held.values()
-        if one["part"] == part and one.get("round") == round_no and one.get("name")
-    ]
-    return (
-        table(
-            {one["name"]: one["score"] for one in mine},
-            {one["name"]: one.get("why") for one in mine},
-            {one["name"]: one.get("model") for one in mine},
-            {one["name"]: one.get("evidence") for one in mine},
-            {one["name"]: one.get("by") for one in mine},
-        )
-        or None
-    )
-
-
-def best_said(state: dict, part: str, best: float | None) -> str | None:
-    """The strip's best as KOLONİ says a number (`recipe_run.number`): "71 by the Judge" where it
-    is the Judge's - the work kept's, else the best scored row's; None: no best."""
-    if best is None:
-        return None
-    kept = state.get("kept_best", {}).get(part)
-    rows = [one for one in state.get("scores", {}).values() if one["part"] == part]
-    top = kept or max(
-        rows, key=lambda one: -1 if one["score"] is None else one["score"], default={}
-    )
-    return recipe_run.number(best, top.get("by"))
-
-
-def lessons(
-    scores: dict[str, float | None],
-    why: dict[str, str | None],
-    picked: str,
-    said: dict[str, str | None],
-    round_no: int,
-    recipe: str,
-    kept: dict | None = None,
-    models: dict[str, str | None] | None = None,
-    unopened: list[str] | None = None,
-    again: bool = True,
-    evidence: dict[str, candidates.Evidence | None] | None = None,
-) -> str:
-    """KOLONİ's note of a round of candidates, for those after it.
-    It says whose work went on and how it scored, and each other candidate's score and the first
-    sentence of its report, since their copies are gone. `kept` is the work kept from an earlier
-    round, where this round's pick did not beat it (`candidates.beats`): it stays, and
-    each of the round's candidates is a lesson. What to take from them is the next round's to
-    say: nothing is merged by code. A candidate's line is its own words, quoted as data (KOLONİ's
-    note is not scanned as it
-    is handed on: `board.handed`); one that reads as an order to the agents after it is held back.
-    `models` gives each candidate's model, said with its name. `unopened` is KOLONİ's own line on
-    each candidate that was never opened; each is added at the end. `again`: a next round runs
-    (`recipe_run.goes_again`) - else it says only that the recipe goes on from the work kept (a
-    later step's loop back may still bring the step round). `evidence`: KOLONİ's own words on each
-    (`candidates.said`) - the pick's after the head, each other's after its own line."""
-
-    def on(name: str) -> str:
-        return f"{name} on {model}" if models and (model := models.get(name)) else name
-
-    def scored(name: str) -> str:
-        score = scores.get(name)
-        if score is None:
-            return f"no score: {why.get(name) or 'none'}"
-        return recipe_run.number(score)
-
-    def told(name: str, how: str) -> str:
-        words = candidates.said((evidence or {}).get(name))
-        return how.format(words=words) if words else ""
-
-    def first(name: str) -> str:
-        # (Not a heading - "## Done" says nothing.)
-        line = next(
-            (
-                _SENTENCE.split(one.strip(), maxsplit=1)[0]
-                for one in (said.get(name) or "").splitlines()
-                if one.strip() and not one.lstrip().startswith("#")
-            ),
-            "",
-        )[:200]
-        if not line:
-            return "no report"
-        hits = injection.scan(line, "agent")
-        return f"(a candidate's line held back: {', '.join(hits)})" if hits else as_data(line)
-
-    if kept is not None:
-        held = recipe_run.number(kept["score"], kept.get("by"))
-        head = (
-            f"{ROUND_RESULT}{round_no} of {recipe}: no one beat {held}; {kept['name']}'s "
-            "work stays - "
-            + (
-                "a next round starts from it again: beat its score, taking what worked in these."
-                if again
-                else "the recipe goes on from it."
-            )
-        )
-    else:
-        head = (
-            f"{ROUND_RESULT}{round_no} of {recipe}: {on(picked)} went on ({scored(picked)}); "
-            + (
-                "a next round starts from its copy - beat its score, keeping what scored and "
-                "taking what worked in the others'."
-                if again
-                else "the recipe goes on from its work."
-            )
-        )
-    return (
-        f"{head}{told(picked, ' KOLONİ on its work: {words}.') if kept is None else ''} Lessons, "
-        "in each one's own words:"
-        + "".join(
-            f"\n- {on(name)} ({scored(name)}): {first(name)}{told(name, ' - KOLONİ: {words}')}"
-            for name in best(scores)
-            if name != picked or kept is not None
-        )
-        + "".join(f"\n- {one}" for one in unopened or [])
-    )
-
-
-def best(scores: dict[str, float | None]) -> list[str]:
-    """The candidates, best first: the highest score first, those with none last; of equal
-    ones, the first opened (`scores` is in the order they were opened)."""
-    return sorted(scores, key=lambda name: (scores[name] is None, -(scores[name] or 0)))
-
-
-# A command's words, and its parts a shell runs one after another (`_named`).
 _WORD = re.compile(r"[^\s\"'`;&|()<>$]+")
 _PARTS = re.compile(r"[;&|\n]+")
 # Words that run the next word as a program or script; `import`, `from`: code given with -c.

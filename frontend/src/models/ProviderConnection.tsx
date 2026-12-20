@@ -371,7 +371,7 @@ function ToolsHint({ kind, runs }: Pick<CliProps, 'kind' | 'runs'>) {
         'Each model step is a separate run of the CLI, so it is slower and the answer arrives all at once.'}
       {kind === 'codex_cli' &&
         runs === 'session' &&
-        " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: To-do, While you're away, recipe steps and comparisons. Tried on short work so far."}
+        " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: To-do and While you're away. Tried on short work so far."}
     </Hint>
   )
 }

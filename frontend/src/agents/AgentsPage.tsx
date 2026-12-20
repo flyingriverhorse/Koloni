@@ -11,7 +11,6 @@ import {
   type FilledProvider,
   type Knowledge,
   type KnowledgeItem,
-  type Recipes,
   type RecordRow,
   type Provider,
   type Role,
@@ -19,17 +18,15 @@ import {
   type RolesActivity,
   type RolesHistory,
   type Skill,
-  type Team,
   type Tier,
 } from '../api/types'
-import { drawn, kindName } from './chart'
+import { ORCHESTRATOR } from './agentStatus'
+import { drawn, kindName, lastLine } from './chart'
 import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
-import { type PanelTab, type Part, type RoleChange, RolePanel } from './RolePanel'
-import { type CategoryActions, RoleLibrary } from './RoleLibrary'
+import { type Part, type RoleChange, RolePanel } from './RolePanel'
+import { Avatar, type CategoryActions, RoleLibrary } from './RoleLibrary'
 import { EXPERT_TOOLS } from './roleTools'
 import { HistoryTab } from './HistoryTab'
-import { type RecipeActions, RecipesTab } from './RecipesTab'
-import { NameForm, type TeamActions, TeamsBoard } from './TeamsBoard'
 import { RecordTable } from './RecordTable'
 import { RoleEditor } from './RoleEditor'
 
@@ -62,8 +59,6 @@ export interface RoleValues {
   skills: string[]
   /** 89g: also offered to a Claude Code or Copilot Lead as one of its own sub-agents. */
   inside_cli: boolean
-  /** A new role's team, where it is added in one (slice 81d); a role's own are changed from its panel. */
-  teams?: string[]
 }
 
 export interface Props {
@@ -89,16 +84,12 @@ export interface Props {
   /** Every provider's tiers from the catalogue, previewed, then saved in one go. */
   onFillAll?: () => Promise<FillAll>
   onSaveFillAll?: (providers: FilledProvider[]) => Promise<void>
-  /** The teams (slice 62), and what makes and changes one, its stages and who sits in which (63a). */
-  teams?: Team[]
-  teamActions?: TeamActions
   /** The roles' categories (slice 63b), and what changes them. */
   categories?: Category[]
   categoryActions?: CategoryActions
-  /** The recipes (slice 84a): what reads, saves and drafts one; and the folder open now, whose own recipes are listed with them. */
-  recipeActions?: RecipeActions
+  /** The folder open now: an expert's knowledge is kept in it. */
   projectId?: string | null
-  /** A role's category, on / off or teams, changed at once. Throws ApiError. */
+  /** A role's category, or on / off, changed at once. Throws ApiError. */
   onPatch?: (roleId: string, change: RoleChange) => Promise<void>
   /** What the chart draws from the record, and the History tab's days. Each throws ApiError. */
   onActivity?: () => Promise<RolesActivity>
@@ -149,24 +140,58 @@ function foundOf(row: RoleModel | undefined, providers: Provider[]) {
 /** The roles agents can take: built-in ones, your own, and any an agent created. */
 // One array for "no providers": a new one at each render would read the roles' models again each time.
 const NO_PROVIDERS: Provider[] = []
-const NO_TEAMS: Team[] = []
 const NO_CATEGORIES: Category[] = []
 
-type Tab = 'team' | 'recipes' | 'history'
+type Tab = 'roles' | 'history'
 const TABS: [Tab, string][] = [
-  ['team', 'Teams & roles'],
-  ['recipes', 'Recipes'],
+  ['roles', 'Roles'],
   ['history', 'History'],
 ]
 
+/** The Orchestrator's strip, over the roles' column: it opens any role that is on, by its own judgement. */
+function LeadStrip({
+  lead,
+  activity,
+  chosen,
+  onOpen,
+}: {
+  lead: Role
+  activity: RolesActivity | null
+  chosen: boolean
+  onOpen: () => void
+}) {
+  return (
+    <div className={`lead-strip${chosen ? ' lead-strip-chosen' : ''}`}>
+      <Avatar name={ORCHESTRATOR} colour="var(--accent-fill)" />
+      <span className="lead-strip-what">
+        <b>{ORCHESTRATOR}</b>
+        {(activity?.running[lead.name] ?? 0) > 0 && <span className="role-card-now">now</span>}
+        <span className="muted">
+          {' '}
+          · {lead.description}
+          {activity && ` · ${lastLine(lead, activity.last[lead.name])}`}
+        </span>
+      </span>
+      <button
+        type="button"
+        className="btn btn-small"
+        aria-label="Open the Lead"
+        aria-current={chosen || undefined}
+        onClick={onOpen}
+      >
+        Open
+      </button>
+    </div>
+  )
+}
+
 /**
- * The Agents page (slices 81b, 63a, 84a, 63b): Teams & roles - the roles once, by category, on the left, the Lead and the
- * teams in the middle, one open; Recipes, the steps of a piece of work drawn. A role, or a team's lead, opened beside them.
+ * The Agents page (slices 81b, 63b): Roles - the roles once, by category, on the left, the Orchestrator in the middle,
+ * a role opened beside them; History - what they did.
  */
 export function AgentsPage({
   roles,
   providers = NO_PROVIDERS,
-  teams = NO_TEAMS,
   categories = NO_CATEGORIES,
   categoryActions,
   onModels,
@@ -174,8 +199,6 @@ export function AgentsPage({
   onRoleModels,
   onFillAll,
   onSaveFillAll,
-  teamActions,
-  recipeActions,
   projectId = null,
   onPatch,
   onActivity,
@@ -193,17 +216,13 @@ export function AgentsPage({
   ...handlers
 }: Props) {
   const [selected, setSelected] = useState<string | null>(picked ?? null)
-  // The tab a team's lead's link opens its panel on.
-  const [panelTab, setPanelTab] = useState<PanelTab>('Overview')
-  // A role dragged from the library: the open team says where it lands.
-  const [dragging, setDragging] = useState<Role | null>(null)
-  // A narrow window's library, open over the teams.
+  // A narrow window's library, open over the page.
   const [drawer, setDrawer] = useState(false)
   // (Closed, the focus goes back to the button that opened it.)
   const drawerButton = useRef<HTMLButtonElement>(null)
-  // A new role being made, and the kind of work or the team of the group it is added in; started blank, as an expert
-  // or as a copy of a role (its id; '' until one is picked).
-  const [adding, setAdding] = useState<{ kind: string; team?: string; stage?: string } | null>(null)
+  // A new role being made, and the kind of work it is added in; started blank, as an expert or as a copy of a role
+  // (its id; '' until one is picked).
+  const [adding, setAdding] = useState<{ kind: string } | null>(null)
   const [start, setStart] = useState<'blank' | 'expert' | 'copy'>('blank')
   const [copyId, setCopyId] = useState('')
   // A role added to a group from its menu is said for a moment.
@@ -214,24 +233,8 @@ export function AgentsPage({
     return () => clearTimeout(gone)
   }, [said])
   // shortcut: the tab is the page's, not in the address (the app has no routes; Models keeps its tab the same way).
-  const [tab, setTab] = useState<Tab>('team')
-  const [naming, setNaming] = useState(false)
+  const [tab, setTab] = useState<Tab>('roles')
   const [error, setError] = useState<string | null>(null)
-  // The recipes, for their tab and a team's default: read when the page opens, when the folder changes and after a save.
-  const [recipes, setRecipes] = useState<Recipes | string | null>(null)
-  const [recipesRead, readRecipes] = useState(0)
-  // (The store's method, which stays the same: the store itself is new at each change.)
-  const readList = recipeActions?.recipes
-  useEffect(() => {
-    let latest = true
-    readList?.(projectId).then(
-      read => latest && setRecipes(read),
-      err => latest && setRecipes(errorText(err)),
-    )
-    return () => {
-      latest = false
-    }
-  }, [readList, projectId, recipesRead])
   // Read once when the page opens: what ended later is in the next reading.
   const [record, setRecord] = useState<RecordRow[] | string>([])
   useEffect(() => {
@@ -277,24 +280,18 @@ export function AgentsPage({
   }
   const lead = roles.find(role => role.builtin && role.name === 'Lead')
   const library = drawn(roles)
-  // A team's lead is in no list of roles: it is opened from its team.
-  const current =
-    adding === null ? ([...roles, ...teams.map(one => one.lead)].find(role => role.id === selected) ?? null) : null
-  // A role of the library open beside: the teams it is in are marked.
-  const marked = current && library.some(role => role.id === current.id) ? current : null
+  const current = adding === null ? (roles.find(role => role.id === selected) ?? null) : null
   const known = models === 'failed' ? undefined : models
   const runs = (role: Role) => known?.[role.name]
   const copy = start === 'copy' ? roles.find(role => role.id === copyId) : undefined
   const editor = (role: Role | null) => (at: Part | undefined, done: () => void) => (
     // Keyed by role and its last change so a save, reset or switch reloads the form; a new one by what it copies.
     <RoleEditor
-      key={role ? `${role.id}:${role.updated_at}` : `new:${adding?.kind}:${adding?.team}:${copy?.id}`}
+      key={role ? `${role.id}:${role.updated_at}` : `new:${adding?.kind}:${copy?.id}`}
       role={role}
       at={at}
       copyOf={role ? undefined : copy}
       kind={adding?.kind}
-      team={adding?.team}
-      teamLead={!!role && teams.some(one => one.lead.id === role.id)}
       runs={role ? runs(role) : undefined}
       takes={!role ? undefined : models === 'failed' ? null : models[role.name] && (models[role.name].efforts ?? null)}
       found={!role ? undefined : models === 'failed' ? null : foundOf(models[role.name], providers)}
@@ -316,10 +313,7 @@ export function AgentsPage({
     const left: string[] = []
     const tryIt = (what: string, work: Promise<void> | undefined) =>
       work?.catch(err => void left.push(`${what} — ${errorText(err)}`))
-    // Asked from a stage: in that stage, not the one named as its category was.
-    if (adding?.team && adding.stage)
-      await tryIt('its stage', teamActions?.placeRole(adding.team, made.id, adding.stage))
-    // A copy's servers, skills and knowledge, which a new role is not made with (decision 6); not its teams.
+    // A copy's servers, skills and knowledge, which a new role is not made with (decision 6).
     if (copy) {
       if (copy.mcp.length) await tryIt('its servers', onPatch?.(made.id, { mcp: copy.mcp }))
       if (copy.skills.length) await tryIt('its skills', onPatch?.(made.id, { skills: copy.skills }))
@@ -338,7 +332,7 @@ export function AgentsPage({
     if (!projectId || !knowledgeActions?.createExpert)
       throw new Error('Open a folder first: knowledge is kept in a project.')
     // (One request: the role, its knowledge and the role using it, or none of them.)
-    const made = await knowledgeActions.createExpert(
+    await knowledgeActions.createExpert(
       {
         ...EMPTY,
         name,
@@ -347,48 +341,24 @@ export function AgentsPage({
         tools: EXPERT_TOOLS,
         // (An expert advises: a category of planning where there is one.)
         kind: categories.find(one => one.key === 'plan')?.key ?? adding?.kind ?? 'build',
-        ...(adding?.team && { teams: [adding.team] }),
       },
       knowledge,
     )
-    // Asked from a stage: in that stage, as `create` places one.
-    if (adding?.team && adding.stage) await teamActions?.placeRole(adding.team, made.id, adding.stage)
     setAdding(null)
   }
-  const newRole = (team?: string, stage?: string) => {
-    setAdding({ kind: 'build', team, stage })
+  const newRole = () => {
+    setAdding({ kind: 'build' })
     setStart('blank')
     setCopyId('')
     setSelected(null)
   }
-  const open = (id: string, on: PanelTab = 'Overview') => {
+  const open = (id: string) => {
     setSelected(id)
-    setPanelTab(on)
     setAdding(null)
     setDrawer(false)
   }
-  /** Under the tabs: what a recipe is, on Recipes; else a new team’s name while it is typed. */
-  const bar = () =>
-    (tab === 'recipes' || naming) && (
-      <div className="agents-bar">
-        {tab === 'recipes' ? (
-          <span className="muted provider-note">
-            A recipe says who does each step, what runs at once and how far it loops back. A chat’s team runs by the
-            recipe picked for it, else by its team’s default.
-          </span>
-        ) : (
-          <NameForm
-            label="New team’s name"
-            button="Add team"
-            max={55}
-            onSave={name => act(teamActions?.createTeam(name).then(() => setNaming(false)))}
-            onCancel={() => setNaming(false)}
-          />
-        )}
-      </div>
-    )
 
-  /** The tab’s own: History, Recipes, or Teams & roles - the library and the teams. */
+  /** The tab’s own: History, or Roles - the library and the Orchestrator. */
   const tabContent = () =>
     tab === 'history' ? (
       <HistoryTab
@@ -403,18 +373,6 @@ export function AgentsPage({
             <RecordTable record={record.filter(row => row.role_name === name)} />
           )
         }
-      />
-    ) : tab === 'recipes' ? (
-      <RecipesTab
-        roles={library}
-        teams={teams}
-        list={recipes}
-        projectId={projectId}
-        actions={recipeActions}
-        reload={() => readRecipes(n => n + 1)}
-        models={known}
-        providers={providers}
-        onModels={onModels}
       />
     ) : (
       <>
@@ -432,7 +390,6 @@ export function AgentsPage({
               ),
             )
           }}
-          onDrag={setDragging}
           actions={categoryActions}
           act={act}
           open={drawer}
@@ -452,39 +409,32 @@ export function AgentsPage({
           >
             Roles ▸ {library.length}
           </button>
-          <TeamsBoard
-            projectId={projectId}
-            lead={lead}
-            teams={teams}
-            roles={library}
-            categories={categories}
-            activity={activity}
-            selected={current?.id ?? null}
-            marked={marked}
-            dragging={dragging}
-            onOpen={open}
-            onPatch={(roleId, change) => onPatch?.(roleId, change) ?? Promise.resolve()}
-            // A team's default is one of KOLONİ's recipes: a team is every folder's.
-            recipes={recipes && typeof recipes !== 'string' ? recipes.recipes.filter(one => !one.project_id) : []}
-            actions={teamActions}
-            act={act}
-            say={setSaid}
-            onNewRole={newRole}
-            models={known}
-            providers={providers}
-          />
+          <div className="teams-board">
+            {lead && (
+              <LeadStrip
+                lead={lead}
+                activity={activity}
+                chosen={current?.id === lead.id}
+                onOpen={() => open(lead.id)}
+              />
+            )}
+            <p className="agents-legend muted">
+              The Orchestrator opens the roles that are on, as its own judgement says. Switch a role off to keep it out;
+              it still opens where you name it in your message.
+            </p>
+          </div>
         </div>
       </>
     )
 
-  /** Beside them on Teams & roles: a new role being made, or the role open. */
+  /** Beside them on Roles: a new role being made, or the role open. */
   const side = () =>
-    tab !== 'team' ? null : adding !== null ? (
+    tab !== 'roles' ? null : adding !== null ? (
       <aside className="role-panel" aria-label="New role">
         <div className="role-panel-head">
           <div>
             <h2>New role</h2>
-            <span className="muted">Agents in this role are opened by the Orchestrator or a team lead.</span>
+            <span className="muted">Agents in this role are opened by the Orchestrator.</span>
           </div>
         </div>
         <div className="files-modes role-starts" role="group" aria-label="Start from">
@@ -533,12 +483,10 @@ export function AgentsPage({
     ) : (
       current && (
         <RolePanel
-          key={`${current.id}:${panelTab}`}
+          key={current.id}
           role={current}
-          teams={teams}
           categories={categories}
           onNewCategory={categoryActions?.addCategory}
-          tab={panelTab}
           onPatch={(roleId, change) => onPatch?.(roleId, change) ?? Promise.resolve()}
           onOpenTools={onOpenTools}
           off={off}
@@ -558,16 +506,12 @@ export function AgentsPage({
     <div className="paged">
       <div className="page-head">
         <h2>Agents</h2>
-        <span className="muted">Who does the work, in which teams, by which recipes</span>
-        {tab === 'team' && (
+        <span className="muted">Who does the work: the roles the Orchestrator opens agents in</span>
+        {tab === 'roles' && (
           <div className="page-head-right">
-            <button type="button" className="btn btn-small" onClick={() => newRole()}>
+            <button type="button" className="btn btn-primary btn-small" onClick={() => newRole()}>
               <Plus size={13} />
               New role
-            </button>
-            <button type="button" className="btn btn-primary btn-small" onClick={() => setNaming(true)}>
-              <Plus size={13} />
-              New team
             </button>
           </div>
         )}
@@ -603,7 +547,6 @@ export function AgentsPage({
           </button>
         ))}
       </div>
-      {bar()}
       {error && (
         <div role="alert" className="alert">
           {error}
@@ -613,11 +556,7 @@ export function AgentsPage({
       <span role="status" className="visually-hidden">
         {said}
       </span>
-      <div
-        role="tabpanel"
-        aria-labelledby={`agents-tab-${tab}`}
-        className={`agents-page${dragging ? ' agents-dragging' : ''}`}
-      >
+      <div role="tabpanel" aria-labelledby={`agents-tab-${tab}`} className="agents-page">
         {tabContent()}
         {side()}
       </div>

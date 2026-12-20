@@ -379,7 +379,7 @@ once that agent has finished or to stop it first. A `drop` is done all the same:
 of the folder.
 
 The tool works on the project's own repository. In work done in a copy - a To-do
-task on its branch, a recipe's copy - it is not available: that work reaches the
+task on its branch, say - it is not available: that work reaches the
 project by your **Take in**.
 
 What no level and no word of yours opens for the tool:
@@ -399,7 +399,7 @@ What no level and no word of yours opens for the tool:
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. A push sends nothing where the branch, its commits or its target changed meanwhile, and
   a branch or remote whose name is not a plain name is yours to push.
-- In work done in a copy of the project (a To-do task's, a recipe's) the tool
+- In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
   own action. Its line is `gh pr create --head … --base … --title=…` and, where there is a description,

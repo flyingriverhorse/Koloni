@@ -19,6 +19,7 @@ from app.db import models
 from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent
 from tests.keyed import TestClient
 from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
@@ -26,7 +27,6 @@ from tests.test_live import _stuck
 from tests.test_parallel import statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock, fire
 
 

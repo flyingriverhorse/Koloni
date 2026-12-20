@@ -354,20 +354,35 @@ def test_on_branch_is_refused_with_why_where_the_project_has_no_git(
     assert tool["status"] == "failed" and "not the top folder of a git" in tool["result"]
 
 
-def test_on_branch_names_the_branch_of_a_lead_that_runs_a_recipe(
-    make_client, wait_run, repo, monkeypatch
+def test_on_branch_names_the_branch_its_agent_and_the_helpers_it_opens_work_on(
+    make_client, wait_run, repo
 ):
-    # B-367 (live) was a refusal "on_branch is not for a recipe's turn"; since T2 a recipe's work
-    # is its lead's branch, and the name the Orchestrator gives is that branch's.
+    # B-367 (live) was a refusal of on_branch where the agent opened would open its own helpers
+    # (then a recipe's lead); the name the Orchestrator gives is the branch of that agent's line,
+    # which its helpers write on too (0.2.1: a Planner opened by the Orchestrator).
     from app.db.models import Merge
-    from tests.test_recipe_ends_scenarios import SCRIPTS, rows_of
-    from tests.test_recipe_run_scenarios import manual
 
     lead = step(
-        call("spawn_agent", {"role": "Web app lead", "task": "the page", "on_branch": "web"}, "l1")
+        call("spawn_agent", {"role": "Planner", "task": "the page", "on_branch": "web"}, "l1")
     )
-    client, _model = make_client({"Lead": [lead, text("done")], **SCRIPTS})
-    cid, run_id = manual(client, repo, rows_of(client, False)[0])
+    client, _model = make_client(
+        {
+            "Lead": [lead, text("done")],
+            "Planner": [
+                step(call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "p1")),
+                text("planned"),
+            ],
+            "Coder": [step(write("a.py", "a")), text("written")],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
     snap = wait_run(client, cid, run_id, timeout=LONG)
     spawned = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert {t["status"] for t in spawned} == {"succeeded"}, [t["result"] for t in spawned]

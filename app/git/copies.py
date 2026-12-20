@@ -91,7 +91,7 @@ def listed(project: Path) -> list[str] | None:
         return None
 
 
-# --- a team's own branch ---------------------------------------------------------------------
+# --- an agent's own branch --------------------------------------------------------------------
 # A worktree on `koloni/<name>`, in the copies folder (`copies.make_branch`); KOLONİ's commit of
 # its agents' work there; the merge into the user's branch. No hook of the repository's runs: an
 # empty hooks folder, as `switch` makes one - the code is an agent's, not yet the user's.
@@ -182,7 +182,7 @@ def _ours(path: str) -> bool:
     (git lists one by its folder: `sub/`), not what a copy leaves out or links (`copies._apart`:
     node_modules, .venv, build - a folder of that name too), not KOLONİ's own `.koloni/` - its
     settings file, written when a project's setting is saved, would make every branch one from a
-    snapshot; its rules, recipes and notes are read in the project."""
+    snapshot; its rules and notes are read in the project."""
     from app.workspace import copies  # (here: copies imports git where it uses it)
 
     return not (

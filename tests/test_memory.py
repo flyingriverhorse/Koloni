@@ -1544,13 +1544,14 @@ def test_migration_0016_and_back(tmp_path):
 
 
 def test_every_role_has_the_memory_tools_and_they_are_no_work():
-    from app.agent import COLLABORATION_TOOLS, NOT_WORK
+    from app.agent import COLLABORATION_TOOLS
+    from app.agent.words import NOT_WORK
     from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES
 
     assert ALL_TOOLS[-2:] == NEW_TOOLS and COLLABORATION_TOOLS[-2:] == NEW_TOOLS
     assert set(NEW_TOOLS) <= NOT_WORK
     for name, spec in BUILTIN_ROLES.items():
-        assert spec.tools[-2:] == NEW_TOOLS or name == "Judge", name  # (it has no tools)
+        assert spec.tools[-2:] == NEW_TOOLS, name
     from app.toolbox.tools import RECALL_SCHEMA, REMEMBER_SCHEMA
 
     assert list(REMEMBER_SCHEMA["function"]["parameters"]["properties"]) == [

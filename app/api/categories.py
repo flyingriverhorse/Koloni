@@ -1,6 +1,5 @@
 """Roles' categories: labels the Agents page finds roles by - a name, a colour and
-a place. Changed only from the app's own page; one goes only while no role is in it. They change
-no team's stages."""
+a place. Changed only from the app's own page; one goes only while no role is in it."""
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
@@ -9,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Category, Role
 from app.shapes.schemas import CategoryIn, CategoryOrder, CategoryOut, CategoryPatch
-from app.teams.roles import LEADS, STAGES
+from app.teams.roles import STAGES
 
 # The four built-in categories are today's kinds of work (`STAGES`' keys).
 # shortcut: Data, ML and Ops (migration 0103) go as the user's do, once empty - a built-in role of
@@ -109,12 +108,9 @@ def delete_category(key: str, session: Session = Depends(get_session)):
             f"{category.name} is one of KOLONİ's four categories: it can be "
             "renamed and recoloured, not deleted",
         )
-    # (A team's lead is in none, whatever its kind reads.)
     # shortcut: a role moved in between this count and the delete is left in no category (the
     # library shows it under its key); count again in one statement if that is ever seen.
-    held = session.scalar(
-        select(func.count()).select_from(Role).where(Role.kind == key, Role.id.not_in(LEADS))
-    )
+    held = session.scalar(select(func.count()).select_from(Role).where(Role.kind == key))
     if held:
         raise HTTPException(
             409,

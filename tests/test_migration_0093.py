@@ -74,7 +74,7 @@ def test_an_old_database_a_choice_a_renamed_team_and_a_users_team_are_left_alone
 def test_going_back_takes_the_defaults_away(tmp_path):
     db = tmp_path / "fresh.db"
     cfg = _config(db)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
 
     command.downgrade(cfg, "0092")
 

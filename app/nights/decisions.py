@@ -878,7 +878,7 @@ PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo her
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
     and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
-    KOLONİ picked with no card on the Judge's reading (`PICK`): KOLONİ's sentence of it, the
+    a recipe's Judge picked with no card (`PICK`, before 0.2.1): KOLONİ's sentence of it, the
     Judge's on its work."""
     found = session.execute(
         select(

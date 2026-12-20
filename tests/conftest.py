@@ -84,17 +84,6 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert done.status_code == 200, done.text
 
 
-def ready_recipe(client, name: str) -> dict:
-    """Recipe `name` as the list gives it; a ready one a fresh install leaves out (0209 keeps five)
-    added first, as More ready recipes adds it."""
-    from app.teams.recipes import READY
-
-    if name in READY:
-        added = client.post("/api/recipes/ready", json={"names": [name]}, headers=OWN)
-        assert added.status_code == 200, added.text
-    return next(r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == name)
-
-
 @contextlib.contextmanager
 def _settled_with(sql: str):
     _settled.append(sql)

@@ -4,14 +4,12 @@ import { useLooking } from './api/looking'
 import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
-import { ChatTeams } from './agents/ChatTeams'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
 import { SpawnApproval } from './agents/SpawnApproval'
 import { staysOn } from './agents/staysOn'
-import { keptNote, turnTeams } from './agents/teamRun'
 import { CanvasView } from './canvas/CanvasView'
 import { DiscussionWindow } from './discussion/DiscussionWindow'
 import { ChangeActions } from './changes/ChangeActions'
@@ -152,7 +150,6 @@ export function App() {
   const scope = useApp(scopeOf)
   const conversations = useApp(s => s.conversations)
   const roles = useApp(s => s.roles)
-  const teams = useApp(s => s.teams)
   const categories = useApp(s => s.categories)
   const skills = useApp(s => s.skills)
   const providers = useApp(s => s.providers)
@@ -500,7 +497,6 @@ export function App() {
             merge={merge}
             name={agent.name || agent.role_name}
             unfinished={agent.status === 'failed'}
-            also={agent.depth === 0 ? keptNote(turnTeams(conv, merge.run_id), conv.fileChanges, merge.run_id) : ''}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
           />
         ),
@@ -672,7 +668,6 @@ export function App() {
       key={picked('agents')?.n}
       picked={picked('agents')?.id}
       roles={roles}
-      teams={teams}
       providers={providers}
       skills={skills}
       onOpenSkills={name => go('tools', name ? `skill:${name}` : 'skills')}
@@ -681,11 +676,9 @@ export function App() {
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
       onPatch={useApp.getState().patchRole}
-      // (The store's own team and category methods, by their names.)
-      teamActions={useApp.getState()}
       categories={categories}
+      // (The store's own category methods, by their names.)
       categoryActions={useApp.getState()}
-      recipeActions={useApp.getState()}
       knowledgeActions={useApp.getState()}
       knowledge={knowledge ?? undefined}
       onOpenKnowledge={() => setView('knowledge')}
@@ -981,40 +974,6 @@ export function App() {
       onSaysProvider={setStepsSayProvider}
     />
   )
-  /** The open chat's teams, over the canvas. */
-  const chatTeams = () =>
-    conv && (
-      <ChatTeams
-        conversation={conv.conversation}
-        agents={conv.agents}
-        runs={conv.runs}
-        onStop={useApp.getState().stopTeam}
-        onFinish={useApp.getState().finishTeam}
-        teams={teams}
-        onRecipes={() =>
-          useApp
-            .getState()
-            .recipes(null)
-            .then(read => read.recipes)
-        }
-        onChange={useApp.getState().setChatTeams}
-        project={project && conv.conversation.project_id === project.id ? project : null}
-        onDefault={useApp.getState().saveProjectSettings}
-        roles={roles}
-        providers={providers}
-        onRoleModels={() => useApp.getState().roleModels(conv.conversation.id)}
-        // (The role's own model, as "A model of its own" on its card sets it: no tier left to pick another.)
-        onRunOn={(roleId, providerId, modelId) =>
-          useApp.getState().patchRole(roleId, {
-            provider_id: providerId,
-            model_id: modelId,
-            tier: null,
-            tier_min: null,
-            tier_max: null,
-          })
-        }
-      />
-    )
   const canvasPage = () => (
     <>
       {/* The canvas fills the stage; the chat lies over its left edge, open, or its bottom left corner, closed. */}
@@ -1041,11 +1000,7 @@ export function App() {
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)
             if (kind === 'memory') setView('memory')
           }}
-          onStopTeam={useApp.getState().stopTeam}
-          onFinishTeam={useApp.getState().finishTeam}
-          teams={teams}
         />
-        {chatTeams()}
         {conv && agentWindowId && (
           <AgentWindow
             state={conv}

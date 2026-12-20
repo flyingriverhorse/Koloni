@@ -274,8 +274,6 @@ interface Props {
   name: string
   /** It did not finish its work: what it had changed so far is what is asked about. */
   unfinished?: boolean
-  /** A recipe's kept copy: how its teams that ended early ended, and what Take in takes in with it (G1.3, B-84). */
-  also?: string
   /** Take in (with what the card shows) or Discard. */
   /** `said`: of a branch's card, keep the branch, and Open pull request's `way` (0.2.0: the click's, nothing saved). */
   onDecide: (decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
@@ -335,7 +333,7 @@ function TakenBy({ merge, taken, step }: { merge: Merge; taken: NonNullable<Merg
   )
 }
 
-export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide }: Props) {
+export function MergeCard({ merge, name: given, unfinished = false, onDecide }: Props) {
   // K-dal-takim D2: "Keep this branch after merging".
   const [keep, setKeep] = useState(false)
   // K-dallar: the branch its copy was made on, where the project is now on another (switched outside KOLONİ, or
@@ -343,8 +341,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
   const madeOn = useApp(s => s.conv?.agents.find(a => a.id === merge.agent_id)?.copy?.branch ?? null)
   const now = useApp(s => s.gitBranch)
   // N11: its agent as the screen calls it, whatever name it is given - the Lead is the Orchestrator.
-  const teams = useApp(s => s.teams)
-  const name = titleOf(given, teams)
+  const name = titleOf(given)
   const kept = isKept(merge)
   if (merge.status !== 'pending' && !kept) {
     const step = merge.commit ? <Committed merge={merge} name={name} /> : null
@@ -367,7 +364,6 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
           made on <span className="mono">{madeOn}</span>, the project is now on <span className="mono">{now}</span>
         </div>
       )}
-      {also && <div className="muted cmd-approval-note">{also}</div>}
       {branch?.started && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Where it started">
           {branch.started}

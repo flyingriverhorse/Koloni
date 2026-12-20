@@ -1,7 +1,7 @@
 """B-413 (REA's R219-R220, PLAN-T112-05: three teams, a room, messages between leads; the
 Orchestrator ended on `step_limit` after the work was in the project): it had the app's 25 and
 B-398's 8 for each led team - 49 - and spent them on its own work no count per team covers, with
-no Continue card at depth 0. The Orchestrator now counts no steps of its own, anywhere: its loop
+no Continue card at depth 0. (Teams went in 0.2.1; the Orchestrator's long turn is checked alone.) The Orchestrator now counts no steps of its own, anywhere: its loop
 guard stops it (the same failure `signs.STOP_AT` times, `signs.IDLE_STOP` calls in a row that
 bring nothing new), and the tokens and money the user set still hold (no agent counts steps
 since 0.2.0). In a turn
@@ -23,22 +23,19 @@ from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import answer_question, asks_user, scaled
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent, answer, asked
 from tests.keyed import TestClient
 from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
 from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_chat_teams_scenarios import former
 from tests.test_claim_scenarios import write
 from tests.test_parallel import SPAWN_BOTH, until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock, fire, lead_timers
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-THREE = ("Backend / API", "Web app", "Docs")
 CIRCLES = f"{signs.CIRCLING}{signs.IDLE.format(count=signs.IDLE_STOP)}"
 LOOP = signs.IDLE_STOP + 1  # (the first call is new; the next IDLE_STOP repeat it)
 NUDGE = (
@@ -46,17 +43,6 @@ NUDGE = (
     "result, and nothing moved in between. Try a different approach, or report what you "
     "did and end."
 )
-
-
-def three_teams(client, project_dir, mode="full_auto"):
-    teams = former(client, *THREE)  # (Backend / API: a ready team until 0.1.10)
-    return begin(
-        client,
-        project_dir,
-        mode=mode,
-        teams_mode="manual",
-        teams=[{"team_id": teams[name]["id"]} for name in THREE],
-    )
 
 
 def looks(n, start=0):  # (each another call: none is the same as one before it)
@@ -72,11 +58,9 @@ def circles(n, start=0):  # (the same call, with the same result, again and agai
 # --- a long, honest turn: no count of steps ------------------------------------------------------
 
 
-def test_the_orchestrator_of_three_led_teams_takes_60_steps_and_ends(
-    make_client, wait_run, project_dir
-):
+def test_the_orchestrator_takes_60_steps_and_ends(make_client, wait_run, project_dir):
     client, model = make_client([*looks(60), text("looked everywhere")])
-    cid, run_id = three_teams(client, project_dir)
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert agent(snap, "Lead")["status"] == "completed", agent(snap, "Lead")["error"]
     assert len(model.calls) == 61
@@ -110,15 +94,13 @@ class Looking(ScriptedModel):
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
-def test_a_session_orchestrator_of_three_led_teams_takes_60_steps_and_ends(
-    settings_env, wait_run, project_dir
-):
+def test_a_session_orchestrator_takes_60_steps_and_ends(settings_env, wait_run, project_dir):
     cli = Looking()
     with TestClient(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
     ) as client:
         client.headers["Origin"] = OWN["Origin"]
-        cid, run_id = three_teams(client, project_dir)
+        cid, run_id = begin(client, project_dir)
         snap = wait_run(client, cid, run_id, timeout=30)
     assert (snap["runs"][0]["status"], cli.looked) == ("completed", 60), snap["runs"][0]["error"]
 
@@ -271,7 +253,7 @@ def test_what_counts_as_a_repeat():
     assert counts.idle == 0
     counts.heard("list_dir", "{}", "hello.py", step="m2")
     assert counts.idle == 1
-    to_lead = json.dumps({"to": "Web app lead", "message": "how far?"})
+    to_lead = json.dumps({"to": "Coder", "message": "how far?"})
     counts.wrote_to(to_lead)  # (to one it had not written to: a move)
     assert counts.idle == 0
     counts.heard("list_dir", "{}", "hello.py")
@@ -586,14 +568,13 @@ def test_the_same_words_before_different_work_are_not_a_loop(make_client, wait_r
 def test_its_end_after_work_landed_waits_for_nothing_and_asks_nothing_more(
     make_client, wait_run, project_dir, how
 ):
-    # (teams_mode "lead": "no team picked" would send it back for a step more; and nothing
-    # resets its counts, so a second card would come)
+    # (nothing resets its counts, so a second card would come)
     wrote = step(call("write_file", {"path": "notes.txt", "content": "done"}, "w1"))
     client, model = make_client(
         [wrote, *circles(LOOP), *circles(LOOP, LOOP), *circles(5, 50), text("never said")]
     )
     clock = client.app.state.runner.call_later = HeldClock()
-    cid, run_id = begin(client, project_dir, mode="full_auto", teams_mode="lead")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     card = asked(until(client, cid, asked, timeout=20))
     calls = len(model.calls)
     if how == "stop_here":

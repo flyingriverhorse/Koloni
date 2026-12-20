@@ -148,12 +148,11 @@ function useWentOnKept(conv: ConvState | null, drafts: Record<string, Draft>) {
 
 /** "Orchestrator asks · 10:42": who asks, and when its turn began. */
 function AskedBy({ conv, question }: { conv: ConvState; question: Question }) {
-  const teams = useApp(s => s.teams)
   const asker = conv.agents.find(a => a.id === question.agent_id)
   const turn = conv.runs.find(r => r.id === question.run_id)
   return (
     <span className="ask-who">
-      {titleOf(asker?.name || 'Lead', teams)} asks{turn && ` · ${when(turn.created_at)}`}
+      {titleOf(asker?.name || 'Lead')} asks{turn && ` · ${when(turn.created_at)}`}
     </span>
   )
 }

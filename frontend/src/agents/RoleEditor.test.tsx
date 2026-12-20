@@ -23,7 +23,6 @@ const role = (over: Partial<Role>): Role => ({
   tier_max: null,
   kind: 'build',
   enabled: true,
-  teams: [],
   pick_from: null,
   max_tokens: null,
   effort: null,
@@ -706,8 +705,6 @@ const history = {
   lead_turns: 0,
   jobs_limit: 200,
   roles: [{ name: 'Reviewer', done: 1, failed: 0, running: 0 }],
-  teams: [],
-  recipes: [],
   jobs: [],
 }
 /** 0.1.0-ui: a role's record is on the page's History tab, under its jobs, once the list is of that role. */

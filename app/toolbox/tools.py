@@ -9,7 +9,6 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.shapes.schemas import MAX_CHAT_TEAMS
 from app.teams.roles import shown_name
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
@@ -435,64 +434,6 @@ ASK_SECRET_SCHEMA = _fn(
 )
 
 
-def pick_schema(teams, recipes) -> dict:
-    """The pick_teams tool, listing the teams the Lead may pick, each with its roles, and KOLONİ's
-    recipes (`recipes`: each name and how many agents its run opens, `RecipeAgents`; None: not
-    counted). The Lead is told to call it first for bigger work; a small change needs no team."""
-    listed = "\n".join(
-        f"- {team.name}: {', '.join(roles) or 'no roles yet'}" for team, roles in teams
-    )
-    counted = "".join(
-        f"\n- {name}: {one.least}{'' if one.least == one.most else f'-{one.most}'} "
-        f"agent{'' if one.most == 1 else 's'}"
-        for name, one in recipes
-        if one is not None
-    )
-    return _fn(
-        "pick_teams",
-        "Pick the teams that work on the user's message, each with a recipe, and say why in a "
-        "sentence; the user sees your picks. The user left the teams to you: for a message that "
-        "asks for bigger work (a feature, a fix across files, a change to be built and checked), "
-        "call this first, before any spawn_agent. A small change - a few lines in one or two "
-        "files - needs no team: make it with one agent (or yourself, where you may write "
-        "files), and say in one line why no team; KOLONİ checks the work at the end all the "
-        "same. Pick before you open their roles; the teams are where you start, not a fence: any "
-        "built-in role the work needs opens beside them - none only in teams you may not pick. A "
-        "simple question needs no team: answer it yourself. A later pick replaces this one: "
-        f"name every team then. Their roles listed are those on. Teams you may pick:\n{listed}"
-        + (
-            "\nRecipes, with how many agents a run opens - where nothing goes back, to where "
-            f"every loop does: weigh the cost against the work:{counted}"
-            if counted
-            else ""
-        ),
-        {
-            "teams": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "team": {"type": "string", "description": "A team's name, as listed."},
-                        "recipe": {
-                            "type": "string",
-                            **({"enum": [name for name, _one in recipes]} if recipes else {}),
-                            "description": "Optional: the recipe it works by; left "
-                            "out, the team's own default.",
-                        },
-                        "why": {
-                            "type": "string",
-                            "description": "In a sentence, why this team for this message.",
-                        },
-                    },
-                    "required": ["team", "why"],
-                },
-                "description": f"1 to {MAX_CHAT_TEAMS} teams.",
-            },
-        },
-        ["teams"],
-    )
-
-
 MAX_QUESTION_CHARS = 2000
 MAX_OPTION_CHARS = 200
 
@@ -553,12 +494,11 @@ MESSAGE_FOR = (
 )
 
 
-def spawn_schema(roles, team=(), marks=None) -> dict:
-    """The spawn_agent tool, listing the roles that exist right now - each with its `marks` (by
-    name) - and, when the user lets agents choose any, the providers of the team guide."""
+def spawn_schema(roles, team=()) -> dict:
+    """The spawn_agent tool, listing the roles that exist right now - and, when the user lets
+    agents choose any, the providers of the team guide."""
     listed = "\n".join(
         f"- {shown_name(role.name)} — {role.description}{tier_rule(role) if team else ''}"
-        f"{(marks or {}).get(role.name, '')}"
         for role in roles
     )
     description = (
@@ -602,8 +542,7 @@ def spawn_schema(roles, team=(), marks=None) -> dict:
             "enum": list(TIERS),
             "description": "Pick the tier for the job, within the role's range (fast to "
             "strongest unless its line says otherwise), and say why. Left out: balanced. "
-            "Never for a team's lead, which runs on the conversation's model, nor a role "
-            "whose line says no tier: leave it out.",
+            "Never for a role whose line says no tier: leave it out.",
         }
     else:
         # (The reason for a level the opener picks, on the sub-agent's record.)
@@ -791,20 +730,15 @@ def message_schema(reachable, earlier=()) -> dict:
 
 POST_NOTE_SCHEMA = _fn(
     "post_note",
-    "Leave a short note on this turn's shared notebook. Every other agent at work (of your team, "
-    "where you work in one; no candidate beside you) is handed it when it next takes a step, and "
-    "the user sees it; nobody waits for it and nobody replies. Use it for what the others should "
-    "know while they work: what you found, a file you are changing, something not to touch. To ask "
     # (1500: `board.MAX_NOTE_CHARS`, which imports this module.)
-    "something, use message_agent. A note has at most 1500 characters: put anything longer in a "
-    "shared file (write_shared, where you have it) and say in the note where it is. In a job's "
-    "turn (To-do, a night's job) a note for the whole turn goes into the job's notebook too.",
+    "Leave a short note on this turn's shared notebook. Every other agent at work is handed it "
+    "when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use"
+    " it for what the others should know while they work: what you found, a file you are "
+    "changing, something not to touch. To ask something, use message_agent. A note has at most "
+    "1500 characters. In a job's turn (To-do, a night's job) a note for the whole turn goes into "
+    "the job's notebook too.",
     {
         "text": {"type": "string", "description": "The note, at most 1500 characters."},
-        "everyone": {
-            "type": "boolean",
-            "description": "Optional: the note is for every team's agents, not only yours.",
-        },
     },
     ["text"],
 )
@@ -1041,7 +975,6 @@ def tool_schemas_for(
     others=(),
     earlier=(),
     show: bool = False,
-    marks=None,
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
@@ -1054,7 +987,7 @@ def tool_schemas_for(
         schemas.append(SHOW_SCHEMA)
     schemas += [schema for name, schema in WEB_SCHEMAS.items() if name in agent_tools]
     if "spawn_agent" in agent_tools:
-        schemas.append(spawn_schema(roles, team, marks))
+        schemas.append(spawn_schema(roles, team))
     schemas += [
         schema
         for name, schema in (
@@ -1233,13 +1166,15 @@ FOLDER_PROPERTY = {
 # spawn_agent's own git branch, offered to the Orchestrator of a project on one.
 ON_BRANCH_PROPERTY = {
     "type": "string",
-    "description": 'Optional: a short name ("login-form") for the git branch this agent - a '
-    "team's lead: its whole team - works on, koloni/<name>, made from the project's branch as it "
-    "is now. Left out, an agent that may change files works on a branch of its own named by its "
-    "role. Its work is committed there and waits on a card until it is taken in. Name it for a "
-    "big job, or when the user asks for a branch. Branches named "
-    "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "
-    "waiting for the user: never delete, rename or switch to them; KOLONİ removes them.",
+    "description": (
+        'Optional: a short name ("login-form") for the git branch this agent works on, '
+        "koloni/<name>, made from the project's branch as it is now. Left out, an agent that "
+        "may change files works on a branch of its own named by its role. Its work is committed "
+        "there and waits on a card until it is taken in. Name it for a big job, or when the "
+        "user asks for a branch. Branches named koloni/… and the worktrees in KOLONİ's copies "
+        "folder belong to agents at work or to work waiting for the user: never delete, rename "
+        "or switch to them; KOLONİ removes them."
+    ),
 }
 
 

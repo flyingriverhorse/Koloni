@@ -21,7 +21,7 @@ from app.llm.model_cli import ClaudeSearch, CodexSearch
 from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import OwnStop
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
-from tests.test_agents_teams_scenarios import patch_role, spawn
+from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_copilot_headless_scenarios import P4
