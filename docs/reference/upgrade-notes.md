@@ -75,7 +75,7 @@ config or a patch written by a command, a program stopped by name, a send off th
 sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it, and the
 command waits on the answer's **Not done**, where **Allow and go on** runs it (never a push); where it **cannot look**
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
-and the chat say so; with the judge off, a command it would have been told a fact about says "not judged: Full auto's
+and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
 judge is off". A skill's script whose files changed since it was added no longer waits on a card either: it is
 judged as any command. A few things never run, whatever is said, and their row says "Not run: …": a change of
 `.koloni/`, a delete of the whole folder or of git's ignored files, a stop that may stop KOLONİ itself, KOLONİ's own

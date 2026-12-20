@@ -493,8 +493,8 @@ messages.
       word runs with the repository's hooks (husky's, Git LFS's), as your own push does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local
-      git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
-      asked about.
+      git, `npm run`): other everyday commands - an install, a build tool it does not list - each go to
+      Full auto's judge.
 - The words of a message whose answer you stopped, that failed or that a restart cut off are shown to
   the judge as any of yours - a "don't" there holds back -; the push question marks them so ("its work
   was stopped or failed") and is told they ask for nothing - its reading, since 20 Dec 2026.
