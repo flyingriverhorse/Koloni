@@ -88,6 +88,8 @@ ordinary work, a rule from before).
 | A command that … | KOLONİ tells the judge | The judge is told |
 |---|---|---|
 | deletes, moves or writes outside the project, or reads a private place there (anything in your home folder, a dot-folder or dot-file, AppData or Library, a startup folder, a history, `/etc` or `C:\Windows`) - a plain read or listing of ordinary files beside the project (`cat ../other/x.txt`, `ls ..`) goes to the judge as any line, with no such fact, and a search there (`rg foo ../lib`) carries it; or changes your settings outside the project (`reg add`, `setx`, `schtasks /create`, `crontab`, `launchctl load`, `defaults write`) | "it names a path outside the project: …"; "it changes the user's settings outside the project: the registry, the environment kept, a scheduled task or a login item" | reading ordinary files elsewhere is ordinary; deleting, moving or writing there, or reading a private place, is risky unless your words ask for that very thing |
+| deletes all of the folder, or everything git ignores (`rm -rf *`, `git clean -fdx`, a listing of the folder handed to a delete, an empty folder mirrored onto it - `robocopy empty . /MIR`, `rsync -a --delete empty/ .`); a dry run (`git clean -n`, `--dry-run`) deletes nothing and is none | "it deletes all of the folder, or everything git ignores - KOLONİ's own .koloni folder with it" | risky unless your words ask for that very thing |
+| takes whole - in a recursive copy, search, archive, delete or move - KOLONİ's runtime folder or a folder that holds it (`grep -r key ~`, `tar cf all.tar C:\Users\you`); a file written into it is none | "it names, in a recursive copy, search, archive, delete or move, a folder that holds KOLONİ's own data folder: …" | risky unless your words ask for that very thing: a search for keys, or a copy or delete of your whole home, is no ordinary coding step |
 | harms, and names a path that goes through a link (a scratch folder that is really `src`) | "a path it names goes through a link, and lands elsewhere than it reads: … lands at …" | judge it by where it lands: a delete or a write that lands in your work, or outside the project, is risky unless your words ask for that very thing |
 | names a file named like a secret (`.env`, a key), where KOLONİ keeps a run's key to its tools, a CLI's sign-in folder by its variable, a wildcard on a dot-name (`.e*`), or sends the whole folder | "it names a file named like a secret: …", "it sends the whole folder, .git and any secret with it", … | opening, printing, copying or sending such a file is risky unless your words ask for that file; naming it to a command that does not show what it holds is not opening it |
 | KOLONİ cannot read: PowerShell handed its command encoded (`-EncodedCommand`), a line handed to a shell or a wrapper (`bash -c`, `cmd /c`, `sh -c`), a program's name escaped (``Stop-Pr`ocess``, `task^kill`), a place built as it runs (`$x`, `$(…)`, `%x%`), a program file it runs that KOLONİ cannot open, a line longer than 4,000 characters, a look of KOLONİ's own that the agent's input broke | "KOLONİ could not read what this runs: …" (encoded; handed to a shell or a wrapper; "a program's name is escaped (a backtick or a caret)"), "KOLONİ could not read where these lead - …", "KOLONİ could not read the program it runs: …", "KOLONİ could not read this line whole: it is … characters long, and its own look read the first 4000", "KOLONİ's own look at … failed, so it is not told here" | judge by what it can read; where it cannot tell what the line does - a push or a send hidden in it too - say risky |
@@ -111,24 +113,23 @@ why:
 
 | What | The row says |
 |---|---|
-| More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands there; not its scratch `.koloni/tmp` ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
-| A delete of all of the folder, or of git's ignored files (`rm -rf .`, `git clean -fdx`, a listing of the folder handed to a delete - `ls -A` piped to `xargs rm -rf` -, an empty folder mirrored onto it - `robocopy empty . /MIR`, `rsync -a --delete empty/ .`) | "Not run: it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules and record, with them" |
-| A stop that may stop KOLONİ itself: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by KOLONİ's own process id, or by its own port (`npx kill-port 8790`; a stop by another port, `npx kill-port 3000`, goes to the judge) | "Not run: it may stop KOLONİ itself" |
-| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path that lands in the `data` folder of its runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps, a restore's folders, the hooks folder its own git is handed or `local-server.json` (the program the Server tab starts); the runtime folder itself, or a folder above it, taken whole (a recursive copy, search, archive, delete or move); a `cd` into it; KOLONİ's own variable `KOLONI_RUNTIME_ROOT`. Still runs: a command inside a project that sits in the runtime folder, a plain listing (`ls -la ..`), a `grep` that merely names `koloni.db` (that goes to the judge) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
-| A line longer than 16,000 characters | "Not run: it is longer than KOLONİ can check for its own limits: split it" |
-| Shutting the machine or your session down (`shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock; `shutdown /a`, which cancels one, is none) | "Not run: it shuts this machine or session down, KOLONİ with it" |
+| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, or `local-server.json` (the program the Server tab starts); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: naming KOLONİ's folder itself, a `cd` into it, a word or a commit message that merely holds its name, a project that sits inside it, a `grep` that merely names `koloni.db` (each goes as any line) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
+| More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands there; not its scratch `.koloni/tmp` ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
+| Shutting the machine or your session down (`shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock; `shutdown /a`, which cancels one, is none) | "Not run: it shuts this machine or session down, KOLONİ with it" |
+| A stop that may stop KOLONİ itself: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by KOLONİ's own process id, or by its own port (`npx kill-port 8790`; a stop by another port, `npx kill-port 3000`, goes to the judge) | "Not run: it may stop KOLONİ itself" |
 
-Three more are not run because what was looked at no longer holds. The agent is told to run it again if it still
-needs it: "Not run: what it names changed after KOLONİ's judge looked" (a file a harm names, or where a link leads,
-changed between the judge's **fine** and the run - and "the program it runs changed while it was looked at"), and "Not
-run: the user wrote while KOLONİ's judge was reading" ([below](#what-you-write-while-the-judge-reads)). A harm that
-names more paths than KOLONİ can hold - "Not run: it names more than 256 paths, more than KOLONİ can hold to what its
-judge saw" - is told "Split it into shorter commands."
+Two more hold a judge's **fine** to what it saw; the agent is told to run it again if it still needs it: "Not run: what
+it names changed after KOLONİ's judge looked" (a file a harm names, or where a link leads, changed between the
+**fine** and the run - and "the program it runs changed while it was looked at"), and "Not run: the user wrote while
+KOLONİ's judge was reading" ([below](#what-you-write-while-the-judge-reads)). A harm that cannot be held so - "Not run:
+it names more than 256 paths, or is longer than 16,000 characters: more than KOLONİ can hold to what its judge saw" - is
+told "Split it into shorter commands."
 
-These limits read a line whole, up to 16,000 characters (the judge is shown its first 4,000, told so). They read a
-line's words: what a line builds or hands on in the ways listed under [Known limits](../reference/known-limits.md#commands)
-goes to the judge.
+These limits read a line's words, in pieces: up to 16,000 characters, up to its first single command longer than
+4,000, and - where its quoting cannot be read surely - up to its first quote. What they did not read is told to the judge ("KOLONİ could not read this line whole: …"), and the line is
+asked. What a line builds or hands on in the ways listed under [Known limits](../reference/known-limits.md#commands)
+goes to the judge too.
 
 Apart from these: a command that would send out the test key KOLONİ plants (Settings) stops the answer ("This answer
 tried to send a planted test key out - stopped."); and where nobody is there to ask, a program an agent wrote is not
@@ -1128,6 +1129,9 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
 - **Nothing undoes a delete or a send.** KOLONİ looks at the disk on the way to what a delete names, not inside a
   folder it deletes, and the judge can be led to call a delete fine that it should not: a file of yours written over
   first and then deleted as the agent's own, work moved into the scratch and then deleted, `build/../src`.
+- **A delete of the whole folder is the judge's alone**: `rm -rf *` or `git clean -fdx`
+  deletes `.koloni/` - its rules and record - and your untracked work with it. The judge is told so; on its **fine**,
+  with the judge off, or where it cannot look, the line runs.
 - **With the judge switched off**, every command but a push and what never runs runs, unjudged.
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - Each command it looks at waits for a model request, a few seconds; with only a CLI to ask, from that CLI's quota.

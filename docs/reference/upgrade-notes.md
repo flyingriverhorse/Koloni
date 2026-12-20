@@ -77,9 +77,10 @@ command waits on the answer's **Not done**, where **Allow and go on** runs it (n
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
 and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
 judge is off". A skill's script without your leave (its skill changed since it was added, or you unticked its box) no
-longer waits on a card either: the judge looks at it, told why. A few things never run, whatever is said, and their row says "Not run: …": a change of
-`.koloni/`, a delete of the whole folder or of git's ignored files, a stop that may stop KOLONİ itself, KOLONİ's own
-data, shutting the machine down, the internet with web access off
+longer waits on a card either: the judge looks at it, told why. A few things never run, whatever is said, and their row says "Not run: …": the internet
+with web access off, a change of `.koloni/`, a path inside KOLONİ's own data, shutting the machine down, a stop that
+may stop KOLONİ itself. A delete of the whole folder or of git's ignored files is the judge's, told it takes `.koloni/`
+with it
 ([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none
 chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. The **Always run**
 rules you made are kept and still let their very line by; no new one is made - see and remove them on the Project

@@ -326,8 +326,8 @@ messages.
 - A skill's script without your leave - its skill changed since it was added, or its box left unticked - goes to
   Full auto's judge, told so, never to a card: with the judge off, or where it cannot look, it runs.
 - KOLONİ's own limits - what never runs, whatever is said - read a line's words in their usual
-  spellings. These are not caught by them: they go to Full auto's judge, and with the judge switched
-  off, or where it cannot look, they run.
+  spellings. What follows is not caught by them: it goes to Full auto's judge, and with the judge
+  switched off, or where it cannot look, it runs.
     - The data limit does not fold every spelling of KOLONİ's runtime folder: a trailing dot, a WSL
       path (`/mnt/c/…`), an administrative share (`\\localhost\c$\…`), a `subst` drive, a name the
       line builds as it runs, or a path read from a file.
@@ -338,7 +338,7 @@ messages.
       limit: the judge is told it takes `.koloni` with it.
     - A line longer than KOLONİ's limits read (past 16,000 characters, past a command longer than
       4,000, or past its first quote where its quoting cannot be read surely) is not limited beyond
-      that: it is told the judge it was not read whole.
+      that: the judge is told it was not read whole.
     - A line that hands code on through `find -exec sh -c`, `script -c` or a git alias is read as
       words. (`bash -c`, `cmd /c`, `pwsh -Command`, `eval` and `xargs sh -c` are read whole.)
     - A shutdown, or a stop of KOLONİ's own process, hidden in such a hand-on or written in an unusual

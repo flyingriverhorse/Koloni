@@ -190,12 +190,12 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
     - **"KOLONİ's judge refused: …"** - Full auto's judge found it risky. Its agent went on without it; the
       command is a line of the answer's **Not done** on Ready for you, where **Allow and go on** runs it once
       (a push never: say "push it" in the chat). Telling the Orchestrator in the chat that you want it works too.
-    - **"Not run: …"** - one of the few things KOLONİ never runs, whatever anyone says: a change of `.koloni/`, a stop
-      of KOLONİ itself, its own data folder, shutting the machine or session down, the internet while web access is off
-      on the Tools page. Nothing lifts it; do it yourself if you mean it.
+    - **"Not run: …"** - one of the few things KOLONİ never runs, whatever anyone says: the internet while web access
+      is off on the Tools page, a change of `.koloni/`, a path inside KOLONİ's own data folder, shutting the machine
+      or session down, a stop of KOLONİ itself. Nothing lifts it; do it yourself if you mean it.
     - **"Not run: what it names changed after KOLONİ's judge looked"** (or "the user wrote while KOLONİ's judge was
-      reading") - the agent was told to run it again if it still needs it; "it names more than 256 paths, …" or "it
-      is longer than KOLONİ can check for its own limits: split it" - told to split it into shorter commands.
+      reading") - the agent was told to run it again if it still needs it; "it names more than 256 paths, or is
+      longer than 16,000 characters: …" - told to split it into shorter commands.
 
   See [Permission levels](use/permissions.md#what-asks-at-each-level).
 

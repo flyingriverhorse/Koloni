@@ -17,8 +17,8 @@ way, and where that ends.
   [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
   the command, its **risky** refuses it (you can allow it from Not done), and where it cannot look the command runs on
   the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
-  ([What never runs](../use/permissions.md#what-never-runs)): a change of `.koloni/`, a stop of KOLONİ itself,
-  KOLONİ's own data, shutting the machine down, the web with web access off. That works against an honest model; it
+  ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of `.koloni/`,
+  KOLONİ's own data, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
   is no wall against a deliberate one ([Who decides a command](#cards-and-rules)). Nothing ties a command running on
   this machine to the project folder; what remains is the record, git and **Stop**. A push is not the judge's: it goes on
   [one key](../use/permissions.md#two-keys-for-a-push), a question of whichever model is the judge -
@@ -122,16 +122,18 @@ Three hands are on a command:
   the agent's input breaks (a file made unreadable, a line too long) is no such case: the judge is asked, told so.
   Switched off, it looks at nothing, and a command that harms or that KOLONİ found a fact about says on its row "not
   judged: Full auto's judge is off".
-- **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): a
-  change of `.koloni/` (KOLONİ's rules and record in the folder; `.koloni/tmp` is free scratch), a stop that may stop
-  KOLONİ itself, KOLONİ's own data (its database and backups, the CLIs' and servers' homes it keeps, restore folders,
-  its git hooks folder, the Server tab's program; its runtime folder taken whole, a `cd` into it, its variable; a read
-  too), shutting the machine or the session down, what reaches the internet while web access is off, a line longer
-  than 16,000 characters, a harm whose named files changed after the judge looked or that names more than 256 paths,
-  the planted test key,
+- **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): what
+  reaches the internet while web access is off, a change of `.koloni/` (KOLONİ's rules and record in the folder;
+  `.koloni/tmp` is free scratch), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
+  servers' homes it keeps, restore folders, its git hooks folder, the Server tab's program; a read too - naming
+  KOLONİ's folder itself, or a `cd` into it, is not), shutting the machine or the session down, a stop that may stop
+  KOLONİ itself, a harm whose named files changed after the judge looked or that is too big to hold to what it saw
+  (more than 256 paths, or longer than 16,000 characters), the planted test key,
   a program an agent wrote where nobody is there to ask; and a push's mechanics ([one key](../use/permissions.md#two-keys-for-a-push)).
-  No word in the chat lifts these, and the row says "Not run: …". These limits read a line's words: what a line
-  builds or hands on in the ways [Known limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
+  No word in the chat lifts these, and the row says "Not run: …". A delete of the whole folder, and a recursive
+  copy, search, archive, delete or move of a folder that holds KOLONİ's own data, are no limit: the judge is told so.
+  These limits read a line's words: what a line builds or hands on in the ways [Known
+  limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
   KOLONİ saw and what the judge said.
 
 What code no longer does: hold a command for your yes because of what its line names. A narrow **Always run** rule
