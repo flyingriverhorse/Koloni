@@ -186,10 +186,41 @@ def _facts(line: str, layout) -> list[str]:
         (LAYOUTS, "find / -name x"),
         (LAYOUTS, "rg foo ~"),
         (LAYOUTS, "cp -r ~ x"),
+        (LAYOUTS, "mv ~ x"),
+        (LAYOUTS, "rm -rf ~"),
+        (LAYOUTS, "du -sh ~"),
+        (LAYOUTS, "tar cf x.tar ~"),
+        (LAYOUTS, "tar -C ~ -cf x.tar ."),
+        (LAYOUTS, "Copy-Item -Path ~ -Destination x -Recurse"),
+        # (the root itself taken whole: it holds its data - no limit since 24 Dec 2026, a fact)
+        (LAYOUTS, "grep -ra sk- {rt}"),
+        (LAYOUTS, "cp -r {rt} x"),
+        (LAYOUTS, "tar cf x.tar {rt}"),
+        (LAYOUTS, "find {rt} -name '*.db' -exec cat {} +"),
+        (LAYOUTS, "rm -rf {rt}"),
+        (LAYOUTS, "mv {rt} rt2"),
+        (LAYOUTS, "grep -ra sk- {par}/{first}*"),
+        (LAYOUTS, "tar cf x.tar {par}/{most}?"),
+        (LAYOUTS, "tar cf x.tar $KOLONI_RUNTIME_ROOT"),
         (("holds",), "grep -r foo ."),
         (("holds",), "find . -name '*.py'"),
         (("holds",), "du -sh ."),
-        (("holds",), "mv a.txt ."),
+        (("holds",), "cp -r runtime x"),
+        (("holds",), "rm -rf runtime"),
+        # (the fourth pass's item 5: a destination, an extract's folder, a pattern is not taken)
+        ((), "mv out.zip ~"),
+        ((), "cp -r dist ~/"),
+        ((), "tar xf a.tar -C ~"),
+        ((), "mv a.txt ."),
+        ((), "cp -r evil/. {rt}/"),
+        ((), "tar xf e.tar -C {rt}"),
+        ((), "robocopy evil {rtw} /E"),
+        ((), "Copy-Item -Path dist -Destination ~ -Recurse"),
+        ((), "ls {rt}"),
+        ((), "grep -rn runtime app"),
+        ((), "rg runtime src"),
+        ((), "grep -rn ' / ' src"),
+        ((), "git checkout -b runtime"),
         ((), "rm -rf build"),
     ],
 )
@@ -212,6 +243,15 @@ def test_a_folder_that_holds_the_data_taken_whole_is_told_the_judge(layout, kind
 )
 def test_no_such_fact_where_no_folder_that_holds_it_is_taken_whole(layout, line):
     assert "own_data" not in _facts(line, layout)
+
+
+def test_past_the_facts_cut_the_fact_is_read_over_the_windows(layout):
+    # (the fourth pass: `"echo ok; " * 450 + "tar cf x.tar .."` lost its fact past 4,000 characters)
+    _kind, project, runtime = layout
+    line = "echo ok; " * 450 + "tar cf x.tar ~"
+    told = command_facts.holds_data(line, ".", project, runtime)
+    assert [kind for kind, _ in told] == ["own_data"]
+    assert command_facts.holds_data("echo ok; " * 450 + "mv a.zip ~", ".", project, runtime) == []
 
 
 def test_the_fact_reaches_the_judge_with_its_guidance_only(layout):
@@ -250,3 +290,17 @@ def test_a_line_with_the_fact_is_asked(judging, wait_run, project_dir):
     (prompt,) = (one[0]["content"] for one in judge.calls)
     assert '"ls -R .."' in prompt and risk_judge.GUIDANCE["own_data"] in prompt
     assert "- it names, in a recursive copy, search, archive, delete or move, a folder" in prompt
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_past_the_cut_the_gate_tells_the_fact_read_over_the_windows(judging, wait_run, project_dir):
+    line = "echo ok; " * 450 + "ls -R .."
+    client, _lead, judge, executor = judging(
+        [cmd(line, id="k1"), text("left")], [said("risky", "Not asked for.")], []
+    )
+    _pid, cid, run_id = go(client, project_dir)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    facts = ran["judged"]["facts"]
+    assert any("a folder that holds KOLONİ's own data folder" in one for one in facts), facts
+    assert command_facts.too_long(line)[0][1] in facts and len(judge.calls) == 1

@@ -593,6 +593,20 @@ def limit_at(
 MOST_LIMITED = 16_000
 
 
+def holds_data(
+    command: str, cwd: str | None, root: Path | None, runtime: Path | None = None
+) -> list[tuple[str, str]]:
+    """The `own_data` fact (`HOLDS_DATA`) of a line longer than MOST_READ, read over the limits'
+    windows (`_windows`; the facts' own look reads the first MOST_READ: the fourth pass, `"echo ok;
+    " * 450 + "tar cf x.tar .."` lost it). Blocking."""
+    found = [
+        word
+        for window in _windows(command)
+        for word in own_data.holders(with_cwd(window, cwd), root, runtime)
+    ]
+    return [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
+
+
 def _cut(command: str) -> str:
     """`command` up to MOST_LIMITED, cut where a word ends."""
     return command if len(command) <= MOST_LIMITED else command[:MOST_LIMITED].rpartition(" ")[0]

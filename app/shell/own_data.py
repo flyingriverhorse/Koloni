@@ -34,6 +34,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from app.config import REPO_ROOT
+from app.shell import taken
 from app.shell.commands import _ENCODED, _PARTS, runs_another
 from app.workspace import far_or_device, home_of
 
@@ -118,11 +119,12 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
     """`line` as a shell splits it into commands, for the code limits (no word lifts them): each
     quoted text that holds words one argument, `'words'` - `commands._parts` splits inside quotes,
     which fails closed for the judge, never for a limit: `git commit -m 'Add a file; rm -rf /'` is
-    a commit, no sweep (`keep`: its own text, what would split it marked, `_MARKS` - a path with a
-    space in it, as the data folder's look reads it). As it is where a part hands a line on
-    (`runs_another`: `bash -c '...'`) or an interpreter is handed code (`CODE`), or PowerShell an
-    encoded one, or the line holds a substitution: there quoted text runs; nor where a quote is
-    escaped, doubled or left open (`_UNSURE_QUOTES`): read whole, it fails closed.
+    a commit, no sweep (`keep`: every quoted text one word, its own text with what would split it
+    marked, `_MARKS` - a path with a space, a pattern `' / '`, as the data folder's look reads
+    it). As it is where a part hands a line on (`runs_another`: `bash -c '...'`) or an interpreter
+    is handed code (`CODE`), or PowerShell an encoded one, or the line holds a substitution: there
+    quoted text runs; nor where a quote is escaped, doubled or left open (`_UNSURE_QUOTES`): read
+    whole, it fails closed.
     shortcut: a quoted path with a space in it (`rm -rf "a b/../.koloni"`) is then the judge's
     alone for `.koloni` (it harms: asked) - read such a path's words if one is seen."""
     if (
@@ -137,9 +139,11 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
         return line
 
     def one(found: re.Match[str]) -> str:
+        if keep:  # (any quoted text one word: `' / '` is a pattern, `"data "` a path)
+            return found[0].translate(_MARKS)
         if not _HOLDS_WORDS.search(found[0][1:-1]):
             return found[0]  # (a word of its own: `killall "a.exe"`, `'.koloni'`)
-        return found[0].translate(_MARKS) if keep else "'words'"
+        return "'words'"
 
     return QUOTED.sub(one, line)
 
@@ -233,13 +237,13 @@ def _matches(pattern: str, place: str) -> bool:
 
 
 def _above(path: str, roots: tuple[str, ...]) -> bool:
-    """Whether an absolute path is a folder that holds a runtime root (`/`, a drive's top, a
-    parent), or a wildcard that may open one (`<parent>/*`)."""
+    """Whether an absolute path is a runtime root or a folder that holds one (`/`, a drive's top, a
+    parent), or a wildcard that may open one (`<parent>/*`, `<parent>/r*`)."""
     landed = _plain(path)
     given = landed.split("/")
     for root in roots:
         wanted = root.split("/")
-        if not landed or root.startswith(landed + "/"):
+        if not landed or landed == root or root.startswith(landed + "/"):
             return True
         wild = glob.has_magic(landed) and len(given) <= len(wanted)
         if wild and all(map(fnmatch.fnmatchcase, wanted, given)):
@@ -295,11 +299,12 @@ def _variable_held(text: str) -> bool:
     return bool(named and _HELD_WORD.search(text, named.end()))
 
 
-def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str | None]]:
+def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str, str | None]]:
     """Each word of a line's parts as the shell may open it (`_spellings`; a quoted text that holds
     words one word, `as_shell_splits`), with where it lands - joined to where its part works (`root`
     and each `cd` wherever it stands; None: a relative word where neither is known) - as (part,
-    word, landing); and after each `cd`, (part, "", the folder it moves to). Where the line is read
+    the word as written, as spelt, landing); and after each `cd`, (part, "", "", the folder it moves
+    to). Where the line is read
     whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read too - a
     quoted path with a space: `builtin cd "<root>"; cat data/*`."""
     read = as_shell_splits(line, keep=True)
@@ -310,7 +315,9 @@ def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, 
         yield from _places_of(reading, root, own)
 
 
-def _places_of(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str | None]]:
+def _places_of(
+    line: str, root: Path | None, own: str
+) -> Iterator[tuple[str, str, str, str | None]]:
     """`_places` of one reading of a line."""
     here = os.path.abspath(root) if root is not None else None
     # (sh's escaped space - `My\\ Koloni` - is a space of the word's own, as a quoted one is)
@@ -319,11 +326,13 @@ def _places_of(line: str, root: Path | None, own: str) -> Iterator[tuple[str, st
         for word in _WORD.findall(part):
             for spelt in _spellings(word, own):
                 path = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
+                if sys.platform == "win32":  # (Windows trims a name's trailing spaces: `"data "`)
+                    path = re.sub(r" +(?=[\\/]|$)", "", path)
                 known = here is not None or os.path.isabs(path)
-                yield part, spelt, os.path.join(here or "", path) if known else None
+                yield part, word, spelt, os.path.join(here or "", path) if known else None
         if here is not None and (moved := _CD.match(part)):
             here = os.path.join(here, _spellings(moved[1], own)[0].translate(_UNMARKS))
-            yield part, "", here
+            yield part, "", "", here
         elif here is not None and _CD_HOME.match(part):
             here = home_of("~")
 
@@ -340,7 +349,9 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     code = _unread_code(line)
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
         return True
-    for _part, spelt, landed in _places(line, root, configured or str(REPO_ROOT / "runtime")):
+    for _part, _word, spelt, landed in _places(
+        line, root, configured or str(REPO_ROOT / "runtime")
+    ):
         # (a word the shell builds or widens naming the database - a quoted text of words: none)
         if spelt and _DB.search(spelt) and not (_PLAIN.fullmatch(spelt) or _MARKED.search(spelt)):
             return True
@@ -352,21 +363,24 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
 
 
 def holders(line: str, root: Path | None = None, runtime: Path | None = None) -> list[str]:
-    """The words of a line that name a folder holding a runtime root (`_above`) in a part that takes
-    a folder whole (`_WHOLE`: a recursive copy, search, archive, delete, a move) - the judge's to
-    weigh (`command_facts.HOLDS_DATA`), as `reaches` reads them."""
+    """The words of a line that name a runtime root, or a folder that holds one (`_above`), where a
+    part that takes folders whole (`_WHOLE`: a recursive copy, search, archive, delete, a move)
+    TAKES it (`taken.taken`: a source, an archive's member, a searched or walked path, a delete's
+    target - never a destination, an extract's folder, a pattern) - the judge's to weigh
+    (`command_facts.HOLDS_DATA`), as `reaches` reads them."""
     configured = _configured(runtime)
     roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
-    found = [
-        spelt.translate(_UNMARKS)
-        for part, spelt, landed in _places(line, root, own)
+    taken_of: dict[str, list[str]] = {}
+    found = []
+    for part, word, spelt, landed in _places(line, root, own):
         # (a lone `\` is sh's escape of a `;` - `find . -exec cat {} \;` - far more often than
         # cmd's top of the drive)
-        if spelt not in ("", "\\")
-        and landed is not None
-        and _WHOLE.search(part)
-        and _above(landed, roots)
-    ]
+        if spelt in ("", "\\") or landed is None or not _WHOLE.search(part):
+            continue
+        if part not in taken_of:
+            taken_of[part] = taken.taken(_WORD.findall(part))
+        if word in taken_of[part] and _above(landed, roots):
+            found.append(spelt.translate(_UNMARKS))
     return list(dict.fromkeys(found))
 
 
