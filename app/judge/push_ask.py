@@ -73,7 +73,7 @@ push).{pr}{special}{secrets}
 A bare "push it" means the work in hand when they said it: one in a message marked [answered \
 earlier] was said of that message's work - no ask for this push; and where "in hand" above says \
 no, a bare "push it" of the message being answered is no ask for it either - only a sentence that \
-names that branch is.
+names that branch is.{brought_no}
 One sentence asks for one push: a sentence "already let go in this answer" above shows carrying a \
 push asks for no second one - unless it is a standing word. A pull request of a branch it pushed \
 is no second push.
@@ -197,6 +197,19 @@ GONE_NO = (
 EARLIER_NO = (
     "\n- it stands in a message marked [answered earlier] and is no standing word: it was said of "
     "that message's work, also where it names this branch;"
+)
+# Said where the push block shows what it sends of other branches' work (`BROUGHT`), nowhere else -
+# k-push-4 review M2: "push it" after `git checkout -B feature/x release/2.0` read as the branch in
+# hand by its name, which "force push the branch" names (`LESS`) - this is that rule's exception.
+BROUGHT_NO = (
+    ' A branch "rewritten in this answer" is still the work in hand where the rewrite is the work '
+    "they asked for or one it needs (a reword, an amend, a squash, a rebase). But where the push "
+    "block says commits it sends were already on other branches as this answer began, it publishes "
+    'work their message may not be about: a bare "push it", "force push it" or "force push the '
+    'branch" is no ask for that, whatever is said above of the branch in hand - only a sentence of '
+    'theirs that asks to bring that work onto this branch ("rebase it onto main", "merge '
+    'release/2.0 in", "reset it to release/2.0") or names it is; else answer "no" and say in "why" '
+    "whose work it would send."
 )
 # A push in an answer an agent's report started (`push.woken`, `JudgeMixin._push_leave`): said in
 # its facts, and the message that began its work marked in their words - a later one's asking lines
@@ -374,6 +387,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         special=special if kinds else "",
         gone_no=gone_no,
         earlier_no=EARLIER_NO if "earlier" in marks else "",
+        brought_no=BROUGHT_NO if brought(push)[0] else "",
         rule_no=RULE_NO if kept else "",
         named=hint,
         words=words,
@@ -699,6 +713,116 @@ _REASONS = {
 }
 NOT_NAMED_REASON = "KOLONİ's judge read no ask {naming} in your messages"
 REASON_CHARS = 200
+MOST_BEFORE_WAY = 60  # (the least of a reason kept before its way on, `_cut`)
+
+
+# What a force push that went dropped of the remote's branch (`push.drops`, `push_judge.
+# drops_here`; k-push-4 G118: it was on its record alone): KOLONİ's line at the answer's end
+# (`dropped_lines`) and its Decided for you row (`decisions._pushed_row`) say it - the newest few
+# subjects, cleaned and cut as the line's other words are.
+DROPPED = "it dropped {count} {commits} {remote}'s {name} held{never}{shallow}{subjects}"
+# ...a force push whose command did not end well (`decisions._pushed_row`'s row).
+DROPPED_IF = (
+    "if it went, it dropped {count} {commits} {remote}'s {name} held{never}{shallow}{subjects}"
+)
+DROPPED_LINE = "Force pushed {name} to {remote}: {dropped}."
+# ...of one whose command did not end well (timed out, stopped) where this repository's ref of the
+# remote's branch shows the commit it sent there (`push_judge.reached` - k-push-4 review S5: it
+# may have reached the remote all the same); KOLONİ cannot tell it went: `DROPPED_IF`'s words.
+DROPPED_REACHED = (
+    "A force push of {name} to {remote} did not end well, but this repository's record of "
+    "{remote}'s branch shows it there: {dropped}."
+)
+MOST_DROPPED = 3
+# ...counted in a shallow clone (`drops.shallow`, `push_judge.drops_here`: k-push-4 review M1 - git
+# counts nothing past its edge, so the count is the least it may be).
+SHALLOW_DROPPED = " (this repository is a shallow clone: it cannot count further back)"
+SHALLOW_DROPS = "; this repository is a shallow clone: it cannot count further back"
+AT_LEAST = "at least {count}"
+# ...how many of them this branch never held here as the answer began (`drops.never`, k-push-4
+# review S3: after "fetch first" the agent may fetch and push again in the same answer - a
+# teammate's commits, or ones the fetch brought): a fact, no rule.
+NEVER_DROPPED = ", {never} of them never on this branch here"
+NEVER_DROPS = (
+    "; {never} of them {verb} never on this branch in this repository (someone else's, or "
+    "fetched since)"
+)
+
+
+def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
+    """What a force push dropped of the remote's branch (`DROPPED`, or `said` - the Decided for
+    you row's form of a command that did not end well), "" for nothing: its count, and its newest
+    `MOST_DROPPED` subjects quoted, how many more after them; `clean`: how a word is shown (the
+    line's `_clean` where none)."""
+    shown_as = clean or (lambda one: _clean(one, SUBJECT_CHARS))
+    found = push.get("drops")
+    drops: dict = found if isinstance(found, dict) else {}
+    found_count = drops.get("count")
+    count = found_count if isinstance(found_count, int) else 0
+    # (counted from this repository's ref of the remote's branch: true only where origin itself
+    # said its branch was there - a branch it deleted since, or one the tip holds, dropped nothing)
+    if not push.get("force") or count <= 0 or drops.get("at") != push.get("at_remote"):
+        return ""
+    # (as JSON, as the question quotes them - k-push-4 review S4: a subject that held a ' closed
+    # the quote, and its words read as KOLONİ's own sentences)
+    quoted = [_json(shown_as(str(one))) for one in (drops.get("commits") or [])[:MOST_DROPPED]]
+    more = f" and {count - len(quoted)} more" if quoted and count > len(quoted) else ""
+    subjects = (", newest first: " if count > 1 else ": ") + ", ".join(quoted) if quoted else ""
+    shallow = drops.get("shallow") is True
+    never = _never(drops, shallow)
+    return said.format(
+        count=AT_LEAST.format(count=count) if shallow else count,
+        commits="commit" if count == 1 else "commits",
+        remote=shown_as(str(push.get("remote") or "origin")),
+        name=shown_as(str(push.get("to") or push.get("branch") or "")),
+        never=NEVER_DROPPED.format(never=never) if never else "",
+        shallow=SHALLOW_DROPPED if shallow else "",
+        subjects=subjects + more,
+    )
+
+
+def _never(drops: dict, shallow: bool) -> str:
+    """How many of what a force push drops the branch never held here (`drops.never`), as said:
+    "" for none or no such fact; "at least" it in a shallow clone."""
+    never = drops.get("never")
+    if not isinstance(never, int) or isinstance(never, bool) or never <= 0:
+        return ""
+    return AT_LEAST.format(count=never) if shallow else str(never)
+
+
+def dropped_lines(
+    records: Sequence[tuple[object, bool]], reached: Sequence[bool] = ()
+) -> list[str]:
+    """KOLONİ's lines of an answer's force pushes that went and dropped commits of the remote's
+    branch (`DROPPED_LINE`), from its commits' records in order (`not_pushed`'s) - and of those
+    whose command did not end well where `reached` (one for each record) says the remote's branch
+    shows it there (`DROPPED_REACHED`) - not where a later push of the same commit to the same ref
+    went: that one is what the ref shows (re-check F3: a lease failed, then the retry went)."""
+    lines = []
+    went = [_sent(judged) if ended else None for judged, ended in records]
+    for at, (judged, ended) in enumerate(records):
+        record = judged if isinstance(judged, dict) else {}
+        push = record.get("push")
+        there = (
+            not ended and at < len(reached) and reached[at] and _sent(judged) not in went[at + 1 :]
+        )
+        if record.get("verdict") != "fine" or not (ended or there) or not isinstance(push, dict):
+            continue
+        line, form = (DROPPED_LINE, DROPPED) if ended else (DROPPED_REACHED, DROPPED_IF)
+        if said := dropped(push, said=form):
+            name, remote = _clean(push.get("to") or push.get("branch")), _clean(push.get("remote"))
+            lines.append(line.format(name=name, remote=remote or "origin", dropped=said))
+    return lines
+
+
+def _sent(judged: object) -> tuple | None:
+    """What a let-go push's record sent (`dropped_lines`): its remote, ref and commit."""
+    record = judged if isinstance(judged, dict) else {}
+    push = record.get("push")
+    if record.get("verdict") != "fine" or not isinstance(push, dict):
+        return None
+    ref = push.get("to") or push.get("branch")
+    return (push.get("remote") or "origin", ref, push.get("sends") or push.get("tip"))
 
 
 def refused_push(push: dict) -> dict:
@@ -752,7 +876,7 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
             left.pop((push.get("remote") or "origin", to, False), None)
     if not left:
         return None
-    pushes = "; ".join(_one_not_pushed(one, why) for one, why, _again in left.values())
+    pushes = "; ".join(_one_not_pushed(one, why, bool(again)) for one, why, again in left.values())
     named = (one["say"] for one, why, _ in left.values() if one.get("say") and why == NO_SENTENCE)
     say, asked = next(named, ""), any(why in _REASONS for _one, why, _again in left.values())
     tail = ASK_NAMED.format(say=_clean(say)) if say else ASK_AGAIN if asked else ""
@@ -768,7 +892,7 @@ def _clean(text: object, most: int = PATH_CHARS * 2) -> str:
     return visible(_RAW.sub(" ", str(text or "")))[:most]
 
 
-def _one_not_pushed(one: dict, why: str) -> str:
+def _one_not_pushed(one: dict, why: str, way: bool = False) -> str:
     """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
     to, remote = _clean(one.get("to")), _clean(one.get("remote"))
     what = (
@@ -786,8 +910,21 @@ def _one_not_pushed(one: dict, why: str) -> str:
     if one.get("say") and why == NO_SENTENCE:
         needs = _clean(one.get("needs"))  # (none on a record kept before k-push-3)
         reason = NOT_NAMED_REASON.format(naming=f"naming {needs}" if needs else "for it by name")
-    cut = reason if len(reason) <= REASON_CHARS else reason[: REASON_CHARS - 1].rstrip() + "…"
-    return f"{what} - {cut.rstrip('. ')}"
+    return f"{what} - {_cut(reason, way).rstrip('. ')}"
+
+
+def _cut(reason: str, way: bool) -> str:
+    """A reason cut at `REASON_CHARS` for the "Not pushed" line (`_one_not_pushed`) - one that says
+    how to send the push (`way`: `push_judge.tells_a_way`) cut BEFORE its last ": ", the way on
+    after it kept whole where it is at most `REASON_CHARS` (the re-check's nit: a long branch
+    name cut "git fetch ..." mid-ref)."""
+    if len(reason) <= REASON_CHARS:
+        return reason
+    head, colon, then = reason.rpartition(": ")
+    if not (way and colon) or len(then) > REASON_CHARS:
+        return reason[: REASON_CHARS - 1].rstrip() + "…"
+    room = max(REASON_CHARS - len(then) - len(colon) - 1, MOST_BEFORE_WAY)
+    return (head if len(head) <= room else head[: room - 1].rstrip() + "…") + colon + then
 
 
 # The files under .github a push sends (`_described`, gate (d) of 0.2.1): a fact, never a hold.
@@ -807,6 +944,22 @@ MADE_IN_HAND = (
     "in hand: it is a branch made in this answer from {made} - not at the commit the work of this "
     "answer began on{began}"
 )
+# ...the branch it began on, whose tip no longer holds the commit it began on (`push.rewritten`,
+# `push_judge.rewritten` - k-push-4 G117: an amend or a rebase needs a force push exactly then;
+# before, "in hand: no" was said of it). Said only where it was rewritten: every other prompt as
+# it was.
+REWRITTEN = (
+    "rewritten in this answer: its tip no longer holds the commit it began on - {dropped} it held "
+    "then {verb} not on it now"
+)
+# Of the commits the work in hand sends, those other branches held as the answer began, by their
+# commit ids then (`push.brought`, `push_judge.from_others` - k-push-4 review S2: a re-point, a
+# merge, a fast-forward of another branch's unpublished work; that branch deleted or moved since
+# too): the protection "in hand: no" gave a re-pointed branch, kept as a fact - rewritten or not.
+BROUGHT = (
+    "of the commits it sends, {count} {verb} already on other branches of this repository as this "
+    "answer began{names}"
+)
 # A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
 # `push_judge.refused`'s - k-push-3, G113).
 OPEN = "open in the project: {open} - this push sends another branch, {branch}"
@@ -818,7 +971,7 @@ COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
 # k-push-3: a lease guards what the remote holds, not whether anyone read what it overwrites.
 DROPS = (
     "it drops {count} {commits} the remote's {name} holds and this push does not (as this "
-    "repository last fetched it), newest first: {subjects}"
+    "repository last fetched it{shallow}), newest first: {subjects}{never}"
 )
 DROPS_NONE = "it drops no commit the remote's {name} holds (as this repository last fetched it)"
 DROPS_UNKNOWN = (
@@ -865,6 +1018,8 @@ def _described(push: dict, answered: bool = False) -> str:
                 or (pr if push.get("pr") else "an ordinary push")
             ),
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
+            *((_rewritten(push["rewritten"]),) if isinstance(push.get("rewritten"), dict) else ()),
+            *((_brought(push),) if brought(push)[0] and not ref else ()),
             *((_open(push),) if "open" in push and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
             *((COUNT.format(count=count, shown=len(commits)),) if count > len(commits) else ()),
@@ -887,6 +1042,47 @@ def _in_hand(push: dict, began: str) -> str:
     return MADE_IN_HAND.format(made=named, began=began)
 
 
+def _rewritten(fact: dict) -> str:
+    """How the branch the answer began on was rewritten in it (`REWRITTEN`)."""
+    dropped = fact.get("dropped") if isinstance(fact.get("dropped"), int) else 0
+    return REWRITTEN.format(
+        dropped=f"{dropped} commit" + ("" if dropped == 1 else "s"),
+        verb="is" if dropped == 1 else "are",
+    )
+
+
+def brought(push: dict) -> tuple[int, list[str], int]:
+    """How many of the commits a push sends other branches held as the answer began, the names
+    kept of those branches and how many there are in all (`push.brought`; `named` where more were
+    than kept); (0, [], 0) for none or no such fact."""
+    found = push.get("brought")
+    fact: dict = found if isinstance(found, dict) else {}
+    count, names, named = fact.get("count"), fact.get("names"), fact.get("named")
+    listed = [str(one) for one in names] if isinstance(names, list) else []
+    total = named if isinstance(named, int) and named > len(listed) else len(listed)
+    return (count if isinstance(count, int) and count > 0 else 0), listed, total
+
+
+def brought_names(push: dict, clean=None, most: int = 5) -> str:
+    """The branches of `push.brought` as a line names them: the first `most`, each cleaned
+    (`clean`; the line's `_clean` where none), how many more after them."""
+    _count, names, total = brought(push)
+    shown = ", ".join((clean or _clean)(one) or "" for one in names[:most])
+    return shown + (f" and {total - len(names[:most])} more" if total > len(names[:most]) else "")
+
+
+def _brought(push: dict) -> str:
+    """`BROUGHT`, the branches named cleaned and capped as a made branch's are (`_in_hand`); ""
+    for none."""
+    count, names, total = brought(push)
+    if not count:
+        return ""
+    shown = [_clean(one, PATH_CHARS) for one in names[:MOST_FILES]]
+    more = f" and {total - len(shown)} more" if total > len(shown) else ""
+    listed = ": " + _json(shown) + more if shown else ""
+    return BROUGHT.format(count=count, verb="was" if count == 1 else "were", names=listed)
+
+
 def _open(push: dict) -> str:
     """The branch open in the project, where the push sends another (`OPEN`): its name cleaned and
     cut as a path's (`_clean`) - no `_plain_name` looked at it: it is not what is sent."""
@@ -907,7 +1103,19 @@ def _drops(push: dict) -> str:
         return DROPS_NONE.format(name=name)
     subjects = [str(one)[:SUBJECT_CHARS] for one in (drops.get("commits") or [])[:MOST_COMMITS]]
     commits = "commit" if count == 1 else "commits"
-    return DROPS.format(count=count, commits=commits, name=name, subjects=_json(subjects))
+    shallow = drops.get("shallow") is True
+    return DROPS.format(
+        count=AT_LEAST.format(count=count) if shallow else count,
+        commits=commits,
+        name=name,
+        subjects=_json(subjects),
+        shallow=SHALLOW_DROPS if shallow else "",
+        never=NEVER_DROPS.format(
+            never=never, verb="was" if never in ("1", AT_LEAST.format(count=1)) else "were"
+        )
+        if (never := _never(drops, shallow))
+        else "",
+    )
 
 
 def _more(names: list[str]) -> str:

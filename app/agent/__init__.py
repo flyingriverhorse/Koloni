@@ -1486,7 +1486,7 @@ class AgentRunner(
     ) -> None:
         """The end of `execute`'s turn: put on record, then what is done after it."""
         with contextlib.suppress(Exception):  # (a push refused in it and not sent after)
-            self._not_pushed_said(ctx)
+            await self._not_pushed_said(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)
@@ -3386,8 +3386,8 @@ class AgentRunner(
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
-        if push_judge.settled(judged):  # (a push that went: the answer's `gone`)
-            self._went(ctx, call_id=call_id)
+        if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
+            output += await self._upstream_said(self._went(ctx, call_id=call_id))
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
         # command or a Take in at the same moment is put down to it too; a server
