@@ -71,6 +71,9 @@ STARTED_BY = {
     "click": "on a click of theirs that carries no words they typed",
 }
 STARTED_ELSE = "work KOLONİ went on with by itself"
+# The facts of a push the question was shown that its record keeps beside what was looked at
+# (`Asked.facts`, `RiskJudgeMixin._push_goes`; `decisions._pushed_row` says them).
+KEPT_FACTS = ("rewritten", "brought")
 
 
 class Asked(NamedTuple):
@@ -87,6 +90,9 @@ class Asked(NamedTuple):
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
     secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
     said: dict | None = None  # (the judge's own fields of its no: `_said_of`, on its record)
+    # (the facts of git's it was shown that its record keeps - `rewritten`, `brought`: k-push-4
+    # review S1, said on its Decided for you row)
+    facts: dict | None = None
 
 
 def _answered(answer: str | None, model: str) -> Asked:
@@ -299,7 +305,9 @@ class JudgeMixin:
         model = (by[0] if by else None) or picked[0].model_name or ""
         asked_ = _answered(answer, model)
         # (on the record whether or not the judge looked: nothing is refused for them in code)
-        return asked_._replace(digest=digest, secrets=tuple(described.get("secrets") or ()))
+        facts = {key: described[key] for key in KEPT_FACTS if described.get(key)}
+        secrets = tuple(described.get("secrets") or ())
+        return asked_._replace(digest=digest, secrets=secrets, facts=facts or None)
 
     @staticmethod
     def _own_message(session, turn: str) -> bool:

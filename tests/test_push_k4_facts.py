@@ -10,15 +10,17 @@ import pytest
 
 from app import git as kgit
 from app.agent.judge_mixin import JudgeMixin
+from app.db.models import now
 from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start
+from app.nights import decisions
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
+from tests.test_full_auto_judge_classes import looked, measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, commit, git, pushed  # noqa: F401  (a fixture)
-from tests.test_push_leave import asked_of, day
+from tests.test_push_leave import asked_of, day, row_of
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
@@ -275,3 +277,53 @@ def test_what_a_force_push_drops_says_how_many_this_branch_never_held_here(pushe
     seen = {}
     assert push_judge.refused(pushed, BRANCH, {**start, "tips": None}, [], seen, True, True) == ""
     assert "never" not in seen["drops"]
+
+
+def test_a_rewrite_and_other_branches_work_are_on_the_record_and_its_decided_row(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push-4 review S1: the judge was shown both facts; the record kept neither)
+    _shape(pushed)
+    words = f"Reset {BRANCH} to release and force push it."
+    client, _lead, _judged, _executor = measured(
+        [cmd(f"git push --force-with-lease origin {BRANCH}"), text("x")],
+        [day("yes", words, named=["force"])],
+        [Script([])],
+    )
+    runner = client.app.state.runner
+    real = runner._push_takes
+
+    async def reset(ctx, *args, **kwargs):  # (as the agent's reset would have left it)
+        git(pushed, "reset", "-q", "--hard", "release")
+        monkeypatch.setattr(runner, "_push_takes", real)
+        return await real(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", reset)
+    pid, cid, run_id = go(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited", ran
+    push = looked(client, ran["id"])["push"]
+    assert (push["rewritten"], push["brought"]) == (
+        {"dropped": 2},
+        {"count": 2, "names": ["release"]},
+    ), push
+    what = row_of(client, pid, ran["id"]).what
+    assert what.startswith(
+        f"Pushed {BRANCH} to origin (force) (rewritten in this answer) (it sent 2 commits that were "
+        f"on other branches: release): it dropped 2 commits origin's {BRANCH} held, newest first: "
+        "'fix: x edge case', 'login' - on KOLONİ's judge's reading"
+    ), what
+
+
+def test_a_push_that_did_not_end_well_says_what_it_would_have_sent_of_other_branches():
+    push = {"branch": "x", "remote": "origin", "rewritten": {"dropped": 2}}
+    push |= {"brought": {"count": 1, "names": [f"b{at}" for at in range(7)]}}
+    record = {"kind": "risk", "verdict": "fine", "quote": "Push it.", "push": push}
+    row = decisions._pushed_row("c1", record, decisions.utc(now()), ("c", "chat"), ("killed", None))
+    assert row.what.startswith(
+        "A push of x to origin (rewritten in this answer) (if it went, it sent 1 commit that was on "
+        "other branches: b0, b1, b2, b3, b4 and 2 more) - on KOLONİ's"
+    ), row.what

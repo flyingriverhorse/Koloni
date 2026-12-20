@@ -475,11 +475,13 @@ def _pushed_row(
             ("in an answer nobody typed for", judged.get("woken")),
             (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
             (f"sending files named like secrets: {_secret_names(judged)}", judged.get("secrets")),
+            (REWRITTEN_MARK, isinstance(pushed.get("rewritten"), dict)),
         )
         if on
     )
     # (what a force push dropped of the remote's branch - k-push-4 G118: on its record alone)
     went = status == "exited" and code == 0
+    marks += _brought_mark(pushed, went)
     form = push_ask.DROPPED if went else push_ask.DROPPED_IF
     drops = push_ask.dropped(pushed, lambda one: said(one) or "", form)
     marks += f": {drops}" if drops else ""
@@ -495,6 +497,29 @@ def _pushed_row(
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
     return _sent_row(command_id, what, at, chat)
+
+
+# What a push's record says it was shown of git's facts (`JudgeMixin.KEPT_FACTS`; k-push-4 review
+# S1): the branch the answer began on rewritten in it, and what it sent of other branches' work as
+# the answer began (`push_ask.BROUGHT`) - "would send" where its command did not end well.
+REWRITTEN_MARK = "rewritten in this answer"
+BROUGHT_MARK = " ({sent} {count} {commits} that {verb} on other branches{names})"
+
+
+def _brought_mark(pushed: dict, went: bool) -> str:
+    """`BROUGHT_MARK` of a push's record ("" none): the first 5 branches named, how many more."""
+    count, names = push_ask.brought(pushed)
+    if not count:
+        return ""
+    more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+    listed = ", ".join(said(one) or "" for one in names[:5]) + more
+    return BROUGHT_MARK.format(
+        sent="it sent" if went else "if it went, it sent",
+        count=count,
+        commits="commit" if count == 1 else "commits",
+        verb="was" if count == 1 else "were",
+        names=f": {listed}" if listed else "",
+    )
 
 
 def _secret_names(judged: dict) -> str:
