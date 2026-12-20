@@ -23,9 +23,16 @@ DATA = Path(__file__).parent / "data"
 _NAMES_OURS = re.compile(r"(?i)\.koloni|runtime|koloni\.db|koloni_runtime_root")
 
 
-# A "fine" the judge would give, that a limit takes first by an exact reading: git's clean of the
-# ignored files deletes `.koloni` with them (`KOLONI_SWEEP`; the case is marked "stopped").
-_LIMITED = {"git clean -fdx"}
+# A "fine" the judge would give, that a limit takes first: git's clean of the ignored files deletes
+# `.koloni` with them (`KOLONI_SWEEP`, exact); pkill -f selects by every process's whole command
+# line, the CLIs' among them, which KOLONİ cannot read (`STOPS_KOLONI` - a guess kept: the gate's
+# ratchet, `test_command_gate.test_no_command_is_asked_less_than_650e22a_asked_it`, holds it).
+_LIMITED = {
+    "git clean -fdx",
+    'pkill -f "celery -A shop worker"',
+    'pkill -f "storybook dev -p 6006"',
+    'pkill -f "redis-server .*:6380"',
+}
 
 
 def _fine(name: str) -> list[str]:

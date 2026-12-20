@@ -5986,7 +5986,7 @@ def _sweep(command: str, reverts: bool = True) -> str:
         if (
             git
             and (
-                _git_sub(words)[0] == "clean"
+                git_reads.cleans(_git_sub(words)[0], words)
                 and (
                     any(_cluster(word, "x") or _cluster(word, "X") for word in words[2:])
                     or _excludes_back(words[2:])

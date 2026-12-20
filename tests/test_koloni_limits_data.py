@@ -132,7 +132,8 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
 @pytest.mark.parametrize(
     "line",
     [
-        # (the root itself, or a parent of it taken whole - M3 of the security re-check)
+        # (the root itself - M3 of the security re-check; a parent of it taken whole is a fact for
+        # the judge since the third pass: `test_koloni_limits_must_run`)
         "grep -ra sk- {rt}",
         "cp -r {rt} x",
         "tar cf x.tar {rt}",
@@ -143,9 +144,6 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
         "tar xf e.tar -C {rt}",
         "robocopy evil {rt} /E",
         "ls {rt}",
-        "grep -r sk- {up}",
-        "tar cf x.tar {up}",
-        "rm -rf {up}",
         # (a `cd` wherever it stands in its part)
         "cd /d {rt} & cd data & type *",
         "(cd {rt}; cd data; cat *)",
@@ -165,9 +163,7 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
         "cp hook {rt}/server-homes/claude/settings.json",
     ],
 )
-def test_the_root_itself_its_parent_taken_whole_and_its_variable_are_held(
-    places, line, monkeypatch
-):
+def test_the_root_itself_and_its_variable_are_held(places, line, monkeypatch):
     root, runtime = places
     monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
     said = line.format(rt=runtime, up=runtime.parent)

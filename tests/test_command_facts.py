@@ -116,10 +116,10 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
         ("rm -rf *", command_facts.KOLONI_SWEEP),
         ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("git stash --all", command_facts.KOLONI_SWEEP),
-        # (fails closed: a dry run too - `-e -n` is a pattern, not `-n`; shortcut: read git's
-        # own option parsing if a dry run is wanted at Full auto)
-        ("git clean --dry-run -x", command_facts.KOLONI_SWEEP),
+        # (a dry run deletes nothing - `git clean -n -x` is no limit, `test_koloni_limits_must_run`
+        # - but an exclude's pattern is no dry run: `-e -n`, `-xe n`)
         ("git clean -fdx -e -n", command_facts.KOLONI_SWEEP),
+        ("git clean -fdxe n", command_facts.KOLONI_SWEEP),
         ("cd build; cd ..; rm -rf *", command_facts.KOLONI_SWEEP),
         ("taskkill /IM python.exe /F", command_facts.STOPS_KOLONI),
     ],

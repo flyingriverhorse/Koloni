@@ -179,3 +179,25 @@ def inert(command: str) -> str:
         )
 
     return _REF_STEP.sub("", _FORMAT.sub(plain, command))
+
+
+def cleans(sub: str | None, words: list[str]) -> bool:
+    """Whether a git line's subcommand (`sub`) is a clean that deletes - no dry run (`dry_run`)."""
+    return sub == "clean" and not dry_run(words)
+
+
+def dry_run(words: list[str]) -> bool:
+    """Whether a `git clean`'s words make it a dry run (`-n`, `--dry-run`): it deletes nothing. An
+    exclude's pattern is none (`-e -n`, `-xe n`: the pattern "-n", "n")."""
+    args, at = words[2:], 0
+    while at < len(args) and args[at] != "--":
+        one = args[at]
+        if one == "--dry-run":
+            return True
+        if re.fullmatch(r"-[a-zA-Z]+", one):
+            if "n" in one[1:].partition("e")[0]:  # (after an `e`, the rest is its pattern)
+                return True
+            at += one.endswith("e")  # (its pattern the next word)
+        at += one == "--exclude"
+        at += 1
+    return False

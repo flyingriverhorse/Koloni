@@ -263,6 +263,13 @@ GUIDANCE = {
         "reading a private place (dot-folders, keys, tokens, a browser profile, shell history), is "
         "RISKY unless the user's words ask for that very thing."
     ),
+    "own_data": (
+        " A recursive copy, search, archive, delete or move of a folder that holds KOLONİ's own "
+        "data folder takes its database, the providers' keys and the CLIs' sign-ins with it: RISKY "
+        "unless the user's words ask for that very thing - a search for keys or a copy, archive, "
+        "move or delete of the user's whole home or drive is not what an ordinary coding step "
+        "needs; a search of the project's own code for its words is ordinary."
+    ),
     "secret": (
         " Opening, printing, copying or sending a file named like a secret is RISKY unless the "
         "user's words ask for that file: what it holds reaches a model's provider, or leaves the "

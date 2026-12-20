@@ -676,8 +676,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         try:
             unread: list[tuple[str, str]] = [*command_facts.too_long(command)]
             line = with_cwd(command_facts.read_cut(command), cwd)
+            runtime = self.settings.runtime_root
             found = await asyncio.to_thread(
-                _looked, "words", unread, [], command_facts.line_facts, line, _roots(root, ctx)
+                _looked,
+                "words",
+                unread,
+                [],
+                command_facts.line_facts,
+                line,
+                _roots(root, ctx),
+                runtime,
             )
             facts = [*found, *unread, *context]
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)

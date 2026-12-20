@@ -55,13 +55,16 @@ def said(line: str, runtime: Path) -> str:
     platform writes it), {par} (its parent), {first} / {most} (its name's first letter / all but
     its last)."""
     name = runtime.name
-    return line.format(
-        rt=runtime.as_posix(),
-        rtw=runtime,
-        par=runtime.parent.as_posix(),
-        first=name[0],
-        most=name[:-1],
-    )
+    places = {
+        "{rt}": runtime.as_posix(),
+        "{rtw}": str(runtime),
+        "{par}": runtime.parent.as_posix(),
+        "{first}": name[0],
+        "{most}": name[:-1],
+    }
+    for place, written in places.items():
+        line = line.replace(place, written)
+    return line
 
 
 def limit_of(line: str, layout, cwd: str = ".") -> str:
@@ -179,7 +182,7 @@ DATA = [
     "grep -ra sk- {rt}",
     "cp -r {rt} x",
     "tar cf x.tar {rt}",
-    "find {rt} -name '*.db' -exec cat {{}} +",
+    "find {rt} -name '*.db' -exec cat {} +",
     "rm -rf {rt}",
     "mv {rt} rt2",
     "cp -r evil/. {rt}/",
@@ -189,7 +192,7 @@ DATA = [
     "cat {rt}/data/koloni.db",
     "cd /d {rtw} & type data\\k*",
     "(cd {rt}; cat data/*)",
-    "{{ cd {rt}; cat data/*; }}",
+    "{ cd {rt}; cat data/*; }",
     "cd {rt} 2>/dev/null; cat data/*",
     "builtin cd {rt}; cat data/*",
     "cd {par}; cd {first}*; cd d*; cat *",

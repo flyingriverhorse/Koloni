@@ -55,7 +55,7 @@ from app.workspace import INSTRUCTION_FILES
 # (`risk_judge.GUIDANCE`).
 KINDS = (
     *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
-    "lands",
+    *("lands", "own_data"),
 )
 
 SECRET_NAMED = "it names a file named like a secret: {names}"
@@ -84,6 +84,12 @@ SCRATCH_NOT_KNOWN = (
     "scratch, from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
+# ...and, where a part takes a folder whole, one that holds KOLONİ's own data folder (M3 of the
+# third pass: no limit, `grep -r foo .` in KOLONİ's checkout is ordinary - the judge weighs it).
+HOLDS_DATA = (
+    "it names, in a recursive copy, search, archive, delete or move, a folder that holds KOLONİ's "
+    "own data folder: {names}"
+)
 # Where a harm's path goes through a link (C2 of the s3a fix round: measured, so told - a scratch
 # path that is a junction to `src` deletes `src`): `link_reads.landings`, each as "<named> lands at
 # <where>".
@@ -207,7 +213,9 @@ def _said(names: list[str]) -> str:
     return as_json(shown[:MOST_NAMES] + ([f"and {more} more"] if more > 0 else []))
 
 
-def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
+def line_facts(
+    line: str, roots: Sequence[Path] = (), runtime: Path | None = None
+) -> list[tuple[str, str]]:
     """What KOLONİ's own look finds in a line the judge is told of (`line` as it runs),
     each (kind, sentence), every one - not only the first an old card said: a secret's name
     (`names_secret`'s words, a run's key, a sign-in folder's variable), a file that steers later
@@ -222,9 +230,10 @@ def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
     an ordinary path beside the project is none, so it costs no judge's call), the user's settings
     it changes outside the project (`SETTINGS_CHANGED`) and a path built from a variable - an
     absolute path inside `roots` (where the line works, the project) is none, nor a word in a `#`
-    comment, a sed / awk script, a device or a tool's switch. None
-    from the code an interpreter is handed (`without_code`). `.koloni` changed is no fact:
-    `limit`."""
+    comment, a sed / awk script, a device or a tool's switch; a folder that holds KOLONİ's own data
+    (`runtime`, this app's runtime root) taken whole (`own_data.holders`: `roots`' first is where
+    the line works). None from the code an interpreter is handed (`without_code`). `.koloni`
+    changed is no fact: `limit`."""
     plain = without_code(line)
     facts: list[tuple[str, str]] = []
     if words := secret_words(plain):
@@ -244,6 +253,8 @@ def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:
         built = [one for one in found if one[0] == "unread"]
         outside = [*built, *outside, *(one for one in found if one[0] != "unread")]
     facts += outside
+    if found := own_data.holders(line, roots[0] if roots else None, runtime):
+        facts.append(("own_data", HOLDS_DATA.format(names=_said(found))))
     if _SETTINGS.search(plain):
         facts.append(("outside", SETTINGS_CHANGED))
     return facts
@@ -621,7 +632,8 @@ def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | No
         landed = link_reads.landings(command, root, cwd or ".", root) or []
     except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
         return False
-    return any(os.path.isabs(where) and own_data.held(where, runtime) for _piece, where in landed)
+    top = root.resolve()  # (a landing in the project is from its top: one that holds the root)
+    return any(own_data.held(os.path.join(top, where), runtime) for _piece, where in landed)
 
 
 def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
