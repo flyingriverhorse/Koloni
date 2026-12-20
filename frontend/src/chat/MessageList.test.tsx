@@ -92,6 +92,34 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
   expect(text.indexOf('Fixed, tests pass.')).toBeLessThan(text.indexOf('Not in the project yet'))
 })
 
+test('G110: where an answer’s work is, said after a later message came, stands under that answer', () => {
+  // (a background agent's work came to wait on its card after the answer that opened it ended, and
+  // after the user wrote again: KOLONİ's line is that answer's, made late)
+  const late: Message = {
+    ...assistantMessage('l', 'a', 'Not in the project yet: a.py waits on its card.'),
+    role: 'landed',
+    agent_id: null,
+  }
+  const { container } = render(
+    <MessageList
+      {...handlers}
+      state={convState({
+        runs: [run('a', 'completed'), run('b', 'completed')],
+        messages: [
+          userMessage('a', 'open the Coder and answer at once'),
+          assistantMessage('m1', 'a', 'The Coder is at work.'),
+          userMessage('b', 'and the docs?'),
+          assistantMessage('m2', 'b', 'Docs are fine.'),
+          late,
+        ],
+      })}
+    />,
+  )
+  const text = container.textContent ?? ''
+  expect(text.indexOf('The Coder is at work.')).toBeLessThan(text.indexOf('Not in the project yet'))
+  expect(text.indexOf('Not in the project yet')).toBeLessThan(text.indexOf('and the docs?'))
+})
+
 test('an old chat (from before Checked was removed): its checked message is drawn nowhere, its KOLONİ test run stays a row of the record, nothing breaks', () => {
   const checked: Message = {
     ...assistantMessage('k', 'r', '✓ Tests passed: pytest -q - 4 passed'),

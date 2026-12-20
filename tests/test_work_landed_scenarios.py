@@ -117,6 +117,36 @@ def test_work_that_comes_to_wait_after_its_answer_ended_is_named_under_that_answ
     assert line.startswith("Not in the project yet: a.py waits on its card"), line
 
 
+def test_work_whose_first_write_came_after_its_answer_ended_gets_the_line_that_answer_lacked(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G110: "open the Coder in the background, answer at once" - the answer ended with
+    # no line, as nothing had happened yet; the Coder's work then came to wait on its card and
+    # still no line said so)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    coder_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("at work"), text("read")],
+            "Coder": [coder_on.step(step(write("a.py", "a = 1\n"))), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    coder_on.wait_partial()  # (nothing written yet)
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == [], landed(snap)
+    coder_on.release()
+    snap = until(client, cid, lambda s: landed(s) != [], LONG)
+    (line,) = landed(snap)
+    assert line.startswith("Not in the project yet: a.py waits on its card"), line
+    (note,) = [one for one in snap["messages"] if one["role"] == "landed"]
+    assert note["run_id"] == run_id  # (under that answer)
+
+
 def test_an_agent_that_changed_nothing_after_its_answer_leaves_its_line_as_it_was(
     make_client,
     wait_run,

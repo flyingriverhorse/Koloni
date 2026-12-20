@@ -307,7 +307,8 @@ class TakeInMixin(TakeInWaysMixin):
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
         said = await self._branch_waits(owner, copy, ended, status == "completed")
-        self._say_landed(owner.cid, owner.run_id, True, again=True)  # (G110: after its answer)
+        # (G110: after its answer - where it said none, its first write came after it ended)
+        self._say_landed(owner.cid, owner.run_id, True, again=True, late=True)
         return said
 
     def _kept_for_lead(
