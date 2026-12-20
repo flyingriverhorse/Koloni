@@ -565,9 +565,7 @@ class TakeInMixin(TakeInWaysMixin):
             )
             why = why or self._gone_said(state, unasked)
             before = state.get("named_told")
-            if (
-                pr is None and unasked and not why
-            ):  # (take_in's merge: names told once, its edits too)
+            if pr is None and unasked and not why:  # (names told once, with its edits)
                 named = _told_once(state, state["named"], look["tip"], said.get("step"))
                 why = waiting.and_lead(named, lead)
             if pr is not None:  # (take_in's: never off the branch the card was made for)
