@@ -163,10 +163,11 @@ def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
     return ask and disposable is not None and disposable["allowed"] and allows
 
 
-def _lapsed(disposable: dict | None, free: bool) -> bool:
+def _lapsed(ask: bool, disposable: dict | None, free: bool) -> bool:
     """Whether a delete its caller let go unjudged (`allowed`) is no longer so as it is decided -
-    the app's switch turned off meanwhile: not run, to be run again (and judged)."""
-    return disposable is not None and disposable["allowed"] and not free
+    the app's switch turned off meanwhile: not run, to be run again (and judged). Not where it
+    runs on its trigger's own leave (`ask` False: a skill's script the user allowed)."""
+    return ask and disposable is not None and disposable["allowed"] and not free
 
 
 # Why a disposable delete let go unjudged is not run after all (`_lapsed`).
@@ -665,7 +666,7 @@ class CommandRunner:
             apps = app_settings(session)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
             free = _free(ask, disposable, apps.disposable_deletes)
-        if _lapsed(disposable, free):
+        if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
         elif not await asyncio.to_thread(
             _gate_open, judgement, seen, planned.command, planned.cwd_rel, project.root_path
@@ -1048,7 +1049,7 @@ class CommandRunner:
                 Project, session.get_one(Conversation, cid).project_id
             ).root_path
         free = _free(ask, disposable, allows)
-        if _lapsed(disposable, free):
+        if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
         elif not await asyncio.to_thread(
             _gate_open, judgement, seen or Path(project), command, cwd or ".", project
