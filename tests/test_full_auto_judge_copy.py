@@ -151,12 +151,12 @@ def test_a_link_made_in_the_copy_while_the_judge_looked_is_not_run(
             unlink(made)
 
 
-def test_a_first_command_before_its_lines_branch_is_made_gets_its_copy_first(
+def test_a_first_command_before_its_lines_branch_is_made_runs_in_its_copy_on_a_fine(
     judging, wait_run, own_git
 ):
     """Moved from the parked old-order tests (K3b-1): an Architect's line has no branch until its
-    Coder's first write or command. 0.2.1 (plan §3): a first command the judge looks at gets its
-    copy made first, so the judge looks at the tree it runs in - its "fine" runs it there."""
+    Coder's first write or command. 0.2.1: the judge looks at the project's tree; on its "fine" the
+    copy is made and the delete runs there, what it names being as the judge saw it (K3)."""
     project_dir = own_git
     (project_dir / "src").mkdir(exist_ok=True)
     (project_dir / "src" / "app.py").write_text("print('app')\n")
