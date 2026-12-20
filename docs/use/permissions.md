@@ -1012,7 +1012,8 @@ refuses the push, saying why:
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
 - origin's address or git's settings in any scope are not what they were when the answer began - a
-  `core.hooksPath` an agent set. A sub-agent's push from its worktree is held to that too: the
+  `core.hooksPath` an agent set (a branch's upstream, `branch.<name>.remote` and `.merge`, is no
+  part of that: it is read as the push is decided, above, and `-u` writes it). A sub-agent's push from its worktree is held to that too: the
   project's own origin address and settings as the answer began, not only its worktree's as it was
   made (a worktree made after a change would read the changed one). An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - is itself asked
@@ -1328,8 +1329,15 @@ What the question shows as your words, and how they are marked:
   is a plain one git itself accepts (`git check-ref-format`), else refused; a symbolic ref for the
   branch or the tag is refused; the address git would push to is read again just before, and one
   changed since (a `pushInsteadOf` set meanwhile) stops it. The record keeps the agent's line and
-  what ran. `-u` sets no upstream this way. The git tool's push runs pinned the same way, and so does
-  a sub-agent's push from its worktree, run there.
+  what ran. git sets no upstream for a commit, so where the line asked for one (`-u`,
+  `--set-upstream`, the git tool's `publish`) KOLONİ sets it itself once the push went - the
+  branch's `branch.<name>.remote` and `.merge`, as `git push -u` writes them - and tells the agent
+  "KOLONİ set feature/x to track origin/feature/x, as -u asks."; where it cannot, it says "No
+  upstream was set for the branch: …" (to another remote: "KOLONİ sets one only on origin - an
+  upstream on mirror would hold the branch's later pushes to origin"). A branch's upstream is no part
+  of git's settings compared with the answer's start, so the answer's next push is not held for it.
+  The git tool's push runs pinned the same way, and so does a sub-agent's push from its worktree,
+  run there.
 
 **A standing word** - "Push feature/login whenever I say a fix is done.", "Push every branch when its
 tests pass.", "feature/login dalını her seferinde push'la." - is one the judge reads as asking for

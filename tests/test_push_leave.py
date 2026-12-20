@@ -723,6 +723,61 @@ def test_the_git_tool_s_push_goes_out_only_on_your_word(measured, wait_run, push
     assert [len(one) for one in asked_of(judged)] == [0, 1]
 
 
+def upstream_of(project, branch=BRANCH):
+    return [git(project, "config", f"branch.{branch}.{key}") for key in ("remote", "merge")]
+
+
+@pytest.mark.parametrize("by", ["git tool", "typed"])
+def test_a_push_asked_with_u_sets_the_upstream_and_the_next_push_still_goes(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    by,
+):
+    # (k-push-4 G120, live: KOLONİ's own push sends a commit, so git set no upstream - 4 of 4 runs,
+    # and a model told the user "set it to track the remote branch". Now KOLONİ sets it, says so,
+    # and the answer's next push is not held for git's settings having changed)
+    first = (
+        step(call("git", {"action": "push", "publish": True}, "g1"))
+        if by == "git tool"
+        else cmd(f"git push -u origin {BRANCH}")
+    )
+    again = step(call("git", {"action": "push"}, "g2")) if by == "git tool" else cmd("git push")
+    client, lead, _judged, executor = measured(
+        [first, again, text("done")], [day("yes", "Push it.", standing=True)] * 2, [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    one, two = wait_run(client, cid, run_id, 30)["commands"]
+    assert (one["status"], two["status"]) == ("exited", "exited"), (one, two)
+    assert executor.started == [] and sent_on_word(pushed)
+    assert upstream_of(pushed) == ["origin", f"refs/heads/{BRANCH}"]
+    told = push_judge.UPSTREAM_SET.format(branch=BRANCH, remote="origin")
+    assert lead.calls[1][-1]["content"].endswith("\n" + told), lead.calls[1][-1]["content"]
+    assert told not in lead.calls[2][-1]["content"]  # (the second line asked none)
+    assert git(pushed, "status", "-sb").startswith(f"## {BRANCH}...origin/{BRANCH}")
+
+
+def test_an_upstream_is_set_only_on_origin_and_is_no_part_of_gits_settings_looked_at(pushed):  # noqa: F811
+    # (one on another remote would hold the branch's later pushes to origin: said, not set)
+    before = push_judge.config_digest(pushed)
+    seen = {"root": str(pushed), "branch": BRANCH, "to": BRANCH, "remote": "origin"}
+    assert push_judge.set_upstream(seen) == push_judge.UPSTREAM_SET.format(
+        branch=BRANCH, remote="origin"
+    )
+    assert push_judge.config_digest(pushed) == before  # (`at_start`'s look: nothing held by it)
+    git(pushed, "config", "core.hooksPath", "elsewhere")
+    assert push_judge.config_digest(pushed) != before
+    mirror = {**seen, "remote": "mirror", "branch": "x", "to": "x"}
+    assert push_judge.set_upstream(mirror) == push_judge.NO_UPSTREAM.format(
+        why=push_judge.UPSTREAM_ELSEWHERE.format(remote="mirror")
+    )
+    other = push_judge.set_upstream({**seen, "to": "main"})
+    assert other == "No upstream was set for the branch: it sent no branch under its own name."
+    assert push_judge.asks_upstream(f"git push --set-upstream origin {BRANCH}")
+    assert not push_judge.asks_upstream(f"git push origin {BRANCH}")
+    assert not push_judge.asks_upstream("git push -u origin HEAD")  # (a line KOLONİ does not read)
+
+
 # --- a push your sentence names: the door every push at Full auto goes -----------------------------
 
 

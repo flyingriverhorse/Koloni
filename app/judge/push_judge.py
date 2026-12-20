@@ -79,11 +79,19 @@ def pushes(command: str) -> bool:
     )
 
 
+# A branch's upstream in git's config (`branch.<name>.remote`, `.merge`) - what `git push -u`
+# writes, and KOLONİ after a push asked with it (`set_upstream`): no part of `config_digest`. A push
+# reads them where it is decided (`_redirects`: another branch, another remote is refused) and a
+# pinned push names its remote and ref whatever they say (k-push-4 G120).
+_UPSTREAM_KEY = re.compile(rb"branch\..+\.(?:remote|merge)", re.DOTALL)
+
+
 def config_digest(project: Path) -> str | None:
     """What git's config is for the project, in every scope it reads - system, the user's global
     one, the repository's, a worktree's `config.worktree`, and what they include - as one digest
     (`git config --list --show-origin`: a push runs what it names, an address, a credential
-    helper, an ssh command). None where git does not answer."""
+    helper, an ssh command); a branch's upstream left out (`_UPSTREAM_KEY`). None where git does
+    not answer."""
     try:
         exe, _folder = git.repository(project)
     except git.Refused:
@@ -99,7 +107,15 @@ def config_digest(project: Path) -> str | None:
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    return hashlib.sha256(out).hexdigest() if code == 0 else None
+    if code != 0:
+        return None
+    fields = out.split(b"\0")  # (where it is from, then the key and its value: a pair each)
+    kept = [
+        (where, entry)
+        for where, entry in zip(fields[0::2], fields[1::2], strict=False)
+        if not _UPSTREAM_KEY.fullmatch(entry.partition(b"\n")[0])
+    ]
+    return hashlib.sha256(b"".join(b"%s\0%s\0" % one for one in kept)).hexdigest()
 
 
 def shape(line: str) -> str | None:
@@ -278,10 +294,8 @@ def at_start(root: Path) -> dict | None:
     pushurl and git's rewrites applied; "" for none), git's config in every scope as one digest
     (`config_digest`: a `remote set-url`, a hooksPath, an ssh command, a credential
     helper; None: not read) and origin's default branch (`_default`). None where git is not
-    found or the project is no repository's top folder. Blocking.
-    shortcut: a push that changes git's config (`git push -u`, a branch made to track one) makes
-    the turn's next push a card; leave the branch's own upstream out of the digest if that is
-    met often."""
+    found or the project is no repository's top folder. Blocking. A branch's upstream is no part
+    of the digest (`_UPSTREAM_KEY`): a push asked with `-u` does not hold the answer's next push."""
     try:
         exe, _folder = git.repository(root)
     except git.Refused:
@@ -736,9 +750,9 @@ def pinned(judgement: dict | None) -> tuple[str, ...] | None:
     leased on what the remote held: `--force-with-lease`), a tag's own object to its tag
     (`<object>:refs/tags/<tag>`), a delete with the tip looked at as git's expected old value.
     None for any other record (not a push the push question let go). Every name in it passed
-    `_plain_name` as it was looked at.
-    shortcut: `-u` sets no upstream with a commit for its source - a push on your word leaves
-    the branch's upstream as it was."""
+    `_plain_name` as it was looked at. git sets no upstream with a commit for its source: where the
+    line asked for one (`-u`, the git tool's `publish`), KOLONİ sets it once the push went
+    (`set_upstream`)."""
     record = judgement or {}
     found = record.get("push")
     push: dict = found if isinstance(found, dict) else {}
@@ -755,6 +769,54 @@ def pinned(judgement: dict | None) -> tuple[str, ...] | None:
     if push.get("force"):
         return (f"--force-with-lease=refs/heads/{to}:{push.get('at_remote', '')}", remote, spec)
     return (remote, spec)
+
+
+def asks_upstream(line: str) -> bool:
+    """Whether a push line KOLONİ reads (`read`) asks git to set the branch's upstream (`-u`,
+    `--set-upstream`) - the git tool's has it where `publish` sends a branch the first time."""
+    return read(line) is not None and bool({"-u", "--set-upstream"} & set(line.split()[2:]))
+
+
+# What the agent is told after a pinned push asked with `-u` went (`set_upstream`, k-push-4 G120:
+# a model told "set it to track the remote branch" though none was set).
+UPSTREAM_SET = "KOLONİ set {branch} to track {remote}/{branch}, as -u asks."
+NO_UPSTREAM = "No upstream was set for the branch: {why}."
+UPSTREAM_ELSEWHERE = (
+    "KOLONİ sets one only on origin - an upstream on {remote} would hold the branch's later pushes "
+    "to origin"
+)
+
+
+def set_upstream(push: dict) -> str:
+    """What `git push -u` does, done after a pinned push asked with it went (`JudgeMixin._went`):
+    the branch's `branch.<name>.remote` and `.merge` written - where it sent the branch under its
+    own name to origin; else why not, in plain words (`NO_UPSTREAM`): a tag, a delete or another
+    name; another remote (`UPSTREAM_ELSEWHERE`); git not writing it. Blocking."""
+    branch, remote = str(push.get("branch") or ""), str(push.get("remote") or "origin")
+    if push.get("tag") or push.get("delete") or not branch or push.get("to", branch) != branch:
+        return NO_UPSTREAM.format(why="it sent no branch under its own name")
+    if remote != "origin":
+        return NO_UPSTREAM.format(why=UPSTREAM_ELSEWHERE.format(remote=remote))
+    try:
+        root = Path(push["root"])
+        exe, _folder = git.repository(root)
+        _plain_name(root, exe, f"refs/heads/{branch}")
+        for key, value in (("remote", remote), ("merge", f"refs/heads/{branch}")):
+            code, out, said = git._in(
+                root,
+                exe,
+                *git.UNASKED,
+                "config",
+                f"branch.{branch}.{key}",
+                value,
+                seconds=git.SHORT_SECONDS,
+                **git.UNASKED_ENV,
+            )
+            if code != 0:
+                raise git.Refused(git._text(out, said)[-git.TAIL :] or "git did not write it")
+    except (git.Refused, KeyError) as exc:
+        return NO_UPSTREAM.format(why=f"git did not write it ({' '.join(str(exc).split())[:300]})")
+    return UPSTREAM_SET.format(branch=branch, remote=remote)
 
 
 # What a pinned push that did not end well says (`run_pinned`, `PinnedPush`): it may have gone.

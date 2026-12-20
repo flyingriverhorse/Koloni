@@ -397,7 +397,10 @@ What no level and no word of yours opens for the tool:
   name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
   stash is a card at every level.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
-  publish it. A push sends nothing where the branch, its commits or its target changed meanwhile, and
+  publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
+  upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
+  Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before 0.2.1's k-push-4
+  none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
   a branch or remote whose name is not a plain name is yours to push.
 - In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".

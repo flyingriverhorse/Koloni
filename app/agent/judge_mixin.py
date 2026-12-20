@@ -416,13 +416,16 @@ class JudgeMixin:
             "secrets": secrets,
         }
 
-    def _went(self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = "") -> None:
+    def _went(self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = "") -> str:
         """What went out in this answer (`push_ask.GONE`: the next push's question shows it, with
         the sentence it went on - one sentence asks for one push, the judge's reading): a push or a
         pull request the push question let go (`RiskJudgeMixin._push_goes`, `_pr_judged`), kept
         only once its command (by its id, or the newest of tool call `call_id`) ENDED with exit 0 -
         one the remote refused, that failed or was stopped sent nothing. take_in's push line carries
-        its pull request's record: it is kept as the push it is."""
+        its pull request's record: it is kept as the push it is. Of a push KOLONİ ran pinned whose
+        line asked for an upstream (`-u`, the git tool's `publish`), it sets it as git would have
+        (`push_judge.set_upstream`, k-push-4 G120) - what it returns, said to the agent after
+        what git said ("" for none)."""
         with self._factory() as session:
             row = (
                 session.get(Command, command_id)
@@ -435,10 +438,18 @@ class JudgeMixin:
                 ).first()
             )
             if row is None or row.status != "exited" or row.exit_code != 0:
-                return
+                return ""
             judged, line = row.judged, row.command
         record = judged if isinstance(judged, dict) and judged.get("verdict") == "fine" else {}
         push, pr = record.get("push"), record.get("pr")
+        # (before "up-to-date" below: `git push -u` sets it where the remote held it already too)
+        upstream = (
+            "\n" + push_judge.set_upstream(push)
+            if isinstance(push, dict)
+            and push_judge.pinned(record) is not None
+            and push_judge.asks_upstream(line)
+            else ""
+        )
         # (a push of what the remote held already - "Everything up-to-date" - sent nothing; not
         # read so for a tag: its `at_remote` is the remote's BRANCH of the tag's name, never the
         # tag - a tag push the remote held already is listed all the same, on the refusing side)
@@ -449,7 +460,7 @@ class JudgeMixin:
             and not push.get("tag")
             and sent == push.get("at_remote")
         ):
-            return
+            return upstream
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")
             push = {"branch": branch, "to": branch}
@@ -458,6 +469,7 @@ class JudgeMixin:
         if isinstance(push, dict) and isinstance(start, dict):
             gone = {"what": push_ask.named(push), "quote": str(record.get("quote") or "")}
             start.setdefault("gone", []).append(gone)
+        return upstream
 
     def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
         """At the answer's end: KOLONİ's line in the chat of each push or pull request refused in it
