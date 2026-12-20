@@ -74,7 +74,7 @@ function judgeSaid(now: Judged) {
     ? 'At Full auto no judge looks at commands: they run, as in a session with its checker off.'
     : none
       ? 'At Full auto no model can be asked for the judge now: each command it would look at runs on its agent’s own reading, and its row says so.'
-      : 'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - you can allow it from Not done - and after 3 refusals in a row its agent is told to stop trying.'
+      : 'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - its row says why, and you can ask again in your own words - and after 3 refusals in a row its agent is told to stop trying.'
   return `${judge}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
 }
 

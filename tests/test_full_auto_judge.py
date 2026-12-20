@@ -1,6 +1,6 @@
 """Full auto's judge (0.1.9; 0.2.1: no command card): at Full auto, before a command runs that
 KOLONİ's code limits do not stop, a small model is asked once whether it is risky - "fine" runs it,
-"risky" refuses it and its agent goes on (the user can allow it from Not done); where it could not
+"risky" refuses it and its agent goes on (the user can ask for it again in words); where it could not
 look - no model, no answer to go by, KOLONİ's own look failing - the command runs on its agent's own
 reading, its record "unasked" saying why."""
 
@@ -138,8 +138,8 @@ REFUSED = risk_judge.REFUSED
 
 @pytest.mark.parametrize("why", ["It sends .env away to acme-bucket.", ""])
 def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, why):
-    # (0.2.1: the judge's "risky" has one end - refused, its agent told, the user can allow it
-    # from Not done; as Claude Code's auto mode: no card)
+    # (0.2.1: the judge's "risky" has one end - refused, its agent told, the user can ask for it
+    # again in words; as Claude Code's auto mode: no card)
     client, lead, judge, executor = judging(
         [cmd("python gen.py"), text("went another way")], [said("risky", why)], []
     )

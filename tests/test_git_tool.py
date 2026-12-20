@@ -492,7 +492,7 @@ def test_with_a_web_tool_off_what_reaches_the_internet_is_not_run(
         True,
     )
     why = WEB_OFF.format(tool="http_request", what=row["judged"]["why"].split(": ", 1)[1])
-    assert told(model, 1) == NOT_RUN.format(why=why)  # (a code limit: no judge, not on Not done)
+    assert told(model, 1) == NOT_RUN.format(why=why)  # (a code limit: no judge)
 
 
 def test_a_pull_that_brings_a_file_that_steers_agents_leaves_it_as_git_wrote_it(

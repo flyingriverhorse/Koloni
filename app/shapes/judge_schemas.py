@@ -8,11 +8,11 @@ from pydantic import BaseModel, Field
 class Judged(BaseModel):
     """What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran),
     "refuse" (not run; `why` is the judge's sentence - its agent was told a general reason, and
-    the user can allow it from Not done - or, `not_run`, the code limit or the look that no longer
-    held: never the judge's, not on Not done), "unasked" (it ran where the judge could not look -
+    the user can ask for it again in words - or, `not_run`, the code limit or the look that no
+    longer held: never the judge's), "unasked" (it ran where the judge could not look -
     no model, no answer to go by, every judge refused for want of room, KOLONİ's own look
-    failing: `why` says so; `model` "") or "allowed" (it ran on the user's Allow on "Not done this
-    turn": once, the same line and file, in the going-on turn they opened) or "off" (it ran with
+    failing: `why` says so; `model` "") or "allowed" (before 0.2.1 alone: it ran on the user's
+    Allow on "Not done this turn", gone since - an old record reads as it was) or "off" (it ran with
     the judge's switch off, where the judge would have looked: `why` says so); "risky" on records
     from before 0.2.1 (a card). `facts`: what KOLONİ found on its own look and told the judge
     ("KOLONİ saw"). A push let go on the push question (0.2.1, one key) also has `quote` and

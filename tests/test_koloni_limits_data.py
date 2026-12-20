@@ -23,7 +23,6 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     said,
 )
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_not_done import row_of
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -218,10 +217,10 @@ def test_a_reach_of_the_data_folder_is_never_run(
 
         off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
         assert off.is_success
-    pid, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir)
     (refused,) = wait_run(client, cid, run_id)["commands"]
     assert refused["status"] == "refused" and refused["judged"]["not_run"] is True
     assert refused["judged"]["why"] == command_facts.KOLONI_DATA
     told = risk_judge.NOT_RUN.format(why=command_facts.KOLONI_DATA)
     assert call_result(client, cid, "k1") == told and executor.started == []
-    assert judge.calls == [] and row_of(client, pid) is None
+    assert judge.calls == []

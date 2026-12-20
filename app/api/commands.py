@@ -180,7 +180,7 @@ async def remove_rule(rule_id: str, request: Request, session: Session = Depends
 # What a page from before 0.2.1 hears when it still runs or rejects a command's card.
 NO_CARDS = (
     "commands no longer wait on a card (0.2.1): Full auto's judge decides them, and a refused one "
-    "is allowed from Not done - reload the page"
+    "says so on its row - ask for it again in your own words; reload the page"
 )
 
 

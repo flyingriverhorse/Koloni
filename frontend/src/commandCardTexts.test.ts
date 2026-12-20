@@ -9,7 +9,7 @@ import asked from './shell/sections/Asked.tsx?raw'
 
 test('no page text says a command asks on a card', () => {
   expect(LEVELS.full_auto.says).toBe(
-    'Changes and commands run; a command the judge finds risky is not run - you can allow it from Not done',
+    'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
   )
   expect(ROLE_TOOLS.find(tool => tool.name === 'run_command')?.asks).toBeUndefined()
   expect(projectRules).toContain('No card makes a rule any more: these are rules from before, and can only be removed.')

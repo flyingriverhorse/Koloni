@@ -1204,30 +1204,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decisions/not-done/{run_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Not Done Said
-         * @description The user's Allow and Leave on turn `run_id`'s list - from the app's own page alone (the
-         *     router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
-         *     going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
-         *     and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
-         *     {"run": the going-on turn or None}. 404 no such line, 409 said already or a budget spent.
-         */
-        post: operations["not_done_said_api_decisions_not_done__run_id__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/decisions/{decision_id}/change": {
         parameters: {
             query?: never;
@@ -6399,8 +6375,6 @@ export interface components {
          *     orders.
          */
         Decision: {
-            /** Allow Ids */
-            allow_ids?: string[] | null;
             /** Answer */
             answer?: string | null;
             /**
@@ -6418,14 +6392,10 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done" | "take_in";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "take_in";
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
-            /** More Lines */
-            more_lines?: number | null;
-            /** Open Ids */
-            open_ids?: string[] | null;
             /** Options */
             options?: string[] | null;
             /** Quote */
@@ -6454,31 +6424,13 @@ export interface components {
         /**
          * DecisionLine
          * @description A line of a row of several: a command run as with the judge off (`kind` "unasked": its id -
-         *     the row's OK is its OK too) - or of a turn's "Not done this turn" (`kind` "not_done": its id
-         *     "command:<id>" / "read:<id>", what it is, why it was not done, whether the user said Allow or
-         *     Leave on it). `command`: the line or the path, as `quote` is shown.
+         *     the row's OK is its OK too). `command`: the line, as `quote` is shown.
          */
         DecisionLine: {
             /** Command */
             command: string;
             /** Id */
             id: string;
-            /** Instead Of */
-            instead_of?: string | null;
-            /**
-             * Kind
-             * @default command
-             * @enum {string}
-             */
-            kind: "command" | "read";
-            /** Said */
-            said?: ("allowed" | "left" | "done") | null;
-            /** Seen */
-            seen?: boolean | null;
-            /** Why */
-            why?: string | null;
-            /** Why Not */
-            why_not?: string | null;
         };
         /**
          * DecisionLink
@@ -7581,11 +7533,11 @@ export interface components {
          * Judged
          * @description What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran),
          *     "refuse" (not run; `why` is the judge's sentence - its agent was told a general reason, and
-         *     the user can allow it from Not done - or, `not_run`, the code limit or the look that no longer
-         *     held: never the judge's, not on Not done), "unasked" (it ran where the judge could not look -
+         *     the user can ask for it again in words - or, `not_run`, the code limit or the look that no
+         *     longer held: never the judge's), "unasked" (it ran where the judge could not look -
          *     no model, no answer to go by, every judge refused for want of room, KOLONİ's own look
-         *     failing: `why` says so; `model` "") or "allowed" (it ran on the user's Allow on "Not done this
-         *     turn": once, the same line and file, in the going-on turn they opened) or "off" (it ran with
+         *     failing: `why` says so; `model` "") or "allowed" (before 0.2.1 alone: it ran on the user's
+         *     Allow on "Not done this turn", gone since - an old record reads as it was) or "off" (it ran with
          *     the judge's switch off, where the judge would have looked: `why` says so); "risky" on records
          *     from before 0.2.1 (a card). `facts`: what KOLONİ found on its own look and told the judge
          *     ("KOLONİ saw"). A push let go on the push question (0.2.1, one key) also has `quote` and
@@ -8865,17 +8817,6 @@ export interface components {
             title: string | null;
             /** Why */
             why: string;
-        };
-        /**
-         * NotDoneIn
-         * @description The user's word on lines of a turn's "Not done this turn" (`not_done.Line.id`s): Allow (a
-         *     going-on turn in which each may be done once) or Leave (nothing runs).
-         */
-        NotDoneIn: {
-            /** Allow */
-            allow?: string[];
-            /** Leave */
-            leave?: string[];
         };
         /**
          * NotedChangeIn
@@ -13121,43 +13062,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarningOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    not_done_said_api_decisions_not_done__run_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotDoneIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */

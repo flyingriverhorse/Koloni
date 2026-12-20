@@ -36,7 +36,7 @@ test('When you’re asked: the judge as it is set, what the Orchestrator’s que
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - you can allow it from Not done - and after 3 refusals in a row its agent is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - its row says why, and you can ask again in your own words - and after 3 refusals in a row its agent is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(

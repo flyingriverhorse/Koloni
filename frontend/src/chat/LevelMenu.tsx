@@ -46,7 +46,7 @@ interface Props {
 }
 
 const JUDGE =
-  'Before a command runs at Full auto, a small model looks at it first: one that looks risky is refused, and you can allow it from Not done'
+  'Before a command runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again in your own words to have it run'
 
 /** A switch row of the panel: its name and what it does. */
 function SwitchRow({

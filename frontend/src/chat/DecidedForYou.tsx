@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import { errorText } from '../api/client'
-import type { BacklogTask, Command, Question } from '../api/types'
+import type { BacklogTask, Question } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { decidedOf, decidedTasks, judgedCommands } from './waiting'
+import { decidedOf, decidedTasks } from './waiting'
 import { shownOption, shownQuestion } from '../agents/teamRun'
 import { WHO } from '../ready/decisionLog'
 
@@ -23,8 +23,7 @@ export function DecidedForYou({ state }: { state: ConvState }) {
   const items = decidedOf(state)
   const backlog = useApp(s => s.backlog)
   const tasks = decidedTasks(backlog, state.conversation.id)
-  const commands = judgedCommands(state)
-  const count = items.length + tasks.length + commands.length
+  const count = items.length + tasks.length
   if (count === 0) return null
   // (By the time itself, not as the clock says it: a night goes past midnight.)
   const times = items.map(q => q.answered_at ?? '').sort((a, b) => a.localeCompare(b))
@@ -44,9 +43,6 @@ export function DecidedForYou({ state }: { state: ConvState }) {
       ))}
       {tasks.map(task => (
         <DecidedTask key={task.id} task={task} />
-      ))}
-      {commands.map(command => (
-        <DecidedCommand key={command.id} command={command} state={state} />
       ))}
     </section>
   )
@@ -136,37 +132,6 @@ function DecidedTask({ task }: { task: BacklogTask }) {
             Change → {added ? 'Reject' : 'Add'}
           </button>
         )}
-      </div>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** A command Full auto's judge refused (Refuse and go on), and its sentence. OK only: its agent went its way (no "Run
- *  it" yet: you can tell it to). */
-function DecidedCommand({ command, state }: { command: Command; state: ConvState }) {
-  const { busy, error, ask } = useAsk()
-  const agent = state.agents.find(a => a.id === command.agent_id)
-  const name = agent?.name || agent?.role_name || 'An agent'
-  const why = command.judged?.why ?? ''
-  return (
-    <div className="decided-item">
-      <div className="decided-who">{WHO.judge}</div>
-      <div className="decided-q">{`KOLONİ did not run ${command.command} for ${name}`}</div>
-      <div className="decided-why">{why ? `“${why}”` : 'it gave no reason'}</div>
-      <div className="decided-btns">
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={busy}
-          onClick={() => void ask(() => useApp.getState().commandSeen(command.id))}
-        >
-          OK
-        </button>
       </div>
       {error && (
         <div role="alert" className="alert">

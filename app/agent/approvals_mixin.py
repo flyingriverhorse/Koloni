@@ -681,7 +681,6 @@ class ApprovalsMixin:
             facts,
             exempt=free,
             known=at is not None and not claimed,
-            spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
             cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
             scratch=scratch_of,
         )

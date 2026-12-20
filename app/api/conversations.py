@@ -302,14 +302,13 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
             Command.run_id.in_(ids), func.json_type(Command.judged) == "object"
         )
     )
-    # (the judge's own refusal or unlooked-at run, not OK'd: its row waits - an old record of the
-    # words check, gone in 0.2.0, has no row left to OK it)
+    # (the judge's unlooked-at run, not OK'd: its row waits - a refusal is said on its own row and
+    # in the answer since 0.2.1, and an old record of the words check, gone in 0.2.0, has no row
+    # left to OK it)
     return held | {
         run_id
         for run_id, said in judged
-        if said.get("kind") == "risk"
-        and said.get("verdict") in ("refuse", "unasked")
-        and not said.get("seen")
+        if said.get("kind") == "risk" and said.get("verdict") == "unasked" and not said.get("seen")
     }
 
 

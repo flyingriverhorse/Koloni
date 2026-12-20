@@ -212,8 +212,8 @@ def test_another_chat_read_by_its_newest_turn_alone_has_every_card_ready_for_you
 
 def test_an_old_record_of_the_words_check_waits_for_nothing(client, project_dir):
     """A record of the check of the user's words (gone in 0.2.0), never OK'd, has no row left to OK
-    it: its old turn does not come with the first page as one that waits. A refusal of the judge's
-    not said on yet does - its "Not done this turn" waits for Allow or Leave."""
+    it: its old turn does not come with the first page as one that waits. Nor does a refusal of the
+    judge's (0.2.1: "Not done this turn" is gone - its row and the answer say it)."""
     cid, ids = chat_of(client, project_dir, 12)
     with client.app.state.session_factory() as session:
         for at, judged in (
@@ -230,4 +230,4 @@ def test_an_old_record_of_the_words_check_waits_for_nothing(client, project_dir)
             row.timeout_seconds = 60
         session.commit()
     page = client.get(f"/api/conversations/{cid}", params={"turns": 5}).json()
-    assert [run["id"] for run in page["runs"]] == [ids[3], *ids[7:]]
+    assert [run["id"] for run in page["runs"]] == ids[7:]

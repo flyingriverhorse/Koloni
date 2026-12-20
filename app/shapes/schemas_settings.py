@@ -205,7 +205,7 @@ TEAMS_GONE_SAID = (
 JUDGE_RISKY_GONE = frozenset({"judge_risky"})
 JUDGE_RISKY_GONE_SAID = (
     "gone in 0.2.1 - no command card: a command Full auto's judge calls risky is refused, and you "
-    "can allow it from Not done (reload a page left open from before)"
+    "can ask for it again in your own words (reload a page left open from before)"
 )
 GONES = (
     (GONE, GONE_SAID),

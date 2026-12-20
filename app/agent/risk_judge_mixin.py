@@ -1,10 +1,11 @@
 """Full auto's judge, its gate (`RiskJudgeMixin`): at Full auto (0.2.1: no command card) a command
 that harms, or that KOLONİ found a fact of (`command_facts.line_facts`, and the caller's own), and
 any other that is no read nor ordinary, is put to a small model once (`app.judge.risk_judge`): its
-"fine" runs it, its "risky" refuses it (the user can allow it from Not done), and where it could not
-look the command runs on its agent's own reading, its row saying so. A few code limits come first
-(`_limited`: web off, `.koloni`, KOLONİ itself). A push is not its: it goes on one key, the push
-question (0.2.1, `_push_goes`) - run, or refused and its agent told why, never a card."""
+"fine" runs it, its "risky" refuses it (the user asks again in words, as in a Claude Code
+session), and where it could not look the command runs on its agent's own reading, its row saying
+so. A few code limits come first (`_limited`: web off, `.koloni`, KOLONİ itself). A push is not
+its: it goes on one key, the push question (0.2.1, `_push_goes`) - run, or refused and its agent
+told why, never a card."""
 
 import asyncio
 import hashlib
@@ -484,13 +485,6 @@ def _builds_and_runs(command: str) -> bool:
     return len(words) > 1 and (_program(words[0]), words[1].lower()) in _BUILDS_AND_RUNS
 
 
-def _never_allowed(command: str, line: str) -> bool:
-    """Whether a line may never run on the user's Allow on "Not done this turn": a push, in any of
-    its parts (`push_judge.pushes`: `rm -rf build && git push` pushes) - a push has its own key, the
-    push question (0.2.1, the owner: a send off the machine the judge refused is his own click)."""
-    return push_judge.pushes(line) or push_judge.read(command) is not None
-
-
 def _refused(judged: object) -> bool:
     """Whether a command's record of the judge is its refusal - not a push's (`not_pushed`: the
     push question's, or KOLONİ's hold) nor a code limit's (`not_run`), which no cap counts."""
@@ -610,7 +604,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
         on the Tools page, KOLONİ's own data folder, a change of `.koloni`, a stop of KOLONİ; and a
         path that lands in `.koloni` through a link, `command_facts.lands_in_koloni`), as its
-        record (`not_run`); None for none. Never the judge's to lift, nor the user's on Not done.
+        record (`not_run`); None for none. Never the judge's to lift.
         `root`: where it works (the project, or its copy). Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
         why = await asyncio.to_thread(
@@ -628,7 +622,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         *,
         exempt: bool,
         known: bool = True,
-        spends: bool = True,
         cli: bool = False,
         tool: bool = False,
         scratch: str | None = None,
@@ -636,7 +629,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """Full auto's judge of `command` (run in `cwd` of `root`, the project or the copy it works
         in; 0.2.1: no command card): the record its command runs or is refused by - None, not
         judged: it runs. It has three ends: the model's "fine" runs it; its "risky" refuses it, its
-        agent told so (`risk_judge.REFUSED`) and the user able to allow it from Not done; where it
+        agent told so (`risk_judge.REFUSED`) - the user asks for it again in words; where it
         could not look - no judge model, a failed, late or unreadable answer, every judge refused
         for room, the turn past its token limit, KOLONİ's own look failing - it runs on the agent's
         own reading, its record "unasked" saying why (`UNLOOKED`). It is told what KOLONİ found on
@@ -651,8 +644,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         one key, the push question (`_push_goes`) - run, or refused and its agent told why
         (`_push_refused`); a CLI's own push, and one from a working copy git holds no branch of,
         are refused first (`_push_held`). `tool`: the git tool's line - its push looks again as it
-        runs (`_git_pinned`). `cli`: a CLI's own shell's line. `spends`: False for a call made
-        inside a CLI's own sub-agent - it never spends its Lead's allowance (`_not_asked`). `known`:
+        runs (`_git_pinned`). `cli`: a CLI's own shell's line. `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
         read, nothing is kept for its line. `scratch`: the folder it runs in where a delete only in
         its scratch (`scratch_delete_only`) is no harm - judged as any line, not as a harm; None, a
@@ -703,7 +695,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             facts = [*found, *unread, *context]
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(
-                ctx, command, cwd, root, known, facts, spends, scratch, bool(facts)
+                ctx, command, cwd, root, known, facts, scratch, bool(facts)
             )
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
@@ -1036,7 +1028,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path,
         known: bool,
         facts: list[tuple[str, str]],
-        spends: bool = True,
         scratch: str | None = None,
         asked: bool = False,
     ) -> dict | None:
@@ -1132,8 +1123,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if key and not must and self._risk_allowed(project_id, key):
             return None
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
-        # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
-        record |= {"root": str(root), "file": digest}
         # (Q1, the owner: a line too long, or words that read like orders - in it, its program, an
         # earlier action, the links - are facts the judge is told, never a refusal of KOLONİ's)
         shown = program[1] if program else None
@@ -1150,7 +1139,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         )
         facts = list(dict.fromkeys([*facts, *look, *unread]))
         record |= _facts_of(facts)
-        settled = self._not_asked(ctx, command, cwd, record, spends, capped=not listed)
+        settled = self._not_asked(ctx, record, capped=not listed)
         if settled is not None:
             return settled
         seen = _Seen(
@@ -1216,32 +1205,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
             )
         return found is not None
 
-    def _not_asked(
-        self: "AgentRunner",
-        ctx: Ctx,
-        command: str,
-        cwd: str | None,
-        record: dict,
-        spends: bool = True,
-        capped: bool = True,
-    ) -> dict | None:
-        """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
-        this very turn, once, of this line in this folder running this very file (`_allowed_once`:
-        a file changed since is judged as any line) - it runs, its record says by whom; a turn past
-        the judge's refusal limits (`_turn_refusals`) - each line refused unasked
-        (`risk_judge.CAPPED_WHY`). None: ask the judge. Not `spends`: a CLI's own sub-agent's call,
-        never on an allowance. Not `capped`: a line judged only for the links git tracks
-        (`_risk_judging`) - asked each time, neither refused unasked nor let by for the turn's
-        refusals."""
-        key = ("command", command.strip(), cwd or "", record["file"], record["root"])
-        # (first: a push never runs on an allowance - it goes its own way, its own key)
-        never = _never_allowed(command, with_cwd(command, cwd))
-        if spends and not never and (allowed := self._allowed_once(ctx, key)):
-            # ("looked": the user's word stands for the judge's; a harm's Allow holds to what the
-            # judge saw of it, as its "fine" would - `command_runner._gate_open`, A6)
-            seen = allowed if isinstance(allowed, dict) else {}
-            pin = {one: seen[one] for one in ("on_disk", "leads_at") if one in seen}
-            return {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True, **pin}
+    def _not_asked(self: "AgentRunner", ctx: Ctx, record: dict, capped: bool = True) -> dict | None:
+        """A line settled before the judge is asked: a turn past the judge's refusal limits
+        (`_turn_refusals`) - each line refused unasked (`risk_judge.CAPPED_WHY`). None: ask the
+        judge. Not `capped`: a line judged only for the links git tracks (`_risk_judging`) - asked
+        each time, neither refused unasked nor let by for the turn's refusals."""
         if capped and self._turn_refusals(ctx)[2]:
             return {**record, "verdict": "refuse", "why": risk_judge.CAPPED_WHY}
         return None
@@ -1261,7 +1229,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
     def _risk_refuses(self: "AgentRunner", ctx: Ctx, record: dict | None) -> dict | None:
         """The judge's own "risky" (its model looked at the line: `looked`) as it ends (0.2.1: no
         card): its record's verdict "refuse" - the command is not run and its agent is told so; the
-        user can allow it from Not done. Where the turn's refusals, by all its agents, reach
+        user asks for it again in words. Where the turn's refusals, by all its agents, reach
         `risk_judge.refusals`' limits - 3 in a row (a command that started ends a row), 20 in all,
         read from the turn's records - the agent is told once more, in that refusal's result
         (`capped`: `risk_judge.STOP_TRYING`), to stop trying such commands; each later one is
@@ -1393,7 +1361,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record = {**record, **got, "why": raw.hidden(got["why"]), "looked": True}
         if await asyncio.to_thread(self._risk_moved, command, seen):
             return {**record, **not_run(CHANGED, RUN_AGAIN)}
-        if held is not None:  # (a refusal's too: an Allow on Not done holds to it - A6)
+        if got["verdict"] == "fine" and held is not None:
             record |= held
         # (a "fine" on a harm is never kept for the turn: what the turn did since changes it -
         # `rm -rf build` fine once is not after the agent filled `build`)

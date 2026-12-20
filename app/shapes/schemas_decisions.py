@@ -17,23 +17,10 @@ class DecisionLink(BaseModel):
 
 class DecisionLine(BaseModel):
     """A line of a row of several: a command run as with the judge off (`kind` "unasked": its id -
-    the row's OK is its OK too) - or of a turn's "Not done this turn" (`kind` "not_done": its id
-    "command:<id>" / "read:<id>", what it is, why it was not done, whether the user said Allow or
-    Leave on it). `command`: the line or the path, as `quote` is shown."""
+    the row's OK is its OK too). `command`: the line, as `quote` is shown."""
 
     id: str
     command: str
-    kind: Literal["command", "read"] = "command"
-    why: str | None = None
-    seen: bool | None = None
-    # The user's word on a "not_done" line, told apart: "allowed", "left", or "done" (allowed, and
-    # its call made in the going-on turn); None: none yet.
-    said: Literal["allowed", "left", "done"] | None = None
-    # A refused command's judge where it answered in place of the one chosen (its provider had no
-    # room): "<who answered> in place of <the one chosen>"; None else.
-    instead_of: str | None = None
-    # Why Allow can do nothing for this line (a read too large, or no plain file); None: it can.
-    why_not: str | None = None
 
 
 class Decision(BaseModel):
@@ -44,9 +31,7 @@ class Decision(BaseModel):
 
     id: str  # "<kind>:<record id>"
     at: datetime
-    kind: Literal[
-        "answer", "command", "task", "spawn", "noted", "read", "unasked", "not_done", "take_in"
-    ]
+    kind: Literal["answer", "command", "task", "spawn", "noted", "read", "unasked", "take_in"]
     who: Literal["orchestrator", "judge", "your_words"]
     what: str
     # The question, the command or the task's title.
@@ -77,12 +62,6 @@ class Decision(BaseModel):
     # (`kind` "unasked": one row a turn, `what` says when, which providers and how many): each
     # line. None on the others.
     lines: list[DecisionLine] | None = None
-    # How many lines more than `lines` holds (a "not_done" row shows `not_done.MOST_LINES`).
-    more_lines: int | None = None
-    # A "not_done" row's lines not said on yet, shown or not: their ids (its "Leave all N"), and
-    # those Allow can do something for (its "Allow all N and go on").
-    open_ids: list[str] | None = None
-    allow_ids: list[str] | None = None
 
 
 class DecisionLog(BaseModel):

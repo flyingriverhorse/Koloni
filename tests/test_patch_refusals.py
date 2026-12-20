@@ -276,7 +276,7 @@ def test_teams_gone_in_0_2_1_are_refused_by_name_never_dropped(client, chat, pid
 
 @pytest.mark.parametrize("value", ["ask", "refuse", None])
 def test_the_judges_risky_setting_gone_in_0_2_1_is_refused_by_name_never_dropped(client, value):
-    # (0.2.1: no command card - a risky command is refused, allowed from Not done. A page left
+    # (0.2.1: no command card - a risky command is refused, asked for again in words. A page left
     # open from before that sends it is told so, and nothing else of that PATCH is saved.)
     body = {"judge_risky": value, "full_auto_judge": False}
     status, detail = answer(client, "/api/settings", body)

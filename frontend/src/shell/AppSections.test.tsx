@@ -297,7 +297,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
   expect(said()).toMatch(
-    /^At Full auto a small model .* one it finds risky is refused - you can allow it from Not done/,
+    /^At Full auto a small model .* one it finds risky is refused - its row says why, and you can ask again in your own words/,
   )
   expect(said()).toContain('a sub-agent to open waits for you.')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()

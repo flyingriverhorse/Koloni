@@ -297,7 +297,7 @@ class Asked(list):
 def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
     """Full auto's judge MODEL stood in (0.2.1: no command card): one judge, "Fast · quick", whose
     every request (`_judge_once`) is answered - "refuse": `{"verdict": "risky"}` (refused, its
-    agent told `risk_judge.REFUSED`, the user can allow it from Not done), "fine", or "unasked"
+    agent told `risk_judge.REFUSED`, the user can ask for it again), "fine", or "unasked"
     (its request fails: it could not look, the command runs). `only`: the lines it says so of; of
     any other it is asked of it says "fine". All else is KOLONİ's own: which lines reach the judge,
     the code limits before it, the facts, the turn's cache, the record. The lines it was asked of,
