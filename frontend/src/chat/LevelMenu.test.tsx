@@ -22,7 +22,7 @@ test('the level is two comb cells and its name; a click opens the one level with
   expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(1)
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toBeChecked()
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
-    'Changes and commands run; harmful ones ask, risky ones as Settings says',
+    'Changes and commands run; a command the judge finds risky is not run - you can allow it from Not done',
   )
   await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Full auto' }))
   expect(onMode).toHaveBeenCalledWith('full_auto')

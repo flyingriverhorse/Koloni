@@ -34,8 +34,7 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a command KOLONİ or Full
-   * auto's judge holds; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
+  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
    * outside the project. */
   asks?: true
 }
@@ -93,8 +92,8 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Commands',
     label: 'Run commands',
     line: 'tests, builds, git',
-    hint: 'run shell commands',
-    asks: true,
+    // (0.2.1: no card - Full auto's judge looks at a command, KOLONİ's code limits refuse a few)
+    hint: 'run shell commands - Full auto’s judge looks at the risky ones, no card',
   },
   {
     name: 'web_search',
