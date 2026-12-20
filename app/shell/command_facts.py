@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.judge import as_json
-from app.shell import own_data
+from app.shell import link_reads, own_data
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
@@ -42,6 +42,7 @@ from app.shell.commands import (
     runs_another,
     secret_words,
     standing_names,
+    with_cwd,
 )
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
@@ -292,6 +293,43 @@ def limit(
     if harms(shell, False) and _globs_koloni(shell):
         return KOLONI_WRITE
     return STOPS_KOLONI if _stops_koloni(without_code(shell)) else ""
+
+
+def limit_at(
+    command: str,
+    cwd: str | None,
+    off: frozenset[str] | set[str] = frozenset(),
+    urls: Sequence[str] = (),
+    root: Path | None = None,
+    runtime: Path | None = None,
+) -> str:
+    """`limit` of `command` run in `cwd` of `root` - and, where none, a path it names that lands
+    in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
+    why = limit(with_cwd(command, cwd), off, urls, root, runtime)
+    if not why and root is not None and lands_in_koloni(command, cwd, root):
+        return KOLONI_REACH
+    return why
+
+
+def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
+    """Whether a path a line names lands, through a link, in `.koloni` but the agents' scratch
+    (`link_reads.landings`; A2 of the s3a fix round: `k` a junction to `.koloni` made `rm
+    k/rules.md` no limit - K1 reads words), where the line is no plain read (`only_reads`) - by
+    the disk, whatever git tracks. Past MOST_NAMED names, or a look that fails: not so - the
+    judge reads the line (and is told of a look that failed). Blocking."""
+    if only_reads(command):
+        return False
+    try:
+        landed = link_reads.landings(command, root, cwd or ".", root) or []
+    except Exception:  # noqa: BLE001  (the judge's own look says so: `risk_judge_mixin._looked`)
+        return False
+    for _piece, where in landed:
+        at = where.replace("\\", "/").casefold()
+        if (at == ".koloni" or at.startswith(".koloni/")) and not (
+            at == ".koloni/tmp" or at.startswith(".koloni/tmp/")
+        ):
+            return True
+    return False
 
 
 # A quoted text with words in it (a space between two letters): a commit's message, an echo's or a

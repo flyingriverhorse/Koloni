@@ -594,7 +594,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
 
-    def _limited(
+    async def _limited(
         self: "AgentRunner",
         command: str,
         cwd: str | None,
@@ -602,11 +602,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path | None = None,
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
-        on the Tools page, KOLONİ's own data folder, a change of `.koloni`, a stop of KOLONİ), as
-        its record (`not_run`); None for none. Never the judge's to lift, nor the user's on Not
-        done. `root`: where it works (the project, or its copy)."""
-        line, runtime = with_cwd(command, cwd), self.settings.runtime_root
-        why = command_facts.limit(line, set(self._off()), urls, root, runtime)
+        on the Tools page, KOLONİ's own data folder, a change of `.koloni`, a stop of KOLONİ; and a
+        path that lands in `.koloni` through a link, `command_facts.lands_in_koloni`), as its
+        record (`not_run`); None for none. Never the judge's to lift, nor the user's on Not done.
+        `root`: where it works (the project, or its copy). Off the event loop."""
+        off, runtime = set(self._off()), self.settings.runtime_root
+        why = await asyncio.to_thread(
+            command_facts.limit_at, command, cwd, off, urls, root, runtime
+        )
         return not_run(why) if why else None
 
     async def _risk_judged(
