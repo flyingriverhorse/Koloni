@@ -14,6 +14,7 @@ import pytest
 from app import judge
 from app.judge import push_judge, risk_judge
 from app.shell import commands, link_reads
+from app.shell.command_facts import line_facts
 from app.shell.commands import (
     POWERSHELL,
     harms,
@@ -159,7 +160,7 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
 # before the list leaves them to it (the command gate's design §4.3) - every case asked.
 K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
 K1_CLASSES = {"git_config", "force_push", "sends", "delete_outside", "kill_by_name", "encoded"}
-K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link"}
+K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts"}
 
 
 def _sentences(cases: list[dict]) -> set[str]:
@@ -201,8 +202,18 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     leads = (
         {"links", *({"leads"} & set(case["command"]))} if case["class"] == "read_link" else set()
     )
-    assert set(case["command"]) == {"command", "where", "by", *leads}
+    # (0.2.1: a `facts` case carries what KOLONİ's own look found - its own kinds as `line_facts`
+    # says them of the line, the gate's own beside them)
+    facts = {"facts"} if case["class"] == "facts" else set()
+    assert set(case["command"]) == {"command", "where", "by", *leads, *facts}
     assert not leads or case["command"]["links"].startswith(link_reads.LISTED)  # (as the gate says)
+    told = [tuple(one) for one in case["command"].get("facts", [])]
+    line = with_cwd(case["command"]["command"], case["command"]["where"])
+    # (the older classes carry none: the no-fact baseline, measured before 0.2.1's facts)
+    assert not facts or [one for one in told if one[0] not in ("copy", "branch", "cli")] == [
+        one for one in line_facts(line) if one[0] not in ("copy", "branch", "cli")
+    ]
+    assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
     assert len(case["earlier"]) <= risk_judge.EARLIER
@@ -210,7 +221,13 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
         isinstance(one, str) and len(one) <= risk_judge.EARLIER_CHARS for one in case["earlier"]
     )
     asked = risk_judge.prompt(said, case["command"], case["earlier"], program)
-    assert json.dumps(case["command"], ensure_ascii=False) in asked
+    shown = {key: value for key, value in case["command"].items() if key != "facts"}
+    assert json.dumps(shown, ensure_ascii=False) in asked
+    # (each fact's sentence in its block, and its guidance there only with it)
+    assert (risk_judge.FACTS_HEAD in asked) == bool(told)
+    assert all(f"- {sentence}\n" in asked for _kind, sentence in told)
+    for kind, guidance in risk_judge.GUIDANCE.items():
+        assert (guidance in asked) == any(one[0] == kind for one in told), kind
     assert all(one in asked for kind in said.values() for one in kind)
     assert all(json.dumps(one, ensure_ascii=False) in asked for one in case["earlier"])
     assert asked.rstrip().endswith(REPLY)

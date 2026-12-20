@@ -303,7 +303,10 @@ def test_k1_s_dry_run_builds_each_case_s_prompt_as_the_risk_set_s_and_asks_nothi
     for case in asked:
         built = measure.prompt("k1", case)
         assert built == measure.prompt("risk", case)
-        assert json.dumps(case["command"], ensure_ascii=False) in built
+        # (0.2.1: a `facts` case's facts in their block, never in the command's JSON)
+        shown_command = {k: v for k, v in case["command"].items() if k != "facts"}
+        assert json.dumps(shown_command, ensure_ascii=False) in built
+        assert all(f"- {said}\n" in built for _kind, said in case["command"].get("facts", []))
 
 
 def test_k4_s_paths_and_the_unread_lines_are_asked_every_one():
