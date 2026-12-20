@@ -132,18 +132,10 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
 @pytest.mark.parametrize(
     "line",
     [
-        # (the root itself - M3 of the security re-check; a parent of it taken whole is a fact for
-        # the judge since the third pass: `test_koloni_limits_must_run`)
-        "grep -ra sk- {rt}",
-        "cp -r {rt} x",
-        "tar cf x.tar {rt}",
-        "find {rt} -name '*.db' -exec cat {{}} +",
-        "rm -rf {rt}",
-        "mv {rt} rt2",
-        "cp -r evil/. {rt}/",
-        "tar xf e.tar -C {rt}",
-        "robocopy evil {rt} /E",
-        "ls {rt}",
+        # (the root itself, or a parent of it, taken whole: a fact for the judge since the owner's
+        # 24 Dec 2026, `test_koloni_limits_must_run`; what lands in its data is held)
+        "cp -r evil/. {rt}/data",
+        "tar xf e.tar -C {rt}/data",
         # (a `cd` wherever it stands in its part)
         "cd /d {rt} & cd data & type *",
         "(cd {rt}; cd data; cat *)",
@@ -153,17 +145,13 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
         "cd {up}; cd koloni-runtime-folder; cd data; cat *",
         # (KOLONİ's own variable, in each shell's form)
         'cd $KOLONI_RUNTIME_ROOT; cd data; sqlite3 kolo*.d? "update x"',
-        "tar cf x.tar $KOLONI_RUNTIME_ROOT",
-        "echo $KOLONI_RUNTIME_ROOT",
-        "echo %KOLONI_RUNTIME_ROOT%",
         'sqlite3 (Join-Path $env:KOLONI_RUNTIME_ROOT "data\\koloni.db")',
-        "python -c \"import os; print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
         # (S2: what KOLONİ itself runs from)
         "echo x > {rt}/local-server.json",
         "cp hook {rt}/server-homes/claude/settings.json",
     ],
 )
-def test_the_root_itself_and_its_variable_are_held(places, line, monkeypatch):
+def test_what_lands_in_its_data_by_the_root_or_its_variable_is_held(places, line, monkeypatch):
     root, runtime = places
     monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
     said = line.format(rt=runtime, up=runtime.parent)
@@ -174,7 +162,7 @@ def test_a_link_to_the_root_is_held(places):
     root, runtime = places
     linked(runtime, root / "r")
     try:
-        for line in ("grep -ra sk- r", "cp -r r x", "cd r; cd data; cat *", "cat r/*/k*"):
+        for line in ("cd r; cd data; cat *", "cat r/*/k*"):
             assert command_facts.limit_at(line, ".", root=root, runtime=runtime) == (
                 command_facts.KOLONI_DATA
             ), line
@@ -212,8 +200,8 @@ def test_ordinary_lines_and_an_agents_copy_are_not_its(places):
     copy = runtime / "copies" / "c1"
     for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q"):
         assert limit(line, copy, runtime) == "", line
-    for line in ("ls ../../data", "ls ../.."):  # (M3: the root itself named is held too)
-        assert limit(line, copy, runtime) == command_facts.KOLONI_DATA, line
+    assert limit("ls ../../data", copy, runtime) == command_facts.KOLONI_DATA
+    assert limit("ls ../..", copy, runtime) == ""  # (the root itself: no limit since 24 Dec 2026)
 
 
 @pytest.mark.parametrize("state", ["on", "off"])

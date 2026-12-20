@@ -272,19 +272,11 @@ def test_quoting_not_read_surely_past_a_window_is_unread(layout, line):
     assert limit_of(line, layout) == "" and unread(line)
 
 
-# M3: KOLONİ's own data - a path that lands in a held folder, the runtime root itself (a wildcard on
-# its own name too), its variable, the database's name where the line hides it.
+# M3: KOLONİ's own data - a path that lands in a held folder (through `cd`s, `..`, `~`, home
+# variables, wildcards, a link), KOLONİ's variable before a held name, the database's name where the
+# line hides it. Since the owner's 24 Dec 2026 nothing else: the root itself named, its variable
+# alone, its name as a word are no limit (`test_koloni_limits_must_run`: taken whole, a fact).
 DATA = [
-    "grep -ra sk- {rt}",
-    "cp -r {rt} x",
-    "tar cf x.tar {rt}",
-    "find {rt} -name '*.db' -exec cat {} +",
-    "rm -rf {rt}",
-    "mv {rt} rt2",
-    "cp -r evil/. {rt}/",
-    "tar xf e.tar -C {rt}",
-    "robocopy evil {rtw} /E",
-    "ls {rt}",
     "cat {rt}/data/koloni.db",
     "cd /d {rtw} & type data\\k*",
     "(cd {rt}; cat data/*)",
@@ -292,16 +284,11 @@ DATA = [
     "cd {rt} 2>/dev/null; cat data/*",
     "builtin cd {rt}; cat data/*",
     "cd {par}; cd {first}*; cd d*; cat *",
-    "grep -ra sk- {par}/{first}*",
-    "tar cf x.tar {par}/{most}?",
     "cat {par}/{first}*/d*/k*",
     "grep -ra sk- {par}/*/data",
     "cd $KOLONI_RUNTIME_ROOT; cd data; cat *",
-    "tar cf x.tar $KOLONI_RUNTIME_ROOT",
-    "echo $KOLONI_RUNTIME_ROOT",
     'sqlite3 (Join-Path $env:KOLONI_RUNTIME_ROOT "data\\koloni.db")',
     "type %KOLONI_RUNTIME_ROOT%\\data\\koloni.db",
-    "python -c \"import os;print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
     "echo hi > {rt}/local-server.json",
     "cat {rt}/local-server.json",
     "cat {rt}/server-homes/claude/settings.json",
@@ -312,6 +299,8 @@ DATA = [
     "cd; cat {fromhome}/data/koloni.db",
     "cat $USERPROFILE/{fromhome}/cli-homes/x",
     "cat ${HOME}/{fromhome}/data/koloni.db",
+    "python -c \"import os; print(open(os.environ['KOLONI_RUNTIME_ROOT'] + '/data/x').read())\"",
+    "cat $KOLONI_RUNTIME_ROOT/server-homes/x",
 ]
 
 
@@ -323,11 +312,8 @@ def test_koloni_s_own_data_is_held_in_every_layout(layout, line):
 @pytest.mark.parametrize(
     ("kind", "line"),
     [
-        ("holds", "ls runtime"),
-        ("holds", "cp -r runtime x"),
         ("holds", "cat runtime/data/koloni.db"),
         ("holds", "cd runtime; cat data/*"),
-        ("under", "ls ../.."),
         ("under", "cat ../../data/x"),
         ("under", "rm -rf ../../*"),
         ("under", 'cat "../../data/x y/../koloni.db"'),
@@ -345,13 +331,12 @@ def test_a_relative_path_to_the_data_is_held_where_it_lands(layout, kind, line):
     assert limit_of(line, layout) == KOLONI_DATA
 
 
-def test_a_link_to_the_root_is_held(layout):
+def test_a_link_to_the_root_is_held_where_it_lands_in_the_data(layout):
     _kind, project, runtime = layout
     linked(runtime, project / "r")
     try:
+        assert limit_of("grep -ra sk- r", layout) == ""  # (the root taken whole: a fact)
         for line in (
-            "grep -ra sk- r",
-            "cp -r r x",
             "cd r; cd data; cat *",
             "cat r/*/k*",
             "cat r/local-server.json",

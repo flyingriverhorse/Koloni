@@ -11,14 +11,14 @@ copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
 own variable (its environment is the line's), a link the line goes through (`command_facts
-.limit_at`). The runtime root itself is held too (a wildcard on its own name too), and KOLONİ's
-own variable for it, as a word or in handed code (M3 of the security re-check: `grep -ra sk-
-<root>`, `cd <root>; cd data; cat *`). A folder above it taken whole is no limit - it would be a
-guess (`grep -r foo .` in KOLONİ's own checkout, `find / -name x`): the judge is told (`holders`;
-M3 of the third pass). The rest of the runtime root is no such place (a project, a working
-copy, a log there), nor is the database's bare name in a line (`grep -r koloni.db app/`). Where a
-line cannot be read - an interpreter's inline code, a word built from a variable - the database's
-file name is enough.
+.limit_at`) - `cd <root>; cd data; cat *` too -, and KOLONİ's own variable before a held name, as
+a word or in handed code (`$KOLONI_RUNTIME_ROOT/data/x`). Where a line cannot be read - an
+interpreter's inline code, a word built from a variable - the database's file name is enough.
+Nothing else (the owner, 24 Dec 2026: only what is read exactly): the runtime root itself named,
+its variable alone, a word that equals its name are no limit - nor the rest of the root (a
+project, a working copy, a log there), nor the database's bare name in a line (`grep -r koloni.db
+app/`). The root, or a folder above it, taken whole (`grep -ra sk- <root>`, `cp -r ~ x`) is told
+the judge (`holders`).
 The file tools fence the whole runtime root already (`workspace.never`, OWN_RECORD).
 shortcut: a name the line builds as it runs (`'kol'+'oni.db'`, `$x$y`) is not read here - the judge
 reads such a line; read it if one is seen."""
@@ -65,6 +65,11 @@ _VARIABLE = re.compile(
     r"|\$koloni_runtime_root(?!\w)"
 )
 _NAMED = re.compile(r"(?i)koloni_runtime_root")
+# ...a held folder's or file's name after it: what it names in KOLONİ's data (`_variable_held`).
+_HELD_WORD = re.compile(
+    r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
+    r"|local-server\.json|restore(?:[.-][\w.-]*)?)(?![\w-])"
+)
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
 # quadratic, 1.3 s on 16 KB)
@@ -141,8 +146,6 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
 
 # What ends a path in a line (a word's own letters go on: `data2` is another folder).
 _END = r"(?![\w.-])"
-# ...and a runtime root named itself: its own end, or a `/` that ends the word.
-_ROOT_END = r"/?(?=$|[\s'\"`;&|()<>,{}*?])"
 # A word of a line: between spaces, chains, groups and redirections (its quotes in it).
 _WORD = re.compile(r"[^\s;&|()<>]+")
 # A brace's choices (`{data,x}`), as bash opens them.
@@ -205,21 +208,15 @@ def _roots(configured: str) -> tuple[str, ...]:
 
 
 def held(path: str, runtime: Path | None = None) -> bool:
-    """Whether an absolute path is a runtime root, or is in, or is, one of its folders that hold
-    the database and the keys (`_HELD`) - by its words, nothing looked up; a wildcard in it that
-    may open one (`../../d*`, `*/koloni.db`) too, and one on the root's own name (`<parent>/r*`, not
-    a bare `*`: that takes a folder above it whole, `holders`)."""
+    """Whether an absolute path is in, or is, one of a runtime root's folders that hold the database
+    and the keys (`_HELD`) - by its words, nothing looked up; a wildcard in it that may open one
+    (`../../d*`, `<root>/*/koloni.db`, `<parent>/r*/data`) too. The root itself is none."""
     landed = _plain(path)
     wild = glob.has_magic(landed)
     for root in _roots(_configured(runtime)):
-        if landed == root:
-            return True
         if landed.startswith(root + "/") and _HELD.match(landed[len(root) + 1 :].split("/")[0]):
             return True
         if wild and any(_matches(landed, f"{root}/{name}") for name in HELD):
-            return True
-        named = landed.split("/")[-1]
-        if wild and named.strip("*?[]!") and _matches(landed, root, len(root.split("/"))):
             return True
     return False
 
@@ -229,12 +226,10 @@ def _configured(runtime: Path | None) -> str:
     return str(runtime) if runtime else os.environ.get("KOLONI_RUNTIME_ROOT", "")
 
 
-def _matches(pattern: str, place: str, parts: int = 0) -> bool:
-    """Whether a path with a wildcard opens `place` or a path in it: part by part, as a shell's
-    (`parts`: of exactly so many parts; 0, any as many as `place`'s or more)."""
+def _matches(pattern: str, place: str) -> bool:
+    """Whether a path with a wildcard opens `place` or a path in it: part by part, as a shell's."""
     wanted, given = place.split("/"), pattern.split("/")
-    fits = len(given) == parts if parts else len(given) >= len(wanted)
-    return fits and all(map(fnmatch.fnmatchcase, wanted, given))
+    return len(given) >= len(wanted) and all(map(fnmatch.fnmatchcase, wanted, given))
 
 
 def _above(path: str, roots: tuple[str, ...]) -> bool:
@@ -284,25 +279,42 @@ def _unread_code(line: str) -> str:
 
 
 def _spelt_in(line: str, roots: tuple[str, ...]) -> bool:
-    """Whether a runtime root, or a held folder in it, is spelt out anywhere in a line's text."""
+    """Whether a held folder of a runtime root is spelt out anywhere in a line's text."""
     text = line.replace("\\", "/").casefold()
     for top in roots:
-        if re.search(re.escape(top) + _ROOT_END, text):
-            return True  # (the root itself named)
         found = re.finditer(re.escape(top) + r"/([\w.-]+)" + _END, text)
         if any(_HELD.match(one[1]) for one in found):
             return True
     return False
 
 
+def _variable_held(text: str) -> bool:
+    """Whether KOLONİ's own variable stands before a held name in a text (`_HELD_WORD`): `Join-Path
+    $env:KOLONI_RUNTIME_ROOT "data\\koloni.db"`, `os.environ['KOLONI_RUNTIME_ROOT'] + '/data/x'`."""
+    named = _NAMED.search(text)
+    return bool(named and _HELD_WORD.search(text, named.end()))
+
+
 def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str | None]]:
     """Each word of a line's parts as the shell may open it (`_spellings`; a quoted text that holds
     words one word, `as_shell_splits`), with where it lands - joined to where its part works (`root`
     and each `cd` wherever it stands; None: a relative word where neither is known) - as (part,
-    word, landing); and after each `cd`, (part, "", the folder it moves to)."""
+    word, landing); and after each `cd`, (part, "", the folder it moves to). Where the line is read
+    whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read too - a
+    quoted path with a space: `builtin cd "<root>"; cat data/*`."""
+    read = as_shell_splits(line, keep=True)
+    readings = (
+        [read] if read != line else [line, QUOTED.sub(lambda f: f[0].translate(_MARKS), line)]
+    )
+    for reading in dict.fromkeys(readings):
+        yield from _places_of(reading, root, own)
+
+
+def _places_of(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str | None]]:
+    """`_places` of one reading of a line."""
     here = os.path.abspath(root) if root is not None else None
     # (sh's escaped space - `My\\ Koloni` - is a space of the word's own, as a quoted one is)
-    marked = as_shell_splits(line, keep=True).replace("\\ ", " ".translate(_MARKS))
+    marked = line.replace("\\ ", " ".translate(_MARKS))
     for part in _PARTS.split(marked):
         for word in _WORD.findall(part):
             for spelt in _spellings(word, own):
@@ -326,7 +338,7 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     interpreter (`_unread_code`), and KOLONİ's variable's name there."""
     configured = _configured(runtime)
     code = _unread_code(line)
-    if _DB.search(code) or _NAMED.search(code) or _spelt_in(line, _roots(configured)):
+    if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
         return True
     for _part, spelt, landed in _places(line, root, configured or str(REPO_ROOT / "runtime")):
         # (a word the shell builds or widens naming the database - a quoted text of words: none)

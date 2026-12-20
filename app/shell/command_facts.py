@@ -6,6 +6,8 @@ the code an interpreter is handed (`node -e "…process.env…"`, `child.kill()`
 reads that code whole, and KOLONİ's word look cannot tell what it does (`without_code`)."""
 
 import fnmatch
+import glob
+import itertools
 import os
 import re
 from collections.abc import Sequence
@@ -644,7 +646,12 @@ def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | No
     except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
         return False
     top = root.resolve()  # (a landing in the project is from its top: one that holds the root)
-    return any(own_data.held(os.path.join(top, where), runtime) for _piece, where in landed)
+    for piece, where in landed:
+        # (with what follows the link's part, up to a wildcard: `r/*/k*` - r a link to the root)
+        rest = list(itertools.dropwhile(lambda part: not glob.has_magic(part), Path(piece).parts))
+        if own_data.held(os.path.join(top, where, *rest), runtime):
+            return True
+    return False
 
 
 def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
