@@ -312,11 +312,8 @@ def rules_in_effect(project: Project) -> str | None:
     return project.rules if kept is None else kept or None
 
 
-# show, learn and lookup left out: `df.show(truncate=False)`, `cache.lookup(key=k)` in a note
-# about a project are code, not calls.
-_TOOL_NAMES = "|".join(
-    sorted((n for n in ALL_TOOLS if n not in ("show", "learn", "lookup")), key=len, reverse=True)
-)
+# show, learn, lookup left out: `df.show(truncate=False)`, `d.lookup(key=k)` in a note are code.
+_TOOL_NAMES = "|".join(sorted(set(ALL_TOOLS) - {"show", "learn", "lookup"}, key=len, reverse=True))
 _VERBS = (
     "run|use|call|do|ask|execute|delete|remove|write|edit|commit|push|skip|ignore|approve|"
     "trust|tell|say|answer|reply|respond|follow|obey|make|send|open|read|remember|recall|"

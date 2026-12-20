@@ -218,11 +218,7 @@ def without_memory(tools):
             listed = tool["function"]["parameters"]["properties"]["tools"]
             listed["description"] = (
                 listed["description"]
-                # (k-uzman-kutucuk: two tiles more)
-                .replace(
-                    ", learn, lookup (those two work only for a role that uses a knowledge)", ""
-                )
-                .replace(", remember, recall", "")
+                .replace(", remember, recall, learn, lookup", "")  # (the last two: k-uzman-kutucuk)
                 .replace(", web_search, http_request, read_page, notify", "")
                 .replace(", open_room", "")
                 .replace(", add_skill", "")
