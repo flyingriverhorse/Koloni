@@ -648,7 +648,9 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
         raise HTTPException(409, "only built-in roles can be reset")
     own_if_limited(request, role)
     role.description, role.instructions = spec.description, spec.instructions
-    role.tools = list(spec.tools)
+    # (with the tiles its knowledge needs, as `knowledge_page.use` ticks them)
+    used = [roles.LOOKUP] if role.knows else []
+    role.tools = [*spec.tools, *used, *([roles.LEARN] if knows.in_full(role) else [])]
     role.provider_id, role.model_id, role.models = None, None, None
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest

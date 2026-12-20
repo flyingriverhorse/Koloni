@@ -942,3 +942,22 @@ def test_a_projects_knowledge_never_shares_every_projects_folder(
     )
     assert "keeps its guide in .koloni/knowledge/mlflow" in created["result"]
     assert "Flow expert" not in [r["name"] for r in client.get("/api/roles").json()]
+
+
+def test_a_knowledge_ticks_its_tiles_once_and_a_reset_keeps_them(client, project_dir):
+    # k-uzman-kutucuk: lookup (and learn, in full) are ticked as a role is newly given a knowledge -
+    # never again over the user's untick on a later change of mode; Reset to default keeps them
+    # while the role uses one.
+    pid = _pid(client, project_dir)
+    row = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
+    researcher = next(r for r in client.get("/api/roles").json() if r["name"] == "Researcher")
+    use = f"/api/knowledge/{row['id']}/roles/{researcher['id']}"
+    full = client.put(use, json={"mode": "full"}, headers=OWN).json()
+    assert {"learn", "lookup"} <= set(full["tools"])
+    mine = [tool for tool in full["tools"] if tool not in ("learn", "lookup")]
+    untick = client.patch(f"/api/roles/{researcher['id']}", json={"tools": mine}, headers=OWN)
+    assert untick.status_code == 200, untick.text
+    mapped = client.put(use, json={"mode": "map"}, headers=OWN).json()
+    assert not {"learn", "lookup"} & set(mapped["tools"])
+    reset = client.post(f"/api/roles/{researcher['id']}/reset", headers=OWN).json()
+    assert "lookup" in reset["tools"] and "learn" not in reset["tools"]  # (Map: no learn)

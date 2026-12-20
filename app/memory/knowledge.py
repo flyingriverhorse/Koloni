@@ -2628,8 +2628,8 @@ def brief(
     if root is None:
         return told + " This chat has no folder: you have no guide here."
     record, text = learned(root, knowledge) or {}, guide(root, knowledge)
-    # (Where it is never given learn, the user learns it on the Knowledge page.)
-    asked = " learn only when you are asked to (learn), else" if learns_itself(knowledge) else ""
+    learns = learns_itself(knowledge) and (tools is None or "learn" in tools)  # (else: its page)
+    asked = " learn only when you are asked to (learn), else" if learns else ""
     if text is None:
         return (
             told + f" You have no guide yet in this project:{asked} say you have not learned yet."

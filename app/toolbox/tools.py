@@ -295,8 +295,8 @@ CREATE_ROLE_SCHEMA = _fn(
         "knows": {
             "type": "string",
             "description": "Optional, for an expert (a role that carries a whole knowledge and "
-            "can be asked): what it knows, in a word or two (Stripe). It gets ask_user, learn and "
-            "lookup where your role has them; those two need a knowledge.",
+            "can be asked): what it knows, in a word or two (Stripe). It is given ask_user, learn "
+            "and lookup too; those two need a knowledge.",
         },
         "sources": {
             "type": "array",

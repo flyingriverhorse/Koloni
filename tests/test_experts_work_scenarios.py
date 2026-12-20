@@ -272,3 +272,26 @@ def test_its_tiles_alone_say_what_an_expert_and_a_knowledge_user_are_offered(
     assert calls["k"]["status"] == "failed"
     assert "lookup is not available: the Looker role uses no knowledge here" in calls["k"]["result"]
     assert "lookup" not in offered_to(model, "Mapper")
+
+
+def test_an_expert_an_agent_makes_gets_its_tiles_whatever_its_maker_holds(
+    make_client, wait_run, project_dir
+):
+    # k-uzman-kutucuk: create_role makes an expert with ask_user, learn and lookup ticked, also
+    # where the maker's own role has none of them (its learning reaches no web the maker cannot).
+    from tests.kept_helpers import OWN
+
+    docs(project_dir)
+    made = {"name": "Api expert", "tools": ["read_file"], "sources": ["docs/api.md"]}
+    client, _model = make_client([step(call("create_role", made, "r")), text("made")])
+    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
+    narrow = client.patch(
+        f"/api/roles/{lead['id']}", json={"tools": ["read_file", "create_role"]}, headers=OWN
+    )
+    assert narrow.status_code == 200, narrow.text
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="make an api expert")
+    snap = wait_run(client, cid, run_id)
+    (result,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "create_role"]
+    assert "It is an expert" in result, result
+    role = next(r for r in client.get("/api/roles").json() if r["name"] == "Api expert")
+    assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]

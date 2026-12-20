@@ -219,10 +219,9 @@ class RoomsMixin:
                     f"already has them with spawn_agent; or ask the user to tick them for the "
                     f"{ctx.role} role on the Agents page"
                 )
-            if known:  # (an expert's tiles to ask and learn it, where its maker holds them)
-                tools = effective_tools(
-                    [*tools, *(one for one in EXPERT_TILES if one in given)], None
-                )
+            if known:  # (an expert's tiles to ask, look up and learn - whatever its maker holds:
+                # its learning reaches no web its maker cannot, checked above)
+                tools = effective_tools([*tools, *EXPERT_TILES], None)
             project_id = session.get_one(Conversation, ctx.cid).project_id
             if existing := name_taken(session, name):
                 raise ToolError(_taken(session, existing))

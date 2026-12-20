@@ -295,10 +295,12 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
     the user to untick on its Tools tab: those tiles work only for a role that uses a knowledge."""
     if mode == knows.FULL:
         knows.one_expertise(session, role, row)
-    if mode is not None:
-        ticked = [roles.LEARN, roles.LOOKUP] if mode == knows.FULL else [roles.LOOKUP]
-        role.tools = [*role.tools, *(one for one in ticked if one not in role.tools)]
     was = role.knows or []
+    # (only as it is newly used, or newly in full: a tile the user unticked since stays so)
+    before = next((one["mode"] for one in was if one["knowledge_id"] == row.id), None)
+    ticked = [roles.LOOKUP] if mode is not None and before is None else []
+    ticked += [roles.LEARN] if mode == knows.FULL and before != knows.FULL else []
+    role.tools = [*role.tools, *(one for one in ticked if one not in role.tools)]
     if mode is None:
         role.knows = [one for one in was if one["knowledge_id"] != row.id]
     elif any(one["knowledge_id"] == row.id for one in was):  # (in its place)
