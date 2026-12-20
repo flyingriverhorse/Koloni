@@ -348,9 +348,9 @@ class JudgeMixin:
         push exactly where its tip no longer holds where it began -, or one made in it at the
         commit it began on or one after it; in a woken answer only the branch its chain's head
         began on) and, of such a branch, what it sends of other branches' work as the answer began
-        (`brought`, `push_judge.from_others`), that branch (`began`), what already went out in this answer (`gone`,
-        `RiskJudgeMixin._push_goes`), the subjects of the commits it sends (an agent's words,
-        masked as its stored messages are) and the files under .github among them
+        (`brought`, `push_judge.from_others`), that branch (`began`), what already went out in
+        this answer (`gone`, `RiskJudgeMixin._push_goes`), the subjects of the commits it sends
+        (an agent's words, masked as its stored messages are) and the files under .github among them
         (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
         request's own). git.Refused where git does not say what it sends."""
         root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
