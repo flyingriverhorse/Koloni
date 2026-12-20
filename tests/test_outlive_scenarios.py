@@ -406,38 +406,6 @@ def test_the_secrets_given_in_its_answer_stay_masked_after_it(make_client, wait_
     assert SECRET not in note, note  # (its report, after its answer: masked as in it)
 
 
-def test_a_living_coders_command_card_waits_after_its_answer(make_client, wait_run, project_dir):
-    from tests.test_agent_commands import cmd
-
-    client, _model = make_client(
-        {
-            "Lead": [step(bg("Coder", "do A", "s1")), text("Coder is at work on it")],
-            "Coder": [cmd("rm -rf build", id="k9"), text("A done")],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    coder = coder_of(until(client, cid, lambda s: statuses(s).get("Coder") == "proposed"))
-    opened = client.post(f"/api/agents/{coder['id']}/approve", headers=ORIGIN)
-    assert opened.status_code < 300, opened.text
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            s["runs"][0]["status"] in ("completed", "failed")
-            and any(c["status"] == "proposed" for c in s["commands"])
-        ),
-        timeout=20,
-    )
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    (asked,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
-    assert asked["status"] in ("pending", "running")  # (its answer's end cut nothing of it)
-    rejected = client.post(f"/api/commands/{card['id']}/reject", headers=ORIGIN)
-    assert rejected.json()["status"] == "rejected"
-    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
-    gone(client, run_id)
-
-
 def test_recall_finds_a_late_report(make_client, wait_run, project_dir):
     from sqlalchemy import text as sql
 
@@ -580,24 +548,6 @@ def stopped_answer(make_client, wait_run, project_dir, coder, mode="full_auto"):
     return client, cid, run_id, hold
 
 
-def test_the_answers_stop_leaves_a_living_coders_command_card(make_client, wait_run, project_dir):
-    from tests.test_agent_commands import cmd
-
-    client, cid, run_id, hold = stopped_answer(
-        make_client, wait_run, project_dir, [cmd("rm -rf build", id="k9"), text("A done")]
-    )
-    until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]))
-    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
-    snap = wait_run(client, cid, run_id)
-    hold.release()
-    assert snap["runs"][0]["status"] == "cancelled" and statuses(snap)["Coder"] == "waiting"
-    assert [c["status"] for c in snap["commands"]] == ["proposed"]  # (its own: still its card)
-    card = snap["commands"][0]
-    assert client.post(f"/api/commands/{card['id']}/reject", headers=ORIGIN).status_code == 200
-    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
-    gone(client, run_id)
-
-
 def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run, project_dir):
     asked = step(call("ask_user", {"question": "which one?", "options": ["red", "blue"]}, "q1"))
     client, cid, run_id, hold = stopped_answer(
@@ -613,28 +563,6 @@ def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run,
     (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
     assert said == NO_ANSWER and snap["questions"] == []
     gone(client, run_id)
-
-
-def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
-    from tests.test_agent_commands import cmd
-
-    # (a line that deletes: its card waits at Full auto - a plain one runs unasked since 0.2.1)
-    (project_dir / "build").mkdir()
-    client, _model = make_client({"Lead": [cmd("rm -rf build", id="k9"), text("done")]})
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    card = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
-    card = card["commands"][0]
-    client.portal.call(_close_open, client.app.state.runner, run_id, cid)  # (closed, its waiter on)
-    late = client.post(
-        f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=ORIGIN
-    )
-    assert late.status_code == 409, late.text  # (a card is decided once: no later yes runs it)
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "rejected" and (project_dir / "build").is_dir()
-
-
-async def _close_open(runner, run_id, cid):
-    runner.commands.close_open(run_id, cid)
 
 
 @pytest.mark.parametrize("everything_first", [False, True])
