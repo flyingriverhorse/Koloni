@@ -399,15 +399,23 @@ test('what the store hears is made again only where an array it reads is another
 })
 
 test('every command run where the judge could not look waits for its OK, whatever the why - not only no room', () => {
-  const unasked = (id: string, why: string, seen = false) =>
-    command(id, 'r1', { judged: { kind: 'risk', verdict: 'unasked', why, model: '', seen } as Command['judged'] })
+  const judged = (verdict: 'unasked' | 'fine', why: string, seen = false): Command['judged'] => ({
+    kind: 'risk',
+    verdict,
+    why,
+    model: '',
+    quote: '',
+    source: '',
+    seen,
+  })
+  const unasked = (id: string, why: string, seen = false) => command(id, 'r1', { judged: judged('unasked', why, seen) })
   const could = "KOLONİ's judge could not look ({why}): it ran on the agent's own reading"
   const commands = [
     unasked('k1', could.replace('{why}', 'no judge model answered')),
     unasked('k2', could.replace('{why}', 'it did not answer in time')),
     unasked('k3', could.replace('{why}', 'Fast: no room')),
     unasked('k4', could.replace('{why}', 'its answer could not be read'), true),
-    command('k5', 'r1', { judged: { kind: 'risk', verdict: 'fine', why: '', model: 'Fast · quick', seen: false } }),
+    command('k5', 'r1', { judged: judged('fine', '') }),
   ]
   expect(unaskedCommands(convState({ commands })).map(one => one.id)).toEqual(['k1', 'k2', 'k3'])
   expect(heardOf(null, convState({ commands }))).toBe('k1,k2,k3')
