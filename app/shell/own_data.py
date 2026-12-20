@@ -11,10 +11,13 @@ copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
 own variable (its environment is the line's), a link the line goes through (`command_facts
-.limit_at`). The rest of the runtime root is no such place (a project, a working copy, a log
-there), nor is the database's bare name in a line (`grep -r koloni.db app/`), nor the variable's
-name alone (`echo $KOLONI_RUNTIME_ROOT`). Where a line cannot be read - an interpreter's inline
-code, a word built from a variable - the database's file name is enough.
+.limit_at`). The runtime root itself is held too, and a folder above it where a line takes it
+whole (a recursive copy, search, archive, delete, a move: `_WHOLE`), and KOLONİ's own variable
+for it, as a word or in handed code (M3 of the security re-check: `grep -ra sk- <root>`, `cd
+<root>; cd data; cat *`). The rest of the runtime root is no such place (a project, a working
+copy, a log there), nor is the database's bare name in a line (`grep -r koloni.db app/`). Where a
+line cannot be read - an interpreter's inline code, a word built from a variable - the database's
+file name is enough.
 The file tools fence the whole runtime root already (`workspace.never`, OWN_RECORD).
 shortcut: a name the line builds as it runs (`'kol'+'oni.db'`, `$x$y`) is not read here - the judge
 reads such a line; read it if one is seen."""
@@ -30,13 +33,25 @@ from pathlib import Path
 
 from app.config import REPO_ROOT
 from app.shell.commands import _PARTS
-from app.workspace import home_of
+from app.workspace import far_or_device, home_of
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
-# and `no-hooks`, the hooks folder KOLONİ's own git is handed: a hook planted there runs unjudged.
-HELD = ("data", "cli-homes", "agy-home", "before-restore", "restore", "no-hooks")
+# and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
+# planted there runs unjudged), `server-homes` (a CLI's settings, its hooks among them) and
+# `local-server.json` (the program the Server tab starts - S2 of the security re-check).
+HELD = (
+    "data",
+    "cli-homes",
+    "agy-home",
+    "before-restore",
+    "restore",
+    "no-hooks",
+    "server-homes",
+    "local-server.json",
+)
 _HELD = re.compile(
-    r"(?i)^(?:data|cli-homes|agy-home|before-restore|no-hooks|restore(?:[.-][\w.-]*)?)$"
+    r"(?i)^(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes|local-server\.json"
+    r"|restore(?:[.-][\w.-]*)?)$"
 )
 # The database's file name: a word naming it runs only as a plain path landing outside (`_PLAIN`).
 _DB = re.compile(r"(?i)koloni\.db")
@@ -49,7 +64,6 @@ _VARIABLE = re.compile(
 )
 _NAMED = re.compile(r"(?i)koloni_runtime_root")
 # ...beside a held folder's name: code that builds a path into one from it.
-_HELD_WORD = re.compile(r"(?i)\b(?:data|cli-homes|agy-home|before-restore|restore|no-hooks)\b")
 _INTERPRETER = r"(?:\S*[\\/])?(?:python|py|node|deno|bun|ruby|perl|php)[\d.]*w?(?:\.exe)?"
 _FED = re.compile(rf"(?i)(?:^|[\s;&|(]){_INTERPRETER}\b[^\n]*?<<")
 _PIPED = re.compile(rf"(?i)\|\s*{_INTERPRETER}(?:\s|$)")
@@ -61,12 +75,29 @@ CODE = re.compile(
 )
 # What ends a path in a line (a word's own letters go on: `data2` is another folder).
 _END = r"(?![\w.-])"
+# ...and a runtime root named itself: its own end, or a `/` that ends the word.
+_ROOT_END = r"/?(?=$|[\s'\"`;&|()<>,{}*?])"
 # A word of a line: between spaces, chains, groups and redirections (its quotes in it).
 _WORD = re.compile(r"[^\s;&|()<>]+")
 # A brace's choices (`{data,x}`), as bash opens them.
 _BRACES = re.compile(r"\{([^{}]*,[^{}]*)\}")
+# A change of folder wherever it stands in a part (M3 of the security re-check): after `(` or `{`,
+# `builtin` / `command`, cmd's `/d`, a switch, a redirection after it.
 _CD = re.compile(
-    r"(?i)^\s*(?:cd|chdir|pushd|sl|set-location|push-location)\s+(?:-\w+\s+)?(\S+)\s*$"
+    r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|pushd|sl|set-location|push-location)"
+    r"(?:\s+(?:-\w+|/d))*\s+([^\s;&|()<>{}]+)"
+)
+# A part that takes a folder whole: a recursive copy, read, search, archive, change or delete, a
+# move (M3: a parent of the runtime root taken whole takes its keys with it).
+_OPTS = r"(?:\.exe)?(?:\s[^;&|\n]*?)?\s"
+_WHOLE = re.compile(
+    r"(?i)(?:^|[\s({])(?:tar|zip|7z|7za|rar|compress-archive|robocopy|xcopy|rsync|scp|find|rg|du"
+    r"|tree|mv|move|move-item|mi|ren|rename|rename-item|rd|rmdir)(?:\.exe)?(?=\s|$)"
+    r"|(?:^|[\s({])(?:cp|copy|copy-item|cpi|grep|egrep|zgrep|rm|del|erase|remove-item|ri|chmod"
+    rf"|chown|chgrp|select-string|sls|dir|gci|get-childitem){_OPTS}(?:-[a-z]*r|-recurse"
+    r"|--recursive|/s\b|/e\b)"
+    rf"|(?:^|[\s({{])cp{_OPTS}-[a-z]*a"  # (cp -a: an archive copy, recursive)
+    rf"|(?:^|[\s({{])ls{_OPTS}(?-i:-[a-zA-Z]*R)"  # (ls -R, not ls -r: that is a reverse sort)
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?home\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
@@ -104,14 +135,17 @@ def _roots(configured: str) -> tuple[str, ...]:
     )
 
 
-def held(path: str, runtime: Path | None = None) -> bool:
-    """Whether an absolute path is in, or is, one of the folders of a runtime root that hold the
-    database and the keys (`_HELD`) - by its words, nothing looked up; a wildcard in it that may
-    open one (`../../d*`, `*/koloni.db`) too."""
+def held(path: str, runtime: Path | None = None, whole: bool = False) -> bool:
+    """Whether an absolute path is a runtime root, or is in, or is, one of its folders that hold
+    the database and the keys (`_HELD`) - by its words, nothing looked up; a wildcard in it that
+    may open one (`../../d*`, `*/koloni.db`) too; and, where the path is taken whole (`whole`: a
+    recursive copy, search, archive, delete, a move), a folder that holds a runtime root."""
     configured = str(runtime) if runtime else os.environ.get("KOLONI_RUNTIME_ROOT", "")
     landed = _plain(path)
     wild = glob.has_magic(landed)
     for root in _roots(configured):
+        if landed == root or (whole and root.startswith(landed + "/")):
+            return True
         if landed.startswith(root + "/") and _HELD.match(landed[len(root) + 1 :].split("/")[0]):
             return True
         if wild and any(_matches(landed, f"{root}/{name}") for name in HELD):
@@ -156,6 +190,18 @@ def _unread_code(line: str) -> str:
     return "\n".join([*code, line if _PIPED.search(line) else line[fed.end() :] if fed else ""])
 
 
+def _spelt_in(line: str, roots: tuple[str, ...]) -> bool:
+    """Whether a runtime root, or a held folder in it, is spelt out anywhere in a line's text."""
+    text = line.replace("\\", "/").casefold()
+    for top in roots:
+        if re.search(re.escape(top) + _ROOT_END, text):
+            return True  # (the root itself named)
+        found = re.finditer(re.escape(top) + r"/([\w.-]+)" + _END, text)
+        if any(_HELD.match(one[1]) for one in found):
+            return True
+    return False
+
+
 def reaches(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s: its folder's `cd` first) reaches KOLONİ's own data (`held`, of
     this app's `runtime`, else as KOLONI_RUNTIME_ROOT says; and the checkout's own): such a
@@ -167,24 +213,35 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     configured = str(runtime) if runtime else os.environ.get("KOLONI_RUNTIME_ROOT", "")
     roots = _roots(configured)
     code = _unread_code(line)
-    if _DB.search(code) or (_NAMED.search(code) and _HELD_WORD.search(code)):
+    if _DB.search(code) or _NAMED.search(code):
         return True
-    text = line.replace("\\", "/").casefold()
-    for top in roots:
-        for found in re.finditer(re.escape(top) + r"/([\w.-]+)" + _END, text):
-            if _HELD.match(found[1]):
-                return True
+    if _spelt_in(line, roots):
+        return True
     own = configured or str(REPO_ROOT / "runtime")
     here = os.path.abspath(root) if root is not None else None
     for part in _PARTS.split(line):
+        whole = bool(_WHOLE.search(part))
         for word in _WORD.findall(part):
             for spelt in _spellings(word, own):
                 if _DB.search(spelt) and not _PLAIN.fullmatch(spelt):
                     return True  # (a word the shell builds or widens, naming the database)
                 if here is None and not os.path.isabs(spelt):
                     continue
-                if held(os.path.join(here or "", spelt), runtime):
+                if held(os.path.join(here or "", spelt), runtime, whole):
                     return True
         if here is not None and (moved := _CD.match(part)):
-            here = os.path.join(here, home_of(moved[1].strip("'\"")))
+            here = os.path.join(here, _spellings(moved[1], own)[0])
+            if _really_held(here, runtime):
+                return True
     return False
+
+
+def _really_held(folder: str, runtime: Path | None) -> bool:
+    """Whether a folder a line moves to is held where it really is (a link `r` to the runtime
+    root: `cd r; cd data; cat *`) - a share's or a device's never looked up. Blocking."""
+    if far_or_device(folder):
+        return False
+    try:
+        return held(os.path.realpath(folder), runtime)
+    except (OSError, ValueError):
+        return False

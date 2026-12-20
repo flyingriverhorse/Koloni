@@ -73,8 +73,8 @@ export function ScriptsLeave({
         <span>
           Run the scripts of {skill.name} without asking
           <span id={`${id}-note`} className="choice-note">
-            Saying yes to this is agreeing to run them. Any other command is asked about as before, and once a file of
-            the skill has changed since it was added its scripts are asked about too.
+            Saying yes to this is agreeing to run them. Any other command goes to Full auto’s judge as before, and once
+            a file of the skill has changed since it was added its scripts go to the judge too, told so.
           </span>
         </span>
       </label>

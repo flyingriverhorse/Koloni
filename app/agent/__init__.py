@@ -3301,9 +3301,9 @@ class AgentRunner(
             return await self._command_later(ctx, call_id, request, args)
         run_id, cid = ctx.run_id, ctx.cid
         # A skill's script is a command, with the leave the user gave the skill.
-        unasked = False
+        unasked, told = False, []
         if request.name == "run_skill_script":
-            args, unasked = self._skill_script(ctx, args)
+            args, unasked, told = self._skill_script(ctx, args)
         # Where it runs: the project, or its working copy (made by its first command).
         owner = self._works_in(ctx)
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
@@ -3315,12 +3315,12 @@ class AgentRunner(
         place = made.root if made else None if owner else ws.root
         found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
         free = bool(found and found["allowed"])
-        noted = self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
+        told += self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
         # (a sub-agent's first command: its copy is made only once it may run - the judge looks
         # at the project's tree, and a harm's "fine" holds in the copy only where what it names
         # is as the judge saw it: `CommandRunner.run`, K3)
         context = [
-            *noted,
+            *told,
             *self._command_context(
                 ctx, planned.command, planned.cwd_rel, owner, linked, made.root if made else None
             ),

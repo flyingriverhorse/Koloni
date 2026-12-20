@@ -12,6 +12,7 @@ import pytest
 
 from app.agent import Ctx
 from app.extensions import skills
+from app.shell.command_facts import SKILL_CHANGED
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN
@@ -315,6 +316,8 @@ def test_a_skill_changed_since_it_was_copied_has_its_scripts_judged(
     (refused,) = snap["commands"]
     assert refused["status"] == "refused" and executor.started == []
     assert len(asked) == 1 and "check.py" in asked[0], asked
+    # (S7: what KOLONİ measured is told - the skill changed since it was copied)
+    assert ("skill", SKILL_CHANGED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
 
 
 def test_python_scripts_run_without_writing_bytecode_into_the_store(tmp_path):
