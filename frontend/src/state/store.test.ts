@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { appSettings, conversation, run, userMessage } from '../test-fixtures'
+import { agent, appSettings, conversation, fileChange, run, userMessage } from '../test-fixtures'
 import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
@@ -38,6 +38,7 @@ const snapshot = (id: string) => ({
   runs: [],
   tool_calls: [],
   file_changes: [],
+  agents: [],
   board_posts: [],
   last_event_id: 3,
 })
@@ -362,6 +363,30 @@ test('the Changes window opens when a run stops to ask about a file change, not 
   source.emit('file_change.created', { ...change, id: 'f3', path: 'b.py', status: 'proposed' }, '11')
   expect(useApp.getState().filesOpen).toBe(false)
   source.emit('run.updated', waiting, '12')
+  expect(useApp.getState().filesOpen).toBe(true)
+  expect(useApp.getState().filesAt.key).toBe('b.py')
+})
+
+test('a background agent that outlived its answer and stops to ask about a change brings it up; its direct edits do not', async () => {
+  // (review: its run is over - the backend keeps an over run's status, so no run.updated says it waits - and the
+  // Workspace never showed the change; the card still asked in the chat)
+  await useApp.getState().openConversation('a')
+  const source = FakeEventSource.open()[0]
+  source.emit('run.updated', { id: 'r', conversation_id: 'a', status: 'completed' }, '4')
+  const coder = agent('r', 'running', { id: 'coder', depth: 1 })
+  source.emit('agent.created', coder, '5')
+  // (a direct edit in its copy: proposed as it comes, applied at once)
+  source.emit('file_change.created', fileChange('f1', 'r', { agent_id: 'coder', status: 'proposed' }), '6')
+  source.emit('file_change.updated', fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' }), '7')
+  expect(useApp.getState().filesOpen).toBe(false)
+  // (one it asks about: it waits on it)
+  source.emit(
+    'file_change.created',
+    fileChange('f2', 'r', { agent_id: 'coder', status: 'proposed', path: 'b.py' }),
+    '8',
+  )
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('agent.updated', { ...coder, status: 'waiting' }, '9')
   expect(useApp.getState().filesOpen).toBe(true)
   expect(useApp.getState().filesAt.key).toBe('b.py')
 })
