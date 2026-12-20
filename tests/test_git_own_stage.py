@@ -87,7 +87,11 @@ def test_its_function_beside_the_users_unfinished_block_is_staged_alone(
         users(repo, TODO + HEAD + OWN)
     disk = (repo / "lib.js").read_bytes()
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
-    assert said.startswith("Staged your own changes in lib.js (1 changed part); the rest stays")
+    assert said == (
+        "Staged your own changes in lib.js (1 changed part) as KOLONİ's record has them; the rest "
+        "stays uncommitted in the file: lines 1-4 (git diff -- lib.js shows it). Look at git diff "
+        "--cached -- lib.js before you commit."
+    ), said
     assert index(repo) == (HEAD + OWN).encode(), index(repo)
     assert (repo / "lib.js").read_bytes() == disk  # (the folder's file untouched)
     assert "+// TODO(me): not finished" in run(repo, "diff", "--", "lib.js")

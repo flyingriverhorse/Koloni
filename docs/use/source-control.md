@@ -324,8 +324,11 @@ you picked its lines yourself. KOLONİ builds that itself from its record of the
 of each): the file as git's index holds it, with the Orchestrator's writes since then put on it - each changed
 run of lines where it still stands unchanged there, a new line beside the one it followed or came before - and
 writes that to the index alone (no hook, no filter); the file in your folder is not touched, and `git diff`
-shows what stays. Its answer says what it did: "Staged your own changes in lib/text.js (1 changed part); the rest
-stays uncommitted in the file: lines 1-4 (git diff -- lib/text.js shows it)." Its line is `git add --patch --
+shows what stays. Its answer says what it did and that it is as KOLONİ's record has the chat's writes: "Staged your
+own changes in lib/text.js (1 changed part) as KOLONİ's record has them; the rest stays uncommitted in the file:
+lines 1-4 (git diff -- lib/text.js shows it). Look at git diff --cached -- lib/text.js before you commit." - where
+lines repeat right beside your edits, which lines its change took is not always certain, so it looks before it
+commits. Its line is `git add --patch --
 lib/text.js`, ordinary local git: at Full auto it runs with no card. A file whose change is all its own is staged
 whole, as a plain `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this
 chat"). Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence - the

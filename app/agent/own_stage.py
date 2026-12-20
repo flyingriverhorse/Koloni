@@ -61,12 +61,18 @@ WHY_MANY = (
     "whose"
 )
 WHY_NONE = "no change of yours is left in it beyond what git holds already"
-# What the tool says of each file (`staged`).
+# What the tool says of each file (`staged`): as KOLONİ's record has them - where lines repeat
+# beside the user's edits, a reading of its change is not always read (`_readings`), so the model is
+# told to look (a check it can make).
+LOOK = " Look at git diff --cached -- {path} before you commit."
 OWN_STAGED = (
-    "Staged your own changes in {path} ({n} changed part{s}); the rest stays uncommitted in the "
-    "file: {rest} (git diff -- {path} shows it)."
+    "Staged your own changes in {path} ({n} changed part{s}) as KOLONİ's record has them; the rest "
+    "stays uncommitted in the file: {rest} (git diff -- {path} shows it)." + LOOK
 )
-OWN_WHOLE = "Staged your own changes in {path} ({n} changed part{s}): the whole of its change."
+OWN_WHOLE = (
+    "Staged your own changes in {path} ({n} changed part{s}) as KOLONİ's record has them: the "
+    "whole of its change." + LOOK
+)
 NOT_STAGED = "{path}: nothing of it was staged - {why}."
 OTHER_WAY = (
     " To commit only your own lines, stage a patch of them with a command (git apply --cached - "
