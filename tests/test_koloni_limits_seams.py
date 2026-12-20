@@ -284,6 +284,8 @@ SHAPES = {
     + " "
     + "a" * 1000,
     "pipes": "a" + "|a" * 7990,
+    "pipes of two words": "a b|" * 4000,
+    "pipes of a dot-wildcard": "x .k*|" * 2600,
     "cds": "cd a; cd ..; " * 150 + "rm -rf .koloni",
     "one word": "a" * 12000,
     "many commands": " ".join(["rm -rf x;"] * 1600),
