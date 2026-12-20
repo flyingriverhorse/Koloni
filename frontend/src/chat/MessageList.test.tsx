@@ -1851,7 +1851,7 @@ test('KOLONİ’s line of a push not sent stays in sight beside the fold', () =>
   expect(fold).not.toContainElement(screen.getByText(line))
 })
 
-test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, stay in sight beside the fold', () => {
+test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, and of the Orchestrator’s word on an /evolve stay in sight beside the fold', () => {
   const said = (id: string, content: string): Message => ({
     ...assistantMessage(id, 'r', content),
     role: 'koloni',
@@ -1861,13 +1861,13 @@ test('KOLONİ’s lines of a question nobody answered, or told to ask in its rep
   const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
   const inReply =
     'Coder asked while the Orchestrator waited for its reply: "Strict or lenient?" - it was told to ask in its reply.'
-  const lines = [said('k1', unanswered), said('k2', inReply), said('k3', 'Tester was not opened.')]
+  const [again, ended] = ['Evolve: round 2 of 3 opened by the Orchestrator - why.', 'Evolve ended after round 1 of 3.']
+  const lines = [unanswered, inReply, 'Tester was not opened.', again, ended].map((one, at) => said(`k${at}`, one))
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
   )
   const fold = container.querySelector('details.turn-steps') as HTMLElement
-  expect(fold).not.toContainElement(screen.getByText(unanswered))
-  expect(fold).not.toContainElement(screen.getByText(inReply))
+  for (const line of [unanswered, inReply, again, ended]) expect(fold).not.toContainElement(screen.getByText(line))
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
