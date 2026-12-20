@@ -96,7 +96,8 @@ unread and how many things wait for you.
   the **Plan first** switch - see [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan
   first is on, the level reads "Full auto · plan"), **Auto-read**, **Dictate** and **Send**.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
-  how many things wait elsewhere ("2 more wait elsewhere"), which opens Ready for you.
+  how many things wait elsewhere in this project ("2 more wait elsewhere"; every project's in a plain chat or with
+  **All projects** picked on Chats), which opens Ready for you.
 - No settings under the box (0.1.11): each of a chat's own is set where it is used
   ([a chat's own settings](../settings.md#this-chat)) - its folders with the
   [folder button](#the-folder-button), a page's scripts over the page's preview in the

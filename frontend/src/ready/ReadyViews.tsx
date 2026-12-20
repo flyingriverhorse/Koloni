@@ -10,7 +10,7 @@ import { wouldReplace } from '../memory/memoryText'
 import { Proposal, Suggestion } from '../memory/records'
 import type { Waiting as WaitingRow } from '../chat/waiting'
 import type { ConvState } from '../state/applyEvent'
-import { useApp } from '../state/store'
+import { scopeOf, useApp } from '../state/store'
 import { Decisions } from './Decisions'
 import { readySentence } from './decisionLog'
 import { Cell } from '../shell/Cell'
@@ -453,6 +453,8 @@ export function ReadyPage({
   todoOpen?: number | null
 }) {
   const tab = useApp(s => s.readyTab)
+  // (Its chats are the open project's, as Chats says it: All projects there shows every one's.)
+  const scoped = useApp(s => scopeOf(s) !== null)
   const panelOf = (of: WorkTab) => ({
     id: `work-panel-${of}`,
     role: 'tabpanel',
@@ -468,7 +470,7 @@ export function ReadyPage({
       <div {...panelOf('ready')} className="ready-left">
         {/* (Its name first: Ready for you, then the hour's greeting.) */}
         <h2 className="ready-greet">
-          <span className="ready-eyebrow">Ready for you</span> {greeting()}
+          <span className="ready-eyebrow">Ready for you{scoped && ' · this project'}</span> {greeting()}
         </h2>
         <p className="ready-said">{readySentence(items.length)}</p>
         <WaitingPart items={items} openChat={openChat} />

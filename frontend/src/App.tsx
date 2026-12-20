@@ -183,7 +183,7 @@ export function App() {
   const drafter = useApp(s => s.drafter)
   const stories = useApp(s => s.stories)
   const chatList = useApp(s => s.conversations)
-  // What waits for your word anywhere (tek-ev §1): the rail's badge, the panel and the page.
+  // What waits for your word in the project shown (tek-ev §1; `scopeOf`): the rail's badge, the panel and the page.
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
   const readyChats = useApp(s => s.readyChats)
@@ -306,6 +306,9 @@ export function App() {
   useEffect(() => {
     if (projectId) void useApp.getState().loadBacklog()
   }, [projectId, backlogWaiting])
+  // The waiting chats of the project now shown (another project opened, All projects picked) read at once, not at the
+  // Board's next reading: Ready for you reads only those shown (`loadReadyChats`).
+  useEffect(() => void useApp.getState().loadReadyChats(), [scope])
   // ...and the memory again as a turn of the folder ends - in any chat: what it put forward waits on Ready for you.
   const turnsEnded = turnsEndedOf(board)
   useEffect(() => {
