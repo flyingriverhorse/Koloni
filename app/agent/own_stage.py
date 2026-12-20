@@ -131,8 +131,9 @@ def _applied(target: list[str], before: list[str], after: list[str]) -> list[str
         prev = at.get(i1 - 1) if i1 else -1
         nxt = at.get(i2) if i2 < len(before) else len(target)
         inner = [at.get(i) for i in range(i1, i2)]
-        if inner and None not in inner and inner == list(range(inner[0], inner[0] + len(inner))):
-            edits.append((inner[0], inner[0] + len(inner), after[j1:j2]))  # (there, unchanged)
+        first = inner[0] if inner else None
+        if first is not None and inner == list(range(first, first + len(inner))):
+            edits.append((first, first + len(inner), after[j1:j2]))  # (there, unchanged)
         elif (
             all(one is None for one in inner)
             and prev is not None
@@ -141,9 +142,9 @@ def _applied(target: list[str], before: list[str], after: list[str]) -> list[str
         ):
             continue  # (there already, as it has it: a write committed since, or done twice)
         elif not inner and (prev is None or nxt is None or nxt == prev + 1):
-            if prev is None and nxt is None:
-                raise Unclear(j1 + 1)
             spot = prev + 1 if prev is not None else nxt
+            if spot is None:  # (neither line beside it stands unchanged)
+                raise Unclear(j1 + 1)
             edits.append((spot, spot, after[j1:j2]))  # (beside the line it still has)
         else:
             raise Unclear(j1 + 1)
@@ -307,7 +308,15 @@ def put(root: Path, path: str, content: bytes, mode: str, no_hooks: Path) -> Non
     exe, _folder = git.repository(root)
     off = git._no_filters(root, exe, git.SHORT_SECONDS)
     code, out, said = git._fed(
-        root, exe, content, "hash-object", "-w", "--no-filters", "--stdin", **off
+        root,
+        exe,
+        content,
+        "hash-object",
+        "-w",
+        "--no-filters",
+        "--stdin",
+        seconds=git.SHORT_SECONDS,
+        **off,
     )
     if code != 0:
         raise git.Refused(f"git hash-object failed: {git._text(out, said)[-git.TAIL :]}")
@@ -315,7 +324,15 @@ def put(root: Path, path: str, content: bytes, mode: str, no_hooks: Path) -> Non
     line = f"{mode} {blob}\t".encode() + path.encode("utf-8", "surrogateescape") + b"\0"
     with git._hookless(no_hooks) as hooks:
         code, out, said = git._fed(
-            root, exe, line, *hooks, "update-index", "-z", "--index-info", **off
+            root,
+            exe,
+            line,
+            *hooks,
+            "update-index",
+            "-z",
+            "--index-info",
+            seconds=git.SHORT_SECONDS,
+            **off,
         )
     if code != 0:
         raise git.Refused(f"git update-index failed: {git._text(out, said)[-git.TAIL :]}")
