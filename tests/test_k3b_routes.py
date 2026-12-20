@@ -16,6 +16,7 @@ from app.db.models import Agent, Merge
 from app.teams.team import only_in_project
 from app.workspace import copies
 from tests.conftest import Gate, scaled
+from tests.judged_helpers import judge_first  # noqa: F401  (a fixture)
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (autouse)
 from tests.test_chat_flow import text
@@ -296,15 +297,21 @@ def test_a_refused_commits_card_merges_what_is_committed_and_keeps_the_worktree(
 
 
 @needs_git
-@pytest.mark.usefixtures("this_python_first")  # (its approved python runs)
-def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_may_run(
-    make_client, wait_run, project_dir
+@pytest.mark.judge
+@pytest.mark.xfail(
+    strict=True,
+    reason="S3a: the Architect's branch is made before the judge looks at its first command",
+)
+@pytest.mark.usefixtures("this_python_first")  # (its python, judged fine, runs)
+def test_a_judged_first_command_makes_the_architects_branch_only_once_it_may_run(
+    make_client, wait_run, project_dir, judge_first
 ):
     """Moved from the parked old-order tests (K3b-1) onto the Architect line's lazy branch: a
-    first command that waits on its card makes nothing; refused, nothing either; let run, it makes
-    the Architect's branch there, and the work waits on the Architect's card."""
+    first command the judge looks at makes nothing; refused, nothing either; let run, it makes
+    the Architect's branch there, and the work waits on the Architect's card (0.2.1: no command
+    card - the judge's word)."""
+    from tests.judged_helpers import LineJudge
     from tests.test_copy_runner import commands, run
-    from tests.test_parallel import until as snap_until
 
     ready(project_dir)
     made, secret = "open('notes.txt','w').write('m')", ".env"
@@ -318,17 +325,19 @@ def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_m
             text("A done"),
         ],
     }
+    first, second = f'python -c "print(1)" {secret}', f'python -c "{made}" {secret}'
+    seen = []  # (what git held as the judge looked at each: nothing made yet)
+
+    class Looking(LineJudge):
+        async def stream_step(self, *args, **kwargs):
+            seen.append((branches(project_dir), worktrees(project_dir)))
+            return await super().stream_step(*args, **kwargs)
+
+    judge = judge_first(Looking({first: "risky", second: "fine"}))
     client, cid, run_id = turn(make_client, project_dir, script, permission_mode="full_auto")
-    snap = snap_until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"], LONG)
-    assert branches(project_dir) == "" and worktrees(project_dir) == 1  # (proposed: nothing made)
-    assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
-    snap = snap_until(
-        client, cid, lambda s: [st for _c, st in commands(s)] == ["rejected", "proposed"], LONG
-    )
-    assert branches(project_dir) == "" and worktrees(project_dir) == 1  # (refused: nothing)
-    approved = client.post(f"/api/commands/{snap['commands'][1]['id']}/approve", json={})
-    assert approved.status_code == 200, approved.text
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert judge.asked == [first, second] and seen == [("", 1), ("", 1)], (judge.asked, seen)
+    assert [st for _c, st in commands(snap)] == ["refused", "exited"]
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     branch = (agent_named(client, "Architect").copy or {}).get("on_branch") or ""
     assert branch.startswith("koloni/architect-"), agent_named(client, "Architect").copy

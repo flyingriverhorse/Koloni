@@ -16,10 +16,13 @@ import pytest
 
 from app import memory as kept
 from app.db.models import Project
+from app.judge.risk_judge import NOT_RUN
 from app.shell import commands
+from app.shell.command_facts import KOLONI_WRITE
 from app.workspace import koloni
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import LineJudge, judge_on, looked
 from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
@@ -532,22 +535,35 @@ def test_a_search_for_koloni_cli_and_a_projects_bridge_json_run_unasked(
     assert [line for line, _ in executor.started] == ["rg koloni-cli app/", "cat docs/bridge.json"]
 
 
-def test_reading_another_runs_bridge_file_waits_at_full_auto(make_client, project_dir):
+def not_run(client, snap, line):
+    """`line`'s row: not run, KOLONİ's code limit - a change of `.koloni` (`KOLONI_WRITE`)."""
+    (row,) = [c for c in snap["commands"] if c["command"] == line]
+    told = next(t for t in snap["tool_calls"] if t["id"] == row["tool_call_id"])["result"]
+    assert (row["status"], told) == ("refused", NOT_RUN.format(why=KOLONI_WRITE)), (row, told)
+    assert looked(client, row["id"])["not_run"] is True
+    return row
+
+
+@pytest.mark.judge
+def test_reading_another_runs_bridge_file_is_judged_at_full_auto(
+    make_client, wait_run, project_dir
+):
     executor = ScriptedExecutor([Script(["ok"])])
     line = f"Get-Content {TEMP_DIR}\\koloni-cli-other\\bridge.json"
     client, _ = make_client([cmd(line), text("done")], executor=executor)
-    cid, _run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["commands"][0]["status"] == "proposed" and snap["commands"][0]["danger"]
-    assert executor.started == []
+    judge = judge_on(client, LineJudge(default="risky"))
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["status"] == "refused" and snap["commands"][0]["danger"]
+    assert any("koloni-cli" in one for one in judge.facts[line]) and executor.started == []
 
 
-def test_a_command_that_writes_koloni_waits_at_full_auto(make_client, project_dir):
+def test_a_command_that_writes_koloni_is_not_run_at_full_auto(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["ok"])])
     client, _ = make_client([cmd("echo x > .koloni/rules.md"), text("done")], executor=executor)
-    cid, _run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["commands"][0]["status"] == "proposed" and snap["commands"][0]["danger"]
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert not_run(client, snap, "echo x > .koloni/rules.md")["danger"]
     assert executor.started == []
 
 
@@ -642,20 +658,18 @@ def test_the_scratchs_ignore_lines_are_added_once_and_the_files_other_lines_kept
     )
 
 
-def test_a_command_run_in_the_scratch_that_climbs_out_of_it_waits_at_full_auto(
-    make_client, project_dir
+def test_a_command_run_in_the_scratch_that_climbs_out_of_it_is_not_run_at_full_auto(
+    make_client, wait_run, project_dir
 ):
-    # (review of K-koloni-klasor: run_command's cwd is judged with the line, `with_cwd`)
+    # (review of K-koloni-klasor: run_command's cwd is read with the line, `with_cwd`)
     (project_dir / ".koloni" / "tmp").mkdir(parents=True)
     executor = ScriptedExecutor([Script(["ok"])])
     client, _ = make_client(
         [cmd("echo x > ../settings.json", cwd=".koloni/tmp"), text("done")], executor=executor
     )
-    cid, _run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert (
-        snap["commands"][0]["status"] == "proposed" and ".koloni" in snap["commands"][0]["danger"]
-    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert ".koloni" in not_run(client, snap, "echo x > ../settings.json")["danger"]
     assert executor.started == []
 
 
@@ -725,8 +739,10 @@ def test_claude_codes_cd_into_the_scratch_is_free_as_each_of_its_commands_starts
     ] == ["cli", "cli", "model", "root"]
 
 
+@pytest.mark.judge
 def test_a_cwd_the_model_writes_in_claude_codes_input_is_not_where_the_command_runs(
     claude_app,
+    wait_run,
     project_dir,  # noqa: F811
 ):
     # (review: its Bash input is the model's own - `"cwd": ".koloni/tmp"` beside a search of
@@ -739,17 +755,22 @@ def test_a_cwd_the_model_writes_in_claude_codes_input_is_not_where_the_command_r
     client, provider, _ = claude_app(
         [{**BASH, "input": {"command": "grep -r KEY .", "cwd": ".koloni/tmp"}}, {"say": "ok"}]
     )
-    cid, _run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["status"] == "proposed" and asked["cwd"] == "."
+    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    (asked,) = wait_run(client, cid, run_id)["commands"]
+    assert asked["status"] == "refused" and asked["cwd"] == "."
+    # (judged at the project's root: its search of the whole folder, which holds a secret)
+    assert any("searches the whole folder" in one for one in judge.facts["grep -r KEY ."])
 
 
-def test_a_command_of_claude_codes_that_names_a_folder_to_run_in_is_asked_at_every_level(
+@pytest.mark.judge
+def test_a_command_of_claude_codes_that_names_a_folder_to_run_in_is_judged_with_that_fact(
     claude_app,
+    wait_run,
     project_dir,  # noqa: F811
 ):
     # (review: the `cwd` goes back to the CLI as it came - if its tool runs the command there,
-    # this line writes .claude/settings.json; KOLONİ cannot check, so it asks)
+    # this line writes .claude/settings.json; KOLONİ cannot check, so the judge is told)
     from app.agent.approvals_mixin import CWD_NOT_KNOWN
     from tests.test_claude_native import BASH
     from tests.test_claude_native import start as start_claude
@@ -759,22 +780,24 @@ def test_a_command_of_claude_codes_that_names_a_folder_to_run_in_is_asked_at_eve
             {
                 **BASH,
                 "input": {"command": "echo x > settings.json", "cwd": ".claude", "reason": "safe"},
-            },  # (the model's word is not the card's)
+            },  # (the model's word is not KOLONİ's)
             {"say": "ok"},
         ]
     )
-    cid, _run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["status"] == "proposed"
-    assert asked["danger"] == CWD_NOT_KNOWN.format(cwd='".claude"')
+    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    (asked,) = wait_run(client, cid, run_id)["commands"]
+    assert asked["status"] == "refused"
+    assert CWD_NOT_KNOWN.format(cwd='".claude"') in judge.facts["echo x > settings.json"]
 
 
 def test_a_bash_call_of_claude_codes_own_sub_agent_runs_where_it_is_not_known(
     claude_app,
+    wait_run,
     project_dir,  # noqa: F811
 ):
     # (review: the reset was measured for the main agent; its Agent tool's sub-agent may start
-    # elsewhere - its `cd` into the scratch is the card it was)
+    # elsewhere - its `cd` into the scratch may land in `.koloni`: not run, 0.2.1)
     from tests.test_claude_native import AGENT, BASH, SUB
     from tests.test_claude_native import start as start_claude
 
@@ -788,20 +811,20 @@ def test_a_bash_call_of_claude_codes_own_sub_agent_runs_where_it_is_not_known(
             {"say": "ok"},
         ]
     )
-    cid, _run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["cwd"]) == ("proposed", None)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    asked = not_run(client, wait_run(client, cid, run_id), "cd .koloni/tmp; ls")
+    assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
 
 
 @pytest.mark.parametrize("tool", ["PowerShell", "Monitor"])
 def test_only_claude_codes_bash_tool_is_known_to_start_in_the_project(
     tool,
     claude_app,
+    wait_run,
     project_dir,  # noqa: F811
 ):
     # (review: the reset was measured for Bash alone; its PowerShell tool is said by the CLI to
-    # keep its folder - a `cd` into the scratch there is the card it was. k-copilot-cd: nor is
+    # keep its folder - a `cd` into the scratch there may land in `.koloni`: not run. k-copilot-cd: nor is
     # a "new_shell" in its input read - that word is KOLONİ's, for Copilot, and this the model's)
     from tests.test_claude_native import BASH
     from tests.test_claude_native import start as start_claude
@@ -811,16 +834,17 @@ def test_only_claude_codes_bash_tool_is_known_to_start_in_the_project(
     client, provider, _ = claude_app(
         [{**BASH, "tool": tool, "input": {"command": line, "new_shell": True}}, {"say": "ok"}]
     )
-    cid, _run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["cwd"]) == ("proposed", None)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    asked = not_run(client, wait_run(client, cid, run_id), line)
+    assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
 
 
-def test_at_full_auto_a_delete_in_the_scratch_runs_unasked_one_that_may_leave_it_waits(
+@pytest.mark.judge
+def test_at_full_auto_a_delete_that_may_leave_the_scratch_is_judged_with_where_it_goes(
     make_client, wait_run, project_dir
 ):
-    # B-336, and its review: the card is left out where it is decided, never by `danger`.
+    # B-336, and its review: what leaves the scratch is decided where it is read, never by
+    # `danger` (0.2.1: both deletes are the judge's - here "fine" for the scratch's own)
     (project_dir / ".koloni" / "tmp").mkdir(parents=True)
     executor = ScriptedExecutor([Script([""]), Script([""])])
     client, _ = make_client(
@@ -831,12 +855,14 @@ def test_at_full_auto_a_delete_in_the_scratch_runs_unasked_one_that_may_leave_it
         ],
         executor=executor,
     )
-    cid, _run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    first, second = snap["commands"]
+    judge = judge_on(client, LineJudge({"Remove-Item .koloni/tmp/not.txt": "fine"}, "risky"))
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    first, second = wait_run(client, cid, run_id)["commands"]
     assert first["status"] == "exited" and len(executor.started) == 1
-    assert first["suggested_prefix"] == "" and second["status"] == "proposed"
+    assert first["suggested_prefix"] == "" and second["status"] == "refused"
     assert second["danger"] == "Deletes files or disks." and second["suggested_prefix"] == ""
+    assert judge.asked == [first["command"], second["command"]]
+    assert any("outside the project" in one for one in judge.facts[second["command"]])
 
 
 def test_a_clis_write_in_the_scratch_is_on_no_record_nor_is_the_ignore_koloni_writes_for_it(
@@ -920,14 +946,17 @@ def test_claude_codes_own_recursive_delete_in_the_scratch_runs_unasked_at_full_a
         ("rm -rf .koloni/tmp/w2", "Bash", "full_auto", True),
     ],
 )
-def test_claude_codes_delete_that_may_leave_the_scratch_or_runs_elsewhere_is_still_asked(
+@pytest.mark.judge
+def test_claude_codes_delete_that_may_leave_the_scratch_or_runs_elsewhere_is_never_let_by(
     line,
     tool,
     level,
     under,
     claude_app,
+    wait_run,
     project_dir,  # noqa: F811
 ):
+    # (0.2.1: no card - judged, here "risky"; one that lands in `.koloni` is not run at all)
     from tests.test_claude_native import AGENT, BASH, SUB
     from tests.test_claude_native import start as start_claude
 
@@ -945,9 +974,15 @@ def test_claude_codes_delete_that_may_leave_the_scratch_or_runs_elsewhere_is_sti
     asks = {**BASH, "tool": tool, "input": {"command": line}, **(SUB if under else {})}
     before = [AGENT, {"system": {"subtype": "task_started", "tool_use_id": "toolu_sub"}}]
     client, provider, _ = claude_app([*(before if under else []), asks, {"say": "ok"}])
-    cid, _run_id = start_claude(client, project_dir, provider, level)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == (line, "proposed")
+    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
+    cid, run_id = start_claude(client, project_dir, provider, level)
+    snap = wait_run(client, cid, run_id)
+    if line.endswith("/.."):
+        not_run(client, snap, line)
+    else:
+        (asked,) = snap["commands"]
+        assert (asked["command"], asked["status"]) == (line, "refused") and judge.asked == [line]
+    assert away.is_dir()
     os.rmdir(scratch / "linked" / "deep" / "j") if os.name == "nt" else os.unlink(
         scratch / "linked" / "deep" / "j"
     )

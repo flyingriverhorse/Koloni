@@ -132,23 +132,27 @@ def test_a_rule_for_such_a_word_does_not_let_its_line_past_the_judge(
     wait_run,
     project_dir,
 ):
-    # (At Full auto a rule lifts no card; a narrow one lets its very line by the judge unjudged.
-    # Kept from before, for the word or for the very line, neither lets this one by: it is judged.)
-    from tests.test_full_auto_judge import card, go, said
-    from tests.test_full_auto_judge_asks import again, rule
+    # (A narrow rule lets its very line by the judge unjudged. Kept from before, for the word or
+    # for the very line, neither lets this one by: it is judged - here refused, 0.2.1: no card.)
+    from app.db.models import AllowedCommand
+    from tests.judged_helpers import looked, said
+    from tests.keyed import OWN
+    from tests.test_judge_scenarios import begin as judged_begin
 
     line = "iex 'Get-Location'"
     client, _lead, judge, executor = judging(
         [text("ok"), cmd(line), text("left it")], [said("risky", "It runs what it is given.")], []
     )
-    pid, cid, first = go(client, project_dir, risky="ask")
+    pid, cid, first = judged_begin(client, project_dir, "go")
     wait_run(client, cid, first)
-    rule(client, pid, cid, "iex")
-    rule(client, pid, cid, line)
-    run_id = again(client, cid)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == "KOLONİ's judge: It runs what it is given." and len(judge.calls) == 1
+    with client.app.state.session_factory() as session:  # (kept from a card, or written by hand)
+        for prefix in ("iex", line):
+            session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix=prefix))
+        session.commit()
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN)
+    (asked,) = wait_run(client, cid, sent.json()["run"]["id"])["commands"]
+    assert asked["status"] == "refused" and len(judge.calls) == 1
+    assert looked(client, asked["id"])["why"] == "It runs what it is given."
     assert executor.started == []
 
 

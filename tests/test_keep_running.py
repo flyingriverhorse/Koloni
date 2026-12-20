@@ -19,8 +19,7 @@ from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
-from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import start, start_in_mode, text
+from tests.test_chat_flow import start_in_mode, text
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -197,19 +196,6 @@ def test_an_address_printed_last_with_nothing_after_it_is_taken_once_quiet(
     (command,) = wait_run(client, cid, run_id)["commands"]
     assert command["preview_url"] == "http://127.0.0.1:4000"
     assert "serving http://127.0.0.1:4000" in model.calls[1][-1]["content"]
-
-
-def test_putting_the_chat_away_turns_down_a_server_still_asked_about(make_client, project_dir):
-    executor = ScriptedExecutor([Script(["Local: http://127.0.0.1:3000\n"])])
-    # (a server that deletes first: a card at Full auto)
-    client, _model = make_client(
-        [serve("rm -rf dist && npm run dev"), text("ok")], executor=executor
-    )
-    cid, _run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
-    client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
-    until(lambda: snap(client, cid)["commands"][0]["status"] == "rejected")
-    assert executor.started == []
 
 
 @pytest.mark.parametrize("why", ["sub-agent", "copy", "unwatched", "lead"])
