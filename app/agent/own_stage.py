@@ -16,6 +16,7 @@ import bisect
 import difflib
 import itertools
 import os
+import re
 from pathlib import Path
 
 from app import git
@@ -44,6 +45,7 @@ WHY_WATCHED = (
     "part of your changes there were recorded by watching the folder while a CLI worked, which can "
     "hold the user's own save: KOLONİ cannot stage them exactly"
 )
+LONE_CR = re.compile(r"\r(?!\n)")
 WHY_ENDS = (
     "its line ends in the folder and in git differ, and git keeps them as they are: whose lines "
     "are whose cannot be told"
@@ -482,6 +484,11 @@ def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | 
     # (each text in the form git stages it in: its line ends as git turns them - asked of git)
     turn = _turns_crlf(root, exe, path, git._no_filters(root, exe, git.SHORT_SECONDS))
     if ("\r\n" in index) != ("\r\n" in now) and not turn or turn and "\r\n" in index:
+        return WHY_ENDS
+    # (a CR with no LF after it makes the text binary to git's own turning: `git add` keeps its
+    # CRLFs, where they would be turned here)
+    texts = [index, now, *(text for write in writes for text in write)]
+    if turn and any(LONE_CR.search(text) for text in texts):
         return WHY_ENDS
     form = (lambda text: text.replace("\r\n", "\n")) if turn else (lambda text: text)
     was, there = index.splitlines(keepends=True), form(now).splitlines(keepends=True)

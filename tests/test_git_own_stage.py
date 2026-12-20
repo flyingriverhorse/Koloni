@@ -149,6 +149,18 @@ def test_with_autocrlf_its_own_lines_are_staged_as_git_stores_them(repo, monkeyp
     assert index(repo) == (HEAD + OWN).encode(), index(repo)
 
 
+def test_with_autocrlf_a_lone_cr_is_refused_as_git_keeps_such_a_file_as_it_is(repo, monkeypatch):  # noqa: F811
+    # (review: a text with a CR not followed by LF is binary to git's own turning - `git add` keeps
+    # its CRLFs - while it was staged turned to LF here)
+    committed(repo, "one\ntwo\nthree\n", autocrlf="true")
+    users(repo, "one\r\ntwo\r\nthree\r\n")
+    rows = [wrote(repo, "one\r\ntwo\r\nthree\r\n", "one\r\ntwo\r\nOWN\rX\r\nthree\r\n")]
+    users(repo, "USER\r\none\r\ntwo\r\nOWN\rX\r\nthree\r\n")
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_ENDS), said
+    assert index(repo) == b"one\ntwo\nthree\n"
+
+
 def test_line_ends_git_keeps_as_they_are_and_that_differ_are_refused(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)  # (LF in git, no autocrlf: CRLF on disk is a change of every line)
     crlf = HEAD.replace("\n", "\r\n")

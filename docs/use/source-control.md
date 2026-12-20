@@ -336,7 +336,7 @@ KOLONİ keeps only digests of a write there, a write of its deleted it, a write 
 folder while a CLI Orchestrator worked (what it saw change then can hold your own save too: such lines are never
 staged as its own), or its line ends in the folder and in git
 differ where git keeps them as they are (with `core.autocrlf` on, git turns them as it stages: that is done the
-same way) - and then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which
+same way - but a file with a CR that has no LF after it git keeps as it is, and it is not staged so) - and then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which
 you are asked about), or a question to you. A commit of what it staged so is no "staged only in part" one, and
 KOLONİ's line below says nothing of it.
 
