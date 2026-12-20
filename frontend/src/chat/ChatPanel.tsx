@@ -232,6 +232,9 @@ function useWorkspace(open: boolean, conv: ConvState | null) {
   useEffect(() => {
     if (!arrived || !arrivedKey) return
     opened.current.add(arrived.id)
+    // (a change that waits for you is brought up once, as its run stops to ask (the store's `toBringUp`): not a second
+    // time when the list of what is new comes - on CI that came after the user's ✕ and opened the window again)
+    if (arrived.kind !== 'server' && arrived.status === 'proposed') return
     if (useApp.getState().filesOpen && !byItself.current) return
     byItself.current = true
     useApp.getState().openFiles(arrivedKey)

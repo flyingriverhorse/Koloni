@@ -87,6 +87,132 @@ def test_a_lead_that_writes_in_the_project_itself_is_said_in_it_and_a_plain_answ
     assert len(landed(snap)) == 1  # (a turn that changed no file: nothing said)
 
 
+def test_work_that_comes_to_wait_after_its_answer_ended_is_named_under_that_answer(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # G110 (live): a background agent the Orchestrator did not wait for ended after the answer
+    # that opened it; the line under that answer stayed "Nothing reached the project." and no line
+    # ever said its work waited on its card. The same line is said anew - one line an answer.
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    lead_on, coder_on = Gate(), Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), lead_on.step(text("at work")), text("read")],
+            "Coder": [step(write("a.py", "a = 1\n")), coder_on.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    lead_on.wait_partial()
+    coder_on.wait_partial()  # (its write on record, in its copy: nothing in the project)
+    lead_on.release()
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == ["Nothing reached the project."], landed(snap)
+    coder_on.release()
+    snap = until(client, cid, lambda s: landed(s) != ["Nothing reached the project."], LONG)
+    (line,) = landed(snap)
+    assert line.startswith("Not in the project yet: a.py waits on its card"), line
+
+
+def test_work_whose_first_write_came_after_its_answer_ended_gets_the_line_that_answer_lacked(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G110: "open the Coder in the background, answer at once" - the answer ended with
+    # no line, as nothing had happened yet; the Coder's work then came to wait on its card and
+    # still no line said so)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    coder_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "do A", "s1")), text("at work"), text("read")],
+            "Coder": [coder_on.step(step(write("a.py", "a = 1\n"))), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto")
+    coder_on.wait_partial()  # (nothing written yet)
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == [], landed(snap)
+    coder_on.release()
+    snap = until(client, cid, lambda s: landed(s) != [], LONG)
+    (line,) = landed(snap)
+    assert line.startswith("Not in the project yet: a.py waits on its card"), line
+    (note,) = [one for one in snap["messages"] if one["role"] == "landed"]
+    assert note["run_id"] == run_id  # (under that answer)
+
+
+def test_a_foreground_agents_work_is_not_said_to_wait_while_its_answer_still_runs(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G110's late line: in every chat with a sub-agent, its work came to wait as the
+    # Coder ended, and "Not in the project yet: a.py waits on its card ... Merge puts it in." stood
+    # under an answer still running - while the Orchestrator was about to take it in)
+    from tests.conftest import Gate
+
+    lead_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", "do A", "s1"),
+                lead_on.step(step(call("take_in", {"agent": "Coder"}, "t1"))),
+                text("done"),
+            ],
+            "Coder": [step(write("a.py", "a = 1\n")), text("A done")],
+        }
+    )
+    cid, run_id = begin(client, repo, mode="full_auto", spawn_approval="never")
+    lead_on.wait_partial()  # (the Coder has ended; the Lead's answer still runs)
+    assert landed(client.get(f"/api/conversations/{cid}").json()) == []
+    lead_on.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert landed(snap) == ["In the project: a.py (+1 −0)."], landed(snap)
+
+
+def test_an_agent_that_changed_nothing_after_its_answer_leaves_its_line_as_it_was(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    project_dir = repo  # (a branch of its own: it outlives its answer)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import bg
+
+    coder_on = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(write("b.py", "b = 1\n"), bg("Coder", "look", "s1")),
+                text("ok"),
+                text("ok"),
+            ],
+            "Coder": [coder_on.step(text("nothing to change"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert landed(snap) == ["In the project: b.py (+1 −0)."], landed(snap)
+    coder_on.release()
+    snap = until(
+        client,
+        cid,
+        lambda s: (
+            len(s["runs"]) >= 2
+            and all(r["status"] not in ("running", "queued") for r in s["runs"])
+            and all(a["status"] not in ("running", "waiting", "queued") for a in s["agents"])
+        ),
+        LONG,
+    )
+    assert landed(snap) == ["In the project: b.py (+1 −0)."], landed(snap)
+
+
 def test_files_waiting_are_named_up_to_three_and_the_rest_counted():
     from app.agent.merge import _named
 

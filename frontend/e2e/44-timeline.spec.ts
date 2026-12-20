@@ -107,7 +107,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
     await chat.getByRole('button', { name: 'Merge', exact: true }).click()
     await expect(chat.getByText('The coder added a farewell.')).toBeVisible({ timeout: 20_000 })
-    await expect(rowOf(strip, 'Coder').locator('.tl-wait .tag')).toHaveCount(1)
+    // (Its wait for the change, by what it waited for: its wait to start is drawn too where the checks above took a
+    // second or more - on a busy machine they do.)
+    await expect(rowOf(strip, 'Coder').locator('.tl-wait[title$="changes to take in"] .tag')).toHaveCount(1)
     await check(strip, 14)
     await shot(page, `44-timeline-${theme}`)
   })

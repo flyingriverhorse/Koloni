@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Message } from '../api/types'
 import { useApp } from '../state/store'
+import { assistantMessage, convState, run, userMessage } from '../test-fixtures'
 import { KoloniLine } from './KoloniLine'
+import { MessageList } from './MessageList'
 
 afterEach(() => {
   cleanup()
@@ -47,4 +49,35 @@ test('suggest_preference heard a wish for this task alone: the chat says it was 
   expect(loadMemory).toHaveBeenCalled()
   rerender(<KoloniLine message={line(`${said} · on a card`)} />)
   expect(screen.queryByRole('button', { name: 'Keep it anyway' })).toBeNull()
+})
+
+test('G110: where an answer’s work is, said after a later message came, stands under that answer', () => {
+  // (a background agent's work came to wait on its card after the answer that opened it ended, and
+  // after the user wrote again: KOLONİ's line is that answer's, made late)
+  const late: Message = {
+    ...assistantMessage('l', 'a', 'Not in the project yet: a.py waits on its card.'),
+    role: 'landed',
+    agent_id: null,
+  }
+  const { container } = render(
+    <MessageList
+      onRemoveQueued={vi.fn()}
+      onOpenChange={vi.fn()}
+      onDecide={vi.fn()}
+      onDecideCommand={vi.fn()}
+      state={convState({
+        runs: [run('a', 'completed'), run('b', 'completed')],
+        messages: [
+          userMessage('a', 'open the Coder and answer at once'),
+          assistantMessage('m1', 'a', 'The Coder is at work.'),
+          userMessage('b', 'and the docs?'),
+          assistantMessage('m2', 'b', 'Docs are fine.'),
+          late,
+        ],
+      })}
+    />,
+  )
+  const text = container.textContent ?? ''
+  expect(text.indexOf('The Coder is at work.')).toBeLessThan(text.indexOf('Not in the project yet'))
+  expect(text.indexOf('Not in the project yet')).toBeLessThan(text.indexOf('and the docs?'))
 })

@@ -488,7 +488,10 @@ def test_a_role_that_is_off_opens_only_where_the_users_message_names_it():
     def role(name, enabled=True, builtin=True):
         return Role(name=name, builtin=builtin, enabled=enabled)
 
-    off = "the Scribe role is off: it is opened only when the user names it in their message"
+    off = (
+        "the Scribe role is off: it is opened only when the user names it in their message or in "
+        "their answer to a question of yours"
+    )
     assert closed(role("Coder"), frozenset()) is None
     assert closed(role("Scribe", False, False), frozenset()) == off
     assert closed(role("Scribe", False, False), frozenset({"scribe"})) is None

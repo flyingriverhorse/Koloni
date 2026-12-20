@@ -778,9 +778,10 @@ class Browser:
             self._ws = None
         if self._process is not None:
             with contextlib.suppress(Exception):
-                await self._process.kill()
-                # (Its files stay held after the kill, longer when busy: ~10 s below, then `sweep`.)
-                await asyncio.wait_for(self._process.wait(), 5)
+                # (Every process of it ended first - on Windows its GPU, renderer and crash
+                # handler outlive the browser's own for a while, holding the profile's files, and
+                # a profile was seen left on a CI runner: then ~10 s below, then `sweep`.)
+                await self._process.ended(10)
             self._process = None
         for pause in PROFILE_PAUSES:
             shutil.rmtree(self.profile, ignore_errors=True)

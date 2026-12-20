@@ -96,6 +96,7 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
+import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { loadSettings, settingsTold } from './settings'
@@ -539,6 +540,7 @@ export function resetStoreForTests(): void {
   clearTimeout(retryTimer)
   generation += 1
   opening = null
+  forgetBroughtUp()
   readyRows.clear()
   providerSaves.clear()
   healthOf = undefined
@@ -1520,13 +1522,10 @@ export const useApp = create<AppStore>()((set, get) => {
                 return { conv, turnId: null }
             }
             // When a run stops to ask about a file change, that change is the thing to
-            // look at: bring it up. Edits the agent may write directly never pause the
-            // run, so they stay out of the way.
-            if (type === 'run.updated' && conv !== s.conv) {
-              const run = payload as Run
-              const waiting =
-                run.status === 'waiting_approval' &&
-                conv.fileChanges.findLast(f => f.run_id === run.id && f.status === 'proposed')
+            // look at: bring it up, once (`toBringUp`). Edits the agent may write directly never
+            // pause the run, so they stay out of the way.
+            if (conv !== s.conv) {
+              const waiting = toBringUp(conv, type, payload)
               if (waiting)
                 return {
                   conv,
