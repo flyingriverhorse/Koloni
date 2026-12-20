@@ -532,6 +532,33 @@ export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): st
   return state.everyProject || !state.projectId ? null : state.projectId
 }
 
+// The changes a run stopped to ask about that were brought up in the Workspace (`toBringUp`).
+const broughtUp = new Set<string>()
+
+/**
+ * The change to bring up in the Workspace on this event, once each: as its run comes to wait on it
+ * (`run.updated`), or as it comes while its run waits already (the two events may come in either order).
+ * Never again for it on a later event of the same wait: closed by you, it stays closed (on CI the window
+ * came back after the user's ✕ and took the Escape meant for another popover).
+ */
+function toBringUp(conv: ConvState, type: string, payload: unknown): FileChange | undefined {
+  const change =
+    type === 'run.updated' && (payload as Run).status === 'waiting_approval'
+      ? conv.fileChanges.findLast(f => f.run_id === (payload as Run).id && f.status === 'proposed')
+      : type === 'file_change.created'
+        ? asked(conv, payload as FileChange)
+        : undefined
+  if (!change || broughtUp.has(change.id)) return undefined
+  broughtUp.add(change.id)
+  return change
+}
+
+/** A change that comes proposed while its run waits already: the one to bring up. */
+const asked = (conv: ConvState, change: FileChange) =>
+  change.status === 'proposed' && conv.runs.some(r => r.id === change.run_id && r.status === 'waiting_approval')
+    ? change
+    : undefined
+
 /** Put the store and its connection back to the initial state (tests only). */
 export function resetStoreForTests(): void {
   closeEvents?.()
@@ -539,6 +566,7 @@ export function resetStoreForTests(): void {
   clearTimeout(retryTimer)
   generation += 1
   opening = null
+  broughtUp.clear()
   readyRows.clear()
   providerSaves.clear()
   healthOf = undefined
@@ -1520,13 +1548,10 @@ export const useApp = create<AppStore>()((set, get) => {
                 return { conv, turnId: null }
             }
             // When a run stops to ask about a file change, that change is the thing to
-            // look at: bring it up. Edits the agent may write directly never pause the
-            // run, so they stay out of the way.
-            if (type === 'run.updated' && conv !== s.conv) {
-              const run = payload as Run
-              const waiting =
-                run.status === 'waiting_approval' &&
-                conv.fileChanges.findLast(f => f.run_id === run.id && f.status === 'proposed')
+            // look at: bring it up, once (`toBringUp`). Edits the agent may write directly never
+            // pause the run, so they stay out of the way.
+            if (conv !== s.conv) {
+              const waiting = toBringUp(conv, type, payload)
               if (waiting)
                 return {
                   conv,

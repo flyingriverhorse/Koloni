@@ -347,11 +347,23 @@ test('the Changes window opens when a run stops to ask about a file change, not 
   source.emit('run.updated', waiting, '6')
   expect(useApp.getState().filesOpen).toBe(false)
 
-  // A run that waits on a proposed change brings that change up.
+  // A run that waits on a proposed change brings that change up - here the change came after the run waited.
   source.emit('file_change.created', { ...change, id: 'f2', status: 'proposed' }, '7')
   source.emit('run.updated', waiting, '8')
   expect(useApp.getState().filesOpen).toBe(true)
   expect(useApp.getState().filesAt.key).toBe('a.py')
+
+  // Once: closed by you, a later event of the same wait does not bring it up again (CI: it came back after ✕).
+  useApp.getState().closeFiles()
+  source.emit('run.updated', { ...waiting, input_tokens: 5 }, '9')
+  expect(useApp.getState().filesOpen).toBe(false)
+  // The next change it stops to ask about is brought up, the run's event first this time.
+  source.emit('run.updated', { ...waiting, status: 'running' }, '10')
+  source.emit('file_change.created', { ...change, id: 'f3', path: 'b.py', status: 'proposed' }, '11')
+  expect(useApp.getState().filesOpen).toBe(false)
+  source.emit('run.updated', waiting, '12')
+  expect(useApp.getState().filesOpen).toBe(true)
+  expect(useApp.getState().filesAt.key).toBe('b.py')
 })
 
 test('B-127: See the changes of a file new in a copy shows its diff, not the project file it is not yet', async () => {
