@@ -210,6 +210,22 @@ def test_a_provider_that_looked_down_is_passed_over_until_it_is_seen_again(team,
     assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
 
 
+def test_a_provider_whose_address_was_corrected_is_tried_again(team, monkeypatch):  # noqa: F811
+    # (seen in e2e: 66-look pointed Local at port 9 and back, Local stayed passed over for two
+    # minutes and a later push found "no judge model: the Fast tier has none")
+    client, _default, _fast = team([], [])
+    local, _fast_id = both_strongest(team, client)
+    role_tier(client, "Reviewer", "strongest")
+    _down(client, monkeypatch, local)
+    assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
+    # (a change that is not of where or how it is reached leaves the reading as it was)
+    assert client.patch(f"/api/providers/{local}", json={"max_running": 3}).status_code == 200
+    assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
+    put = client.patch(f"/api/providers/{local}", json={"base_url": "http://127.0.0.1:8000/v1"})
+    assert put.status_code == 200, put.text
+    assert picked(client, "Reviewer") == ("Local", "big-model", "tier")
+
+
 def test_only_a_list_nothing_answered_holds_a_tier_back_and_only_for_a_while(team, monkeypatch):  # noqa: F811
     import httpx2
 

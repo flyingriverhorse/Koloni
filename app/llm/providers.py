@@ -621,9 +621,10 @@ def looked_down(session: Session) -> dict[str, tuple[str, float | None]]:
     How it looked is a reason such as "not answering". Until when is a `time.monotonic` time; None
     means until it is seen again. The app's sessions share one (`app.main`), for as long as it runs;
     any other session has one of its own.
-    shortcut: in memory only (gone on a restart), and cleared only by a reading, a Check or its time
-    - not by a turn that works there; keep it with the limits' readings, or clear it on a turn, if a
-    stale one is seen holding a tier back."""
+    shortcut: in memory only (gone on a restart), and cleared only by a reading, a Check, its time
+    or a change of the provider's address, key, executable or options (`patch_provider`) - not by a
+    turn that works there; keep it with the limits' readings, or clear it on a turn, if a stale one
+    is seen holding a tier back."""
     return session.info.setdefault("looked_down", {})
 
 

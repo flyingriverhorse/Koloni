@@ -592,6 +592,8 @@ async def patch_provider(
         setattr(provider, limit, getattr(body, limit))
     _rename(session, provider, body)
     _change_server(provider, body)
+    if sent & {"base_url", "api_key", "executable", "options"}:
+        looked_down(session).pop(provider.id, None)  # (how it looked was of what it was before)
     if "default_model" in sent:
         provider.default_model = _model(body.default_model, DEFAULT_HINT)
     if "executable" in sent and provider.kind not in HTTP_KINDS:
