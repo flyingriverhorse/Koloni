@@ -25,9 +25,7 @@ MESSAGE_NOW = (
 ANSWERED_WAS = "it answers from what it knows and can read files; it changes nothing"
 
 
-def test_an_agent_answering_may_look_things_up_and_keep_a_note(
-    make_client, wait_run, project_dir
-):
+def test_an_agent_answering_may_look_things_up_and_keep_a_note(make_client, wait_run, project_dir):
     # (a finished agent asked by a sibling: an answer turn - one at work, waiting for its
     # sub-agents too, is handed a note at its next step since F640). Its note lands: it was
     # refused there until 0.2.1 - a note is seen on the Memory page and can be removed.

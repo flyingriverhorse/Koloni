@@ -17,10 +17,6 @@ from tests.test_chat_flow import text
 from tests.test_decisions import chat, seed
 from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401  (a fixture)
 
-# Check by kind of work as 0.1.13 saved it: the three kinds and the test ask switched (the whole
-# setting went in 0.2.1: a column read by nothing).
-OLD_KINDS = {"slides": False, "diagram": True, "data": False, "ui": True, "test": True}
-
 
 def row(kind, state, text, command=None):
     """A Checked row as the code before 0.2.1 wrote it (`proof.row`)."""
@@ -53,10 +49,8 @@ def db(tmp_path):
     engine.dispose()
 
 
-def test_old_check_kinds_saved_still_load_and_are_no_setting_now(client):
-    with client.app.state.session_factory() as session:
-        app_settings(session).check_kinds = OLD_KINDS
-        session.commit()
+def test_check_kinds_are_no_setting_now(client):
+    # (its column is gone since 0235: `test_migration_0235`)
     shown = client.get("/api/settings")
     assert shown.status_code == 200 and "check_kinds" not in shown.json(), shown.text
     sent = client.patch("/api/settings", json={"check_kinds": {"config": False}}, headers=OWN)
@@ -137,47 +131,16 @@ LADDER_PASSES = [
 ]
 
 
-@pytest.mark.parametrize("was", [True, False], ids=["stronger model on", "off"])
-def test_old_settings_with_stronger_model_load(was, client):
-    with client.app.state.session_factory() as session:
-        app_settings(session).stronger_model = was  # (the column stays: no migration)
-        session.commit()
-    shown = client.get("/api/settings")
-    assert shown.status_code == 200 and "stronger_model" not in shown.json(), shown.text
-    done = client.patch("/api/settings", json={"canary": False}, headers=OWN)
-    assert done.status_code == 200, done.text
-
-
-# 0.2.0: Check what I said first is gone - its old choice "judge" and its box under the judge stay
-# columns, never read (as `stronger_model`).
-@pytest.mark.parametrize(
-    ("check", "words", "judge"),
-    [("judge", True, True), ("judge", True, False), ("ask", True, True), ("ask", False, False)],
-)
-def test_old_settings_of_the_words_check_load(check, words, judge, client):
-    with client.app.state.session_factory() as session:
-        own = app_settings(session)
-        own.full_auto_check, own.judge_words, own.full_auto_judge = check, words, judge
-        session.commit()
-    shown = client.get("/api/settings")
-    assert shown.status_code == 200, shown.text
-    assert not {"full_auto_check", "judge_words"} & set(shown.json()), shown.text
-    assert shown.json()["full_auto_judge"] is judge
-    done = client.patch("/api/settings", json={"canary": False}, headers=OWN)
-    assert done.status_code == 200, done.text
-
-
 @pytest.mark.no_po
 @pytest.mark.judge
-def test_with_the_old_box_on_and_the_judge_off_a_delete_a_saved_line_names_runs_unjudged(
+def test_with_the_judge_off_a_delete_a_saved_line_names_runs_unjudged(
     judging, wait_run, project_dir
 ):
-    # (before, the box did nothing with the judge off: the same as with it off - 0.2.1: no card,
-    # the line runs unjudged, its row saying so; no model is asked)
+    # (0.2.0's Check what I said first box did nothing with the judge off - its column went in
+    # 0235 - 0.2.1: no card, the line runs unjudged, its row saying so; no model is asked)
     client, _lead, judge, executor = judging([cmd("rm -rf build"), text("done")], [], [Script([])])
     with client.app.state.session_factory() as session:
-        own = app_settings(session)
-        own.full_auto_check, own.judge_words, own.full_auto_judge = "judge", True, False
+        app_settings(session).full_auto_judge = False
         session.commit()
     _pid, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)
     (ran,) = wait_run(client, cid, run_id)["commands"]

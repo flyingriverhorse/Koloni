@@ -65,12 +65,8 @@ def desktop(monkeypatch):
 
 
 def test_a_settings_row_with_the_scouts_follow_up_tasks_loads_and_says_nothing_of_them(client):
-    """A row of the old shape (before 0.2.0): the Scout's follow-up tasks on, from a tier - read
-    by nothing now, and refused if a script still sends them."""
-    with client.app.state.session_factory() as session:
-        own = app_settings(session)
-        own.suggest_tasks, own.suggest_tier = True, "strongest"
-        session.commit()
+    """The Scout's follow-up tasks and their tier (before 0.2.0; their columns gone since 0235):
+    not shown, and refused if a script still sends them."""
     got = client.get("/api/settings").json()
     assert "suggest_tasks" not in got and "suggest_tier" not in got
     sent = client.patch("/api/settings", json={"suggest_tasks": False}, headers=OWN)
