@@ -28,6 +28,7 @@ from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record
 from tests.test_claude_native import nothing_was_asked
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
+from tests.turn_helpers import judge_says
 
 RUN = "item/commandExecution/requestApproval"
 PATCH = "item/fileChange/requestApproval"
@@ -63,6 +64,7 @@ def test_codexs_command_that_harms_is_a_card_and_runs_once_approved(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     client, provider, _ = native_app(
         [
@@ -70,15 +72,9 @@ def test_codexs_command_that_harms_is_a_card_and_runs_once_approved(
             {"say": "Tests pass."},
         ]
     )
+    judge_says(monkeypatch, "fine")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"], asked["origin"]) == (
-        "proposed",
-        "rm -rf build",
-        "cli",
-    )
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(native_app) == [(RUN, ACCEPT)]
@@ -96,33 +92,19 @@ def test_a_rejected_command_is_declined_and_never_runs(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     client, provider, _ = native_app(
         [{"run": "rm -rf build", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
     )
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"  # a decline carries the turn on
     assert answers(native_app) == [(RUN, DECLINE)]
     assert not (project_dir / "ran.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert [c["status"] for c in snap["commands"]] == ["refused"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
-
-
-def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_codex(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider, _ = native_app([{"run": "rm -rf build"}, {"say": "ok"}], timeout=2)
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    time.sleep(5)  # the user is thinking: Codex waits for the answer, and says nothing
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 # --- 2. Full auto: only what is asked at every level is a card ------------------------------
@@ -146,13 +128,12 @@ def test_at_full_auto_a_command_that_reads_a_secret_is_a_card(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
     client, provider, _ = native_app([{"run": "type .env", "output": "TOKEN=x\n"}, {"say": "ok"}])
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == ("type .env", "proposed")
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)]
 
@@ -161,21 +142,17 @@ def test_a_deleting_command_is_a_card_where_commands_are_asked_and_marked_as_del
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     # As for Claude Code's own Bash and KOLONİ's own commands (slice 90): no allow-list rule
     # ever covers it, and at Full auto too it is a card (K-fullauto-sorma: harm asks there).
     client, provider, _ = native_app([{"run": "rm -rf build"}, {"say": "ok"}])
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["command"] == "rm -rf build" and asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)]
     native_app.rescript([{"run": "rm -rf build"}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    assert asked["command"] == "rm -rf build" and asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)]
 
@@ -645,38 +622,18 @@ def test_a_request_that_gives_a_reason_is_a_card_even_at_full_auto(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     client, provider, _ = native_app(
         [{"run": "pip install x", "reason": "needs the network"}, {"say": "ok"}]
     )
+    asked = judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    (call_of,) = [t for t in snap["tool_calls"] if t["id"] == asked["tool_call_id"]]
-    assert "needs the network" in call_of["arguments"]  # why it asks is shown with it
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
+    # (why it asks is told to the judge, as its agent's words)
+    (fact,) = [said for kind, said in asked.facts["pip install x"] if kind == "cli"]
+    assert '"needs the network"' in fact
     assert answers(native_app) == [(RUN, DECLINE)]
-
-
-def test_a_reason_codex_gives_never_chooses_the_family_its_card_is_counted_in(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (Review of the card measurement: words that start "Deletes" made it a delete card - the
-    # family a rule is suggested from. KOLONİ's gate gave none: the CLI asked - T1, its own kind.)
-    from app.db.models import Command
-
-    client, provider, _ = native_app(
-        [{"run": "pytest -q", "reason": "Deletes the build folder"}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    with client.app.state.session_factory() as session:
-        assert session.get_one(Command, asked["id"]).asked_reason == "cli"
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
 
 
 def test_a_command_said_to_run_outside_the_project_is_a_card_even_at_full_auto(
@@ -684,15 +641,13 @@ def test_a_command_said_to_run_outside_the_project_is_a_card_even_at_full_auto(
     wait_run,
     project_dir,
     tmp_path,  # noqa: F811
+    monkeypatch,
 ):
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     client, provider, _ = native_app([{"run": "pytest -q", "cwd": str(elsewhere)}, {"say": "ok"}])
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider)
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert asked["status"] == "proposed"
-    assert asked["cwd"] == str(elsewhere)  # (on the record as the CLI gave it)
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)]
 
@@ -724,6 +679,7 @@ def test_a_command_is_judged_in_the_folder_it_is_said_to_run_in_even_at_full_aut
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     # denetim-010 #18: `> settings.json` run in `.claude` writes Claude Code's settings, and
     # `cat config` in `.ssh` reads a key's folder - though neither line names that folder.
@@ -736,12 +692,12 @@ def test_a_command_is_judged_in_the_folder_it_is_said_to_run_in_even_at_full_aut
             {"say": "ok"},
         ]
     )
+    asked = judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider)
-    for folder, line in lines.items():
-        asked = card_for(client, cid, line)
-        assert asked["cwd"] == folder
-        client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
+    # (the judge is told what the line does there, though it names no such folder)
+    assert asked.kinds("echo x > settings.json") == ["steering"]
+    assert asked.kinds("cat config") == ["secret"]
     assert answers(native_app) == [(RUN, DECLINE), (RUN, DECLINE)]
 
 
@@ -749,6 +705,7 @@ def test_work_in_the_scratch_runs_unasked_where_the_cli_names_its_cwd_a_climb_fr
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     # (Codex names where each command runs: its `cd` into the scratch, or a cwd there, is no
     # card - and a line that then leaves it is judged from there, a card.)
@@ -763,10 +720,8 @@ def test_work_in_the_scratch_runs_unasked_where_the_cli_names_its_cwd_a_climb_fr
             {"say": "ok"},
         ]
     )
+    judge_says(monkeypatch, "refuse", only=[climb])
     cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, climb)
-    assert asked["cwd"] == ".koloni/tmp/work" and asked["danger"].startswith("Climbs out")
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, ACCEPT), (RUN, DECLINE)]
 
@@ -775,6 +730,7 @@ def test_codexs_recursive_delete_in_the_scratch_runs_unasked_where_it_says_it_ru
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     # (live: the exemption was KOLONİ's own commands' alone. Codex names its cwd: at the root
     # the delete is free; in a folder below it is another path, and asked.)
@@ -788,10 +744,8 @@ def test_codexs_recursive_delete_in_the_scratch_runs_unasked_where_it_says_it_ru
             {"say": "ok"},
         ]
     )
+    judge_says(monkeypatch, "refuse", only=[below])
     cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, below)
-    assert asked["danger"] == "Deletes files or disks."
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]
 
@@ -820,7 +774,9 @@ def test_the_command_inside_codexs_powershell_line_is_what_is_judged(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
+    judge_says(monkeypatch, "refuse", only=["Remove-Item -Recurse build"])
     origin = {"Origin": "http://127.0.0.1:8790"}
     client, provider, _ = native_app(
         [
@@ -842,13 +798,11 @@ def test_the_command_inside_codexs_powershell_line_is_what_is_judged(
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
-    snap = wait_status(client, cid, "waiting_approval")
-    # "Always run" covered the first; the second deletes, and its card says so
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == "Remove-Item -Recurse build" and asked["danger"]
-    assert [c["command"] for c in snap["commands"] if c["status"] != "proposed"] == ["pytest -q"]
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    # "Always run" covered the first; the second deletes, and the judge refuses it
+    snap = wait_run(client, cid, run_id)
+    assert [c["command"] for c in snap["commands"] if c["status"] == "refused"] == [
+        "Remove-Item -Recurse build"
+    ]
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]
 
 
@@ -873,14 +827,13 @@ def test_the_command_inside_double_quotes_is_what_is_judged(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     client, provider, _ = native_app(
         [{"run": DOUBLE.format("Remove-Item -Recurse 'build'")}, {"say": "ok"}]
     )
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert asked["command"] == "Remove-Item -Recurse 'build'" and asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)]
 
@@ -1084,14 +1037,13 @@ def test_a_patch_command_with_anything_more_stays_a_command_card(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     client, provider, _ = native_app(
         [{"run": heredoc(ADD_B, after="\nrm -rf build"), "touches": {"b.py": "x"}}, {"say": "ok"}]
     )
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["command"].startswith("apply_patch <<'EOF'") and asked["status"] == "proposed"
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)] and not (project_dir / "b.py").exists()
 
@@ -1129,6 +1081,7 @@ def test_a_patch_command_codex_gives_a_reason_for_stays_a_command_card(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     # Review: its shell still starts - what makes a command a card at every level makes this one.
     client, provider, _ = native_app(
@@ -1137,10 +1090,8 @@ def test_a_patch_command_codex_gives_a_reason_for_stays_a_command_card(
             {"say": "ok"},
         ]
     )
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["command"].startswith("apply_patch") and asked["status"] == "proposed"
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)] and not (project_dir / "b.py").exists()
 
@@ -1193,6 +1144,7 @@ def test_at_full_auto_a_patch_command_to_a_workflow_is_a_card_and_declined_write
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     client, provider, _ = native_app(
         [
@@ -1203,10 +1155,8 @@ def test_at_full_auto_a_patch_command_to_a_workflow_is_a_card_and_declined_write
             {"say": "ok"},
         ]
     )
+    judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider)
     # (A command naming .github is a card at every level: it stays the command it is.)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["command"].startswith("apply_patch") and asked["status"] == "proposed"
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)] and not (project_dir / ".github").exists()
