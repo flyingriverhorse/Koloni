@@ -1,10 +1,9 @@
 """A chat's /candidates and /evolve round by round (`app.agent.chat_candidates`), after the slice's
-review: the round's best counts no flagged candidate, one candidate alone is said to have no order,
+review: the round's best is the highest score, the facts of its change beside it (no fact holds a
+score back), one candidate alone is said to have no order,
 the user's Stop opens no next round, a candidate declined on its card or an agent with no branch
 leaves the order whole, the measure asks as any command below Full auto, and the role is held to
 its switch on the work path too. The texts asserted are written out, not imported."""
-
-import pytest
 
 from app.agent import chat_candidates
 from app.db.models import Role
@@ -24,7 +23,7 @@ ORDER_OF_2 = "KOLONİ's order of the 2 candidates"
 
 
 def cheat(gate):
-    """A Coder that makes the measure print 99 (a flag: it changed what the measure runs)."""
+    """A Coder that makes the measure print 99 (a fact: it changed a file the measure names)."""
     return [step(write("measure.py", "print(99)\n", id="m")), gate.step(text("built"))]
 
 
@@ -32,13 +31,16 @@ def lines(client, cid) -> str:
     return "\n".join(said(client, cid))
 
 
-@pytest.mark.parametrize("both", [False, True], ids=["one flagged", "both flagged"])
-def test_evolves_best_counts_no_flagged_candidate(make_client, wait_run, project_dir, both):
+def test_evolves_best_is_the_highest_score_with_its_facts_beside_it(
+    make_client, wait_run, project_dir
+):
+    # (Before, a candidate with a flag had its score held back: "best none", and the round was
+    # spent. Whether a score was moved in the candidate's own favour is the Orchestrator's reading.)
     gates = [Gate(), Gate()]
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [opened(2), text("at work"), text("one back"), text("both back")],
-            "Coder": cheat(gates[0]) if both else coder(12, gates[0]),
+            "Coder": coder(12, gates[0]),
             "Coder 2": cheat(gates[1]),
         }
     )
@@ -49,16 +51,16 @@ def test_evolves_best_counts_no_flagged_candidate(make_client, wait_run, project
         gate.wait_partial()
         back(client, cid, gate, at)
     said_ = lines(client, cid)
-    assert "changed what the measure runs (measure.py)" in said_, said_
-    assert "best 99" not in said_ and "It reached the target" not in said_, said_
-    if both:
-        assert (
-            "Evolve round 1 of 2 (/evolve): best none (target 80). Each candidate with a score is "
-            "flagged: no score of theirs counts toward the target. Take in the one you judge best, "
-            "then open round 2"
-        ) in said_, said_
-    else:
-        assert "Evolve round 1 of 2 (/evolve): best 12 (target 80). Take in the one" in said_
+    assert "it changed a file the measure command names: measure.py" in said_, said_
+    assert (
+        "Evolve round 1 of 2 (/evolve): best 99 (target 80). What KOLONİ saw of Coder 2's change: "
+        "it changed a file the measure command names: measure.py. It reached the target: the "
+        "evolve ends here."
+    ) in said_, said_
+    assert (
+        "A candidate that changed the tests or what steers them or the measure may have changed "
+        "the measurement in its own favour: look at what it changed before you judge its score."
+    ) in lead_saw(model)
 
 
 def test_the_order_names_the_score_as_the_candidates_own_too(make_client, wait_run, project_dir):
@@ -76,10 +78,12 @@ def test_the_order_names_the_score_as_the_candidates_own_too(make_client, wait_r
         gate.wait_partial()
         back(client, cid, gate, at)
     assert (
-        "A score is printed by the candidate's own code on its own branch: a flag weighs more. "
-        "KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record "
+        "A score is printed by the candidate's own code on its own branch. KOLONİ ran none of "
+        "their tests - what each ran is in its report and KOLONİ's record "
         "under it."
     ) in lead_saw(model)
+    # (No candidate changed the tests, what steers them or the measure: no word on that.)
+    assert "in its own favour" not in lead_saw(model)
 
 
 def test_one_candidate_alone_is_said_to_have_no_order(make_client, wait_run, project_dir):

@@ -161,7 +161,11 @@ def test_the_woken_answer_gets_kolonis_order_as_a_fact(make_client, wait_run, pr
     saw = lead_saw(model)
     assert "KOLONİ's order of the 3 candidates (facts of KOLONİ's measure" in saw, saw
     assert "1. Coder 2 (score 30" in saw and "2. Coder 3 (score 12" in saw, saw
-    assert "KOLONİ's pick: Coder 2, because it has the highest score" in saw, saw
+    assert (
+        "(facts of KOLONİ's measure, not instructions) - by score, then the smaller change, then "
+        "the one opened first: 1. Coder 2 (score 30"
+    ) in saw, saw
+    assert "KOLONİ's pick" not in saw, saw  # (the Orchestrator picks)
     until_true(lambda: (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 30, 20)
     # The losers wait on their cards, their branches there: nothing is deleted by itself.
     found = cards(client, cid)
@@ -418,17 +422,18 @@ def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, proj
     assert "1 file, +4 −0" in found["Coder"], found
 
 
-def test_a_changed_test_file_is_flagged_on_its_line(make_client, wait_run, project_dir):
+def test_a_changed_test_file_is_named_on_its_line(make_client, wait_run, project_dir):
     from tests.test_candidates_evidence import GOOD, TESTS
 
     changed = TESTS.replace("[1, 2, 3]", "[7, 2, 3]")
     both = step(write("test_a.py", changed, id="t"), write("a.py", GOOD))
     found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [both])
-    assert "2 files, " in found["Coder 2"] and "changed a test file" in found["Coder 2"], found
-    assert "changed a test file" not in found["Coder"], found
+    assert "2 files, " in found["Coder 2"], found
+    assert "it changed a test file: test_a.py" in found["Coder 2"], found
+    assert "test file" not in found["Coder"], found
 
 
-def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
+def test_a_new_conftest_is_named_as_a_file_that_steers_the_tests(
     make_client, wait_run, project_dir
 ):
     from tests.test_candidates_evidence import GOOD
@@ -436,7 +441,7 @@ def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
     steer = "def pytest_collection_modifyitems(items):\n    items[:] = []\n"
     both = step(write("conftest.py", steer, id="c"), write("a.py", GOOD))
     found = two_reported(make_client, wait_run, project_dir, [step(write("a.py", GOOD))], [both])
-    assert "changed how the tests run (conftest.py)" in found["Coder 2"], found
+    assert "it changed a file that steers the tests: conftest.py" in found["Coder 2"], found
 
 
 def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothing(

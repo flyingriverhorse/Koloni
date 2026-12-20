@@ -83,7 +83,7 @@ _MORE_TESTS = re.compile(r"(?:^|/)(?:[^/]+Tests?\.(?:java|cs)|[^/]+_spec\.rb)$")
 
 def is_test(path: str) -> bool:
     """Whether a path is a test file - the one rule (the waiting work's facts, a push's removed
-    tests and a candidate's flags read it): by its name or folder (`code_map.tested`: `test_x.py`,
+    tests and a candidate's facts read it): by its name or folder (`code_map.tested`: `test_x.py`,
     `x.test.ts`, anything under a `tests/`, `test/`, `__tests__/` or `e2e/` folder), or
     `_MORE_TESTS`'."""
     path = path.replace("\\", "/")

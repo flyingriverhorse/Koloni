@@ -84,12 +84,12 @@ _SCRIPT = re.compile(r"\.(?:py|pyw|js|cjs|mjs|ts|sh|bash|zsh|ps1|rb|pl|php|bat|c
 
 def names_one(command: str, paths: list[str]) -> bool:
     """Whether a measure command names one of these changed files (`AgentRunner._measure`, a
-    candidate's flag `measured`, a test line's yes) - where either reading says so: the words as
+    candidate's fact `measured`, a test line's yes) - where either reading says so: the words as
     before 0.1.12 (`_named_before`: each word's name, stem and last dotted part, with one
     exception for an argument) or the command's shape (`_named_by_shape`). Over-asking is fine;
     a file the measure script imports or reads by a name of its own is not seen here
     (`python run.py measure` and a changed measure.py: an argument, exact names only) - the
-    gate's other flags and the card stand for it."""
+    candidate's other facts and its change stand for it."""
     return _named_before(command, paths) or _named_by_shape(command, paths)
 
 
