@@ -299,7 +299,9 @@ def _globs_koloni(line: str) -> bool:
             [piece for piece in pieces if piece.startswith(".")] if _DOT_GLOB.search(read) else []
         )
         # (a quoted word is no wildcard to a shell: `echo "* @x"` names no file)
-        if not below and not re.search("['\"]", word) and re.search(r"[*?\[]", top):
+        # (a wildcard alone - `*`, `***` - is a sweep's, `_sweeps_top`, or a patch's text)
+        named = re.search(r"[*?\[]", top) and re.search(r"[A-Za-z]", top)
+        if not below and not re.search("['\"]", word) and named:
             globbed.append(top)
         if any(fnmatch.fnmatchcase(".koloni", piece.casefold()) for piece in globbed):
             return True

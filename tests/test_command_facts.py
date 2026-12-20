@@ -136,6 +136,7 @@ def test_the_code_limits(line, why):
         "git clean --dry-run -x",  # (it says what it would remove: `-n` wins over `-f`)
         "git clean -nfdx",
         'echo "* @ayla" >> .github/CODEOWNERS',  # (a quoted `*` is no wildcard)
+        "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: b.py\n+x\n*** End Patch\nEOF",
         "cat .env",
         "git stash drop",
     ],
