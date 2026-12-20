@@ -262,7 +262,7 @@ from app.shapes.serialize import (
 )
 from app.shell import disposable
 from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
-from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact, line_facts
+from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
 from app.shell.commands import (
@@ -272,14 +272,12 @@ from app.shell.commands import (
     POWERSHELL,
     OutputMask,
     copy_reason,
-    harms,
     hide_keys,
     installs,
     plain,
     search_reason,
     sends_canary,
     spellings_of,
-    with_cwd,
 )
 from app.shell.web_reach import web_off_reason
 from app.teams import handoff
@@ -539,7 +537,7 @@ GIT_ON_BRANCH = (
     "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
     "commit work there with a few plain options, and your commits go onto {branch}. Any other "
     "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - is asked about every time."
+    "merge, push, config - goes to KOLONİ's judge every time."
 )
 # Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
@@ -550,12 +548,12 @@ LINKED_IN = (
     "node_modules, .venv and venv are the project's own, shared with it and with every other "
     "agent: your file tools read there and do not write there; do not install into them, "
     "rebuild them or write in them - say in your report what to install. A command that "
-    "deletes or writes there reaches the project's: such a command is asked about every time."
+    "deletes or writes there reaches the project's: such a command is judged every time."
 )
 RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
     " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
     "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
-    "a line that names the project's folder waits for the user."
+    "a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
 )
 # A copy made without links (`_links_in_copy`).
 NOT_LINKED_IN = (
@@ -2665,7 +2663,7 @@ class AgentRunner(
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         judged = self._limited(command, ".") or await self._risk_judged(
-            ctx, command, ".", ws.root, context, exempt=False
+            ctx, command, ".", ws.root, context, exempt=False, scratch=str(ws.root)
         )
         if judged is not None and judged["verdict"] == "refuse":
             raise _GateRefused(refused_by_rule(judged, command))
@@ -3318,19 +3316,9 @@ class AgentRunner(
         found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
         free = bool(found and found["allowed"])
         noted = self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
-        # (a sub-agent's first command that the judge looks at gets its copy first: the judge
-        # looks at the tree it runs in - K3 holds it there)
-        if owner and made is None and not free and not unasked:
-            line = with_cwd(planned.command, planned.cwd_rel)
-            if (
-                harms(line, False)
-                or line_facts(line)
-                or noted
-                or self._command_context(ctx, planned.command, planned.cwd_rel, owner, linked, None)
-            ):
-                made = await self._working_copy(ctx, owner)
-                judged_in(made and made.root)
-                place = made.root if made else None
+        # (a sub-agent's first command: its copy is made only once it may run - the judge looks
+        # at the project's tree, and a harm's "fine" holds in the copy only where what it names
+        # is as the judge saw it: `CommandRunner.run`, K3)
         context = [
             *noted,
             *self._command_context(
@@ -3347,6 +3335,7 @@ class AgentRunner(
                 place or ws.root,
                 context,
                 exempt=unasked or free,
+                scratch=None if owner else ctx.root,  # (a scratch delete: no harm - Q4)
             )
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 

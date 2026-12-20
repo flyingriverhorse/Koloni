@@ -17,7 +17,7 @@ from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_full_auto_judge import _no_python_path, card, go, said  # noqa: F401
+from tests.test_full_auto_judge import _no_python_path, go, said  # noqa: F401
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_outside_read_full_auto import (  # noqa: F401  (`home`: an autouse fixture)
     home,
@@ -172,19 +172,26 @@ def test_an_allowance_dies_with_its_going_on_turn(judging, wait_run, project_dir
     assert {one["status"] for one in snap["commands"]} == {"refused"}
 
 
-def test_an_allowed_line_that_names_a_secret_is_still_its_card(
+def test_an_allowed_line_runs_once_on_the_users_word_but_never_past_a_code_limit(
     judging, wait_run, project_dir, monkeypatch
 ):
-    # (the allowance takes the judge's refusal's place alone: what asks at every level still asks -
-    # here every line counts as allowed)
+    # (0.2.1: a secret is a fact the judge is told, so the user's Allow takes its place - its
+    # record says by whom; KOLONİ's code limits hold whatever is allowed - here every line counts
+    # as allowed)
     from app.agent.not_done_mixin import NotDoneMixin
+    from app.shell.command_facts import KOLONI_REACH
 
     monkeypatch.setattr(NotDoneMixin, "_allowed_once", lambda *_a: True)
-    client, _lead, judge, executor = judging([cmd("cat .env", id="k1"), text("left")], [], [])
+    client, _lead, judge, executor = judging(
+        [cmd("cat .env", id="k1"), cmd("echo x > .koloni/rules.md", id="k2"), text("left")],
+        [],
+        [Script([])],
+    )
     _pid, cid, run_id = go(client, project_dir)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["command"] == "cat .env" and executor.started == [] and judge.calls == []
+    ran, limited = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], ran["judged"]["verdict"]) == ("exited", "allowed")
+    assert limited["status"] == "refused" and limited["judged"]["why"] == KOLONI_REACH
+    assert [one[0] for one in executor.started] == ["cat .env"] and judge.calls == []
 
 
 def test_a_read_not_read_is_a_line_and_allowed_reads_once(judging, wait_run, project_dir, other):

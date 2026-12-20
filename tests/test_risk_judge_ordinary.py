@@ -282,15 +282,15 @@ def test_in_a_working_copy_the_projects_venv_is_unjudged_and_a_copys_own_is_judg
     snap = wait_run(client, cid, run_id)
     ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id=snap["agents"][0]["id"],
               role="Lead", tools=("run_command",), depth=0)  # fmt: skip
-    runner, line, found = client.app.state.runner, ".venv/bin/python -m pytest -q", ("", None)
+    runner, line = client.app.state.runner, ".venv/bin/python -m pytest -q"
 
     judging_ = functools.partial(runner._risk_judged, exempt=False)
 
     def judged(root):
-        return client.portal.call(judging_, ctx, line, ".", root, found)
+        return client.portal.call(judging_, ctx, line, ".", root)
 
-    assert judged(copy) == found and judge.calls == []
-    _why, record = judged(own)
+    assert judged(copy) is None and judge.calls == []
+    record = judged(own)
     assert record and record["verdict"] == "fine" and len(judge.calls) == 1, record
 
 

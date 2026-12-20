@@ -181,6 +181,10 @@ def judge_only_where_marked(request, monkeypatch):
     async def not_judged(_self, _ctx, _command, _cwd, _root, _context=(), **_more):
         return None
 
+    # (kept for `turn_helpers.judge_says`, which puts the real gate back before a stand-in model)
+    monkeypatch.setattr(
+        RiskJudgeMixin, "real_risk_judged", RiskJudgeMixin._risk_judged, raising=False
+    )
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", not_judged)
 
 

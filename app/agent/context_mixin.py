@@ -432,8 +432,8 @@ ALSO_PROMPT = (
 )
 READ_PROMPT = (
     "You may also read in these folders outside the project: {folders}. Give a path there "
-    "in full (absolute). A change there is asked about every time, and so is a command "
-    "that runs there or names the folder by its full path."
+    "in full (absolute). A change there is asked about every time; a command that runs there "
+    "or names the folder by its full path goes to KOLONİ's judge."
 )
 # To a CLI that writes with its own tools without asking KOLONİ (agy, Copilot).
 READ_NOT_GIVEN = (

@@ -1,5 +1,6 @@
 """A command that searches a whole folder is asked at every level, Full auto too, while that
-folder holds a secret file (the user's decision, 24 October). Written before the code.
+folder holds a secret file (the user's decision, 24 October; 0.2.1: no card - Full auto's judge is
+told so, whatever a rule says). Written before the code.
 
 Found in a real run (slice 89e): native agy at Full auto ran
 `Get-ChildItem -Path . -Force -Recurse -File | Select-String -Pattern "FAKE"`. It named no
@@ -17,11 +18,11 @@ from app import workspace
 from app.shell import commands
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import approve, cmd
+from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_claude
-from tests.test_command_safety_scenarios import waiting
+from tests.turn_helpers import judge_says
 
 AGY = 'Get-ChildItem -Path . -Force -Recurse -File | Select-String -Pattern "FAKE"'
 
@@ -121,62 +122,75 @@ def test_an_ordinary_command_is_no_search(command):
     assert not commands.searches_folder(command)
 
 
-def test_in_full_auto_a_search_is_asked_where_the_project_holds_a_secret(
-    make_client, wait_run, project_dir
+def searched(asked, line):
+    """What the judge was told of `line`'s search: its facts' sentences."""
+    return " ".join(sentence for _kind, sentence in asked.facts[line])
+
+
+def test_in_full_auto_a_search_is_judged_where_the_project_holds_a_secret(
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    # (0.2.1: no card - the judge is told it searches where a secret is, and refuses it)
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    asked = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     client, _ = make_client([cmd("rg KEY"), text("Understood.")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert "searches the whole folder" in asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
     snap = wait_run(client, cid, run_id)
+    assert "searches the whole folder" in searched(asked, "rg KEY")
+    assert "secret" in asked.kinds("rg KEY") and snap["commands"][0]["status"] == "refused"
     assert executor.started == [] and snap["tool_calls"][0]["status"] == "denied"
 
 
-def test_in_full_auto_a_search_runs_unasked_where_the_project_holds_none(
-    make_client, wait_run, project_dir
+def test_in_full_auto_a_search_is_told_no_secret_where_the_project_holds_none(
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    # (a search of the whole folder is no read the judge skips: it looks, told of no secret)
+    asked = judge_says(monkeypatch, "fine")
     executor = ScriptedExecutor([Script(["hello.py:1:x\n"])])
     client, _ = make_client([cmd("rg KEY"), text("done")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
+    assert asked == ["rg KEY"] and asked.kinds("rg KEY") == []
 
 
 def test_an_always_run_rule_does_not_cover_a_search_while_the_project_holds_a_secret(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    from app.db.models import AllowedCommand
+
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    asked = judge_says(monkeypatch, "fine")
     executor = ScriptedExecutor([Script(["x\n"]), Script(["y\n"])])
     client, _ = make_client(
-        [cmd("rg TODO", "k1"), cmd("rg KEY", "k2"), text("done")], executor=executor
+        [text("ok"), cmd("rg TODO", "k1"), cmd("rg KEY", "k2"), text("done")], executor=executor
     )
-    cid, run_id = start(client, project_dir)
-    first = waiting(client, cid, 1)[0]
-    assert first["suggested_prefix"] == "rg"
-    approve(client, first["id"], remember=True)
-    second = waiting(client, cid, 2)[1]  # the rule `rg` is there, and it still asks
-    assert second["command"] == "rg KEY"
-    approve(client, second["id"])
-    wait_run(client, cid, run_id)
+    cid, first = start(client, project_dir)
+    wait_run(client, cid, first)
+    with client.app.state.session_factory() as session:  # (a rule kept from before for `rg`)
+        pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="rg"))
+        session.commit()
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert asked == ["rg TODO", "rg KEY"]  # (the rule `rg` is there, and each is judged)
+    assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
 
 
-def test_a_native_clis_search_is_asked_in_full_auto_where_the_project_holds_a_secret(
-    claude_app, wait_run, project_dir
+def test_a_native_clis_search_is_judged_in_full_auto_where_the_project_holds_a_secret(
+    claude_app, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    asked = judge_says(monkeypatch, "refuse")
     bash = {"tool": "Bash", "ask": True, "input": {"command": AGY}, "result": "x"}
     client, provider, _ = claude_app([bash, {"say": "done"}])
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert asked["origin"] == "cli" and asked["command"] == AGY
-    client.post(f"/api/commands/{asked['id']}/reject")
     snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["origin"] == "cli" and snap["commands"][0]["command"] == AGY
     assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
-    noted = json.loads(snap["tool_calls"][0]["arguments"])
-    assert "searches the whole folder" in noted["reason"] and ".env" in noted["reason"]
+    said_of = searched(asked, AGY)
+    assert "searches the whole folder" in said_of and ".env" in said_of
 
 
 def test_a_secret_installed_in_node_modules_or_venv_or_in_git_is_not_counted(tmp_path):

@@ -337,6 +337,8 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
     look where no git says what the tree holds -, so it never raises: a miss, past MOST_NAMED
     candidates too, is "". Blocking: a look at the disk."""
     try:
+        if far_or_device(cwd):  # (a share would be dialled: never looked up)
+            return f"its folder {_q(cwd)} is a share's or a device's, not looked at"
         tops = [root.resolve(), *([project.resolve()] if project else [])]
         here = (root / cwd).resolve()
         if not any(here.is_relative_to(top) for top in tops):

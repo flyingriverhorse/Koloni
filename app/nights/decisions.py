@@ -381,8 +381,8 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         # (a pull request let go on the push question is no "fine" of the judge's)
         if risk and judged.get("verdict") == "fine" and not judged.get("pr"):
             fine += 1
-        # (run as with the judge off, every judge refused for room: one row a turn, below - not
-        # one refused for another reason, an agent's program with nobody to ask)
+        # (run where the judge could not look - no model, no room, no answer to go by...: one row
+        # a turn, below - not one refused)
         if risk and judged.get("verdict") == "unasked" and status != "refused":
             unasked.setdefault(run_id, []).append((command_id, line, judged, utc(at), cid, title))
     for ran in unasked.values():
@@ -559,13 +559,13 @@ def _sent_row(command_id: str, what: str, at: datetime, chat: tuple[str, str]) -
 
 
 def _unasked(ran: list[tuple]) -> Decision:
-    """The one row of a turn's commands run as with Full auto's judge off, every judge refused for
-    want of room (`JudgeRoomMixin._as_off`): its sentence (`no_room.unasked_said`: when, which
-    providers, how many) and the lines, each with its command's id - its OK is theirs, all."""
+    """The one row of a turn's commands run where Full auto's judge could not look (its record
+    "unasked"): its sentence (`no_room.unasked_said`: when, why - each record's own,
+    `no_room.unlooked_why` -, how many) and the lines, each with its command's id - its OK is
+    theirs, all."""
     first = min(ran, key=lambda one: one[3])
-    names = list(dict.fromkeys(name for one in ran for name in one[2].get("names") or []))
-    shown = [said(name) or "" for name in names]
-    what = no_room.unasked_said([one[3] for one in ran], shown, len(ran))
+    whys = [said(no_room.unlooked_why(one[2])) or "" for one in ran]
+    what = no_room.unasked_said([one[3] for one in ran], whys, len(ran))
     return Decision(
         id=f"unasked:{first[0]}",
         at=max(one[3] for one in ran),

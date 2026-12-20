@@ -147,15 +147,16 @@ export const decidedTasks = (backlog: BacklogTask[] | null, chat: string): Backl
  *  counted by the top bar's pill and Told you on Work's Ready for you, so that the list can be reached. (A record of the
  *  check of your words, gone in 0.2.0, kept from before is no row.)
  *  shortcut: not in the canvas's count nor Ready's waiting counts; count these there too if one is missed. (Not the
- *  judge's "fine" or "risky": it ran, or the user said on its card. Nor its "unasked", run as with it off: Ready for
- *  you's one row a turn - `unaskedCommands`.) */
+ *  judge's "fine" or "risky": it ran, or the user said on its card. Nor its "unasked", run where it could not look:
+ *  Ready for you's one row a turn - `unaskedCommands`.) */
 export const judgedCommands = (conv: ConvState): Command[] =>
   conv.commands.filter(
     c => c.judged?.kind === 'risk' && c.judged.verdict === 'refuse' && !c.judged.not_run && !c.judged.seen,
   )
 
-/** The commands of this chat run as with Full auto's judge off, every judge refused for want of room, not yet OK'd: what
- *  Ready for you's Decided for you reads again for (one row a turn there). */
+/** The commands of this chat run where Full auto's judge could not look (its record "unasked": no model, no room, no
+ *  answer to go by, its record's `why` says which), not yet OK'd: what Ready for you's Decided for you reads again for
+ *  (one row a turn there). */
 export const unaskedCommands = (conv: ConvState): Command[] =>
   conv.commands.filter(c => c.judged?.verdict === 'unasked' && !c.judged.seen)
 

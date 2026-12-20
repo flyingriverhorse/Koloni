@@ -6,7 +6,6 @@ here, is no such delete."""
 import asyncio
 import os
 import sys
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -17,13 +16,13 @@ from app.db.models import Agent, Command, Conversation, Message, Project, Run, T
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.db.settings_models import app_settings
 from app.shell import disposable, git_looks
-from app.shell.command_runner import CommandRunner
+from app.shell.command_runner import DELETES_OFF, CommandRunner
 from app.shell.commands import POSIX, POWERSHELL
 from app.shell.disposable import disposable_targets
-from tests.conftest import Gate, scaled, set_settings
+from tests.conftest import Gate, set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
-from tests.test_agent_commands import approve, cmd
+from tests.test_agent_commands import cmd
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as start_agy
 from tests.test_chat_flow import start_in_mode, text
@@ -37,6 +36,7 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git, repository
+from tests.turn_helpers import judge_says
 
 
 @pytest.mark.parametrize(
@@ -234,8 +234,8 @@ OWN_DELETE, OTHER_DELETE = (
 
 
 def runner_at(tmp_path, mode, allows=True, calls=9):
-    """A command runner over a chat at `mode` in a project that allows disposable deletes or not;
-    each card it would show is turned down and counted (`runner.asked`)."""
+    """A command runner over a chat at `mode` in a project that allows disposable deletes or
+    not."""
     db = tmp_path / "r.db"
     upgrade_db(db)
     factory = make_session_factory(make_engine(db))
@@ -267,58 +267,7 @@ def runner_at(tmp_path, mode, allows=True, calls=9):
             )
         s.commit()
     runner = CommandRunner(factory, SimpleNamespace(emit=lambda *_: None), None, lambda **_: None)
-    runner.asked = []
-
-    async def no(run_id, cid, agent_id, command_id, rule):
-        runner.asked.append(command_id)
-        return "reject"
-
-    runner._wait_for_decision = no
     return runner, factory
-
-
-def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project_allows_it(
-    tmp_path,
-):
-    runner, factory = runner_at(tmp_path, "full_auto")
-
-    def asked(call, line="rm -rf build", **given):
-        ran, command_id = asyncio.run(runner.ask_for("r", "c", "a", call, line, cwd=".", **given))
-        with factory() as s:
-            return ran, command_id in runner.asked, s.get_one(Command, command_id).disposable
-
-    unasked = {"what": "build folder build", "unasked": True}
-    assert asked("t0", disposable=BUILD) == (True, False, unasked)
-    # (what asks at every level still asks: a secret, a reason of the caller's)
-    assert asked("t1", "rm -rf build .env", disposable=BUILD)[1]
-    assert asked("t2", always=True, disposable=BUILD)[1:] == (True, {**unasked, "unasked": False})
-    # (One not found allowed, or none disposable, is asked at Full auto by its caller's harm -
-    # `_harm_asks` - never by `ask_for` alone: the level's card that asked them here is gone.)
-    # (a turn nobody watches runs it by its trigger's leave, not as disposable)
-    assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
-    # Read again as it is decided: with the app's switch off, the card stays.
-    with factory() as s:
-        app_settings(s).disposable_deletes = False
-        s.commit()
-    assert asked("t7", disposable=BUILD) == (False, True, {**unasked, "unasked": False})
-    # (at Full auto too, where nothing of the level asks: its caller made no ask of its own)
-    with factory() as s:
-        s.get_one(Conversation, "c").permission_mode = "full_auto"
-        s.commit()
-    assert asked("t8", disposable=BUILD) == (False, True, {**unasked, "unasked": False})
-
-
-def proposed(client, cid, line):
-    """The card of `line`, once it waits."""
-    deadline = time.monotonic() + scaled(5)
-    while time.monotonic() < deadline:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if found := [
-            c for c in snap["commands"] if (c["command"], c["status"]) == (line, "proposed")
-        ]:
-            return found[0]
-        time.sleep(0.02)
-    raise AssertionError(f"{line} never waited: {snap['commands']}")
 
 
 # --- what of it is disposable: checked against its folder and the project's git (3.4) --------
@@ -557,121 +506,18 @@ def test_where_the_user_allowed_it_a_merged_branch_and_a_build_folder_go_without
 
 
 @needs_git
-def test_allow_such_deletes_on_its_card_turns_the_switch_on_and_runs_it_and_koloni_s_branch_asks(
-    make_client, wait_run, at_git
-):
-    executor = ScriptedExecutor([Script([""]), Script([""])])
-    client, _ = make_client(
-        [cmd("git branch -D old", "k1"), cmd("git branch -D koloni/x", "k2"), text("done")],
-        executor=executor,
-    )
-    allowing(client, at_git, False)
-    cid, run_id = start_in_mode(client, at_git, "full_auto")
-    card = proposed(client, cid, "git branch -D old")
-    assert card["disposable"] == {"what": "branch old", "unasked": False}
-    sent = f"/api/commands/{card['id']}/approve"
-    assert client.post("/api/commands/none/approve", json={"disposable": True}).status_code == 404
-    assert client.post(sent, json={"disposable": True, "remember": True}).status_code == 422
-    assert client.post(sent, json={"disposable": True}, headers={"Origin": None}).status_code == 403
-    assert client.post(sent, json={"disposable": True}).json()["status"] in (
-        "approved",
-        "running",
-        "exited",
-    )
-    assert client.get("/api/settings").json()["disposable_deletes"] is True
-    # KOLONİ's own branch is never disposable: asked though the switch is on, and its card
-    # takes no such word.
-    plain = proposed(client, cid, "git branch -D koloni/x")
-    assert plain["disposable"] is None and plain["danger"]
-    assert (
-        client.post(f"/api/commands/{plain['id']}/approve", json={"disposable": True}).status_code
-        == 422
-    )
-    assert approve(client, plain["id"]).status_code == 200
-    wait_run(client, cid, run_id)
-    assert [line for line, _ in executor.started] == ["git branch -D old", "git branch -D koloni/x"]
-
-
-@needs_git
-@pytest.mark.parametrize("dependencies", [False, True])
-def test_in_a_copy_a_build_folder_goes_without_a_card_but_not_one_holding_a_link(
-    make_client, wait_run, at_git, tmp_path, dependencies
-):
-    if dependencies:  # (linked into the copy: there any other recursive delete is asked)
-        (at_git / "node_modules" / "pkg").mkdir(parents=True)
-        (at_git / "node_modules" / "pkg" / "index.js").write_text("dep")
-    made, linked = Gate(), Gate()
-    client, _ = make_client(
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
-                text("done"),
-            ],
-            "Coder": [
-                step(write("a.txt", "A")),
-                made.step(step(run(OWN_DELETE, "c1"))),
-                linked.step(step(run(OWN_DELETE, "c2"))),
-                text("A done"),
-            ],
-        },
-        executor=ScriptedExecutor([Script([""])]),
-    )
-    pid = allowing(client, at_git, True)
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    try:
-        made.wait_partial()
-        (copy,) = client.app.state.runner._copies.values()
-        (copy.root / "build").mkdir()
-        made.release()
-        linked.wait_partial()
-        (tmp_path / "elsewhere").mkdir()
-        junction(copy.root / "build" / "in", tmp_path / "elsewhere")
-    finally:
-        made.release()
-        linked.release()
-    card = proposed(client, cid, OWN_DELETE)
-    assert card["disposable"] is None and card["danger"]
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    first = wait_run(client, cid, run_id)["commands"][0]
-    assert (first["status"], first["disposable"]) == (
-        "exited",
-        {"what": "build folder build", "unasked": True},
-    )
-
-
-@needs_git
 @pytest.mark.parametrize("allows", [True, False])
 def test_a_clis_own_disposable_delete_where_its_folder_is_known(
-    native_app, wait_run, at_git, allows
+    native_app, wait_run, at_git, allows, monkeypatch
 ):  # noqa: F811
+    asked = judge_says(monkeypatch, "refuse")
     client, provider, _ = native_app([{"run": "git branch -D old", "output": ""}, {"say": "ok"}])
     allowing(client, at_git, allows)
     cid, run_id = start_native(client, at_git, provider, "full_auto")
-    if not allows:
-        assert proposed(client, cid, "git branch -D old")["disposable"] == {
-            "what": "branch old",
-            "unasked": False,
-        }
-        assert (
-            client.post(
-                f"/api/commands/{proposed(client, cid, 'git branch -D old')['id']}/reject"
-            ).status_code
-            == 200
-        )
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert (ran["origin"], ran["disposable"]) == ("cli", {"what": "branch old", "unasked": allows})
     assert answers(native_app) == [(RUN, ACCEPT if allows else DECLINE)]
+    assert asked == ([] if allows else ["git branch -D old"])
 
 
 @needs_git
@@ -683,8 +529,9 @@ def test_a_clis_own_disposable_delete_where_its_folder_is_known(
     ],
 )
 def test_a_clis_delete_where_its_folder_is_its_models_word_or_not_known_is_never_disposable(
-    agy_app, wait_run, at_git, parameters
+    agy_app, wait_run, at_git, parameters, monkeypatch
 ):  # noqa: F811
+    judged = never_disposable(monkeypatch)
     client, cli, _ = agy_app(
         [
             {"tool": "run_command", "asks": True, "parameters": parameters, "output": ""},
@@ -694,10 +541,7 @@ def test_a_clis_delete_where_its_folder_is_its_models_word_or_not_known_is_never
     )
     allowing(client, at_git, True)
     cid, run_id = start_agy(client, at_git, cli, "full_auto")
-    card = proposed(client, cid, "rm -rf build")
-    assert card["disposable"] is None
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id, 30)
+    judged(client, cid, run_id, "rm -rf build", wait_run)
 
 
 @needs_git
@@ -724,48 +568,6 @@ def test_only_a_watched_turn_of_its_own_at_full_auto_gets_it_unasked(make_client
     assert allowed() is True and allowed("full_auto") is True
     set_settings(client, disposable_deletes=False)
     assert allowed() is False
-
-
-@needs_git
-def test_a_look_that_fails_is_no_disposable_delete_and_its_card_as_before(
-    make_client, wait_run, at_git, monkeypatch
-):
-    def broken(*_args, **_kwargs):
-        raise ValueError("a path on another drive")
-
-    monkeypatch.setattr(disposable, "what", broken)
-    client, _ = make_client([cmd("git branch -D old"), text("done")], executor=ScriptedExecutor([]))
-    allowing(client, at_git, True)
-    cid, run_id = start_in_mode(client, at_git, "full_auto")
-    card = proposed(client, cid, "git branch -D old")
-    assert card["disposable"] is None
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-
-
-@needs_git
-def test_a_delete_whose_folder_changed_while_the_turn_waited_is_asked(
-    make_client, wait_run, at_git, tmp_path
-):
-    client, _ = make_client([cmd(OWN_DELETE), text("done")], executor=ScriptedExecutor([]))
-    runner = client.app.state.runner
-    looked = runner._looked_again
-    (tmp_path / "elsewhere").mkdir()
-
-    async def meanwhile(*args, **kwargs):
-        # (while the turn waited: another agent's link in the folder meanwhile)
-        junction(at_git / "build" / "in", tmp_path / "elsewhere")
-        return await looked(*args, **kwargs)
-
-    runner._looked_again = meanwhile
-    allowing(client, at_git, True)
-    cid, run_id = start_in_mode(client, at_git, "full_auto")
-    card = proposed(client, cid, OWN_DELETE)
-    assert card["disposable"] is None and card["danger"]
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert snap["tool_calls"][0]["why_asked"] == disposable.CHANGED
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
 
 
 @needs_git
@@ -915,17 +717,15 @@ def test_a_worktree_named_through_a_link_alone_or_climbing_out_of_one_is_no_disp
 
 @needs_git
 def test_a_copilot_command_is_never_disposable_even_where_it_says_its_folder(
-    copilot_native, wait_run, at_git
+    copilot_native, wait_run, at_git, monkeypatch
 ):  # noqa: F811
+    judged = never_disposable(monkeypatch)
     client, provider = copilot_native(
         [{"shell": "git branch -D old", "cwd": str(at_git)}, {"say": "ok"}]
     )
     allowing(client, at_git, True)
     cid, run_id = start_copilot(client, at_git, provider)
-    card = proposed(client, cid, "git branch -D old")
-    assert card["disposable"] is None
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    judged(client, cid, run_id, "git branch -D old", wait_run)
 
 
 # --- the review's second round: another repository's, and commits on no branch -----------------
@@ -1048,31 +848,27 @@ def test_a_branch_delete_run_in_a_bare_repository_in_the_project_is_no_disposabl
 
 @needs_git
 def test_kolonis_own_command_in_the_other_shells_form_is_no_disposable(
-    make_client, wait_run, at_git
+    make_client, wait_run, at_git, monkeypatch
 ):
     # (PowerShell answers `rm -rf build` with "A parameter cannot be found that matches parameter
     # name 'rf'": nothing deleted, yet the row said it went as disposable)
+    judged = never_disposable(monkeypatch)
     client, _ = make_client([cmd(OTHER_DELETE), text("done")], executor=ScriptedExecutor([]))
     allowing(client, at_git, True)
     cid, run_id = start_in_mode(client, at_git, "full_auto")
-    card = proposed(client, cid, OTHER_DELETE)
-    assert card["disposable"] is None
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    judged(client, cid, run_id, OTHER_DELETE, wait_run)
 
 
 @needs_git
 def test_a_clis_folder_delete_whose_shell_is_not_said_is_never_disposable(
-    native_app, wait_run, at_git
+    native_app, wait_run, at_git, monkeypatch
 ):  # noqa: F811
     # (Codex sends its command with no shell said: its folder is known, its shell is not)
+    judged = never_disposable(monkeypatch)
     client, provider, _ = native_app([{"run": "rm -rf build", "output": ""}, {"say": "ok"}])
     allowing(client, at_git, True)
     cid, run_id = start_native(client, at_git, provider, "full_auto")
-    card = proposed(client, cid, "rm -rf build")
-    assert card["disposable"] is None
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    judged(client, cid, run_id, "rm -rf build", wait_run)
 
 
 def test_a_clis_shell_is_known_only_for_claude_codes_own_bash_and_powershell_tools():
@@ -1084,26 +880,154 @@ def test_a_clis_shell_is_known_only_for_claude_codes_own_bash_and_powershell_too
         assert disposable.cli_shell(cli, "Bash") is None
 
 
-@pytest.mark.parametrize("found", [None, {"what": "branch old", "unasked": False}])
-def test_allow_such_deletes_turns_the_switch_on_only_from_a_row_koloni_found_disposable(
-    tmp_path, found
-):
-    """Its own check, not only the API's 422: from a row KOLONİ did not find disposable the
-    app's switch stays as it is."""
-    _runner, factory = runner_at(tmp_path, "full_auto", allows=False, calls=0)
+def test_a_disposable_delete_goes_unjudged_only_where_the_project_allows_it(tmp_path):
+    runner, factory = runner_at(tmp_path, "full_auto")
+
+    def asked(call, line="rm -rf build", **given):
+        ran, command_id = asyncio.run(runner.ask_for("r", "c", "a", call, line, cwd=".", **given))
+        with factory() as s:
+            row = s.get_one(Command, command_id)
+            return ran, row.disposable, (row.judged or {}).get("why")
+
+    unasked = {"what": "build folder build", "unasked": True}
+    assert asked("t0", disposable=BUILD) == (True, unasked, None)
+    # (a turn nobody watches runs it by its trigger's leave, not as disposable)
+    assert asked("t5", ask=False, disposable=BUILD) == (True, {**unasked, "unasked": False}, None)
+    # Read again as it is decided: the app's switch turned off since its caller found it free -
+    # not run (0.2.1: no card; run it again and the judge looks at it).
     with factory() as s:
-        s.add(
-            Command(
-                id="k",
-                run_id="r",
-                agent_id="a",
-                command="git branch -D old",
-                location="host",
-                timeout_seconds=60,
-                disposable=found,
-            )
-        )
+        app_settings(s).disposable_deletes = False
         s.commit()
-    disposable.allow_such_deletes(factory, "k")
-    with factory() as s:
-        assert app_settings(s).disposable_deletes is (found is not None)
+    assert asked("t7", disposable=BUILD) == (False, {**unasked, "unasked": False}, DELETES_OFF)
+
+
+@needs_git
+def test_with_such_deletes_allowed_kolonis_own_branch_is_still_judged(
+    make_client, wait_run, at_git, monkeypatch
+):
+    # (0.2.1: the card's "Allow such deletes" is gone - the switch is the app's own setting; KOLONİ's
+    # own branch is never disposable: the judge is asked of it though the switch is on)
+    asked = judge_says(monkeypatch, "refuse")
+    executor = ScriptedExecutor([Script([""])])
+    client, _ = make_client(
+        [cmd("git branch -D old", "k1"), cmd("git branch -D koloni/x", "k2"), text("done")],
+        executor=executor,
+    )
+    allowing(client, at_git, True)
+    cid, run_id = start_in_mode(client, at_git, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert [(c["status"], c["disposable"]) for c in snap["commands"]] == [
+        ("exited", {"what": "branch old", "unasked": True}),
+        ("refused", None),
+    ]
+    assert asked == ["git branch -D koloni/x"]
+    assert [line for line, _ in executor.started] == ["git branch -D old"]
+
+
+@needs_git
+@pytest.mark.parametrize("dependencies", [False, True])
+def test_in_a_copy_a_build_folder_goes_unjudged_but_not_one_holding_a_link(
+    make_client, wait_run, at_git, tmp_path, dependencies, monkeypatch
+):
+    if dependencies:  # (linked into the copy: there any other recursive delete is judged)
+        (at_git / "node_modules" / "pkg").mkdir(parents=True)
+        (at_git / "node_modules" / "pkg" / "index.js").write_text("dep")
+    asked = judge_says(monkeypatch, "refuse")
+    made, linked = Gate(), Gate()
+    client, _ = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
+                text("done"),
+            ],
+            "Coder": [
+                step(write("a.txt", "A")),
+                made.step(step(run(OWN_DELETE, "c1"))),
+                linked.step(step(run(OWN_DELETE, "c2"))),
+                text("A done"),
+            ],
+        },
+        executor=ScriptedExecutor([Script([""])]),
+    )
+    pid = allowing(client, at_git, True)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert (
+        client.patch(
+            f"/api/conversations/{cid}",
+            json={"permission_mode": "full_auto", "spawn_approval": "never"},
+            headers=OWN,
+        ).status_code
+        == 200
+    )
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
+    try:
+        made.wait_partial()
+        (copy,) = client.app.state.runner._copies.values()
+        (copy.root / "build").mkdir()
+        made.release()
+        linked.wait_partial()
+        (tmp_path / "elsewhere").mkdir()
+        junction(copy.root / "build" / "in", tmp_path / "elsewhere")
+    finally:
+        made.release()
+        linked.release()
+    first, second = wait_run(client, cid, run_id)["commands"]
+    assert (first["status"], first["disposable"]) == (
+        "exited",
+        {"what": "build folder build", "unasked": True},
+    )
+    assert (second["status"], second["disposable"]) == ("refused", None)
+    assert asked == [OWN_DELETE]
+
+
+def never_disposable(monkeypatch):
+    """Full auto's judge's model stood in, refusing; then, of a chat's turn, that `line` was
+    judged, not let go as disposable."""
+    asked = judge_says(monkeypatch, "refuse")
+
+    def judged(client, cid, run_id, line, wait_run):
+        snap = wait_run(client, cid, run_id, 30)
+        (one,) = [c for c in snap["commands"] if c["command"] == line]
+        assert (one["status"], one["disposable"]) == ("refused", None), one
+        assert line in asked
+
+    return judged
+
+
+@needs_git
+def test_a_look_that_fails_is_no_disposable_delete_and_is_judged(
+    make_client, wait_run, at_git, monkeypatch
+):
+    def broken(*_args, **_kwargs):
+        raise ValueError("a path on another drive")
+
+    monkeypatch.setattr(disposable, "what", broken)
+    judged = never_disposable(monkeypatch)
+    client, _ = make_client([cmd("git branch -D old"), text("done")], executor=ScriptedExecutor([]))
+    allowing(client, at_git, True)
+    cid, run_id = start_in_mode(client, at_git, "full_auto")
+    judged(client, cid, run_id, "git branch -D old", wait_run)
+
+
+@needs_git
+def test_a_delete_whose_folder_changed_while_the_turn_waited_is_not_run(
+    make_client, wait_run, at_git, tmp_path
+):
+    client, _ = make_client([cmd(OWN_DELETE), text("done")], executor=ScriptedExecutor([]))
+    runner = client.app.state.runner
+    looked = runner._looked_again
+    (tmp_path / "elsewhere").mkdir()
+
+    async def meanwhile(*args, **kwargs):
+        # (while the turn waited: another agent's link in the folder meanwhile)
+        junction(at_git / "build" / "in", tmp_path / "elsewhere")
+        return await looked(*args, **kwargs)
+
+    runner._looked_again = meanwhile
+    allowing(client, at_git, True)
+    cid, run_id = start_in_mode(client, at_git, "full_auto")
+    (one,) = wait_run(client, cid, run_id)["commands"]
+    assert (one["status"], one["disposable"]) == ("refused", None)
+    assert one["judged"]["why"] == disposable.CHANGED and one["judged"]["not_run"] is True

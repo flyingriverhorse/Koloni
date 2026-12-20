@@ -599,8 +599,11 @@ class ApprovalsMixin:
         at_root = new_shell and (copy is None or given.get("at_root") is True)
         unnamed = "." if under is None and (kind == "root" and tool == "Bash" or at_root) else None
         claimed = kind == "model" and isinstance(cwd, str) and bool(cwd)
+        # (a share's or a device's folder is never looked at - a share would be dialled: the
+        # judge is told where it runs by its words alone, `CWD_ELSEWHERE`)
+        far = isinstance(cwd, str) and far_or_device(cwd)
         # (Its paths are read from where it says it runs: a part's folder, say.)
-        here = str(inside(cwd)[0]) if isinstance(cwd, str) and cwd and not claimed else "."
+        here = str(inside(cwd)[0]) if isinstance(cwd, str) and cwd and not (claimed or far) else "."
         facts += await self._searched(command, root, here)
         # An address the CLI says it may reach (Copilot's possibleUrls) counts as in the line.
         urls = [one for one in given.get("urls") or [] if isinstance(one, str)]
@@ -609,6 +612,17 @@ class ApprovalsMixin:
         # (Judged in its folder, as in the project: the path to the project names no protected
         # folder. One out of it is judged as the CLI gave it, and the judge told so.)
         at = (cwd if where is None else where) if isinstance(cwd, str) and cwd else unnamed
+        at = None if far else at
+        # (Live: `rm -rf .koloni/tmp/w2` of Claude Code's Bash asked, where KOLONİ's own
+        # command did not. A delete only in the scratch is no harm where it is known to run at
+        # the project's own root - not a copy's, nor a cwd the model wrote. Nor Copilot's in a
+        # new shell: 1.0.67 has no sandbox, and a link a script makes there after the look is
+        # followed - `scratch_delete_only`.)
+        scratch_of = (
+            str(root)
+            if at in ("", ".") and copy is None and not claimed and (not new_shell)
+            else None
+        )
         if where is None:
             facts.append(context_fact("outside", CWD_ELSEWHERE, names=[str(cwd)]))
         # One that names a folder to read in only by its full path: the judge is told.
@@ -659,7 +673,7 @@ class ApprovalsMixin:
         # Web off on the Tools page, a change of `.koloni`, a stop of KOLONİ: never run; else Full
         # auto's judge (where it runs: its copy, else the project).
         seen = copy.root if copy is not None else root
-        judged = self._limited(command, at) or await self._risk_judged(
+        judged = self._limited(command, at, urls) or await self._risk_judged(
             ctx,
             command,
             at,
@@ -669,6 +683,7 @@ class ApprovalsMixin:
             known=at is not None and not claimed,
             spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
             cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
+            scratch=scratch_of,
         )
         call_id = self._note(ctx, transcript, "run_command", noted, None, None, parent=under)
         await self._why_on(ctx, call_id, command, None if claimed else at, seen, "", judged)

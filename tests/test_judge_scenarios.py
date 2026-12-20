@@ -1,6 +1,6 @@
 """The scenario helpers of KOLONİ's judges at Full auto: an app whose Fast tier's first model is a
 scripted judge (`judging`), a chat begun at a level with the user's rules and preferences
-(`begin`), a card turned down (`carded`). (K-yargıç's check of the user's words, whose scenarios
+(`begin`), its one command refused (`refused_one`). (K-yargıç's check of the user's words, whose scenarios
 this file held, is gone in 0.2.0: Full auto's judge's are in tests/test_full_auto_judge*.py.)"""
 
 import re
@@ -12,7 +12,6 @@ from app.config import load_settings
 from app.main import create_app
 from tests.fakes import ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import not_the_users
 from tests.test_spawn import spawn  # noqa: F401  (others take it from here)
 from tests.test_team import ADDRESS, SECRET
@@ -108,12 +107,16 @@ def begin(
     return pid, cid, run["id"]
 
 
-def carded(client, cid, run_id, wait_run):
-    """The one command waiting on its card, after it is turned down and the turn is over."""
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    return asked
+def refused_one(client, cid, run_id, wait_run):
+    """The turn's one command, refused (0.2.1: no card waits), once the turn is over."""
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    assert refused["status"] == "refused", refused
+    return refused
+
+
+# shortcut: the old name, for a file the sibling branch re-aims (`test_removed_old_shapes`) - take
+# it out once no file imports it.
+carded = refused_one
 
 
 def where(pattern):

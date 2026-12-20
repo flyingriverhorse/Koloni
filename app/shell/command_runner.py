@@ -51,7 +51,7 @@ from app.shell.commands import (
 from app.shell.commands import ANSI as _ANSI
 from app.shell.foreground import Ended, Foreground, told
 from app.toolbox.tools import ToolError, plan_command
-from app.workspace import Workspace
+from app.workspace import Workspace, far_or_device
 
 FLUSH_SECONDS = 0.5
 # How long output may keep arriving after the process itself has exited.
@@ -163,10 +163,32 @@ def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
     return ask and disposable is not None and disposable["allowed"] and allows
 
 
-def _lapsed(disposable: dict | None, free: bool) -> bool:
+async def _first_seen(
+    where: Callable[[], Awaitable[Workspace]] | None, seen: Path | None, judgement: dict | None
+) -> Path | None:
+    """The tree a harm's "fine" is held to as it runs (`seen`) - for a sub-agent's first command,
+    its copy made only now that it may run (`where`): the judge looked at the project's tree, and
+    what it names must be so in the copy too (K3). None: none could be made - not run."""
+    if where is None or seen is not None or "on_disk" not in (judgement or {}):
+        return seen
+    if _refuses(judgement):
+        return seen
+    try:
+        return (await where()).root
+    except ToolError:
+        return None
+
+
+def _local(cwd: str | None) -> str:
+    """A CLI's folder as the judge's look took it: "." for none, or a share's or a device's."""
+    return "." if not cwd or far_or_device(cwd) else cwd
+
+
+def _lapsed(ask: bool, disposable: dict | None, free: bool) -> bool:
     """Whether a delete its caller let go unjudged (`allowed`) is no longer so as it is decided -
-    the app's switch turned off meanwhile: not run, to be run again (and judged)."""
-    return disposable is not None and disposable["allowed"] and not free
+    the app's switch turned off meanwhile: not run, to be run again (and judged). Not where it
+    runs on its trigger's own leave (`ask` False: a skill's script the user allowed)."""
+    return ask and disposable is not None and disposable["allowed"] and not free
 
 
 # Why a disposable delete let go unjudged is not run after all (`_lapsed`).
@@ -665,9 +687,10 @@ class CommandRunner:
             apps = app_settings(session)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
             free = _free(ask, disposable, apps.disposable_deletes)
-        if _lapsed(disposable, free):
+        if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
-        elif not await asyncio.to_thread(
+        seen = await _first_seen(where, seen, judgement)
+        if not _refuses(judgement) and not await asyncio.to_thread(
             _gate_open, judgement, seen, planned.command, planned.cwd_rel, project.root_path
         ):  # (K3: what it names changed after the judge looked)
             judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)
@@ -1048,10 +1071,16 @@ class CommandRunner:
                 Project, session.get_one(Conversation, cid).project_id
             ).root_path
         free = _free(ask, disposable, allows)
-        if _lapsed(disposable, free):
+        if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
         elif not await asyncio.to_thread(
-            _gate_open, judgement, seen or Path(project), command, cwd or ".", project
+            # (a share's or a device's folder: judged at the root, never looked up - the CLI sink)
+            _gate_open,
+            judgement,
+            seen or Path(project),
+            command,
+            _local(cwd),
+            project,
         ):  # (K3: what it names changed after the judge looked)
             judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)
         forbidden = _refuses(judgement)

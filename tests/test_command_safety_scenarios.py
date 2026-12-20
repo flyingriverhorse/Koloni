@@ -71,14 +71,19 @@ def test_a_rule_never_covers_the_destructive_form(make_client, wait_run, project
         == 201
     )
     snap = wait_run(client, cid, run_id)
-    # (0.2.1: each goes to the judge, the rule there or not; R118: each record says its harm)
-    assert asked == ["git push origin main", "git push --force origin main", "rm -rf build"]
+    # (0.2.1: the delete goes to the judge, the rule there or not - a push to the push question,
+    # never the risk judge's; R118: each record says its harm)
+    assert asked == ["rm -rf build"]
     first, forced, removed = snap["commands"]
     assert first["suggested_prefix"] == "" and "sends work off" in first["danger"]
     assert forced["suggested_prefix"] == "" and "remote" in forced["danger"]
     assert removed["suggested_prefix"] == "" and "Deletes" in removed["danger"]
     assert [r["prefix"] for r in snap["allowed_commands"]] == ["git push"]
-    assert [c["status"] for c in snap["commands"]] == ["exited"] * 3
+    # (the pushes went the push question's way, the rule never read: no repository here, so it
+    # held them - `not_pushed`; the delete ran on the judge's "fine")
+    assert [c["status"] for c in snap["commands"]] == ["refused", "refused", "exited"]
+    assert first["judged"]["not_pushed"] and forced["judged"]["not_pushed"]
+    assert removed["judged"]["verdict"] == "fine" and len(executor.started) == 1
 
 
 def test_such_a_rule_cannot_be_put_on_the_list_by_hand(make_client, project_dir):

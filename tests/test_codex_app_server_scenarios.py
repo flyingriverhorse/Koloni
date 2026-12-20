@@ -726,7 +726,7 @@ def test_work_in_the_scratch_runs_unasked_where_the_cli_names_its_cwd_a_climb_fr
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, ACCEPT), (RUN, DECLINE)]
 
 
-def test_codexs_recursive_delete_in_the_scratch_runs_unasked_where_it_says_it_runs_at_the_root(
+def test_codexs_recursive_delete_in_the_scratch_is_no_harm_where_it_says_it_runs_at_the_root(
     native_app,
     wait_run,
     project_dir,  # noqa: F811

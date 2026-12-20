@@ -8,6 +8,7 @@ from app import judge
 from app.judge import push_ask
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
+from app.shell.commands import with_cwd
 
 
 def kinds(line: str) -> list[str]:
@@ -98,15 +99,27 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        ("echo x > .koloni/rules.md", command_facts.KOLONI_WRITE),
+        ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
         # (`.claude` sorts before `.koloni`, and a delete is said before it: every name is looked at)
-        ("echo a > .claude/x; echo b > .koloni/y", command_facts.KOLONI_WRITE),
-        ("rm -rf build && echo x > .koloni/rules.md", command_facts.KOLONI_WRITE),
-        ("cp a .koloni/x", command_facts.KOLONI_WRITE),
+        ("echo a > .claude/x; echo b > .koloni/y", command_facts.KOLONI_REACH),
+        ("rm -rf build && echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
+        ("cp a .koloni/x", command_facts.KOLONI_REACH),
+        # (a harmful wildcard that takes `.koloni`: it changes it)
         ("rm -rf .k*", command_facts.KOLONI_WRITE),
+        ("rm -rf .[kK]*", command_facts.KOLONI_WRITE),
+        # (PowerShell's wildcards take a leading dot: at the folder's top, these take `.koloni`)
+        ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
+        ("rm -rf ?koloni", command_facts.KOLONI_WRITE),
+        ("Remove-Item [.]koloni -Recurse", command_facts.KOLONI_WRITE),
+        ("rm -rf ./*oloni", command_facts.KOLONI_WRITE),
+        ("Remove-Item '*oloni' -Recurse", command_facts.KOLONI_WRITE),  # (-Path globs it quoted)
         ("rm -rf *", command_facts.KOLONI_SWEEP),
         ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("git stash --all", command_facts.KOLONI_SWEEP),
+        # (fails closed: a dry run too - `-e -n` is a pattern, not `-n`; shortcut: read git's
+        # own option parsing if a dry run is wanted at Full auto)
+        ("git clean --dry-run -x", command_facts.KOLONI_SWEEP),
+        ("git clean -fdx -e -n", command_facts.KOLONI_SWEEP),
         ("cd build; cd ..; rm -rf *", command_facts.KOLONI_SWEEP),
         ("taskkill /IM python.exe /F", command_facts.STOPS_KOLONI),
     ],
@@ -123,6 +136,10 @@ def test_the_code_limits(line, why):
         "echo x > .koloni/tmp/a",
         "cd build; rm -rf *",  # (run_command's folder: build's own, not the project's top)
         "rm -rf build",
+        "rm -rf build/*",  # (a wildcard below the top: never `.koloni`)
+        "rm -rf *.log",
+        'echo "* @ayla" >> .github/CODEOWNERS',  # (a quoted `*` is no wildcard)
+        "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: b.py\n+x\n*** End Patch\nEOF",
         "cat .env",
         "git stash drop",
     ],
@@ -131,7 +148,54 @@ def test_no_limit_where_the_judge_decides(line):
     assert limit(line) == ""
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "python -c \"print(open('.koloni/rules.md').read())\"",
+        "cat .kol*/x",
+        "cd .koloni/tmp; cat ../rules.md",
+    ],
+)
+def test_a_line_not_plainly_a_read_of_koloni_is_said_to_reach_it_never_to_change_it(line):
+    # (fails closed - a model cannot be the witness of its own record -, its sentence true: KOLONİ
+    # cannot read these as only a read; it never says they write)
+    assert limit(line) == command_facts.KOLONI_REACH
+    assert "cannot read as only a read" in command_facts.KOLONI_REACH
+
+
+def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():
+    assert limit("cat .koloni/rules.md") == ""
+    assert line_facts("cat .koloni/rules.md") == [("steering", command_facts.KOLONI_READ)]
+
+
+@pytest.mark.parametrize("line", ["cd .koloni/tmp; ls", "cd .koloni/tmp; python a.py"])
+def test_a_line_that_stays_in_the_scratch_where_its_folder_is_not_known_is_the_judges(line):
+    # (`.koloni/tmp` is the agents' free scratch: no limit - the judge is told KOLONİ cannot tell
+    # where the line's shell stands)
+    judged = with_cwd(line, None)
+    assert limit(judged) == ""
+    assert line_facts(judged) == [("unread", command_facts.SCRATCH_NOT_KNOWN)]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cd .koloni/tmp; cat ../rules.md",
+        "cd .koloni/tmp; cd ..; ls",
+        "cd .koloni/tmp; cat C:/p/.koloni/rules.md",
+        # (no freer than the same line read at the root: a path built as it runs)
+        'cd .koloni/tmp; echo x > "$(dirname "$PWD")/rules.md"',
+        "cd .koloni/tmp; echo x > `dirname $PWD`/rules.md",
+    ],
+)
+def test_one_that_may_reach_the_rest_of_koloni_from_there_is_still_a_limit(line):
+    assert limit(with_cwd(line, None)) == command_facts.KOLONI_REACH
+
+
 def test_web_off_is_a_limit_only_for_what_reaches_the_internet():
     assert limit("curl https://x.example", {"http_request"}).startswith("web access is off")
     assert limit("pytest -q", {"http_request"}) == ""
     assert limit("curl https://x.example") == ""
+    # (what a CLI says its command may reach - Copilot's possibleUrls - counts as in the line)
+    said = limit("python fetch.py", {"http_request"}, ["https://x.test/data"])
+    assert said.startswith("web access is off") and "x.test" in said

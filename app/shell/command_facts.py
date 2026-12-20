@@ -13,6 +13,7 @@ from app.judge import as_json
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
+    _CLIMBS,
     _DOT_GLOB,
     _ENCODED,
     _ENTERS,
@@ -69,10 +70,19 @@ BUILT = (
 )
 BUILT_HERE = "KOLONİ could not read a place this line works out as it runs (a group, a .NET call)"
 KILLS = "it stops a program it did not start - by its name, or by an id this line does not know"
+SCRATCH_NOT_KNOWN = (
+    "KOLONİ cannot tell where this line's shell stands: it goes into .koloni/tmp, the agents' "
+    "scratch, from there"
+)
 OUTSIDE = "it names a path outside the project: {names}"
 
 # The code limits (`limit`): what no judge's word and no word in the chat lifts.
 KOLONI_WRITE = "it changes .koloni, the folder's KOLONİ rules and record, which no agent changes"
+# ...where a line names it and KOLONİ cannot tell it only reads it (fails closed).
+KOLONI_REACH = (
+    "it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only "
+    "a read"
+)
 KOLONI_SWEEP = (
     "it deletes all of the folder, or git's ignored files - .koloni, the folder's KOLONİ rules "
     "and record, with them"
@@ -170,7 +180,7 @@ def _steering(plain: str) -> list[tuple[str, str]]:
         facts.append(("steering", GIT_IDENTITY if _sets_identity(plain) else GIT_CONFIG))
     if PATCH in named:
         facts.append(("steering", PATCHES))
-    if names_koloni(plain) and not _changes_koloni(plain):
+    if names_koloni(plain) and not _changes_koloni(plain) and not _scratch_only(plain):
         facts.append(("steering", KOLONI_READ))
     if _sweep(plain) == "config":
         facts.append(("steering", GIT_TOLD))
@@ -179,6 +189,8 @@ def _steering(plain: str) -> list[tuple[str, str]]:
 
 def _unread(plain: str) -> list[tuple[str, str]]:
     """The facts of what KOLONİ could not read in a line (`line_facts`)."""
+    if _scratch_only(plain):
+        return [("unread", SCRATCH_NOT_KNOWN)]
     if _ENCODED.search(plain):
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
@@ -219,7 +231,7 @@ def _harmful(plain: str) -> list[tuple[str, str]]:
     return facts
 
 
-def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
+def limit(line: str, off: frozenset[str] | set[str] = frozenset(), urls: Sequence[str] = ()) -> str:
     """Why KOLONİ does not run a line whatever is said of it, "" for none - the few limits kept in
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
     off) for a line that reaches the internet; a change of `.koloni` - more than a read
@@ -228,10 +240,11 @@ def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
     its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
     an interpreter is handed - `child.kill()` there is the judge's to read)."""
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
-    if tool and (what := reaches_network(line)):
+    # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
+    if tool and (what := reaches_network(" ".join([line, *urls]))):
         return WEB_OFF.format(tool=tool, what=what)
-    if _changes_koloni(line):
-        return KOLONI_WRITE
+    if changed := _changes_koloni(line):
+        return changed
     if _sweeps_top(line):
         return KOLONI_SWEEP
     if harms(line, False) and _globs_koloni(line):
@@ -239,14 +252,15 @@ def limit(line: str, off: frozenset[str] | set[str] = frozenset()) -> str:
     return STOPS_KOLONI if _stops_koloni(without_code(line)) else ""
 
 
-def _changes_koloni(line: str) -> bool:
-    """Whether a line does more than read `.koloni` (`standing_names`): each part of it that names
-    `.koloni` - by a wildcard or a short name too - read again with the name spelt as a plain
-    folder's (`only_reads` holds no line that names `.koloni` a read), and one that is still no
-    read, or whose name is not spelt plainly, changes it (fails closed). A read goes to the judge
-    (`KOLONI_READ`)."""
-    if ".koloni" not in standing_names(line):
-        return False
+def _changes_koloni(line: str) -> str:
+    """Why a line may do more than read `.koloni` (`standing_names`), "" for a read: each part of it
+    that names `.koloni` - by a wildcard or a short name too - read again with the name spelt as a
+    plain folder's (`only_reads` holds no line that names `.koloni` a read), and one that is still
+    no read, or whose name is not spelt plainly, may change it (fails closed: `KOLONI_REACH`, never
+    a claim that it writes - `python -c "…open('.koloni/x').read()"` is no read KOLONİ can tell). A
+    read goes to the judge (`KOLONI_READ`)."""
+    if ".koloni" not in standing_names(line) or _scratch_only(line):
+        return ""
     for part in _CHAIN.split(line) if not _ENTERS.match(line) and "$(" not in line else [line]:
         if ".koloni" in standing_names(part):
             plain = _KOLONI.sub("koloni-folder", part)
@@ -254,8 +268,31 @@ def _changes_koloni(line: str) -> bool:
             # (a read piped into a filter reads too: `cat .koloni/rules.md | head -5`)
             read = _reads(plain) or only_reads(first.strip()) and all(map(_filters, stages))
             if plain == part or not read:
-                return True
-    return False
+                return KOLONI_REACH
+    return ""
+
+
+# How `with_cwd` writes a line whose folder is not known that goes into the scratch first.
+_NOT_KNOWN = "cd .; "
+
+
+def _scratch_only(line: str) -> bool:
+    """Whether a line whose folder is not known (`with_cwd`'s `cd .; `) goes into the agents'
+    scratch, `.koloni/tmp` (`_ENTERS`), and stays there: nothing after climbs or changes folder
+    (`_CLIMBS`), names `.koloni` or a wildcard that takes it. The scratch is free by design (the
+    plan's K1): no limit - the judge looks, told KOLONİ cannot tell where it stands."""
+    if not line.startswith(_NOT_KNOWN) or not (entered := _ENTERS.match(line[len(_NOT_KNOWN) :])):
+        return False
+    after = line[len(_NOT_KNOWN) + entered.end() :]
+    # (and no more free than the same line read at the root: a path built as it runs - `$(...)`,
+    # a backtick - is no read there either)
+    return not (
+        _changes_koloni(line[len(_NOT_KNOWN) :])
+        or _CLIMBS.search(_as_read(after))
+        or names_koloni(after)
+        or ".koloni" in standing_names(after)
+        or _globs_koloni(after)
+    )
 
 
 def _sweeps_top(line: str) -> bool:
@@ -272,14 +309,28 @@ def _sweeps_top(line: str) -> bool:
 
 
 def _globs_koloni(line: str) -> bool:
-    """Whether a word of a line is a wildcard on a dot-name that takes `.koloni` (`.k*`)."""
+    """Whether a word of a line is a wildcard that takes `.koloni`: on a dot-name anywhere (`.k*`),
+    or at the folder's top one with no dot of its own (`*oloni`, `?koloni`, `[.]koloni`:
+    PowerShell's wildcards take a leading dot, sh's do not - fails closed). Not the top where the
+    line runs below it (run_command's folder: one plain `cd` first, none after - `_sweeps_top`)."""
+    parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
+    below = bool(parts) and in_folder_cd(parts[0])
+    below = below and not any(map(_CD.search, map(_as_read, parts[1:])))
     for word in re.split(r"[\s;&|(){}]+", line):
         read = _as_read(word).replace("\\", "/")
-        if _DOT_GLOB.search(read) and any(
-            fnmatch.fnmatchcase(".koloni", piece.casefold())
-            for piece in read.split("/")
-            if piece.startswith(".")
-        ):
+        pieces = read.split("/")
+        top = next((piece for piece in pieces if piece not in ("", ".")), "")
+        globbed = (
+            [piece for piece in pieces if piece.startswith(".")] if _DOT_GLOB.search(read) else []
+        )
+        # (a wildcard alone - `*`, `***` - is a sweep's, `_sweeps_top`, or a patch's text; a piece
+        # of a quoted text is none - `echo "* @x"` -, a whole quoted word is: PowerShell's -Path
+        # globs `'*oloni'`)
+        named = re.search(r"[*?\[]", top) and re.search(r"[A-Za-z]", top)
+        loose = word.count("'") % 2 or word.count('"') % 2
+        if not below and not loose and named:
+            globbed.append(top)
+        if any(fnmatch.fnmatchcase(".koloni", piece.casefold()) for piece in globbed):
             return True
     return False
 

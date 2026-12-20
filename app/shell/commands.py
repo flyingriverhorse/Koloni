@@ -1890,8 +1890,7 @@ def _switches_branch(command: str) -> bool:
 # (`reaches_shared_git`, an allow-list): what is not on it is asked at every level.
 SHARED_GIT = (
     "it runs git in a branch's worktree beyond its own work there - git there is the "
-    "user's own repository (their stash, branches, history, settings, remotes): asked "
-    "at every level"
+    "user's own repository (their stash, branches, history, settings, remotes)"
 )
 # The subcommands an agent's own work needs, each with the exact options it may be given
 # (`_own_git`): (options alone, options whose value is the next word, `--x=` forms that take one).
@@ -2155,7 +2154,7 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
 BUILT_TARGET = (
     "it writes to a place built at run time ($(...), a variable, Join-Path, git "
     "rev-parse), which may be the project's shared git - another worktree's link, HEAD "
-    "or history, the user's branches and remotes: asked at every level"
+    "or history, the user's branches and remotes"
 )
 # What builds a path at run time: a substitution or a variable (`$(`, `${`, `$x` - not `$null`), a
 # backtick, a bracket (PowerShell's `( ... )`), cmd's `%x%` and a `for` loop's `%i` / `%%i`, xargs'
@@ -3597,9 +3596,11 @@ def with_cwd(command: str, cwd: object) -> str:
     `cwd=.claude`, names what it reaches (a `cwd` in the scratch alone is no climb: `_ENTERS`).
     What runs is the command alone. `cwd` None: where it runs is not known - a CLI that names
     none and may keep its shell's folder (Copilot's other commands - it sends none; Codex
-    or agy without one), so its `cd .koloni/tmp; ls` would leave the next line, `echo x >
-    ../rules.md`, in the scratch and judged at the root: such a line is judged as one more
-    change of folder, a card as it was. "." is the root, known: KOLONİ's own run_command, a
+    or agy without one), so its `cd .koloni/tmp; ls` is read as one more change of folder: one
+    that stays in the scratch goes to the judge, told KOLONİ cannot tell where its shell stands
+    (`command_facts._scratch_only`). shortcut: its shell may stay there, and the next line's
+    `echo x > ../rules.md` is read at the root - outside the project, not `.koloni`: follow a
+    CLI's kept folder if that is seen. "." is the root, known: KOLONİ's own run_command, a
     CLI's report, Claude Code's Bash tool, whose every call starts there
     (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command read to start in a new
     shell (`model_native._ShellPatches`). Whose word a CLI's cwd is: `cwd_from`.
