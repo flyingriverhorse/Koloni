@@ -633,7 +633,20 @@ def words(text: str) -> list[str]:
 )
 def test_a_change_that_reads_in_ways_not_read_is_refused(base, before, after):
     was, now = words(before), words(after)
-    assert isinstance(own_stage._own(words(base), now, [(was, now)]), str)
+    said = own_stage._own(words(base), now, [(was, now)])
+    assert said.startswith("where a change of yours goes in what git holds cannot be told"), said
+
+
+def test_each_refusal_says_its_own_cause():
+    # (F707: a check that could not place lines said "lines you wrote there were changed again after
+    # you wrote them" - nobody had touched them)
+    head = words("a b c")
+    mine = words("a b c X")
+    said = own_stage._own(head, mine + words("u") * 600, [(head, mine)])
+    assert said == own_stage.WHY_SAVED_MANY, said
+    assert own_stage._own(head, words("a b c Y"), [(head, mine)]) == own_stage.WHY_AGAIN.format(n=4)
+    unclear = {own_stage.WHY_PLACE, own_stage.WHY_UNPLACED, own_stage.WHY_SAVED_MANY}
+    assert not [one for one in unclear if "changed again" in one]
 
 
 # F707, live with Codex luna: the user's unfinished block right above `module.exports` - the natural

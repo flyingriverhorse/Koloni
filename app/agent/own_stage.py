@@ -56,6 +56,10 @@ WHY_OVERLAP = (
     "a change of yours touches lines that changes KOLONİ has no record of you making changed too "
     "(near line {n})"
 )
+WHY_PLACE = (
+    "where a change of yours goes in what git holds cannot be told: the lines around it repeat, "
+    "and changes KOLONİ has no record of you making leave it more than one place (near line {n})"
+)
 WHY_AGAIN = (
     "lines you wrote there were changed again after you wrote them, by changes KOLONİ has no "
     "record of you making (near line {n})"
@@ -72,6 +76,10 @@ WHY_UNPLACED = (
 WHY_MANY = (
     f"over {MOST_OFF} of its lines differ from what git holds: too many to tell whose lines are "
     "whose"
+)
+WHY_SAVED_MANY = (
+    f"over {MOST_OFF} of its lines were changed after a write of yours there, by changes KOLONİ "
+    "has no record of you making: too many to follow your lines through"
 )
 WHY_NONE = "no change of yours is left in it beyond what git holds already"
 WHY_UNWRITTEN = (
@@ -188,7 +196,7 @@ class Many(Unclear):
 
 
 class Repeats(Unclear):
-    """A change with more than one place: the lines around it repeat."""
+    """A change with more than one place: the lines around it repeat (`WHY_PLACE`)."""
 
 
 def _applied(target: list[str], before: list[str], after: list[str]) -> list[str]:
@@ -626,6 +634,8 @@ def _own(
             target = done
     except Many:
         return WHY_MANY
+    except Repeats as unclear:
+        return WHY_PLACE.format(n=unclear.line)
     except Unclear as unclear:
         return WHY_OVERLAP.format(n=unclear.line)
     return _standing(writes, there) or target
@@ -638,12 +648,13 @@ Cuts = list[tuple[int, int, list[str]]]
 
 def _standing(writes: list[tuple[list[str], list[str]]], there: list[str]) -> str | None:
     """Why a change of the chat's own `writes` no longer stands in the folder's lines `there`
-    (`WHY_AGAIN`, `WHY_BACK`, `WHY_UNPLACED`, `WHY_MANY`); None where each does. Followed along
-    the record - after write 1, before write 2, ..., after the last, the file now: a write's lines
-    are where its own change puts them (`_written`), and only where the file changed between two
-    records (a save of the user's, on no record) are they sought by content (`_carried`): before,
-    the check was a diff of git's copy and the folder's, and lines that repeat beside the user's
-    block (`}`, a blank line) read the chat's two adjacent writes as one change the block split."""
+    (`WHY_AGAIN`, `WHY_BACK`, `WHY_UNPLACED`, `WHY_SAVED_MANY`); None where each does. Followed
+    along the record - after write 1, before write 2, ..., after the last, the file now: a write's
+    lines are where its own change puts them (`_written`), and only where the file changed between
+    two records (a save of the user's, on no record) are they sought by content (`_carried`):
+    before, the check was a diff of git's copy and the folder's, and lines that repeat beside the
+    user's block (`}`, a blank line) read the chat's two adjacent writes as one change the block
+    split."""
     mine: set[int] = set()
     cuts: Cuts = []
     for k, (before, after) in enumerate(writes):
@@ -718,7 +729,7 @@ def _carried(
     try:
         pairs, way = _Longest(text, later), _fewest(text, later)
     except Many:
-        return WHY_MANY
+        return WHY_SAVED_MANY
     for x in sorted(mine):
         ys, free = pairs.partners(x + 1)  # (`_Longest` counts an end line first)
         if free:
