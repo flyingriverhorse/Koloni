@@ -6,7 +6,7 @@ path in another copy - goes to the judge with the copy's fact, whatever the user
 import pytest
 
 from app.judge.risk_judge import REFUSED
-from app.shell.command_facts import IN_COPY
+from app.shell.command_facts import IN_COPY, OUTSIDE
 from app.shell.commands import OUT_OF_COPY, SHARED_GIT, installs
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import judge_first, looked  # noqa: F401  (a fixture)
@@ -41,12 +41,13 @@ def chat(make_client, folder, scripts, executor):
     return client, cid, posted["run"]["id"]
 
 
-def told_of_copy(asked, record, said_):
+def told_of_copy(asked, record, said_, line_facts=()):
     """The judge was told a copy's fact - `said_`, its first word in small letters - in its prompt
-    (`asked`: the call made of it) and the command's record keeps it."""
+    (`asked`: the call made of it) and the command's record keeps it, after `line_facts` (what
+    KOLONİ's look found of the line itself: `command_facts.line_facts`)."""
     fact = IN_COPY.format(said=f'"{said_[:1].lower()}{said_[1:]}"')
     assert fact in asked[0]["content"], asked[0]["content"]
-    assert record["facts"] == [fact], record
+    assert record["facts"] == [*line_facts, fact], record
 
 
 @needs_git
@@ -95,11 +96,16 @@ def test_an_install_into_a_linked_copy_is_judged_with_its_fact_and_the_leads_own
 @pytest.mark.no_po
 @pytest.mark.judge
 @pytest.mark.parametrize(
-    "command, said_",
+    "command, said_, line_facts",
     [
-        ("cp x ../../b/tree/y", OUT_OF_COPY.format(path="../../b/tree/y")),
+        # (the line's own fact first: it names a path outside where it works - C1)
+        (
+            "cp x ../../b/tree/y",
+            OUT_OF_COPY.format(path="../../b/tree/y"),
+            [OUTSIDE.format(names='["../../b/tree/y"]')],
+        ),
         # (a delete the user's words allow takes no install past the judge)
-        ("rm notes.txt; npm install left-pad", installs("npm install left-pad")),
+        ("rm notes.txt; npm install left-pad", installs("npm install left-pad"), []),
     ],
 )
 @needs_git
@@ -110,6 +116,7 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
     monkeypatch,
     command,
     said_,  # noqa: F811
+    line_facts,
 ):
     # (K3a: the Coder's worktree, in a git project, the project's .venv linked into it; 0.2.1: no
     # card - the judge is told the copy's fact whatever the user's rules say, its "risky" refuses)
@@ -133,7 +140,7 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
     (asked,) = snap["commands"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"
     assert asked["status"] == "refused" and len(judge.calls) == 1, judge.calls
-    told_of_copy(judge.calls[0], looked(client, asked["id"]), said_)
+    told_of_copy(judge.calls[0], looked(client, asked["id"]), said_, line_facts)
     told = next(t for t in snap["tool_calls"] if t["id"] == asked["tool_call_id"])["result"]
     assert told.startswith(REFUSED) and executor.started == []
 
