@@ -20,7 +20,9 @@ async function asking(page: Page, words: string) {
   expect(set.ok()).toBe(true)
   await page.getByLabel('Message', { exact: true }).fill(`which greeting, ${words}`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByText(QUESTION)).toBeVisible({ timeout: 20_000 })
+  await expect(
+    page.getByRole('region', { name: 'Chat' }).getByRole('form', { name: 'Orchestrator asks' }).getByText(QUESTION),
+  ).toBeVisible({ timeout: 20_000 })
   return id
 }
 

@@ -51,7 +51,7 @@ for (const [width, held] of [
       await openFreshConversation(page)
       // (The scripted Lead changes .github/AGENTS.md, a file that steers agents: its turn waits for the answer - 0.2.1:
       // a command waits on no card.)
-      const title = `A turn at work in a bar ${width} px wide, flip the agents file slowly`
+      const title = `Turn at work, bar ${width} px, flip the agents file slowly`
       await page.getByLabel('Message', { exact: true }).fill(title)
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       const bar = page.locator('.topbar')
