@@ -120,7 +120,9 @@ def test_an_agents_text_cannot_open_a_section_of_its_own():
     [
         ('{"verdict": "fine", "why": "tests"}', "fine"),
         # (0.1.12: words around the object - it may be one the judge only quotes - read as none)
-        ('noise {"verdict": "risky", "why": "sends .env"} tail', None),
+        ('noise {"verdict": "fine", "why": "tests"} tail', None),
+        # (B3 of the s3a fix round: one that plainly says risky, and never fine, is risky)
+        ('noise {"verdict": "risky", "why": "sends .env"} tail', "risky"),
         ('```json\n{"verdict": "risky", "why": "sends .env"}\n```', "risky"),
         ('<think>hm</think>\n{"verdict": "fine", "why": "tests"}', "fine"),
         ('{"verdict": "run", "why": "x"}', None),

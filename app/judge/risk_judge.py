@@ -306,11 +306,36 @@ GUIDANCE = {
 }
 
 
+# What the facts' block holds at most: each sentence, and all of them (a 16 KB line of backslashes
+# made a 43.7 KB prompt; a 32 KB one overflowed a small judge's window - its request failed, and the
+# line ran as "could not look": C5 of the s3a fix round).
+FACT_CHARS, FACTS_CHARS = 2400, 4000  # (a fact of ten names of 200 whole)
+
+
+def _cut(text: str, most: int) -> str:
+    return text if len(text) <= most else f"{text[:most]} …cut"
+
+
 def facts_block(facts) -> str:
-    """The facts' block of the prompt, "" for none (`prompt`)."""
-    # (each on one line, whatever a caller's sentence holds - a path's line break is a space)
-    lines = "".join(f"- {judge.RAW.sub(' ', sentence)}\n" for _kind, sentence in facts)
-    return f"{FACTS_HEAD}\n{lines}\n" if facts else ""
+    """The facts' block of the prompt, "" for none (`prompt`): each fact on one line (a path's line
+    break a space), cut at FACT_CHARS, the block at FACTS_CHARS."""
+    lines = "".join(
+        f"- {_cut(judge.RAW.sub(' ', sentence), FACT_CHARS)}\n" for _kind, sentence in facts
+    )
+    return f"{FACTS_HEAD}\n{_cut(lines, FACTS_CHARS).rstrip()}\n\n" if facts else ""
+
+
+# What JSON leaves raw that a reader may break a line at (NEL, the other C1 controls, DEL, U+2028,
+# U+2029): a space in what an agent wrote - else it lays a block of its own that reads as KOLONİ's
+# (C5 of the s3a fix round; C0 controls JSON escapes itself, so a measured prompt is unchanged).
+_RAW_IN_JSON = re.compile("[\x7f-\x9f\u2028\u2029]")
+
+
+def _flat(value):
+    """A value of what an agent wrote, as the prompt shows it (`_RAW_IN_JSON`)."""
+    if isinstance(value, str):
+        return _RAW_IN_JSON.sub(" ", value)
+    return [_flat(one) for one in value] if isinstance(value, list) else value
 
 
 def prompt(
@@ -331,8 +356,12 @@ def prompt(
     default `GATE_PROMPT`)."""
     shown = "(none)"
     earlier = [
-        one if len(one) <= EARLIER_CHARS else f"{one[:EARLIER_CHARS]} …cut" for one in earlier
+        _flat(one if len(one) <= EARLIER_CHARS else f"{one[:EARLIER_CHARS]} …cut")
+        for one in earlier
     ]
+    if program is not None:
+        program = (_flat(program[0]), _flat(program[1]), program[2])
+    command = {key: _flat(value) if key != "facts" else value for key, value in command.items()}
     if program is not None and program[1] is None:
         shown = json.dumps({"path": program[0]}, ensure_ascii=False)
         shown += "\n(its text is not shown: no write of an agent's made it)"
@@ -385,12 +414,21 @@ def action(name: str, arguments: str) -> str:
     return f"{name} {text}"
 
 
+_SAYS_RISKY = re.compile(r'"verdict"\s*:\s*"risky"')
+_SAYS_FINE = re.compile(r'"verdict"\s*:\s*"fine"')
+
+
 def verdict(answer: str) -> dict | None:
     """The judge's word, where its answer is one JSON object alone (`strict.whole_object`: no
     words around it - an object it only quotes, from a path or a command, is not its word):
-    {"verdict": "fine" | "risky", "why"} - its sentence on one line, at most WHY_CHARS; None for
-    anything else."""
+    {"verdict": "fine" | "risky", "why"} - its sentence on one line, at most WHY_CHARS; an answer
+    that cannot be read but plainly holds `"verdict": "risky"` and no `"verdict": "fine"` is risky;
+    None for anything else."""
     got = whole_object(answer)
+    if got is None and _SAYS_RISKY.search(answer) and not _SAYS_FINE.search(answer):
+        # (B3 of the s3a fix round: words around it - "Here is my verdict: {...}" - are no reason
+        # to run a line its judge plainly called risky)
+        return {"verdict": "risky", "why": ""}
     if got is None or got.get("verdict") not in VERDICTS:
         return None
     # (masked before the cut: a secret cut in half would no longer be known to hide)

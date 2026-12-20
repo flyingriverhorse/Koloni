@@ -169,10 +169,18 @@ def without_code(line: str) -> str:
     return _CODE.sub(lambda found: found[0][: found.start(1) - found.start()] + '""', line)
 
 
+# Of the names in a fact, the first MOST_NAMES shown, each cut at NAME_CHARS (C5 of the s3a fix
+# round: a 16 KB line of backslashes made a 43.7 KB prompt).
+MOST_NAMES, NAME_CHARS = 10, 200
+
+
 def _said(names: list[str]) -> str:
     """Names in a fact (paths, words of the line), as JSON (`judge.as_json`): never a line of their
-    own in the judge's prompt."""
-    return as_json(list(dict.fromkeys(names)))
+    own in the judge's prompt; the first MOST_NAMES, each cut, then how many more."""
+    named = list(dict.fromkeys(names))
+    shown = [one if len(one) <= NAME_CHARS else f"{one[:NAME_CHARS]} …cut" for one in named]
+    more = len(shown) - MOST_NAMES
+    return as_json(shown[:MOST_NAMES] + ([f"and {more} more"] if more > 0 else []))
 
 
 def line_facts(line: str, roots: Sequence[Path] = ()) -> list[tuple[str, str]]:

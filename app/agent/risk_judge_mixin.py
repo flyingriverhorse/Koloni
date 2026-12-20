@@ -561,8 +561,11 @@ def _roots(root: Path, ctx: Ctx) -> list[Path]:
 
 
 def _facts_of(facts: Sequence[tuple[str, str]]) -> dict:
-    """What a record keeps of the facts the judge was told: their sentences ("KOLONİ saw")."""
-    return {"facts": [sentence for _kind, sentence in facts]} if facts else {}
+    """What a record keeps of the facts the judge was told: their sentences ("KOLONİ saw") - masked
+    as its `why` is (a secret in a path, in a CLI's reason) and cut (R3 of the s3a fix round)."""
+    most = risk_judge.FACT_CHARS
+    kept = [masking.masked(raw.hidden(sentence))[:most] for _kind, sentence in facts]
+    return {"facts": kept} if facts else {}
 
 
 class _Seen(NamedTuple):
