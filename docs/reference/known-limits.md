@@ -315,6 +315,9 @@ messages.
 
 - Other OpenAI-compatible servers, such as Ollama, should work but are not tested. The local server
   that is measured is llama.cpp's `llama-server`.
+- The Orchestrator itself made an expert (its role using a knowledge in **Full**, possible since 0.2.1) is not
+  offered **Learn** where its sources are web addresses or a topic to research: nobody opens it, and that
+  learning is checked against its opener's web reach. Learn it on its Knowledge page, or ask an expert role.
 
 ## Commands
 

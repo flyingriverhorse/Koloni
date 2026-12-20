@@ -90,14 +90,6 @@ def clean_tools(tools: list[str]) -> list[str]:
         raise HTTPException(422, str(exc)) from None
 
 
-def clean_expert(role: Role) -> None:
-    """422 where the role's tools do not suit an expert (a role that uses knowledge in full)."""
-    try:
-        roles.expert_tools(role.tools, knows.in_full(role) or None)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-
-
 find_by_name = roles.name_taken
 
 
@@ -161,8 +153,7 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
 def apply_place(session: Session, request: Request, role: Role, body) -> None:
     """Set a role's kind of work, tier rule and on / off from what the request sent.
     All of these are the user's to change from the app's own page - not a
-    command's an agent runs against the app's address; and the Lead and the Planner are
-    never off."""
+    command's an agent runs against the app's address; and the Lead is never off."""
     sent = body.model_fields_set
     for field in ("kind", "tier", "tier_min", "tier_max"):
         if field in sent and (field != "kind" or body.kind is not None):
@@ -554,7 +545,6 @@ def new_role(session: Session, request: Request, body: RoleIn) -> Role:
         tools=clean_tools(body.tools),
         kind=roles.landing_kind(session, roles.LANDING_KIND),
     )
-    clean_expert(role)
     apply_choice(session, role, body)
     apply_place(session, request, role, body)
     apply_limits(session, request, role, body)
@@ -625,7 +615,6 @@ def patch_role(
         role.instructions = body.instructions.strip()
     if body.tools is not None and body.tools != role.tools:
         role.tools = clean_tools(body.tools)
-    clean_expert(role)
     apply_choice(session, role, body)
     # (The tier rule and the kind under the same guard as the role's model: the route's.)
     apply_place(session, request, role, body)
@@ -659,7 +648,9 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
         raise HTTPException(409, "only built-in roles can be reset")
     own_if_limited(request, role)
     role.description, role.instructions = spec.description, spec.instructions
-    role.tools = list(spec.tools)
+    # (with the tiles its knowledge needs, as `knowledge_page.use` ticks them)
+    used = [roles.LOOKUP] if role.knows else []
+    role.tools = [*spec.tools, *used, *([roles.LEARN] if knows.in_full(role) else [])]
     role.provider_id, role.model_id, role.models = None, None, None
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest

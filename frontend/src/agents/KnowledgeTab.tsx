@@ -3,7 +3,6 @@ import { errorText } from '../api/client'
 import type { Knowledge, KnowledgeItem, KnowsMode, Provider, Role } from '../api/types'
 import { type Sent, Sources } from '../knowledge/KnowledgeParts'
 import type { RoleValues } from './AgentsPage'
-import { EXPERT_MAY } from './roleTools'
 
 export interface KnowledgeActions {
   /** K-bilgi: an expert made at once in the open project (its knowledge kept on its Knowledge page), and that knowledge saved. */
@@ -46,8 +45,7 @@ export function ExpertForm({
           onChange={e => setTopic(e.target.value)}
         />
         <span id="expert-topic-note" className="muted">
-          It reads its sources once, writes a short guide in the project, and answers from it: it advises and reads
-          only.
+          It reads its sources once, writes a short guide in the project, and answers from it when asked.
         </span>
       </div>
       {error && (
@@ -69,15 +67,6 @@ export function ExpertForm({
   )
 }
 
-const ONLY_OWN = 'only a role of your own can be an expert'
-
-/** Why a role cannot use a knowledge in full (the server's words, `knowledge_page.use`); null: it can. */
-function cannotFull(role: Role) {
-  if (role.builtin) return ONLY_OWN
-  const beyond = role.tools.filter(tool => !EXPERT_MAY.includes(tool))
-  return beyond.length > 0 ? `an expert advises and reads only: it has no ${beyond.join(', ')}` : null
-}
-
 /** K-bilgi (sample E): a role's Knowledge tab - the project's knowledge, each on or off and, when on, Full or Map, as the Tools tab's tiles. What a knowledge is and how it learns is the Knowledge page's. */
 export function KnowledgeTab({
   role,
@@ -96,7 +85,6 @@ export function KnowledgeTab({
   const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
   const modeOf = (item: KnowledgeItem) => (role.knows ?? []).find(one => one.knowledge_id === item.id)?.mode ?? null
   const full = items?.find(item => modeOf(item) === 'full')
-  const cannot = cannotFull(role)
   const use = (item: KnowledgeItem, mode: KnowsMode | null) => {
     if (!onUse) return
     setBusy(true)
@@ -118,7 +106,7 @@ export function KnowledgeTab({
     <>
       {full && (
         <p className="muted">
-          <span className="chip-knows">knows: {full.knowledge.topic}</span> advises · reads only
+          <span className="chip-knows">knows: {full.knowledge.topic}</span> carries its whole guide
         </p>
       )}
       {said?.error && (
@@ -169,8 +157,8 @@ export function KnowledgeTab({
                         type="button"
                         className="view-run"
                         aria-pressed={mode === 'full'}
-                        disabled={busy || (!!cannot && mode !== 'full')}
-                        title={cannot ?? 'An expert in it: it advises and reads only'}
+                        disabled={busy}
+                        title="An expert in it: its whole guide at each step"
                         onClick={() => mode !== 'full' && use(item, 'full')}
                       >
                         Full

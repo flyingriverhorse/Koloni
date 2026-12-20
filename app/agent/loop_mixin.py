@@ -244,16 +244,16 @@ class LoopMixin:
             above = self._ctxs.get(parent_id or "")
             project_id = session.get_one(Conversation, cid).project_id
             known = knows.known_here(session, limits, project_id)
-            # Whoever uses a knowledge here asks it, never searches it itself.
-            if root is not None and knows.used_here(session, limits, project_id):
-                tools = [*tools, LOOKUP]
-            # An expert's own - reading an address (researching a topic) only where
-            # the turn's sub-agents may make web requests (and search): `_caps`, as for any
-            # tool a helper holds.
+            # Its lookup tile works only where it uses a knowledge here: offered only then.
+            if root is None or not knows.used_here(session, limits, project_id):
+                tools = [tool for tool in tools if tool != LOOKUP]
+            # Its learn tile, only where it is an expert here that learns its own sources -
+            # reading an address (researching a topic) only where the turn's sub-agents may make
+            # web requests (and search): `_caps`, as for any tool a helper holds.
             # (Not with a web tool switched off on the Tools page.) The code's is
             # scanned on the Knowledge page, with no model; the Project notes are
             # written from the user's ticks.
-            if (
+            if not (
                 known is not None
                 and root is not None
                 and knowledge.learns_itself(known)
@@ -263,27 +263,19 @@ class LoopMixin:
                     and needs <= set(self._caps(above)) - self._off()
                 )
             ):
-                tools = [*tools, LEARN]
-            # Its web search while answering, where the user switched it on, whatever its opener
-            # has (one switched off on the Tools page is taken off as offered, `_offered`):
-            # through `_web`, asked as any search is.
+                tools = [tool for tool in tools if tool != LEARN]
+            # Its web search while answering, where the user switched it on on the knowledge,
+            # whatever its tiles (a switch of the knowledge's own, capped as any tool by the
+            # turn's `_caps`; one switched off on the Tools page is taken off as offered,
+            # `_offered`): through `_web`, asked as any search is.
             if (
                 known is not None
                 and known.get("search_answering")
+                and "web_search" not in tools
                 and above is not None
                 and ("web_search" in self._caps(above))
             ):
                 tools = [*tools, "web_search"]
-            # Seen live: with none, its "Not in my documents - allow a web search?"
-            # (`knowledge.brief`) is asked with ask_user, which an expert made on the Agents page
-            # was not given: it said "not in its sources" and asked nothing. Where the turn's
-            # sub-agents may ask (`_caps`), as any agent's question.
-            if (
-                known is not None
-                and not {"web_search", "ask_user"} & set(tools)
-                and (above is not None and "ask_user" in self._caps(above))
-            ):
-                tools = [*tools, "ask_user"]
             role_tokens = limits.max_tokens if limits else None
             window = limits.context_window if limits else None
             effort = effort or (limits.effort if limits else None)

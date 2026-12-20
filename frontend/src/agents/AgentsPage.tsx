@@ -337,7 +337,7 @@ export function AgentsPage({
         ...EMPTY,
         name,
         // (The server knows these words: app/memory/knows.py EXPERT_DESCRIPTION, kept in step.)
-        description: `Knows ${knowledge.topic}: answers from its sources, advises and reads only.`,
+        description: `Knows ${knowledge.topic}: carries its whole guide and answers from its sources.`,
         tools: EXPERT_TOOLS,
         // (An expert advises: a category of planning where there is one.)
         kind: categories.find(one => one.key === 'plan')?.key ?? adding?.kind ?? 'build',
@@ -473,7 +473,7 @@ export function AgentsPage({
           <>
             <ExpertForm providers={providers} onCreate={createExpert} onCancel={() => setAdding(null)} />
             <p className="muted role-expert-may">
-              <b>It may:</b> reads only — an expert changes nothing.
+              <b>It may:</b> read, ask, look up and learn its knowledge — its tiles, changed on its Tools tab.
             </p>
           </>
         ) : (

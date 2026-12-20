@@ -427,7 +427,7 @@ FILE_WHERE = {
 
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
-PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
+PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall", LOOKUP)  # (lookup: a knowledge's reads)
 # What an agent of a plain chat may use: nothing that needs a folder - listed as
 # PLAN_TOOLS is. Not add_skill: it reads a skill's folder from disk; nor recall, remember,
 # the backlog or notify: those are a project's. A file or folder by its full path is read on
@@ -3557,8 +3557,8 @@ class AgentRunner(
                 "remember is not available in a turn taken on another agent's "
                 "message: nothing is written into the memory there"
             )
-        # (show is every agent's at its own work: a role's list does not grant it)
-        role_tool = request.name in ALL_TOOLS and request.name != "show"
+        # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
+        role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
             raise ToolError(f"{request.name} is not available to the {ctx.role} role")
         if request.name in self._off():  # (offered before it was switched off)

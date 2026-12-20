@@ -290,17 +290,17 @@ def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depe
 
 
 def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -> None:
-    """A role uses it so (None: no more). In full only a role of the user's own that reads only
-    (an expert, in it alone where it applies: `knows.one_expertise`); as a map, any role."""
+    """A role uses it so (None: no more): in full (an expert, in it alone where it applies:
+    `knows.one_expertise`) or as a map. Used, its lookup tile is ticked - and learn, in full - for
+    the user to untick on its Tools tab: those tiles work only for a role that uses a knowledge."""
     if mode == knows.FULL:
-        if role.builtin:
-            raise HTTPException(422, "only a role of your own can be an expert")
-        try:
-            roles.expert_tools(role.tools, row)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from None
         knows.one_expertise(session, role, row)
     was = role.knows or []
+    # (only as it is newly used, or newly in full: a tile the user unticked since stays so)
+    before = next((one["mode"] for one in was if one["knowledge_id"] == row.id), None)
+    ticked = [roles.LOOKUP] if mode is not None and before is None else []
+    ticked += [roles.LEARN] if mode == knows.FULL and before != knows.FULL else []
+    role.tools = [*role.tools, *(one for one in ticked if one not in role.tools)]
     if mode is None:
         role.knows = [one for one in was if one["knowledge_id"] != row.id]
     elif any(one["knowledge_id"] == row.id for one in was):  # (in its place)

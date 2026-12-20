@@ -37,8 +37,9 @@ when the user names it in their message or in their answer to a question of your
 Orchestrator's own question card counts too: where it asks "Shall I bring in a translator?" and you
 choose or type "Use the Translator", it opens - the question's own words do not, nor an answer the
 Orchestrator gave for you, one that went on unanswered, or one to an earlier message. Only words you
-typed count: a role's name in text you pasted into the message - a mail, a log - opens nothing. The Orchestrator and the Planner are always on. Every other
-role is yours to switch off, the Coder, Tester, Reviewer, Debugger and Security reviewer too. Beside
+typed count: a role's name in text you pasted into the message - a mail, a log - opens nothing. The Orchestrator is always on. Every other
+role is yours to switch off, the Planner, Coder, Tester, Reviewer, Debugger and Security reviewer too
+(the Planner since 0.2.1; **Plan first** is the Orchestrator's own step, and plans with it off). Beside
 the list, the Orchestrator's own card opens its panel.
 
 To have roles work in an order - a spec first, then the build, then a review - say so in your message,
@@ -60,7 +61,7 @@ Click a role to open its panel. It has four tabs:
 - **Tools**: the tools it may use, grouped (Files, Commands, Web, Browser, Team, To-do, Memory). A
   click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
   yours, the built-in roles' too (since 0.2.1), and **Reset to default** gives a built-in role its own
-  tools back. A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
+  tools back (with **Look up**, and **Learn** in **Full**, while it uses a knowledge). A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
   reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
   file and it works as any agent that writes, on a branch of its own. The Orchestrator's
@@ -75,11 +76,18 @@ Click a role to open its panel. It has four tabs:
   opener lacks, [MCP servers](../tools/mcp.md)). Web search, web requests, attachments, earlier output and
   diagram pictures you switch off for everyone on the [Tools page](../tools/built-in.md); any other tile
   (**Run commands**, **Write files**) you untick on each role that should not have it. A role an agent makes
-  (`create_role`) gets no tool its maker's role lacks. Tools marked
+  (`create_role`) gets no tool its maker's role lacks - but an expert it makes gets **Ask questions**, **Look up**
+  and **Learn** all the same. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
+  Two Memory tiles work only for a role that uses a knowledge here (its **Knowledge** tab): **Look up**
+  ("in its knowledge's pages": a question looked up in the pages of the knowledge it uses) and **Learn**
+  ("read its sources again": an expert reads its sources again and writes its guide). They are offered
+  only then; a role given a knowledge gets **Look up** ticked, and **Learn** too in **Full** - untick
+  them as any tile.
 - **Knowledge**: a switch for each Knowledge topic. On, choose **Full** ("its whole guide at each
-  step") or **Map** ("its guide, read when its work touches it").
+  step") or **Map** ("its guide, read when its work touches it"). Any role may use one in **Full**, a
+  built-in one too: it is then an expert in it, and what it may do is still on its tiles.
 
 ## Editing a role
 
@@ -181,7 +189,8 @@ Press **Save**. A built-in role has **Reset to default**; your own has **Delete 
 Orchestrator." Start from:
 
 - **Blank**;
-- **An expert**: it reads only; an expert changes nothing;
+- **An expert**: a role that carries a whole knowledge and can be asked - made with reading, **Ask
+  questions**, **Look up** and **Learn** ticked; give it more tiles as any role's;
 - **A copy** of another role: it gets that role's servers, skills and knowledge.
 
 Press **Create role**. An agent can also propose a role while it works: it is made at once (its **Create this
