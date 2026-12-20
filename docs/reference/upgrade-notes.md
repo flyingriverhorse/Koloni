@@ -125,8 +125,14 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   ([Roles](../agents/roles.md#a-roles-panel)).
 - **KOLONİ runs no test of a candidate's.** `/candidates` and `/evolve` in a chat no longer run the project's
   tests in each candidate's copy: a candidate whose change breaks a test is no longer out of KOLONİ's order for it,
-  and "tests passed" no longer ranks one above another. The order goes by the score, the flags and the smaller
+  and "tests passed" no longer ranks one above another. The order goes by the score and the smaller
   change; what each candidate ran is in its report, with KOLONİ's record of its commands under it (The pick).
+  What a candidate changed in the tests, in what steers them or in what the measure runs is said beside it
+  by file name and no longer puts it behind another or holds its score back: `/evolve`'s best is the highest
+  score, and the Orchestrator judges whether that score was earned ([KOLONİ's
+  evidence](../use/candidates.md#kolonis-evidence)). A score at the target no longer ends an `/evolve`:
+  after each round the Orchestrator runs another or ends it, and the chat says which and why
+  ([Evolve](../use/candidates.md#evolve)).
 - **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
   the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
   every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
