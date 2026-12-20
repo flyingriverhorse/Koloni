@@ -27,7 +27,7 @@ from app.workspace import copies
 from app.workspace.claims import Claims
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
-from tests.judged_helpers import LineJudge, judge_on
+from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, git_project, setup, two, write
@@ -707,13 +707,14 @@ def commands(snap):
 
 @pytest.mark.judge
 def test_in_a_copy_with_links_a_command_that_deletes_is_judged_at_full_auto_too(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, judge_first
 ):
     """K-70-junction: the copy's node_modules is the project's own, linked in - before the
     copy is made by the command (its first) and after: the judge is told so (0.2.1: no card), and
     its "risky" leaves the project's own untouched."""
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
+    judge = judge_first(LineJudge(default="risky"))
     client, model, cid, run_id = one(
         make_client,
         project_dir,
@@ -724,7 +725,6 @@ def test_in_a_copy_with_links_a_command_that_deletes_is_judged_at_full_auto_too(
             text("A done"),
         ],
     )
-    judge = judge_on(client, LineJudge(default="risky"))
     snap = wait_run(client, cid, run_id)
     lines = ["rm -rf node_modules", "Remove-Item -Recurse node_modules"]
     assert judge.asked == lines and commands(snap) == [(one, "refused") for one in lines]
@@ -738,17 +738,17 @@ def test_in_a_copy_with_links_a_command_that_deletes_is_judged_at_full_auto_too(
 
 @pytest.mark.judge
 def test_in_a_copy_the_agent_is_told_its_copys_folder_and_a_command_naming_the_project_is_judged(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, judge_first
 ):
     """K-kopya-istem: from a copy, the project's own path leads into the project itself - the
     judge is told so (0.2.1: no card), and its "risky" writes nothing there."""
     straight = f"python -c \"open(r'{project_dir}/x.txt','w')\""
+    judge = judge_first(LineJudge(default="risky"))
     client, model, cid, run_id = one(
         make_client,
         project_dir,
         [step(write("a.txt", "A")), step(run(straight, "c1")), text("A done")],
     )
-    judge = judge_on(client, LineJudge(default="risky"))
     snap = wait_run(client, cid, run_id)
     assert commands(snap) == [(straight, "refused")] and judge.asked == [straight]
     assert any("a sub-agent in its own copy" in fact for fact in judge.facts[straight])
@@ -809,13 +809,14 @@ def test_from_a_copy_a_command_run_in_the_project_by_a_listed_parent_is_refused(
 
 @pytest.mark.judge
 def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project_run(
-    make_client, wait_run, project_dir, settings_env
+    make_client, wait_run, project_dir, settings_env, judge_first
 ):
     """No dependency folder to go through, before the copy is made or after; and KOLONİ on
     its own repository: its runtime (the copy, a skill's script) is not the project's."""
     runtime = project_dir / "runtime"
     settings_env["KOLONI_RUNTIME_ROOT"] = str(runtime)
     (project_dir / "build").mkdir()
+    judge = judge_first(LineJudge())
     client, model, cid, run_id = one(
         make_client,
         project_dir,
@@ -825,7 +826,6 @@ def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project
             text("A done"),
         ],
     )
-    judge = judge_on(client, LineJudge())
     snap = wait_run(client, cid, run_id)
     # (K-fullauto-sorma: the delete is judged at Full auto for deleting, not for the copy - the
     # judge is told nothing of a dependency folder or the project, nor of KOLONİ's runtime there)

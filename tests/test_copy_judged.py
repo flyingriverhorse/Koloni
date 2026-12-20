@@ -9,7 +9,7 @@ from app.judge.risk_judge import REFUSED
 from app.shell.command_facts import IN_COPY
 from app.shell.commands import OUT_OF_COPY, installs
 from tests.fakes import Script, ScriptedExecutor
-from tests.judged_helpers import judge_on, looked
+from tests.judged_helpers import judge_first, looked  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, agent, git_project
@@ -52,13 +52,20 @@ def told_of_copy(asked, record, said_):
 @pytest.mark.judge
 @pytest.mark.parametrize("verdict", ["fine", "risky"])
 def test_an_install_into_a_linked_copy_is_judged_with_its_fact_and_the_leads_own_runs(
-    make_client, wait_run, project_dir, monkeypatch, verdict
+    make_client, wait_run, project_dir, monkeypatch, verdict, judge_first
 ):
     # (K3a: the Coder's worktree, in a git project, the project's node_modules linked into it;
     # 0.2.1: no card - the judge is told the copy's fact, its "fine" runs it, its "risky" refuses it)
     git_project(project_dir, monkeypatch, ignore="node_modules/\n")
     (project_dir / "node_modules").mkdir()  # (linked into the copy: the project's own)
     executor = ScriptedExecutor([Script(["added 1 package\n"]), Script(["added 1 package\n"])])
+    # (the Lead's own install is judged too, with no fact of a copy: here the judge's "fine")
+    judge = judge_first(
+        [
+            judge_said("fine", "The user's install."),
+            judge_said(verdict, "It installs into a shared folder."),
+        ],
+    )
     client, cid, run_id = chat(
         make_client,
         project_dir,
@@ -71,14 +78,6 @@ def test_an_install_into_a_linked_copy_is_judged_with_its_fact_and_the_leads_own
             "Coder": [cmd("npm install left-pad", "k2"), text("left it")],
         },
         executor,
-    )
-    # (the Lead's own install is judged too, with no fact of a copy: here the judge's "fine")
-    judge = judge_on(
-        client,
-        [
-            judge_said("fine", "The user's install."),
-            judge_said(verdict, "It installs into a shared folder."),
-        ],
     )
     snap = wait_run(client, cid, run_id)
     leads, coders = snap["commands"]

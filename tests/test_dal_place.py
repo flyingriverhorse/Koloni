@@ -11,6 +11,7 @@ from app import git as core
 from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.db.models import Merge
 from app.git.copies import PATH_TOO_LONG
+from tests.judged_helpers import judge_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_every_agent_on_a_branch import coder_of, waiting_card
 from tests.test_spawn import call, step
@@ -466,13 +467,13 @@ def test_a_long_roles_branch_keeps_its_id():
 @pytest.mark.judge
 @pytest.mark.parametrize("where", ["hooks", "config", "checkout"])
 def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
-    make_client, wait_run, project_dir, where
+    make_client, wait_run, project_dir, where, judge_first
 ):
     # (the review's unchecked list: the project's .git and its own checkout from a branch agent's
     # worktree, through KOLONİ's file tools - asked as before - and run_command - judged with what
     # it reaches, 0.2.1: here the judge's "risky" -, nothing done unasked)
     from app.shell.command_facts import GIT_CONFIG, IN_COPY
-    from tests.judged_helpers import LineJudge, judge_on
+    from tests.judged_helpers import LineJudge
     from tests.test_parallel import until
 
     ready(project_dir)
@@ -488,10 +489,10 @@ def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
         ),
     }
     coder = [step(edit("two", "TWO-agent")), step(requests[where]), text("done")]
+    judge = judge_first(LineJudge(default="risky"))
     client, _pid, cid, run_id = start(
         make_client, project_dir, coder, lead=[WAITED, text("ok")], permission_mode="full_auto"
     )
-    judge = judge_on(client, LineJudge(default="risky"))
 
     def settled(s):
         return (

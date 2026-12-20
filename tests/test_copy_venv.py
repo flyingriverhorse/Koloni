@@ -21,7 +21,7 @@ from app.shell.commands import NAMES_PROJECT, copy_reason, installs
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.judged_helpers import LineJudge, judge_on
+from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, agent, git_project
@@ -407,11 +407,11 @@ def venv_python(project_dir):
 
 @pytest.mark.judge
 def test_without_links_it_names_the_project_and_the_judge_is_told_so(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir, monkeypatch, judge_first
 ):
     line = f"{project_dir / '.venv' / 'Scripts' / 'python.exe'} -m pytest -q"
+    judge = judge_first(LineJudge(default="risky"))
     client, cid = coder_runs(make_client, project_dir, monkeypatch, line)
-    judge = judge_on(client, LineJudge(default="risky"))
     snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
     (asked_,) = [c for c in snap["commands"] if c["command"] == line]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its worktree)

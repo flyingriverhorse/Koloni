@@ -25,6 +25,7 @@ from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from app.workspace import copies
 from tests.conftest import Gate, scaled
+from tests.judged_helpers import judge_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import calls, write
 from tests.test_git_view import run
@@ -883,22 +884,30 @@ def test_in_a_worktree_a_read_or_a_write_to_a_place_written_out_is_not_asked(com
     assert reaches_shared_git(command, "koloni/x") == ""
 
 
-def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_waits_for_the_user(make_client, repo):
-    """Finding 2, agent level: the user's stash is theirs - not taken from the worktree unasked."""
-    from tests.test_agent_writes import wait_status
-    from tests.test_full_auto_harm import why_asked
+@pytest.mark.judge
+def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_is_judged_with_its_fact(
+    make_client, wait_run, repo, judge_first
+):
+    """Finding 2, agent level: the user's stash is theirs - not taken from the worktree unjudged
+    (0.2.1: no card - the judge is told so; here its "risky" leaves it)."""
+    import json
+
+    from tests.judged_helpers import LineJudge
 
     (repo / "a.txt").write_text("one\nmine, stashed\n")
     run(repo, "stash", "-q")
-    client, cid, _run_id = on_branch(
+    judge = judge_first(LineJudge(default="risky"))
+    client, cid, run_id = on_branch(
         make_client,
         repo,
         [step(call("run_command", {"command": "git stash pop"}, "c")), text("A done")],
     )
-    snap = wait_status(client, cid, "waiting_approval")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     (asked,) = snap["commands"]
-    assert asked["status"] == "proposed"
-    assert why_asked(snap, asked) == SHARED_GIT
+    assert asked["status"] == "refused" and judge.asked == ["git stash pop"]
+    # (`SHARED_GIT`, as a fact: without its card's "asked at every level")
+    (fact,) = judge.facts["git stash pop"]
+    assert SHARED_GIT.startswith(json.loads(fact)), fact
     assert run(repo, "stash", "list") != ""  # (still the user's)
 
 
