@@ -97,7 +97,10 @@ def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(
     filtered(repo)
     (repo / "new.txt").write_text("new\n")
     message = "KOLONİ’nin düzeltmesi: “textkit’s” – naïve\u202e\u200b`x`"
-    judge = judge_first(LineJudge())
+    head, seen = run(repo, "rev-parse", "HEAD"), []
+    judge = judge_first(
+        LineJudge(meanwhile=lambda _line: seen.append(run(repo, "rev-parse", "HEAD")))
+    )
     client, model, cid, run_id = setup(
         make_client,
         repo,
@@ -106,6 +109,7 @@ def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     shown = "KOLONİ’nin düzeltmesi: “textkit’s” – naïve???x?"
     filter_told(judge, f"git commit -m '{shown}'")
+    assert set(seen) == {head}  # (no commit before the judge's word)
     assert told(model, 2).split("\n")[0].endswith(f": {shown}")
     # (read as bytes: `run` reads git's answer in the locale's code page)
     kept = subprocess.run(
@@ -520,23 +524,31 @@ def test_a_secret_is_not_staged_or_committed_by_the_tool(
     assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: on the push question's yes the tool runs the pinned push (`_git_pinned`), not its "
-    "own `_git_push` that refuses a secret by its name: the user's committed .env is pushed",
-)
-def test_a_secret_by_its_name_is_not_pushed_by_the_tool_on_the_push_questions_yes(
-    make_client, wait_run, repo, origin, judge_first
+def secret_asked(judge):
+    """The push question was asked once and shown `.env` as a file named like a secret it sends."""
+    from app.judge import push_ask
+
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    assert push_ask.SECRET_FILES + '[".env"]' in asked, asked
+
+
+@pytest.mark.parametrize("asks", ["yes", "no"])
+def test_a_secret_by_its_name_the_tool_would_push_is_shown_on_the_push_question(
+    make_client, wait_run, repo, origin, judge_first, asks
 ):  # noqa: F811
+    # (since 20 Dec 2026 the judge's to weigh - no hold in code: `test_push_secret_names`)
     run(repo, "switch", "-q", "-c", "feat/keys")
     (repo / ".env").write_text("TOKEN=made-up\n")
     subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
     run(repo, "commit", "-q", "-m", "the user's own commit of it")
-    judge_first(LineJudge(steps=[your_push_it()]))
+    judge = judge_first(LineJudge(steps=[your_push_it(asks)]))
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
-    wait_run(client, cid, run_id)
-    assert "bring in a secret by its name (.env)" in told(model, 1)
-    assert "feat/keys" not in run(origin, "branch", "--list")
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    secret_asked(judge)
+    assert row["status"] == ("exited" if asks == "yes" else "refused"), row
+    assert ("feat/keys" in run(origin, "branch", "--list")) == (asks == "yes")
+    if asks == "yes":
+        assert row["judged"]["secrets"] == [".env"], row
 
 
 def test_a_push_whose_branch_moved_while_the_push_question_was_asked_sends_nothing(
@@ -561,15 +573,16 @@ def test_a_push_whose_branch_moved_while_the_push_question_was_asked_sends_nothi
 
 @pytest.mark.xfail(
     strict=True,
-    reason="S3a: on the push question's yes the tool runs the pinned push (`_git_pinned`), not its "
-    "own `_git_push` with the `ls-remote` look: a .env a forged tracking ref hid is pushed",
+    reason="S3a: a forged refs/remotes/origin/x at HEAD: the push question is shown no commit and "
+    "no .env it sends (its yes then pushes the .env)",
 )
 def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
     make_client, wait_run, repo, origin, judge_first
 ):  # noqa: F811
     """`refs/remotes/<remote>/*` is the repository's own file - a script may write one at HEAD, and
-    the look before the question then reads nothing to send. Asked for, the push asks the remote
-    itself what it holds (`ls-remote`) and reads what it lacks: the secret is found, nothing sent."""
+    the look before the question then reads nothing to send. The push question asks the remote
+    itself what it holds (`ls-remote`) and reads what it lacks: the secret is shown to the judge;
+    on its no nothing is sent."""
     from tests.test_git_tool import _secret_in_push
 
     run(repo, "switch", "-q", "-c", "feat")
@@ -578,10 +591,10 @@ def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
     run(repo, "commit", "-q", "-m", "a secret")
     run(repo, "update-ref", "refs/remotes/origin/x", "HEAD")
     assert _secret_in_push(repo, git.target(repo)) == []  # (the forged look, before the question)
-    judge_first(LineJudge(steps=[your_push_it()]))
+    judge = judge_first(LineJudge(steps=[your_push_it("no")]))
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
     wait_run(client, cid, run_id)
-    assert ".env" in told(model, 1) and "secret" in told(model, 1)
+    secret_asked(judge)
     assert "feat" not in run(origin, "branch", "--list")
     # (what the remote does hold is not read again: pushed by the user, nothing is left to send)
     run(repo, "push", "-q", "origin", "feat")
