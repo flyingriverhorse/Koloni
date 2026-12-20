@@ -139,3 +139,16 @@ def test_a_stale_ref_of_a_branch_the_remote_deleted_holds_nothing(pushed):  # no
     seen: dict = {}
     assert refused(pushed, BRANCH, at_start(pushed), [], seen, True) == ""
     assert seen["drops"]["count"] == 1 and seen["at_remote"] == "", seen
+
+
+def test_a_force_push_over_a_branch_never_fetched_here_says_so(pushed, tmp_path):  # noqa: F811
+    # (no ref of origin's main kept here: the question was told "not known here" - the hold says
+    # nothing was fetched, not "not at the commit this repository last fetched")
+    fetched_into_main(pushed, tmp_path)  # (main's reflog holds theirs)
+    git(pushed, "update-ref", "-d", "refs/remotes/origin/main")
+    seen: dict = {}
+    assert refused(pushed, "main", at_start(pushed), [], seen, True, False) == ""
+    assert seen["drops"]["at"] == "", seen  # (the question: "... not known here")
+    said = refused(pushed, "main", at_start(pushed), [], {}, True)
+    assert said == push_judge.DROPS_UNFETCHED.format(name="main", remote="origin"), said
+    assert push_judge.tells_a_way(said)

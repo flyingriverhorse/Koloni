@@ -61,7 +61,7 @@ NOT_LOOKED_KIND = (
 # (k-push-3).
 NOT_LOOKED_OTHER = (
     "KOLONİ's judge could not look ({why}), and this push sends another branch than the one open "
-    "here: ask again once the judge answers, or the user pushes it themselves"
+    "here - the user can ask again once the judge can look, or push it themselves"
 )
 # Who started an answer that is no message of the user's (`push_ask.STARTED_FACT`), by its run.
 STARTED_BY = {

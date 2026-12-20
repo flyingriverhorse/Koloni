@@ -1033,8 +1033,8 @@ refuses the push, saying why:
   listed above"), but where a secret is known, past 500 - each commit and each file it writes is
   read one by one, a minute or more at 500 - "it sends more than 500 commits: KOLONİ cannot scan them
   all for secrets" refuses it (with no secret known there is nothing to scan, and no bound). The
-  whole scan has 120 seconds: past them "KOLONİ could not finish scanning what this push sends for
-  secrets in time: push it yourself, or in smaller parts" holds it - never sent unscanned. Origin
+  whole scan has 120 seconds: past them "KOLONİ could not finish looking through what this push sends
+  for secrets in time, so nothing was sent - the user can push it themselves" holds it - never sent unscanned. Origin
   that does not answer refuses it too - and so
   does origin's branch at a commit this project never fetched: "origin's main has commits this
   project does not have - fetch first, then merge or rebase, and push again" (git would refuse such
@@ -1051,7 +1051,8 @@ refuses the push, saying why:
   "… what this force push drops is not known here" where no ref of it is kept), and is refused where
   the remote's branch is at another commit that it would drop: "origin's main is not at the commit this repository
   last fetched of it, which the question was shown - fetch, look at what origin holds now, and push
-  again". A force push over a commit the pushed one holds drops nothing and goes as asked;
+  again" (where no ref of it is kept: "this repository has not fetched origin's main, and it holds
+  commits this push would drop: fetch, look at what origin holds now, and push again"). A force push over a commit the pushed one holds drops nothing and goes as asked;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
   sends.
 
@@ -1203,7 +1204,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   push, a push to main, a tag, a delete, another remote or another branch than the one open does not
   go where the judge cannot look**: it is refused, saying why (push it yourself, or ask again once the
   judge can look) - another branch: "KOLONİ's judge could not look (<why>), and this push sends
-  another branch than the one open here: ask again once the judge answers, or the user pushes it
+  another branch than the one open here - the user can ask again once the judge can look, or push it
   themselves".
 
 **What code still holds, whatever the judge says** - the whole list:

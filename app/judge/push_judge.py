@@ -53,8 +53,8 @@ SCAN_MOST = 500
 # thread a Stop does not end. Past it the push is held (`SCAN_LATE`), never sent unscanned.
 SCAN_SECONDS = 120
 SCAN_LATE = (
-    "KOLONİ could not finish scanning what this push sends for secrets in time: push it yourself, "
-    "or in smaller parts"
+    "KOLONİ could not finish looking through what this push sends for secrets in time, so nothing "
+    "was sent - the user can push it themselves"
 )
 # git's `push.default`s that send the branch to its own name (with `branch.<b>.merge` its own):
 # `matching` sends main too.
@@ -1237,6 +1237,12 @@ DROPS_MOVED = (
     "{remote}'s {name} is not at the commit this repository last fetched of it, which the "
     "question was shown - fetch, look at what {remote} holds now, and push again"
 )
+# ...where this repository keeps no ref of it at all: the question was told what it drops is not
+# known here.
+DROPS_UNFETCHED = (
+    "this repository has not fetched {remote}'s {name}, and it holds commits this push would "
+    "drop: fetch, look at what {remote} holds now, and push again"
+)
 
 
 # The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
@@ -1245,7 +1251,14 @@ _WAYS = (OTHER_UPSTREAM, MOVED_PUSH, DETACHED)
 _AHEAD = re.compile(
     "|".join(
         re.escape(one).replace(re.escape("{remote}"), r"\S+").replace(re.escape("{name}"), r"\S+")
-        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE, LEASE_STALE, NO_BRANCH, DROPS_MOVED)
+        for one in (
+            ORIGIN_AHEAD,
+            ORIGIN_AHEAD_BASE,
+            LEASE_STALE,
+            NO_BRANCH,
+            DROPS_MOVED,
+            DROPS_UNFETCHED,
+        )
     )
 )
 
@@ -1323,7 +1336,8 @@ def _drops_moved(
     at = str(sent.get("at_remote") or "")
     if drops is None or drops["at"] == at or not at or _holds(root, exe, tip, at, {at}):
         return ""
-    return DROPS_MOVED.format(name=branch, remote=remote)
+    said = DROPS_MOVED if drops["at"] else DROPS_UNFETCHED
+    return said.format(name=branch, remote=remote)
 
 
 def _sends(
