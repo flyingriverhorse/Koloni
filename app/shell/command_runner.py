@@ -123,18 +123,27 @@ def refused_by_rule(judgement: dict, command: str = "") -> str:
 
 def _gate_open(
     judgement: dict | None, seen: Path | None, command: str, cwd: str, project: str
-) -> bool:
+) -> str:
     """Whether a judge's "fine" on a harm still holds as the command runs (K3: what runs must be
     what was judged): what it names is as it was on the disk - `risk_judge.on_disk` the same, and
     where it was not so, where its paths land through links the same (`risk_judge.as_seen`) - in
     the tree the judge looked at (`seen`: None, a copy not made then - closed). Any other record
-    holds as it is. Blocking: a look at the disk."""
+    holds as it is. Why it does not hold ("" where it does): `CHANGED_AFTER`, or `TOO_MANY_TO_PIN`
+    for a line that names more paths than are pinned. Blocking: a look at the disk."""
     if not isinstance(judgement, dict) or "on_disk" not in judgement:
-        return True
+        return ""
+    if judgement.get("leads_at") == risk_judge.TOO_MANY:
+        return risk_judge.TOO_MANY_TO_PIN
     if seen is None:
-        return False
+        return risk_judge.CHANGED_AFTER
     now = risk_judge.as_seen(seen, command, cwd, project)
-    return now["on_disk"] == judgement["on_disk"] and now["leads_at"] == judgement["leads_at"]
+    same = now["on_disk"] == judgement["on_disk"] and now["leads_at"] == judgement["leads_at"]
+    return "" if same else risk_judge.CHANGED_AFTER
+
+
+def _told(why: str) -> str:
+    """What an agent is told of a line `_gate_open` holds back."""
+    return risk_judge.TOO_MANY_TOLD if why == risk_judge.TOO_MANY_TO_PIN else risk_judge.RUN_AGAIN
 
 
 def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
@@ -690,10 +699,12 @@ class CommandRunner:
         if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
         seen = await _first_seen(where, seen, judgement)
-        if not _refuses(judgement) and not await asyncio.to_thread(
-            _gate_open, judgement, seen, planned.command, planned.cwd_rel, project.root_path
+        if not _refuses(judgement) and (
+            moved := await asyncio.to_thread(
+                _gate_open, judgement, seen, planned.command, planned.cwd_rel, project.root_path
+            )
         ):  # (K3: what it names changed after the judge looked)
-            judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)
+            judgement = risk_judge.not_run(moved, _told(moved))
         forbidden = _refuses(judgement)
         with self._factory() as session:
             if planned.keep_running and not forbidden:
@@ -1073,7 +1084,7 @@ class CommandRunner:
         free = _free(ask, disposable, allows)
         if _lapsed(ask, disposable, free):
             judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
-        elif not await asyncio.to_thread(
+        elif moved := await asyncio.to_thread(
             # (a share's or a device's folder: judged at the root, never looked up - the CLI sink)
             _gate_open,
             judgement,
@@ -1082,7 +1093,7 @@ class CommandRunner:
             _local(cwd),
             project,
         ):  # (K3: what it names changed after the judge looked)
-            judgement = risk_judge.not_run(risk_judge.CHANGED_AFTER, risk_judge.RUN_AGAIN)
+            judgement = risk_judge.not_run(moved, _told(moved))
         forbidden = _refuses(judgement)
         with self._factory() as session:
             row = Command(

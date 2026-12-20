@@ -867,7 +867,7 @@ class OutsideMixin:
         ):
             return False  # (no file read where nothing was allowed)
         held = await asyncio.to_thread(identity, read[1])
-        return self._allowed_once(ctx, ("read", *read, held))
+        return bool(self._allowed_once(ctx, ("read", *read, held)))
 
     def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
         """The turn's level for `outside_read.decide`: "off" where Full auto's judge is switched

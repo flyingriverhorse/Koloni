@@ -674,7 +674,23 @@ def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> d
     return {"on_disk": held, "leads_at": "" if held else leads_at(root, command, cwd, project)}
 
 
+# What `leads_at` says of a line that names more paths than `link_reads.landings` follows: the gate
+# holds nothing it was not shown, so such a harm is not run on a "fine" (A6 of the s3a fix round).
+TOO_MANY = "too many to pin"
+TOO_MANY_TO_PIN = (
+    f"it names more than {link_reads.MOST_NAMED} paths, more than KOLONİ can hold to what its "
+    "judge saw"
+)
+TOO_MANY_TOLD = "KOLONİ did not run this: {why}. Split it into shorter commands."
+
+
 def leads_at(root: Path, command: str, cwd: str | None, project: str | None) -> str:
-    """The digest of where the paths a line names land through links (`link_reads.leads_away`)."""
-    led = link_reads.leads_away(command, root, cwd or ".", Path(project) if project else None)
-    return hashlib.sha256(led.encode(errors="surrogatepass")).hexdigest()
+    """The digest of EVERY landing of the paths a line names through links
+    (`link_reads.landings`: in the project too, not only the first away - a second path made a
+    junction while the judge read changes it; A6 of the s3a fix round), TOO_MANY past MOST_NAMED."""
+    top = Path(project) if project else None
+    landed = link_reads.landings(command, root, cwd or ".", top)
+    if landed is None:
+        return TOO_MANY
+    said = json.dumps(landed, ensure_ascii=False).encode(errors="surrogatepass")
+    return hashlib.sha256(said).hexdigest()

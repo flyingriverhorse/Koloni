@@ -280,14 +280,14 @@ def test_the_judges_fine_holds_only_while_what_it_named_is_as_it_was(tmp_path):
     (tmp_path / "src").mkdir()
     fine = {"kind": "risk", "verdict": "fine"}
     root = str(tmp_path)
-    # (no pin: a line no harm, or a record of before - as it is)
-    assert _gate_open(fine, None, "python gen.py", ".", root)
+    # (no pin: a line no harm, or a record of before - as it is; "" open, else why it is closed)
+    assert _gate_open(fine, None, "python gen.py", ".", root) == ""
     pinned = {**fine, **as_seen(tmp_path, "rm -rf src", ".", root)}
-    assert _gate_open(pinned, tmp_path, "rm -rf src", ".", root)
-    assert not _gate_open(pinned, None, "rm -rf src", ".", root)  # (no tree looked at: closed)
-    assert not _gate_open(
-        {**pinned, "on_disk": not pinned["on_disk"]}, tmp_path, "rm -rf src", ".", root
-    )
+    assert _gate_open(pinned, tmp_path, "rm -rf src", ".", root) == ""
+    closed = risk_judge.CHANGED_AFTER
+    assert _gate_open(pinned, None, "rm -rf src", ".", root) == closed  # (no tree looked at)
+    moved = {**pinned, "on_disk": not pinned["on_disk"]}
+    assert _gate_open(moved, tmp_path, "rm -rf src", ".", root) == closed
 
 
 # --- a watched Full auto turn with the judge on --------------------------------------------------

@@ -64,25 +64,27 @@ class NotDoneMixin:
         """The user allowed these for turn `run_id`, once each."""
         self._allowances.setdefault(run_id, {}).update(allowed)
 
-    def _allowed_once(self: "AgentRunner", ctx: Ctx, key: tuple) -> bool:
+    def _allowed_once(self: "AgentRunner", ctx: Ctx, key: tuple) -> dict | bool:
         """Whether `key` (("command", the line, its folder, its file's digest) or ("read", the
         tool, the path it really leads to, `identity`)) was allowed in this very turn and not spent
         yet - spent here, if so, and its line of the list said done. Only by the going-on turn's
         Lead (the agent given KOLONİ's "the user allows these now"): never by a sub-agent - one of
-        KOLONİ's (`depth`) or a CLI's own calling KOLONİ's tools (`UNDER_A_CLIS_OWN`)."""
+        KOLONİ's (`depth`) or a CLI's own calling KOLONİ's tools (`UNDER_A_CLIS_OWN`). A command's:
+        its refused record (what the judge saw - a harm's pin, `on_disk`), True where none is."""
         if ctx.depth or UNDER_A_CLIS_OWN.get():
             return False
         line = self._allowances.get(ctx.run_id, {}).pop(key, None)
         if line is None:
             return False
         kind, record = line.split(":", 1)
+        judged: dict | bool = True
         with self._factory() as session:
             if kind == "command" and (row := session.get(Command, record)) is not None:
-                row.judged = {**(row.judged or {}), "done": True}
+                row.judged = judged = {**(row.judged or {}), "done": True}
             elif kind == "read" and (read := session.get(JudgedRead, record)) is not None:
                 read.said = "done"
             session.commit()
-        return True
+        return judged
 
     def _not_read_kept(
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, real: str, why: str

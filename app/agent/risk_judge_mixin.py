@@ -1184,9 +1184,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push never runs on an allowance - it goes its own way, its own key)
         never = _never_allowed(command, with_cwd(command, cwd))
-        if spends and not never and self._allowed_once(ctx, key):
-            # ("looked": the user's word stands for the judge's)
-            return {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}
+        if spends and not never and (allowed := self._allowed_once(ctx, key)):
+            # ("looked": the user's word stands for the judge's; a harm's Allow holds to what the
+            # judge saw of it, as its "fine" would - `command_runner._gate_open`, A6)
+            seen = allowed if isinstance(allowed, dict) else {}
+            pin = {one: seen[one] for one in ("on_disk", "leads_at") if one in seen}
+            return {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True, **pin}
         if capped and self._turn_refusals(ctx)[2]:
             return {**record, "verdict": "refuse", "why": risk_judge.CAPPED_WHY}
         return None
@@ -1338,7 +1341,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record = {**record, **got, "why": raw.hidden(got["why"]), "looked": True}
         if await asyncio.to_thread(self._risk_moved, command, seen):
             return {**record, **not_run(CHANGED, RUN_AGAIN)}
-        if got["verdict"] == "fine" and held is not None:
+        if held is not None:  # (a refusal's too: an Allow on Not done holds to it - A6)
             record |= held
         # (a "fine" on a harm is never kept for the turn: what the turn did since changes it -
         # `rm -rf build` fine once is not after the agent filled `build`)
