@@ -320,17 +320,18 @@ def test_the_git_tool_s_push_shows_the_names_and_keeps_them_on_its_record(
 
 @pytest.mark.parametrize("dirty", ["named", "checked out"])
 def test_a_refused_push_s_note_is_of_the_branch_the_line_names(measured, wait_run, pushed, dirty):  # noqa: F811
-    # (`git push origin <branch>` sends that branch, whatever HEAD is on: the note reads it)
+    # (`git push origin <branch>` sends that branch, whatever HEAD is on: the note reads it - asked
+    # since k-push-3 as any push, here the judge's no)
     git(pushed, "switch", "-q", "-c", "clean", "main")
     git(pushed, "switch", "-q", BRANCH)
     env_commit(pushed)
     named = BRANCH if dirty == "named" else "clean"
     git(pushed, "switch", "-q", "clean" if dirty == "named" else BRANCH)
     client, _lead, _judged, executor = measured(
-        [cmd(f"git push origin {named}"), text("x")], [], []
+        [cmd(f"git push origin {named}"), text("x")], [day("no")], []
     )
     _, cid, run_id = go(client, pushed, "Push it.", mode="full_auto")
-    shown = refused_note(client, cid, run_id, wait_run)  # (another branch than the one checked out)
+    shown = refused_note(client, cid, run_id, wait_run)
     assert ("(.env)" in shown) is (dirty == "named"), shown
     assert executor.started == [] and not origin_holds_env(pushed)
 

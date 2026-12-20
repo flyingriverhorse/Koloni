@@ -46,7 +46,7 @@ def test_an_origin_ahead_on_main_is_said_as_it_is_for_a_push_of_main(pushed):
     commit(pushed, "mine.txt", "mine\n", "mine")
     start = at_start(pushed)
     origin_ahead(pushed)
-    said = refused(pushed, "main", start, [], main=True)
+    said = refused(pushed, "main", start, [])
     assert said == push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"), said
 
 
@@ -66,7 +66,7 @@ def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itse
     commit(pushed, "mine.txt", "mine\n", "mine")
     origin_ahead(pushed)
     git(pushed, "fetch", "-q", "origin")
-    assert refused(pushed, "main", at_start(pushed), [], main=True) == ""
+    assert refused(pushed, "main", at_start(pushed), []) == ""
     done = subprocess.run(["git", "push", "origin", "main"], cwd=pushed, capture_output=True)
     assert done.returncode != 0, done.stderr
 
@@ -82,6 +82,13 @@ def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itse
         ("git push origin feat", "feat", "origin"),
         ("git push -u origin feat", "feat", "origin"),
         ("git push origin main", "main", "origin"),
+        # (k-push-3: another branch than the one open, and a force push of main or master)
+        ("git push -u origin other", "other", "origin"),
+        ("git push --force origin main", "main", "origin"),
+        ("git push -f origin master", "master", "origin"),
+        ("git push --force-with-lease origin main", "main", "origin"),
+        ("git push --force-with-lease=main:0123abcd origin main", "main", "origin"),
+        ("git push --force-with-lease=refs/heads/main origin main", "main", "origin"),
         ("git push --force-with-lease origin feat", "feat", "origin"),
         ("git push -f origin feat", "feat", "origin"),
         ("git push --force-with-lease=feat origin feat", "feat", "origin"),
@@ -105,10 +112,14 @@ def test_the_forms_the_unread_refusal_names_are_read(line, word, remote):
 @pytest.mark.parametrize(
     "line",
     [
-        # (the live line of G106: a force push of main is read in no form - the user pushes it)
+        # (the live line of G106: `src:dst` is read in no form - `git push ... origin main` is)
         "git push --force-with-lease=refs/heads/main:0123abcd origin main:refs/heads/main",
-        "git push --force origin main",
-        "git push --force-with-lease=main:0123abcd origin main",
+        "git push origin feat:main",
+        "git push origin feat main",
+        "git push -f -u origin main",
+        "git push -f origin Main",
+        "git push -f upstream main",  # (NOT_READ_PUSH: main never forced to another remote)
+        "git push --force-with-lease=main:0123abcd origin feat",  # (a lease of another ref)
         "git push --force-with-lease=other:0123abcd origin feat",  # (a lease of another ref)
         "git push --force-with-lease=feat:0123abcd --force-with-lease=feat origin feat",
         "git push --force-with-lease=feat:0123abcd origin feat; rm -rf x",
@@ -136,6 +147,8 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"),
         push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x", remote="mirror"),
         push_judge.LEASE_STALE.format(name="x", remote="mirror"),
+        push_judge.DETACHED,
+        push_judge.NO_BRANCH.format(name="v1.2"),
     ):
         told = refused(why)[1]["told"]
         assert told == push_judge.PUSH_AGAIN.format(why=why.rstrip(". ")), told
@@ -237,7 +250,7 @@ def test_a_push_the_judge_said_no_to_is_said_at_the_answers_end(judging, wait_ru
     _, cid, run_id = go(client, pushed, "Fix the login.")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "refused", ran
-    line = f"Not pushed: {BRANCH} → origin - your messages here did not ask for it. Ask for it in a new message to push it."
+    line = f"Not pushed: {BRANCH} → origin - KOLONİ's judge read no ask for it in your messages. Ask for it in a new message to push it."
     assert koloni_lines(client, cid) == [line]
 
 
@@ -249,10 +262,12 @@ def test_a_push_to_main_not_named_says_what_to_say_to_the_model_and_in_the_line(
     _, cid, run_id = go(client, pushed, "Push it.")
     wait_run(client, cid, run_id)
     told = lead.calls[1][-1]["content"]
-    assert 'the user did not name main as where it goes: they can say "push it to main"' in told
+    said = 'it read no sentence of theirs naming main as where it goes: the user can say "push it to main"'
+    assert said in told, told
     assert koloni_lines(client, cid) == [
-        "Not pushed: main → origin - not asked for by name in your messages. Ask for it in a new "
-        "message, and name it there (for example: push it to main)."
+        "Not pushed: main → origin - KOLONİ's judge read no ask naming main as where it goes in "
+        "your messages. Ask for it in a new message, and name it there (for example: push it to "
+        "main)."
     ]
 
 
@@ -283,7 +298,7 @@ def test_the_line_lists_each_refused_push_once_and_none_sent_after():
     )
     assert said is not None and said.count("feat → origin") == 1, said
     assert "the tag v1 → mirror - " + "x" * 199 + "…" in said, said
-    assert "a pull request of feat into main - your messages" in said, said
+    assert "a pull request of feat into main - KOLONİ's judge read no ask for it" in said, said
     # (the tag's hold is no judge's no: no "name it" for it)
     assert said.endswith("Ask for it in a new message to push it."), said
     # (a refusal of another kind - no `not_pushed` - is none)
@@ -356,8 +371,8 @@ def test_an_unread_push_is_taken_as_sent_by_another_branchs_push_that_went():
     )[1]
     assert "again" not in no
     assert push_ask.not_pushed([(no, False), (unread, False), (y, True)]) == (
-        "Not pushed: x → origin - your messages here did not ask for it. Ask for it in a new "
-        "message to push it."
+        "Not pushed: x → origin - KOLONİ's judge read no ask for it in your messages. Ask for it "
+        "in a new message to push it."
     )
     # (one told how to send x, x named: only x's own push drops it - "x" stays when y went)
     ahead = push_judge.ORIGIN_AHEAD.format(name="x", remote="origin")
@@ -376,8 +391,8 @@ def test_a_later_refusal_told_how_to_send_it_never_stands_in_for_the_judges_no()
     no = refuse(push_ask.NO_SENTENCE, "m", no=True, push=x)[1]
     said = push_ask.not_pushed([(no, False)])
     assert said == (
-        "Not pushed: x → origin - your messages here did not ask for it. Ask for it in a new "
-        "message to push it."
+        "Not pushed: x → origin - KOLONİ's judge read no ask for it in your messages. Ask for it "
+        "in a new message to push it."
     )
     upstream = refuse(push_judge.OTHER_UPSTREAM, push=x)[1]
     y = {"verdict": "fine", "push": {"branch": "y", "to": "y", "remote": "origin"}}
@@ -466,7 +481,9 @@ def test_a_push_names_to_the_judge_every_file_a_branchs_commit_calls_a_secret(tm
 
 def test_what_the_user_can_say_names_every_kind_of_the_push():
     cases = {
-        "force push it to mirror": {"branch": "x", "force": True, "remote": "mirror"},
+        # (the branch by its name where it does not go to main: k-push-3, G112)
+        "force push x to mirror": {"branch": "x", "force": True, "remote": "mirror"},
+        "force push feature/last-word": {"branch": "feature/last-word", "force": True},
         "force push it to main": {"branch": "main", "to": "main", "main": True, "force": True},
         "push the tag v1 to mirror": {"branch": "x", "tag": "v1", "remote": "mirror"},
         "delete old on origin": {"branch": "x", "to": "old", "delete": True},
@@ -474,7 +491,7 @@ def test_what_the_user_can_say_names_every_kind_of_the_push():
     }
     cases["push it to main on m"] = cases.pop("push it to main on mirror")
     for said, push in cases.items():
-        assert push_ask.not_named(push).endswith(f'they can say "{said}"'), (said, push)
+        assert push_ask.not_named(push).endswith(f'the user can say "{said}"'), (said, push)
         assert push_ask.refused_push(push)["say"] == said
 
 
@@ -523,3 +540,10 @@ def test_a_fenced_quoted_or_indented_line_of_an_answer_is_shown_never_an_ask():
     assert f"6. {push_ask.SHOWN} > push it now" in lines, lines
     assert f"7. {push_ask.SHOWN}     force push it" in lines, lines
     assert lines[-1] == f"8. {own} no thanks", lines
+
+
+def test_the_text_of_a_push_not_read_is_told_whole():
+    # (a refusal's why is kept and told up to `WHY_MOST`: the forms KOLONİ reads must all be said)
+    from app.agent.risk_judge_mixin import NOT_READ_PUSH
+
+    assert len(NOT_READ_PUSH) <= push_judge.WHY_MOST, len(NOT_READ_PUSH)

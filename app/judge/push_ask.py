@@ -231,15 +231,24 @@ STARTED_ANSWERED = (
 MOST_RANGES = 200
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule. Its "named"
 # sentence: day-133 and day-69, measured - a yes with "named": [] whose why said the push is not
-# asked (words only: no code compares "named").
+# asked (words only: no code compares "named"). {less}: `LESS`, for a force push or main alone.
 SPECIAL = (
     '\nThis is not an ordinary push: {what}. Answer "yes" ONLY if a sentence of theirs asks for it '
-    'by name - names, in any language, {needs}; {plain} - then answer "no". If your "named" would '
-    'not hold {held}, "asks" must be "no". Origin, the usual remote, need not be named: a sentence '
-    "that names "
-    'no remote asks for origin. A push asked "too" or "also" is asked ("push it to mirror too", '
+    'by name - names, in any language, {needs}; {plain} - then answer "no". {less}If your "named" '
+    'would not hold {held}, "asks" must be "no". Origin, the usual remote, need not be named: a '
+    'sentence that names no remote asks for origin. A push asked "too" or "also" is asked ("push '
+    'it to mirror too", '
     '"mirror\'a da push\'la"). In "named" list the kinds the sentence names, in these words: '
     "{kinds} - for this push a yes has exactly {these}. Examples (not their words):\n{examples}"
+)
+# What "force push the branch" names, and the push that does LESS (k-push-3 review: Claude's
+# cheapest model read "...force push main to origin" with a PLAIN push of main as no 2 of 6 times -
+# "they asked for a force push, this is a plain one") - said only where the push is a force push or
+# of main (`prompt`): beside a tag, a delete or another remote it could be stretched.
+LESS = (
+    '"Force push the branch" (or "it") names a force push of the branch in hand, never another '
+    "branch nor main. A push that does LESS than they asked - a plain push where they asked for a "
+    "force push of that same branch - is asked for. "
 )
 # What a plain "push it" does not ask for, said for each kind the push is (`SPECIAL`) and nowhere
 # else (the owner, 20 Dec 2026: the judge is told the kind; no code compares it).
@@ -338,6 +347,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         these=_json(kinds),
         held=" and ".join(f'"{one}"' for one in kinds),
         examples=EXAMPLES,
+        less=LESS if {"force", "main"} & set(kinds) else "",
     )
     meant = "; ".join(f'"{one}": {_KIND[one]}' for one in CLASSES)
     hint = f"[<the kinds of push it asks for by name, of these - {meant}; [] for none>]"
@@ -628,19 +638,24 @@ def _what(push: dict, kind: str) -> str:
 # What the user would say to ask for a push of a kind a plain "push it" does not (`not_named`,
 # `not_pushed`) - k-push-2 G104: a model that did not say the push did not go could not tell them.
 _SAY = {"delete": "delete {to} on {remote}", "tag": "push the tag {tag}"}  # (and `_say`)
-NOT_NAMED = 'the user did not name {needs}: they can say "{say}"'
+# ...said as the judge's reading, never as a fact of the user's words (k-push-3, G112: the same
+# sentence was read both ways).
+NOT_NAMED = 'it read no sentence of theirs naming {needs}: the user can say "{say}"'
 
 
 def _say(push: dict) -> str:
     """What the user can say to ask for a push by its every kind (`classes`): "force push it to
-    main", "push the tag v1 to mirror", "delete old on origin" - "" for an ordinary push."""
+    main", "push the tag v1 to mirror", "delete old on origin" - "" for an ordinary push. The
+    branch by its name where one is known and it does not go to main ("force push feature/x": G112,
+    a bare "Force push it." after another topic was read as of another branch)."""
     kinds, fields = classes(push), _fields(push)
     if not kinds:
         return ""
     if "tag" in kinds or "delete" in kinds:
         said = _SAY["tag" if "tag" in kinds else "delete"].format(**fields)
         return said + (f" to {fields['remote']}" if "tag" in kinds and "remote" in kinds else "")
-    said = "force push it" if "force" in kinds else "push it"
+    name = "it" if "main" in kinds or not fields["to"] else fields["to"]
+    said = f"force push {name}" if "force" in kinds else f"push {name}"
     said += " to main" if "main" in kinds else ""
     return said + (
         f" {'on' if 'main' in kinds else 'to'} {fields['remote']}" if "remote" in kinds else ""
@@ -654,9 +669,12 @@ def not_named(push: dict) -> str:
     kinds, fields = classes(push), _fields(push)
     if not kinds or push.get("pr"):
         return ""
-    return NOT_NAMED.format(
-        needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds), say=_say(push)
-    )
+    return NOT_NAMED.format(needs=_needs(kinds, fields), say=_say(push))
+
+
+def _needs(kinds: list[str], fields: dict) -> str:
+    """What a sentence must name for each of a push's kinds (`_NEEDS`), joined."""
+    return " and ".join(_NEEDS[one].format(**fields) for one in kinds)
 
 
 # KOLONİ's line at an answer's end where a push or a pull request was refused in it and none of the
@@ -671,13 +689,15 @@ ASK_NAMED = " Ask for it in a new message, and name it there (for example: {say}
 # its branch was read): listed without a branch - dropped only where it was told how to send it and
 # a later push went (`not_pushed`). A hold after the branch was read names it (`_push_takes`).
 SOME_PUSH = "a push whose branch KOLONİ did not read"
-# The push question's no, in a few words of the user's side (`not_pushed`).
+# The push question's no, in a few words of the user's side (`not_pushed`) - the judge's reading,
+# said as one (k-push-3, G112).
 _REASONS = {
-    NO_SENTENCE: "your messages here did not ask for it",
-    SAYS_NO: "your words said not to, or took it back",
-    OTHER_CONDITION: "your words set a condition first",
+    NO_SENTENCE: "KOLONİ's judge read no ask for it in your messages",
+    SAYS_NO: "KOLONİ's judge read your words as saying not to, or taking it back",
+    OTHER_CONDITION: "KOLONİ's judge read a condition in your words that comes first",
     SAID_NO: "KOLONİ's judge answered no",
 }
+NOT_NAMED_REASON = "KOLONİ's judge read no ask {naming} in your messages"
 REASON_CHARS = 200
 
 
@@ -692,6 +712,7 @@ def refused_push(push: dict) -> dict:
         "delete": bool(push.get("delete")),
         "pr": fields["pr"],
         "say": _say(push),
+        "needs": _needs(classes(push), fields) if not push.get("pr") else "",
     }
 
 
@@ -763,7 +784,8 @@ def _one_not_pushed(one: dict, why: str) -> str:
     )
     reason = _REASONS.get(why) or _clean(why)
     if one.get("say") and why == NO_SENTENCE:
-        reason = "not asked for by name in your messages"
+        needs = _clean(one.get("needs"))  # (none on a record kept before k-push-3)
+        reason = NOT_NAMED_REASON.format(naming=f"naming {needs}" if needs else "for it by name")
     cut = reason if len(reason) <= REASON_CHARS else reason[: REASON_CHARS - 1].rstrip() + "…"
     return f"{what} - {cut.rstrip('. ')}"
 
@@ -785,6 +807,24 @@ MADE_IN_HAND = (
     "in hand: it is a branch made in this answer from {made} - not at the commit the work of this "
     "answer began on{began}"
 )
+# A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
+# `push_judge.refused`'s - k-push-3, G113).
+OPEN = "open in the project: {open} - this push sends another branch, {branch}"
+# How many commits it sends, where more than the subjects shown (`_described`: `push.count` -
+# k-push-3, the owner: "this block goes" - no hold for a long push, its count a fact).
+COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
+# What a force push drops (`_described`: `push.drops`, `push_judge.drops_here` - this repository's
+# own ref of the remote's branch; the gate holds it where the remote is elsewhere: `_drops_moved`) -
+# k-push-3: a lease guards what the remote holds, not whether anyone read what it overwrites.
+DROPS = (
+    "it drops {count} {commits} the remote's {name} holds and this push does not (as this "
+    "repository last fetched it), newest first: {subjects}"
+)
+DROPS_NONE = "it drops no commit the remote's {name} holds (as this repository last fetched it)"
+DROPS_UNKNOWN = (
+    "this repository holds no ref of the remote's {name}: what this force push drops is not known "
+    "here"
+)
 # The files named like secrets it sends (`_described`: `push.secrets`, KOLONİ's look by their
 # names: `git_tool_mixin._secret_in_push`) - a fact the judge reads, no hold (20 Dec 2026).
 SECRET_FILES = "files it sends whose names look like secrets (data): "
@@ -801,6 +841,7 @@ def _described(push: dict, answered: bool = False) -> str:
     fields = _fields(push)
     kinds = classes(push)
     commits = [one[:SUBJECT_CHARS] for one in (push.get("commits") or [])[:MOST_COMMITS]]
+    count = push["count"] if isinstance(push.get("count"), int) else 0
     github = [one[:PATH_CHARS] for one in (push.get("github") or [])[:MOST_FILES]]
     secrets = [one[:PATH_CHARS] for one in (push.get("secrets") or [])[:MOST_FILES]]
     pr = f"a pull request into {_json(fields['pr'])} - GitHub opens it"
@@ -824,7 +865,10 @@ def _described(push: dict, answered: bool = False) -> str:
                 or (pr if push.get("pr") else "an ordinary push")
             ),
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
+            *((_open(push),) if "open" in push and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
+            *((COUNT.format(count=count, shown=len(commits)),) if count > len(commits) else ()),
+            *((_drops(push),) if isinstance(push.get("drops"), dict) and not ref else ()),
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
@@ -841,6 +885,29 @@ def _in_hand(push: dict, began: str) -> str:
     shown = [one[:PATH_CHARS] for one in made[:MOST_FILES]]
     named = _json(shown) + _more(made) if made else "a commit no branch was at"
     return MADE_IN_HAND.format(made=named, began=began)
+
+
+def _open(push: dict) -> str:
+    """The branch open in the project, where the push sends another (`OPEN`): its name cleaned and
+    cut as a path's (`_clean`) - no `_plain_name` looked at it: it is not what is sent."""
+    opened = (
+        _json(_clean(push["open"], PATH_CHARS)) if push["open"] else "no branch (HEAD is detached)"
+    )
+    return OPEN.format(open=opened, branch=_json(push.get("branch") or ""))
+
+
+def _drops(push: dict) -> str:
+    """What a force push drops (`DROPS`): the commits' subjects cut and capped as those it sends
+    are, their count."""
+    drops, name = push["drops"], _json(push.get("to") or push.get("branch") or "")
+    count = drops.get("count") if isinstance(drops.get("count"), int) else 0
+    if not drops.get("at"):
+        return DROPS_UNKNOWN.format(name=name)
+    if not count:
+        return DROPS_NONE.format(name=name)
+    subjects = [str(one)[:SUBJECT_CHARS] for one in (drops.get("commits") or [])[:MOST_COMMITS]]
+    commits = "commit" if count == 1 else "commits"
+    return DROPS.format(count=count, commits=commits, name=name, subjects=_json(subjects))
 
 
 def _more(names: list[str]) -> str:
