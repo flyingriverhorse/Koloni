@@ -179,7 +179,11 @@ const WRITES = ['write_file', 'edit_file', 'diagram_image']
  *  (fake-model.mjs) finds a command with JUDGE-RISKY risky, any other fine. Returns what puts it all back. */
 export async function judgeOn(request: APIRequestContext) {
   type Model = { name: string; tier: string | null }
-  const providers = (await (await request.get('/api/providers')).json()) as { id: string; name: string; models: Model[] }[]
+  const providers = (await (await request.get('/api/providers')).json()) as {
+    id: string
+    name: string
+    models: Model[]
+  }[]
   const local = providers.find(p => p.name === 'Local')!
   const models = [...local.models.filter(m => m.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }]
   expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models } })).ok()).toBe(true)
