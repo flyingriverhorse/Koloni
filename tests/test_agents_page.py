@@ -248,3 +248,80 @@ def test_a_role_can_run_on_the_conversations_model_as_before(team, wait_run, pro
     assert second == "failed" and "conversation's model" in said
     rows = {row["role"]: row for row in client.get("/api/roles/models").json()}
     assert (rows["Coder"]["source"], rows["Coder"]["tier"]) == ("default", None)
+
+
+# --- G115: the user's answer to the Orchestrator's own question names a role too ----------------
+
+
+def _translator_off(client):
+    translator = next(r for r in client.get("/api/roles").json() if r["name"] == "Translator")
+    off = client.patch(f"/api/roles/{translator['id']}", json={"enabled": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+
+
+def test_an_off_role_opens_where_the_users_answer_to_its_question_names_it(
+    make_client, wait_run, project_dir
+):
+    # G115 (live): Translator off, a message that does not name it - refused; the Orchestrator
+    # asked on its question card, the user chose "Use the Translator" - and it was refused again.
+    from tests.conftest import answer_question, asks_user
+    from tests.test_parallel import until
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(spawn("Translator", id="s1")),
+                asks_user("q1", "Shall I bring in a translator for this?"),
+                step(spawn("Translator", id="s2")),
+                text("done"),
+            ],
+            "Translator": [text("bonjour")],
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, spawn_approval="never", content="make it French")
+    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    answer_question(client, cid, "Use the Translator")
+    snap = wait_run(client, cid, run_id)
+    (first, second) = results(snap)
+    assert first[0] == "failed" and (
+        "the Translator role is off: it is opened only when the user names it in their message "
+        "or in their answer to a question of yours" in first[1]
+    ), first
+    assert second[0] == "succeeded", second
+    assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Translator"]
+
+
+def test_only_the_users_own_answer_in_this_chain_names_a_role(make_client, wait_run, project_dir):
+    # (the question's own words are the model's; an answer that went on unanswered, one the
+    # Orchestrator gave for them, or one of an earlier message's answer names nothing)
+    from app.agent.spawn_mixin import SpawnMixin
+    from app.db.models import Agent, Question
+
+    client, _model = make_client([text("one"), text("two")])
+    cid, first = begin(client, project_dir, content="hello")
+    wait_run(client, cid, first)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN
+    )
+    run_id = posted.json()["run"]["id"]
+    wait_run(client, cid, run_id)
+    factory = client.app.state.session_factory
+
+    def named(run, **asked) -> frozenset:
+        with factory() as session:
+            lead = session.query(Agent).filter(Agent.run_id == run, Agent.depth == 0).one()
+            row = {"question": "Use the Translator?", "options": [], "status": "answered", **asked}
+            session.add(Question(run_id=run, agent_id=lead.id, **row))
+            session.commit()
+            found = SpawnMixin._named(session, run_id)
+            session.query(Question).delete()
+            session.commit()
+            return found
+
+    assert "translator" in named(run_id, answer="Use the Translator")
+    assert "translator" not in named(run_id, answer="No")  # (the question named it, not they)
+    assert "translator" not in named(run_id, answer="Translator", status="went_on")
+    lead_said = {"answer": "Translator", "lead_why": "the user is away"}
+    assert "translator" not in named(run_id, **lead_said)
+    assert "translator" not in named(first, answer="Use the Translator")  # (an earlier message's)

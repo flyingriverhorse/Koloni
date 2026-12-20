@@ -383,11 +383,10 @@ class SpawnMixin:
 
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
-        """The roles the user's own message of a turn names, which are opened though they are off:
-        only from the app's own page (`Run.by_user`), in what they typed, what they pasted cut out
-        (`typed_said`; no paste marks: all of it); not a plan's, a task's nor an agent's, nor
-        a role an agent made after it. A woken answer reads its chain's message (`chain_of`)."""
-        head = chain_of(session, run_id)[0]
+        """The roles the user's own words name, opened though they are off: their message of the
+        chain (`chain_of`) from the app's own page (`Run.by_user`), what they typed (`typed_said`),
+        and their answers to the Orchestrator's own questions in it (G115); never an agent's."""
+        head = (chain := chain_of(session, run_id))[0]
         said, at, typed, pasted = session.execute(
             select(Message.content, Message.created_at, Message.typed, Message.pasted)
             .where(Message.run_id == head, Message.role == "user")
@@ -396,6 +395,7 @@ class SpawnMixin:
         if at is None or not session.get_one(Run, head).by_user:  # (no message: none named)
             return frozenset()
         said = said if typed is None or pasted is None else typed_said(typed, pasted)
+        said += "\n" + lead_questions.users_answers(session, chain)
         made = Role.created_by_agent.is_(False) | (Role.created_at < at)  # (a tie: not named)
         return names_said(session.scalars(select(Role.name).where(made)), said)
 
