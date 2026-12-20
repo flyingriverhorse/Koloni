@@ -1,20 +1,22 @@
-"""K-fullauto-sorma, slice 1: at Full auto nothing asks but harm - and harm asks. A command that
-deletes or overwrites (`danger`) or sends something off this machine (`sends_off`) is a card at a
-watched Full auto turn as it is in a job while the user is away (`harms`), KOLONİ's own and a
-native CLI's alike, and its card offers no rule; an http_request that is not a bare GET or HEAD
-is asked too. What does neither runs as before."""
+"""K-fullauto-sorma, slice 1: at Full auto nothing asks but harm - and harm is judged. A command
+that deletes or overwrites (`danger`) or sends something off this machine (`sends_off`) goes to Full
+auto's judge (`harms`; 0.2.1: no command card - its "risky" refuses it, its "fine" runs it), KOLONİ's
+own and a native CLI's alike, and its row offers no rule; an http_request that is not a bare GET or
+HEAD is asked. What does neither runs as before."""
 
 import os
 import time
 
 import pytest
 
+from app.judge.risk_judge import REFUSED
 from app.shell.commands import _parts, _sends, danger, harms, runs_another, suggest_prefix
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import approve, cmd
-from tests.test_agent_writes import wait_status
+from tests.judged_helpers import judge_on
+from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
+from tests.test_codex_app_server_scenarios import DECLINE, RUN, answers
+from tests.test_full_auto_judge import said
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 from tests.test_spawn import call, step
@@ -262,20 +264,25 @@ def test_a_line_that_sends_is_harm(command):
     assert harms(command) == sends_off(command) != ""
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize("command", ASKED)
-def test_at_full_auto_what_deletes_or_sends_off_is_a_card_with_no_rule(
+def test_at_full_auto_what_deletes_or_sends_off_is_judged_and_its_risky_never_runs(
     make_client, wait_run, project_dir, command
 ):
     executor = ScriptedExecutor([])
     client, _ = make_client([cmd(command), text("left it")], executor=executor)
+    judge = judge_on(client, [said("risky", "It deletes or sends.")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
+    snap = wait_run(client, cid, run_id)
     (asked,) = snap["commands"]
-    assert asked["status"] == "proposed" and why_asked(snap, asked) == harms(command) != ""
-    # (R118: the record carries the card's reason, a push's too - not `danger`'s alone, which is none)
+    # (a push is not the judge's: KOLONİ's own push from a folder with no branch is refused first)
+    push = command.startswith("git push")
+    assert asked["status"] == "refused", asked
+    assert len(judge.calls) == (not push), judge.calls
+    # (R118: the record carries the harm, a push's too - not `danger`'s alone, which is none)
     assert (asked["danger"], asked["suggested_prefix"]) == (harms(command), "")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    told = snap["tool_calls"][0]["result"]
+    assert told.startswith("KOLONİ did not push") if push else told == REFUSED
     assert executor.started == []
 
 
@@ -289,18 +296,19 @@ def test_at_full_auto_what_does_neither_runs_unasked(make_client, wait_run, proj
     assert snap["tool_calls"][0]["why_asked"] is None
 
 
-def test_at_full_auto_a_native_clis_push_is_a_card_too(native_app, wait_run, project_dir):  # noqa: F811
+@pytest.mark.judge
+def test_at_full_auto_a_native_clis_push_is_refused_with_no_rule(native_app, wait_run, project_dir):  # noqa: F811
+    # (0.2.1: no card - a CLI's own push is refused first, `_push_held`; the judge is not asked)
     client, provider, _ = native_app(
-        [{"run": "git push origin main", "output": "ok\n"}, {"say": "pushed"}]
+        [{"run": "git push origin main", "output": "ok\n"}, {"say": "left it"}]
     )
+    judge = judge_on(client, [])
     cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
+    snap = wait_run(client, cid, run_id)
     (asked,) = snap["commands"]
-    assert (asked["status"], asked["origin"], asked["suggested_prefix"]) == ("proposed", "cli", "")
-    assert why_asked(snap, asked) == harms("git push origin main")
-    assert approve(client, asked["id"]).status_code == 200
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, ACCEPT)]
+    assert (asked["status"], asked["origin"], asked["suggested_prefix"]) == ("refused", "cli", "")
+    assert asked["danger"] == harms("git push origin main") and judge.calls == []
+    assert answers(native_app) == [(RUN, DECLINE)]
 
 
 def test_at_full_auto_a_request_that_is_not_a_bare_get_is_asked(

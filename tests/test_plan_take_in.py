@@ -17,13 +17,13 @@ from app.db.models import Conversation, Question, Run
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
 from tests.fakes import Script
+from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_decisions import chat as project_chat
 from tests.test_decisions import seed
 from tests.test_decisions_redo import redo_it
-from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, origin_has

@@ -15,10 +15,10 @@ from app.judge import push_judge
 from app.judge.push_judge import at_start, refused
 from app.shell.commands import harms
 from tests.fakes import Script
+from tests.judged_helpers import looked, measured  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import looked, measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
     SECRET,

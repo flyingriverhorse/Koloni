@@ -25,13 +25,13 @@ from app.db.judge_models import JudgedRead
 from app.judge import outside_read, risk_judge
 from app.judge.outside_read import too_wide
 from app.workspace import CLI_HOME_CARD, Workspace, is_secret
+from tests.judged_helpers import windows_full
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
-from tests.test_full_auto_judge_no_room import windows_full
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_outside_folders_scenarios import junction

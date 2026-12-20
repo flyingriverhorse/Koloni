@@ -33,11 +33,11 @@ from app.judge import push_ask, push_judge, risk_judge
 from app.nights import decisions
 from tests.conftest import scaled
 from tests.fakes import Script
+from tests.judged_helpers import FORCE, measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
-from tests.test_full_auto_judge_classes import FORCE, measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
