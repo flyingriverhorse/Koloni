@@ -1842,7 +1842,7 @@ test('an old chat’s KOLONİ line that a recipe was not used folds as an ordina
 test('KOLONİ’s line of a push not sent stays in sight beside the fold', () => {
   const state = twoSteps('completed')
   const line =
-    'Not pushed: feature/login → origin - your messages here did not ask for it. Ask for it in a new message to push it.'
+    "Not pushed: feature/login → origin - KOLONİ's judge read no ask for it in your messages. Ask for it in a new message to push it."
   const notPushed: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, notPushed] }} />,

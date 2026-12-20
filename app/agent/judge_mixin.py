@@ -21,6 +21,7 @@ from app.agent.push_words import NO_LEAVE
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
+from app.judge.push_judge import count_here
 from app.llm import raw
 from app.llm.providers import ask_once
 from app.memory import one_line, preference_words
@@ -55,6 +56,13 @@ NOT_LOOKED_KIND = (
     "the judge read and found asking for it - they can push it themselves, or ask again once the "
     "judge can look"
 )
+# ...and where it could not look at an ordinary push of ANOTHER branch than the one open
+# (`push.open`, `push_judge.refused`'s): the owner opened that push where the judge reads his words
+# (k-push-3).
+NOT_LOOKED_OTHER = (
+    "KOLONİ's judge could not look ({why}), and this push sends another branch than the one open "
+    "here - the user can ask again once the judge can look, or push it themselves"
+)
 # Who started an answer that is no message of the user's (`push_ask.STARTED_FACT`), by its run.
 STARTED_BY = {
     "task": "a To-do task's work",
@@ -78,6 +86,7 @@ class Asked(NamedTuple):
     model: str = ""
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
     secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
+    said: dict | None = None  # (the judge's own fields of its no: `_said_of`, on its record)
 
 
 def _answered(answer: str | None, model: str) -> Asked:
@@ -92,9 +101,29 @@ def _answered(answer: str | None, model: str) -> Asked:
     leave, why = push_ask.says(answer)
     if leave is None and not why:
         return Asked(not_looked=PUSH_UNREAD, model=model)
-    return (
-        Asked(leave=leave, model=model) if leave is not None else Asked(no=masked(why), model=model)
-    )
+    if leave is not None:
+        return Asked(leave=leave, model=model)
+    return Asked(no=masked(why), model=model, said=_said_of(answer))
+
+
+def _said_of(answer: str) -> dict:
+    """The judge's own fields of its no (`push_ask.answer_of`), kept on the refused command's record
+    as a yes's are (`RiskJudgeMixin._judges_yes`: a model's words, masked and cut) - so that a wrong
+    no can be seen and counted (k-push-3, G112: the same sentence read both ways); with no answer
+    object, its first words."""
+    got = push_ask.answer_of(answer)
+    if got is None:
+        return {"text": masked(answer)[: risk_judge.WHY_CHARS]}
+    kept: dict[str, object] = {
+        key: masked(str(got.get(key) or ""))[: risk_judge.WHY_CHARS]
+        for key in ("asks", "quote", "condition", "why")
+    }
+    kept |= {key: push_ask._true(got.get(key)) for key in ("negated", "taken_back", "standing")}
+    named = got.get("named")
+    return {
+        **kept,
+        "named": [one for one in push_ask.CLASSES if isinstance(named, list) and one in named],
+    }
 
 
 def _secrets_sent(root: Path, sends: str, remote: str) -> list[str]:
@@ -210,8 +239,9 @@ class JudgeMixin:
 
     async def _push_leave(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
         """`_push_look`, with what holds where the judge could not look: a force push, main, a tag,
-        a delete or another remote is refused (`NOT_LOOKED_KIND`); an ordinary push of the branch
-        or a pull request goes on the Orchestrator's own reading. A no of the judge's is not kept
+        a delete or another remote is refused (`NOT_LOOKED_KIND`), and so is a push of another
+        branch than the one open (`NOT_LOOKED_OTHER`); an ordinary push of the branch open or a
+        pull request goes on the Orchestrator's own reading. A no of the judge's is not kept
         for the rest of the answer: the refusal tells the Orchestrator not to try that push again
         another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held."""
         asked = await self._push_look(ctx, push)
@@ -223,6 +253,9 @@ class JudgeMixin:
             return Asked(
                 no=NOT_LOOKED_KIND.format(why=why, what=what), model=asked.model, held=True
             )
+        if asked.not_looked and "open" in push:  # ("" too: HEAD detached)
+            no = NOT_LOOKED_OTHER.format(why=asked.not_looked)
+            return Asked(no=no, model=asked.model, held=True)
         return asked
 
     async def _push_look(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
@@ -352,6 +385,9 @@ class JudgeMixin:
                 else []
             )
             commits = [raw.hidden(one) for one in subjects]
+            # (how many it sends in all: a fact beside the newest subjects shown - k-push-3)
+            if sends and len(commits) >= push_ask.MOST_COMMITS:
+                push = {**push, "count": await asyncio.to_thread(count_here, root, sends, remote)}
         github = push.get("github")
         if github is None:
             github = (

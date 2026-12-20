@@ -96,15 +96,22 @@ COPY_NO_GIT = (
     "this agent's working copy is a copy of the files, not a git worktree of the project: there "
     "is no branch of its work to push from it - its work goes out by take_in"
 )
+# A push from a working copy of another branch than its own (`_push_takes`: `Copy.branch`) - the
+# owner opened another branch's push for his chat with the Orchestrator, not a sub-agent's
+# (k-push-3).
+COPY_OWN_BRANCH = (
+    "an agent's working copy pushes only its own branch: the Orchestrator pushes the project's "
+    "branches"
+)
 # ...said with the forms `push_judge.read` reads, exactly (k-push-2 G106).
 NOT_READ_PUSH = (
     "KOLONİ reads only one plain push line, alone, run at the project's top folder: `git push`, "
-    "`git push origin`, `git push [-u] origin <branch>` (main or master by name too), "
-    "`git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or -f; not main or "
-    "master), `git push [-u] [--force-with-lease] <remote> <branch>`, "
-    "`git push <remote> --delete <branch>`, `git push <remote> tag <tag>` - or the git tool's "
-    "push, which never forces. A force push of main or master is read in no form: the user pushes "
-    "it themselves - where no form fits, say in your answer what was not pushed"
+    "`git push origin`, `git push [-u] origin <branch>` (any branch of the project's by name, "
+    "main or master too), `git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or "
+    "-f, --force; main or master too), `git push [-u] [--force-with-lease] <remote> <branch>` "
+    "(the branch checked out; main never forced there), `git push <remote> --delete <branch>`, "
+    "`git push <remote> tag <tag>` - or the git tool's push, which never forces - where no form "
+    "fits, say in your answer what was not pushed"
 )
 # The git tool's own push of a branch whose upstream has another name (`feature:develop`): a line
 # `push_judge.read` does not read - KOLONİ sends a branch under its own name alone.
@@ -723,14 +730,21 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     @staticmethod
     def _push_refused(
-        why: str, model: str = "", no: bool = False, pr: bool = False, push: dict | None = None
+        why: str,
+        model: str = "",
+        no: bool = False,
+        pr: bool = False,
+        push: dict | None = None,
+        said: dict | None = None,
     ) -> tuple[str, dict]:
         """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
-        (`no`, `model` answered it) or KOLONİ's hold, told as one that says how to send it where
-        its why does (`push_judge.tells_a_way`, a line not read, a CLI's own); `pr`: a pull
-        request's; `push`: what was looked at, for the answer's end line (`_not_pushed_said`)."""
+        (`no`, `model` answered it; `said`: its own fields, kept as `judge_said`) or KOLONİ's hold,
+        told as one that says how to send it where its why does (`push_judge.tells_a_way`, a line
+        not read, a CLI's own); `pr`: a pull request's; `push`: what was looked at, for the
+        answer's end line (`_not_pushed_said`)."""
         again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
-        return "", push_judge.refusal(why, model, no, pr, again, push)
+        record = push_judge.refusal(why, model, no, pr, again, push)
+        return "", {**record, "judge_said": said} if said else record
 
     async def _push_takes(
         self: "AgentRunner",
@@ -787,13 +801,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 needles,
                 seen,
                 read.force,
-                True,
                 remote,
                 read.lease,
             )
         if not why and copy is not None:  # (and the project's git as the answer began)
             at = (self._git_at.get(ctx.run_id) or {}).get("push")
             why = await asyncio.to_thread(push_judge.project_moved, copy.project, at)
+        # (its own branch, by making - whatever HEAD is on there, and whatever else held it: never
+        # told as a way. A copy of files, with no branch, never gets here: `_push_held`)
+        if copy is not None and copy.branch and seen.get("branch", copy.branch) != copy.branch:
+            why = COPY_OWN_BRANCH
         if why:
             log.info("run %s: a push is refused: %s", ctx.run_id, why)
             if held is not None and seen.get("to"):
@@ -821,7 +838,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         reading of whether the user's own words ask for this very push (`_push_leave`). Its no:
         refused, the agent told why and not to try it again another way in this answer
         (`push_judge.PUSH_NO`) - where the judge could not look, so is a force push, main, a tag, a
-        delete or another remote. Its yes, or no look at all at an ordinary push (no judge model,
+        delete, another remote or another branch than the one open. Its yes, or no look at all at
+        an ordinary push of the branch open (no judge model,
         a failed or late request, an empty answer or one that says neither: it goes on the
         Orchestrator's own reading of the user's words, and its record says so - `unjudged`,
         `NOT_LOOKED_PUSH`): what it sends is looked at again (`_push_takes`: the question may take
@@ -843,14 +861,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            return self._push_refused(asked.no, asked.model, no=not asked.held, push=pushed)
+            no = not asked.held
+            return self._push_refused(asked.no, asked.model, no, push=pushed, said=asked.said)
         again = await self._push_takes(
             ctx, command, cwd, root, found, known, remote=True, tool=tool
         )
         if isinstance(again, str):
             return self._push_refused(again, push=pushed)
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
-        if any(again.get(one) != pushed.get(one) for one in (*sent, "sends")):
+        if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops", "open")):
             return self._push_refused(MOVED_PUSH, push=pushed)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
@@ -898,7 +917,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True, push=push)
+            no = not asked.held
+            return self._push_refused(asked.no, asked.model, no, True, push, asked.said)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}

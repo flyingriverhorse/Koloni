@@ -224,23 +224,29 @@ def test_no_record_of_the_turns_start_is_a_card(pushed):
 
 
 @pytest.mark.parametrize("onto", ["main", "master"])
-def test_main_and_master_are_cards(pushed, onto):
+def test_main_and_master_are_read_as_main(pushed, onto):
+    # (by any of its names: the kind the push question asks the user's words for by name - since
+    # 0.2.0 the gate never held it in code; `MAIN_HELD`, the dead parameter's hold, went in k-push-3)
     git(pushed, "switch", "-q", "-C", onto, "main")
     start = at_start(pushed)
     for word in ("", onto, "HEAD"):
-        assert refused(pushed, word, start, []), (onto, word)
+        seen: dict = {}
+        assert refused(pushed, word, start, [], seen) == "", (onto, word)
+        assert (seen["branch"], seen["main"]) == (onto, True), (onto, word)
 
 
-def test_origins_default_branch_is_a_card_as_it_is_now_and_as_it_was(pushed):
+def test_origins_default_branch_is_main_as_it_is_now_and_as_it_was(pushed):
     git(pushed, "switch", "-q", "-c", "trunk")
     git(pushed, "push", "-q", "origin", "trunk")
     git(pushed, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
     start = at_start(pushed)
     assert start["default"] == "trunk"
-    assert "origin's default" in refused(pushed, "", start, [])
+    seen: dict = {}
+    assert refused(pushed, "", start, [], seen, remote=False) == "" and seen["main"] is True
     # (an agent's write of origin/HEAD meanwhile does not make trunk a feature branch)
     git(pushed, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    assert "origin's default" in refused(pushed, "trunk", start, [])
+    seen = {}
+    assert refused(pushed, "trunk", start, [], seen, remote=False) == "" and seen["main"] is True
 
 
 @pytest.mark.parametrize("line", ["git push", "git push origin develop", "git push origin HEAD"])
@@ -257,7 +263,7 @@ def test_the_branch_origin_itself_names_its_default_is_a_card(pushed, line, loca
         git(pushed, "remote", "set-head", "origin", "-d")
     commit(pushed, "c.txt", "c\n")
     found = refused(pushed, shape(line), at_start(pushed), [])
-    assert "origin does not say its default branch, or it is this one" in found, (line, found)
+    assert found == push_judge.DEFAULT_UNKNOWN.format(remote="origin", name="develop"), found
 
 
 def test_an_origin_whose_head_names_no_branch_is_a_card(pushed):
@@ -271,11 +277,12 @@ def test_a_detached_head_is_a_card(pushed):
     assert refused(pushed, "HEAD", at_start(pushed), [])
 
 
-@pytest.mark.parametrize("word", ["other", "v1", f"refs/heads/{BRANCH}", "refs/tags/v1"])
-def test_a_name_but_the_branch_checked_out_is_a_card(pushed, word):
-    git(pushed, "branch", "other")
+@pytest.mark.parametrize("word", ["v1", f"refs/heads/{BRANCH}", "refs/tags/v1"])
+def test_a_name_of_no_branch_here_is_refused_saying_so(pushed, word):
+    # (k-push-3, G113: another branch by its name is read - `test_push_other_branch.py`)
     git(pushed, "tag", "v1")
-    assert "another one" in refused(pushed, word, at_start(pushed), [])
+    said = refused(pushed, word, at_start(pushed), [])
+    assert said == push_judge.NO_BRANCH.format(name=word), said
 
 
 @pytest.mark.parametrize(
@@ -458,9 +465,12 @@ def test_a_remote_tracking_ref_written_over_hides_no_secret(pushed):
 
 
 def test_more_commits_than_it_looks_at_is_a_card(pushed, monkeypatch):
-    monkeypatch.setattr(push_judge, "MOST_COMMITS", 1)
+    monkeypatch.setattr(push_judge, "SCAN_MOST", 1)
     commit(pushed, "c.py", "y = 2\n")
-    assert "more than 1 commits" in refused(pushed, "", at_start(pushed), [])
+    said = refused(pushed, "", at_start(pushed), [SECRET.encode()])
+    assert said == push_judge.SCAN_MOST_WHY.format(most=1), said
+    # (no secret known: nothing to scan, no bound)
+    assert refused(pushed, "", at_start(pushed), []) == ""
 
 
 def test_an_origin_that_holds_nothing_to_count_from_is_a_card(pushed):
@@ -603,10 +613,9 @@ def refused_unasked(client, cid, run_id, wait_run, judge, executor, line):
 @pytest.mark.parametrize(
     "line",
     [
-        "git push origin main",  # (main by name, another branch checked out)
         "git push --tags",
         f"git push upstream {BRANCH}",  # (no such remote)
-        "git push origin other",
+        "git push origin nowhere",  # (no such branch: k-push-3 - another one by its name is read)
     ],
 )
 def test_what_kolonis_look_holds_is_refused_before_anyone_is_asked(judging, wait_run, pushed, line):
@@ -891,7 +900,9 @@ def test_a_plain_push_at_the_projects_top_is_the_push_questions_to_take(
         ("git push -u upstream main", ("main", False, True, "upstream")),
         # (a card: a mapping, more than one ref, a URL or a path, any other spelling or option)
         ("git push origin Main", None),
-        ("git push --force origin main", None),
+        # (k-push-3: a force push of main or master by name is read as any force push)
+        ("git push --force origin main", ("main", True, True)),
+        ("git push -f origin master", ("master", True, True)),
         ("git push -f upstream main", None),
         ("git push origin :x", None),
         ("git push origin --delete x y", None),
@@ -1132,9 +1143,11 @@ def test_a_branch_that_is_a_symbolic_ref_is_its_card(pushed):
     start = at_start(pushed)
     git(pushed, "symbolic-ref", "refs/heads/fix-typo", "refs/heads/main")
     git(pushed, "symbolic-ref", "HEAD", "refs/heads/fix-typo")
-    for word in ("fix-typo", "", "HEAD"):
-        said = refused(pushed, word, start, [], main=False)
-        assert said, word
+    said = refused(pushed, "fix-typo", start, [])
+    assert said == push_judge.SYMBOLIC.format(ref="refs/heads/fix-typo"), said
+    for word in ("", "HEAD"):  # (git resolves HEAD through it: a push of main, read as one)
+        seen: dict = {}
+        assert refused(pushed, word, start, [], seen) == "" and seen["branch"] == "main", word
 
 
 def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
@@ -1151,7 +1164,8 @@ def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
     )
     git(pushed, "push", "-q", "upstream", "main")
     start = at_start(pushed)
-    assert "another one" in look(pushed, special("git push upstream other"), start, [])
+    said = look(pushed, special("git push upstream other"), start, [])
+    assert said == push_judge.NOT_OPEN.format(remote="upstream"), said
     assert look(pushed, special(f"git push upstream {BRANCH}"), None, [])
 
 
@@ -1160,14 +1174,14 @@ def test_main_is_read_where_the_gate_asks_for_it_by_name(pushed, onto):
     git(pushed, "switch", "-q", "-C", onto, "main")
     commit(pushed, "m.txt", "m\n", "on main")
     start, seen = at_start(pushed), {}
-    assert refused(pushed, onto, start, [], seen, main=True) == "", onto
+    assert refused(pushed, onto, start, [], seen) == "", onto
     assert (seen["branch"], seen["main"], seen["commits"]) == (onto, True, ["on main"])
-    assert refused(pushed, onto, start, [])  # (not asked for by name: as before)
 
 
 def test_a_tag_by_the_name_of_no_branch_checked_out_is_a_card(pushed):
     git(pushed, "tag", "v1.2")
-    assert "another one" in refused(pushed, "v1.2", at_start(pushed), [], main=True)
+    said = refused(pushed, "v1.2", at_start(pushed), [])
+    assert said == push_judge.NO_BRANCH.format(name="v1.2"), said
 
 
 def test_reached_reads_the_repositorys_own_ref_of_the_remotes_branch(pushed):
@@ -1377,7 +1391,7 @@ def test_a_copy_made_after_origin_was_re_pointed_in_the_answer_pushes_nothing(
     assert "in this answer" in record["told"] and "turn" not in record["told"], record
 
 
-def test_a_copys_push_of_another_branch_is_not_in_hand_by_making(
+def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     judging,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
@@ -1398,9 +1412,11 @@ def test_a_copys_push_of_another_branch_is_not_in_hand_by_making(
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     line = "git push -u origin old-work"
     judged = partial(runner._risk_judged, exempt=False, cli=False)
-    client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
-    (asked,) = [one[0]["content"] for one in judge.calls]
-    assert 'branch: "old-work"' in asked and "in hand: no - " in asked, asked
+    why, record = client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
+    # (k-push-3 review: a copy pushes only its own branch - whatever HEAD was moved onto there)
+    from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
+
+    assert record["why"] == COPY_OWN_BRANCH and judge.calls == [], record
 
 
 def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
