@@ -74,6 +74,34 @@ def test_an_expert_searches_while_answering_only_where_the_user_switched_it_on(
     assert "web_search" not in offered_to(model, "Pay expert")
 
 
+def test_an_expert_asked_by_message_may_learn_while_answering(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (refused there until 0.2.1; `_learn`'s own checks hold its cost)
+    docs(project_dir)
+    learned = step(call("learn", {}, "l1"))
+    client, _model = make_client(asked_by_the_coder([learned, text("3 days, as I learned")]))
+    expert(client, project_dir, {**EXPERT, "tools": [*EXPERT["tools"], "learn"]})
+    runner, reached = client.app.state.runner, []
+
+    async def learn(ctx, args):
+        reached.append(ctx.answering)
+        return "succeeded", "learned"
+
+    monkeypatch.setattr(runner, "_learn", learn)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="full_auto",
+        spawn_approval="never",
+        content="have the Coder ask the Pay expert",
+    )
+    snap = wait_run(client, cid, run_id)
+    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert by_id["l1"]["status"] == "succeeded", by_id["l1"]["result"]
+    assert reached == [True]
+
+
 def test_at_full_auto_the_search_is_not_asked_and_add_this_to_the_guide_is_its_callers(
     make_client, wait_run, project_dir, monkeypatch
 ):

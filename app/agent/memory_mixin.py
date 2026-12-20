@@ -22,7 +22,7 @@ from app.judge import injection
 from app.memory import earlier, knows
 from app.shapes.serialize import message_out
 from app.teams import handoff
-from app.teams.roles import LOOKUP, find_role
+from app.teams.roles import LEARN, LOOKUP, find_role
 from app.todo.stories import YOU
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
@@ -390,9 +390,9 @@ class MemoryMixin:
         "continue") or answers ("answer"); returns (status, result) as the sender is told it.
         `koloni`: the words are KOLONİ's own (a Go on), not the opener's - told as a nudge, no
         message between agents, not counted against the turn's. `left`: the id of the note it was
-        left (`app.agent.message_modes`), its message - read in this turn, once. A turn on a
-        message writes nothing into the project's memory. `let_go`: the Orchestrator's wait for
-        it is let go by a question (`lead_questions.reply_turn`), so it can hear one asked in it."""
+        left (`app.agent.message_modes`), its message - read in this turn, once. `let_go`: the
+        Orchestrator's wait for it is let go by a question (`lead_questions.reply_turn`), so it can
+        hear one asked in it."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
             previous = record.status
@@ -430,8 +430,11 @@ class MemoryMixin:
                 turn,
                 answering=True,
                 own_calls=set(),
+                # (learn too: its cost is held by `_learn`'s own checks and the token limits)
                 tools=tuple(
-                    t for t in target.tools if t in ANSWER_TOOLS or searches and t == "web_search"
+                    t
+                    for t in target.tools
+                    if t in ANSWER_TOOLS or t == LEARN or searches and t == "web_search"
                 ),
             )
         if kind == "answer":

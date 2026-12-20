@@ -3517,11 +3517,11 @@ class AgentRunner(
             if ctx.discussion:
                 raise ToolError(
                     f"{request.name} is not available while you are in a discussion: "
-                    "you can read files and speak, nothing more"
+                    "you can read files, keep a note and speak, nothing more"
                 )
             raise ToolError(
                 f"{request.name} is not available while answering a message: you can "
-                "read files and reply, nothing more"
+                "read files, keep a note, learn where your role does, and reply - nothing more"
             )
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
