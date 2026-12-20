@@ -1,9 +1,9 @@
 """K-gecmis-zengin: an earlier turn's record (ledger), a left-out result's gist, recall_output."""
 
 import json
-import time
 from datetime import datetime
 
+import pytest
 from sqlalchemy import select, update
 
 from app.agent import TRIMMED, _compacted, _in_words, _Record, _theirs
@@ -13,6 +13,7 @@ from app.judge import injection
 from app.llm.model_client import StepResult
 from app.shell.commands import RECALL_HINT, recallable
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_native_agent import native_app, start  # noqa: F401
 from tests.test_spawn import begin, call, spawn, step
@@ -522,27 +523,20 @@ def test_a_recall_of_what_the_memory_held_is_refused(make_client, wait_run, proj
     assert asked["result"].startswith("error: what the memory held then is not given again")
 
 
+@pytest.mark.judge
 def test_a_command_that_names_a_secret_is_not_given_again_nor_its_id_said(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, judge_first
 ):
+    # (0.2.1: no card - a line naming a secret goes to the judge, here its "fine")
     (project_dir / ".env").write_text("A=1\n", encoding="utf-8")
+    judge = judge_first(LineJudge())
     client, model = make_client(
         [step(call("run_command", {"command": "type .env"}, "c1")), text("done")],
         executor=ScriptedExecutor([Script([LONG])]),
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    for _ in range(500):  # (asked at every level: slice 90)
-        commands = client.get(f"/api/conversations/{cid}").json()["commands"]
-        if commands and commands[0]["status"] == "proposed":
-            break
-        time.sleep(0.02)
-    assert (
-        client.post(
-            f"/api/commands/{commands[0]['id']}/approve", json={"remember": False}, headers=OWN
-        ).status_code
-        == 200
-    )
     ran = wait_run(client, cid, run_id)["tool_calls"][0]
+    assert judge.asked == ["type .env"]
     assert "characters omitted" in ran["result"] and "recall_output" not in ran["result"]
     (asked,) = recall_in(wait_run(client, cid, again(client, model, cid, ran["id"])))
     assert asked["result"].startswith("error: that was read on the user's word")
