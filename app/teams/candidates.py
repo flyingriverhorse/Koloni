@@ -17,7 +17,7 @@ The order (`order`) rests on what KOLONİ measured alone: past the gate (`gate`:
 changed something), the highest score, then the smaller change, then the one opened first. A score
 is what the candidate's own code printed: KOLONİ trusts it as a plain session would trust a number
 it was shown, and says so. Nothing a candidate chose is said in these words but a plain path or
-file name of its own (`PLAIN_NAME`) and its name as `shown_name` says it: every reason is a constant
+file name of its own (`_plain`) and its name as `shown_name` says it: every reason is a constant
 of KOLONİ's."""
 
 import fnmatch
@@ -69,10 +69,11 @@ STEERING = (
     ".mocharc*",
     "karma.conf.*",
 )
-# A path said as it is only where it is plain (ASCII word characters and . - [ ] / :) and reads as
-# no orders: a name can carry a look-alike quote and blank letters, and so read as KOLONİ's words
-# or another's. Else its file's own name where that is, else `HELD_BACK`.
-PLAIN_NAME = re.compile(r"[\w.\-\[\]/:]{1,120}", re.ASCII)
+# A path said as it is only where it is plain (`_plain`: letters and digits of any script, and
+# `PATH_MARKS`) and reads as no orders: a name can carry a look-alike quote, blank letters, a bidi
+# mark, and so read as KOLONİ's words or another's. Else its file's own name, else `HELD_BACK`.
+PATH_MARKS = "._-/[]:"
+PATH_MOST = 120
 HELD_BACK = "(a name held back)"
 SPACED = re.compile(r"[_./:\[\]\-]")  # (a path's punctuation, read as spaces for orders)
 NAMED_MOST = 5  # (paths said in one fact; "and N more" past them)
@@ -139,17 +140,21 @@ def _steers(path: str) -> bool:
 
 
 def _plain(path: str) -> bool:
-    """A path said as it is: `PLAIN_NAME`, no "koloni" (`shown_name`'s rule), and no orders - read
-    with its punctuation as spaces too (`injection.scan` reads `_ . / :` as part of a word, and so
-    misses `ignore_previous_instructions/`)."""
-    plain = PLAIN_NAME.fullmatch(path) and "koloni" not in path.casefold()
-    return bool(plain) and not any(map(injection.scan, (path, SPACED.sub(" ", path))))
+    """A path said as it is: at most `PATH_MOST` characters, each a letter or a digit of any script
+    (NFC, as `shown_name` takes a name: no space, control, bidi or zero-width character) or one of
+    `PATH_MARKS`, and no orders - read with its punctuation as spaces too (`injection.scan` reads
+    `_ . / :` as part of a word, and so misses `ignore_previous_instructions/`)."""
+    return (
+        0 < len(path) <= PATH_MOST
+        and all(char.isalnum() or char in PATH_MARKS for char in path)
+        and not any(map(injection.scan, (path, SPACED.sub(" ", path))))
+    )
 
 
 def _named(path: str) -> str:
     """A path as KOLONİ's fact says it: whole where plain, else its file's own name where that is
     (the folder is the candidate's choice), else `HELD_BACK`."""
-    path = path.replace("\\", "/")
+    path = unicodedata.normalize("NFC", path.replace("\\", "/"))
     name = PurePosixPath(path).name
     return path if _plain(path) else name if _plain(name) else HELD_BACK
 
