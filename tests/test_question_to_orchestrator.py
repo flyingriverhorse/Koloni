@@ -74,6 +74,14 @@ def result_of(snap, call_id):
     return next(t for t in snap["tool_calls"] if t["provider_call_id"] == call_id)
 
 
+def answered_snap(client, cid):
+    """The chat once the asker's question has its result. (The Orchestrator's run ends with its own
+    turn; the asker works on in the background and writes the answer its ask_user returned with
+    in its own step - after the run's end, at times: macOS CI read None twice.)"""
+    until(lambda: result_of(snap_of(client, cid), "q1")["result"])
+    return snap_of(client, cid)
+
+
 def made(make_client, script, holder):
     """`make_client` whose runner `holder` names, for the scripted steps that look at it."""
     client, model = make_client(script)
@@ -108,7 +116,8 @@ def test_the_orchestrator_answers_at_its_steps_in_its_own_words(make_client, wai
         holder,
     )
     cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)
+    snap = answered_snap(client, cid)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # (the asker's call: the Orchestrator's words, said as its own - no question on record)
     assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict."))
@@ -722,7 +731,8 @@ def test_no_name_makes_the_question_note_read_as_the_users_word(make_client, wai
         holder,
     )
     cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)
+    snap = answered_snap(client, cid)
     assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict."))
     with holder["runner"]._factory() as session:
         said = timeline(session, cid)
