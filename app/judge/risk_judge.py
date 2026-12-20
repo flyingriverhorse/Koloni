@@ -716,8 +716,8 @@ def as_seen(root: Path, command: str, cwd: str | None, project: str | None) -> d
 # holds nothing it was not shown, so such a harm is not run on a "fine" (A6 of the s3a fix round).
 TOO_MANY = "too many to pin"
 TOO_MANY_TO_PIN = (
-    f"it names more than {link_reads.MOST_NAMED} paths, more than KOLONİ can hold to what its "
-    "judge saw"
+    f"it names more than KOLONİ can hold to what its judge saw (over {link_reads.MOST_NAMED} "
+    f"paths, or a line over {MOST_COMMAND_CHARS} characters)"
 )
 TOO_MANY_TOLD = "KOLONİ did not run this: {why}. Split it into shorter commands."
 

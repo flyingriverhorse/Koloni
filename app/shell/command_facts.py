@@ -102,6 +102,28 @@ LOOKS = {
 }
 
 
+# How much of a line KOLONİ's parsers read (A7 of the s3a fix round: they are quadratic on some
+# lines - a 16 KB `a|a|a…` took ~8 s in each look, on the event loop): as much as the judge is shown
+# (`risk_judge.MOST_COMMAND_CHARS`); a longer line is told so, and asked.
+MOST_READ = 4000
+TOO_LONG = (
+    "KOLONİ could not read this line whole: it is {length} characters long, and its own look read "
+    "the first {most}"
+)
+
+
+def read_cut(command: str) -> str:
+    """What of a line KOLONİ's parsers read (`MOST_READ`)."""
+    return command[:MOST_READ]
+
+
+def too_long(command: str) -> list[tuple[str, str]]:
+    """The `unread` fact of a line longer than `MOST_READ`, [] for none."""
+    if len(command) <= MOST_READ:
+        return []
+    return [("unread", TOO_LONG.format(length=len(command), most=MOST_READ))]
+
+
 def look_cut(what: str) -> tuple[str, str]:
     """The `unread` fact of a look of KOLONİ's own that an input broke (`LOOKS`' key)."""
     return "unread", LOOK_CUT.format(what=LOOKS[what])
@@ -435,7 +457,9 @@ def limit_at(
 ) -> str:
     """`limit` of `command` run in `cwd` of `root` - and, where none, a path it names that lands
     in `.koloni` through a link (`lands_in_koloni`: `KOLONI_REACH`). Blocking."""
-    why = limit(with_cwd(command, cwd), off, urls, root, runtime)
+    if len(command) > MOST_READ and own_data.reaches(with_cwd(command, cwd), root, runtime):
+        return KOLONI_DATA  # (the data folder's look is no parser's: the whole line)
+    why = limit(with_cwd(read_cut(command), cwd), off, urls, root, runtime)
     if not why and root is not None and lands_in_koloni(command, cwd, root):
         return KOLONI_REACH
     return why

@@ -526,10 +526,12 @@ def _first_look(
     may stand (`risk_judge.git_below`: a folder below, one not known, a bare root), whether it
     harms (`harms`; a delete only in `scratch`'s scratch none: `scratch_delete_only`) and whether
     it only reads - each, where an input broke it, as fails closed (`_looked`). Blocking."""
+    long, command = len(command) > command_facts.MOST_READ, command_facts.read_cut(command)
     line = with_cwd(command, cwd)
     where = cwd if known else None
     below = _looked("git", unread, True, risk_judge.git_below, command, where, root)
-    harm = _looked("words", unread, True, harms, line, False)
+    # (a line too long to read whole harms, for all KOLONİ can tell: A7 of the s3a fix round)
+    harm = long or _looked("words", unread, True, harms, line, False)
     harm = bool(harm) and not _looked("words", unread, False, scratch_delete_only, line, scratch)
     return below, harm, _looked("words", unread, False, only_reads, command) and not below
 
@@ -543,6 +545,8 @@ def _held(
     to `src` deletes `src`; C2 of the s3a fix round), and a look an input broke (`_looked`: held as
     not so - the gate's look then differs, and the line does not run). Blocking."""
     told: list[tuple[str, str]] = []
+    if len(command) > command_facts.MOST_READ:  # (not read whole: nothing it names is held - A7)
+        return {"on_disk": False, "leads_at": risk_judge.TOO_MANY}, told
     held = _looked(
         "held", told, {"on_disk": False, "leads_at": ""}, as_seen, root, command, cwd, project
     )
@@ -670,8 +674,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return self._push_refused(PUSH_FAILED)[1]
         facts = list(context)
         try:
-            unread: list[tuple[str, str]] = []
-            line = with_cwd(command, cwd)
+            unread: list[tuple[str, str]] = [*command_facts.too_long(command)]
+            line = with_cwd(command_facts.read_cut(command), cwd)
             found = await asyncio.to_thread(
                 _looked, "words", unread, [], command_facts.line_facts, line, _roots(root, ctx)
             )
@@ -1023,8 +1027,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 or not app_settings(session).full_auto_judge
             ):
                 return None
+        read = command_facts.read_cut(command)
         links, led, pin = await asyncio.to_thread(
-            _looked, "links", unread, ("", "", ""), self._risk_links, ctx, command, cwd, root, known
+            _looked, "links", unread, ("", "", ""), self._risk_links, ctx, read, cwd, root, known
         )
         must = must or bool(unread)
         if reads and not (links or led or must):
@@ -1058,7 +1063,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             unread,
             (False, None, None, "", False),
             self._risk_line,
-            *(ctx, command, cwd or ".", root, known, ruled, below, bool(links or led), unread),
+            *(ctx, read, cwd or ".", root, known, ruled, below, bool(links or led), unread),
         )
         must = must or bool(unread)
         own = own and not must
@@ -1099,8 +1104,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (Q1, the owner: a line too long, or words that read like orders - in it, its program, an
         # earlier action, the links - are facts the judge is told, never a refusal of KOLONİ's)
         shown = program[1] if program else None
-        look = _looked(
-            "orders", unread, [], risk_judge.look_facts, command, shown, earlier, links + led
+        look = await asyncio.to_thread(
+            _looked,
+            "orders",
+            unread,
+            [],
+            risk_judge.look_facts,
+            command,
+            shown,
+            earlier,
+            links + led,
         )
         facts = list(dict.fromkeys([*facts, *look, *unread]))
         record |= _facts_of(facts)
