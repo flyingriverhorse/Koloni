@@ -87,10 +87,13 @@ def test_its_function_beside_the_users_unfinished_block_is_staged_alone(
         users(repo, TODO + HEAD + OWN)
     disk = (repo / "lib.js").read_bytes()
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    # (its function right after the user's block: its `}` can read as the block's, a reading set
+    # aside - so the answer says where it was put among equal lines is KOLONİ's reading)
+    look = own_stage.LOOK_BESIDE if users_first else own_stage.LOOK
     assert said == (
         "Staged your own changes in lib.js (1 changed part) as KOLONİ's record has them; the rest "
         f"stays uncommitted in the file: lines {'6-9' if users_first else '1-4'} (git diff -- "
-        "lib.js shows it). Look at git diff --cached -- lib.js before you commit."
+        "lib.js shows it)." + look.format(path="lib.js")
     ), said
     assert index(repo) == (HEAD + OWN).encode(), index(repo)
     assert (repo / "lib.js").read_bytes() == disk  # (the folder's file untouched)
@@ -684,20 +687,21 @@ def words(text: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("base", "before", "after"),
+    ("base", "before", "after", "why"),
     [  # (the smallest the property found, in 280,000 generated cases: which lines its deletion or
         # insertion took is no fact, and a reading between those read put it elsewhere in git's
         # copy - strict xfail tests until one reading with no place beside one with a place was
-        # refused where more ways to read it are left, `_unread`)
-        ("a a { b { }", "u { b } { } { {", "u { b } { {"),
-        ("} { b b { b b b b", "} u a { { b b b b b b", "} u a { { b b X b b"),
-        ("a b a } a", "a b a a", "a X"),  # (its kept `a` is the first, the last or the middle)
+        # refused where more ways to read it are left, `_unread`; two of them take lines out that,
+        # read one way, are the user's: `Taken` comes first)
+        ("a a { b { }", "u { b } { } { {", "u { b } { {", own_stage.WHY_TAKEN),
+        ("} { b b { b b b b", "} u a { { b b b b b b", "} u a { { b b X b b", own_stage.WHY_PLACE),
+        ("a b a } a", "a b a a", "a X", own_stage.WHY_TAKEN),  # (its kept `a`: first, last, middle)
     ],
 )
-def test_a_change_that_reads_in_ways_not_read_is_refused(base, before, after):
+def test_a_change_that_reads_in_ways_not_read_is_refused(base, before, after, why):
     was, now = words(before), words(after)
     said = own_stage._own(words(base), now, [(was, now)])
-    assert said.startswith("where a change of yours goes in what git holds cannot be told"), said
+    assert said.startswith(why.split("{n}")[0]), said
 
 
 def test_each_refusal_says_its_own_cause():
@@ -910,3 +914,92 @@ def test_beside_the_users_block_it_stages_exactly_its_own_lines_or_nothing():
         staged += 1
         assert not again and got == want, (base, writes, there, want, got)
     assert staged > 2500 and refused < staged / 4, (staged, refused)
+
+
+def lns(*texts: str) -> list[str]:
+    return [one + "\n" for one in texts]
+
+
+@pytest.mark.parametrize(
+    ("was", "before", "after"),
+    [  # (review of k-own-2, its generator's seeds: each staged what was not git's copy with only
+        # the chat's writes - now each is refused, "which lines a change of yours took out cannot
+        # be told")
+        (lns("x", "}"), lns("}", "x", "}"), lns("}")),  # 37075: the EMPTY file, git's `}` gone too
+        (  # 2273: the index got `return` alone
+            lns("def f0", "return", "}"),
+            lns("return", "}", "def f0", "return", "}"),
+            lns("return", "return", "}"),
+        ),
+        (  # 14625: an order the chat never wrote
+            lns("return", "u1"),
+            lns("return", "u1", "u3", "y"),
+            lns("return", "u1", "u3", "a6", "a7", "u3"),
+        ),
+        (lns("x", "}", "", "x"), lns("x", "}", "x"), lns("x", "a5")),  # 194054: `'' x a5` staged
+    ],
+)
+def test_a_change_that_takes_out_lines_with_no_place_in_gits_copy_is_refused(was, before, after):
+    said = own_stage._own(was, after, [(before, after)])
+    assert said.startswith(own_stage.WHY_TAKEN.split("{n}")[0]), said
+
+
+def _a_shape(rnd: random.Random):
+    """The shapes `_a_chain` lacks: its write takes out one of the user's uncommitted lines (and puts
+    an X among git's lines); puts lines between two of the user's; takes out a run across a line the
+    user took out. As (shape, git's copy, the writes, the file now, what holds only its changes -
+    None: they have no place in git's copy)."""
+    pool = ["}\n", "\n", "{\n", "a\n", "});\n"]
+    n = rnd.randint(3, 8)
+    base = [rnd.choice(pool) for _ in range(n)]
+    block = [
+        (f"u{k}\n" if rnd.random() < 0.5 else rnd.choice(pool), "u")
+        for k in range(rnd.randint(2, 4))
+    ]
+    block[rnd.randrange(len(block))] = ("u9\n", "u")
+    shape = rnd.choice(["cut", "inside", "across"])
+    items: list[tuple[str, int | str]] = [(line, i) for i, line in enumerate(base)]
+    gone = rnd.randint(1, n - 2) if shape == "across" else -9
+    items = [one for one in items if one[1] != gone]
+    q = rnd.choice([k for k in range(len(items) + 1) if k != gone])
+    items[q:q] = block
+    before = [line for line, _whose in items]
+    if shape == "across":
+        after = [line for line, whose in items if whose not in (gone - 1, gone + 1)]
+        want = [line for i, line in enumerate(base) if i not in (gone - 1, gone + 1)]
+    elif shape == "cut":
+        out = block[rnd.randrange(len(block))]
+        x = rnd.randint(0, n)
+        kept = [one for one in items if one is not out]
+        at = next((i for i, one in enumerate(kept) if one[1] == x), len(kept))
+        after = [line for line, _whose in [*kept[:at], ("X\n", "x"), *kept[at:]]]
+        want = [*base[:x], "X\n", *base[x:]]
+    else:
+        k = rnd.randrange(len(block) - 1)
+        lines = [rnd.choice(["X\n", *pool]) for _ in range(rnd.randint(1, 2))]
+        after = before[: q + k + 1] + lines + before[q + k + 1 :]
+        want = None
+    there = ["u8\n", *after] if rnd.random() < 0.3 else after  # (a save of the user's after it)
+    return shape, base, [(before, after)], there, want
+
+
+def test_its_write_on_the_users_lines_stages_exactly_its_own_or_says_where_it_reads():
+    # A property over `_a_shape`: never a user's line staged; where its write takes out the user's
+    # line or a run across one the user took out, what is staged is git's copy with only its
+    # changes; lines it put between two of the user's have no place in git's copy - where one of
+    # them is staged (they slid out among equal lines), the answer says where it was put among equal
+    # lines is KOLONİ's reading (`beside`). Measured on 20,000 (seed 0), before the refusal of a
+    # reading that takes out lines with no place (`Taken`) and after: across 498 right / 325 WRONG
+    # -> 163 right / 0 wrong; cut 5,577 right -> 5,563 right (5 with the sentence); between 304
+    # staged without a word -> 304 with the sentence, the rest refused.
+    rnd, staged = random.Random(0), 0
+    for _ in range(3000):
+        shape, base, writes, there, want = _a_shape(rnd)
+        beside: list[int] = []
+        got = own_stage._own(base, there, writes, beside)
+        if isinstance(got, str):
+            continue
+        staged += 1
+        assert not [one for one in got if one.startswith("u")], (shape, base, writes, got)
+        assert got == want if want is not None else beside, (shape, base, writes, there, got)
+    assert staged > 800, staged

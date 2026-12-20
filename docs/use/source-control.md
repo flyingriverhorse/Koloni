@@ -333,7 +333,11 @@ between or after its writes are its lines looked for by their text. Its answer s
 KOLONİ's record has the chat's writes: "Staged your own changes in lib/text.js (1 changed part) as KOLONİ's record
 has them; the rest stays uncommitted in the file: lines 1-4 (git diff -- lib/text.js shows it). Look at git diff
 --cached -- lib/text.js before you commit." - where lines repeat right beside your edits, which lines its change
-took is not always certain, so it looks before it commits. Its line is `git add --patch -- lib/text.js`, ordinary
+took is not always certain, so it looks before it commits. Where one of its changes was put among lines equal to it
+and more than one reading of it fits - its `}` right after the `}` that ends your block, say -, where it went among
+them is KOLONİ's reading, not a fact, and the answer's last sentence says so: "One of your changes stands beside
+lines equal to it, so where it was put among them is KOLONİ's reading: look at git diff --cached -- lib/text.js
+before you commit." A line whose text only you wrote is never staged. Its line is `git add --patch -- lib/text.js`, ordinary
 local git: at Full auto it runs with no card. A file whose change is all its own is staged whole, as a plain
 `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this chat").
 
@@ -344,6 +348,8 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
   function, under a `}` like the `}` above it);
 - where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits, so
   it could belong in more than one place;
+- which lines a change of its own took out cannot be told: read one way, it takes out lines that are not as git
+  holds them - yours, or a run across a line you took out (such a stage once took out git's own `}` too);
 - what it would stage adds or takes out lines its writes did not (lines it moved past yours can read as your line
   moved);
 - a line it wrote was changed again after, by a save of yours;
