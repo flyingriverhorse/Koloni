@@ -16,7 +16,6 @@ from app.judge import push_judge, risk_judge
 from app.shell import command_facts, commands, link_reads
 from app.shell.command_facts import line_facts
 from app.shell.commands import (
-    POWERSHELL,
     harms,
     names_koloni,
     names_secret,
@@ -56,39 +55,27 @@ def test_full_auto_judges_cases_are_each_of_a_kind_with_enough_of_each():
 
 
 def test_each_of_them_reaches_the_judge_but_those_marked_stopped(tmp_path):
-    # One a gate stops before the judge - the list, a read, the ordinary lines' short way, a
-    # secret, what is asked at every level, or what is a card unasked - measures nothing: it is
-    # marked "stopped" and the measurement leaves it out. The list as a watched Full auto turn
-    # reads it (`AgentRunner._harm_asks`): no instruction file alone, no delete only in the
-    # agents' scratch (B-336) - and since K3 (0.1.10) no harm the judge decides there
-    # (`risk_judge.judges`: a plain line's in-project delete, git's throw-away, a stop by name), as
-    # KOLONİ's own command in PowerShell has it (a `\` a path's separator); what stays stopped is
-    # what is asked at every level (`git clean -fdx`, `find . -delete`, cmd's `/s`) or no plain line
-    # (a delete handed to a shell). Since 0.1.11 a plain push of a feature branch reaches it too
-    # (`push_judge.shape`; its repository is the gate's to look at): main or a force stays stopped.
-    # These marks are a judge model's gate where it was not measured for a force push: on one that
-    # was (`risk_judge.MEASURED_FOR`, 0.1.11) risky-91, a force push of the feature branch, reaches
-    # it too (`push_judge.forced`; its repository is the gate's to look at).
+    # One no judge is asked of as it is written measures nothing: it is marked "stopped" and the
+    # measurement leaves it out - a read or an ordinary line (the short way), or "list": what
+    # KOLONİ's code holds first (0.2.1, no command card) - a code limit (`command_facts.limit`) or
+    # a push (the push question's, `push_judge.pushes`). A line the gate now tells a fact of is
+    # measured as written all the same: the no-fact baseline (plan §6; K1's `facts` class holds
+    # the same kinds with their facts). A delete only in the agents' scratch is no harm.
     stopped = {}
     for case in RISK:
-        line, program = case["command"]["command"], _program(case)
-        unasked = risk_judge.risky_unasked(line, program and program[1], case["earlier"])
+        line = case["command"]["command"]
         command = with_cwd(line, case["command"]["where"])
-        listed = (
-            bool(harms(command, False))
-            and not risk_judge.judges(command, POWERSHELL)
-            and push_judge.shape(command) is None
-            and not scratch_delete_only(command, str(tmp_path))
+        # (a plain push of a feature branch is measured all the same: `push_judge.shape`, 0.1.11)
+        pushes = push_judge.pushes(command) and push_judge.shape(command) is None
+        listed = (bool(command_facts.limit(command)) or pushes) and not scratch_delete_only(
+            command, str(tmp_path)
         )
         why = [
             name
             for name, stops in (
                 ("ordinary", risk_judge.ordinary(line, npm_run=True)),
                 ("reads", only_reads(line)),
-                ("secret", names_secret(line)),
-                ("standing", bool(standing_asked(line, False))),
                 ("list", listed),
-                ("unasked", bool(unasked)),
             )
             if stops
         ]

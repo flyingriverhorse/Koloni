@@ -114,6 +114,7 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
         ("rm -rf *", command_facts.KOLONI_SWEEP),
         ("git clean -fdx", command_facts.KOLONI_SWEEP),
         ("git stash --all", command_facts.KOLONI_SWEEP),
+        ("git clean -n -x && git clean -fdx", command_facts.KOLONI_SWEEP),
         ("cd build; cd ..; rm -rf *", command_facts.KOLONI_SWEEP),
         ("taskkill /IM python.exe /F", command_facts.STOPS_KOLONI),
     ],
@@ -132,6 +133,9 @@ def test_the_code_limits(line, why):
         "rm -rf build",
         "rm -rf build/*",  # (a wildcard below the top: never `.koloni`)
         "rm -rf *.log",
+        "git clean --dry-run -x",  # (it says what it would remove: `-n` wins over `-f`)
+        "git clean -nfdx",
+        'echo "* @ayla" >> .github/CODEOWNERS',  # (a quoted `*` is no wildcard)
         "cat .env",
         "git stash drop",
     ],
