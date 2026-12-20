@@ -7,7 +7,6 @@ import contextlib
 import hashlib
 import json
 import logging
-import re
 import uuid
 from typing import TYPE_CHECKING
 
@@ -16,11 +15,10 @@ from sqlalchemy import select
 from app.agent.ctx import Ctx
 from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
 from app.checked.ledger import MEASURE_CALL
-from app.checked.proof import is_test
 from app.db.models import Conversation, Message, Project, now
 from app.llm.model_client import ToolCallRequest
 from app.shell.web_reach import web_off_reason
-from app.teams import candidates, evolve
+from app.teams import evolve
 from app.teams.candidates import Change, Evidence, evidence_of
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_project
@@ -41,72 +39,16 @@ FILES_READ = 200
 
 def changes_of(
     runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
-) -> tuple[list[Change], tuple[str, ...], frozenset[str] | None]:
+) -> tuple[list[Change], tuple[str, ...]]:
     """What `CandidatesMixin._evidence` reads of a candidate: its change since its seed
-    (`seeded`, `moved`), the changed files its project's measure command names, and what the
-    conftest.py files over its changed test files ask for (`_asked`). Blocking: in a thread."""
+    (`seeded`, `moved`) and the changed files its project's measure command names. Blocking: in a
+    thread."""
     changes = runner._changes_of(child.run_id, child.agent_id, copy, seeded, moved)
-    asked = _asked(copy, changes)
     with runner._factory() as session:
         measure = runner._project(session, child.cid)
         command = measure.measure_command if measure else None
     measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
-    return changes, measured, asked
-
-
-def _asked(copy: copies.Copy, changes: list[Change]) -> frozenset[str] | None:
-    """`candidates.conftest_names` of the conftest.py files from each changed Python test file's
-    folder up to the project's root - each as the candidate's copy holds it and as it was at its
-    seed (`changes`' text then, where it changed). None: one not read (too big, not text, its
-    text then not known) - every name an added import binds is refused. Blocking."""
-    then = {one.path: one for one in changes}
-    over = {
-        "/".join((*parts[:at], "conftest.py"))
-        for one in changes
-        if is_test(one.path) and one.path.casefold().endswith(".py")
-        for parts in [one.path.replace("\\", "/").split("/")[:-1]]
-        for at in range(len(parts) + 1)
-    }
-    if not over:  # (no Python test file changed: nothing an added import could bind)
-        return frozenset()
-    texts: list[str | None] = []
-    for path in sorted(over):
-        place = copy.here(path)
-        now = None
-        with contextlib.suppress(OSError, UnicodeDecodeError):
-            if place is not None and place.is_file() and place.stat().st_size <= TEXT_READ:
-                now = place.read_bytes().decode("utf-8")
-        changed = then.get(path)
-        if changed is None and place is not None and place.exists():
-            texts.append(now)  # (as it was at the seed: not changed since)
-        elif changed is not None:
-            texts += [now] if not changed.gone else []
-            texts += [changed.before] if changed.existed else []
-    return None if _plugin_named(copy, then) else candidates.conftest_names(texts)
-
-
-# A runner's config at the project's root that may load a plugin (`-p`) for every test.
-CONFIGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml")
-CONFIGS += ("setup.cfg", "tox.ini")
-PLUGIN_OPTION = re.compile(r"(?:^|[\s\"'\[,=])-p(?:[\s=\"']|$)|(?:^|[\s\"'=])-p\w", re.M)
-
-
-def _plugin_named(copy: copies.Copy, then: dict[str, Change]) -> bool:
-    """Whether a runner config at the project's root names a plugin with -p (its fixtures reach
-    every test: `addopts = -p fix.parcels_fixtures`) - as the copy holds it, or as it was at the
-    seed; one not read (too big, not text, its text then not known) counts as naming one."""
-    for name in CONFIGS:
-        place, changed = copy.here(name), then.get(name)
-        texts: list[str | None] = []
-        with contextlib.suppress(OSError, UnicodeDecodeError):
-            if place is not None and place.is_file():
-                big = place.stat().st_size > TEXT_READ
-                texts.append(None if big else place.read_bytes().decode("utf-8"))
-        if changed is not None and changed.existed:
-            texts.append(changed.before)
-        if any(one is None or PLUGIN_OPTION.search(one) for one in texts):
-            return True
-    return False
+    return changes, measured
 
 
 class CandidatesMixin:
@@ -198,7 +140,7 @@ class CandidatesMixin:
     async def _evidence(self: "AgentRunner", child: Ctx) -> Evidence | None:
         """KOLONİ's evidence of a candidate that finished (`candidates.evidence_of`): what it
         changed in its copy since that was seeded (`_seeded`) - read from disk, never from its
-        records nor its words - and the flags read from that change. KOLONİ runs none of its tests:
+        records nor its words - and the facts read from that change. KOLONİ runs none of its tests:
         what it ran is its report's and its record's (`ledger.did`). Kept with its score
         (`_scored`): KOLONİ's record, no file of a copy. None where it has no copy of its own,
         or its evidence failed (logged): none made up."""
@@ -209,10 +151,10 @@ class CandidatesMixin:
             moved = await asyncio.to_thread(copy.moved_since, seeded[0])
             if not moved or await self._changed_nothing(copy):
                 return evidence_of([], nothing=True)
-            changes, measured, asked = await asyncio.to_thread(
+            changes, measured = await asyncio.to_thread(
                 changes_of, self, child, copy, seeded[0], moved
             )
-            return await asyncio.to_thread(evidence_of, changes, False, measured, asked)
+            return await asyncio.to_thread(evidence_of, changes, False, measured)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # (no evidence is no reason to lose the candidate's work)
