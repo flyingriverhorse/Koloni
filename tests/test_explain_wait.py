@@ -8,10 +8,9 @@ from app.db.models import Agent, Command, FileChange, Question, now
 from app.judge import injection
 from app.toolbox import waits
 from tests.conftest import Gate
-from tests.test_agent_commands import cmd
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import setup
+from tests.test_claim_scenarios import setup, write
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 
@@ -200,17 +199,19 @@ def test_agents_at_work_says_it(make_client, wait_run, project_dir):
                 text("back"),
                 text("spare"),
             ],
-            "Coder": [cmd("rm -rf build"), text("done")],  # (a delete: its card)
+            # (a workflow: its change is a card at Full auto - 0.2.1: a command is never one)
+            "Coder": [step(write(".github/workflows/ci.yml", "on: push\n")), text("done")],
         },
         permission_mode="full_auto",
     )
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
     then.release()
     until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 3)
     told = tool_result(model.calls_of["Lead"][2], "w1")
     (row,) = [one for one in told.splitlines() if one.startswith("- Coder ")]
-    assert '; waits for: the user\'s yes on its command "rm -rf build" (a card); last said: ' in row
-    (asked,) = snap["commands"]
-    client.post(f"/api/commands/{asked['id']}/reject")
+    said = '; waits for: the user\'s yes on its change to ".github/workflows/ci.yml" (a card); '
+    assert said + "last said: " in row, row
+    (asked,) = snap["file_changes"]
+    client.post(f"/api/file-changes/{asked['id']}/reject")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

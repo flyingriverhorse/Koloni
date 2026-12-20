@@ -1337,18 +1337,19 @@ def test_at_full_auto_the_pull_requests_card_says_you_have_commits_not_on_github
 
 @needs_merge_base
 @pytest.mark.parametrize("how", list(SHARED_LINES))
-def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the_card_stays(
-    make_client, wait_run, repo, github, how
+def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_is_refused_with_its_fact(
+    make_client, wait_run, repo, github, how, monkeypatch
 ):
     """K-okuyucu-3 (the reviews' probes): the agent's one unasked line would point the user's other
     worktree into its own folder, rewrite its HEAD, or forge a ref of origin's - KOLONİ would take
     that worktree for its own, and its unpushed commit would go out with the pull request, no card.
-    Asked at Full auto: with the shared git's path built (BUILT_TARGET), or computed by a writer
-    the reader does not list (`git rev-parse --git-dir`: SHARED_GIT)."""
-    from app.shell.commands import BUILT_TARGET, SHARED_GIT
-    from tests.test_agent_writes import wait_status
-    from tests.test_full_auto_harm import why_asked
+    Judged at Full auto (0.2.1: no card), told so: with the shared git's path built (BUILT_TARGET),
+    or computed by a writer the reader does not list (`git rev-parse --git-dir`: SHARED_GIT) - and
+    its "risky" refuses it."""
     from tests.test_spawn import call
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse", only=[SHARED_LINES[how]])
 
     bare, log = github
     held = Gate()
@@ -1368,11 +1369,8 @@ def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the
     admin = repo / ".git" / "worktrees" / "users-wt"
     before = [(admin / name).read_bytes() for name in ("gitdir", "HEAD", "logs/HEAD")]
     held.release()
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    assert why_asked(snap, asked) in (BUILT_TARGET, SHARED_GIT)  # (Full auto: asked)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
+    assert "branch" in asked.kinds(SHARED_LINES[how])  # (told: the user's own git, built or not)
     held_at_first_click(  # (said at the user's first click, at Full auto too, 0.2.0)
         client,
         cid,

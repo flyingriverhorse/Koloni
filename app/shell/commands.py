@@ -22,7 +22,6 @@ from app.shell.push_forms import unread_push
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
-    NET_PATH,
     SEARCH_DOES,
     SINKS,
     bare,
@@ -1891,8 +1890,7 @@ def _switches_branch(command: str) -> bool:
 # (`reaches_shared_git`, an allow-list): what is not on it is asked at every level.
 SHARED_GIT = (
     "it runs git in a branch's worktree beyond its own work there - git there is the "
-    "user's own repository (their stash, branches, history, settings, remotes): asked "
-    "at every level"
+    "user's own repository (their stash, branches, history, settings, remotes)"
 )
 # The subcommands an agent's own work needs, each with the exact options it may be given
 # (`_own_git`): (options alone, options whose value is the next word, `--x=` forms that take one).
@@ -2046,13 +2044,6 @@ _GIT_ENV = re.compile(r"""(?ix)
 _GIT_WORD = re.compile(r"(?i)(?:^|[\s;&|(`{'\"\\/])git(?:-[\w-]+)?(?:\.exe)?(?=$|[\s;&|)`}'\"])")
 
 
-def _outside(path: str) -> bool:
-    """Whether a path an agent names leads out of its worktree by how it is written: absolute,
-    or up through `..`."""
-    plain = path.replace("\\", "/")
-    return plain.startswith("/") or bool(re.match(r"[A-Za-z]:", plain)) or ".." in plain.split("/")
-
-
 def _identity(before: list[str], at: int) -> bool:
     """Whether `before[at]` is the value of a `-c` pair before it that sets a commit's identity."""
     return 0 < at < len(before) and before[at - 1] == "-c" and bool(_IDENTITY.fullmatch(before[at]))
@@ -2156,7 +2147,7 @@ def reaches_shared_git(command: str, own: str | None = None) -> str:
 BUILT_TARGET = (
     "it writes to a place built at run time ($(...), a variable, Join-Path, git "
     "rev-parse), which may be the project's shared git - another worktree's link, HEAD "
-    "or history, the user's branches and remotes: asked at every level"
+    "or history, the user's branches and remotes"
 )
 # What builds a path at run time: a substitution or a variable (`$(`, `${`, `$x` - not `$null`), a
 # backtick, a bracket (PowerShell's `( ... )`), cmd's `%x%` and a `for` loop's `%i` / `%%i`, xargs'
@@ -3400,21 +3391,28 @@ def names_secret(command: str) -> bool:
     on a line that names no POSIX shell; pass the executor's shell in if that misjudges one."""
     if names_koloni_key(command) or _HOME_VARIABLE.search(command):
         return True
+    return bool(secret_words(command))
+
+
+def secret_words(command: str) -> list[str]:
+    """The words of a line that name a secret file, as `names_secret` reads them (its key and
+    sign-in-folder names aside), in the order they are written, each once."""
     members = sys.platform == "win32" and not _POSIX_SHELL.search(command)
+    found: list[str] = []
     for part in _PARTS.split(command):
         # (both ways of splitting: a word's quoted pieces joined, `".e"nv`, and apart)
-        for word in {*_words(part.strip()), *_joined_words(part.strip())}:
+        for word in dict.fromkeys([*_words(part.strip()), *_joined_words(part.strip())]):
             # (split at `:` too: a drive letter's path is left starting with `/`, out of it;
             # and at `,`: PowerShell's list of paths, `gc a,.env`)
             # (each spelling: sh's `.e\\nv` is `.env`, pwsh's is no such name)
-            if any(
+            if word not in found and any(
                 _secret_path(piece)
                 for spelt in _read_spellings(word)
                 for piece in re.split(r"[=:<>,]", spelt)
                 if piece and not (members and _MEMBER.fullmatch(piece))
             ):
-                return True
-    return False
+                found.append(word)
+    return found
 
 
 _MEMBER = re.compile(r"\$\w+(?:\.[A-Z]\w*)+")
@@ -3591,9 +3589,11 @@ def with_cwd(command: str, cwd: object) -> str:
     `cwd=.claude`, names what it reaches (a `cwd` in the scratch alone is no climb: `_ENTERS`).
     What runs is the command alone. `cwd` None: where it runs is not known - a CLI that names
     none and may keep its shell's folder (Copilot's other commands - it sends none; Codex
-    or agy without one), so its `cd .koloni/tmp; ls` would leave the next line, `echo x >
-    ../rules.md`, in the scratch and judged at the root: such a line is judged as one more
-    change of folder, a card as it was. "." is the root, known: KOLONİ's own run_command, a
+    or agy without one), so its `cd .koloni/tmp; ls` is read as one more change of folder: one
+    that stays in the scratch goes to the judge, told KOLONİ cannot tell where its shell stands
+    (`command_facts._scratch_only`). shortcut: its shell may stay there, and the next line's
+    `echo x > ../rules.md` is read at the root - outside the project, not `.koloni`: follow a
+    CLI's kept folder if that is seen. "." is the root, known: KOLONİ's own run_command, a
     CLI's report, Claude Code's Bash tool, whose every call starts there
     (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command read to start in a new
     shell (`model_native._ShellPatches`). Whose word a CLI's cwd is: `cwd_from`.
@@ -3697,11 +3697,19 @@ def names_standing(command: str) -> str:
     another file - `[IO.File]::ReadAllBytes(...)` - asks nothing: it names no such file.)
     A read piped on into what only shapes its text (`_reads`: `Get-Content
     AGENTS.md | Select-Object -First 150`) reads too, in both."""
+    named = standing_names(command)
+    # (one that steers before an instruction file: `rm -f AGENTS.md lefthook.yml` is lefthook's)
+    return min(named, key=lambda name: (name in INSTRUCTION_FILES, name)) if named else ""
+
+
+def standing_names(command: str) -> set[str]:
+    """Every name `names_standing` finds a line doing more than read - `.koloni` among them where it
+    is one (`limit`: `.claude` sorts before it, and `names_standing` says one)."""
     script = _script(command)
     sinks = not _RENAMES.search(command)
     parts = [part for part in _CHAIN.split(script or "") if part.strip()]
     if parts and not _harm(command) and all(_reads(part, sinks, True) for part in parts):
-        return ""
+        return set()
     code = [found[1] for found in _INLINE_CODE.finditer(command)]
     named = {
         key
@@ -3726,8 +3734,7 @@ def names_standing(command: str) -> str:
     }
     named |= {".git"} if _sets_git_config(command) else set()
     named |= {PATCH} if applies_patch(command) else set()
-    # (one that steers before an instruction file: `rm -f AGENTS.md lefthook.yml` is lefthook's)
-    return min(named, key=lambda name: (name in INSTRUCTION_FILES, name)) if named else ""
+    return named
 
 
 # A chain's commands, a pipeline one of them: `_PARTS` less a single `|`.
@@ -5962,6 +5969,13 @@ def _sweeps(command: str, reverts: bool = True) -> bool:
     `git clean` of the ignored files too (`-x`, `-X`, an exclude pattern that starts with `!`:
     `-e '!*'`) or a stash of them (`git stash --all`, then dropped); a `find` with no folder
     before its first option (`find -delete`: `.`)."""
+    return bool(_sweep(command, reverts))
+
+
+def _sweep(command: str, reverts: bool = True) -> str:
+    """`_sweeps`' answer, by its kind: "config" (git told what to run), "clean" (git's clean or
+    stash of the ignored files too), "lost" (a delete or a revert of all of the folder), "sends" (a
+    send of all of it); "" for none."""
     lost = ("Deletes", "Throws away") if reverts else ("Deletes",)
     parts = [words for words in _commands_in(command, at=_BLOCKS) if words]
     sends = any(_sends(words) for words in parts)
@@ -5970,30 +5984,30 @@ def _sweeps(command: str, reverts: bool = True) -> bool:
         if (
             git
             and (
-                any(word == "-c" or word.startswith("--config-env") for word in words)
-                or (
-                    _git_sub(words)[0] == "clean"
-                    and (
-                        any(_cluster(word, "x") or _cluster(word, "X") for word in words[2:])
-                        or _excludes_back(words[2:])
-                        # (`-ff`: other repositories inside it too - their history with them)
-                        or sum(w.count("f") for w in words[2:] if re.fullmatch(r"-[a-zA-Z]+", w))
-                        + words[2:].count("--force")
-                        > 1
-                    )
+                git_reads.cleans(_git_sub(words)[0], words)
+                and (
+                    any(_cluster(word, "x") or _cluster(word, "X") for word in words[2:])
+                    or _excludes_back(words[2:])
+                    # (`-ff`: other repositories inside it too - their history with them)
+                    or sum(w.count("f") for w in words[2:] if re.fullmatch(r"-[a-zA-Z]+", w))
+                    + words[2:].count("--force")
+                    > 1
                 )
                 # (a stash of the ignored files: `git stash --all && git stash drop` is `clean -x`)
                 or _git_sub(words)[0] == "stash"
                 and any(_cluster(word, "a") or _long(word, "all") for word in words[2:])
             )
         ):
-            return True
+            return "clean"
+        if git and any(word == "-c" or word.startswith("--config-env") for word in words):
+            return "config"
         bare = _program(words[0]) == "find" and (len(words) < 2 or words[1].startswith("-"))
-        if (bare or any(map(_whole, words[1:]))) and (
-            _danger_of(words).startswith(lost) or sends and not git
-        ):
-            return True
-    return False
+        if bare or any(map(_whole, words[1:])):
+            if _danger_of(words).startswith(lost):
+                return "lost"
+            if sends and not git:
+                return "sends"
+    return ""
 
 
 def _excludes_back(args: list[str]) -> bool:
@@ -6298,44 +6312,6 @@ def _runner_options(rest: list[str]) -> list[str]:
     return found
 
 
-# What reaches the internet from a command: `_SENDING_PROGRAMS` and these, as
-# whole words anywhere in the line - inside `powershell -Command "..."` too, but not as a part
-# of a path or a file's name (`tests/aws/x.py`, `docs/curl.md`) - by a program's path where a
-# part runs it (`C:\Windows\System32\curl.exe`), .NET's web classes, or an address.
-# shortcut: words, not a parser or a sandbox: a script that fetches, an alias, a variable or an
-# encoded command is not seen; `curl localhost`, `pip uninstall`, `git submodule status` and a
-# word in a message (`git commit -m "nc"`) are carded too. The real cut would be a sandbox with no
-# network: KOLONİ has none of its own.
-_NET_PROGRAMS = _SENDING_PROGRAMS | {
-    "ssh",
-    "telnet",
-    "start-bitstransfer",
-    "test-netconnection",
-    "tnc",
-    "winget",
-    "choco",
-    "scoop",
-    "install-module",
-    "install-package",
-    "save-module",
-}
-_NETWORK = re.compile(
-    r"(?<![\w\\/-])(?:"
-    + "|".join(map(re.escape, sorted(_NET_PROGRAMS, key=len, reverse=True)))
-    + r")(?![\w\\/-]|\.(?!exe\b)\w)"
-    r"|\bnet\.(?:webclient|httpwebrequest|webrequest|http|sockets)\b"
-    r"|\b(?:https?|ftp)://[^\s'\"`]*",
-    re.IGNORECASE,
-)
-_GIT_REACHES = frozenset({"clone", "fetch", "pull", "push", "ls-remote", "submodule", "lfs"})
-# Windows' own tools that download only with these switches (`certutil -hashfile` stays).
-_DOWNLOAD_SWITCHES = {"certutil": {"urlcache", "verifyctl"}, "bitsadmin": {"transfer", "addfile"}}
-WEB_OFF = (
-    "web is off on the Tools page ({tool} is off); this command reaches the internet: "
-    "{what} - asked at every level"
-)
-
-
 def _commands_in(
     command: str, left: list[int] | None = None, at: re.Pattern = _PARTS
 ) -> list[list[str]]:
@@ -6365,64 +6341,6 @@ def _commands_in(
     return found
 
 
-def reaches_network(command: str) -> str:
-    """What in a command reaches the internet - a program, an address, a git fetch, a package
-    install or download, a word that publishes (`npm publish`) or bash's `/dev/tcp/`; "" for none.
-    A package manager's part reaches it where any of its words is an install verb of its own
-    (`_reaches_by_word`: no carve-out - `pip install --dry-run x` resolves from the index too).
-    A continued line is read as `_readings` reads it."""
-    return next((found for line in _readings(command) if (found := _reaches_of(line))), "")
-
-
-def _reaches_by_word(words: list[str]) -> bool:
-    """Whether a package manager's part holds one of its install verbs anywhere (`uv pip compile`,
-    `npm run install`, `pip show install`: over-asks, never fewer)."""
-    words = _module_run(words) or words
-    program = _program(words[0])
-    verbs = _INSTALLERS["pip"] if program.startswith("pip") else _INSTALLERS.get(program, set())
-    return any(word.casefold() in verbs or program == "uv" and word == "pip" for word in words[1:])
-
-
-def _reaches_of(command: str) -> str:
-    """What in one reading of a line reaches the internet (`reaches_network`); "" for none."""
-    if found := _NETWORK.search(command) or NET_PATH.search(f"{command}\n{_as_word(command)}"):
-        return found[0]
-    for words in (words for words in _commands_in(command) if words):
-        program, sub = _program(words[0]), _git_sub(words)[0]
-        said = {word.lower().lstrip("-") for word in words[1:]}
-        if program in _NET_PROGRAMS or _DOWNLOAD_SWITCHES.get(program, set()) & {
-            word.lower().lstrip("-/") for word in words[1:]
-        }:
-            return program
-        if sub in _GIT_REACHES:
-            return f"git {sub}"
-        # (an install of the part as a line - its quoted words kept: `git commit -m "run (npm
-        # ci) first"` - and of its words split at their spaces: `"pip install" x`)
-        quoted = " ".join(f'"{word}"' if re.search(r"\s", word) else word for word in words)
-        split = " ".join(words).split()
-        if (
-            installs(quoted)
-            or split
-            and _installs_part(split)
-            or _reaches_by_word(words)
-            or program in ("pip", "pip3")
-            and "download" in said
-        ):
-            return "a package install"
-        if (sending := _SENDING_WORDS & said) and sub != "stash":  # (`git stash push` stays)
-            return f"{program} {sorted(sending)[0]}"
-    return ""
-
-
-def web_off_reason(command: str, off: Iterable[str]) -> str:
-    """Why a command is asked at every level, Full auto too, and refused where nobody watches:
-    a web tool is off on the Tools page (either: a command can search or fetch) and it reaches
-    the internet; "" while both are on, or for one that does not."""
-    tool = next((name for name in ("http_request", "web_search") if name in off), None)
-    what = reaches_network(command) if tool else ""
-    return WEB_OFF.format(tool=tool, what=what) if what else ""
-
-
-# The shells KOLONİ reads a line for (`disposable.disposable_targets`, `risk_judge.judges`):
+# The shells KOLONİ reads a line for (`disposable.disposable_targets`):
 # its own command's - PowerShell on Windows, sh elsewhere - or a CLI's.
 POWERSHELL, POSIX = "powershell", "posix"

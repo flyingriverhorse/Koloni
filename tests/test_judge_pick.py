@@ -17,7 +17,7 @@ from app.teams.team import judge_choices, judge_pick, would_run
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_judge_scenarios import begin, carded, judging  # noqa: F401
+from tests.test_judge_scenarios import begin, judging, refused_one  # noqa: F401
 from tests.test_team import ADDRESS, SECRET
 
 # Full auto's judge's "risky": its card where the user said Ask me.
@@ -148,6 +148,6 @@ def test_full_auto_s_judge_waits_longer_for_a_cli(judging, wait_run, project_dir
     monkeypatch.setattr(TiersMixin, "_on", as_cli)
     monkeypatch.setattr(asyncio, "timeout", spy)
     client, *_ = judging([cmd("python gen.py"), text("left it")], [RISKY], [])
-    _, cid, run_id = begin(client, project_dir, "tidy up", risky="ask")
-    carded(client, cid, run_id, wait_run)
+    _, cid, run_id = begin(client, project_dir, "tidy up")
+    refused_one(client, cid, run_id, wait_run)
     assert (risk_judge.CLI_SECONDS if cli else risk_judge.API_SECONDS) in seen

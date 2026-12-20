@@ -1,15 +1,27 @@
-"""Which harms Full auto's judge may decide in a watched turn (`harm_class`), and what of the
-user's words a judge reads (`judge.said`). (0.2.0: the check of the user's words, whose pure part
+"""The harms' classes kept for the ratchet (`harm_class`: 0.2.1 routes no line by it), and what of
+the user's words a judge reads (`judge.said`). (0.2.0: the check of the user's words, whose pure part
 this file tested too, is gone.)"""
 
 import pytest
 
 from app.judge import said
 from app.shell.commands import harm_class, harms
-from tests.test_full_auto_harm import ASKED
+
+# A plain delete or send: soft (as `test_full_auto_harm`'s table of them).
+SOFT = [
+    "rm -rf build",
+    "git push origin main",
+    "curl -X POST https://x -d @f",
+    "rm build/x.txt",
+    "curl -d @f https://x",
+    "curl -X PUT https://x",
+    "Invoke-WebRequest -Method Post -Body x https://x",
+    "gh pr create",
+    "scp a.txt host:",
+]
 
 
-@pytest.mark.parametrize("command", ASKED + ["git reset --hard", "git branch -D x"])
+@pytest.mark.parametrize("command", SOFT + ["git reset --hard", "git branch -D x"])
 def test_a_delete_or_a_send_alone_is_soft(command):
     assert harm_class(command, False) == "soft"
 

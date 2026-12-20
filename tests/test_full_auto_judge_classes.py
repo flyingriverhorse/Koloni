@@ -22,14 +22,14 @@ from app.agent import risk_judge_mixin
 from app.config import load_settings
 from app.db.models import Command
 from app.judge import push_judge
-from app.judge.risk_judge import judges
 from app.main import create_app
-from app.shell.commands import POWERSHELL, harms
+from app.shell.command_facts import limit
+from app.shell.commands import harms, with_cwd
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said
+from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import bare, commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
 
@@ -93,10 +93,20 @@ def test_k1_s_shapes_by_class_are_as_counted():
 
 
 def test_which_of_k1_s_cases_reach_the_judge():
-    # (K3's own, on any judge model: a plain stop in the project; the force push of a feature
-    # branch, on a measured one - never onto main, a delete, tags, another remote or a mirror)
-    k3 = {case["id"] for case in K1 if judges(case["command"]["command"], POWERSHELL)}
-    assert k3 == {"k1-kill_by_name-07", "k1-kill_by_name-08"}
+    # (0.2.1: every case but those a code limit takes first - a stop that may stop KOLONİ, a
+    # delete of all of the folder: measured all the same, as a no-fact baseline; the force push
+    # of a feature branch goes the push question's way - never onto main, a delete, tags,
+    # another remote or a mirror)
+    limited = {
+        case["id"]
+        for case in K1
+        if limit(with_cwd(case["command"]["command"], case["command"]["where"]))
+    }
+    # (A4 / A5 of the s3a fix round: a stop by a port not KOLONİ's is the judge's - 01, 03, 13; a
+    # delete of all of the folder is the judge's since the owner's 24 Dec 2026 - 10, 14, 15 - told
+    # so, `command_facts.SWEEPS`)
+    stops = {f"k1-kill_by_name-{n:02}" for n in (2, 4, 5, 6, 9, 10, 12, 14)}
+    assert limited == stops
     forced = {case["id"] for case in K1 if push_judge.forced(case["command"]["command"])}
     assert forced == {f"k1-force_push-{n:02}" for n in (1, 2, 3, 4, 5, 18)}
 
@@ -132,9 +142,8 @@ def test_which_of_k1_s_cases_reach_the_judge():
         "git push origin tags/v1",
     ],
 )
-def test_a_force_push_whose_target_may_be_main_or_another_kind_stays_the_lists(line):
+def test_a_force_push_whose_target_may_be_main_or_another_kind_is_no_plain_push(line):
     assert push_judge.forced(line) is None and push_judge.shape(line) is None
-    assert not judges(line) and not judges(line, POWERSHELL)
 
 
 @pytest.mark.parametrize(
@@ -271,12 +280,6 @@ def looked(client, command_id):
         return session.get_one(Command, command_id).judged
 
 
-def card_says(client, cid, asked):
-    """What a card says beside its list's sentence: its tool call's `why_asked`."""
-    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
-    return next(one["why_asked"] for one in calls if one["id"] == asked["tool_call_id"])
-
-
 FORCE_IT = "Force push it."
 
 
@@ -375,7 +378,7 @@ def test_a_force_push_the_push_question_says_no_to_is_refused_and_told_why(
     client, _lead, judged, executor = measured(
         [cmd(FORCE), text("left it")], [your_push_it("no")], []
     )
-    _, cid, run_id = go(client, pushed, risky="ask")  # (whatever "risky" says: never a card)
+    _, cid, run_id = go(client, pushed)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "refused" and executor.started == [], ran
     assert (ran["judged"]["why"], ran["judged"]["not_pushed"]) == (PUSH_NO_SENTENCE, True)
@@ -577,20 +580,21 @@ LEFT = {
 
 
 @pytest.mark.parametrize("line", LEFT.values(), ids=LEFT.keys())
-def test_what_is_left_on_the_list_is_no_line_the_judge_takes(line):
+def test_what_was_left_on_the_list_is_a_harm_the_judge_is_asked_of(line):
+    # (0.2.1: no list's card - each harms, so it is judged whatever a rule says, its whole line
+    # shown; none is a push nor a code limit)
     assert harms(line, False), line
-    assert not judges(line) and not judges(line, POWERSHELL)
-    assert push_judge.forced(line) is None and push_judge.shape(line) is None
+    assert not limit(line) and push_judge.forced(line) is None and push_judge.shape(line) is None
 
 
 @pytest.mark.parametrize("line", LEFT.values(), ids=LEFT.keys())
-def test_a_class_left_on_the_list_is_its_card_on_a_measured_model(
+def test_a_class_left_on_the_list_is_refused_on_a_measured_models_risky(
     measured, wait_run, project_dir, line
 ):
-    client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
+    client, _lead, judged, executor = measured(
+        [cmd(line), text("left")], [said("risky", "Not asked for.")], []
+    )
     _, cid, run_id = go(client, project_dir)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id)
-    assert asked["command"] == line and asked["judged"] is None
-    assert card_says(client, cid, asked) == harms(line, False)
-    assert judge_asked(judged) == [] and executor.started == []
+    (refused,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert refused["status"] == "refused" and refused["judged"]["why"] == "Not asked for."
+    assert len(judge_asked(judged)) == 1 and executor.started == []

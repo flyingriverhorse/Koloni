@@ -13,7 +13,6 @@ from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
     "full_auto_judge": False,
-    "judge_risky": "ask",
     "when_away": "waits",
     "away_minutes": 30,
     "spawn_approval": "always",
@@ -41,7 +40,6 @@ ONE_EACH = {
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
 SLICE_2 = {
     "full_auto_judge",
-    "judge_risky",
     "when_away",
     "away_minutes",
     "spawn_approval",
@@ -83,7 +81,6 @@ def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
         "full_auto_judge": True,
-        "judge_risky": "refuse",
         "when_away": "lead",
         "away_minutes": 5,
         "spawn_approval": "auto",
@@ -146,7 +143,7 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
     "body",
     [
         {"lead_work": "x"},
-        {"judge_risky": "run"},
+        {"judge_risky": "run"},  # (gone in 0.2.1: refused with its sentence, test_patch_refusals)
         {"when_away": "never"},
         {"spawn_approval": "sometimes"},
         {"away_minutes": -1},
@@ -263,7 +260,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
     """The answer is made before the commit: where it cannot be (a value in the row the answer
     does not take), the change is not kept - never saved and then a failure."""
     with client.app.state.session_factory() as session:
-        app_settings(session).judge_risky = "?"
+        app_settings(session).search_order = "?"
         session.commit()
     with pytest.raises(ValidationError):
         client.patch("/api/settings", json={"when_away": "waits"}, headers=OWN)

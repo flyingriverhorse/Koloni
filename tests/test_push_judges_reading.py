@@ -8,10 +8,10 @@ import pytest
 
 from app.judge import push_ask
 from tests.fakes import Script
+from tests.judged_helpers import looked, measured  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
-from tests.test_full_auto_judge_classes import looked, measured  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, day, git, pushed  # noqa: F401  (a fixture)
 from tests.test_push_refusals import koloni_lines
 from tests.test_take_in_scenarios import needs_git

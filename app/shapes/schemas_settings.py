@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
-    JudgeRisky,
     Out,
     PermissionMode,
     SpawnApproval,
@@ -37,9 +36,8 @@ class AppSettingsOut(Out):
     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
     starts with."""
 
-    # When you're asked: Full auto's judge, and its "risky".
+    # When you're asked: Full auto's judge (0.2.1: its "risky" is refused, never a card).
     full_auto_judge: bool
-    judge_risky: JudgeRisky
     # Who answers while the user is away, after how many minutes; when opening a sub-agent asks.
     when_away: WhenAway
     away_minutes: int
@@ -112,7 +110,6 @@ class AppSettingsPatch(BaseModel):
         return data
 
     full_auto_judge: bool | None = None
-    judge_risky: JudgeRisky | None = None
     when_away: WhenAway | None = None
     # Minutes, 0 (at once) to a day: a whole number as such - not `true`, not "5".
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
@@ -204,6 +201,12 @@ TEAMS_GONE_SAID = (
     "gone in 0.2.1 - recipes and teams are gone: the Orchestrator opens the roles that are on "
     "(reload a page left open from before)"
 )
+# Full auto's judge's "risky" setting (Ask me or refuse), gone in 0.2.1 with command cards.
+JUDGE_RISKY_GONE = frozenset({"judge_risky"})
+JUDGE_RISKY_GONE_SAID = (
+    "gone in 0.2.1 - no command card: a command Full auto's judge calls risky is refused, and you "
+    "can allow it from Not done (reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -212,4 +215,5 @@ GONES = (
     (DOCKER_GONE, DOCKER_GONE_SAID),
     (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
     (TEAMS_GONE, TEAMS_GONE_SAID),
+    (JUDGE_RISKY_GONE, JUDGE_RISKY_GONE_SAID),
 )

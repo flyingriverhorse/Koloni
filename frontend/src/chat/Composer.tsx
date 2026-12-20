@@ -77,8 +77,6 @@ interface Props {
   /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
   onJudge?: (on: boolean) => void
-  /** What it does with a command it finds risky, the project's - for the same line. */
-  judgeRisky?: 'refuse' | 'ask'
   /** The conversation's model: its button, first under the message box. */
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
@@ -142,7 +140,6 @@ export function Composer({
   onPlanFirst,
   judge = true,
   onJudge,
-  judgeRisky,
   model,
   unseen = null,
   candidates = { off: null, most: 3, rounds: 4 },
@@ -389,7 +386,6 @@ export function Composer({
             onPlanFirst={planFirstSet}
             judge={judge}
             onJudge={onJudge}
-            judgeRisky={judgeRisky}
             warn={unasked}
             dictate={voice}
             running={running}
@@ -757,7 +753,6 @@ function ComposerBar(p: {
   onPlanFirst?: (on: boolean) => void
   judge: boolean
   onJudge?: (on: boolean) => void
-  judgeRisky?: 'refuse' | 'ask'
   warn: boolean
   dictate: ReactNode
   running: boolean
@@ -776,7 +771,6 @@ function ComposerBar(p: {
         onPlanFirst={p.onPlanFirst}
         judge={p.judge}
         onJudge={p.onJudge}
-        judgeRisky={p.judgeRisky}
         warn={p.warn}
       />
       <span className="composer-actions">

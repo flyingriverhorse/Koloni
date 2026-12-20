@@ -21,7 +21,6 @@ export type WaitingKind = 'question' | 'decision' | 'ready'
 /** One thing that waits for you, with the record its card is drawn from; `current`: false for a question no longer asked. */
 export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; current: boolean } & (
   | { what: 'question'; item: Question }
-  | { what: 'command'; item: Command }
   | { what: 'change'; item: FileChange }
   | { what: 'web'; item: WebRequest }
   | { what: 'spawn'; item: Agent }
@@ -84,9 +83,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
         what: 'question' as const,
         item: q,
       })),
-    ...conv.commands
-      .filter(c => c.status === 'proposed')
-      .map(c => ({ ...decision, key: c.id, agentId: c.agent_id, what: 'command' as const, item: c })),
     ...conv.fileChanges
       .filter(f => f.status === 'proposed')
       .map(f => ({ ...decision, key: f.id, agentId: f.agent_id, what: 'change' as const, item: f })),
@@ -147,23 +143,25 @@ export const decidedTasks = (backlog: BacklogTask[] | null, chat: string): Backl
       (task.po.lead === 'add' ? task.status !== 'proposed' : task.po.lead === 'no' && task.status === 'proposed'),
   )
 
-/** The commands of this chat Full auto's judge refused (Refuse and go on), not yet OK'd: in the chat's Decided for you,
+/** The commands of this chat Full auto's judge refused (0.2.1: never a card), not yet OK'd: in the chat's Decided for you,
  *  counted by the top bar's pill and Told you on Work's Ready for you, so that the list can be reached. (A record of the
  *  check of your words, gone in 0.2.0, kept from before is no row.)
  *  shortcut: not in the canvas's count nor Ready's waiting counts; count these there too if one is missed. (Not the
- *  judge's "fine" or "risky": it ran, or the user said on its card. Nor its "unasked", run as with it off: Ready for
- *  you's one row a turn - `unaskedCommands`.) */
+ *  judge's "fine" or "risky": it ran, or the user said on its card. Nor its "unasked", run where it could not look:
+ *  Ready for you's one row a turn - `unaskedCommands`.) */
 export const judgedCommands = (conv: ConvState): Command[] =>
-  conv.commands.filter(c => c.judged?.kind === 'risk' && c.judged.verdict === 'refuse' && !c.judged.seen)
+  conv.commands.filter(
+    c => c.judged?.kind === 'risk' && c.judged.verdict === 'refuse' && !c.judged.not_run && !c.judged.seen,
+  )
 
-/** The commands of this chat run as with Full auto's judge off, every judge refused for want of room, not yet OK'd: what
- *  Ready for you's Decided for you reads again for (one row a turn there). */
+/** The commands of this chat run where Full auto's judge could not look (its record "unasked": no model, no room, no
+ *  answer to go by, its record's `why` says which), not yet OK'd: what Ready for you's Decided for you reads again for
+ *  (one row a turn there). */
 export const unaskedCommands = (conv: ConvState): Command[] =>
   conv.commands.filter(c => c.judged?.verdict === 'unasked' && !c.judged.seen)
 
 // What a row of the list is, in the canvas's one line: one, and more than one.
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
-  command: ['command', 'commands'],
   change: ['change', 'changes'],
   web: ['web request', 'web requests'],
   spawn: ['agent to open', 'agents to open'],

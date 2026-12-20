@@ -5,7 +5,7 @@ import { QuestionCard } from '../agents/QuestionCard'
 import type { InjectionWarning as Found, Merge } from '../api/types'
 import { MergeCard } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
-import { CommandApproval } from '../commands/CommandApproval'
+import { WebApproval } from '../commands/WebApproval'
 import { OutsideApproval } from '../commands/OutsideApproval'
 import { ReadyPage } from '../ready/ReadyViews'
 import { useReady } from '../ready/useReady'
@@ -46,19 +46,6 @@ const card = (title: string) => screen.getByText(title).closest('.cmd-approval')
 const folded = (text: string | RegExp) => screen.getByText(text).closest('details:not([open])')
 
 afterEach(cleanup)
-
-test('a card is titled by what it asks, says what in a sentence, and folds what only explains its buttons under Details', () => {
-  render(
-    <CommandApproval
-      command={command('c', 'r', { status: 'proposed', command: 'rm -rf build', suggested_prefix: '' })}
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByText('Run this command?')).toHaveClass('cmd-approval-kicker')
-  expect(folded('This command is asked every time.')).not.toBeNull()
-  // (no button is folded away)
-  expect(screen.getByRole('button', { name: 'Run once' }).closest('details')).toBeNull()
-})
 
 test('KOLONİ’s question has a title of its own and its text whole under it; Deny is shown as Reject and sent as it is', async () => {
   const onAnswer = vi.fn(async () => {})
@@ -222,18 +209,24 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
         name="Coder"
       />
       <DecidedForYou state={decided} />
-      <CommandApproval command={command('c', 'r', { status: 'proposed' })} onDecide={vi.fn()} />
+      <WebApproval
+        request={{
+          ...{ id: 'w', run_id: 'r', agent_id: 'r', tool_call_id: 't', kind: 'search', method: null },
+          ...{ target: 'python docs', host: null, headers: [], body_chars: null, status: 'proposed' },
+          ...{ created_at: 't', decided_at: null },
+        }}
+        onDecide={vi.fn()}
+      />
     </>,
   )
   for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
     expect(card(title)).toHaveClass('card-tell')
-  expect(card('Run this command?')).not.toHaveClass('card-tell')
+  expect(card('Search the web?')).not.toHaveClass('card-tell')
 })
 
 const on = {
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
-  onDecideCommand: vi.fn(async () => {}),
   onDecideWeb: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),
@@ -272,7 +265,8 @@ test('Ready for you in three parts: what needs your answer, what is ready to tak
   render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
   const needs = screen.getByRole('region', { name: 'Needs your answer' })
   expect(within(needs).getByText('Which greeting?')).toBeInTheDocument()
-  expect(within(needs).getByText('npm test')).toBeInTheDocument()
+  // (0.2.1: an old chat's command still "proposed" is no card here)
+  expect(within(needs).queryByText('npm test')).toBeNull()
   expect(
     within(screen.getByRole('region', { name: 'Ready to take in' })).getByText("Teams' work is ready"),
   ).toBeInTheDocument()

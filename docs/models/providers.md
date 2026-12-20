@@ -165,7 +165,16 @@ For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan 
 each CLI last reported. Click a meter to open Usage. On a provider's card, **Read now** reads the plan
 again; for Claude Code that is one short request. A plan used up that your account's credits carry on
 (Codex says so) says so: its card with how many are left ("0% left this week · on credits: 15,476.37 left"),
-its meter "Codex 100% · on credits", the number on hover; otherwise the balance is behind the card's ⓘ.
+its meter "Codex 100% · on credits", the number on hover, and "on credits: unlimited" where the credits have no end;
+otherwise the balance is behind the card's ⓘ. Claude Code's, Copilot's and agy's readings carry no credits.
+
+**What a used-up plan with credits still runs** (0.2.1). Everything you type already ran on the credits. Since 0.2.1 so
+does what KOLONİ asks of that provider by itself: the [advisor](../agents/step-limits.md), the
+[judge of your words before a push](../use/permissions.md#two-keys-for-a-push), the providers named to an agent whose
+model failed, and the Orchestrator's answer that an agent's report wakes
+([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)). **These spend your account's
+credits**; before, they stopped at the full window. Without credits, or where the reading knows none, a plan at its
+limit holds them back as before.
 
 ## A model server on this machine: the Server tab
 

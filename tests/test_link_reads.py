@@ -17,8 +17,8 @@ import pytest
 from app.judge import risk_judge
 from app.shell import commands, link_reads
 from tests.conftest import scaled
+from tests.judged_helpers import link, unlink
 from tests.test_command_gate import GATE, tokens
-from tests.test_full_auto_judge_list import link, unlink
 from tests.test_take_in_scenarios import git, needs_git, repository
 
 pytestmark = needs_git

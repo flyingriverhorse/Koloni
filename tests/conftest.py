@@ -170,16 +170,21 @@ def no_file_manager_or_program_is_started(monkeypatch):
 
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
 # would ask the judge's model - in a test, a scripted one's steps, or its line that none is there. It
-# stands aside (gives back what was found before it) but where a test is marked `judge`.
+# stands aside (0.2.1: nothing decided, the command runs - KOLONİ's code limits still hold, they
+# come before it: `_limited`) but where a test is marked `judge`.
 @pytest.fixture(autouse=True)
 def judge_only_where_marked(request, monkeypatch):
     if request.node.get_closest_marker("judge") is not None:
         return
     from app.agent.risk_judge_mixin import RiskJudgeMixin
 
-    async def not_judged(_self, _ctx, _command, _cwd, _root, found, **_more):
-        return found
+    async def not_judged(_self, _ctx, _command, _cwd, _root, _context=(), **_more):
+        return None
 
+    # (kept for `turn_helpers.judge_says`, which puts the real gate back before a stand-in model)
+    monkeypatch.setattr(
+        RiskJudgeMixin, "real_risk_judged", RiskJudgeMixin._risk_judged, raising=False
+    )
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", not_judged)
 
 

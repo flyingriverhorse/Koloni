@@ -12,6 +12,7 @@ import pytest
 
 from app.agent import Ctx
 from app.extensions import skills
+from app.shell.command_facts import SKILL_CHANGED
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN
@@ -294,11 +295,14 @@ def test_a_folder_in_a_place_koloni_never_opens_is_refused_to_the_user_too(make_
 # --- what runs unasked ----------------------------------------------------------------------
 
 
-@pytest.mark.judge  # (at Full auto such a script is the judge's: none to ask, its card)
+@pytest.mark.judge  # (0.2.1: such a script is a command like any - the judge's, no card)
 @pytest.mark.parametrize("changed", ["check.py", "SKILL.md"])
-def test_a_skill_changed_since_it_was_copied_has_its_scripts_asked_about(
-    make_client, project_dir, tmp_path, changed
+def test_a_skill_changed_since_it_was_copied_has_its_scripts_judged(
+    make_client, wait_run, project_dir, tmp_path, changed, monkeypatch
 ):
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _model = make_client(
         [step(call("run_skill_script", {"skill": "tidy", "script": "check.py"})), text("ran")],
@@ -307,9 +311,13 @@ def test_a_skill_changed_since_it_was_copied_has_its_scripts_asked_about(
     skill = add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "1"}))
     Path(skill["folder"], changed).write_text("changed", encoding="utf-8")
     give(client, "Lead", "tidy")
-    cid, _run_id = begin(client, project_dir, mode="full_auto")
-    wait_status(client, cid, "waiting_approval")
-    assert executor.started == []
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    (refused,) = snap["commands"]
+    assert refused["status"] == "refused" and executor.started == []
+    assert len(asked) == 1 and "check.py" in asked[0], asked
+    # (S7: what KOLONİ measured is told - the skill changed since it was copied)
+    assert ("skill", SKILL_CHANGED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
 
 
 def test_python_scripts_run_without_writing_bytecode_into_the_store(tmp_path):

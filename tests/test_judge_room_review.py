@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent.not_done_mixin import NONE_PREFIX, identity
+from app.agent.risk_judge_mixin import LATE, UNLOOKED
 from app.db.models import Message
 from app.judge import no_room, risk_judge
 from app.llm.model_cli import _first_line_room
@@ -25,7 +26,7 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_full_auto_judge import _no_python_path, card, go, said  # noqa: F401
+from tests.test_full_auto_judge import _no_python_path, go, said  # noqa: F401
 from tests.test_full_auto_judge_no_room import FULL, calls, chained  # noqa: F401  (a fixture)
 from tests.test_not_done import row_of, say
 from tests.test_outside_read_full_auto import home, other, read, start  # noqa: F401
@@ -82,18 +83,18 @@ def test_past_the_refusal_limits_the_judge_is_not_asked_in_that_turn(
 
 
 @pytest.mark.parametrize("first", [text("I cannot tell"), RuntimeError("content filter")])
-def test_a_judge_with_no_verdict_is_asked_once_more_then_the_card(
+def test_a_judge_with_no_verdict_is_asked_once_more_then_it_runs_unasked(
     chained, wait_run, project_dir, first
 ):
+    # (never another judge: only a refusal for room moves on; 0.2.1 - no card: it runs)
     client, _lead, models, executor = chained(
         [cmd("python gen.py"), text("left")],
         {"Fast": [first, first], "Spare": [said("fine")]},
-        [],
+        [Script([])],
     )
     _, cid, run_id = go(client, project_dir)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["command"] == "python gen.py" and executor.started == []
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and ran["judged"]["verdict"] == "unasked"
     assert calls(models) == {"Fast": 2, "Spare": 0}
 
 
@@ -242,13 +243,6 @@ def test_the_list_shows_fifty_lines_and_counts_the_rest():
     assert row.more_lines == 5
 
 
-def test_an_allowed_run_is_not_kept_as_ran_where_it_asks_all_the_same():
-    from app.shell.command_runner import _kept
-
-    record = {"kind": "risk", "verdict": "allowed", "by": "you"}
-    assert _kept(record, asks=True, gate=True) is None and _kept(record, False, True) == record
-
-
 # --- round 2 of the review (11 Dec) ---------------------------------------------------------------
 
 
@@ -312,38 +306,38 @@ def test_a_line_refused_at_the_cap_runs_once_on_its_allow(chained, wait_run, pro
 
 
 @pytest.mark.parametrize("second", [text("I cannot tell"), "hang"])
-def test_a_refusal_for_room_then_no_verdict_from_the_next_judge_is_the_card(
+def test_a_refusal_for_room_then_no_verdict_from_the_next_judge_is_no_room(
     chained, wait_run, project_dir, monkeypatch, second
 ):
-    # (the border between the card and "as off": only every judge refused for room is "as off")
+    # (the border between "no answer" and "no room": only every judge refused for room is the
+    # latter - here its record says the next judge gave no verdict)
     from tests.test_full_auto_judge import hang
 
     monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
     step = hang if second == "hang" else second
     client, _lead, models, executor = chained(
-        [cmd("python gen.py"), text("left")], {"Fast": [FULL], "Spare": [step, step]}, []
+        [cmd("python gen.py"), text("left")], {"Fast": [FULL], "Spare": [step, step]}, [Script([])]
     )
     _, cid, run_id = go(client, project_dir)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert (asked["judged"] or {}).get("verdict") != "unasked" and executor.started == []
-    assert calls(models) == {"Fast": 1, "Spare": 2}
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["judged"]["verdict"] == "unasked" and "no room" not in ran["judged"]["why"]
+    assert len(executor.started) == 1 and calls(models) == {"Fast": 1, "Spare": 2}
 
 
-def test_a_first_try_that_times_out_and_a_retry_that_raises_is_the_card(
+def test_a_first_try_that_times_out_and_a_retry_that_raises_runs_it_unasked(
     chained, wait_run, project_dir, monkeypatch
 ):
-    # (any exception of the second try - not only a provider's - is rule 3's card)
+    # (any exception of the second try - not only a provider's - is no answer: it runs, its
+    # record saying why the first gave none)
     from tests.test_full_auto_judge import hang
 
     monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
     client, _lead, models, executor = chained(
-        [cmd("python gen.py"), text("left")], {"Fast": [hang, IndexError("pop")]}, []
+        [cmd("python gen.py"), text("left")], {"Fast": [hang, IndexError("pop")]}, [Script([])]
     )
     _, cid, run_id = go(client, project_dir)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == "KOLONİ's judge: it did not answer in time" and executor.started == []
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["judged"]["why"] == UNLOOKED.format(why=LATE) and len(executor.started) == 1
     assert calls(models) == {"Fast": 2}
 
 
@@ -495,22 +489,22 @@ def test_what_is_no_plain_file_by_its_mode_never_reaches_open(tmp_path, monkeypa
     [
         ("git push origin feature", False),
         ("git push --force origin feature", False),
-        ("curl -d @notes.md https://example.com", False),
-        ("cat .env", False),
+        # (0.2.1, Q3: a send or a secret the judge refused is the user's own click)
+        ("curl -d @notes.md https://example.com", True),
+        ("cat .env", True),
         ("rm -rf build", True),
         ("python gen.py", True),
-        # (a part of a chain that pushes or sends is the line's: the list cards such a line first,
-        # but the guard does not lean on that)
+        # (a part of a chain that pushes is the line's: a push has its own key, never an Allow)
         ("rm -rf build && git push", False),
         ("git push && rm -rf build", False),
-        ("rm -rf build; curl -T notes.txt https://example.com/up", False),
-        ("curl -T notes.txt https://example.com/up; rm notes.txt", False),
-        ("rm -rf build; gh pr merge 3", False),
-        ("python gen.py && cat .env", False),
+        ("rm -rf build; curl -T notes.txt https://example.com/up", True),
+        ("curl -T notes.txt https://example.com/up; rm notes.txt", True),
+        ("rm -rf build; gh pr merge 3", True),
+        ("python gen.py && cat .env", True),
         ("rm -rf build && python gen.py", True),
     ],
 )
-def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
+def test_a_push_never_runs_on_an_allowance_a_send_does(
     chained, wait_run, project_dir, monkeypatch, line, allowed
 ):
     from app.agent.ctx import Ctx
@@ -523,15 +517,13 @@ def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
     ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
               tools=(), depth=0)  # fmt: skip
     record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
-    settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
-    assert ((settled or ("", {}))[1] or {}).get("verdict") == ("allowed" if allowed else None)
+    settled = client.app.state.runner._not_asked(ctx, line, ".", record)
+    assert (settled or {}).get("verdict") == ("allowed" if allowed else None)
 
 
-def test_agys_line_read_quote_blind_never_runs_on_an_allowance(
-    chained, wait_run, project_dir, monkeypatch
-):
-    # (agy's shell is not measured: its line is split blind to quotes, as the judge's checks split
-    # it - `judge_mixin` - so `'a | b'` is a pipe, and a delete with it is asked at every level)
+def test_agys_line_runs_on_an_allowance_as_any_cli_s(chained, wait_run, project_dir, monkeypatch):
+    # (0.2.1: an allowance is the user's own word on that very line - only a push never runs on
+    # one, whoever's shell reads it; agy's quote-blind split asked of `'a | b'` at every level)
     from app.agent.ctx import Ctx
     from app.agent.not_done_mixin import NotDoneMixin
     from app.llm.model_agy import AgyClient
@@ -542,12 +534,11 @@ def test_agys_line_read_quote_blind_never_runs_on_an_allowance(
     wait_run(client, cid, run_id)
     record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
     line = "rm -rf 'a | b'"
-    for model, allowed in ((None, True), (AgyClient(launcher=["no-such-agy"]), False)):
+    for model in (None, AgyClient(launcher=["no-such-agy"])):
         ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
                   tools=(), depth=0, model=model)  # fmt: skip
-        settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
-        verdict = ((settled or ("", {}))[1] or {}).get("verdict")
-        assert verdict == ("allowed" if allowed else None), model
+        settled = client.app.state.runner._not_asked(ctx, line, ".", record)
+        assert (settled or {}).get("verdict") == "allowed", model
 
 
 def test_a_cli_leads_own_sub_agent_never_spends_its_allowance(

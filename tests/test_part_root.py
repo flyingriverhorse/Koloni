@@ -11,10 +11,10 @@ import pytest
 from app.shell import commands
 from app.workspace import project_map
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, git_project, setup
-from tests.test_command_safety_scenarios import waiting
 from tests.test_copy_runner import tree_of
 from tests.test_project_map import _link, _put, map_ready  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
@@ -233,27 +233,26 @@ def commands_of(lines):
     return [step(call("run_command", {"command": line}, f"c{at}")) for at, line in enumerate(lines)]
 
 
-def asked(client, cid, wait_run, run_id, count):
-    """The commands asked about, each turned down once it waits; and the turn as it ended."""
-    said = []
-    for at in range(1, count + 1):
-        card = next(c for c in waiting(client, cid, at) if c["status"] == "proposed")
-        said.append(card["command"])
-        client.post(f"/api/commands/{card['id']}/reject")
+def asked(client, cid, wait_run, run_id, judge=None):
+    """The lines Full auto's judge was asked of (0.2.1: no card - a `LineJudge`, its "risky"
+    refusing each), and the turn as it ended."""
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed"
-    return said, snap
+    return (judge.asked if judge else []), snap
 
 
-def test_from_a_part_a_command_reading_the_roots_secret_is_asked_at_full_auto(
+@pytest.mark.judge
+def test_from_a_part_a_command_reading_the_roots_secret_is_judged_at_full_auto(
     make_client, wait_run, tmp_path
 ):
     lines = ["cat ../.env", "Get-Content ..\\.env"]
     client, _model, _pid, cid = in_part(
         make_client, two_parts(tmp_path / "repo"), [*commands_of(lines), text("done")]
     )
-    said, _snap = asked(client, cid, wait_run, go(client, cid), 2)
-    assert said == lines
+    judge = judge_on(client, LineJudge(default="risky"))
+    said, snap = asked(client, cid, wait_run, go(client, cid), judge)
+    assert said == lines and [c["status"] for c in snap["commands"]] == ["refused"] * 2
+    assert all(any("secret" in one for one in judge.facts[line]) for line in lines), judge.facts
 
 
 def test_from_a_part_its_parents_venv_runs_unasked_at_full_auto(make_client, wait_run, tmp_path):
@@ -262,12 +261,13 @@ def test_from_a_part_its_parents_venv_runs_unasked_at_full_auto(make_client, wai
     client, _model, _pid, cid = in_part(
         make_client, root, [*commands_of([line]), text("done")], ran=1
     )
-    _said, snap = asked(client, cid, wait_run, go(client, cid), 0)
+    _said, snap = asked(client, cid, wait_run, go(client, cid))
     assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
         (line, "core", "exited")
     ]
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize("secret_in_part", [False, True])
 def test_a_search_from_a_part_is_judged_from_its_folder(
     make_client, wait_run, tmp_path, secret_in_part
@@ -279,10 +279,14 @@ def test_a_search_from_a_part_is_judged_from_its_folder(
     client, _model, _pid, cid = in_part(
         make_client, root, [*commands_of(lines), text("done")], ran=0 if secret_in_part else 3
     )
-    said, snap = asked(client, cid, wait_run, go(client, cid), 3 if secret_in_part else 0)
-    assert said == (lines if secret_in_part else [])
+    # (each is judged - git may stand below the part; a secret in its reach is the judge's fact,
+    # the root's is no fact of the part's: here the judge refuses what names one)
+    judge = judge_on(client, LineJudge(default="risky" if secret_in_part else "fine"))
+    said, snap = asked(client, cid, wait_run, go(client, cid), judge)
+    secret = {line: any("secret" in one for one in judge.facts[line]) for line in said}
+    assert said == lines and secret == dict.fromkeys(lines, secret_in_part), judge.facts
     assert [c["status"] for c in snap["commands"]] == (
-        ["rejected"] * 3 if secret_in_part else ["exited"] * 3
+        ["refused"] * 3 if secret_in_part else ["exited"] * 3
     )
 
 

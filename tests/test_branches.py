@@ -276,14 +276,15 @@ def test_a_path_from_the_root_is_outside_by_python_3_13s_isabs_too(monkeypatch, 
     assert not _outside_here("wt") and not foreign_folder("wt", tmp_path / "p")
 
 
-def test_an_agents_own_switch_is_asked_at_every_level_only_under_anothers_work(
-    make_client, wait_run, repo
+def test_an_agents_own_switch_is_judged_with_its_fact_only_under_anothers_work(
+    make_client, wait_run, repo, monkeypatch
 ):
     from tests.fakes import Script, ScriptedExecutor
     from tests.test_agent_commands import cmd
-    from tests.test_agent_writes import wait_status
     from tests.test_chat_flow import start_in_mode
-    from tests.test_full_auto_harm import why_asked
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse", only=["git switch main"])
 
     executor = ScriptedExecutor([Script(["Switched\n"])])
     client, _ = make_client(
@@ -297,9 +298,9 @@ def test_an_agents_own_switch_is_asked_at_every_level_only_under_anothers_work(
     )
     cid, run_id = start_in_mode(client, repo, "full_auto")
     snap = wait_run(client, cid, run_id)
-    # Alone: as before - no card; the turn's end says it.
+    # Alone: no fact - the turn's end says it.
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
-    assert snap["tool_calls"][0]["why_asked"] is None
+    assert asked.kinds("git switch feature") == []
     with client.app.state.session_factory() as session:
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
         session.add(Merge(run_id=run_id, agent_id=lead, files=[]))  # (a Take in waits)
@@ -307,23 +308,25 @@ def test_an_agents_own_switch_is_asked_at_every_level_only_under_anothers_work(
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}).json()[
         "run"
     ]["id"]
-    snap = wait_status(client, cid, "waiting_approval")
-    asked = next(c for c in snap["commands"] if c["status"] == "proposed")
-    assert why_asked(snap, asked) == "switches the branch under Orchestrator's work"
-    # (R125: on the command's own record too, not on the card alone)
-    assert asked["danger"] == "switches the branch under Orchestrator's work"
-    assert snap["commands"][0]["danger"] == ""
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert asked.facts["git switch main"] == [
+        ("branch", '"it switches the branch under Orchestrator\'s work"')
+    ]
+    # (R125: on the command's own record too)
+    assert snap["commands"][-1]["judged"]["facts"] == [
+        '"it switches the branch under Orchestrator\'s work"'
+    ]
     assert len(executor.started) == 1
 
 
-def test_a_clis_own_switch_under_anothers_work_is_a_card_too(native_app, wait_run, repo):  # noqa: F811
-    from tests.test_agent_commands import approve
-    from tests.test_agent_writes import wait_status
+def test_a_clis_own_switch_under_anothers_work_is_judged_too(
+    native_app, wait_run, repo, monkeypatch
+):  # noqa: F811
     from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-    from tests.test_full_auto_harm import why_asked
     from tests.test_native_agent import start as start_native
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "fine")
 
     client, provider, _ = native_app(
         [{"run": "git switch feature", "output": "ok\n"}, {"say": "switched"}]
@@ -340,12 +343,10 @@ def test_a_clis_own_switch_under_anothers_work_is_a_card_too(native_app, wait_ru
         session.add(Merge(run_id=done.id, agent_id=coder.id, files=[]))
         session.commit()
     cid, run_id = start_native(client, repo, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    assert (asked["status"], asked["origin"]) == ("proposed", "cli")
-    assert why_asked(snap, asked) == "switches the branch under Coder's work"
-    assert approve(client, asked["id"]).status_code == 200
     wait_run(client, cid, run_id)
+    assert asked.facts["git switch feature"] == [
+        ("branch", '"it switches the branch under Coder\'s work"')
+    ]
     assert answers(native_app) == [(RUN, ACCEPT)]
 
 

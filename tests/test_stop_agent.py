@@ -99,6 +99,9 @@ def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
     assert slots is None or slots._value == 2
 
 
+STEERING = {"path": ".github/x.yml", "content": "on: push\n"}
+
+
 def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project_dir):
     client, model, cid, run_id = setup(
         make_client,
@@ -108,19 +111,20 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
                 step(call("spawn_agent", {"role": "Coder", "task": "run the tests"}, "s1")),
                 text("it was stopped"),
             ],
-            # (a line that deletes: its card waits at Full auto)
-            "Coder": [cmd("rm -rf build"), text("never")],
+            # (a file that steers later answers: its change waits on a card at Full auto - 0.2.1:
+            # a command waits on none)
+            "Coder": [step(call("write_file", STEERING, "w1")), text("never")],
         },
         permission_mode="full_auto",
     )
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (asked,) = snap["commands"]
-    assert asked["status"] == "rejected" and statuses(snap)["Coder"] == "cancelled"
-    assert not [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert snap["runs"][0]["status"] == "completed"
+    (asked,) = snap["file_changes"]
+    assert asked["status"] == "rejected" and statuses(snap)["Coder"] == "cancelled", asked
+    assert not [c for c in snap["file_changes"] if c["status"] == "proposed"]
+    assert not (project_dir / ".github" / "x.yml").exists()
     # Its opener's call came back with it - no try-again advice for a Stop.
     told = tool_result(model.calls_of["Lead"][1], "s1")
     assert "Coder failed: stopped by the user" in told and "another model" not in told

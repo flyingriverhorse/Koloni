@@ -20,12 +20,14 @@ from app.config import load_settings
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.executors.host import copy_python_path
+from app.judge.risk_judge import REFUSED
 from app.main import create_app
 from app.shell.command_runner import CommandRunner
 from app.workspace import copies
 from app.workspace.claims import Claims
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
+from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, git_project, setup, two, write
@@ -577,7 +579,7 @@ WORKTREE_TOLD = (
     "git worktree on a branch of its own, {branch}: git status, diff, log, show, add and commit "
     "work there with a few plain options, and your commits go onto {branch}. Any other option, "
     "and what reaches the user's own repository - switching branches, stashing, reset, merge, "
-    "push, config - is asked about every time. It is your working folder, in the project's place: "
+    "push, config - goes to KOLONİ's judge every time. It is your working folder, in the project's place: "
     "your report names files by their paths relative to it. Other agents may work at the same "
     "time, each in a folder of its own. Change only the files your task needs. Write, move or "
     "delete nothing outside your folder: another agent's folder, the project folder, another "
@@ -588,7 +590,7 @@ WORKTREE_TOLD = (
     "the project's own, shared with it and with every other agent: your file tools read there and "
     "do not write there; do not install into them, rebuild them or write in them - say in your "
     "report what to install. A command that deletes or writes there reaches the project's: such "
-    "a command is asked about every time. Some files git ignores are not in your folder (deeper "
+    "a command is judged every time. Some files git ignores are not in your folder (deeper "
     "in its folders). Read them in the project by their full paths, under "
 )
 IGNORED_TOLD = (
@@ -703,13 +705,16 @@ def commands(snap):
     return [(c["command"], c["status"]) for c in snap["commands"]]
 
 
-def test_in_a_copy_with_links_a_command_that_deletes_is_asked_at_full_auto_too(
-    make_client, wait_run, project_dir
+@pytest.mark.judge
+def test_in_a_copy_with_links_a_command_that_deletes_is_judged_at_full_auto_too(
+    make_client, wait_run, project_dir, judge_first
 ):
     """K-70-junction: the copy's node_modules is the project's own, linked in - before the
-    copy is made by the command (its first) and after."""
+    copy is made by the command (its first) and after: the judge is told so (0.2.1: no card), and
+    its "risky" leaves the project's own untouched."""
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
+    judge = judge_first(LineJudge(default="risky"))
     client, model, cid, run_id = one(
         make_client,
         project_dir,
@@ -720,34 +725,33 @@ def test_in_a_copy_with_links_a_command_that_deletes_is_asked_at_full_auto_too(
             text("A done"),
         ],
     )
-    for number in (1, 2):
-        snap = until(
-            client,
-            cid,
-            lambda s, n=number: (
-                [st for _c, st in commands(s)][-1:] == ["proposed"] and len(commands(s)) == n
-            ),
-        )
-        assert "Deletes" in snap["commands"][-1]["danger"]
-        assert client.post(f"/api/commands/{snap['commands'][-1]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert [st for _c, st in commands(snap)] == ["rejected", "rejected"]
+    lines = ["rm -rf node_modules", "Remove-Item -Recurse node_modules"]
+    assert judge.asked == lines and commands(snap) == [(one, "refused") for one in lines]
+    for line in lines:
+        assert any("links to the project's own" in fact for fact in judge.facts[line]), judge.facts
+    assert all("Deletes" in c["danger"] for c in snap["commands"])
+    told = [t["result"] for t in snap["tool_calls"] if t["name"] == "run_command"]
+    assert all(one.startswith(REFUSED) for one in told), told
     assert (project_dir / "node_modules" / "pkg" / "index.js").read_text(encoding="utf-8") == "dep"
 
 
-def test_in_a_copy_the_agent_is_told_its_copys_folder_and_a_command_naming_the_project_is_asked(
-    make_client, wait_run, project_dir
+@pytest.mark.judge
+def test_in_a_copy_the_agent_is_told_its_copys_folder_and_a_command_naming_the_project_is_judged(
+    make_client, wait_run, project_dir, judge_first
 ):
-    """K-kopya-istem: from a copy, the project's own path leads into the project itself."""
+    """K-kopya-istem: from a copy, the project's own path leads into the project itself - the
+    judge is told so (0.2.1: no card), and its "risky" writes nothing there."""
     straight = f"python -c \"open(r'{project_dir}/x.txt','w')\""
+    judge = judge_first(LineJudge(default="risky"))
     client, model, cid, run_id = one(
         make_client,
         project_dir,
         [step(write("a.txt", "A")), step(run(straight, "c1")), text("A done")],
     )
-    snap = until(client, cid, lambda s: commands(s) == [(straight, "proposed")], timeout=20)
-    assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
+    assert commands(snap) == [(straight, "refused")] and judge.asked == [straight]
+    assert any("a sub-agent in its own copy" in fact for fact in judge.facts[straight])
     assert not (project_dir / "x.txt").exists()
     told = "working inside one project folder: {}\n"
     # (K3a: its branch's worktree is made before it starts: told so from its first request)
@@ -803,30 +807,31 @@ def test_from_a_copy_a_command_run_in_the_project_by_a_listed_parent_is_refused(
     assert snap["commands"] == [] and not (project_dir / "x.txt").exists()
 
 
-def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project_run_unasked(
-    make_client, wait_run, project_dir, settings_env
+@pytest.mark.judge
+def test_in_a_copy_without_links_a_delete_and_kolonis_own_runtime_in_the_project_run(
+    make_client, wait_run, project_dir, settings_env, judge_first
 ):
     """No dependency folder to go through, before the copy is made or after; and KOLONİ on
-    its own repository: its runtime (the copy, a skill's script) is not the project's."""
+    its own repository: its runtime (the copy, a skill's script) is not the project's - a line
+    that names that runtime itself is no limit (the owner, 24 Dec 2026: only its data is)."""
     runtime = project_dir / "runtime"
     settings_env["KOLONI_RUNTIME_ROOT"] = str(runtime)
     (project_dir / "build").mkdir()
+    judge = judge_first(LineJudge())
     client, model, cid, run_id = one(
         make_client,
         project_dir,
         [
             step(run("rmdir build", "c1")),
-            step(run(f'python -c "print(1)" {runtime}', "c2")),
+            step(run(own := f'python -c "print(1)" {runtime}', "c2")),
             text("A done"),
         ],
     )
-    # (K-fullauto-sorma: the delete is a card at Full auto for deleting, not for the copy -
-    # its card says what `danger` says, nothing of a dependency folder or the project)
-    snap = until(client, cid, lambda s: commands(s) == [("rmdir build", "proposed")])
-    (asked,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
-    assert asked["why_asked"] == "Deletes files or disks."
-    client.post(f"/api/commands/{snap['commands'][0]['id']}/approve", json={})
     snap = wait_run(client, cid, run_id)
+    # (K-fullauto-sorma: the delete is judged at Full auto for deleting, not for the copy - the
+    # judge is told nothing of a dependency folder or the project, nor of KOLONİ's runtime there)
+    assert judge.facts == {"rmdir build": [], own: []}, judge.facts
+    assert snap["commands"][0]["danger"] == "Deletes files or disks."
     assert [st for _c, st in commands(snap)] == ["exited", "exited"]
 
 

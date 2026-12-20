@@ -3,20 +3,21 @@
 KOLONİ's words, each in two or three sentences, with a link to the page that goes deeper. The map shows
 how they hang together.
 
-[![Concept map: project, chat, answer, Orchestrator, sub-agent, role, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
+[![Concept map: project, chat, Plan first, answer, card, Orchestrator, Decided for you, Full auto's judge, sub-agent, branch card, role, discussion, memory, knowledge and To-do (story, task or bug)](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together.*
 
 ## Where you work
 
 **Project**
-: A folder of yours that agents work in. Each project has its own settings, memory, knowledge and
-  To-do list. To only talk, with no files and no commands, choose **No folder · a plain chat**.
+: A folder of yours that agents work in. Each project has its own Project page, memory, knowledge and
+  To-do list; Settings are the same in every project. To only talk, with no files and no commands, choose **No folder · a plain chat**.
   See [Quick start](quick-start.md#3-choose-a-folder).
 
 **Chat**
-: One conversation with the Orchestrator, in a project. Each chat has its own permission level, and
-  other folders can join it, read only or read & write. While the Orchestrator answers, **Send now** puts a
+: One conversation with the Orchestrator, in a project. Each chat keeps its own **Plan first** and model
+  (every chat is at **Full auto**, the one permission level since 0.2.1), and other folders can join it, read only
+  or read & write. While the Orchestrator answers, **Send now** puts a
   new message into the answer at work, and **After this answer** keeps it in a queue for an answer of its
   own. See [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
 
@@ -86,14 +87,15 @@ how they hang together.
   [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 
 **Ready for you (cards)**
-: A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything
+: A card is a box that waits for your answer, such as a file change or a question (never a command since 0.2.1). Everything
   that waits is listed on the **Work** page's **Ready for you** tab (the left rail's **Work**, with
   its count) and in the **Ready for you** panel the chat opens. See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
 : What agents may do without asking: **Full auto**, the one level since 0.2.1.
-  Each chat has its own. Harmful commands, secret files and files that steer agents ask at every level,
-  with a few exceptions for CLIs run with their own tools ([Known limits](../reference/known-limits.md#secrets)).
+  A command waits on no card: Full auto's judge, a small model, looks at one that is no read nor ordinary work and
+  refuses what it finds risky; a few things never run. A file change that steers agents or writes over a secret
+  file still asks.
   See [Permission levels](../use/permissions.md).
 
 ## What it remembers

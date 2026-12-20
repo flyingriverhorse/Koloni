@@ -24,7 +24,6 @@ from tests.kept_helpers import OWN, by_call
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, SERVER
-from tests.test_parallel import until
 from tests.test_spawn import begin, reads_only, role_id, spawn
 
 HERE = Path(__file__).parent
@@ -263,23 +262,22 @@ def test_a_codex_that_answers_read_only_with_a_writable_sandbox_is_stopped(
     assert status == "failed" and '"workspaceWrite", not read-only' in said
 
 
-def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_through_kolonis_approval(
+@pytest.mark.judge
+def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_on_the_judges_word(
     clis, wait_run, project_dir
 ):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, providers = clis(
         [spawn("Tester", "run the tests", "t0"), text("done")],
-        # (a line that deletes: its card waits at Full auto - a plain test line runs unasked)
+        # (a line that deletes: judged at Full auto, as such a command of any role that runs them)
         codex=[{"run": "rm -rf build", "output": "1 passed"}, {"say": "1 passed"}],
     )
+    judge = judge_on(client, LineJudge())
     on(client, providers, "Codex", "Tester")
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = until(
-        client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=30
-    )
-    # its command is a card, as such a command of any role that runs them is
-    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
+    assert judge.asked == ["rm -rf build"], judge.asked
     assert [status for status, _said in by_call(snap)] == ["succeeded"]
     seen = clis.record("Codex")
     assert seen["thread"]["sandbox"] == "read-only"
@@ -499,31 +497,32 @@ def test_a_read_only_role_on_a_copilot_past_its_share_says_its_model_and_why(
 MADE = "*** Begin Patch\n*** Add File: made.py\n+x\n*** End Patch"
 
 
-def test_a_tester_tier_lands_on_a_native_copilot_whose_write_is_refused_and_harmful_command_asked(
+@pytest.mark.judge
+def test_a_tester_tier_lands_on_a_native_copilot_whose_write_is_refused_and_harmful_command_judged(
     clis, wait_run, project_dir
 ):
     # A Tester runs commands, which Copilot has no read-only sandbox for: it works with its own
     # tools, each asked through KOLONİ's hook (protocol 4), as a Claude Code one's is - its write
-    # refused by its role, its harmful command a card (a plain one runs unasked at Full auto).
+    # refused by its role, its harmful command the judge's (here its "risky").
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, providers = clis([spawn("Tester", "test hello.py", "t0"), text("done")])
     steps = [{"patch": MADE}, {"shell": "rm -rf build"}, {"say": "ok"}]
     clis.plan("Copilot", steps, protocol=4, version="1.0.114")
     only_copilot(client, providers, 10)
+    judge = judge_on(client, LineJudge(default="risky"))
+    # (the user's Judge model: else the Fast tier's first, Copilot's own quick model, is asked)
+    claude = next(one for one in client.get("/api/providers").json() if one["name"] == "Claude")
+    chosen = {"provider_id": claude["id"], "model_id": "haiku"}
+    assert client.put("/api/judge", json=chosen).is_success
     cid, run_id = begin(client, project_dir, "full_auto", spawn_approval="never")
-    asked = until(
-        client,
-        cid,
-        lambda s: (
-            s["runs"][0]["status"] == "waiting_approval"
-            and [c for c in s["commands"] if c["status"] == "proposed"]
-        ),
-        timeout=30,
-    )
-    assert [(c["command"], c["origin"]) for c in asked["commands"]] == [("rm -rf build", "cli")]
-    tester = next(a for a in asked["agents"] if a["role_name"] == "Tester")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert [(c["command"], c["origin"], c["status"]) for c in snap["commands"]] == [
+        ("rm -rf build", "cli", "refused")
+    ]
+    assert judge.asked == ["rm -rf build"], judge.asked
+    tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
     assert (tester["provider_name"], tester["provider_mode"]) == ("Copilot", "native"), tester
-    assert client.post(f"/api/commands/{asked['commands'][0]['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id, timeout=60)
     said = [(a["kind"], a["result"]["kind"]) for a in clis.record("Copilot")["answers"]]
     assert said == [("hook", "reject"), ("hook", "reject")]
     assert not list(project_dir.parent.rglob("made.py"))

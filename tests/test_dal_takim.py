@@ -883,25 +883,6 @@ def test_in_a_worktree_a_read_or_a_write_to_a_place_written_out_is_not_asked(com
     assert reaches_shared_git(command, "koloni/x") == ""
 
 
-def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_waits_for_the_user(make_client, repo):
-    """Finding 2, agent level: the user's stash is theirs - not taken from the worktree unasked."""
-    from tests.test_agent_writes import wait_status
-    from tests.test_full_auto_harm import why_asked
-
-    (repo / "a.txt").write_text("one\nmine, stashed\n")
-    run(repo, "stash", "-q")
-    client, cid, _run_id = on_branch(
-        make_client,
-        repo,
-        [step(call("run_command", {"command": "git stash pop"}, "c")), text("A done")],
-    )
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    assert asked["status"] == "proposed"
-    assert why_asked(snap, asked) == SHARED_GIT
-    assert run(repo, "stash", "list") != ""  # (still the user's)
-
-
 def test_a_branch_whose_own_commit_holds_a_secret_given_this_turn_is_deleted_at_its_finish(
     make_client, wait_run, repo, monkeypatch
 ):

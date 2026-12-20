@@ -611,24 +611,8 @@ def _shown_lines(lines: list[str]) -> list[bool]:
     ]
 
 
-# What a reader may break a line at, or JSON would print as `\uXXXX`: C0, DEL, C1 (NEL among them),
-# U+2028 and U+2029 (`_json`). Shown as a space, a capped item cannot grow: every cap of the push
-# block full (commits, .github and secret-named files, made-from names, ten already gone) and the
-# user's "Push it." make 21,168 characters - 4,645 of it the fixed question -, the same with U+2028
-# fill as with ASCII; as `\uXXXX` it was 96,868 (k-push review 6). The largest case measured is
-# ~7,000. A question too long for the judge's model fails its request: "could not look".
-_RAW = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
-
-
-def _json(value: str | list[str]) -> str:
-    """`value` (a string, or a list of them) as JSON for the question - every name, subject, path
-    and sentence it shows: letters as they are, every character of `LINE_BREAK` and every C0 / C1
-    control character a space, as the timeline shows them - none stands on a line of its own as
-    KOLONİ's, and none grows a capped item six times as `\\uXXXX` would (k-push review 6)."""
-    flat = (
-        [_RAW.sub(" ", one) for one in value] if isinstance(value, list) else _RAW.sub(" ", value)
-    )
-    return json.dumps(flat, ensure_ascii=False)
+# Every name, subject, path and sentence the question shows, as JSON (`judge.as_json`).
+_RAW, _json = judge.RAW, judge.as_json
 
 
 def _fields(push: dict) -> dict:

@@ -10,13 +10,12 @@ from app.config import load_settings
 from app.db.judge_models import JudgeAllowed
 from app.db.models import OwnRequest
 from app.main import create_app
-from app.shell import cards
 from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_judge_pick import RISKY, provider
-from tests.test_judge_scenarios import begin, carded
+from tests.test_judge_scenarios import begin, refused_one
 
 
 def test_the_app_has_the_judge_on_until_the_user_turns_it_off(client):
@@ -25,18 +24,6 @@ def test_the_app_has_the_judge_on_until_the_user_turns_it_off(client):
     assert client.patch("/api/settings", json=off, headers=NO_ORIGIN).status_code == 403
     assert client.patch("/api/settings", json=off, headers=OWN).json()["full_auto_judge"] is False
     assert client.get("/api/settings").json()["full_auto_judge"] is False
-
-
-def test_a_risky_command_is_refused_until_the_user_says_ask_me(client):
-    # (0.1.13: Refuse and go on is a new install's default; Ask me was, from 0.1.11)
-    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
-    ask = {"judge_risky": "ask"}
-    assert client.patch("/api/settings", json=ask, headers=NO_ORIGIN).status_code == 403
-    wrong = {"judge_risky": "run"}
-    assert client.patch("/api/settings", json=wrong, headers=OWN).status_code == 422
-    said = client.patch("/api/settings", json=ask, headers=OWN).json()
-    assert said["judge_risky"] == "ask"
-    assert client.get("/api/settings").json()["judge_risky"] == "ask"
 
 
 def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):
@@ -82,13 +69,6 @@ def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):
     assert client.get("/api/preferences").json()["text"] is None
 
 
-def test_a_judges_card_is_a_family_of_its_own():
-    why = "KOLONİ's judge: it sends .env to a server."
-    assert cards.card_reason("python gen.py", why) == "judge"
-    assert "judge" in cards.REASONS
-    assert cards.family("KOLONİ's judge said fine") == "other"  # (its card's line alone)
-
-
 def test_the_lines_not_asked_again_go_with_their_project(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:
@@ -111,8 +91,8 @@ def test_full_auto_s_judge_asks_the_chosen_model(settings_env, wait_run, project
         big = provider(client, "Big", [{"name": "deep", "tier": "strongest"}])
         chosen = {"provider_id": big["id"], "model_id": "deep"}
         assert client.put("/api/judge", json=chosen, headers=OWN).status_code == 200
-        _, cid, run_id = begin(client, project_dir, "tidy up", risky="ask")
-        carded(client, cid, run_id, wait_run)
+        _, cid, run_id = begin(client, project_dir, "tidy up")
+        refused_one(client, cid, run_id, wait_run)
         assert quick.calls == [] and len(deep.calls) == 1
         with client.app.state.session_factory() as session:
             (own,) = session.scalars(select(OwnRequest).where(OwnRequest.run_id == run_id)).all()

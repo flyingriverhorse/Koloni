@@ -4,7 +4,7 @@
 
 # KOLONİ
 
-**Four AI coding CLIs as one team, on your machine, every change on a card.**
+**Four AI coding CLIs working together on your machine, every step on record.**
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
@@ -49,7 +49,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 </table>
 
-<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
+<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen"; the canvas and the agent's window were taken before 0.2.1 and still show the level <b>Auto-edit</b> and a <b>No teams</b> picker, both gone.</sub>
 
 ## How it works
 
@@ -64,7 +64,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 4. **Agents work on; the work waits on its card.** Each agent works on a git branch of its own, and the
    Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
    The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff; the agent's report
-   says which tests it ran. The Orchestrator takes it in (`take_in`) when it judges it ready, at every level - unless you said
+   says which tests it ran. The Orchestrator takes it in (`take_in`) when it judges it ready - unless you said
    you want to look first - and runs your tests itself where it judges them worth running (say
    "run the tests" to have them run), saying in its answer what ran and how it ended; **Merge** and
    **Discard** on the card are yours.
@@ -101,20 +101,18 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   review is a Reviewer the Orchestrator opens where it judges one worth it. Every command shows on its own row
   with how it ended, and under a sub-agent's report KOLONİ says what it did from its own record, whatever the
   agent says. [The Orchestrator's own tools](docs/tools/built-in.md#the-orchestrators-own-tools)
-- **Control**: cards for changes, commands, web and HTTP; a send off the machine and a delete out of the project
-  or of all of it ask at every level (at Full auto a push goes only on your word, with no card: a sentence you typed
-  asking for this very push, as your judge model reads it - else it is refused, the agent told why); a delete
-  KOLONİ checks is disposable (a build folder git ignores, a merged branch) goes unasked where you let it;
-  **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
-  project and git work thrown away too - and refuses one it finds risky, the agent going on another way
-  (**Refuse and go on**, a new KOLONİ's default) - or, with **Ask me**, puts it on a card; in a chat you
-  watch it also decides a plain read outside the project - your programs' data too, where a login store
-  stays a card -: one it lets through is listed under Decided for you, one it does not is not read, and
-  the answer's **Not done** lets you allow it once after the answer; where no judge's provider has
-  room, the commands it would look at run as with it off, listed once; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
-  reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
+- **Control**: no command waits on a card. **Full auto's judge** - a second, small model you choose, on by
+  default - looks at each command that is no read nor ordinary work, told what KOLONİ found on its own look (a path
+  outside the project, a file named like a secret, a line it cannot read, a file that steers agents): its fine runs
+  it, its risky refuses it and the agent goes on, and the answer's **Not done** lets you allow it once; where it
+  cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
+  said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
+  word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
+  told why. Cards stay for such things as file changes that steer agents, web requests that send data, MCP tools and secret files; in
+  a chat you watch the judge also decides a plain read outside the project; a key an agent needs comes through
+  `ask_secret` on a hidden card and reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
-  your linked `node_modules` or `.venv`, or stops programs by name asks at every level.
+  your linked `node_modules` or `.venv`, or stops programs by name goes to Full auto's judge, told so.
   [Branches and Take in](docs/use/workspace.md#working-copies)
 - **Knowledge and memory**: experts learn from docs, a public GitHub repository or a folder on
   this machine (code kept as text, a free symbol map, answers with file:line); notes agents keep
@@ -125,7 +123,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
   Settings pages say how each thing stands in the same honeycomb cells, and the bell in the top bar lists what
   happened out of sight. [Ready for you](docs/use/ready.md)
-- **Project page**: what belongs to one project - where its commands run, its map and tests, what runs
+- **Project page**: what belongs to one project - the secret variables its commands see, its map and tests, what runs
   without asking, its rules - in a window over the chat (⚙ beside the folder button); everything else is
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
@@ -210,13 +208,13 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
 ## Security
 
 - Listens on `127.0.0.1` only; a page key on every request; one user.
-- Risky steps wait for your card: secret files, files that steer agents (`.claude/`, `.git/`,
-  `.mcp.json`, …) and commands that reach out of the project or off the machine ask at every level,
-  with a few exceptions for CLIs run with their own tools ([Known
-  limits](docs/reference/known-limits.md#secrets)); Full auto's judge decides a plain delete in the
-  project; KOLONİ reads a command's line as text - no wall against a command written to hide; a push goes
-  without a card only on a sentence you typed asking for it, read by a judge model measured for that
-  question.
+- No command waits for your card: KOLONİ reads a command's line as text and tells Full auto's judge, a second
+  small model, what it found - a secret's name, a path out of the project, a line it cannot read; the judge's
+  risky is refused, and where it cannot look the command runs. A model can be wrong and nothing undoes a delete or
+  a send: it is no wall against a command written to hide ([The judge is not a
+  wall](docs/use/permissions.md#the-judge-is-not-a-wall)). A file tool's write of a file that steers agents
+  (`.claude/`, `.git/`, `.mcp.json`, …) still waits for your card; a push goes only on a sentence you typed asking
+  for it.
 - A secret given on a card goes only into that command's environment, never into the chat, the
   record or the model. A branch holding a secret given for that work is deleted, not merged.
 - An agent's git on its branch runs none of your repository's hooks, and a pull request never pushes

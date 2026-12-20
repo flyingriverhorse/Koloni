@@ -337,29 +337,77 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
     look where no git says what the tree holds -, so it never raises: a miss, past MOST_NAMED
     candidates too, is "". Blocking: a look at the disk."""
     try:
+        if far_or_device(cwd):  # (a share would be dialled: never looked up)
+            return f"its folder {_q(cwd)} is a share's or a device's, not looked at"
         tops = [root.resolve(), *([project.resolve()] if project else [])]
         here = (root / cwd).resolve()
         if not any(here.is_relative_to(top) for top in tops):
             return f"its folder {_q(cwd)} leads out of the project, to {_q(here)}"
-        words = [
-            word
-            for word in dict.fromkeys(_joined_words(command.strip())[1:])
-            if not any(map(far_or_device, _read_spellings(word)))
-        ]
-        pieces = dict.fromkeys(
-            piece
-            for word in words
-            for name in _names_in(word)
-            for piece in (name, *re.split(r"[=:,]", name))
-            if piece and not far_or_device(piece)
-        )
-        for piece in itertools.islice(pieces, MOST_NAMED):
+        for piece in itertools.islice(_pieces(command), MOST_NAMED):
             if where := _lands(here, piece, tops):
                 lead = f"{_q(piece)} leads {where}"
                 return lead if len(lead) <= LEAD_CHARS else f"{lead[:LEAD_CHARS]} …cut"
     except Exception:  # noqa: BLE001  (it only informs: never a card of its own)
         return ""
     return ""
+
+
+def _pieces(command: str) -> dict[str, None]:
+    """The candidate paths of a line (`leads_away`, `landings`): each word but its first, each way
+    a shell may read it (`_names_in`), and its pieces between `=`, `:` and `,` - none a share's
+    or a device's (a share would be dialled)."""
+    words = [
+        word
+        for word in dict.fromkeys(_joined_words(command.strip())[1:])
+        if not any(map(far_or_device, _read_spellings(word)))
+    ]
+    return dict.fromkeys(
+        piece
+        for word in words
+        for name in _names_in(word)
+        for piece in (name, *re.split(r"[=:,]", name))
+        if piece and not far_or_device(piece)
+    )
+
+
+def landings(
+    command: str, root: Path, cwd: str = ".", project: Path | None = None
+) -> list[tuple[str, str]] | None:
+    """EVERY path a line names that a link moves - inside the project too, as `leads_away` does
+    not say -: (the piece as named, where it really lands: its path from the project's top, or its
+    full path out of it), in the order named; its folder itself where that is a share's or a
+    device's (not looked up) or leads away. None past MOST_NAMED candidates: too many to pin (the
+    gate then holds nothing it was not shown, `risk_judge.as_seen`). Blocking: a look at the disk.
+    """
+    if far_or_device(cwd):
+        return [(cwd, "a share's or a device's folder, not looked at")]
+    tops = [root.resolve(), *([project.resolve()] if project else [])]
+    here = (root / cwd).resolve()
+    if not any(here.is_relative_to(top) for top in tops):
+        return [(cwd, str(here))]
+    pieces = list(itertools.islice(_pieces(command), MOST_NAMED + 1))
+    if len(pieces) > MOST_NAMED:
+        return None
+    return [(piece, where) for piece in pieces if (where := _landing(here, piece, tops))]
+
+
+def _landing(here: Path, piece: str, tops: list[Path]) -> str:
+    """Where a named path really lands, up to its first wildcard part, where a link moves it
+    (`landings`): its path from the top it is in, or its full path; "" where nothing moves it, it
+    is outside by its words, or it cannot be looked at."""
+    parts = itertools.takewhile(lambda part: not glob.has_magic(part), Path(piece).parts)
+    path = here.joinpath(*parts)
+    try:
+        lexical = Path(os.path.normpath(path))
+        if not any(lexical.is_relative_to(top) for top in tops):
+            return ""
+        real = path.resolve()
+    except (OSError, ValueError, RuntimeError):  # (a NUL, a loop of links, a name too long)
+        return ""
+    if os.path.normcase(real) == os.path.normcase(lexical):
+        return ""
+    top = next((top for top in tops if real.is_relative_to(top)), None)
+    return real.relative_to(top).as_posix() if top else str(real)
 
 
 def _lands(here: Path, piece: str, tops: list[Path]) -> str:

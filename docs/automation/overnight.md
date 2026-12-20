@@ -17,29 +17,26 @@ running: closing it stops the agents.
 
 ## One rule set, you there or not
 
-Nothing is looser or stricter because you left. The chat's
-[permission level](../use/permissions.md), the command gate and Full auto's judge hold the
+Nothing is looser or stricter because you left. The [code limits](../use/permissions.md#what-never-runs) and
+Full auto's judge hold the
 Orchestrator's answer, an agent that works on after it and an answer a report wakes alike.
 
-- A card - a command KOLONİ or the judge holds - waits for you; it holds that agent alone - the other agents go
-  on, and their reports still wake the Orchestrator.
-- **At Full auto** (the one level since 0.2.1) a command the list does not stop goes to the judge, which sees your words; its
-  "fine" runs it. A push and a request that sends something off the machine wait on their card, and
-  so do a delete and an install in an agent's own worktree; the answer a report wakes works in the project
-  itself, where a delete or an install goes to the judge like any other line. A judge that gives no
-  verdict - no model, an error, a timeout - gives the card: the work waits for you. Where every judge's
-  provider has **no room** (a quota or a rate limit), the line goes as with the
-  judge switched off (below), and the chat says so once an answer.
-- **With the judge switched off** (Settings › When you're asked) Full auto runs everything the list
-  does not hold, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
+- No command waits on a card (since 0.2.1). A card that does wait - a file change that asks, a web request that
+  sends data - holds that agent alone; the other agents go on, and their reports still wake the Orchestrator.
+- **At Full auto** (the one level) a command that is no read nor ordinary work goes to the judge, which sees your
+  words and what KOLONİ found; its "fine" runs it, its "risky" refuses it and puts it on Not done for when you are
+  back. Where it cannot look - no model, an error, a timeout, every judge's provider out of room - the command runs
+  on its agent's own reading, and the chat says so once an answer.
+- **With the judge switched off** (Settings › When you're asked) Full auto runs every command but a push and what
+  never runs, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
   the project, an edit of `AGENTS.md`. Leave it on when you leave work running
   ([Known limits](../reference/known-limits.md#work-while-youre-away)).
-- A card holds only the agent that asked. In an answer a report wakes, a card of its own (a command,
-  a push, a pull request, a file change, a web request) waits for you as in an answer you started, and
+- A card holds only the agent that asked. In an answer a report wakes, a card of its own (a file change, a web
+  request) waits for you as in an answer you started, and
   the answer waits on it until you answer it; a report that comes meanwhile is read once it goes on.
 - A **push or a pull request** goes only where your own message asked for it by name, through the
-  same measured check as when you are there; otherwise it waits on its card
-  ([Permissions](../use/permissions.md)).
+  same question as when you are there; otherwise it is refused and the agent told why
+  ([Permissions](../use/permissions.md#two-keys-for-a-push)).
 - An agent's **question** goes to the Orchestrator, which answers it or asks you - never a card of
   its own; where nobody answers it (none can be woken for it, or it is left unanswered), the agent
   goes on without an answer and the chat says so ([Answering for you](answering-for-you.md)).
@@ -74,9 +71,11 @@ woken for it.
 
 ## Questions and approvals
 
-What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): a command, a
-question only you can answer, a change to a file that steers agents, the web, a secret, a folder,
-another model that may cost money. A card holds only its own agent. Answer it when you are back; the
+What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): the Orchestrator's own
+question where **When you're away** says it waits ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)),
+a change to a file that steers agents, a web request that sends data, a secret, a folder, another model that may
+cost money. A command waits on no card since 0.2.1: Full auto's judge looks at it, and what it refuses is a line of
+the answer's **Not done**. A card holds only its own agent. Answer it when you are back; the
 agent goes on from there.
 
 ## When you're back

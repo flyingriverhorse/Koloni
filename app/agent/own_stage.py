@@ -135,7 +135,7 @@ OWN_WHOLE = (
 NOT_STAGED = "{path}: nothing of it was staged - {why}."
 OTHER_WAY = (
     " To commit only your own lines, stage a patch of them with a command (git apply --cached - "
-    "the user is asked about a patch), or ask the user."
+    "KOLONİ's judge looks at a patch), or ask the user."
 )
 STAGED_BESIDE = (
     "Staged as said, and they stay staged: {files}. A patch of your own lines must hold only "

@@ -92,7 +92,6 @@ const handlers = {
   onRemoveQueued: () => {},
   onOpenChange: () => {},
   onDecide: async () => {},
-  onDecideCommand: async () => {},
 }
 
 test('discussions and what is said in them arrive as events', () => {

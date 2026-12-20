@@ -33,11 +33,11 @@ from app.judge import push_ask, push_judge, risk_judge
 from app.nights import decisions
 from tests.conftest import scaled
 from tests.fakes import Script
+from tests.judged_helpers import FORCE, measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
-from tests.test_full_auto_judge_classes import FORCE, measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
@@ -1004,13 +1004,18 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     assert ran_pinned == [("origin", f"{git(pushed, 'rev-parse', 'HEAD')}:refs/heads/main")]
 
 
-def test_the_git_tool_s_pinned_push_is_not_refused_for_a_name_the_judge_was_not_shown(
+@pytest.mark.parametrize("again", ["no", "yes"])
+def test_the_git_tool_s_pinned_push_asks_again_for_a_name_the_judge_was_not_shown(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
+    again,
 ):
-    # (a tracking ref moved with `git update-ref` hides `.env` from the look the judge is shown - and
-    # since 21 Dec 2026 no last look refuses it: the push goes, its record names none - a known limit)
+    # (a tracking ref moved with `git update-ref` hides `.env` from the look the judge is first shown
+    # - nothing reaches origin before its yes; after it the remote's own answer shows the `.env` and
+    # the question is asked again, shown it: its no sends nothing, its yes pushes it, named)
+    from app.judge import push_ask
+
     git(pushed, "switch", "-q", "main")
     (pushed / ".env").write_text("TOKEN=x\n")
     git(pushed, "add", "-f", ".env")
@@ -1019,12 +1024,18 @@ def test_the_git_tool_s_pinned_push_is_not_refused_for_a_name_the_judge_was_not_
     before = git(pushed.parent / "origin.git", "rev-parse", "main")
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
     words = "Push it to main."
-    client, _lead, _judged, _executor = measured(
-        [push, text("done")], [day("yes", words, named=["main"])], []
-    )
+    answers = [day("yes", words, named=["main"]), day(again, words, named=["main"])]
+    client, _lead, judged, _executor = measured([push, text("done")], answers, [])
     _, cid, run_id = go(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and not ran["judged"].get("secrets"), ran
+    first, second = [one[0]["content"] for one in judged.calls]
+    shown = push_ask.SECRET_FILES + '[".env"]'
+    assert shown not in first and shown in second, second
+    if again == "no":
+        assert ran["status"] == "refused", ran
+        assert git(pushed.parent / "origin.git", "rev-parse", "main") == before
+        return
+    assert ran["status"] == "exited" and ran["judged"]["secrets"] == [".env"], ran
     assert git(pushed.parent / "origin.git", "rev-parse", "main") != before
 
 

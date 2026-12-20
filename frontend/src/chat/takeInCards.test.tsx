@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { agent, assistantMessage, command, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 
 // As the server makes it (`cards.PR_SHOWN_HEAD`, then the title and body sent): its call's why, and gh's own danger.
 const HEAD = 'It reaches beyond this machine (gh) and opens this pull request, as it is sent:'
@@ -26,42 +26,41 @@ const twoAsks = convState({
     command('push', 'r', {
       tool_call_id: 't',
       command: 'git push origin koloni/fix',
-      status: 'approved',
-      exit_code: null,
-      ended_at: null,
-      started_at: null,
+      status: 'exited',
+      exit_code: 0,
+      ended_at: '2026-10-05T10:00:03Z',
+      started_at: '2026-10-05T10:00:02Z',
     }),
     command('gh', 'r', {
       tool_call_id: 't',
       command: "gh pr create --head koloni/fix --base main '--title=Add slugify'",
-      status: 'proposed',
-      exit_code: null,
-      ended_at: null,
-      started_at: null,
+      status: 'exited',
+      exit_code: 0,
+      ended_at: '2026-10-05T10:00:06Z',
+      started_at: '2026-10-05T10:00:05Z',
       created_at: '2026-10-05T10:00:04Z',
       danger: SHOWN,
     }),
   ],
 })
 
-test('G77: a call with two commands shows both in the chat - the one that waits first, with its card and its body', () => {
+test('G77: a call with two commands shows both in the chat, with the body the pull request sent (0.2.1: no card)', () => {
   render(<MessageList {...handlers} state={twoAsks} />)
-  expect(screen.getByRole('button', { name: /Run once|Allow once/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Run once|Allow once/ })).toBeNull()
   const commands = screen.getAllByText(/^(git push|gh pr create)/).map(one => one.textContent)
-  expect(commands[0]).toMatch(/^gh pr create/) // (the one that waits, first in sight)
   expect(commands).toContain('git push origin koloni/fix')
+  expect(commands.some(one => one?.startsWith('gh pr create'))).toBe(true)
   expect(screen.getByText(/Turns a title into a slug\./)).toBeInTheDocument()
-  // The push waits for gh's answer: it is not "working", nor waiting for a place among the agents.
+  // Both ran: neither is "working", nor waiting for a place among the agents.
   expect(screen.queryByText('working')).not.toBeInTheDocument()
   expect(screen.queryByText(/a place among the agents at work/)).not.toBeInTheDocument()
 })
 
 test('D1: the pull request gh sends is quoted apart from KOLONİ’s one line, said once', () => {
   render(<MessageList {...handlers} state={twoAsks} />)
-  expect(screen.getAllByText(HEAD)).toHaveLength(1)
-  expect(screen.getByText(HEAD)).toHaveAttribute('role', 'note')
+  // (0.2.1: no card - its row quotes what it sent, under it)
   const sent = screen.getByLabelText('The pull request it sends')
   expect(sent.tagName).toBe('PRE')
   expect(sent.textContent).toContain(SAID_BY_MODEL) // (the model's words: quoted, never KOLONİ's note)
-  for (const note of screen.getAllByRole('note')) expect(note.textContent).not.toContain(SAID_BY_MODEL)
+  for (const note of screen.queryAllByRole('note')) expect(note.textContent).not.toContain(SAID_BY_MODEL)
 })

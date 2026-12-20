@@ -158,7 +158,7 @@ test('the level shows its short name; its button and tooltip say it in full, and
   expect(level).toHaveTextContent(/^Full auto$/)
   expect(level).toHaveAttribute(
     'title',
-    'Commands run on this machine without asking. Full auto: Changes and commands run; harmful ones ask, risky ones as Settings says',
+    'Commands run on this machine without asking. Full auto: Changes and commands run; a command the judge finds risky is not run - you can allow it from Not done',
   )
 })
 

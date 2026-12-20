@@ -60,13 +60,9 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
   project's chats under **All projects**, or in a plain chat).
 - **Open all as a page →** opens Work on its **Ready for you** tab.
 
-<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, Run once answers this chat, the page lists the other, and Open chat answers it there"></video>
+<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, the panel answers this chat, the page lists the other, and Open chat answers it there"></video>
 
-*Ready for you: the panel answers this chat, the page goes to another.*
-
-![The Ready for you panel open beside the chat: the Orchestrator asks Run this command? python check.py, with Run once, Always run and Reject](../images/ready-approval.png)
-
-*An approval card under **This chat** in the **Ready for you** panel, and the same card in the chat.*
+*Ready for you: the panel answers this chat, the page goes to another. (Recorded before 0.2.1: the cards it answers are a command's **Run this command?**, which no longer exists - today such a card is a question or a file change.)*
 
 ### The page
 
@@ -87,8 +83,9 @@ Some ways in open a tab of their own:
 
 - **The greeting** and one line: how many things wait for your word. Over the greeting, "Ready for
   you · this project" while it shows the open project's.
-- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **Command**, **Proposed task**, **Done?**, **Memory proposal**,
-  **Ready to take in** and so on - and whose: a chat's row names its agent, "Orchestrator asks" for its
+- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**, **Web request**, **New agent**, **New skill**,
+  **Outside the folder**, **Plan**, **Take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
+  proposal** or **Suggestion** (a **Command** row is gone since 0.2.1: a command waits on no card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
   own question ("Coder asks" for a request of an agent's, and on a question an earlier version put to
   you - a sub-agent's question goes to the Orchestrator since 0.2.1), "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
@@ -142,18 +139,15 @@ What waits:
 
 | Card | Buttons | When |
 |---|---|---|
-| **Run this command?** | **Run once**, **Always run …**, **Reject** | Before an agent's command runs. |
-| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file. |
-| **Search the web?** | **Search once**, **Always allow searching in this conversation**, **Reject** | Before a web search. |
-| **Make this request?** | **Send once**, **Always allow GET to …**, **Reject** | Before a web request. |
-| **Open this site?** | **This time**, **Allow this site**, **Reject** | An agent's browser would open a site. |
+| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file that asks: one that steers agents, an existing secret file. A command waits on no card since 0.2.1: Full auto's judge looks at it ([Permission levels](permissions.md#what-asks-at-each-level)). |
+| **Make this request?** | **Send once**, **Reject** | A web request that sends data: a body, a header of the agent's own, or a verb other than GET or HEAD. Asked every time. A web search and a plain GET run unasked. |
+| **Open this site?** | **This time**, **Allow this site**, **Reject** | An agent's browser would open a site you marked **Ask first**; any other site opens unasked. |
 | **Send this form?**, **Click this?**, **Type into this field?**, **Type into a password field?** | **Yes, this once**, **Reject** | A form, sign-in or payment step in an agent's browser. Asked every time. |
-| **Read outside the project?** (or **Change …**, **Run a command outside the project?**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A path outside the project. At Full auto, its judge on, in a chat you watch a read comes on no such card (since 0.1.13): Full auto's judge lets it through, or it is not read and is a line of [Not done](permissions.md#not-done-this-turn) - but for a place asked about at every level ([which](permissions.md#a-read-outside-the-project)). |
+| **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A path outside the project. At Full auto, its judge on, in a chat you watch a read comes on no such card (since 0.1.13): Full auto's judge lets it through, or it is not read and is a line of [Not done](permissions.md#not-done-this-turn) - but for a place asked about at every level ([which](permissions.md#a-read-outside-the-project)). |
 | **Read a secret file?** (or **Read this computer's settings?**) | **Allow once**, **Reject** | Reading a `.env` file, a key or a similar file, or a CLI's own settings folder. |
 | **Add a folder to this chat?** | **Add to this chat**, **This time**, **Reject** | An agent asks for another folder. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
 | **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. And, whatever your settings say, before a role KOLONİ stopped twice in the answer is opened again ([What stops an agent](../agents/step-limits.md#a-role-stopped-twice-in-a-turn)). |
-| **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
 | **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
@@ -161,9 +155,11 @@ What waits:
 | **Take in …'s work?** | **Take in**, **Discard** | A sub-agent's work waits in a plain copy an older KOLONİ made. |
 | An agent's question itself, saying who asks (**Orchestrator asks**; a sub-agent's question goes to the Orchestrator since 0.2.1, so **Coder asks** is a request or an earlier version's card), or a title of KOLONİ's own such as **Allow this?** (**KOLONİ asks**), with its words whole under it | its own options, or **Or answer in your own words…** | An agent, or KOLONİ, asks you a question. KOLONİ's **Deny** is shown as **Reject**. A question KOLONİ did not put to you (your message was waiting, or it offered **Take in**) is a row in the chat, "Wanted to ask: … · not asked"; open it for why. |
 | **Suggested by the Orchestrator** ("From your words "…", the Orchestrator heard a wish for this project:" - or for every project - and "Keep this: "…"?") | **This project**, **Every project**, **Not now** (its pick first; **This project** only for your own sentence) | The Orchestrator heard a wish for later work: one for this project always waits here; one for every project where it is not added at once - added at once is only one sentence of yours, word for word ([how](../memory.md#who-writes-what)). Where its line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed" in place of "From your words", and **This project** writes that line, as shown, for a wish for this project. Nothing is kept until you click. It never holds up the answer. |
-| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**; on an earlier version's answer, **Change and redo →** once the agent that asked has finished; on an answer's **Not done: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **Judge could not be asked …**, **The N commands** to unfold and one **OK** | An earlier version's Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or the Orchestrator noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the answer's [Not done](permissions.md#not-done-this-turn)), or every judge's provider had no room and the commands it would have looked at ran as with Full auto's judge off ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
+| **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**; on an earlier version's answer, **Change and redo →** once the agent that asked has finished; on an answer's **Not done: N**, **Allow and go on** and **Leave** on each line (**Allow all N and go on**, **Leave all N** for all of them); on **KOLONİ's judge could not look …**, **The N commands** to unfold and one **OK** | An earlier version's Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or the Orchestrator noted a decision it took itself, "Decided: …" (its **Change** takes your own words), KOLONİ's judge refused a command or a read outside the project was not read (the answer's [Not done](permissions.md#not-done-this-turn)), or the judge could not look - no judge model, no answer in time or none it can read, every judge's provider out of room - and the commands it would have looked at ran on their agent's own reading ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
 
-See [Permission levels](permissions.md) for when each card is asked.
+See [Permission levels](permissions.md#the-cards) for when each card is asked. The cards 0.2.1 took away - a
+command's card, **Search the web?**, **Create this role?** (a role an agent proposes is made at once), a plain GET's
+and an unlisted site's - are listed in the [upgrade notes](../reference/upgrade-notes.md#021).
 
 ### Cards that only tell
 

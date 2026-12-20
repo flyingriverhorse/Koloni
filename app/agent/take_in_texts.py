@@ -273,7 +273,7 @@ IN_THE_WAY_MIXED = (
     "record of you making: commit only your own changes - look at the diff first, then stage them "
     "with the git tool's stage with own true (it stages only what you wrote in this chat and "
     "leaves the rest uncommitted in the file); where it cannot, it says why - then stage a patch "
-    "of your lines with a command (git apply --cached - the user is asked about a patch) - or ask "
+    "of your lines with a command (git apply --cached - KOLONİ's judge looks at a patch) - or ask "
     "the user what to do with theirs"
 )
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
@@ -287,8 +287,8 @@ STAGED_NOT_YOURS = (
 STAGED_OWN_FIRST = (
     " To commit only your own changes in {files}, unstage it and stage it again with own true "
     "(the git tool: it stages only what you wrote in this chat); where it cannot, it says why - "
-    "then stage a patch of your lines with a command (git apply --cached - the user is asked "
-    "about a patch), or ask the user."
+    "then stage a patch of your lines with a command (git apply --cached - KOLONİ's judge looks "
+    "at a patch), or ask the user."
 )
 COMMITTED_NOT_YOURS = (
     "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "

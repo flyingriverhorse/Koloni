@@ -13,7 +13,7 @@ heading, once for the three tabs:
 | Cell | Meaning |
 |---|---|
 | Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **asks you first** - on a card: most as the permission level says; a server's tool, a new skill and a folder outside the project at every level |
+| Honey rim, lightly filled | **asks you first** - on a card: a server's tool, a new skill, a folder outside the project, a web request that sends data (a command never: Full auto's judge looks at it) |
 | Empty | **off: given to no agent** |
 | Red-orange, filled | **changed: trust taken back** - a server whose new reading found new or changed tools ([Trust](mcp.md#trust)) |
 
@@ -28,8 +28,10 @@ and **Skills** how many skills agents proposed.
 "KOLONİ's own tools, grouped as a role's Tools tab has them: one "by role" is given there; one with a
 switch, switched off here, is given to no agent." Each tool has its cell: green where it runs without
 asking, a honey rim where it waits for your yes on a card ("asks you first, on a card"; [the groups
-below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. Five of them can be
-switched off for every agent at once:
+below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. The page still gives **Write
+files**, **Edit files** and **Web requests** the honey rim: what asks of them since 0.2.1 is only a write of a file
+that steers agents or over a secret file, and a web request that sends data. **Run commands** is green: a command
+waits on no card ([Permission levels](../use/permissions.md#the-cards)). Five of them can be switched off for every agent at once:
 
 | Tool | What it does |
 |---|---|
@@ -43,8 +45,8 @@ A tool switched off here is given to no agent, whatever its role says. Claude Co
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
 where its role has them and they are on, and each asks you on the same card as for any agent. While either is off, a command that
-reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) asks you on a card at
-every level, Full auto too.
+reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
+run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)).
 
 ## Every tool, by group
 
@@ -56,11 +58,11 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 
 | Group | Tools |
 |---|---|
-| **Files** | List folders · Read files · Search · Look at images · Write files (asks) · Edit files (asks) · Show you a file · Diagram pictures · Ask for a folder (asks) |
-| **Commands** | Run commands (asks) |
-| **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
-| **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
+| **Files** | List folders · Read files · Search · Look at images · Write files (asks: only a file that steers agents, or over a secret file) · Edit files (the same) · Show you a file · Diagram pictures · Ask for a folder (asks) |
+| **Commands** | Run commands (no card since 0.2.1: Full auto's judge looks at the risky ones) |
+| **Web** | Search the web · Web requests (asks: only one that sends data) · Read pages |
+| **Browser** | Open a page (asks: a site marked Ask first; a form, sign-in or payment step too) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
+| **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 

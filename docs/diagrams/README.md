@@ -9,7 +9,7 @@ the code it was drawn from and the day it was checked against it.
 | `system-map.drawio` | [Architecture](../developer/architecture.md) |
 | `concept-map.drawio` | [Home](../index.md), [KOLONİ in 5 minutes](../getting-started/concepts.md) |
 | `turn.drawio` | [Chat and canvas](../use/chat-and-canvas.md) |
-| `permissions.drawio` | none now: it still draws Auto-edit files, gone in 0.2.1 - off [Permission levels](../use/permissions.md) until redrawn |
+| `permissions.drawio` | [Permission levels](../use/permissions.md#what-asks-at-each-level) |
 | `memory.drawio` | [Memory](../memory.md) |
 | `topics.drawio` | [Memory › Topics](../memory.md#topics) |
 | `models.drawio` | [Providers](../models/providers.md) |
@@ -45,5 +45,8 @@ Draw the SVG with KOLONİ's own viewer, so every picture is drawn the same way:
 - Or ask an agent with the **Diagram pictures** tool for it ("draw docs/diagrams/memory.drawio as an
   SVG").
 
-Both run the vendored viewer (`frontend/public/drawio/`) in a browser that loads nothing from the network.
+- Or from the venv, with no KOLONİ running: `app.toolbox.diagram.draw(browser.find_browser(), folder, "name",
+  xml, "svg")` (an `asyncio` call; `folder` a scratch folder for its browser profile) returns the same SVG.
+
+All three run the vendored viewer (`frontend/public/drawio/`) in a browser that loads nothing from the network.
 draw.io's own File → Export as → SVG also works, but its SVG differs from KOLONİ's; don't mix the two.

@@ -149,10 +149,11 @@ Claude Code session does:
   decision log then says *Pushed … (in an answer nobody typed for) - on KOLONİ's judge's reading - it quoted: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
-- **A woken answer's card waits for you, as in any answer.** A command KOLONİ or the judge holds, a push or pull request your message did not ask for, a tool of
-  an MCP server on the Tools page you did not mark "Runs without asking", a file change, a web request: each is a card, and the answer
+- **A woken answer's card waits for you, as in any answer.** A tool of
+  an MCP server on the Tools page you did not mark "Runs without asking", a file change, a web request: each is a card (a
+  command never is: Full auto's judge looks at it), and the answer
   waits on it as an answer you started does, however long. **Approve** runs it and the answer goes on;
-  **Reject** is the ordinary no. A push card is still never run unasked: only your click, or the words of
+  **Reject** is the ordinary no. A push is never run unasked: only the words of
   your message that started the chain (above), send it. A report that comes while the answer waits is not
   lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into
   the waiting answer as into any answer. Each push asked in a woken answer is still put to the judge model
@@ -235,7 +236,7 @@ background command … has printed nothing for 10 minutes and still runs. Read i
 with stop_command if it hangs or waits for input, or let it run: you are told again only after it prints more."
 One note for each silence: the next comes only after the command printed again. The note goes with the command -
 stopped with `stop_command`, Stop on the answer, or the command's end - and a command that asked for none is not
-watched. Time a command waits on its card is no silence. A command has no time limit unless you set a
+watched. A command has no time limit unless you set a
 **Longest command** ([Settings](../settings.md#commands-and-secrets)): this note is how the Orchestrator hears of
 one that hangs. See [Known limits](../reference/known-limits.md#a-command-that-hangs).
 
@@ -347,8 +348,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   ("; repeating: …", until its work changes something) and how long nothing of its work moved
   ("; nothing moved for 6 min"): see
   [What the Orchestrator sees before that](../agents/step-limits.md#what-the-orchestrator-sees-before-that).
-  **What it waits for** comes from KOLONİ's records alone, never guessed: a card for you (its command
-  or its change, named), an answer to its question or on one of KOLONİ's cards, its command running and
+  **What it waits for** comes from KOLONİ's records alone, never guessed: a card for you (its change, named), an answer to its question or on one of KOLONİ's cards, its command running and
   since when, another agent (the one that holds a file it wants, or its own agents at work), a place
   (at its provider, "1 of 1 at work there", or among the agents at work), your yes to open it - or
   "unknown" where the records say nothing. **At work on this message**, over the chat, says it too:

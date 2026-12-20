@@ -22,7 +22,7 @@ test('the level is two comb cells and its name; a click opens the one level with
   expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(1)
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toBeChecked()
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
-    'Changes and commands run; harmful ones ask, risky ones as Settings says',
+    'Changes and commands run; a command the judge finds risky is not run - you can allow it from Not done',
   )
   await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Full auto' }))
   expect(onMode).toHaveBeenCalledWith('full_auto')
@@ -93,12 +93,10 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
   // (as Settings says: Refuse and go on where you chose it; Ask me, the default
   // since 0.1.11, below)
   const risk =
-    'Before a command runs at Full auto, a small model looks at it first: one the list doesn’t stop is refused if it looks risky'
+    'Before a command runs at Full auto, a small model looks at it first: one that looks risky is refused, and you can allow it from Not done'
   // (0.1.11: the app's, so turning it here turns it in every project - said)
   const every = ' On or off, in every project.'
-  const { unmount } = render(
-    <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={onJudge} judgeRisky="refuse" />,
-  )
+  const { unmount } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={onJudge} />)
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   const judge = screen.getByRole('switch', { name: 'Full auto’s judge' })
   expect(judge).toBeChecked()
@@ -108,15 +106,6 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
   await userEvent.click(judge)
   expect(onJudge).toHaveBeenCalledWith(false)
   unmount()
-  // (Ask me: the default - also while Settings are not read yet)
-  const { unmount: asks } = render(
-    <LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
-  expect(screen.getByRole('switch', { name: 'Full auto’s judge' })).toHaveAccessibleDescription(
-    `Before a command runs at Full auto, a small model looks at it first: one the list doesn’t stop waits for you if it looks risky.${every}`,
-  )
-  asks()
   render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge={false} />)
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.queryByRole('switch', { name: 'Full auto’s judge' })).toBeNull()

@@ -202,12 +202,9 @@ def evidence_of(
     changes: list[Change],
     nothing: bool = False,
     measured: tuple[str, ...] = (),
-    _asked: object = None,
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
-    `measured`: the changed files the measure command names.
-    shortcut: `_asked` is what `CandidatesMixin._asked` still reads of the conftest.py files (for
-    the import-line reading that went): read by nothing here - drop it with that reading there."""
+    `measured`: the changed files the measure command names."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     facts, steered = facts_of(changes, measured)
@@ -222,12 +219,6 @@ def evidence_of(
         "steered": steered,
         "nothing": nothing,
     }
-
-
-def conftest_names(_texts: list[str | None]) -> None:
-    """shortcut: called by `CandidatesMixin._asked` (`candidates_mixin.py`, another slice's file)
-    for the import-line reading that went: reads nothing - drop it with `_asked` there."""
-    return None
 
 
 def said(evidence: Evidence | None) -> str:

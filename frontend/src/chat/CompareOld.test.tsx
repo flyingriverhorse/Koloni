@@ -78,7 +78,6 @@ function shown(compare: Compare, merges: Merge[] = []) {
       onRemoveQueued={vi.fn()}
       onOpenChange={vi.fn()}
       onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
       onLoadCompare={app.loadCompare}
       onDecideCompare={app.decideCompare}
     />,

@@ -1,13 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { api } from '../api/client'
 import type { Command } from '../api/types'
-import { useSettings } from '../state/settings'
-import { useApp } from '../state/store'
-import { appSettings, command, convState } from '../test-fixtures'
+import { command } from '../test-fixtures'
 import { AllowList } from './AllowList'
-import { CommandApproval } from './CommandApproval'
 import { CommandRow } from './CommandRow'
 import { commandStatus, timeLimit } from './commandStatus'
 import { outputPreview } from './outputPreview'
@@ -90,141 +86,6 @@ test('a running command says so when it has printed nothing yet', async () => {
   render(<CommandRow command={command('k', 'r', { status: 'running', exit_code: null, output: '' })} />)
   await userEvent.click(screen.getByRole('button', { name: /^(?!Stop ).*pytest -q/ }))
   expect(screen.getByText('(no output yet)')).toBeInTheDocument()
-})
-
-test('the approval card names the command, the place and the rule, and sends each decision', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  const proposed = command('k', 'r', {
-    status: 'proposed',
-    exit_code: null,
-    command: 'git status --short',
-    suggested_prefix: 'git status',
-  })
-  render(<CommandApproval command={proposed} onDecide={onDecide} />)
-  expect(screen.getByText('git status --short')).toBeInTheDocument()
-  expect(screen.getByText('This machine')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Always run git status' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-  expect(onDecide.mock.calls.map(c => c[0])).toEqual(['once', 'always', 'reject'])
-})
-
-test('a row from before 0.2.1 still shows the Docker image it was to run in; a non-root folder is shown', () => {
-  const proposed = command('k', 'r', { status: 'proposed', location: 'docker', image: 'python:3.12', cwd: 'pkg' })
-  render(<CommandApproval command={proposed} onDecide={vi.fn()} />)
-  expect(screen.getByText('Docker · python:3.12')).toBeInTheDocument()
-  expect(screen.getByText('in pkg')).toBeInTheDocument()
-})
-
-test('the approval card of a command whose folder is not known names no folder', () => {
-  // A CLI ran it with its own shell: where, KOLONİ was not told (cwd is null, not ".").
-  const unknown = command('k', 'r', {
-    status: 'proposed',
-    origin: 'cli',
-    cwd: null,
-    command: 'npm test',
-    suggested_prefix: '',
-  })
-  const { container, unmount } = render(<CommandApproval command={unknown} onDecide={vi.fn()} />)
-  const where = container.querySelector('.cmd-approval-where')
-  expect(where).toHaveTextContent(/^This machine\s*run by the CLI itself, with its own shell$/)
-  expect(screen.queryByText(/^in\b/)).not.toBeInTheDocument()
-  expect(container).not.toHaveTextContent(/\bin (null|undefined|\.)/)
-  unmount()
-  // the project folder itself is known, and needs no line either
-  const { container: root, unmount: rootGone } = render(
-    <CommandApproval command={command('k', 'r', { status: 'proposed' })} onDecide={vi.fn()} />,
-  )
-  expect(root.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*stops after 120s$/)
-  rootGone()
-  // 0.1.11: 0 is no limit - never "stops after 0s"
-  const { container: none } = render(
-    <CommandApproval command={command('k', 'r', { status: 'proposed', timeout_seconds: 0 })} onDecide={vi.fn()} />,
-  )
-  expect(none.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*no time limit$/)
-})
-
-test('a command the server offers no rule for cannot be remembered', () => {
-  const proposed = command('k', 'r', { status: 'proposed', command: 'pytest && rm -rf build', suggested_prefix: '' })
-  render(<CommandApproval command={proposed} onDecide={vi.fn()} />)
-  expect(screen.queryByRole('button', { name: /Always run/ })).not.toBeInTheDocument()
-  expect(screen.getByText('This command is asked every time.')).toBeInTheDocument()
-})
-
-test('a command asked because web is off offers no rule, and says it is asked every time while web is off (K-web-komut)', () => {
-  // The server's flag, with no rule offered: never read off the reason's words, which a CLI could write.
-  const why =
-    'web is off on the Tools page (http_request is off); this command reaches the internet: curl - asked at every level'
-  const proposed = command('k', 'r', {
-    status: 'proposed',
-    command: 'curl https://example.com',
-    suggested_prefix: '',
-    web_off: true,
-  })
-  render(<CommandApproval command={proposed} why={why} onDecide={vi.fn()} />)
-  expect(screen.getByRole('note')).toHaveTextContent(why)
-  expect(screen.queryByRole('button', { name: /Always run/ })).not.toBeInTheDocument()
-  expect(screen.getByText('This command is asked every time while web is off.')).toBeInTheDocument()
-  // the same words from a CLI, without the flag, change nothing
-  cleanup()
-  render(
-    <CommandApproval
-      command={{ ...proposed, suggested_prefix: 'curl', web_off: false }}
-      why={why}
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByRole('button', { name: 'Always run curl' })).toBeInTheDocument()
-})
-
-test('a command that cannot be taken back says what it does', () => {
-  const proposed = command('k', 'r', {
-    status: 'proposed',
-    command: 'rm -rf build',
-    suggested_prefix: '',
-    danger: 'Deletes files or disks.',
-  })
-  render(<CommandApproval command={proposed} onDecide={vi.fn()} />)
-  expect(screen.getByRole('note')).toHaveTextContent('Deletes files or disks.')
-  expect(screen.queryByRole('button', { name: /Always run/ })).not.toBeInTheDocument()
-})
-
-test('an ordinary command shows no warning', () => {
-  render(<CommandApproval command={command('k', 'r', { status: 'proposed' })} onDecide={vi.fn()} />)
-  expect(screen.queryByRole('note')).not.toBeInTheDocument()
-})
-
-test.each<[Partial<Command>, string, string]>([
-  [{ status: 'running', exit_code: null, preview_url: null }, 'starting…', 'accent'],
-  [{ status: 'running', exit_code: null, preview_url: 'http://localhost:5173/' }, 'running', 'accent'],
-  [{ status: 'killed', exit_code: null }, 'stopped', 'muted'],
-  [{ status: 'exited', exit_code: 1 }, 'exited 1', 'del'],
-  [{ status: 'interrupted', exit_code: null }, 'stopped when KOLONİ closed', 'muted'],
-])('a server (slice 42b): %o reads "%s"', (over, label, tone) => {
-  expect(commandStatus(command('k', 'r', { keep_running: true, ...over }))).toEqual({ label, tone })
-})
-
-test('the card of a command that keeps running says so, and offers no rule: it is asked every time', () => {
-  const server = command('k', 'r', {
-    status: 'proposed',
-    command: 'npm run dev',
-    keep_running: true,
-    suggested_prefix: '',
-  })
-  const { container } = render(<CommandApproval command={server} onDecide={vi.fn()} />)
-  expect(container.querySelector('.cmd-approval-where')).toHaveTextContent(
-    /^This machine\s*keeps running, serves a page$/,
-  )
-  expect(screen.queryByRole('button', { name: /Always run/ })).not.toBeInTheDocument()
-  expect(screen.getByText('This command is asked every time.')).toBeInTheDocument()
-})
-
-test('buttons lock while a decision is sent and a refusal is shown', async () => {
-  const onDecide = vi.fn().mockRejectedValue({ detail: 'this command is no longer waiting for a decision' })
-  render(<CommandApproval command={command('k', 'r', { status: 'proposed' })} onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('no longer waiting')
-  expect(screen.getByRole('button', { name: 'Run once' })).toBeEnabled()
 })
 
 test('the allow list shows the rules and removes one', async () => {
@@ -394,77 +255,7 @@ test('a pull request’s row shows its title and body as they were sent, once it
   expect(screen.queryByLabelText('The pull request it sends')).toBeNull()
 })
 
-test('a card is “Run this command?” with Run once', () => {
-  render(
-    <CommandApproval command={command('k', 'r', { status: 'proposed', command: 'git push' })} onDecide={vi.fn()} />,
-  )
-  expect(screen.getByText('Run this command?')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Run once' })).toBeInTheDocument()
-})
-
-// (0.2.0: Check what I said first is gone - a card kept from before with its record, quoting your sentence or saying
-// nothing of yours covered it, is the plain card)
-test.each([
-  judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }),
-  judged({ kind: 'words', verdict: 'ask', why: 'Run it: the user surely meant it.' }),
-])('an old card of the words check is the plain card', judgedThen => {
-  render(
-    <CommandApproval
-      command={command('k', 'r', { status: 'proposed', command: 'git push', judged: judgedThen })}
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByText('Run this command?')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Run once' })).toBeInTheDocument()
-  expect(screen.queryByText(/Nothing you said|You said|surely meant it/)).not.toBeInTheDocument()
-})
-
-test('a delete KOLONİ found disposable offers Allow such deletes in every project, until the app allows them', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  const asked = command('k', 'r', {
-    status: 'proposed',
-    command: 'rm -rf build',
-    suggested_prefix: '',
-    danger: 'Deletes files or disks.',
-    disposable: { what: 'build folder build', unasked: false },
-  })
-  const projectAllows = (allows: boolean) => {
-    useApp.setState({ conv: convState({ conversation: { ...convState().conversation, project_id: 'p' } }) })
-    useSettings.setState({ settings: { ...appSettings, disposable_deletes: allows } })
-  }
-  projectAllows(false)
-  const { unmount } = render(<CommandApproval command={asked} onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Allow such deletes in every project' }))
-  expect(onDecide).toHaveBeenCalledWith('disposable')
-  // (it says what it turns on: every project's, and where it is turned off)
-  expect(screen.getByText(/^KOLONİ checked build folder build: disposable\./)).toHaveTextContent(
-    /Allow such deletes in every project runs this one, and from now on, in every project, .* Settings › When you’re asked \(under More\) turns it off\./,
-  )
-  unmount()
-  projectAllows(true)
-  render(<CommandApproval command={asked} onDecide={onDecide} />)
-  expect(screen.queryByRole('button', { name: /Allow such deletes/ })).not.toBeInTheDocument()
-  cleanup()
-  // (one KOLONİ did not find disposable has no such button, whatever its words)
-  projectAllows(false)
-  render(<CommandApproval command={{ ...asked, disposable: null }} onDecide={onDecide} />)
-  expect(screen.queryByRole('button', { name: /Allow such deletes/ })).not.toBeInTheDocument()
-  expect(screen.getByText('This command is asked every time.')).toBeInTheDocument()
-})
-
-test('Allow such deletes is sent as the approval’s own word, and the app’s settings are read again', async () => {
-  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
-  const get = vi.spyOn(api, 'get').mockResolvedValue([] as never)
-  await useApp.getState().decideCommand('k', 'disposable')
-  expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: false, disposable: true })
-  expect(get).toHaveBeenCalledWith('/settings')
-  await useApp.getState().decideCommand('k', 'once')
-  expect(post).toHaveBeenLastCalledWith('/commands/k/approve', { remember: false, disposable: false })
-  post.mockRestore()
-  get.mockRestore()
-})
-
-/** A card of Full auto's judge (0.1.9), as the server sends it: its sentence the card's reason, no rule offered. */
+/** A card of Full auto's judge from before 0.2.1, as the server sends it: its sentence the card's reason. */
 const judgeCard = (over: Partial<Command> = {}) =>
   command('k', 'r', {
     status: 'proposed',
@@ -472,54 +263,8 @@ const judgeCard = (over: Partial<Command> = {}) =>
     suggested_prefix: '',
     danger: "KOLONİ's judge: It sends .env away.",
     judged: judged({ kind: 'risk', verdict: 'risky', why: 'It sends .env away.', model: 'Local · quick' }),
-    keeps_line: true,
     ...over,
   })
-
-test('a card of Full auto’s judge says its sentence, offers no Always run, and its box keeps the line here', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = render(<CommandApproval command={judgeCard()} onDecide={onDecide} />)
-  expect(screen.getByText("KOLONİ's judge: It sends .env away.")).toHaveAttribute('role', 'note')
-  expect(screen.queryByRole('button', { name: /^Always run/ })).toBeNull()
-  expect(screen.getByText('No rule lets a command past Full auto’s judge, so none is offered.')).toBeInTheDocument()
-  expect(screen.queryByText('This command is asked every time.')).toBeNull()
-  const keep = screen.getByRole('checkbox', { name: 'Don’t ask about this line again here' })
-  expect(keep).not.toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
-  expect(onDecide).toHaveBeenLastCalledWith('once')
-  await userEvent.click(keep)
-  await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
-  expect(onDecide).toHaveBeenLastCalledWith('line')
-  unmount()
-  // (no box where the server keeps nothing for the line: the judge did not look, or KOLONİ does not know all the
-  // line runs)
-  render(<CommandApproval command={judgeCard({ keeps_line: false, judged: null })} onDecide={onDecide} />)
-  expect(screen.queryByRole('checkbox', { name: /Don’t ask about this line/ })).toBeNull()
-  expect(screen.getByText('No rule lets a command past Full auto’s judge, so none is offered.')).toBeInTheDocument()
-})
-
-test('Don’t ask about this line again here is sent as the approval’s own word', async () => {
-  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
-  await useApp.getState().decideCommand('k', 'line')
-  expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: false, disposable: false, remember_line: true })
-  post.mockRestore()
-})
-
-test('once its card is answered, the judge’s sentence stays under the row - not while it waits, nor for a fine', () => {
-  const line = "KOLONİ's judge: It sends .env away."
-  const { rerender } = render(<CommandRow command={judgeCard()} />)
-  expect(screen.queryByText(line)).toBeNull()
-  rerender(<CommandRow command={judgeCard({ status: 'exited', exit_code: 0 })} />)
-  expect(screen.getByText(line)).toHaveAttribute('title', 'Local · quick')
-  rerender(<CommandRow command={judgeCard({ status: 'rejected' })} />)
-  expect(screen.getByText(line)).toBeInTheDocument()
-  rerender(
-    <CommandRow
-      command={judgeCard({ status: 'exited', exit_code: 0, judged: judged({ kind: 'risk', verdict: 'fine' }) })}
-    />,
-  )
-  expect(screen.queryByText(/KOLONİ's judge/)).toBeNull()
-})
 
 test('a command Full auto’s judge refused says so under its row, with its sentence', () => {
   const refused = judgeCard({ status: 'refused', danger: '', judged: judged({ kind: 'risk', verdict: 'refuse' }) })
@@ -590,4 +335,41 @@ test('a time limit is said as the Inspector says it: seconds, none (0.1.11), or 
   expect(timeLimit(command('k', 'r', { timeout_seconds: 120 }))).toBe('120s')
   expect(timeLimit(command('k', 'r', { timeout_seconds: 0 }))).toBe('none')
   expect(timeLimit(command('k', 'r', { timeout_seconds: 0, origin: 'cli' }))).toBe('its CLI’s own')
+})
+
+test('an old chat’s card that still waits reads as its row - no buttons, the judge’s sentence once it is decided (0.2.1)', () => {
+  const line = "KOLONİ's judge: It sends .env away."
+  const { rerender } = render(<CommandRow command={judgeCard()} />)
+  expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
+  expect(screen.getByText(line)).toBeInTheDocument()
+  rerender(
+    <CommandRow
+      command={judgeCard({ status: 'exited', exit_code: 0, judged: judged({ kind: 'risk', verdict: 'fine' }) })}
+    />,
+  )
+  expect(screen.queryByText(/KOLONİ's judge/)).toBeNull()
+})
+
+test('a command a code limit kept from running says “Not run” and why; what KOLONİ saw is under a judged one', () => {
+  const limited = judged({ kind: 'risk', verdict: 'refuse', why: 'it changes .koloni', not_run: true })
+  const { rerender } = render(<CommandRow command={command('k', 'r', { status: 'refused', judged: limited })} />)
+  expect(screen.getByText('Not run: it changes .koloni')).toBeInTheDocument()
+  const saw = judged({
+    kind: 'risk',
+    verdict: 'refuse',
+    why: 'It reads a key.',
+    facts: ['it names a file named like a secret: [".env"]'],
+  })
+  rerender(<CommandRow command={command('k', 'r', { status: 'refused', judged: saw })} />)
+  expect(screen.getByText("KOLONİ's judge refused: It reads a key.")).toBeInTheDocument()
+  expect(screen.getByText('KOLONİ saw: it names a file named like a secret: [".env"]')).toBeInTheDocument()
+  const unlooked = judged({
+    kind: 'risk',
+    verdict: 'unasked',
+    why: "KOLONİ's judge could not look (it did not answer in time): it ran on the agent's own reading",
+  })
+  rerender(<CommandRow command={command('k', 'r', { status: 'exited', exit_code: 0, judged: unlooked })} />)
+  expect(
+    screen.getByText(/could not look \(it did not answer in time\): it ran on the agent's own reading/),
+  ).toBeInTheDocument()
 })

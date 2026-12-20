@@ -10,13 +10,13 @@ This project and The app are gone). See [Settings](../settings.md).
 | Section | Settings |
 |---|---|
 | **How agents work** | Answer in · Permission level · Plan first · Model · Summarise a long context at (%) · Advisor model · New preferences from your words · Show experimental features · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
-| **When you're asked** | Full auto's judge · Judge model · When you're away · Opening a sub-agent · When the judge finds a command risky · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
+| **When you're asked** | Full auto's judge · Judge model · When you're away · Opening a sub-agent · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
 | **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · A background agent runs at most (hours) |
 | **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
 | **Notifications** | Show a desktop notification |
 
 Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
-rest; where the open chat has a folder); in When you're asked, **When the judge finds a command risky**, **Agents may
+rest; where the open chat has a folder); in When you're asked, **Agents may
 delete what is disposable without asking**,
 **Longest command (minutes)**, **Hide secret files from commands** and **Planted test key (canary)**; in Limits and money
 (**More limits**), all but **Monthly budget** and **Stop the work on a message over this many tokens**; in Memory and

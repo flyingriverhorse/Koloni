@@ -29,7 +29,7 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
-from app.judge import push_judge
+from app.judge import as_json, injection, push_judge, risk_judge
 from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
     CLAUDE_AGENTS,
@@ -42,19 +42,27 @@ from app.llm.model_native import (
 from app.llm.model_session import PREFIX
 from app.shapes.serialize import command_event, file_change_out
 from app.shell import disposable
-from app.shell.cards import CLI_ASKED
-from app.shell.command_runner import CARRY_ON, refused_by_rule, rejected
+from app.shell.command_facts import (
+    CLI_REASON,
+    CWD_ELSEWHERE,
+    OUTSIDE_HERE,
+    READ_ONLY,
+    SECRET_NAMED,
+    STEERS,
+    context_fact,
+)
+from app.shell.command_runner import CARRY_ON, refused_by_rule
 from app.shell.commands import (
     harms,
     reaches_shared_git,
     search_reason,
     sends_canary,
     switches_branch,
-    web_off_reason,
     with_cwd,
 )
 from app.shell.scratch_delete import scratch_delete_only
-from app.teams.team import quoted, reads_only
+from app.shell.web_reach import web_off_reason
+from app.teams.team import reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
     HARD_LINK,
@@ -90,10 +98,10 @@ READ_ONLY_WRITE = (
 # What a CLI's own tool is refused with (`AgentRunner._approve`), and KOLONİ's edit a user
 # declined: each a no to that action, not to the task.
 NO_COMMANDS = "do not run it another way. " + CARRY_ON
-# Why a command of a CLI that reports no cwd is asked at every level (`_approve`, `cwd_from`).
+# What the judge is told of a command of a CLI that reports no cwd but names one (`_approve`,
+# `cwd_from`).
 CWD_NOT_KNOWN = (
-    "it names a folder to run in (cwd: {cwd}), which this CLI does not report and "
-    "KOLONİ cannot check"
+    "it names a folder to run in ({cwd}), which this CLI does not report and KOLONİ cannot check"
 )
 NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
 # Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
@@ -129,6 +137,7 @@ KOLONI_IN_SEARCH = (
     "search a narrower folder that leaves it out"
 )
 
+REASON_CHARS = 1000  # of a CLI's reason for its command, as the judge is told it (`_cli_facts`)
 CARD_CHARS = 20_000  # of a question asked in words (`_ask_leave`): longer, it is refused
 
 
@@ -182,6 +191,34 @@ def _profiles_reached(
         for one in secret_files(root)
         if browser_own(one.casefold().split("/")) and browser_profile.reached(rel, one, glob)
     ]
+
+
+def _cli_facts(
+    given: dict, root: Path, inside: Callable[[str], tuple[Path, str | None]]
+) -> list[tuple[str, str]]:
+    """What the judge is told of a CLI's own command beside its line (`_approve_command`): its
+    reason, a cwd it names that it does not report, the paths it says it touches."""
+    # Why it asks (Codex: to leave its sandbox, say) and where it says the command runs are
+    # told to the judge (its reason as its agent's words, never read for anything else).
+    asked = given.get("reason")
+    facts: list[tuple[str, str]] = []
+    if isinstance(asked, str) and asked:
+        facts.append(context_fact("cli", CLI_REASON, asked[:REASON_CHARS]))
+        if injection.scan(asked, "command"):  # (the only model text inside a fact)
+            facts.append(("orders", risk_judge.ORDERS["reason"]))
+    if isinstance(given.get("koloni_cwd"), str):
+        facts.append(("outside", CWD_NOT_KNOWN.format(cwd=as_json(given["koloni_cwd"]))))
+    # What it says the command touches (Copilot: possiblePaths): each path judged as a read or
+    # a write of it would be, each a fact.
+    for one in [p for p in given.get("paths") or [] if isinstance(p, str) and p]:
+        relative = inside(one)[1]
+        if relative is None:
+            facts.append(context_fact("outside", OUTSIDE_HERE, names=[one]))
+        elif secret_named(one, relative):
+            facts.append(context_fact("secret", SECRET_NAMED, names=[relative]))
+        elif given.get("writes") and stands_over_later_turns(Workspace(root), relative):
+            facts.append(context_fact("steering", STEERS, names=[relative]))
+    return facts
 
 
 class ApprovalsMixin:
@@ -317,12 +354,8 @@ class ApprovalsMixin:
         who = getattr(ctx.model, "label", "Claude Code")  # (Codex asks here too)
         # (Claude Code's input is the model's own - a `cwd` it writes there
         # is no report of where the command runs, and is not read as one: `cwd_from`. But it
-        # goes back to the CLI as it came, which may run the command there: a card at every
-        # level, by its reason - KOLONİ's own, with the folder named, never a "reason" the
-        # model wrote beside it.)
-        # shortcut: on any other card of theirs a "reason" key in the model's input is still
-        # shown as the reason (`_approve_command`: asked all the same, in the model's words);
-        # read it from Codex's protocol alone if a card is seen to say what the model wants.
+        # goes back to the CLI as it came, which may run the command there: the judge is told
+        # (`koloni_cwd`), with the folder named - never a "reason" the model wrote beside it.)
         if (
             tool in CLAUDE_RUNS
             and "cwd" in given
@@ -330,7 +363,7 @@ class ApprovalsMixin:
         ):
             given = {
                 **{key: value for key, value in given.items() if key != "cwd"},
-                "reason": CWD_NOT_KNOWN.format(cwd=quoted(str(given["cwd"])[:80])),
+                "koloni_cwd": str(given["cwd"])[:80],
             }
 
         def deny(why: str, fixed: bool = False) -> dict:
@@ -552,34 +585,8 @@ class ApprovalsMixin:
                 f"KOLONİ judges {tool} by the command it runs, and this one names none", fixed=True
             )
         command = given["command"]
-        # Why it asks (Codex: to leave its sandbox, say) and where it says the command
-        # runs are shown with it; either makes it a card at every level. (Out of a working copy
-        # is out of the folder it works in.) Its words are shown, never read for the family its
-        # card is counted in (`cards`).
-        asked, cwd = given.get("reason"), given.get("cwd")
-        reason = None
-        # What it says the command touches (Copilot: possiblePaths): each path
-        # judged as a read or a write of it would be, and a hit is its reason.
-        # shortcut: a path in a folder the project also works in is a card too, where a
-        # read or write there may not be; judge it by `_native_outside` if that is wanted.
-        for one in [p for p in given.get("paths") or [] if isinstance(p, str) and p]:
-            relative = inside(one)[1]
-            reason = reason or (
-                f"it names {one}, outside the folder it works in"
-                if relative is None
-                else f"it names {relative}, a secret file"
-                if secret_named(one, relative)
-                else f"it may write {relative}, which tells later turns what they may do"
-                if given.get("writes") and stands_over_later_turns(Workspace(root), relative)
-                else None
-            )
-        # (Its paths are read from where it says it runs: a part's folder, say.)
-        searched = await asyncio.to_thread(
-            search_reason,
-            command,
-            root,
-            str(inside(cwd)[0]) if isinstance(cwd, str) and cwd else ".",
-        )
+        cwd = given.get("cwd")
+        facts = _cli_facts(given, root, inside)
         # Where it runs when it names no cwd: the root (Claude Code's Bash tool alone, measured;
         # not its PowerShell or Monitor, nor a sub-agent of its own - `under` -, which may
         # start elsewhere; and a Copilot command KOLONİ read to start a new shell in the project -
@@ -592,29 +599,35 @@ class ApprovalsMixin:
         at_root = new_shell and (copy is None or given.get("at_root") is True)
         unnamed = "." if under is None and (kind == "root" and tool == "Bash" or at_root) else None
         claimed = kind == "model" and isinstance(cwd, str) and bool(cwd)
-        if claimed and not searched:
-            searched = await asyncio.to_thread(search_reason, command, root, ".")
-        # Web off first: Codex's own reason for wanting the network says nothing of it. An
-        # address the CLI says it may reach (Copilot's possibleUrls) counts as in the line.
+        # (a share's or a device's folder is never looked at - a share would be dialled: the
+        # judge is told where it runs by its words alone, `CWD_ELSEWHERE`)
+        far = isinstance(cwd, str) and far_or_device(cwd)
+        # (Its paths are read from where it says it runs: a part's folder, say.)
+        here = str(inside(cwd)[0]) if isinstance(cwd, str) and cwd and not (claimed or far) else "."
+        facts += await self._searched(command, root, here)
+        # An address the CLI says it may reach (Copilot's possibleUrls) counts as in the line.
         urls = [one for one in given.get("urls") or [] if isinstance(one, str)]
         web_off = web_off_reason(" ".join([command, *urls]), self._off())
         where = inside(cwd)[1] if isinstance(cwd, str) and cwd else "."
         # (Judged in its folder, as in the project: the path to the project names no protected
-        # folder. One out of it is asked at every level anyway: judged as the CLI gave it.)
+        # folder. One out of it is judged as the CLI gave it, and the judge told so.)
         at = (cwd if where is None else where) if isinstance(cwd, str) and cwd else unnamed
+        at = None if far else at
         # (Live: `rm -rf .koloni/tmp/w2` of Claude Code's Bash asked, where KOLONİ's own
         # command did not. A delete only in the scratch is no harm where it is known to run at
-        # the project's own root - not a copy's, nor a cwd the model wrote: `_harm_asks`. Nor
-        # Copilot's in a new shell, never put to the user: 1.0.67 has no sandbox, and a link a
-        # script makes there after the ask is followed - `scratch_delete_only`.)
+        # the project's own root - not a copy's, nor a cwd the model wrote. Nor Copilot's in a
+        # new shell: 1.0.67 has no sandbox, and a link a script makes there after the look is
+        # followed - `scratch_delete_only`.)
         scratch_of = (
             str(root)
             if at in ("", ".") and copy is None and not claimed and (not new_shell)
             else None
         )
-        # One that names a folder to read in only by its full path is asked about, as
-        # KOLONİ's own commands are.
-        always = self._read_named(ctx, command) is not None or where is None
+        if where is None:
+            facts.append(context_fact("outside", CWD_ELSEWHERE, names=[str(cwd)]))
+        # One that names a folder to read in only by its full path: the judge is told.
+        if (read_only := self._read_named(ctx, command)) is not None:
+            facts.append(context_fact("outside", READ_ONLY, names=[str(read_only)]))
         # What of a delete is disposable, as for KOLONİ's own commands - only where its folder is
         # known, and not by its model's word; nor by the folder GitHub Copilot CLI reports, which
         # may be that of a shell it keeps, moved since - only where KOLONİ's own word put it
@@ -631,44 +644,15 @@ class ApprovalsMixin:
             disposable.cli_shell(cli, tool),
         )
         free = bool(found and found["allowed"])
-        ours = (  # (KOLONİ's own reason, where it has one)
-            web_off
-            or reason
-            or searched
-            or (
-                self._in_copy_asks(ctx, command, bool(copy.links), copy.root, where)
-                if copy is not None and not free
-                else ""
-            )
-            or self._branch_asks(ctx, command, copy is not None)
-            or (self._shared_install(ctx, command, copy is not None and bool(copy.links)))
-        )
-        before = web_off or asked or ours
-        night = (
-            ""
-            if before or free
-            else (self._harm_asks(ctx, command, at, scratch_of))
-            or (self._harm_asks(ctx, command, None) if claimed else "")
-        )
-        # Full auto's judge: a card, or its refusal (where it runs: its copy, else the project)
-        night, judged = await self._risk_judged(
+        facts += self._command_context(
             ctx,
             command,
-            at,
-            copy.root if copy is not None else root,
-            (night, None),
-            exempt=bool(before or free or always) or "run_command" not in ctx.tools,
-            known=at is not None and not claimed,
-            spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
-            cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
+            where,
+            self._works_in(ctx) if copy else None,
+            bool(copy and copy.links),
+            copy.root if copy is not None else None,
         )
-        reason = before or night
-        why = (ours or night or CLI_ASKED) if asked else reason
-        noted = {
-            "command": command,
-            **({"reason": reason} if reason else {}),
-            **({"cwd": cwd} if cwd else {}),
-        }
+        noted = {"command": command, **({"cwd": cwd} if cwd else {})}
         if "run_command" not in ctx.tools:
             self._note(
                 ctx,
@@ -686,17 +670,29 @@ class ApprovalsMixin:
                 + (READ_ONLY_READS if reads_only(ctx.model, ctx.tools) else NO_COMMANDS),
                 fixed=True,
             )
+        # Web off on the Tools page, a change of `.koloni`, a stop of KOLONİ: never run; else Full
+        # auto's judge (where it runs: its copy, else the project).
+        seen = copy.root if copy is not None else root
+        judged = await self._limited(command, at, urls, seen) or await self._risk_judged(
+            ctx,
+            command,
+            at,
+            seen,
+            facts,
+            exempt=free,
+            known=at is not None and not claimed,
+            spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
+            cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
+            scratch=scratch_of,
+        )
         call_id = self._note(ctx, transcript, "run_command", noted, None, None, parent=under)
-        on_disk = copy.root if copy is not None else root  # (on its card: why, a push's names)
-        await self._why_on(ctx, call_id, command, None if claimed else at, on_disk, reason, judged)
+        await self._why_on(ctx, call_id, command, None if claimed else at, seen, "", judged)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,
             ctx.agent_id,
             call_id,
             command,
-            always=always or bool(reason),
-            held=bool(searched),
             web_off=bool(web_off),
             # (One out of the folder it works in: as the CLI gave it. Where it gave none:
             # `unnamed` - "." for Claude Code's Bash tool, whose every call starts in the project
@@ -704,18 +700,14 @@ class ApprovalsMixin:
             # one whose shell may stand anywhere: its PowerShell and Monitor, Codex or agy
             # without one, and Copilot's other commands - its 1.0.91 sends no cwd
             # (measured 24 Oct 2026). Its paths are then judged at the root all the same, and a
-            # line that begins with a `cd` into the scratch is a card: `with_cwd`.)
+            # line that begins with a `cd` into the scratch is judged so: `with_cwd`.)
             cwd=(where if where is not None else cwd) if isinstance(cwd, str) and cwd else unnamed,
             judgement=judged,
             disposable=found,
-            why=why or "",
+            seen=seen,
         )
         if not allowed:
-            said = (
-                refused_by_rule(judged)
-                if judged and judged["verdict"] == "refuse"
-                else rejected(command)
-            )
+            said = refused_by_rule(judged or {}, command)
             self._set_call(ctx.cid, call_id, status="denied", result=said, ended_at=now())
             return deny(said, fixed=True)
         if (earlier := watch.commands.get(use_id)) is not None:

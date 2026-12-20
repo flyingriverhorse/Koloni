@@ -33,7 +33,7 @@ package: `app/shell/commands.py` is imported as `from app.shell import commands`
 | Package | What it is for | Main modules |
 |---|---|---|
 | `llm/` | Talking to models and CLIs. The API clients, the CLI drivers, which provider runs a role, the catalogue of models and what a plan has left. | `model_client.py` (OpenAI-compatible), `model_anthropic.py` (the Anthropic Messages API), `model_cli.py` (a CLI as one step per model step), `model_session.py` (a CLI session whose only tools are KOLONİ's, over MCP), `model_native.py` (a CLI with its own tools), `model_agy.py` (agy), `providers.py` (which one runs a role), `cli_surface.py` (the version and protocol of each CLI KOLONİ runs, and whether it was measured), `mcp_bridge.py` (the small program a CLI starts as its MCP server, which relays to KOLONİ's own tools), `limits.py` |
-| `shell/` | Shell commands: which ones ask, why a card is asked, running one, and the checks on deletes and secrets. | `commands.py`, `command_runner.py`, `cards.py`, `disposable.py` (whether a delete is disposable) |
+| `shell/` | Shell commands: how a line is read, what KOLONİ tells Full auto's judge of it and the few limits kept in code (`command_facts.py`), running one, and the checks on deletes and secrets. | `commands.py`, `command_facts.py`, `command_runner.py`, `cards.py`, `disposable.py` (whether a delete is disposable) |
 | `judge/` | Full auto's judges and what goes on record of your words. The package itself holds what of your words a judge reads (`said`, `sections`) and which judge models are measured for which question. | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
 | `checked/` | What KOLONİ reads of an answer's record with no model (since 0.2.1 it runs no checks of its own): the changed files' kinds, the commands and test runs an agent made and the line under its report (`ledger.did`), a failing run's tests (`inspect_failure`), and the API Orchestrator's `wait_for_ci`. | `ledger.py`, `proof.py`, `did_grades.py`, `failures.py`, `ci_checks.py` |
 | `nights/` | Decided for you (`decisions.py`), Change and redo (`redo.py`), Not done (`not_done.py`) - the parts of ☾ Away's package that were never the night. Its runner, rules, parked cards and clock went in 0.2.0; an older night's rows (`away_runs`, `parked`) stay as a record nothing reads. | `decisions.py`, `redo.py`, `not_done.py` |
@@ -67,7 +67,7 @@ Events reach the page over server-sent events, per conversation.
 3. The Orchestrator (the Lead role) works with its tools and may open sub-agents, each on a git branch of
    its own (where git can hold none, in the project itself). In a chat written to from the page it goes on
    at once, and its answer can end while they work.
-4. Anything that needs the user becomes a card; the agent that asked waits for the answer.
+4. Anything that needs the user becomes a card (a command never: Full auto's judge looks at it); the agent that asked waits for the answer.
 5. A finished sub-agent's work waits on its card until the Orchestrator's `take_in` or the user's **Merge**
    takes it in; its report wakes a new answer (a new run) once the answer that opened it has ended.
 6. Every step is recorded, and the canvas draws the answer from that record.

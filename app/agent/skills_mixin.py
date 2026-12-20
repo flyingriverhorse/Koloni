@@ -15,7 +15,8 @@ from app.agent.ctx import Ctx
 from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
 from app.llm import catalog, models_dev
-from app.shell.commands import web_off_reason
+from app.shell.command_facts import SKILL_ASKED, SKILL_CHANGED, context_fact
+from app.shell.web_reach import web_off_reason
 from app.teams.roles import find_role, tools_off
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
@@ -173,10 +174,14 @@ class SkillsMixin:
         text = data[:MAX_READ_BYTES].decode("utf-8", "replace")
         return text + ("\n[cut short: the file is longer]" if len(data) > MAX_READ_BYTES else "")
 
-    def _skill_script(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[dict, bool]:
+    def _skill_script(
+        self: "AgentRunner", ctx: Ctx, args: dict
+    ) -> tuple[dict, bool, list[tuple[str, str]]]:
         """The command a skill's script runs as, and whether it has the user's leave to run
         without asking: the skill's, for a script that is still what was copied.
-        The result is ({"command": ...}, leave). The leave holds only where the user gave it for
+        The result is ({"command": ...}, leave, facts): the facts the judge is told where it has
+        no leave - the skill changed since it was copied, or its user keeps each run looked at
+        (S7 of the security re-check). The leave holds only where the user gave it for
         the skill's scripts, no file of the skill has changed since it was copied, and web is not
         off for a script whose line reaches the internet; the line is judged by its path only, a
         script that fetches is not seen. ToolError where the role has no run_command, the script
@@ -194,12 +199,12 @@ class SkillsMixin:
         # Nor while web is off for one whose line reaches the internet.
         # shortcut: by its line, which is only its path - a script that fetches is not seen.
         line = skills.script_line(skill.folder, script)
-        leave = (
-            skill.scripts_run_unasked
-            and skills.unchanged(skill.folder, skill.hashes)
-            and (not web_off_reason(line, self._off()))
-        )
-        return {"command": line}, leave
+        same = skills.unchanged(skill.folder, skill.hashes)
+        leave = skill.scripts_run_unasked and same and (not web_off_reason(line, self._off()))
+        facts = [] if same else [context_fact("skill", SKILL_CHANGED, skill.name)]
+        if not skill.scripts_run_unasked:
+            facts.append(context_fact("skill", SKILL_ASKED, skill.name))
+        return {"command": line}, leave, facts
 
     async def _add_skill(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict

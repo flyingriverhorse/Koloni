@@ -10,16 +10,18 @@ import pytest
 
 import app.llm.model_native
 from app.agent.tiers_mixin import REFUSED_LAST
+from app.judge.risk_judge import REFUSED
 from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
+from app.shell.command_facts import CWD_ELSEWHERE, SECRET_NAMED
+from app.shell.command_runner import refused_by_rule
 from app.workspace import SECRET_CARD
-from tests.conftest import scaled
+from tests.judged_helpers import LineJudge, judge_on, looked
 from tests.kept_helpers import patch_role, spawn
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import nothing_was_asked
-from tests.test_codex_app_server_scenarios import ADD_B, card_for, heredoc, proposed, watched
+from tests.test_codex_app_server_scenarios import ADD_B, heredoc, proposed, watched
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_secret_read import next_pending
 from tests.test_spawn import begin, step
@@ -47,10 +49,27 @@ def hello(project_dir):
     return (project_dir / "hello.py").read_text(encoding="utf-8")
 
 
-# --- 1. A command that harms is a card ----------------------------------------------------
+def judged(client, verdicts=None, default="risky"):
+    """Full auto's judge on this app, a scripted model answering by the line (`LineJudge`): here
+    "risky" unless `verdicts` says else (0.2.1: no command card - its "risky" refuses a line)."""
+    return judge_on(client, LineJudge(verdicts, default))
 
 
-def test_a_copilot_command_that_deletes_is_a_card_and_runs_once_approved(
+def refused(snap, line):
+    """`line`'s row, refused by the judge, and its agent told so (`REFUSED`, in its words for a
+    line that writes a file or applies a patch: `refused_by_rule`)."""
+    (row,) = [c for c in snap["commands"] if c["command"] == line]
+    told = next(t for t in snap["tool_calls"] if t["id"] == row["tool_call_id"])["result"]
+    assert row["status"] == "refused" and told.startswith(refused_by_rule({}, line)), (row, told)
+    assert told.startswith(REFUSED.split(" Do not")[0]), told
+    return row
+
+
+# --- 1. A command that harms is judged --------------------------------------------------------
+
+
+@pytest.mark.judge
+def test_a_copilot_command_that_deletes_is_judged_and_runs_on_its_fine(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -62,25 +81,19 @@ def test_a_copilot_command_that_deletes_is_a_card_and_runs_once_approved(
         ],
         **P4,
     )
+    judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"], asked["origin"]) == (
-        "proposed",
-        "rm -rf build",
-        "cli",
-    )
-    assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("hook", APPROVE)]
-    (done,) = snap["commands"]  # one record: the card is the command
-    assert (done["status"], done["exit_code"]) == ("exited", 0)
-    assert done["output"].strip() == "2 passed"
+    assert answers(copilot_native) == [("hook", APPROVE)] and judge.asked == ["rm -rf build"]
+    (done,) = snap["commands"]  # one record: the judged line is the command
+    assert (done["status"], done["exit_code"], done["origin"]) == ("exited", 0, "cli")
+    assert done["output"].strip() == "2 passed" and looked(client, done["id"])["verdict"] == "fine"
     assert (project_dir / "ran.txt").exists()
 
 
-def test_a_copilot_command_that_deletes_rejected_on_its_card_never_runs(
+@pytest.mark.judge
+def test_a_copilot_command_that_deletes_refused_by_the_judge_never_runs(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -88,18 +101,17 @@ def test_a_copilot_command_that_deletes_rejected_on_its_card_never_runs(
     client, provider = copilot_native(
         [{"shell": "rm -rf build", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
     )
+    judged(client)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"  # a rejection carries the turn on
+    assert snap["runs"][0]["status"] == "completed"  # a refusal carries the turn on
     assert answers(copilot_native) == [("hook", REJECT)]
     assert not (project_dir / "ran.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    refused(snap, "rm -rf build")
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
 
 
-# --- 2. Full auto: only what is asked at every level is a card ------------------------------
+# --- 2. Full auto: only what the judge is asked of waits on it --------------------------------
 
 
 def test_at_full_auto_an_ordinary_command_is_approved_unasked(
@@ -116,7 +128,8 @@ def test_at_full_auto_an_ordinary_command_is_approved_unasked(
     assert [c["status"] for c in snap["commands"]] == ["exited"]
 
 
-def test_at_full_auto_a_command_and_a_read_of_a_secret_are_cards(
+@pytest.mark.judge
+def test_at_full_auto_a_command_naming_a_secret_is_judged_and_a_read_of_one_is_a_card(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -130,15 +143,15 @@ def test_at_full_auto_a_command_and_a_read_of_a_secret_are_cards(
             {"say": "ok"},
         ]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == ("type .env", "proposed")
-    client.post(f"/api/commands/{asked['id']}/reject")
     # its own view tool reading the secret waits on the card KOLONİ's read_file has (slice 88)
     card = next_pending(client, cid, set())
     assert card["name"] == "read_file" and card["why_asked"] == SECRET_CARD
     client.post(f"/api/tool-calls/{card['id']}/reject", headers=ORIGIN)
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    refused(snap, "type .env")
+    assert judge.facts["type .env"] == [SECRET_NAMED.format(names=json.dumps([".env"]))]
     # (hello.py is read without a card)
     assert answers(copilot_native) == [("shell", REJECT), ("read", REJECT), ("read", APPROVE)]
 
@@ -650,7 +663,8 @@ def test_without_file_edits_a_write_elsewhere_than_it_names_is_rejected(
     assert len(declined) == 2 and all("another file" in t["result"] for t in declined)
 
 
-def test_a_command_it_says_runs_outside_the_project_is_a_card_even_at_full_auto(
+@pytest.mark.judge
+def test_a_command_it_says_runs_outside_the_project_is_judged_with_that_fact_at_full_auto(
     copilot_native,
     wait_run,
     project_dir,
@@ -661,14 +675,15 @@ def test_a_command_it_says_runs_outside_the_project_is_a_card_even_at_full_auto(
     client, provider = copilot_native(
         [{"shell": "pytest -q", "cwd": str(elsewhere)}, {"say": "ok"}]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert asked["status"] == "proposed"
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    refused(snap, "pytest -q")
+    assert CWD_ELSEWHERE.format(names=json.dumps([str(elsewhere)])) in judge.facts["pytest -q"]
     assert answers(copilot_native) == [("shell", REJECT)]
 
 
+@pytest.mark.judge
 def test_a_command_is_judged_in_the_folder_it_says_it_runs_in_even_at_full_auto(
     copilot_native,
     wait_run,
@@ -680,11 +695,11 @@ def test_a_command_is_judged_in_the_folder_it_says_it_runs_in_even_at_full_auto(
     client, provider = copilot_native(
         [{"shell": line, "cwd": str(project_dir / ".claude")}, {"say": "ok"}]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, line)
-    assert asked["cwd"] == ".claude"
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert refused(snap, line)["cwd"] == ".claude"
+    assert any("steers later answers" in one for one in judge.facts[line]), judge.facts
     assert answers(copilot_native) == [("shell", REJECT)]
 
 
@@ -692,7 +707,8 @@ def test_a_command_is_judged_in_the_folder_it_says_it_runs_in_even_at_full_auto(
 # (1.0.91 says no resolvedWorkingDirectory; it says possiblePaths, measured 24 Oct 2026.)
 
 
-def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_auto(
+@pytest.mark.judge
+def test_a_command_naming_a_secret_outside_or_a_standing_file_is_judged_with_that_fact(
     copilot_native,
     wait_run,
     project_dir,
@@ -701,6 +717,11 @@ def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_
     (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
+    lines = {
+        "Get-Content .env": "it names a file named like a secret",
+        "Get-ChildItem x": "it names a path outside the folder it works in",
+        "echo on > .github/x.yml": "steers later answers",
+    }
     client, provider = copilot_native(
         [
             {"shell": "Get-Content .env", "paths": [".env"]},
@@ -709,33 +730,24 @@ def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_
             {"say": "ok"},
         ]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
-    for number, why in enumerate(("secret", "outside", "later turns")):
-        for _ in range(500):
-            waiting = [
-                c
-                for c in client.get(f"/api/conversations/{cid}").json()["commands"]
-                if c["status"] == "proposed"
-            ]
-            if waiting:
-                break
-            time.sleep(0.02)
-        (card,) = waiting
-        client.post(f"/api/commands/{card['id']}/reject")
-        calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
-        assert why in json.loads(calls[number]["arguments"])["reason"], calls[number]
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    for line, fact in lines.items():
+        refused(snap, line)
+        assert any(fact in one for one in judge.facts[line]), (line, judge.facts)
     assert answers(copilot_native) == [("shell", REJECT)] * 3
     assert not (project_dir / ".github").exists()
 
 
+@pytest.mark.judge
 @pytest.mark.usefixtures("p3_natively_where_it_asks")
-def test_copilots_read_only_word_never_lets_through_a_command_koloni_asks(
+def test_copilots_read_only_word_never_lets_through_a_command_koloni_judges(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    """K-copilot-ayristirma: Copilot's "read-only" never lets one through that KOLONİ would ask
+    """K-copilot-ayristirma: Copilot's "read-only" never lets one through that KOLONİ would judge
     (at Full auto: a delete)."""
     client, provider = copilot_native(
         [
@@ -744,21 +756,11 @@ def test_copilots_read_only_word_never_lets_through_a_command_koloni_asks(
             {"say": "ok"},
         ]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    for command in ("rm -rf build",):
-        for _ in range(500):
-            waiting = [
-                c
-                for c in client.get(f"/api/conversations/{cid}").json()["commands"]
-                if c["status"] == "proposed"
-            ]
-            if waiting:
-                break
-            time.sleep(0.02)
-        (card,) = waiting
-        assert card["command"] == command
-        client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    refused(snap, "rm -rf build")
+    assert judge.asked == ["rm -rf build"]
     assert answers(copilot_native) == [("shell", APPROVE), ("shell", REJECT)]
 
 
@@ -784,10 +786,11 @@ def test_a_command_naming_only_ordinary_paths_runs_unasked_at_full_auto(
     nothing_was_asked(snap, statuses)
 
 
-# --- 12. Asking to go outside its sandbox is a card at every level (K-sandbox-disari) -----------
+# --- 12. Asking to go outside its sandbox: judged, its reason a fact (K-sandbox-disari) ---------
 
 
-def test_at_full_auto_a_command_or_a_read_asking_to_leave_its_sandbox_is_a_card(
+@pytest.mark.judge
+def test_at_full_auto_a_command_asking_to_leave_its_sandbox_is_judged_and_a_read_is_a_card(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -799,17 +802,18 @@ def test_at_full_auto_a_command_or_a_read_asking_to_leave_its_sandbox_is_a_card(
             {"say": "ok"},
         ]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert asked["status"] == "proposed"
-    client.post(f"/api/commands/{asked['id']}/reject")
     read = question(client, cid, 1)
     assert "outside the readable paths" in read["question"]
     client.post(f"/api/questions/{read['id']}/answer", json={"answer": "Deny"}, headers=ORIGIN)
     snap = wait_run(client, cid, run_id)
+    refused(snap, "pytest -q")
+    assert any('"the sandbox blocked it"' in one for one in judge.facts["pytest -q"])
     assert answers(copilot_native) == [("shell", REJECT), ("read", REJECT)]
-    call = json.loads(snap["tool_calls"][0]["arguments"])
-    assert call["reason"] == "the sandbox blocked it"
+    # (its reason, its agent's words, kept with the record as a fact - no card shows it now)
+    (asked,) = snap["commands"]
+    assert any('"the sandbox blocked it"' in one for one in looked(client, asked["id"])["facts"])
 
 
 def test_a_command_with_no_exit_code_is_no_success_and_a_python_its_sandbox_kept_is_blocked(
@@ -913,12 +917,13 @@ def test_at_full_auto_copilots_powershell_patch_is_taken_as_a_patch_without_a_ca
     assert hello(project_dir) == "print('hello')\n"
 
 
-def test_a_powershell_patch_copilot_asks_to_run_outside_its_sandbox_stays_a_command_card(
+@pytest.mark.judge
+def test_a_powershell_patch_copilot_asks_to_run_outside_its_sandbox_stays_a_judged_command(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # (Its shell still starts: what makes a command a card at every level makes this one.)
+    # (Its shell still starts: what has a command judged makes this one a command too.)
     client, provider = copilot_native(
         [
             {
@@ -929,16 +934,17 @@ def test_a_powershell_patch_copilot_asks_to_run_outside_its_sandbox_stays_a_comm
             {"say": "ok"},
         ]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider)  # full_auto
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["command"] == here_string(ADD_B) and asked["status"] == "proposed"
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    refused(snap, here_string(ADD_B))
+    assert judge.asked == [here_string(ADD_B)]
     assert answers(copilot_native) == [("shell", REJECT)] and not (project_dir / "b.py").exists()
 
 
+@pytest.mark.judge
 @pytest.mark.usefixtures("p3_natively_where_it_asks")
-def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
+def test_copilots_powershell_patch_with_a_second_command_stays_a_judged_command(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -947,11 +953,11 @@ def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     client, provider = copilot_native(
         [{"shell": command, "touches": {"hello.py": "x"}}, {"say": "ok"}]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == (command, "proposed")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    refused(snap, command)
+    assert judge.asked == [command]
     assert answers(copilot_native) == [("shell", REJECT)] and hello(project_dir) != "x"
 
 
@@ -1094,6 +1100,7 @@ def test_after_a_command_that_may_move_copilots_shell_a_patch_is_asked_as_a_comm
     assert [c["command"] for c in snap["commands"]] == [before, here_string(ADD_B)]
 
 
+@pytest.mark.judge
 @pytest.mark.usefixtures("p3_natively_where_it_asks")
 @pytest.mark.parametrize("shell_type", [None, "cmd"])
 def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
@@ -1102,7 +1109,7 @@ def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
     project_dir,
     shell_type,  # noqa: F811
 ):
-    # (its file under .github: as a command it is a card at Full auto, as a patch a file card)
+    # (its file under .github: as a command it is judged at Full auto, as a patch a file card)
     command = here_string(ADD_B.replace("b.py", ".github/b.py"))
     client, provider = copilot_native(
         [
@@ -1110,11 +1117,11 @@ def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
             {"say": "ok"},
         ]
     )
+    judge = judged(client)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert asked["command"] == command
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    refused(snap, command)
+    assert judge.asked == [command] and snap["questions"] == []
 
 
 @pytest.mark.parametrize(
@@ -1141,222 +1148,6 @@ def test_copilots_bash_heredoc_is_a_patch_only_where_its_shell_is_bash(
     snap = wait_run(client, cid, run_id)
     assert [c["command"] for c in snap["commands"]] == ([] if patch else [heredoc(ADD_B)])
     assert "write_file" in [t["name"] for t in snap["tool_calls"]]  # (asked, or changed by it)
-
-
-# --- 13. A command in a shell it starts anew runs at the project (k-copilot-cd) ---------------
-# (Copilot 1.0.67: a call that names no shellId gets a new shell at the session's folder.)
-
-SCRATCH_LINE = "cd .koloni/tmp/w2; python a.py"
-SCRATCH_DELETE = "Remove-Item -Recurse -Force .koloni/tmp/w2"
-CONTROL = "cd .koloni/tmp/w2; python b.py"  # (each card's control: from a new shell, unasked)
-# (A version whose shell was measured, `model_native.SHELL_READ`, and that runs natively: its
-# protocol-3 version measured, `cli_surface.json`.)
-READ = "1.0.105"
-
-
-def scratch(project_dir):
-    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
-
-
-def control_ran(snap):
-    assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"][:1]] == [
-        (CONTROL, ".", "exited")
-    ]
-
-
-@pytest.mark.parametrize(
-    "args",
-    [{}, {"description": "Run it", "mode": "sync", "initial_wait": 30, "detach": False}],
-    ids=["its-command-alone", "as-a-model-calls-it"],
-)
-def test_at_full_auto_work_in_the_scratch_from_a_new_shell_runs_unasked(
-    args,
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    scratch(project_dir)
-    client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE, "args": args}, {"say": "ok"}], version=READ
-    )
-    statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", APPROVE)]
-    nothing_was_asked(snap, statuses)
-    assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
-        (SCRATCH_LINE, ".", "exited")
-    ]
-
-
-def test_from_a_new_shell_a_delete_in_the_scratch_is_still_a_card(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (Never put to the user: 1.0.67 has no sandbox, and a junction a script makes there after
-    # the ask is followed by the delete - `commands.scratch_delete_only`.)
-    scratch(project_dir)
-    client, provider = copilot_native(
-        [{"shell": CONTROL}, {"shell": SCRATCH_DELETE}, {"say": "ok"}], version=READ
-    )
-    cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, SCRATCH_DELETE)
-    assert (asked["cwd"], asked["danger"]) == (".", "Deletes files or disks.")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", APPROVE), ("shell", REJECT)]
-    control_ran(snap)
-
-
-def test_a_new_shell_is_kolonis_own_word_never_one_copilot_or_its_model_sends(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (A "new_shell" in its request is not read, nor one in its model's arguments: a key not
-    # known, its shell not known to be new - `_permit` writes KOLONİ's own last.)
-    scratch(project_dir)
-    client, provider = copilot_native(
-        [
-            {
-                "ask": {
-                    "kind": "shell",
-                    "fullCommandText": SCRATCH_LINE,
-                    "shellType": "powershell",
-                    "new_shell": True,
-                    "at_root": True,
-                },
-                "tool": "powershell",
-                "args": {"command": SCRATCH_LINE, "new_shell": True, "at_root": True},
-            },
-            {"say": "ok"},
-        ],
-        version=READ,
-    )
-    cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, SCRATCH_LINE)
-    assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)]
-
-
-@pytest.mark.parametrize(
-    "steps",
-    [
-        [{"shell": SCRATCH_LINE, "args": {"shellId": "1"}}],
-        [{"shell": "pytest -q", "args": {"shellId": "2"}}, {"shell": SCRATCH_LINE}],
-        [{"shell": SCRATCH_LINE, "args": {"shell_id": "1"}}],
-        [{"shell": SCRATCH_LINE, "args": {"session": "1"}}],
-        [{"shell": SCRATCH_LINE, "start": "after"}],
-        [{"shell": SCRATCH_LINE, "start": "none"}],
-        [{"shell": SCRATCH_LINE, "parent": "call_x"}],
-    ],
-    ids=[
-        "names-its-shell",
-        "an-earlier-call-named-one",
-        "named-another-way",
-        "a-key-not-known",
-        "start-after-the-request",
-        "no-start",
-        "in-a-sub-agent",
-    ],
-)
-def test_where_its_shell_is_not_known_to_be_new_work_in_the_scratch_is_still_a_card(
-    steps,
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    scratch(project_dir)
-    client, provider = copilot_native([{"shell": CONTROL}, *steps, {"say": "ok"}], version=READ)
-    cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, SCRATCH_LINE)
-    assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", APPROVE)] * len(steps) + [("shell", REJECT)]
-    control_ran(snap)
-
-
-@pytest.mark.parametrize(
-    "line", ["cd ..; Remove-Item -Recurse x", "cd .claude; Set-Content settings.json x"]
-)
-def test_from_a_new_shell_a_cd_out_of_the_project_or_into_a_protected_folder_is_still_a_card(
-    line,
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    scratch(project_dir)
-    client, provider = copilot_native(
-        [{"shell": CONTROL}, {"shell": line}, {"say": "ok"}], version=READ
-    )
-    cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, line)
-    assert asked["cwd"] == "." and asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", APPROVE), ("shell", REJECT)]
-    control_ran(snap)
-
-
-@pytest.mark.parametrize("told", [{"version": "1.0.103"}, {}], ids=["an-earlier-one", "another"])
-def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_card(
-    told,
-    copilot_native,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    # (By its own `status.get`; one that does not say runs the old way, `test_cli_surface`.
-    # Before the run its version is waited for, VERSION_SECONDS, a fake's start with it: at 1 s a
-    # loaded CI runner went past it, ran the old way and made no card - three times in two days.)
-    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", scaled(10.0))
-    scratch(project_dir)
-    client, provider = copilot_native([{"shell": SCRATCH_LINE}, {"say": "ok"}], **told)
-    cid, run_id = start(client, project_dir, provider)
-    asked = card_for(client, cid, SCRATCH_LINE)
-    assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)]
-
-
-@pytest.mark.parametrize(
-    "told", [{"version": READ}, P4], ids=["its-own-new-shell", "kolonis-prefix-at-its-hook"]
-)
-def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_prefix_put_it(
-    told,
-    copilot_native,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    # (Protocol 4: KOLONİ's prefix puts it at the worktree's root, judged there as a Claude Code
-    # Bash's in its worktree - Full auto runs it. Protocol 3: its own new shell was read in the
-    # project only, so in a worktree where it runs is not known - a card. K3a: the Coder works on a
-    # branch of a git project; where git holds none it works in the project itself.)
-    from tests.test_native_copies import LEAD, begin
-
-    git_project(project_dir, monkeypatch)
-    scratch(project_dir)
-    client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, **told
-    )
-    cid, run_id = begin(client, project_dir, provider)
-    if told is P4:
-        snap = wait_run(client, cid, run_id)
-        assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
-        assert answers(copilot_native) == [("hook", APPROVE)]
-        assert [(c["command"], c["cwd"]) for c in snap["commands"]] == [(SCRATCH_LINE, ".")]
-        return
-    asked = card_for(client, cid, SCRATCH_LINE)
-    assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)]
 
 
 # --- 14. Its own apply_patch: non-Claude models' file tool (B-389, B-393) ---------------------
@@ -1387,7 +1178,7 @@ def test_its_rules_say_its_own_apply_patch_is_its_file_tool():
     from app.llm.model_native import CopilotNativeClient
 
     assert "or apply_patch where that is yours" in CopilotNativeClient.rules
-    assert "a patch piped into apply_patch in the shell) is asked about as a command" in (
+    assert "a patch piped into apply_patch in the shell) is judged as a command" in (
         CopilotNativeClient.rules
     )
 

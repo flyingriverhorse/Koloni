@@ -438,12 +438,12 @@ class RecordMixin:
         or discarded after the turn (`_decide_kept`) - the line it said is written anew; none
         where it said none - unless `late`: work of an agent that outlived the answer came to
         wait on its card (`_waits_aside`), said where nothing was once the answer is over (while
-        it runs, the answer's own end says it). One line an answer. (At its
-        end, too, its line of commands run as with Full auto's judge off is said anew from its
-        records: `_unasked_said`.)"""
+        it runs, the answer's own end says it). One line an answer. (At its end, too, its line of
+        commands run where Full auto's judge could not look is said anew from its records:
+        `_unasked_said`.)"""
         if not again:
-            try:  # (its line of commands run as with the judge off: never in the turn's way)
-                self._unasked_said(cid, run_id, [], coming=False)
+            try:  # (its line of commands the judge could not look at: never in the turn's way)
+                self._unasked_said(cid, run_id, "", coming=False)
             except Exception as exc:
                 log.warning(
                     "run %s: its line of commands run unasked not said anew: %r", run_id, exc

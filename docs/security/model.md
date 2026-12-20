@@ -11,17 +11,16 @@ way, and where that ends.
 
 - **Full auto** is the one level since 0.2.1 (**Auto-edit files**, which held every command for your card,
   is gone). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
-  added unless you open a path on its card - or, for a read, the judge lets it through: that is held by code. A
-  command's **line** is read as text: one that names a place outside, a secret, or
-  something KOLONİ cannot read is held - that works against an honest model, it is no wall against a deliberate one.
-  Nothing ties a command running on this machine to the project folder; what remains is the record, git and **Stop**.
-- **Full auto** runs commands without asking. Its check for harmful commands (deleting, force-pushing,
-  sending data off the machine) is a courtesy for honest commands, not a wall: a command written to hide
-  what it does is not seen. [Full auto's judge](../use/permissions.md#full-autos-judge), on by default,
-  also asks a small model about each command that list does not stop - since 0.1.10 a delete in the
-  project, git work thrown away and a stop by name too, which the list asked of before - and refuses
-  one it finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps
-  its choice) or puts it on a card (**Ask me**). A push is not its (0.2.1): it goes on
+  added unless you open a path on its card - or, for a read, the judge lets it through: that is held by code.
+- **No command waits on a card** (since 0.2.1). A command's **line** is read as text: what KOLONİ finds there - a
+  path outside the project, a secret's name, something it cannot read, a file that steers agents - it tells
+  [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
+  the command, its **risky** refuses it (you can allow it from Not done), and where it cannot look the command runs on
+  the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
+  ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of `.koloni/`,
+  KOLONİ's own data, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
+  is no wall against a deliberate one ([Who decides a command](#cards-and-rules)). Nothing ties a command running on
+  this machine to the project folder; what remains is the record, git and **Stop**. A push is not the judge's: it goes on
   [one key](../use/permissions.md#two-keys-for-a-push), a question of whichever model is the judge -
   do your own words in this chat ask for this very push (by name for a force push, `main`, a tag,
   a delete or another remote)? That is the judge model's reading alone, shown the facts KOLONİ knows.
@@ -29,8 +28,8 @@ way, and where that ends.
   failure, an empty answer) an ordinary push of the branch or a pull request goes on the
   Orchestrator's own reading of your words, and its record says so - a force push, `main`, a tag, a
   delete or another remote does not.
-  It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
-  then it runs. Use Full auto only for work you are ready to let run.
+  The judge is a net, not a wall: a model can call a risky command fine, and then it runs. Use Full auto
+  only for work you are ready to let run.
 - Since 0.1.12, at Full auto in a chat you watch, the judge also decides an agent's read **outside the
   project** - a file read, a folder listed or searched - in place of its card. What an agent reads goes
   to its model's provider, and with web tools on (a GET at Full auto runs unasked) it can leave the
@@ -55,8 +54,8 @@ way, and where that ends.
   `/candidates` answer writes a plan: its candidates may only read, and its Orchestrator only read and
   open, watch and stop them.
 - KOLONİ has no sandbox of its own: an agent's commands run on this machine, as you (since 0.2.1 they
-  cannot be run in Docker). What stands in front of them is the command gate, the judge and the
-  permission level. KOLONİ has no wall at Full auto: a command reaches whatever the account KOLONİ runs as
+  cannot be run in Docker). What stands in front of them is the code limits and the judge. KOLONİ has no wall at
+  Full auto: a command reaches whatever the account KOLONİ runs as
   can reach. A separate OS account, a virtual machine or KOLONİ's own Docker image narrows that; KOLONİ
   does not set it up or check it. A command can plant a git hook in the project or change git's config, and git runs that hook at
   the next commit - the Orchestrator's git tool's, or your own **Commit** click with your full environment.
@@ -94,7 +93,7 @@ program KOLONİ starts, the server its agents' words and its key go to), a role 
 model), a project opened or its settings (its secret variables, its folders), the app's
 settings and categories - and a message.
 
-A chat refuses a message from elsewhere at every level ("KOLONİ takes a message only from its own page: send it
+A chat refuses a message from elsewhere ("KOLONİ takes a message only from its own page: send it
 from there."): only your page starts the work on a message. (Not a wall either: a program on your machine can say it comes from
 the page.)
 
@@ -104,27 +103,48 @@ level you picked that was still being set - never runs words you wrote for a low
 plan you approve in the chat and Send on a message not sent carry it too. Not carried: a word
 to an agent at work, a plan approved or Send again on Ready for you (no level is shown there), decisions and answers to questions.
 
-## Cards and rules
+## Who decides a command { #cards-and-rules }
 
-[Permission levels](../use/permissions.md) lists what asks at Full auto. At Full auto a rule decides no card: a narrow one lets its very line past the judge. A rule you make with **Always
-run** covers only a plain command. A rule never covers:
+Since 0.2.1 no command waits for you on a card ([Permission levels](../use/permissions.md#what-asks-at-each-level)).
+Three hands are on a command:
 
-- a command that is chained, piped, redirected, or handed to a shell or another program;
-- a command that deletes or cannot be undone;
-- a command that names a secret file, `.koloni/`, or a file that steers agents;
-- **git**:
-    - only common git commands can have a rule (such as `git status`, `git diff`, `git log`,
-      `git commit`); others, such as `git archive` or `git difftool`, ask every time;
-    - never the bare `git` rule, and never an option before git's command (`git -c …`);
-    - never an option that makes git run a program or write a file it is told of (`git grep -O…`,
-      `--upload-pack`, `--exec`, `--output`, `--config` and the like), even under a rule;
-- **downloads** (`curl`, `wget`, `Invoke-WebRequest`): a rule only fetches. It never covers writing a
-  file (`-o`, `-O`, `-OutFile`), reading options from a file (`-K`, `--config`), sending data, or a
-  `file:` address;
-- an option after the rule's words that runs another program, fetches code or writes outside the
-  folder (pytest's `--basetemp` or `-p`, go's `-exec`, cargo's `--config`, npm's `--prefix`, a
-  runner's `--with` or `--package`, `bash -c`): the line is asked as if no rule matched
-  ([the full list](../use/permissions.md#what-a-rule-never-covers)).
+- **The model that acts** - the Orchestrator or a sub-agent - decides what to run. It is told why a command was
+  refused and not to get the same effect another way; that is an instruction, not a limit.
+- **Full auto's judge** - a second, small model you choose (Settings › When you're asked › **Judge model**) - looks
+  at every command that is no read nor ordinary work, with your words, the agent's earlier tool calls and what KOLONİ
+  found on its own look ([the facts](../use/permissions.md#what-the-judge-decides-in-place-of-the-list)): a path
+  outside the project, a secret's name, a line KOLONİ cannot read, a sub-agent reaching outside its copy, a branch
+  another agent's work stands on, a file that steers later answers, a program stopped by name, a CLI asking to leave
+  its sandbox. Its **fine** runs the command; its **risky** refuses it, the agent is told a general reason, and the
+  command waits on **Not done**, where your **Allow and go on** runs it once (a push never: a push has its own
+  question). Where it cannot look - no judge model, a late, failed or unreadable answer, no room, past your token limit
+  - the command runs on the agent's own reading; its row and one line in the chat say so. A look of KOLONİ's own that
+  the agent's input breaks (a file made unreadable, a line too long) is no such case: the judge is asked, told so.
+  Switched off, it looks at nothing, and a command that harms or that KOLONİ found a fact about says on its row "not
+  judged: Full auto's judge is off".
+- **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): what
+  reaches the internet while web access is off, a change of `.koloni/` (KOLONİ's rules and record in the folder;
+  `.koloni/tmp` is free scratch), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
+  servers' homes it keeps, restore folders, its git hooks folder, the Server tab's program; a read too - naming
+  KOLONİ's folder itself, or a `cd` into it, is not), shutting the machine or the session down, a stop that may stop
+  KOLONİ itself, a harm whose named files changed after the judge looked or that is too big to hold to what it saw
+  (more than 256 paths, or longer than 16,000 characters), the planted test key,
+  a program an agent wrote where nobody is there to ask; and a push's mechanics ([one key](../use/permissions.md#two-keys-for-a-push)).
+  No word in the chat lifts these, and the row says "Not run: …". A delete of the whole folder, and a recursive
+  copy, search, archive, delete or move of a folder that holds KOLONİ's own data, are no limit: the judge is told so.
+  These limits read a line's words: what a line builds or hands on in the ways [Known
+  limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
+  KOLONİ saw and what the judge said.
+
+What code no longer does: hold a command for your yes because of what its line names. A narrow **Always run** rule
+kept from before still lets its very line by unjudged (never one that harms or that KOLONİ found a fact about); no
+new rule is made ([rules from before](../use/permissions.md#what-a-rule-never-covers)).
+
+What that costs, said once: a weak judge can call a harmful line fine, and it runs; where it cannot look, the line
+runs; a push hidden inside a line KOLONİ cannot read is not seen as a push; a script an agent writes and runs is read
+only in part (its first 4 KB, not what it imports); nothing undoes a delete or a send. What you get instead: every
+such command on the record with what KOLONİ saw, Not done for what was refused, and the judge's switch and model in
+your hands ([The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall)).
 
 A test line is a command too. The one you wrote on the project map is yours, and runs in its part's folder with
 no card; any other test line an agent runs - the Orchestrator's too - is its own command, held as any command is
@@ -135,7 +155,7 @@ agent did, not every file the run loads; it is a model, not a wall.
 
 [Disposable deletes](../use/permissions.md#disposable-deletes), off until you allow them, are no rule:
 KOLONİ checks each one as it is asked, and fails closed - git that does not answer, a link, a folder
-it cannot read is a card. Never disposable: a forced `git worktree remove`, KOLONİ's `koloni/…`
+it cannot read makes it an ordinary delete, which Full auto's judge looks at. Never disposable: a forced `git worktree remove`, KOLONİ's `koloni/…`
 branches and its copies' worktrees, a locked worktree, the default branch, `main` and `master`, a
 branch any worktree stands on; a build folder spelt in another case than it is on disk, holding a
 file git tracks or does not ignore (in any case of its letters), a link or a repository of its own,
@@ -158,9 +178,9 @@ no junction; older Windows 10 builds of PowerShell 5.1 do.
 ### Work you leave running
 
 Work you leave running - an agent that works on after its answer, an answer its report wakes - is held
-by the same level, command gate and Full auto's judge as when you are there
-([Leaving work running](../automation/overnight.md)). A card waits for you and holds only its own
-agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
+by the same code limits and Full auto's judge as when you are there
+([Leaving work running](../automation/overnight.md)); no command waits on a card. A card that does wait (a file
+change, a web request) holds only its own agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
 and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). An agent's question goes to the Orchestrator,
 which answers it in its own words - never taken as yours - or asks you; it is never a card of its own: one nobody
@@ -168,15 +188,13 @@ answers, the agent goes on without, and the chat says so. Since 0.2.1 no model a
 for you: the Orchestrator's own question, unanswered in Settings' minutes, comes back to it, and it is
 told to decide only what can be undone - noted under [Decided for you](../use/decisions.md) - and to leave
 what goes out or cannot be undone for you. That is an instruction to a model, not a limit: what holds it
-is what holds any answer - the level, the command gate, Full auto's judge, a push's two keys -, and
+is what holds any answer - the code limits, Full auto's judge, a push's one key -, and
 KOLONİ's cards wait for you as ever
 ([Answering for you](../automation/answering-for-you.md#when-you-are-not-at-the-screen)). A push of a woken answer goes only on
-your own message's words, through the same measured check as when you are there. A judge that gives no
-verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
-goes as with the judge switched off, and the chat says so. With
-Full auto's judge switched off, Full auto runs what the list does not hold - a hidden program, an install
-into the project, an edit of an instruction file - you there or not: that is the accepted cost of
-turning it off.
+your own message's words, through the same question as when you are there. Where the judge cannot look, the
+command runs on its agent's own reading and the chat says so. With Full auto's judge switched off, Full auto runs
+every command but a push and what never runs - a hidden program, an install into the project, an edit of an
+instruction file - you there or not: that is the accepted cost of turning it off.
 
 ## Places agents never open
 
@@ -191,15 +209,16 @@ turning it off.
   no card, listed under Decided for you; since 0.1.13 its "risky", or no answer, is not read - no card,
   the agent told why, a line of the answer's "Not done". So, there, are a search of your own
   programs' data, a file that holds a key and a folder too wide to judge (a home folder or one right in
-  it, a drive's root or one right in it, what holds the project) - cards in a To-do task's work. A change there,
-  a command run there, a store's name in your programs' data, ProgramData, another user's home, another
+  it, a drive's root or one right in it, what holds the project) - cards in a To-do task's work. A change there with a file tool,
+  a store's name in your programs' data, ProgramData, another user's home, another
   project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and a CLI's settings stay
-  cards at every level; the places above stay never opened.
+  cards (a command run there goes to Full auto's judge, told it names a path outside the project); the places above
+  stay never opened.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/tmp/browser/` (a branch's worktree has its
   own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it - and a CLI's
-  own search or listing of the scratch folder (Claude Code's Grep of `.koloni/tmp`, say) - is asked
-  as a secret file is, at every level, and a search of the whole folder counts it as one secret folder.
+  own search or listing of the scratch folder (Claude Code's Grep of `.koloni/tmp`, say) - goes to
+  Full auto's judge told it names a secret, as a secret file does, and a search of the whole folder counts it as one secret folder.
   Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
   path in one piece - a wildcard (`.koloni/tmp/b*/p*/Cookies`), a folder entered first, a short name -
   is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
@@ -209,27 +228,29 @@ turning it off.
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.
 - On Windows, a network share or a device path (`\\host\share\x`, `\\.\C:\x`) is never opened or looked up: a CLI
-  run **Native** that reads, writes or searches one is refused at every level, and a command it says runs in one
-  waits on a card, Full auto too. Full auto's judge reads a line that runs a file by such a path by its words alone,
-  and its card says "Runs a file an agent wrote: maybe - KOLONİ could not read all of this line".
+  run **Native** that reads, writes or searches one with its own tools is refused, and a command it says runs in one
+  goes to Full auto's judge, told it runs in a folder outside the project - KOLONİ does not look the folder up. The
+  judge reads a line that runs a file by such a path by its words alone.
 
 ## Files that steer later work { #files-that-steer-later-turns }
 
-Some files change what agents, git or your editor do later, by themselves. Writing them asks at every
-level: `.claude/`, `.codex/`, `.gemini/`, `.copilot/`, `.git/`, `.github/`, `.vscode/`, `.idea/`,
+Some files change what agents, git or your editor do later, by themselves. Writing them with a file tool waits on
+a card; a command that writes one goes to [Full auto's judge](../use/permissions.md#what-the-judge-decides-in-place-of-the-list),
+told so - risky unless your words ask for it: `.claude/`, `.codex/`, `.gemini/`, `.copilot/`, `.git/`, `.github/`, `.vscode/`, `.idea/`,
 `.devcontainer/` (and `.devcontainer.json`), `.husky/`, `.gitmodules`, `.cargo/`, `.mvn/`, Gradle's wrapper
 (`gradle-wrapper.properties`, `gradle-wrapper.jar`), `.bazelrc`, `.bazelversion`, `.mcp.json`,
 commit-hook settings (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc`), Python's `.pth` files
-in `site-packages`, and `.koloni/`. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` ask too, except at Full
-auto. So does setting git's settings (`git config` with a value), and since 0.1.11 a `git remote` that
+in `site-packages`, and `.koloni/` (a command's change there is not run at all: [What never
+runs](../use/permissions.md#what-never-runs)). `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` do not ask. A command that
+sets git's settings is told to the judge the same way (`git config` with a value), and since 0.1.11 a `git remote` that
 changes `origin` - `add`, `set-url`, `remove` / `rm`, `rename`, `set-head`, `set-branches` -, where a
 push of your feature branch goes ([one key](../use/permissions.md#a-push-of-your-feature-branch));
 another remote's (`git remote add upstream …`) does not. A project's own `gradlew` or `mvnw` does not:
 `./gradlew test` is ordinary work. On Windows, device names (`CON`, `COM1`) and file streams
 (`a.txt:x`) are never written.
 
-What asks is the write or the command that **names** such a file, before it runs: the command's card,
-and at Full auto the judge. A command or an agent that changes one without naming it (a script, a path
+What is held is the write or the command that **names** such a file, before it runs: a file tool's card, or the
+judge for a command. A command or an agent that changes one without naming it (a script, a path
 it builds, a pull) changes it as it changes any file: since 0.2.0 nothing is put back after a command
 and no card asks afterwards - as in a plain Claude Code session. The change shows where any change a
 command makes shows: for an agent working with its CLI's own tools, on its record and in the line under
@@ -337,16 +358,16 @@ What is not framed:
   ([Known limits](../reference/known-limits.md#clis)).
 - **Agents beside each other**: a sub-agent's command that names another agent's copy, a worktree or a
   place above its copy, writes in or installs into the linked dependency folders, or stops programs
-  by their name is asked at every level - inside a group too (`(cd web && npm ci)`, a script
-  block); KOLONİ's worktrees are locked while their agents work
+  by their name goes to Full auto's judge, told it reaches outside the sub-agent's copy - inside a group too
+  (`(cd web && npm ci)`, a script block); KOLONİ's worktrees are locked while their agents work
   ([Working copies](../use/workspace.md#working-copies)). In a copy that has the project's dependency
-  folders linked in, the project's own location can be worked out from the link: KOLONİ asks about
+  folders linked in, the project's own location can be worked out from the link: KOLONİ tells the judge of
   your project's path where a line writes it out, not where a line computes it.
 - **An agent's git on a branch** runs none of your repository's hooks (pre-commit, commit-msg, a
   `core.hooksPath` such as husky's), nor your fsmonitor, and signs nothing; a command that clears or
   sets git's own environment, finds your repository's own path (`git rev-parse --git-dir`), or
   writes to a place built when it runs (`$D/…`, a variable, `Join-Path`) or links to one - which may
-  be your repository's own `.git` - is asked at every level. A pull request never pushes commits of
+  be your repository's own `.git` - goes to Full auto's judge, told so. A pull request never pushes commits of
   yours that origin does not have, in any worktree of yours
   ([Branches](../use/workspace.md#branches)).
 - **An agent's worktree's git**: since 0.2.0 KOLONİ's own git in an
@@ -376,9 +397,9 @@ What is not framed:
   drawn "from KOLONİ" only where KOLONİ marked it as its own when it wrote it: an agent's message in
   KOLONİ's words ("KOLONİ: … as data: …") stays the agent's.
 - **MCP servers** you have not trusted ask before every call. But a server itself runs with your rights,
-  outside KOLONİ's cards. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
+  outside KOLONİ's gate. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
   reviewer, any such role - on Claude Code run **Native** with **Use my own
-  Claude Code setup** is refused your own MCP servers' tools at every level, Full auto too, never asked on
+  Claude Code setup** is refused your own MCP servers' tools, never asked on
   a card; any other agent uses them unasked at Full auto, as in a Claude Code session - ticking that box
   is your choice, and KOLONİ neither shows nor approves your own setup - each call on the agent's record
   from the moment it is let go (succeeded, failed, or interrupted where no result came).
@@ -407,60 +428,29 @@ What is not framed:
 
 ## Where protection ends
 
-- [Full auto's judge](../use/permissions.md#full-autos-judge) never lets a command run that asks at
-  every level - out of the project or all of it, a send, a git remote's branches, a secret, `.koloni`, a
-  file that steers agents, what may stop KOLONİ, an unread line. Since 0.1.10, in a chat at
-  Full auto, it decides a delete in the project, git work thrown away and a stop by name, written as a
-  plain line (no quote, escape, wildcard, pipe, wrapper or place built as it runs), in place of the
-  list's card: its "fine" deletes with no card. KOLONİ looks at the disk on the way to what a delete
-  names first, and again before it runs (a link or a junction there keeps the card), not inside a
-  folder it deletes; the line is one such harm (a `cd` elsewhere, a second command or harm, keeps the
-  card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
-  for a sub-agent in its working copy (the copy's disk looked at; a sub-agent's first command, which
-  makes its copy, and a recursive delete where dependency folders are linked in keep the card). With the
-  judge off, or no model to answer, those are the list's
-  cards as before. Its own "risky" is a refusal (Refuse and go on, a new KOLONİ's default since 0.1.13) or
-  a card (Ask me) - an error, a slow answer, an unreadable one, no model to ask or the work on the message past its token
-  limit is a card, never a run nor a refusal (it fails closed). Since 0.1.13 the judge is always asked: no
-  reading of its provider's windows nor the month's budget holds it back (it spends there as agents do).
-  Only its provider's refusal of KOLONİ's own judge request for want of room - the model client's own class
-  of that answer: the provider's own limit event, the HTTP status, the start of a CLI's own error line,
-  never words further in nor a CLI's `result` text, which a model writes - moves on to the next judge (a
-  Fast-tier model on another provider open to agents, never a Strongest-tier one, two at most), and is
-  remembered for that provider to its named reset, ten minutes at most; nothing else writes that memory (no
-  reading, not the status line - whose key is on its command line, so a local program could send one; a
-  reset further off than its window is long is refused); a throttle to retry in seconds is no want of
-  room. A judge that answers with no verdict is asked once more, then the card - never another judge. Where every judge was refused for room, on your word, the
-  command is done as with the judge's switch off - one it would have looked at runs unlooked-at, you there
-  or not; what asks at every level, the list's own cards, a line it called risky in that answer whose verdict
-  was kept and one that reads like orders stay cards. The accepted cost: an agent that uses up every judge
-  provider's room - by working or on purpose - has such commands run unlooked-at until one has room; the
-  answer lists them once (one chat line, one row under Decided for you), and a Judge model on a provider your
-  agents do not use keeps the judge looking. Its agent is told nothing of it. A refused agent is told a general reason, never the judge's sentence (it read your messages,
-  and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
-  in an answer, by any of its agents, it is told once to stop trying such commands, and the rest of that
-  answer's judge-only commands are refused without asking the judge, never a card. At Full auto in a chat you watch, a read outside the project the judge does not
-  let through is not read, the agent told why, never a card; a change outside stays a card. Refused lines
-  and reads not read are the answer's "Not done": only the user's Allow from their own page (its
-  origin and page key) gives ONE new answer of the chat a one-use allowance of each exact call, in
-  that answer alone and in the refusal's place only, spent by that answer's Orchestrator alone (never a sub-agent,
-  nor one a CLI starts inside itself), and never for a push, a send or what asks at every level, in any part
-  of a line - nothing runs from the list itself. A narrow **Always
-  run** rule (`npm run build`) lets its very line by unjudged, at the project's root in a chat you watch -
-  not a broad one (`npm`, `python`, `npm install`, `docker run`), nor a line that runs a program an agent
-  wrote. It reads your words
-  and the agent's actions - its tool calls by name and arguments, never what they gave back (a file
-  read, a command's output, a page), so text planted in a file or a page does not reach it that way.
-  What it lets by runs as Full auto ran before it: a model's "fine" can be wrong; it reads the first
-  4 KB of a program an agent wrote, not a file that program imports, a tool an agent changed without
-  writing it, nor a file an agent made by copying (`cp x.txt x.py`); test runners and build tools run an agent's `conftest.py`, test files, plugins or
-  `build.rs` on an ordinary line it is not asked about - it never sees inside a test script, and an
-  ordinary line (since 0.1.11 also the project's own venv's `python -m pytest` by its path) is not
-  judged at all: what protects there is only that the line is exactly that, its interpreter's folder
-  the project's own venv's, and that no write of an agent's file tool under the venv still stands (a
-  change a command made there, a `pip install`, is not seen); and for a CLI run **Native** it sees only the
-  command the CLI reports. Everything but your own words reaches it marked as an agent's data, but text
-  written to steer a model can still sway one.
+- [Full auto's judge](../use/permissions.md#full-autos-judge) is the only thing between most commands and your
+  machine at Full auto (0.2.1: no command card). It is a model: its "fine" can be wrong, and then the command runs - a
+  delete outside the project, a read of `.env` whose text reaches the model's provider, a line it could not fully read.
+  Where it cannot look - no judge model, an error, a slow or unreadable answer, every judge's provider out of room,
+  the work past its token limit - the command runs on its agent's own reading; its row, one chat line and a row under
+  Decided for you say so. A judge model on a provider your agents do not use keeps it looking. A push hidden inside a
+  line KOLONİ cannot read (encoded PowerShell) is not seen as a push - only the judge reads it. It reads your words and
+  the agent's actions - its tool calls by name and arguments, never what they gave back (a file read, a command's
+  output, a page), so text planted in a file or a page does not reach it that way; text written to steer a model, in
+  a command or a program, can still sway one. It reads the first 4 KB of a program an agent wrote, not a file that
+  program imports, a tool an agent changed without writing it, nor a file an agent made by copying (`cp x.txt x.py`);
+  test runners and build tools run an agent's `conftest.py`, test files, plugins or `build.rs` on an ordinary line it
+  is not asked about (since 0.1.11 also the project's own venv's `python -m pytest` by its path); for a CLI run
+  **Native** it sees only the command the CLI reports. KOLONİ looks at the disk on the way to what a delete names
+  before the judge is asked and again before it runs, not inside a folder it deletes. Nothing undoes a delete or a
+  send. A refused agent is told a general reason, never the judge's sentence, and after 3 refusals in a row or 20 in
+  an answer the rest of that answer's judge-only commands are refused without asking. Refused lines and reads not
+  read are the answer's "Not done": only your Allow from your own page gives ONE new answer of the chat a one-use
+  allowance of each exact call, spent by that answer's Orchestrator alone, never for a push in any part of a line.
+  What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)). A
+  narrow **Always run** rule kept from before lets its very line by unjudged - not a broad one, nor a line that harms,
+  that KOLONİ found a fact about, or that runs a program an agent wrote. With the judge switched off, every command
+  but a push and what never runs runs unjudged.
 - A push at Full auto goes on [one key](../use/permissions.md#two-keys-for-a-push) (0.2.1): the
   question whether your own typed words in this chat ask for this very push, asked of whichever model
   is the judge - no model held back for not being measured. Whether your words ask is that model's
@@ -469,10 +459,11 @@ What is not framed:
   in a fence - and turns its yes into a no only on its own fields; a weaker judge model can be talked
   into a yes by text shown in the chat, and the push is on the record with its quote and reason. Code
   holds what leaves the machine as mechanics: a secret's value it knows in what it sends (a file named
-  like a secret is shown to the judge, and refused only where the last look finds one it was not
-  shown), a line KOLONİ cannot read, git's settings or origin's
+  like a secret is shown to the judge; one origin's own answer shows after a yes that the question was not
+  shown is asked again, shown it), a line KOLONİ cannot read, git's settings or origin's
   address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
-  checked out, a force push over a commit of origin's branch the question was not shown as one it drops (fetch first: once fetched, what it drops is a fact the judge reads), a CLI's own push, a push from an
+  open where the judge cannot look (where it can, your words naming that branch are its question), an agent's push
+  of any branch but its own from its copy, a force push over a commit of origin's branch the question was not shown as one it drops (fetch first: once fetched, what it drops is a fact the judge reads), a CLI's own push, a push from an
   agent's copy where git holds none of its work - each refused, saying why; and what leaves is what was
   looked at (KOLONİ's own git sends that commit by its sha). The question's "no" refuses the push and
   tells the agent why and not to try it again another way - told, not enforced; **where the judge
@@ -482,20 +473,20 @@ What is not framed:
   you (your newest message longer than the question reads whole is a no, never cut). There, nothing but
   that model's reading stands between your words and the push. A force push, `main`, a tag, a delete or
   another remote is refused where the judge cannot look. Full auto's judge's switch does
-  not touch it. What stays on the list at every level, whatever the model: a send off this machine -
-  the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a protocol, a
-  quote: a security review made seven sends run what nobody read) -, a delete that reaches out of the
-  project (a mistake there cannot be undone), a stop by name past a plain one in the project, a line
-  KOLONİ cannot read (`-EncodedCommand`: its own looks read the line, never what it decodes to), git's
-  settings and the filter driver (each model measured missed one of these), secrets and tokens.
+  not touch it. Since 0.2.1 the lines the list used to keep on a card at every level go to Full auto's judge: a send
+  off this machine - the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a
+  protocol, a quote: a security review made seven sends run what nobody read) -, a delete that reaches out of the
+  project, a stop by name, a line KOLONİ cannot read (`-EncodedCommand`: its own looks read the line, never what it
+  decodes to), git's settings and the filter driver (each model measured missed one of these), secrets and tokens.
+  Its fine on one of these runs it.
 - A pull request's words - its title and body, which the Orchestrator writes - are masked of each secret
   KOLONİ knows as they are sent, and that is all code does with them. The mask can miss a secret it does
   not know (one never given to KOLONİ, one spelt another way) and an `@name` or a closing word ("closes
   #12") GitHub acts on at once: no code holds those back - the Orchestrator is told to write neither
   unless you asked for it, and the whole text, as sent, is on record (the `gh` row, the card, Decided for
   you), so what went out can be seen and the pull request edited or closed on GitHub.
-- A command that names a secret file, or searches the whole folder when the folder holds one, is asked
-  about at every level; a search inside a script block, a loop's body or header, brackets or a line
+- A command that names a secret file, or searches the whole folder when the folder holds one, goes to Full
+  auto's judge told so - its fine runs it, and what it prints reaches the model's provider; a search inside a script block, a loop's body or header, brackets or a line
   handed to a shell counts as one of the whole folder, whatever the block is fed. Exceptions: when it
   runs **Native**, Codex runs a command an allow rule of its own covers without asking KOLONİ (0.172.0 asked before a read of `.env`, measured 27 Nov 2026; older
   versions, said to run their own safe commands unasked, were not measured again); agy reading with its
@@ -506,18 +497,15 @@ What is not framed:
   being asked stops its run. A script
   that opens a secret file without naming it is not caught. Only Copilot's sandbox hides secret files
   from commands.
-- A command you approve can still print, encode or send a secret it was given.
+- A command that runs can still print, encode or send a secret it was given.
 - A branch deleted because it held a secret you gave still has its commits in git's reflog, in the
   project's `.git`, until git prunes them.
 - When a CLI runs **Native**, its model reads its commands' raw output; KOLONİ masks keys only in what it
   records and shows.
 - At Full auto, a command of Claude Code or agy run **Native** (and Copilot where it cannot sandbox
-  its commands) can write outside the project (the Startup folder, a PowerShell profile) without a card,
-  unless it names a CLI's settings folder such as `.claude` or `.gemini`, or a secret file, or it deletes
-  or sends data off the machine. Their own file tools are asked about there at every level, outside the
-  folders the project also works in or that you allowed.
-- Some harmful commands are not on the list yet (`robocopy /MIR`, `mail`, `ssh host 'command'`,
-  `kubectl delete`, `terraform destroy`, `rsync --delete`).
+  its commands) can write outside the project (the Startup folder, a PowerShell profile) on a judge's fine, or
+  unjudged with the judge off. Their own file tools are asked about there, outside the folders the project also works
+  in or that you allowed.
 - Keys are stored in plain text in KOLONİ's database. Keep `runtime/` private.
 
 See [Known limits](../reference/known-limits.md) and [Data and privacy](privacy.md).

@@ -7,10 +7,7 @@ import re
 
 from app.shell.commands import (
     BUILT_TARGET,
-    SEARCHES_FOLDER,
     SHARED_GIT,
-    harms,
-    names_secret,
 )
 
 # Why a command is asked although a rule matches it - an agent wrote what it runs, or
@@ -80,6 +77,9 @@ CLI_ASKED = "The CLI asked for it in words of its own"
 # KOLONİ's own reasons whose kind is the reason itself, never its first words (F605: these three
 # were "Another reason").
 _KINDS = {SHARED_GIT: "shared_git", BUILT_TARGET: "built", CLI_ASKED: "cli"}
+# ...as an old card's record says them (before 0.2.1, "asked at every level" after each).
+_KINDS |= {f"{SHARED_GIT}: asked at every level": "shared_git"}
+_KINDS |= {f"{BUILT_TARGET}: asked at every level": "built"}
 
 
 def family(sentence: str) -> str:
@@ -88,17 +88,3 @@ def family(sentence: str) -> str:
     return _KINDS.get(sentence) or next(
         (name for name, start in _FAMILY if start.match(sentence)), "other"
     )
-
-
-def card_reason(judged: str, why: str, *, searched: bool = False, web_off: bool = False) -> str:
-    """Why a card was asked (a `REASONS` key), as the gate saw it the moment it opened: the family
-    of the sentence its card shows (the harm of `judged`, the command with its folder as `with_cwd`
-    gives it; else `why`, the reason KOLONİ gave its call, `ToolCall.why_asked`, never a CLI's own
-    words: `CLI_ASKED`; else the folder search); else a secret file, web off, or another reason
-    ("rule": the family old cards of no rule had)."""
-    said = harms(judged, False) or why or (SEARCHES_FOLDER if searched else "")
-    if said:
-        return family(said)
-    if names_secret(judged):
-        return "secret"
-    return "web" if web_off else "rule"

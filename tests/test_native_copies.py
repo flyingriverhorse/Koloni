@@ -267,13 +267,17 @@ def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_
     assert not (project_dir / "node_modules").exists() and not (project_dir / "dist").exists()
 
 
-def test_in_its_copy_with_links_a_native_sub_agents_command_that_deletes_is_asked_at_full_auto(
+@pytest.mark.judge
+def test_in_its_copy_with_links_a_native_sub_agents_command_that_deletes_is_judged_at_full_auto(
     claude_app,
     wait_run,
     project_dir,
     settings_env,  # noqa: F811
 ):
-    """K-70-junction: through the copy's node_modules a delete reaches the project's own."""
+    """K-70-junction: through the copy's node_modules a delete reaches the project's own - the
+    judge is told so (0.2.1: no card), and its "risky" leaves the project's own untouched."""
+    from tests.judged_helpers import LineJudge, judge_on
+
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
     client, provider, _ = claude_app(
@@ -283,19 +287,14 @@ def test_in_its_copy_with_links_a_native_sub_agents_command_that_deletes_is_aske
         ],
         default_steps=LEAD,
     )
+    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
     cid, run_id = begin(client, project_dir, provider)
-    snap = until(
-        client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"], timeout=20
-    )
-    assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=20)
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     (asked,) = claude_app.record()["asked"]
-    assert asked["behavior"] == "deny"
-    said = json.loads(
-        next(t for t in snap["tool_calls"] if t["name"] == "run_command")["arguments"]
-    )
-    assert "links to the project's own" in said["reason"]
+    assert asked["behavior"] == "deny" and judge.asked == ["rm -rf node_modules"]
+    told = judge.facts["rm -rf node_modules"]
+    assert any("links to the project's own" in one for one in told), told
     assert (project_dir / "node_modules" / "pkg" / "index.js").read_text(encoding="utf-8") == "dep"
 
 

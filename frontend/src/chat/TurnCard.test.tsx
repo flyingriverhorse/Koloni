@@ -29,7 +29,7 @@ afterEach(() => {
   useVoice.setState({ speaking: null })
 })
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 
 test('the card names who answered, its model and the time of its last message; a card that waits says so in the time’s place', () => {
   const state = convState({

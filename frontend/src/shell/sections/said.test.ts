@@ -31,27 +31,23 @@ test('How agents work: the language agents write in once it is read (who changes
 test('When you’re asked: the judge as it is set, what the Orchestrator’s question does while you are away, and when a sub-agent asks', () => {
   const now = {
     full_auto_judge: true,
-    judge_risky: 'refuse',
     when_away: 'lead',
     away_minutes: 5,
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
-  )
-  expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
-    /^At Full auto a small model .*; one it finds risky waits for you on a card\. Its agents’ questions go/,
+    'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - you can allow it from Not done - and after 3 refusals in a row its agent is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question waits for you. Sub-agents open without asking.',
+    'At Full auto no judge looks at commands: they run, as in a session with its checker off. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question waits for you. Sub-agents open without asking.',
   )
   expect(askedSaid({ ...now, when_away: 'waits' })).toContain(
     'its own question waits for you; a sub-agent to open waits for you.',
   )
-  // No model to ask: every such command waits for you, whatever Refuse and go on says.
+  // No model to ask: each such command runs on its agent's own reading (0.2.1: no card).
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
-    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. Its agents’ questions go/,
+    /^At Full auto no model can be asked for the judge now: each command it would look at runs on its agent’s own reading, and its row says so\. Its agents’ questions go/,
   )
   // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
   expect(askedSaid({ ...now, judge })).toContain(
@@ -73,13 +69,6 @@ test('When you’re asked: the judge as it is set, what the Orchestrator’s que
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
   const usual = { disposable_deletes: false, longest_command: 0, hide_secrets: true, canary: true } as const
   expect(askedMore(usual)).toEqual([])
-  // (what the judge does with a risky command is under More - Refuse and go on its default since 0.1.13, Ask me yours)
-  expect(askedMore({ ...usual, judge_risky: 'refuse' })).toEqual([])
-  expect(askedMore({ ...usual, full_auto_judge: true, judge_risky: 'ask' })).toEqual([
-    'a command the judge finds risky waits for you on a card',
-  ])
-  // (the judge off: no judge looks at commands - its choice is not said, though kept)
-  expect(askedMore({ ...usual, full_auto_judge: false, judge_risky: 'ask' })).toEqual([])
   // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
   expect(
     askedMore({ ...usual, disposable_deletes: true, longest_command: 30, hide_secrets: false, canary: false }),
@@ -91,7 +80,6 @@ test('When you’re asked › More: what of it is not its default, in words - sa
   ])
   const now = {
     full_auto_judge: true,
-    judge_risky: 'refuse',
     when_away: 'waits',
     away_minutes: 5,
     spawn_approval: 'auto',

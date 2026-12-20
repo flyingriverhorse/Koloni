@@ -43,7 +43,6 @@ A test that patches a module-level name patches the module whose code reads it.
 
 import asyncio
 import contextlib
-import json
 import logging
 import os
 import re
@@ -248,7 +247,7 @@ from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
 from app.git import pr_words
-from app.judge import injection, push_judge
+from app.judge import injection, push_judge, risk_judge
 from app.judge.outside_read import too_wide
 from app.llm import raw
 from app.llm.model_client import ModelClient, ToolCallRequest
@@ -263,11 +262,12 @@ from app.shapes.serialize import (
 )
 from app.shell import disposable
 from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
+from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact
 from app.shell.command_runner import CARRY_ON as CARRY_ON
-from app.shell.command_runner import REJECTED as REJECTED
-from app.shell.command_runner import CommandRunner, port_of
+from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
 from app.shell.commands import (
     CANARY,
+    KILLS_BY_NAME,
     POSIX,
     POWERSHELL,
     OutputMask,
@@ -275,10 +275,11 @@ from app.shell.commands import (
     hide_keys,
     installs,
     plain,
+    search_reason,
     sends_canary,
     spellings_of,
-    web_off_reason,
 )
+from app.shell.web_reach import web_off_reason
 from app.teams import handoff
 from app.teams.roles import (
     ALL_TOOLS,
@@ -536,7 +537,7 @@ GIT_ON_BRANCH = (
     "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
     "commit work there with a few plain options, and your commits go onto {branch}. Any other "
     "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - is asked about every time."
+    "merge, push, config - goes to KOLONİ's judge every time."
 )
 # Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
@@ -547,12 +548,12 @@ LINKED_IN = (
     "node_modules, .venv and venv are the project's own, shared with it and with every other "
     "agent: your file tools read there and do not write there; do not install into them, "
     "rebuild them or write in them - say in your report what to install. A command that "
-    "deletes or writes there reaches the project's: such a command is asked about every time."
+    "deletes or writes there reaches the project's: such a command is judged every time."
 )
 RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
     " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
     "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
-    "a line that names the project's folder waits for the user."
+    "a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
 )
 # A copy made without links (`_links_in_copy`).
 NOT_LINKED_IN = (
@@ -1069,6 +1070,9 @@ class AgentRunner(
         self._asked_again: dict[str, dict[tuple[str, str, tuple[str, ...]], tuple[int, str]]] = {}
         # Full auto's judge: run -> a line's key -> its record or "approved"; -> why it stood aside
         self._risk_cache: dict[str, dict[tuple, dict | str]] = {}
+        # A run_command call's facts `_outside` found (a folder it runs in or names), by call id,
+        # for its gate (`_command_call`).
+        self._command_facts: dict[str, list[tuple[str, str]]] = {}
         self._away_timers: dict[str, asyncio.TimerHandle] = {}
         # run id -> when a turn nobody watches ends where nothing moved (`_progress`)
         self._progress_timers: dict[str, asyncio.TimerHandle] = {}
@@ -1145,16 +1149,6 @@ class AgentRunner(
         self._closing = False
         self.commands = CommandRunner(
             session_factory, bus, executors or executor_for, self._update_run
-        )
-        # A yes in a turn taken on a message waited for that turn's own lock - "approved",
-        # never run, its sender waiting for good.
-        self.commands.users_word = lambda agent_id, asked, heard: self._users_word(
-            replace(
-                self._ctxs[agent_id],
-                in_turn=self._ctxs[agent_id].in_turn or agent_id in self._in_reply,
-            ),
-            asked,
-            heard,
         )
         self.commands.closed_ports = self._closed_ports
         self.commands.secrets = lambda run_id: {
@@ -2654,60 +2648,33 @@ class AgentRunner(
         ws: Workspace,
         command: str,
         call_id: str,
-        ask: bool = False,
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
-        working copy, or the project), on record under `call_id`, without the level's card -
-        whoever calls this has the leave; `ask`: asked about as an agent's command is (a
-        candidate's measure). It runs from the root, and passes what an agent's own `run_command`
-        passes: one asked at every level - what may empty the project's linked dependency folders,
-        names the project, moves its branch, or harms (`copy_reason`, `_branch_asks`,
-        `_harm_asks`) - is asked where `ask`, else not run. Not run, or declined on its card:
-        `_GateRefused` - as where that card has no call to go under (`call_id` None: the Lead's
-        own copy), never run unasked so (`_card_on`); the caller says why. What it changes is
-        changed, a file that steers agents as any other.
+        working copy, or the project), on record under `call_id` (a candidate's measure): held to
+        KOLONİ's code limits and put to Full auto's judge as an agent's own `run_command` is, with
+        what KOLONİ knows of it beside its line - what may empty the project's linked dependency
+        folders, name the project, move its branch (`_command_context`). Refused: `_GateRefused`,
+        saying why (0.2.1: no card); the caller says it. It runs from the root. What it changes
+        is changed, a file that steers agents as any other.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
         and how its record ended (None: no record - it never started). A ToolError, or Stop,
         reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
-        why = (
-            (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, ".") if in_copy else "")
-            or self._branch_asks(ctx, command, in_copy)
-            or self._harm_asks(ctx, command, None, str(ws.root))
+        owner = ctx.agent_id if in_copy else None
+        context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
+        judged = await self._limited(command, ".", root=ws.root) or await self._risk_judged(
+            ctx, command, ".", ws.root, context, exempt=False, scratch=str(ws.root)
         )
-        asks = bool(why) and ask
-        if why and not asks:
-            raise _GateRefused(f"{why} - not run unasked")
-        own = call_id
-        if asks and not call_id:  # (a call of its own, under its agent's spawn call)
-            message_id = self._card_on(call_id, why)
-            request = ToolCallRequest(
-                f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
-            )
-            ((own, _payload),) = self._record_calls(ctx, message_id, [request])
-            self._set_call(ctx.cid, own, status="running", started_at=now())
-        if asks:  # (on its card: why it is asked at every level)
-            self._set_call(ctx.cid, own, why_asked=why)
+        if judged is not None and judged["verdict"] == "refuse":
+            raise _GateRefused(refused_by_rule(judged, command))
         args = {"command": command, "cwd": "."}
         try:
             status, said = await self.commands.run(
-                ctx.run_id,
-                ctx.cid,
-                ctx.agent_id,
-                ws,
-                own,
-                args,
-                ask=ask or asks,
-                always=asks,
+                ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
             )
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
-        if own != call_id:
-            self._set_call(ctx.cid, own, status=status, result=said, ended_at=now())
-            if status == "denied":
-                raise _GateRefused(f"declined on its card - {why}")
-        call_id = own
         with self._factory() as session:
             # The newest of its call's: the merge check runs under its agent's own call, once
             # for each check. (The command as `plan_command` records it.)
@@ -3270,26 +3237,54 @@ class AgentRunner(
     async def _looked_again(
         self,
         ctx: Ctx,
-        call_id: str,
         command: str,
         root: Path | None,
         cwd: str | None,
         in_copy: bool,
         found: dict | None,
-        why: str,
-    ) -> tuple[dict | None, str]:
-        """A delete that goes without a card as disposable (`found`, `_disposable`) looked at
-        again just before it runs - a card of the turn may have been waited for meanwhile - and
-        what it is then, with why it is asked at every level (`why`, as it was): where the second
-        look finds other than the first, no longer disposable and asked all the same
-        (`disposable.CHANGED`, on its call's card)."""
+        judged: dict | None,
+    ) -> tuple[dict | None, dict | None]:
+        """A delete that goes unjudged as disposable (`found`, `_disposable`) looked at again just
+        before it runs, and what it is then, with what was decided of it (`judged`): where the
+        second look finds other than the first, it is no longer disposable and not run - run it
+        again, and it is judged (`disposable.CHANGED`)."""
         if (
             not (found and found["allowed"])
             or await self._disposable(ctx, command, root, cwd, in_copy) == found
         ):
-            return found, why
-        self._set_call(ctx.cid, call_id, why_asked=disposable.CHANGED)
-        return None, disposable.CHANGED
+            return found, judged
+        return None, risk_judge.not_run(disposable.CHANGED, risk_judge.RUN_AGAIN)
+
+    def _command_context(
+        self,
+        ctx: Ctx,
+        command: str,
+        cwd: str | None,
+        owner: str | None,
+        linked: bool,
+        own: Path | None,
+    ) -> list[tuple[str, str]]:
+        """What KOLONİ's gate knows of a command beside its line (`command_facts`' context facts,
+        for the judge): where it runs in a working copy (`owner`; `own` its tree, None: not made
+        yet), the place it names outside that copy or the project's folder (`_in_copy_asks`), a
+        branch another agent's work stands on or git state the project's other work stands on
+        (`_branch_asks`), an install into the project's own dependency folders linked in
+        (`_shared_install`)."""
+        facts = []
+        copied = self._in_copy_asks(ctx, command, linked, own, cwd) if owner else ""
+        if copied and copied != KILLS_BY_NAME:  # (a stop by name: the line's own fact)
+            facts.append(context_fact("copy", IN_COPY, copied))
+        if branch := self._branch_asks(ctx, command, bool(owner)):
+            facts.append(context_fact("branch", BRANCH, "it " + branch.removeprefix("it ")))
+        if installs := self._shared_install(ctx, command, bool(owner) and linked):
+            facts.append(context_fact("copy", IN_COPY, installs))
+        return facts
+
+    @staticmethod
+    async def _searched(command: str, root: Path, cwd: str | None) -> list[tuple[str, str]]:
+        """A search of the whole folder that holds a secret file (`search_reason`), as a fact."""
+        said = await asyncio.to_thread(search_reason, command, root, cwd or ".")
+        return [context_fact("secret", SEARCHED, said)] if said else []
 
     def _shared_install(self, ctx: Ctx, command: str, linked: bool) -> str:
         """Why an agent's command in a copy with the project's dependency folders linked in
@@ -3306,52 +3301,47 @@ class AgentRunner(
             return await self._command_later(ctx, call_id, request, args)
         run_id, cid = ctx.run_id, ctx.cid
         # A skill's script is a command, with the leave the user gave the skill.
-        unasked = False
+        unasked, told = False, []
         if request.name == "run_skill_script":
-            args, unasked = self._skill_script(ctx, args)
-        # Where it runs in a working copy, why it is asked at every level there
-        # (`_in_copy_asks`) - for one this command makes, with the links it will have.
+            args, unasked, told = self._skill_script(ctx, args)
+        # Where it runs: the project, or its working copy (made by its first command).
         owner = self._works_in(ctx)
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
-        # (Web off first: its card offers no rule, which would not cover it.)
         web_off = web_off_reason(planned.command, self._off())
-        # A disposable delete the user allowed is asked neither for the copy's
-        # rules nor as harm (where it runs: a copy not made yet is not known).
+        # A disposable delete the user allowed goes unjudged (where it runs: a copy not made yet
+        # is not known).
         place = made.root if made else None if owner else ws.root
         found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
         free = bool(found and found["allowed"])
-        in_a_copy = (
-            web_off
-            or (
-                self._in_copy_asks(
-                    ctx, planned.command, linked, made.root if made else None, planned.cwd_rel
-                )
-                if owner and not free
-                else ""
+        told += self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
+        # (a sub-agent's first command: its copy is made only once it may run - the judge looks
+        # at the project's tree, and a harm's "fine" holds in the copy only where what it names
+        # is as the judge saw it: `CommandRunner.run`, K3)
+        context = [
+            *told,
+            *self._command_context(
+                ctx, planned.command, planned.cwd_rel, owner, linked, made.root if made else None
+            ),
+            *await self._searched(planned.command, place or ws.root, planned.cwd_rel),
+        ]
+        judged = (
+            None
+            if unasked
+            else await self._limited(planned.command, planned.cwd_rel, root=place or ws.root)
+        )
+        if judged is None:
+            judged = await self._risk_judged(
+                ctx,
+                planned.command,
+                planned.cwd_rel,
+                place or ws.root,
+                context,
+                exempt=unasked or free,
+                scratch=None if owner else ctx.root,  # (a scratch delete: no harm - Q4)
             )
-            or self._branch_asks(ctx, planned.command, bool(owner))
-            or (self._shared_install(ctx, planned.command, bool(owner) and linked))
-        )
-        night = (
-            ""
-            if in_a_copy or free
-            else self._harm_asks(ctx, planned.command, planned.cwd_rel, None if owner else ctx.root)
-        )
-        night, judged = await self._risk_judged(  # (Full auto's judge: it only adds a card)
-            ctx,
-            planned.command,
-            planned.cwd_rel,
-            place or ws.root,
-            (night, None),
-            exempt=unasked or free or bool(in_a_copy),
-            shell=self._own_shell(ctx),
-        )
-        in_a_copy = in_a_copy or night
-        await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, in_a_copy, judged)
-        # A sub-agent's first command gets it its working copy as its first
-        # change does - once the command may run, not for one that is refused.
+        await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
         async def in_copy(owner: str = owner or "", ws: Workspace = ws) -> Workspace:
             copy = await self._working_copy(ctx, owner)
@@ -3363,8 +3353,8 @@ class AgentRunner(
         if ctx.root and run_id not in self._git_at_start:
             held = await asyncio.to_thread(standing_files, ctx.root)
             self._git_at_start.setdefault(run_id, _git_parts(held, Path(ctx.root)))
-        found, in_a_copy = await self._looked_again(
-            ctx, call_id, planned.command, place, planned.cwd_rel, bool(owner), found, in_a_copy
+        found, judged = await self._looked_again(
+            ctx, planned.command, place, planned.cwd_rel, bool(owner), found, judged
         )
         started_ns = time.time_ns()
         try:
@@ -3377,7 +3367,6 @@ class AgentRunner(
                 args,
                 ask=not unasked,
                 where=in_copy if owner else None,
-                always=bool(in_a_copy),
                 web_off=bool(web_off),
                 judgement=judged,
                 disposable=found,

@@ -51,13 +51,7 @@ test('in the chat', () => {
     messages: [userMessage('r', 'show me'), assistantMessage('a', 'r', WORDS)],
   })
   const { container } = render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={async () => {}}
-      onDecideCommand={async () => {}}
-    />,
+    <MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={async () => {}} />,
   )
   shownWithoutImages(container)
 })

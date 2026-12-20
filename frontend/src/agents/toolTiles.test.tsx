@@ -69,7 +69,6 @@ test('"asks" is on the tools that wait for your yes at the permission level, whe
   expect(ROLE_TOOLS.filter(tool => tool.asks).map(tool => tool.name)).toEqual([
     'write_file',
     'edit_file',
-    'run_command',
     'http_request',
     'browser_open',
     'add_skill',
@@ -77,7 +76,8 @@ test('"asks" is on the tools that wait for your yes at the permission level, whe
   ])
   await open({ ...coder, tools: ['read_file', 'write_file', 'run_command'] })
   expect(tile('Write files')).toHaveTextContent('asks')
-  expect(tile('Run commands')).toHaveTextContent('asks')
+  // (0.2.1: a command waits on no card - Full auto's judge looks at it)
+  expect(tile('Run commands')).not.toHaveTextContent('asks')
   expect(tile('Read files')).not.toHaveTextContent('asks')
   // off, it asks nothing
   expect(tile('Edit files')).not.toHaveTextContent('asks')

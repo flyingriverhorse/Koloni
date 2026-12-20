@@ -20,6 +20,7 @@ from tests.test_chat_flow import text
 from tests.test_command_output import ONCE
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
+from tests.turn_helpers import judge_says
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -218,8 +219,8 @@ def test_a_background_command_refused_before_it_was_on_record_is_said_ended(
     assert snap["commands"] == []
 
 
-def test_an_ended_background_command_read_on_the_users_word_is_not_given_again(
-    make_client, wait_run, project_dir
+def test_an_ended_background_command_read_on_the_judges_word_is_not_given_again(
+    make_client, wait_run, project_dir, monkeypatch
 ):
     """As a server's (`_recallable_call`): a line that names .env is read for that once - its
     call's result -, not given again by command_output."""
@@ -232,13 +233,8 @@ def test_an_ended_background_command_read_on_the_users_word_is_not_given_again(
         text("read it"),
         text("spare"),  # (where its end's note wakes it once more)
     ]
+    judge_says(monkeypatch, "fine")  # (0.2.1: the judge's word, no card)
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
-    (asked,) = snap["commands"]
-    approved = client.post(
-        f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=ORIGIN
-    )
-    assert approved.status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert tool_result(model.calls_of["Lead"][2], "o1") == f"error: {ONCE}"
@@ -336,19 +332,16 @@ def test_background_commands_are_held_to_the_chats_ceiling(make_client, wait_run
     assert [one[0] for one in executor.started] == ["make a"]
 
 
-def test_its_card_waits_while_the_orchestrator_goes_on_and_a_no_is_its_note(
-    make_client, wait_run, project_dir
+def test_a_background_command_the_judge_refuses_is_its_note(
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([Script(["x\n"])])
     client, model = make_client(
         {"Lead": [later("make deploy"), text("asked for it"), text("heard the no")]},
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
-    until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 2)  # it went on meanwhile
-    (asked,) = snap["commands"]
-    assert client.post(f"/api/commands/{asked['id']}/reject", headers=ORIGIN).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert executor.started == []

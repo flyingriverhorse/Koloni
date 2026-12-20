@@ -5,7 +5,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 ![The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
 
-*An answer on the canvas, with the chat beside it.*
+*An answer on the canvas, with the chat beside it (the picture is from before 0.2.1: the level under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
 
 [![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
@@ -317,7 +317,7 @@ work](talk-while-agents-work.md#stop-and-message-on-one-agent).
 
 ![The Reviewer's agent window: who asked it what, its report and numbers, what it did in plain steps](../images/agent-window.png)
 
-*An agent's window, opened from the Inspector with **Open window**.*
+*An agent's window, opened from the Inspector with **Open window** (the picture is from before 0.2.1: the level under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
 
 ## Preview
 
@@ -332,7 +332,7 @@ another agent or an earlier answer started is yours to stop here. Neither works 
 **Native**, which runs its commands with its own tools.
 What it reads is hidden as any command's output is (secrets), and text in it that tries to give orders
 shows the **Text tried to give orders** card: a server's log holds what any request to it carried.
-What a server whose line names a secret file prints (`node --env-file=.env server.js`, asked about on
-its card at every level) is not read again later, as with any output read on your word for that once.
+What a server whose line names a secret file prints (`node --env-file=.env server.js`, which Full auto's judge looked at, told it names a secret) is not read again
+later.
 
 See [Branches and Take in](workspace.md).

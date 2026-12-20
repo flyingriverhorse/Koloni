@@ -335,7 +335,7 @@ test('the chat shows the commit under the agent after its changes are in, and wh
   expect(hasCard(taken)).toBe(true)
   expect(cardMerges(state, 'coder')).toEqual([taken])
   expect(hasCard(merge({ ...taken, commit: null }))).toBe(false)
-  const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+  const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
   render(<MessageList {...handlers} state={state} />)
   expect(screen.getByRole('group', { name: "Commit of Coder's changes" })).toHaveTextContent(
     "Committed 2 files of Coder's as 0123456789",
@@ -524,7 +524,6 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
     onRemoveQueued: vi.fn(),
     onOpenChange: vi.fn(),
     onDecide: vi.fn(),
-    onDecideCommand: vi.fn(),
     onDecideMerge,
   }
   render(<WaitingList state={state} on={on as never} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)

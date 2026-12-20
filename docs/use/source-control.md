@@ -29,6 +29,8 @@ press them.
 
 ![The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/halve and v0.1](../images/source-control.png)
 
+*The Source Control bar (the picture is from before 0.2.1: the level under the message box reads **Full auto** now).*
+
 ## The bar
 
 - **Its head**: **SOURCE CONTROL**, then **Ask Orchestrator** ([below](#ask-the-orchestrator-from-the-bar)),
@@ -314,9 +316,9 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 | Level | What happens |
 |---|---|
-| **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert`, unlike a `commit`, goes to the judge, which may let it run, give it a card or refuse it; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
+| **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert` and a stash dropped, unlike a `commit`, go to the judge, which lets them run or refuses them; a push goes on [one key](permissions.md#two-keys-for-a-push), your own words asking for it, as a `git push` command does. |
 
-A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` goes to Full auto's judge, told which filter it would run (no card since 0.2.1); on its fine, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` go to the judge, told so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is judged so too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are judged so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
 
 **Only its own changes of a file.** Its `stage` with `own` stages only what the Orchestrator wrote in this chat
 of each file and leaves the rest - your unfinished block, say - uncommitted in the file, as `git add -p` would if
@@ -420,8 +422,8 @@ a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, a
 token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you
 push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
 program of the repository's. With a
-web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
-level, as a command that reaches the internet is. What an action writes stays, a file that steers
+web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are not run ("Not run: web access
+is off on the Tools page …"), as a command that reaches the internet is not. What an action writes stays, a file that steers
 agents too (a pull that brings a `.claude/settings.json`): `git status` and the commit show it.
 
 Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop
@@ -451,7 +453,7 @@ What no level and no word of yours opens for the tool:
   cannot look, an ordinary push of the branch goes on the Orchestrator's own reading, said on its row -
   a push to main or another remote does not go then. A push to a branch of another
   name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
-  stash is a card at every level.
+  stash goes to Full auto's judge, as a command that throws work away does.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the

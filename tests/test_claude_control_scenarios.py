@@ -31,6 +31,7 @@ from tests.test_codex_app_server_scenarios import steered, watched
 from tests.test_secret_read_scenarios import SECRET
 from tests.test_skill_scenarios import add, give
 from tests.test_spawn import role_id, spawn
+from tests.turn_helpers import judge_says
 
 UNASKED = NOTE.format(who="Claude Code")
 ACCOUNT = {"email": "someone@example.com", "organization": "acct-4711-not-for-koloni"}
@@ -192,21 +193,21 @@ def test_a_grep_whose_glob_cannot_match_a_secret_is_no_card(
     assert "waiting_approval" not in statuses and verdicts(claude_app) == ["allow"]
 
 
-def test_at_full_auto_a_command_that_reads_a_secret_is_a_command_card(
+def test_at_full_auto_a_command_that_reads_a_secret_is_judged_with_its_fact(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
     env(project_dir)
+    asked = judge_says(monkeypatch, "refuse")
     client, provider, _ = claude_app(
         [{"tool": "Bash", "input": {"command": "cat .env"}, "result": SECRET}, {"say": "done"}]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    assert (asked["status"], asked["command"]) == ("proposed", "cat .env")
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert asked.kinds("cat .env") == ["secret"]
+    assert [(c["status"], c["command"]) for c in snap["commands"]] == [("refused", "cat .env")]
     assert verdicts(claude_app) == ["deny"]
 
 
@@ -352,12 +353,14 @@ def test_a_tool_of_the_users_own_mcp_server_runs_at_full_auto_with_no_card(
     ]
 
 
-def test_its_monitor_tool_is_asked_about_as_a_command(
+def test_its_monitor_tool_is_judged_as_a_command(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
-    env(project_dir)  # (a line that reads a secret: a card at Full auto)
+    env(project_dir)  # (a line that reads a secret: judged at Full auto)
+    asked = judge_says(monkeypatch, "refuse")
     client, provider, _ = claude_app(
         [
             {
@@ -369,10 +372,8 @@ def test_its_monitor_tool_is_asked_about_as_a_command(
         ]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert (asked["status"], asked["command"]) == ("proposed", "tail -f .env")
-    client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
+    assert asked == ["tail -f .env"]
     assert verdicts(claude_app) == ["deny"]
 
 

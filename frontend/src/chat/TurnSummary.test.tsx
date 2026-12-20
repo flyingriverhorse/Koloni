@@ -60,7 +60,6 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
       onRemoveQueued={() => {}}
       onOpenChange={onOpenChange}
       onDecide={noop}
-      onDecideCommand={noop}
       onUsage={onUsage}
     />,
   )
@@ -97,7 +96,6 @@ test('a price written while its details are open reads its cost again (K-38f2)',
       onRemoveQueued={() => {}}
       onOpenChange={() => {}}
       onDecide={noop}
-      onDecideCommand={noop}
       onUsage={onUsage}
       prices={prices}
     />
@@ -124,15 +122,7 @@ test('what is not known is left out of the line, and is a dash in the details - 
       coder('r', { input_tokens: null, output_tokens: null }),
     ],
   })
-  render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={noop}
-      onDecideCommand={noop}
-    />,
-  )
+  render(<MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} />)
   const line = screen.getByRole('region', { name: WORK })
   expect(within(line).getByText('1 agent')).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
@@ -149,15 +139,7 @@ test('a turn at work has no line yet', () => {
     messages: said('r'),
     agents: [agent('r'), coder('r', { status: 'running' })],
   })
-  render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={noop}
-      onDecideCommand={noop}
-    />,
-  )
+  render(<MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} />)
   expect(screen.queryByRole('region', { name: WORK })).toBeNull()
 })
 
@@ -176,13 +158,7 @@ test('a server the turn left running is said on the line (slice 42b); once stopp
     commands: [serving],
   })
   const { unmount } = render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={noop}
-      onDecideCommand={noop}
-    />,
+    <MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} />,
   )
   expect(screen.getByRole('region', { name: WORK })).toHaveTextContent('a server running')
   unmount()
@@ -192,7 +168,6 @@ test('a server the turn left running is said on the line (slice 42b); once stopp
       onRemoveQueued={() => {}}
       onOpenChange={() => {}}
       onDecide={noop}
-      onDecideCommand={noop}
     />,
   )
   expect(screen.queryByRole('region', { name: WORK })).toBeNull()
@@ -213,15 +188,7 @@ test('what is left open is said in its order - changes to approve, then a server
     commands: [serving],
     fileChanges: [fileChange('f', 'r', { status: 'proposed' })],
   })
-  render(
-    <MessageList
-      state={state}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={noop}
-      onDecideCommand={noop}
-    />,
-  )
+  render(<MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} />)
   const line = screen.getByRole('region', { name: WORK })
   expect(line.querySelector('.turn-summary-line > span')).toHaveTextContent(/changes to approve, a server running$/)
   expect(line.querySelector('dl')).toBeNull()

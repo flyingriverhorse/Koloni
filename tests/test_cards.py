@@ -7,14 +7,12 @@ from datetime import timedelta
 import pytest
 from alembic import command as alembic
 
-from app.db.models import Agent, Command, Conversation, Project, Run, ToolCall, now
+from app.db.models import Agent, Command, Conversation, Project, Run, now
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.shell import cards
-from app.shell.commands import harms
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import start, start_in_mode, text
+from tests.test_chat_flow import start_in_mode, text
 from tests.test_migration_0002 import _config
 
 
@@ -69,7 +67,7 @@ def card(session, rid, reason="delete", command="rm -rf build", status="exited",
 
 
 def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
-    from app.shell import commands
+    from app.shell import commands, web_reach
     from app.workspace import copies
     from tests.test_command_gate import GATE, tokens
 
@@ -86,7 +84,7 @@ def test_every_reason_the_gate_can_give_has_a_family(tmp_path):
             commands.copy_reason(line, True, str(project), runtime, own, ".", worktrees),
             commands.installs(line),
             commands.runs_another(line),
-            commands.web_off_reason(line, ["http_request"]),
+            web_reach.web_off_reason(line, ["http_request"]),
         ):
             if said and cards.family(said) == "other":
                 unnamed.add(said[:60])
@@ -109,31 +107,6 @@ def test_kolonis_own_reasons_are_a_kind_of_their_own_never_another_reason():
     assert cards.family(commands.SHARED_GIT[:40]) == "other"
 
 
-@pytest.mark.parametrize(
-    ("line", "reason"),
-    [
-        ("rm -rf build", "delete"),
-        ("git push origin main", "send"),
-        ("cat .env", "secret"),
-        ("echo hi > .github/AGENTS.md", "standing"),  # (AGENTS.md alone: unasked at Full auto)
-    ],
-)
-def test_a_card_says_why_it_was_asked_and_when_the_user_answered(
-    make_client, wait_run, project_dir, line, reason
-):
-    client, _model = make_client([cmd(line), text("ok")], executor=ScriptedExecutor([]))
-    cid, run_id = start(client, project_dir)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    with client.app.state.session_factory() as session:
-        row = session.get_one(Command, asked["id"])
-        assert (row.asked_reason, row.decided_at) == (reason, None)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        row = session.get_one(Command, asked["id"])
-        assert row.status == "rejected" and row.decided_at is not None
-
-
 def test_a_command_no_card_was_asked_for_has_no_reason(make_client, wait_run, project_dir):
     from tests.fakes import Script
 
@@ -145,17 +118,6 @@ def test_a_command_no_card_was_asked_for_has_no_reason(make_client, wait_run, pr
     with client.app.state.session_factory() as session:
         row = session.get_one(Command, snap["commands"][0]["id"])
         assert (row.status, row.asked_reason, row.decided_at) == ("exited", None, None)
-
-
-def test_a_turn_that_ends_with_its_card_open_is_no_answer(make_client, wait_run, project_dir):
-    client, _model = make_client([cmd("rm -rf build"), text("ok")], executor=ScriptedExecutor([]))
-    cid, run_id = start(client, project_dir)
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    client.post(f"/api/runs/{run_id}/cancel")
-    wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        row = session.get_one(Command, asked["id"])
-        assert row.status == "rejected" and row.decided_at is None  # (KOLONİ's no, not yours)
 
 
 def test_the_migration_adds_and_drops_the_columns(tmp_path):
@@ -172,29 +134,3 @@ def test_the_migration_adds_and_drops_the_columns(tmp_path):
     assert {"asked_reason", "decided_at"} <= set(columns())
     alembic.downgrade(cfg, "0172")
     assert not {"asked_reason", "decided_at"} & set(columns())
-
-
-def test_a_clis_card_says_why_too(tmp_path):
-    # (`ask_for`: a command a CLI runs with a tool of its own - the same gate, the same reason.)
-    import asyncio
-
-    from tests.test_disposable import runner_at
-
-    runner, factory = runner_at(tmp_path, "full_auto")
-    with factory() as session:
-        # (Review: on its card a CLI's own words - Codex's reason - never choose the family)
-        session.get_one(ToolCall, "t3").why_asked = "Deletes the build folder"
-        session.commit()
-    shell = {"always": True, "why": "It runs another command through a shell"}
-    # (a CLI's delete comes with its harm, as `_approve_command` gives it at Full auto)
-    delete = {"always": True, "why": harms("rm -rf build")}
-    for call, line, given, reason in (
-        ("t0", "rm -rf build", delete, "delete"),
-        ("t1", "make build", shell, "shell"),
-        ("t2", "cat .env", {}, "secret"),
-        ("t3", "python x.py", {"always": True}, "rule"),
-        ("t4", "python y.py", {"always": True, "why": cards.CLI_ASKED}, "cli"),
-    ):
-        _ran, command_id = asyncio.run(runner.ask_for("r", "c", "a", call, line, cwd=".", **given))
-        with factory() as session:
-            assert session.get_one(Command, command_id).asked_reason == reason, line

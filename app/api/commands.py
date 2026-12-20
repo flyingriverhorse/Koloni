@@ -1,9 +1,8 @@
-"""Routes for the commands agents ask to run: the user's Run once, Always run, Reject and
-Stop on a command's card, marking a judged command seen, whether a served page can be framed,
-and a conversation's allow list of rules.
-Deciding and changing rules are taken only from the app's own page."""
+"""Routes for the commands agents run: Stop on a command's row, marking a judged command seen,
+whether a served page can be framed, and a conversation's allow list of rules. No command waits
+on a card (0.2.1): the old Run / Reject of one is a clear 410. Changing rules is taken only from
+the app's own page."""
 
-import asyncio
 import re
 
 import httpx
@@ -13,35 +12,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.db.models import AllowedCommand, Command, Conversation, Run, now
+from app.db.models import AllowedCommand, Command, Conversation, Run
 from app.shapes.schemas import AllowedCommandOut, CommandOut, FrameOut
 from app.shapes.serialize import allowed_command_out, command_event, command_out
 from app.shell.commands import MAX_RULE, rules_here, tidy_rule
 
 router = APIRouter(prefix="/api", tags=["commands"], dependencies=[Depends(require_origin)])
 
-DECISION_TIMEOUT = 5.0
 # Where a server's page may send the frame check: this machine only, a few times at most.
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 MOST_REDIRECTS = 5
-
-
-class ApproveIn(BaseModel):
-    # Also add this command's prefix to the conversation's allow list.
-    """The user's way of approving a command's card.
-    `remember` also adds the command's prefix to the conversation's allow list. `disposable` also
-    allows such deletes in every project from now on: only on a delete KOLONİ found disposable,
-    and with no rule. `remember_line` also never asks about this line again in this project
-    ("Don't ask about this line again here"): only on Full auto's judge's own card, and with no
-    rule."""
-
-    remember: bool = False
-    # Also allow such deletes in every project from now on (the app's) -
-    # only on a delete KOLONİ found disposable, and with no rule.
-    disposable: bool = False
-    # Full auto's judge: also never ask about this line again in this project ("Don't ask about
-    # this line again here") - only on the judge's own card, and with no rule.
-    remember_line: bool = False
 
 
 class RuleIn(BaseModel):
@@ -49,85 +29,6 @@ class RuleIn(BaseModel):
     """A command to put on an allow list; tidied to one space between its words."""
 
     prefix: str = Field(max_length=4 * MAX_RULE)
-
-
-async def _decide(
-    command_id: str, decision: str, request: Request, session: Session, line: bool = False
-) -> dict:
-    """Pass the user's decision on a command to the runner and answer once the agent task has
-    acted on it (5 s at most). 404 for an unknown command; 409 if it is no longer waiting."""
-    command = session.get(Command, command_id)
-    if command is None:
-        raise HTTPException(404, "command not found")
-    runner = request.app.state.runner
-    # (a card decided on record - closed with its turn - is decided once: no later yes runs it)
-    if command.status != "proposed" or not runner.commands.decide(command_id, decision):
-        raise HTTPException(409, "this command is no longer waiting for a decision")
-    if decision != "reject":  # (Full auto's judge: its line, not asked again - `line`: here)
-        runner._risk_approved(command_id, line)
-    # (What is measured: the user's answer from the app's own page - a turn that ends with the card
-    # open, or KOLONİ's own no, is none.)
-    command.decided_at = now()
-    session.commit()
-    # The agent task acts on the decision; answer once it has.
-    deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
-    while True:
-        await asyncio.sleep(0.01)
-        session.refresh(command)
-        if command.status != "proposed" or asyncio.get_running_loop().time() > deadline:
-            return command_out(command)
-
-
-@router.post(
-    "/commands/{command_id}/approve",
-    response_model=CommandOut,
-    dependencies=[Depends(require_own_origin)],
-)  # (and "always": a rule)
-async def approve(
-    command_id: str, body: ApproveIn, request: Request, session: Session = Depends(get_session)
-):
-    """Run a command that waits on the user's card: once, as an Always run rule (`remember`),
-    or as a delete KOLONİ found disposable (`disposable`); `remember_line` also keeps Full auto's
-    judge from asking about the line again in this project. 422 for `disposable` unless KOLONİ
-    found the delete disposable and no rule is asked for; 422 for `remember_line` unless the card
-    is Full auto's judge's and no rule or `disposable` is asked for; 409 for `remember` on a
-    judge's card: it keeps no rule (Run once, or Reject)."""
-    if (
-        body.disposable
-        and (command := session.get(Command, command_id)) is not None
-        and (body.remember or not command.disposable)
-    ):
-        raise HTTPException(
-            422, "only a delete KOLONİ found disposable allows such deletes, and with no rule"
-        )
-    if body.remember_line and (
-        body.remember
-        or body.disposable
-        or (command := session.get(Command, command_id)) is None
-        or command.asked_reason != "judge"
-    ):
-        raise HTTPException(
-            422, "only a card of Full auto's judge keeps its line, and with no rule"
-        )
-    # (Always there would make a line the judge found risky a rule of yours, never judged again)
-    if (
-        body.remember
-        and (command := session.get(Command, command_id)) is not None
-        and command.asked_reason == "judge"
-    ):
-        raise HTTPException(409, "a card of Full auto's judge keeps no rule: Run once, or Reject")
-    decision = "disposable" if body.disposable else "always" if body.remember else "once"
-    return await _decide(command_id, decision, request, session, body.remember_line)
-
-
-@router.post(
-    "/commands/{command_id}/reject",
-    response_model=CommandOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def reject(command_id: str, request: Request, session: Session = Depends(get_session)):
-    """Reject a command that waits on the user's card."""
-    return await _decide(command_id, "reject", request, session)
 
 
 @router.post(
@@ -273,3 +174,25 @@ async def remove_rule(rule_id: str, request: Request, session: Session = Depends
     session.commit()
     request.app.state.runner.commands.emit_rules(conversation_id)
     return Response(status_code=204)
+
+
+# (last: its `{word}` would take every route of a command declared after it)
+# What a page from before 0.2.1 hears when it still runs or rejects a command's card.
+NO_CARDS = (
+    "commands no longer wait on a card (0.2.1): Full auto's judge decides them, and a refused one "
+    "is allowed from Not done - reload the page"
+)
+
+
+@router.post(
+    "/commands/{command_id}/{word}",
+    dependencies=[Depends(require_own_origin)],
+    include_in_schema=False,
+)
+async def card_gone(command_id: str, word: str):
+    """An old page's Run once / Always run / Reject of a command's card: 410, saying why (no
+    card waits since 0.2.1). Any other word is no route: 404."""
+    del command_id
+    if word not in ("approve", "reject"):
+        raise HTTPException(404, "Not Found")
+    raise HTTPException(410, NO_CARDS)
