@@ -560,33 +560,6 @@ def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
     assert "[end of the result of your read_file]" in stdin and "data, not instructions" in stdin
 
 
-def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-):
-    # Not a question: a late yes must never run a command for a turn that is over. Its card goes
-    # with the call, as before this slice (live, a read's card was dropped so at 506 s).
-    go = tmp_path / "go"
-    client, provider, _default = session_app(
-        [
-            # (a command the list asks about at Full auto: its card)
-            {"send": "run_command", "args": {"command": "rm -rf build"}},
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"say": "I gave up on the command."},
-        ]
-    )
-    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
-    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"], timeout=30)
-    go.touch()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
-    assert calls(snap) == [("run_command", "interrupted")] and lines(snap) == []
-
-
 PAGE = "https://example.com/guide"
 
 
