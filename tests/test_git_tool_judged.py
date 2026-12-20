@@ -48,11 +48,6 @@ def stashed(repo, said):  # noqa: F811
 # --- commit ------------------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: the git tool's own commit line `-m '…; rm -rf / ?whoami? ?(id)'` is read as a sweep "
-    "of the folder (`command_facts._sweeps_top`): NOT_RUN, the judge never asked",
-)
 def test_a_commit_with_a_filter_is_judged_on_the_line_koloni_wrote(
     make_client, wait_run, repo, judge_first
 ):  # noqa: F811
@@ -571,18 +566,16 @@ def test_a_push_whose_branch_moved_while_the_push_question_was_asked_sends_nothi
     assert "feat/halve" not in run(origin, "branch", "--list")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="S3a: a forged refs/remotes/origin/x at HEAD: the push question is shown no commit and "
-    "no .env it sends (its yes then pushes the .env)",
-)
+@pytest.mark.parametrize("again", ["no", "yes"])
 def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
-    make_client, wait_run, repo, origin, judge_first
+    make_client, wait_run, repo, origin, judge_first, again
 ):  # noqa: F811
     """`refs/remotes/<remote>/*` is the repository's own file - a script may write one at HEAD, and
-    the look before the question then reads nothing to send. The push question asks the remote
-    itself what it holds (`ls-remote`) and reads what it lacks: the secret is shown to the judge;
-    on its no nothing is sent."""
+    the look before the question then reads nothing to send (nothing reaches origin before its
+    yes). Once it said yes, KOLONİ asks the remote itself what it holds (`ls-remote`), finds the
+    `.env` the question was not shown and asks again, shown it: its no sends nothing; its yes
+    pushes it, the secret named on the record."""
+    from app.judge import push_ask
     from tests.test_git_tool import _secret_in_push
 
     run(repo, "switch", "-q", "-c", "feat")
@@ -591,14 +584,17 @@ def test_a_forged_remote_tracking_ref_hides_no_secret_from_the_push(
     run(repo, "commit", "-q", "-m", "a secret")
     run(repo, "update-ref", "refs/remotes/origin/x", "HEAD")
     assert _secret_in_push(repo, git.target(repo)) == []  # (the forged look, before the question)
-    judge = judge_first(LineJudge(steps=[your_push_it("no")]))
+    judge = judge_first(LineJudge(steps=[your_push_it(), your_push_it(again)]))
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
-    wait_run(client, cid, run_id)
-    secret_asked(judge)
-    assert "feat" not in run(origin, "branch", "--list")
-    # (what the remote does hold is not read again: pushed by the user, nothing is left to send)
-    run(repo, "push", "-q", "origin", "feat")
-    assert _secret_in_push(repo, git.target(repo), git.remote_held(repo, "origin")[1]) == []
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    first, second = [one[0]["content"] for one in judge.calls]
+    shown = push_ask.SECRET_FILES + '[".env"]'
+    assert shown not in first and shown in second, second
+    if again == "no":
+        assert row["status"] == "refused" and "feat" not in run(origin, "branch", "--list"), row
+        return
+    assert row["status"] == "exited" and row["judged"]["secrets"] == [".env"], row
+    assert run(origin, "rev-parse", "feat") == run(repo, "rev-parse", "HEAD")
 
 
 def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
