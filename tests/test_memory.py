@@ -218,7 +218,7 @@ def without_memory(tools):
             listed = tool["function"]["parameters"]["properties"]["tools"]
             listed["description"] = (
                 listed["description"]
-                .replace(", remember, recall", "")
+                .replace(", remember, recall, learn, lookup", "")  # (the last two: k-uzman-kutucuk)
                 .replace(", web_search, http_request, read_page, notify", "")
                 .replace(", open_room", "")
                 .replace(", add_skill", "")
@@ -270,8 +270,8 @@ def without_memory(tools):
             # And migration 0103's two experts, roles of the user's own (K-takim-duzen).
             for topic in ("MLflow", "Databricks"):
                 tool["function"]["description"] = tool["function"]["description"].replace(
-                    f"\n- {topic} expert — Knows {topic}: answers from its sources, advises and "
-                    "reads only.",
+                    f"\n- {topic} expert — Knows {topic}: carries its whole guide and answers "
+                    "from its sources.",
                     "",
                 )
     return kept

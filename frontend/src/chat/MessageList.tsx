@@ -127,11 +127,14 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // answered, or that it was told to ask in its reply, both said mid-turn (`lead_questions.NO_ANSWER_LINE`,
 // `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has no record of the Orchestrator
 // making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request refused in the answer, never
-// sent after (`push_ask.NOT_PUSHED`) - and the Orchestrator's word on an /evolve: another round, or its end
+// sent after (`push_ask.NOT_PUSHED`), a force push that dropped commits of the remote's branch (`push_ask.DROPPED_LINE`,
+// `DROPPED_REACHED`) - and the Orchestrator's word on an /evolve: another round, or its end
 // (`chat_candidates.ROUND_OPENED`, `EVOLVE_ENDED`, `EVOLVE_CUT`). (An old chat's "…recipe was not used…" line is
 // folded as any other.)
 const UNFOLDED = [
   /^Not pushed: /,
+  /^Force pushed .+: it dropped (at least )?\d+ commits? /,
+  /^A force push of .+ did not end well, but this repository's record of /,
   /^.+'s question got no answer from the Orchestrator: /,
   /^.+ asked while the Orchestrator waited for its reply: /,
   /^You did not answer the Orchestrator's question in /,

@@ -885,7 +885,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if asked.no:
                 no = not asked.held
                 return self._push_refused(asked.no, asked.model, no, push=again, said=asked.said)
-        record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
+        push = {**again, **(asked.facts or {})}  # (what it was shown, kept: its row says it)
+        record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": push}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
         if (leave := asked.leave) is None:

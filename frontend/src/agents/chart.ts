@@ -57,8 +57,8 @@ export const draggedRole = (event: DragEvent) => event.dataTransfer.getData('tex
 const isBuiltin = (role: Role, name: string) => role.builtin && role.name === name
 /** The roles drawn under the Lead: all but the Lead itself. */
 export const drawn = (roles: Role[]) => roles.filter(role => !isBuiltin(role, 'Lead'))
-/** The Lead and the Planner are always there: no switch. */
-export const canSwitch = (role: Role) => !role.builtin || !['Lead', 'Planner'].includes(role.name)
+/** The Lead is always there: no switch. */
+export const canSwitch = (role: Role) => !role.builtin || role.name !== 'Lead'
 
 /** Which model a role uses, in a few words (mockup B), wherever it is said: "Orchestrator · fast–strongest",
  *  "Always balanced", "Claude Code · opus", "As the chat". */

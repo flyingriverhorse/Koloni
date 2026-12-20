@@ -472,7 +472,7 @@ What is not framed:
   like a secret is shown to the judge, and refused only where the last look finds one it was not
   shown), a line KOLONİ cannot read, git's settings or origin's
   address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
-  checked out, a force push over a commit this branch never held, a CLI's own push, a push from an
+  checked out, a force push over a commit of origin's branch the question was not shown as one it drops (fetch first: once fetched, what it drops is a fact the judge reads), a CLI's own push, a push from an
   agent's copy where git holds none of its work - each refused, saying why; and what leaves is what was
   looked at (KOLONİ's own git sends that commit by its sha). The question's "no" refuses the push and
   tells the agent why and not to try it again another way - told, not enforced; **where the judge

@@ -3961,7 +3961,7 @@ fieldset.choice > label .choice-note {
   margin-left: auto;
 }
 
-/* K-uzman: an expert's chip - what it knows; it advises and reads only. */
+/* K-uzman: an expert's chip - what it knows. */
 .chip-knows {
   margin-left: 4px;
   padding: 0 6px;

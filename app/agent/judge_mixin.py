@@ -63,6 +63,14 @@ NOT_LOOKED_OTHER = (
     "KOLONİ's judge could not look ({why}), and this push sends another branch than the one open "
     "here - the user can ask again once the judge can look, or push it themselves"
 )
+# ...and where, under the open branch's name, an ordinary push sends other branches' work as the
+# answer began (`push.brought` - the re-check's F2: with no judge model only the open branch's own
+# work goes on the Orchestrator's reading).
+NOT_LOOKED_BROUGHT = (
+    "KOLONİ's judge could not look ({why}), and this push sends {sends} on other branches as this "
+    "answer began ({names}) under the open branch's name - the user can ask again once the judge "
+    "can look, or push it themselves"
+)
 # Who started an answer that is no message of the user's (`push_ask.STARTED_FACT`), by its run.
 STARTED_BY = {
     "task": "a To-do task's work",
@@ -71,6 +79,9 @@ STARTED_BY = {
     "click": "on a click of theirs that carries no words they typed",
 }
 STARTED_ELSE = "work KOLONİ went on with by itself"
+# The facts of a push the question was shown that its record keeps beside what was looked at
+# (`Asked.facts`, `RiskJudgeMixin._push_goes`; `decisions._pushed_row` says them).
+KEPT_FACTS = ("rewritten", "brought")
 
 
 class Asked(NamedTuple):
@@ -87,6 +98,9 @@ class Asked(NamedTuple):
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
     secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
     said: dict | None = None  # (the judge's own fields of its no: `_said_of`, on its record)
+    # (the facts of git's it was shown that its record keeps - `rewritten`, `brought`: k-push-4
+    # review S1, said on its Decided for you row)
+    facts: dict | None = None
 
 
 def _answered(answer: str | None, model: str) -> Asked:
@@ -275,7 +289,26 @@ class JudgeMixin:
         if asked.not_looked and "open" in push:  # ("" too: HEAD detached)
             no = NOT_LOOKED_OTHER.format(why=asked.not_looked)
             return Asked(no=no, model=asked.model, held=True)
+        if asked.not_looked == NO_JUDGE and not push.get("pr"):
+            return await self._unjudged(ctx, push, asked)
         return asked
+
+    async def _unjudged(self: "AgentRunner", ctx: Ctx, push: dict, asked: Asked) -> Asked:
+        """An ordinary push of the open branch with no judge model (`_push_leave`; the re-check's
+        F2): its facts on its record (`_unjudged_facts`), and - where under the open branch's name
+        it sends other branches' work as the answer began - held as a push of another branch is
+        (`NOT_LOOKED_BROUGHT`). A look git does not answer holds it too."""
+        try:
+            facts = await self._unjudged_facts(ctx, push)
+        except git.Refused as refused:
+            return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER, held=True)
+        count = push_ask.brought(facts)[0]
+        if count:
+            sends = f"{count} commit" + (" that was" if count == 1 else "s that were")
+            names = push_ask.brought_names(facts)
+            no = NOT_LOOKED_BROUGHT.format(why=NO_JUDGE, sends=sends, names=names)
+            return Asked(no=no, model=asked.model, held=True)
+        return asked._replace(facts=facts or None)
 
     async def _push_look(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
         """A push's one key at Full auto (`RiskJudgeMixin._push_goes`; take_in's and the git tool's
@@ -318,7 +351,9 @@ class JudgeMixin:
         model = (by[0] if by else None) or picked[0].model_name or ""
         asked_ = _answered(answer, model)
         # (on the record whether or not the judge looked: nothing is refused for them in code)
-        return asked_._replace(digest=digest, secrets=tuple(described.get("secrets") or ()))
+        facts = {key: described[key] for key in KEPT_FACTS if described.get(key)}
+        secrets = tuple(described.get("secrets") or ())
+        return asked_._replace(digest=digest, secrets=secrets, facts=facts or None)
 
     @staticmethod
     def _own_message(session, turn: str) -> bool:
@@ -362,40 +397,22 @@ class JudgeMixin:
         self: "AgentRunner", ctx: Ctx, push: dict, turn: str | None, start: dict
     ) -> dict:
         """The push as the question names it (`_push_leave`): `push` with the facts of git's it is
-        shown - whether it is the work in hand (`in_hand`: the branch the answer began on, or one
-        made in it, at the commit it began on or one after it - never another branch's checked out
-        meanwhile; in a woken answer only the branch its chain's head began on), that branch
-        (`began`), what already went out in this answer (`gone`, `RiskJudgeMixin._push_goes`), the
-        subjects of the commits it sends (an agent's words, masked as its stored messages are) and
-        the files under .github among them (`push_judge.sent_github`) - each read here only where
-        `push` does not give it (a pull request's own). git.Refused where git does not say what
-        it sends."""
-        root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
-        head = start.get("head") or ""
+        shown - whether it is the work in hand (`in_hand`: the branch the answer began on, by its
+        name - one rewritten in it says so, `rewritten`: k-push-4 G117, an amend needs a force
+        push exactly where its tip no longer holds where it began -, or one made in it at the
+        commit it began on or one after it; in a woken answer only the branch its chain's head
+        began on) and, of such a branch, what it sends of other branches' work as the answer began
+        (`brought`, `push_judge.from_others`), that branch (`began`), what already went out in
+        this answer (`gone`, `RiskJudgeMixin._push_goes`), the subjects of the commits it sends
+        (an agent's words, masked as its stored messages are) and the files under .github among them
+        (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
+        request's own). git.Refused where git does not say what it sends."""
+        push = await self._in_hand_facts(ctx, push, turn, start)
+        root, tip, in_hand = Path(push["root"]), push["tip"], push["in_hand"]
         woken = turn is not None and turn != ctx.run_id
-        own = (
-            branch == start.get("branch")
-            or not woken
-            and branch not in start.get("names", [branch])
-        )
-        in_hand = push.get("in_hand")
-        if in_hand is None:
-            in_hand = (
-                bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
-            )
-        # (a branch made in this answer, not at the commit its work began on - "make a hotfix
-        # branch off main": the branches it was made from, by git's refs as the answer began)
-        tips = (start.get("push") or {}).get("tips")
-        # (no tips read as the answer began: no such fact)
-        made = not woken and not in_hand and isinstance(tips, dict) and bool(tips)
-        if made and branch not in tips and branch and not push.get("pr"):
-            push = {
-                **push,
-                "made_from": await asyncio.to_thread(push_judge.made_from, root, tip, tips),
-            }
+        remote = push.get("remote") or "origin"
         # (a tag's commit, not HEAD's; a delete sends none)
         sends = "" if push.get("delete") else push.get("sends") or tip
-        remote = push.get("remote") or "origin"
         commits = push.get("commits")
         if commits is None:
             subjects = (
@@ -426,13 +443,71 @@ class JudgeMixin:
             "secrets": secrets,
         }
 
-    def _went(self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = "") -> None:
+    async def _in_hand_facts(
+        self: "AgentRunner", ctx: Ctx, push: dict, turn: str | None, start: dict
+    ) -> dict:
+        """`push` with whether it is the work in hand (`in_hand`) and git's facts of that
+        (`_push_described`'s: `rewritten`, `brought`, `made_from`) - read for the question, and
+        with no judge model for the record alone (`_unjudged_facts`). git.Refused where git does
+        not say."""
+        root, tip, branch = Path(push["root"]), push["tip"], push.get("branch") or ""
+        head = start.get("head") or ""
+        woken = turn is not None and turn != ctx.run_id
+        began = bool(branch) and branch == start.get("branch")
+        made_here = not woken and branch not in start.get("names", [branch])
+        in_hand = push.get("in_hand")
+        tips = (start.get("push") or {}).get("tips")
+        known = tips if isinstance(tips, dict) else {}
+        remote = push.get("remote") or "origin"
+        if in_hand is None and began:  # (by its name, whatever its tip is now)
+            in_hand = True
+            fact = await asyncio.to_thread(push_judge.rewritten, root, head, tip) if head else None
+            push = {**push, "rewritten": fact} if fact else push
+        elif in_hand is None:
+            in_hand = (
+                bool(head)
+                and made_here
+                and await asyncio.to_thread(push_judge.descends, root, head, tip)
+            )
+        # (the work in hand by its name or its start: what it sends of other branches' work as the
+        # answer began - a re-point, a merge -, rewritten or not; an unborn start: no such fact)
+        given = "in_hand" in push or push.get("tag") or push.get("delete")
+        if in_hand and head and known and not given:
+            others = push_judge.from_others
+            brought = await asyncio.to_thread(others, root, branch, head, tip, known, remote)
+            push = {**push, "brought": brought} if brought else push
+        # (a branch made in this answer, not at the commit its work began on - "make a hotfix
+        # branch off main": the branches it was made from, by git's refs as the answer began)
+        # (no tips read as the answer began: no such fact)
+        made = not woken and not in_hand and isinstance(tips, dict) and bool(tips)
+        if made and branch not in tips and branch and not push.get("pr"):
+            push = {
+                **push,
+                "made_from": await asyncio.to_thread(push_judge.made_from, root, tip, tips),
+            }
+        return {**push, "in_hand": in_hand}
+
+    async def _unjudged_facts(self: "AgentRunner", ctx: Ctx, push: dict) -> dict:
+        """With no judge model (`NO_JUDGE`: no question built), git's facts of the push its record
+        keeps (`KEPT_FACTS`) - read as the question would have (`_in_hand_facts`). git.Refused
+        where git does not say."""
+        with self._factory() as session:
+            turn = self._push_turn(session, ctx)
+        start = self._word_start(turn or ctx.run_id) or {}
+        read = await self._in_hand_facts(ctx, push, turn, start)
+        return {key: read[key] for key in KEPT_FACTS if read.get(key)}
+
+    def _went(
+        self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = ""
+    ) -> dict | None:
         """What went out in this answer (`push_ask.GONE`: the next push's question shows it, with
         the sentence it went on - one sentence asks for one push, the judge's reading): a push or a
         pull request the push question let go (`RiskJudgeMixin._push_goes`, `_pr_judged`), kept
         only once its command (by its id, or the newest of tool call `call_id`) ENDED with exit 0 -
         one the remote refused, that failed or was stopped sent nothing. take_in's push line carries
-        its pull request's record: it is kept as the push it is."""
+        its pull request's record: it is kept as the push it is. Returned: a push KOLONİ ran pinned
+        whose line asked for an upstream (`-u`, the git tool's `publish`) - its caller sets it as
+        git would have (`_upstream_said`, k-push-4 G120); None for any other."""
         with self._factory() as session:
             row = (
                 session.get(Command, command_id)
@@ -445,10 +520,18 @@ class JudgeMixin:
                 ).first()
             )
             if row is None or row.status != "exited" or row.exit_code != 0:
-                return
+                return None
             judged, line = row.judged, row.command
         record = judged if isinstance(judged, dict) and judged.get("verdict") == "fine" else {}
         push, pr = record.get("push"), record.get("pr")
+        # (before "up-to-date" below: `git push -u` sets it where the remote held it already too)
+        upstream = (
+            push
+            if isinstance(push, dict)
+            and push_judge.pinned(record) is not None
+            and push_judge.asks_upstream(line)
+            else None
+        )
         # (a push of what the remote held already - "Everything up-to-date" - sent nothing; not
         # read so for a tag: its `at_remote` is the remote's BRANCH of the tag's name, never the
         # tag - a tag push the remote held already is listed all the same, on the refusing side)
@@ -459,7 +542,7 @@ class JudgeMixin:
             and not push.get("tag")
             and sent == push.get("at_remote")
         ):
-            return
+            return upstream
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")
             push = {"branch": branch, "to": branch}
@@ -468,22 +551,37 @@ class JudgeMixin:
         if isinstance(push, dict) and isinstance(start, dict):
             gone = {"what": push_ask.named(push), "quote": str(record.get("quote") or "")}
             start.setdefault("gone", []).append(gone)
+        return upstream
 
-    def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
+    @staticmethod
+    async def _upstream_said(push: dict | None) -> str:
+        """The upstream of a push `_went` returned, set (`push_judge.set_upstream`, in a thread:
+        git writes its config) - what the agent is told after what git said; "" for no push."""
+        return "\n" + await asyncio.to_thread(push_judge.set_upstream, push) if push else ""
+
+    async def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
         """At the answer's end: KOLONİ's line in the chat of each push or pull request refused in it
         and not sent after (`push_ask.not_pushed`, by its commands' records in order) - the
-        record's to say, not the model's (k-push-2 G104)."""
+        record's to say, not the model's (k-push-2 G104) - and of each force push that went and
+        dropped commits of the remote's branch (`push_ask.dropped_lines`, k-push-4 G118), or that
+        did not end well where the remote's branch shows it there all the same (`push_judge.
+        reached`, read in a thread: k-push-4 review S5)."""
         with self._factory() as session:
             rows = session.execute(
                 select(Command.judged, Command.status, Command.exit_code)
                 .where(Command.run_id == ctx.run_id, Command.judged.is_not(None))
                 .order_by(literal_column("commands.rowid"))
             ).all()
-        said = push_ask.not_pushed(
-            [(judged, status == "exited" and code == 0) for judged, status, code in rows]
-        )
-        if said:
-            self._koloni_line(ctx.cid, ctx.run_id, said)
+        records = [(judged, status == "exited" and code == 0) for judged, status, code in rows]
+        reached = []  # (only a force push that dropped commits and did not end well is read)
+        for judged, ended in records:
+            push = judged.get("push") if isinstance(judged, dict) else None
+            looks = not ended and isinstance(push, dict) and bool(push_ask.dropped(push))
+            reached.append(looks and await asyncio.to_thread(push_judge.reached, push or {}))
+        dropped = push_ask.dropped_lines(records, reached)
+        for said in [*dropped, push_ask.not_pushed(records)]:
+            if said:
+                self._koloni_line(ctx.cid, ctx.run_id, said)
 
     def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """The turn whose typed message a push in `ctx`'s turn may rest on: its own, where the

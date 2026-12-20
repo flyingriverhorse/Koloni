@@ -41,7 +41,7 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.turn_models import NotedDecision
-from app.judge import injection, no_room, push_judge, whole
+from app.judge import injection, no_room, push_ask, push_judge, whole
 from app.nights import not_done
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
@@ -411,6 +411,9 @@ ON_ITS_OWN = (
 # `gh pr create` line's row alone (take_in's push line carries the same record).
 PR_ON = "Opened a pull request of {branch} into {into} - {on}"
 PR_ENDED_ON = "A pull request of {branch} into {into} - {on} - its command {ended}"
+# ...what a force push dropped of the remote's branch, said after its marks (`push_ask.DROPPED`:
+# "Pushed main to origin (force): it dropped 1 commit origin's main held: '...'"); one whose
+# command did not end well says what it drops if it went (`push_ask.DROPPED_IF`).
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
 # ...a pull request whose push went and whose `gh` did not (`take_in_ways._pr_failed`).
@@ -472,11 +475,18 @@ def _pushed_row(
             ("in an answer nobody typed for", judged.get("woken")),
             (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
             (f"sending files named like secrets: {_secret_names(judged)}", judged.get("secrets")),
+            (REWRITTEN_MARK, isinstance(pushed.get("rewritten"), dict)),
         )
         if on
     )
+    # (what a force push dropped of the remote's branch - k-push-4 G118: on its record alone)
+    went = status == "exited" and code == 0
+    marks += _brought_mark(pushed, went)
+    form = push_ask.DROPPED if went else push_ask.DROPPED_IF
+    drops = push_ask.dropped(pushed, lambda one: said(one) or "", form)
+    marks += f": {drops}" if drops else ""
     words = {"branch": branch, "remote": remote, "marks": marks, "on": _went_on(judged, "push")}
-    if status == "exited" and code == 0:
+    if went:
         what = PUSHED_ON.format(**words)
     else:
         ended = (
@@ -487,6 +497,28 @@ def _pushed_row(
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
     return _sent_row(command_id, what, at, chat)
+
+
+# What a push's record says it was shown of git's facts (`JudgeMixin.KEPT_FACTS`; k-push-4 review
+# S1): the branch the answer began on rewritten in it, and what it sent of other branches' work as
+# the answer began (`push_ask.BROUGHT`) - "would send" where its command did not end well.
+REWRITTEN_MARK = "rewritten in this answer"
+BROUGHT_MARK = " ({sent} {count} {commits} that {verb} on other branches{names})"
+
+
+def _brought_mark(pushed: dict, went: bool) -> str:
+    """`BROUGHT_MARK` of a push's record ("" none): the first 5 branches named, how many more."""
+    count = push_ask.brought(pushed)[0]
+    if not count:
+        return ""
+    listed = push_ask.brought_names(pushed, said)
+    return BROUGHT_MARK.format(
+        sent="it sent" if went else "if it went, it sent",
+        count=count,
+        commits="commit" if count == 1 else "commits",
+        verb="was" if count == 1 else "were",
+        names=f": {listed}" if listed else "",
+    )
 
 
 def _secret_names(judged: dict) -> str:

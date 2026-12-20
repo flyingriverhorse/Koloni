@@ -42,7 +42,7 @@ NOTHING_UNDER = (
     "{topic} has nothing on this: looked in all the knowledge you use here instead ({topics})."
 )
 # The Agents page's words for an expert it makes (`createExpert` in AgentsPage.tsx): kept in step.
-EXPERT_DESCRIPTION = "Knows {}: answers from its sources, advises and reads only."
+EXPERT_DESCRIPTION = "Knows {}: carries its whole guide and answers from its sources."
 # What of a map's pages its task is about, in its brief by itself.
 ABOUT = (
     "From the project's knowledge, about this task (parts of its pages that share the "

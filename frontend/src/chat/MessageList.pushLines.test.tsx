@@ -1,0 +1,36 @@
+import { render, screen } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import type { Message } from '../api/types'
+import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
+import { MessageList } from './MessageList'
+
+// KOLONİ's own lines of an answer's pushes stay in sight beside its fold (`UNFOLDED`): a push not sent
+// (`push_ask.NOT_PUSHED`) and a force push that dropped commits of the remote's branch (`DROPPED_LINE`).
+
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+
+const done = () =>
+  convState({
+    runs: [run('r', 'completed', { ended_at: '2026-10-05T10:00:32Z' })],
+    agents: [agent('r', 'completed')],
+    messages: [
+      userMessage('r', 'look at a.py'),
+      assistantMessage('m', 'r', 'I read it first.'),
+      assistantMessage('m2', 'r', 'It greets twice.'),
+    ],
+    toolCalls: [toolCall('1', 'r', 'read_file', 'succeeded', '{"path":"a.py"}', { message_id: 'm' })],
+  })
+
+test.each([
+  "Not pushed: feature/login → origin - KOLONİ's judge read no ask for it in your messages. Ask for it in a new message to push it.",
+  'Force pushed main to origin: it dropped 1 commit origin\'s main held: "README: a line from someone else".',
+  "A force push of main to origin did not end well, but this repository's record of origin's branch shows it there: if it went, it dropped 1 commit origin's main held: \"theirs\".",
+  'Force pushed main to origin: it dropped at least 1 commit origin\'s main held (this repository is a shallow clone: it cannot count further back): "theirs".',
+])('KOLONİ’s push line stays in sight beside the fold: %s', line => {
+  const state = done()
+  const said: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }
+  const { container } = render(<MessageList {...handlers} state={{ ...state, messages: [...state.messages, said] }} />)
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).toBeInTheDocument()
+  expect(fold).not.toContainElement(screen.getByText(line))
+})

@@ -147,6 +147,9 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"),
         push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x", remote="mirror"),
         push_judge.LEASE_STALE.format(name="x", remote="mirror"),
+        # (k-push-4 G119: what a force push would drop, not shown - fetch first, the way on)
+        push_judge.DROPS_MOVED.format(name="main", remote="origin"),
+        push_judge.DROPS_UNFETCHED.format(name="main", remote="origin"),
         push_judge.DETACHED,
         push_judge.NO_BRANCH.format(name="v1.2"),
     ):
@@ -156,7 +159,6 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
     for why in (
         "a commit it sends holds a secret",
         risk_judge_mixin.COPY_NO_GIT,
-        "origin's branch has commits this branch never held: a force push would drop them",
         push_judge.CONFIG_MOVED,  # (it says what changed, no way to send it: NIT of S-review)
     ):
         assert refused(why)[1]["told"] == push_judge.PUSH_HELD.format(why=why.rstrip(". ")), why

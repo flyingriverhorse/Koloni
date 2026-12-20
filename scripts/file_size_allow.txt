@@ -14,7 +14,7 @@
 5709 app/llm/model_native.py
 3845 app/shapes/schemas.py
 1575 app/toolbox/tools.py
-2323 frontend/src/chat/MessageList.test.tsx
+2311 frontend/src/chat/MessageList.test.tsx
 1865 frontend/src/state/store.ts
 
 # tests/

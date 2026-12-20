@@ -267,6 +267,64 @@ def test_whether_the_branch_is_the_work_in_hand_is_shown_with_the_branch_it_bega
     assert "in hand:" not in push_ask.prompt({**PUSH, "in_hand": None}, typed("Push it."))
 
 
+def test_what_a_force_push_dropped_is_said_with_its_newest_subjects():
+    # (k-push-4 G118: KOLONİ's line at the answer's end, from the record of a push that went)
+    drops = {"at": "a1", "count": 5, "commits": ["one\u2028two", "b", "c", "d", "e"]}
+    push = {"branch": "main", "to": "main", "remote": "origin", "force": True, "drops": drops}
+    push |= {"at_remote": "a1"}  # (origin itself said its branch was at the commit counted from)
+    fine = {"kind": "risk", "verdict": "fine", "push": push}
+    assert push_ask.dropped_lines([(fine, True)]) == [
+        "Force pushed main to origin: it dropped 5 commits origin's main held, newest first: "
+        '"one two", "b", "c" and 2 more.'
+    ]
+    one = {**push, "drops": {"at": "a1", "count": 1, "commits": ["README: a line"]}}
+    assert push_ask.dropped(one) == 'it dropped 1 commit origin\'s main held: "README: a line"'
+    # (nothing dropped, no force push, origin's branch gone or elsewhere, not gone, refused: none)
+    none = {**push, "drops": {"at": "a1", "count": 0, "commits": []}}
+    assert push_ask.dropped(none) == push_ask.dropped({**one, "force": False}) == ""
+    assert push_ask.dropped({**one, "at_remote": ""}) == push_ask.dropped({**one, "at_remote": "b"})
+    assert push_ask.dropped({**one, "at_remote": ""}) == ""
+    refused = {**fine, "verdict": "refuse"}
+    assert (
+        push_ask.dropped_lines([(fine, False), (refused, True), ({**fine, "push": none}, True)])
+        == []
+    )
+
+
+def test_a_branch_rewritten_in_the_answer_is_said_so_beside_in_hand():
+    # (k-push-4 G117: said only where it was rewritten; what it sends of other branches' work as the
+    # answer began a line of its own - review S2 -, rewritten or not)
+    plain = push_ask.prompt({**PUSH, "began": BRANCH}, typed("Force push the branch."))
+    assert "rewritten in this answer" not in plain and "other branches" not in plain
+    brought = {"count": 2, "names": ["release/2.0", 'x"\u2028y']}
+    push = {**PUSH, "began": BRANCH, "rewritten": {"dropped": 3}, "brought": brought}
+    block = push_ask.prompt(push, typed("Force push the branch.")).split("Question:")[0]
+    assert (
+        '("feature/login"), or one made in that work\nrewritten in this answer: its tip no longer '
+        "holds the commit it began on - 3 commits it held then are not on it now\nof the commits it "
+        "sends, 2 were already on other branches of this repository as this answer began: "
+        '["release/2.0", "x\\" y"]\n'
+    ) in block, block
+    one = push_ask.prompt({**push, "rewritten": {"dropped": 1}}, typed("x"))
+    assert "- 1 commit it held then is not on it now\n" in one
+    merged = {**PUSH, "began": BRANCH, "brought": {"count": 1, "names": []}}
+    assert (
+        "\nof the commits it sends, 1 was already on other branches of this repository as this "
+        "answer began\n"
+    ) in push_ask.prompt(merged, typed("x"))
+
+
+def test_a_bare_push_it_is_no_ask_for_other_branches_work_said_only_beside_that_fact():
+    # (k-push-4 review M2: "push it" after `git checkout -B feature/x release/2.0` - the branch in
+    # hand by its name - would publish release/2.0's work; said only where that fact is shown)
+    brought = {"count": 2, "names": ["release/2.0"]}
+    with_fact = push_ask.prompt({**PUSH, "began": BRANCH, "brought": brought}, typed("Push it."))
+    assert push_ask.BROUGHT_NO in with_fact
+    assert "only a sentence that names that branch is." + push_ask.BROUGHT_NO in with_fact
+    for push in (PUSH, {**PUSH, "rewritten": {"dropped": 1}}, {**PUSH, "brought": {"count": 0}}):
+        assert "other branches" not in push_ask.prompt(push, typed("Push it."))
+
+
 def test_what_already_went_out_in_this_answer_is_shown_with_its_sentence():
     gone = [
         {"what": push_ask.named(PUSH), "quote": "Push it."},

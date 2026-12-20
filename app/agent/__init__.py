@@ -428,7 +428,7 @@ FILE_WHERE = {
 
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
-PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
+PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall", LOOKUP)  # (lookup: a knowledge's reads)
 # What an agent of a plain chat may use: nothing that needs a folder - listed as
 # PLAN_TOOLS is. Not add_skill: it reads a skill's folder from disk; nor recall, remember,
 # the backlog or notify: those are a project's. A file or folder by its full path is read on
@@ -1480,7 +1480,7 @@ class AgentRunner(
     ) -> None:
         """The end of `execute`'s turn: put on record, then what is done after it."""
         with contextlib.suppress(Exception):  # (a push refused in it and not sent after)
-            self._not_pushed_said(ctx)
+            await self._not_pushed_said(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)
@@ -3375,8 +3375,8 @@ class AgentRunner(
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
-        if push_judge.settled(judged):  # (a push that went: the answer's `gone`)
-            self._went(ctx, call_id=call_id)
+        if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
+            output += await self._upstream_said(self._went(ctx, call_id=call_id))
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
         # command or a Take in at the same moment is put down to it too; a server
@@ -3546,8 +3546,8 @@ class AgentRunner(
                 "remember is not available in a turn taken on another agent's "
                 "message: nothing is written into the memory there"
             )
-        # (show is every agent's at its own work: a role's list does not grant it)
-        role_tool = request.name in ALL_TOOLS and request.name != "show"
+        # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
+        role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
             raise ToolError(f"{request.name} is not available to the {ctx.role} role")
         if request.name in self._off():  # (offered before it was switched off)

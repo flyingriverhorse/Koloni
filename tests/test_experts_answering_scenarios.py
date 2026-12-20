@@ -145,11 +145,12 @@ def test_it_searches_where_search_is_on_whatever_its_opener_has(
     assert ("web_search" in offered) is not search_off, offered
 
 
-def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_search(
+def test_not_searching_an_expert_asks_to_allow_a_search_with_its_ask_user_tile(
     make_client, wait_run, project_dir
 ):
-    # R161 (live): an expert made on the Agents page has no ask_user, so it was told only "never
-    # answer from memory" and asked nothing (`questions: []`); it is given one, as any agent asks.
+    # R161 (live): an expert with no ask_user was told only "never answer from memory" and asked
+    # nothing (`questions: []`). Since k-uzman-kutucuk its ask_user is a tile like any role's (an
+    # expert is made with it ticked; this one had it unticked): ticked, it asks.
     ask = step(
         call(
             "ask_user",
@@ -173,6 +174,10 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
     )
     role = expert(client, project_dir, EXPERT)
     assert "ask_user" not in role["tools"]
+    ticked = client.patch(
+        f"/api/roles/{role['id']}", json={"tools": [*role["tools"], "ask_user"]}, headers=OWN
+    )
+    assert ticked.status_code == 200, ticked.text
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
