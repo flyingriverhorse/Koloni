@@ -3557,8 +3557,9 @@ class AgentRunner(
                 "remember is not available in a turn taken on another agent's "
                 "message: nothing is written into the memory there"
             )
-        # (show is every agent's at its own work: a role's list does not grant it)
-        role_tool = request.name in ALL_TOOLS and request.name != "show"
+        # (show is every agent's at its own work: a role's list does not grant it; lookup says
+        # why not itself, its tile or its knowledge - `_lookup`)
+        role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
             raise ToolError(f"{request.name} is not available to the {ctx.role} role")
         if request.name in self._off():  # (offered before it was switched off)

@@ -290,13 +290,13 @@ CREATE_ROLE_SCHEMA = _fn(
             "write_file, edit_file, run_command, web_search, http_request, read_page, notify, "
             "spawn_agent, create_role, add_skill, ask_user, ask_folder, message_agent, discuss, "
             "read_backlog, add_task, change_task, assess_task, post_note, read_notes, remember, "
-            "recall.",
+            "recall, learn, lookup (those two work only for a role that uses a knowledge).",
         },
         "knows": {
             "type": "string",
-            "description": "Optional, for an expert: what it knows, "
-            "in a word or two (Stripe). An expert advises and reads only: no write_file, "
-            "edit_file or run_command.",
+            "description": "Optional, for an expert - a role that carries a whole knowledge "
+            "and can be asked: what it knows, in a word or two (Stripe). It is made with "
+            "ask_user, learn and lookup too, where your own role has them.",
         },
         "sources": {
             "type": "array",

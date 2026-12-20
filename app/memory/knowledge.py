@@ -2523,7 +2523,7 @@ def estimate(knowledge: dict, record: dict | None, price) -> float | None:
 # --- an expert at work ---------------------------------------------------------------------------
 
 EXPERT = (
-    "You know {topic} from documents you read once: you advise, and change nothing. Answer "
+    "You know {topic} from documents you read once: you advise. Answer "
     "from your guide first; then ask {{look}} what the documents you keep ({pages}) say of the "
     "question, and read on in a page it names with read_file. Name the page or file beside each "
     "answer - its page and line as {{look}} gives them, its address as the page's Source line "
@@ -2534,13 +2534,13 @@ EXPERT = (
 # An expert in the project's code has its scan, not pages.
 CODE_EXPERT = (
     "You know this project's code from KOLONİ's scan of it - your guide has a line for each "
-    "file: you advise, and change nothing. Ask {look} who calls a name or where it is defined, "
+    "file: you advise. Ask {look} who calls a name or where it is defined, "
     "and read the files it names with read_file; name the file and line beside each answer."
 )
 # An expert in a repository has a guide to its docs and its code, its scan and its
 # files as cloned.
 REPO_EXPERT = (
-    "You know {topic}, {what} KOLONİ read: you advise, and change nothing. Answer from your "
+    "You know {topic}, {what} KOLONİ read: you advise. Answer from your "
     "guide first - its docs' part, then How the code works; for detail ask {{look}} where a name "
     "is defined, who calls it and what its pages say, and read its code with read_file: a file "
     "of it, <path>, is kept line for line as {kept}/<path>.md, the file and line {{look}} names. "
@@ -2604,7 +2604,15 @@ def brief(
     `tools`: those it holds, where they are known - it searches the web only with web_search,
     and asks for a search only with ask_user."""
     where = f"{koloni.FOLDER}/{folder_of(knowledge)}"
-    look = "lookup" if tools is not None and "recall" not in tools else "recall"
+    # (recall where it holds both - one look-up, `knows.one_look_up`; search where it has no
+    # lookup tile: its pages are files in the project)
+    look = (
+        "recall"
+        if tools is None or {"recall", "lookup"} <= set(tools)
+        else "lookup"
+        if "lookup" in tools
+        else "search"
+    )
     told = (
         CODE_EXPERT + UNKNOWN
         if is_code(knowledge)

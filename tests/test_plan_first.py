@@ -62,6 +62,28 @@ def test_with_no_strongest_model_the_conversations_own_writes_the_plan(
     assert client.patch(f"/api/conversations/{cid}", json={"plan_first": True}).status_code == 200
 
 
+def test_plan_first_plans_with_the_planner_role_switched_off(
+    team,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # k-uzman-kutucuk: the Planner has an off switch now; Plan first is the Orchestrator's own
+    # step (`Run.plan_turn`), never the Planner role's - it plans, and the work runs, without it.
+    from tests.kept_helpers import patch_role
+
+    client, _default, _fast = team([text(PLAN), text("done")])
+    assert patch_role(client, "Planner", enabled=False).status_code == 200
+    cid, run_id = begin(client, project_dir, plan_first=True)
+    snap = wait_run(client, cid, run_id)
+    plan = next(r for r in snap["runs"] if r["id"] == run_id)["plan"]
+    assert (plan["text"], plan["status"]) == (PLAN, "proposed")
+    approved = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers={"Origin": ORIGIN})
+    snap = wait_run(client, cid, approved.json()["run_id"])
+    assert next(r for r in snap["runs"] if r["id"] == approved.json()["run_id"])["status"] == (
+        "completed"
+    )
+
+
 def test_an_older_plan_is_not_approved_once_a_later_turn_has_started_but_may_be_turned_down(
     team,
     wait_run,

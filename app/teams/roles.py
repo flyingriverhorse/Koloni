@@ -43,6 +43,11 @@ DIAGRAM = ("diagram_image",)
 # changed at once, on the record, for the user to remove or reopen.
 # The Lead holds every tool by default; its tiles say only what it is offered itself - a sub-agent
 # is bounded by its own role's (`effective_tools`, `AgentRunner._caps`).
+# Tiles that work only where the role uses a knowledge here (`knows`): offered only then
+# (`AgentRunner._open_agent`). lookup reads that knowledge's pages; learn (an expert's: a role that
+# uses one in full) reads its sources again.
+LEARN = "learn"
+LOOKUP = "lookup"
 ALL_TOOLS = (
     *READ,
     *WRITE,
@@ -65,9 +70,16 @@ ALL_TOOLS = (
     "assess_task",
     "post_note",
     "read_notes",
+    LEARN,
+    LOOKUP,
     "remember",
     "recall",
 )
+# The tiles an expert is made with (Agents → Expert, create_role with sources), as ticked tiles the
+# user may untick: to look its knowledge up, to learn it again, and to ask "Not in my documents -
+# allow a web search?" (`knowledge.brief`). A role given a knowledge later gets lookup ticked
+# (and learn, in full: `knowledge_page.use`).
+EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # KOLONİ's own tools the user may switch off on the Tools page - then no agent is
 # offered one, whatever its role lists (`app.agent`, `_offered`).
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
@@ -102,14 +114,6 @@ NOTEBOOK = ("post_note", "read_notes")
 # The project's memory: a note in its journal changes nothing in the project either.
 MEMORY = ("remember", "recall")
 LEAD = "Lead"
-# An expert advises and reads only (`expert_tools`); `learn` is offered to it on top of its
-# role's tools, as `show` is to every agent (`app.agent`), not one a role lists. What it may hold:
-# reading, and talking with the other agents - no web of its own, no agent or role it opens.
-LEARN = "learn"
-# Offered so too, to any role that uses a knowledge (`knows`) - it reads only
-# that knowledge's pages. Not in `EXPERT_MAY`, as no role lists it.
-LOOKUP = "lookup"
-EXPERT_MAY = (*READ, "ask_user", "message_agent", "discuss", *NOTEBOOK, *MEMORY)
 # The To-do list's two roles (their old titles were company jargon),
 # named for KOLONİ's hive - by these constants, never by words written out, so a later rename
 # reaches every place. A role of the user's own that had one of these names keeps it; the built-in
@@ -140,8 +144,8 @@ class RoleSpec:
     kind: str
 
 
-# The roles that are always there: they are never off.
-ALWAYS = frozenset({LEAD, "Planner"})
+# The role that is always there: it is never off (the Orchestrator).
+ALWAYS = frozenset({LEAD})
 
 
 # The built-in categories: today's kinds of work, a role in the one of its
@@ -615,15 +619,6 @@ def check_tools(tools: object) -> list[str]:
     return effective_tools(tools, None)
 
 
-def expert_tools(tools: list[str], knowledge: object) -> list[str]:
-    """The tools of a role as they are kept.
-    When `knowledge` is not None the role is an expert, which advises and reads only: a tool
-    outside `EXPERT_MAY` raises ValueError."""
-    if knowledge is not None and (beyond := [one for one in tools if one not in EXPERT_MAY]):
-        raise ValueError(f"an expert advises and reads only: it has no {', '.join(beyond)}")
-    return tools
-
-
 def name_key(name: str) -> str:
     """What a role's name reads as, for telling whether another's is taken (`name_taken`): its
     spacing tidied (never `plain_name`, which raises on what a model may spell), then NFKC (a
@@ -738,7 +733,7 @@ def closed(role: Role, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
     be. It is off - unless the user names it in the turn's own message or in their answer to the
     Orchestrator's own question (`named`: `names_said`).
-    The Lead and the Planner always may."""
+    The Lead always may."""
     if role.builtin and role.name in ALWAYS or role.name.casefold() in named:
         return None
     if not role.enabled:

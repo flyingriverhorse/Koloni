@@ -57,21 +57,23 @@ def test_knowledge_is_the_projects_and_many_roles_use_it(client, project_dir):
     ).json()
     coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
     use = f"/api/knowledge/{row['id']}/roles"
-    # In full only a role of your own that reads only; as a map, any role.
-    assert client.put(f"{use}/{coder['id']}", json={"mode": "full"}, headers=OWN).status_code == 422
+    # Any role may use it, in full or as a map (k-uzman-kutucuk); its lookup tile is ticked - and
+    # learn, in full.
     assert client.put(f"{use}/{made['id']}", json={"mode": "full"}).status_code == 403
     expert_now = client.put(f"{use}/{made['id']}", json={"mode": "full"}, headers=OWN).json()
     assert expert_now["knows"] == [
         {"knowledge_id": row["id"], "mode": "full", "topic": "Pay", "project_id": pid}
     ]
+    assert set(expert_now["tools"]) == {*READS, "learn", "lookup"}
     mapped = client.put(f"{use}/{coder['id']}", json={"mode": "map"}, headers=OWN)
     assert mapped.status_code == 200, mapped.text
-    # An expert's tools stay its reading ones.
+    assert mapped.json()["tools"] == [*coder["tools"], "lookup"]
+    # An expert's tools are its tiles, as any role's.
     assert (
         client.patch(
             f"/api/roles/{made['id']}", json={"tools": [*READS, "write_file"]}, headers=OWN
         ).status_code
-        == 422
+        == 200
     )
     listed = {one["id"]: one for one in client.get(f"/api/projects/{pid}/knowledge").json()}
     # (The ready experts' knowledge is every project's: on its page too.)
@@ -303,18 +305,22 @@ def test_an_expert_is_made_at_once_or_not_at_all(client, project_dir):
         one["knowledge"]["topic"] for one in client.get(f"/api/projects/{pid}/knowledge").json()
     ]
     assert "Ship" not in topics
-    # Tools that write: no role either.
-    writes = client.post(
+    # A tool refused: no role, and no knowledge either (tools that write are an expert's to hold
+    # since k-uzman-kutucuk: an unknown one is refused).
+    refused = client.post(
         "/api/roles/experts",
         headers=OWN,
         json={
             **body,
             "knowledge": {"topic": "Ship", "sources": ["ship.md"]},
-            "role": {**body["role"], "name": "Ship expert", "tools": [*READS, "write_file"]},
+            "role": {**body["role"], "name": "Ship expert", "tools": [*READS, "no_such_tool"]},
         },
     )
-    assert writes.status_code == 422
+    assert refused.status_code == 422
     assert "Ship expert" not in [r["name"] for r in client.get("/api/roles").json()]
+    assert "Ship" not in [
+        one["knowledge"]["topic"] for one in client.get(f"/api/projects/{pid}/knowledge").json()
+    ]
 
 
 def test_a_role_says_its_knowledge_is_on_the_knowledge_page(client):

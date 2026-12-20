@@ -103,14 +103,14 @@ async function openTab(one: Role, over: object = {}) {
   return { useKnowledge, onOpenKnowledge }
 }
 
-test('the Expert template asks only what it knows and its sources, and makes a role that reads only', async () => {
+test('the Expert template asks only what it knows and its sources, and makes a role that reads, asks, looks up and learns', async () => {
   const h = handlers()
   const actions = { createExpert: vi.fn().mockResolvedValue({ id: 'r9' }) }
   render(<AgentsPage roles={[]} projectId="p1" knowledgeActions={actions} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
   await userEvent.click(screen.getByRole('button', { name: 'An expert' }))
-  // decision 4: the form's body is the expert's own; it may only read, said once
-  expect(screen.getByText(/reads only — an expert changes nothing/)).toBeInTheDocument()
+  // decision 4: the form's body is the expert's own; what it may do, said once (k-uzman-kutucuk: its tiles)
+  expect(screen.getByText(/read, ask, look up and learn its knowledge/)).toBeInTheDocument()
   expect(screen.queryByLabelText('Instructions')).not.toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Knows'), 'Stripe')
   await userEvent.type(screen.getByLabelText('Sources'), 'https://docs.stripe.com/payments\n\ndocs/stripe.pdf')
@@ -122,6 +122,7 @@ test('the Expert template asks only what it knows and its sources, and makes a r
   expect(sent.name).toBe('Stripe expert')
   expect(sent.tools).not.toContain('write_file')
   expect(sent.tools).not.toContain('run_command')
+  expect(sent.tools).toEqual(expect.arrayContaining(['ask_user', 'learn', 'lookup']))
   expect(knowledge).toEqual({
     topic: 'Stripe',
     sources: ['https://docs.stripe.com/payments', 'docs/stripe.pdf'],
@@ -164,7 +165,7 @@ test('a knowledge on: Full or Map, and off; an expert says what it knows', async
   expect(useKnowledge).toHaveBeenLastCalledWith('k1', 'r1', null)
 })
 
-test('Full is off where the role cannot take it, and says why; the server’s refusal is shown as it is', async () => {
+test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one; the server’s refusal is shown as it is', async () => {
   const writer = role({
     id: 'r2',
     name: 'Coder',
@@ -183,8 +184,8 @@ test('Full is off where the role cannot take it, and says why; the server’s re
   await userEvent.click(screen.getByRole('button', { name: /^Coder/ }))
   await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
   const full = within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })
-  expect(full).toBeDisabled()
-  expect(full).toHaveAttribute('title', 'an expert advises and reads only: it has no write_file')
+  expect(full).toBeEnabled()
+  expect(full).toHaveAttribute('title', 'An expert in it: its whole guide at each step')
   unmount()
   const builtin = role({
     id: 'r3',
@@ -204,10 +205,7 @@ test('Full is off where the role cannot take it, and says why; the server’s re
   )
   await userEvent.click(screen.getByRole('button', { name: /^Reviewer/ }))
   await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
-  expect(within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })).toHaveAttribute(
-    'title',
-    'only a role of your own can be an expert',
-  )
+  expect(within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })).toBeEnabled()
   await userEvent.click(screen.getByRole('switch', { name: 'Knowledge MLflow' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('it is learning: try again once it is done')
 })

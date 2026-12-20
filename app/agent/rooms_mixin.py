@@ -36,11 +36,11 @@ from app.shapes.serialize import (
     role_out,
 )
 from app.teams.roles import (
-    LEARN,
+    EXPERT_TILES,
     LOOKUP,
     check_name,
     check_tools,
-    expert_tools,
+    effective_tools,
     find_role,
     landing_kind,
     name_taken,
@@ -219,6 +219,10 @@ class RoomsMixin:
                     f"already has them with spawn_agent; or ask the user to tick them for the "
                     f"{ctx.role} role on the Agents page"
                 )
+            if known:  # (an expert's tiles to ask and learn it, where its maker holds them)
+                tools = effective_tools(
+                    [*tools, *(one for one in EXPERT_TILES if one in given)], None
+                )
             project_id = session.get_one(Conversation, ctx.cid).project_id
             if existing := name_taken(session, name):
                 raise ToolError(_taken(session, existing))
@@ -252,11 +256,11 @@ class RoomsMixin:
 
     def _create_role_args(self: "AgentRunner", args: dict) -> tuple[str, list[str], dict | None]:
         """`_create_role`'s name, tools and what it knows (None: no expert), as they were checked;
-        ToolError where one is refused. An expert reads only."""
+        ToolError where one is refused."""
         try:
             name = check_name(args.get("name"))
             tools = check_tools(args.get("tools", []))
-            # An expert - what it knows and where it reads it; it reads only.
+            # An expert - what it knows and where it reads it.
             known = (
                 None
                 if args.get("sources") is None and args.get("knows") is None
@@ -271,7 +275,6 @@ class RoomsMixin:
                     )
                 )
             )
-            expert_tools(tools, known)
         except ValidationError as exc:
             raise ToolError(f"knows and sources: {exc.errors()[0]['msg']}") from None
         except ValueError as exc:
@@ -296,7 +299,12 @@ class RoomsMixin:
         here (`knows.looked_up`), as the role stands now - or in the one named by `topic`. ToolError
         where the role has no lookup tool, the question or topic is not text, or the role no longer
         uses any knowledge here."""
-        if LOOKUP not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
+        if LOOKUP not in ctx.tools:  # (its tile is offered only where it uses a knowledge here)
+            with self._factory() as session:
+                role = find_role(session, ctx.role)
+                ticked = role is not None and LOOKUP in role.tools
+            if not ticked:
+                raise ToolError(f"lookup is not available to the {ctx.role} role")
             raise ToolError(f"lookup is not available: the {ctx.role} role uses no knowledge here")
         question, topic = args.get("question"), args.get("topic")
         if not isinstance(question, str) or not question.strip():
@@ -327,10 +335,6 @@ class RoomsMixin:
         requests a minute go out of the conversation. Its plain GETs go on the user's leave for its
         sources (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that
         makes web requests)."""
-        if LEARN not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
-            raise ToolError(
-                "learn is not available while answering a message: if your guide is old, say so"
-            )
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             known = knows.known_here(

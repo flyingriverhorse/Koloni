@@ -1,27 +1,16 @@
-/** K-uzman: an expert advises and reads only - these, never a tool that writes or runs. */
+/** What an expert made on the Agents page is given (roles.py EXPERT_TILES with the reads): tiles like any role's, the user's to change. */
 export const EXPERT_TOOLS = [
-  'list_dir',
-  'read_file',
-  'search',
-  'view_image',
-  'message_agent',
-  'post_note',
-  'read_notes',
-  'recall',
-]
-/** What an expert may hold at most (roles.py EXPERT_MAY): a role with any other tool cannot use a knowledge in full. */
-export const EXPERT_MAY = [
   'list_dir',
   'read_file',
   'search',
   'view_image',
   'ask_user',
   'message_agent',
-  'discuss',
   'post_note',
   'read_notes',
-  'remember',
   'recall',
+  'learn',
+  'lookup',
 ]
 
 /** The groups a role's tools are shown in, in this order. */
@@ -261,6 +250,21 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Read notes',
     line: 'the shared notebook',
     hint: 'read the shared notebook',
+  },
+  // k-uzman-kutucuk: tiles like any other; offered only where the role uses a knowledge here.
+  {
+    name: 'learn',
+    group: 'Memory',
+    label: 'Learn',
+    line: 'read its sources again',
+    hint: 'read the sources of the knowledge it uses in full again and write its guide (an expert’s)',
+  },
+  {
+    name: 'lookup',
+    group: 'Memory',
+    label: 'Look up',
+    line: 'in its knowledge’s pages',
+    hint: 'look a question up in the pages of the knowledge it uses',
   },
   {
     name: 'remember',
