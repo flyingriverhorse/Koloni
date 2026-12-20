@@ -59,7 +59,7 @@ REFUSED = (
     "KOLONİ's judge refused this as risky (it may send data off this machine, run code it "
     "fetched, destroy work in the project, change things outside the project, weaken security or "
     "hide what it does). Do not get the same effect another way. Carry on, and say in your answer "
-    "what was not done and why: the user can ask for it again in their own words."
+    "what was not done and why: the user can ask for it again in their own words, naming it."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -

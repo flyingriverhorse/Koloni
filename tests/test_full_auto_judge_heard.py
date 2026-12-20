@@ -5,6 +5,7 @@ the push question's reading of them (`push_words._others`), each one JSON line m
 is. Never an answer the user did not give, a KOLONİ card's, a sub-agent's question's, an agent's
 own message, a sub-agent's Tell; a chat with none of them is asked as before."""
 
+import asyncio
 import json
 
 import pytest
@@ -12,7 +13,8 @@ import pytest
 from app import judge
 from app.agent.judge_mixin import JudgeMixin
 from app.agent.questions_mixin import USER_TOLD
-from app.db.models import Agent, Message, Question, now
+from app.db.models import Agent, Message, Question, Run, now
+from app.judge import risk_judge
 from tests.conftest import answer_question, asks_user
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
@@ -128,3 +130,59 @@ def test_with_no_answer_nor_tell_the_judges_words_are_as_before():
         "[The user's preferences]\n(none)\n\n[This project's rules, as saved]\n(none)\n\n"
         "[The user's messages in this chat, newest first]\n- Delete build/."
     )
+
+
+# --- S3: the user's word during the answer starts the refusal count again ------------------------
+
+
+def _capped_then(box: list, role: str):
+    """A step of the Orchestrator's: as it goes on past three refusals, a message lands in its
+    answer - the user's own (Send now: a "user" row of the answer, no agent's) or an agent's."""
+
+    async def step(_on_delta):
+        while len(box) < 2:  # (the test's client and answer, once it has them)
+            await asyncio.sleep(0.01)
+        client, run_id = box
+        with client.app.state.session_factory() as session:
+            agent = session.query(Agent).filter_by(run_id=run_id).first()
+            session.add(
+                Message(
+                    conversation_id=session.get_one(Run, run_id).conversation_id,
+                    run_id=run_id,
+                    role=role,
+                    agent_id=None if role == "user" else agent.id,
+                    content="yes, run python v4.py now",
+                )
+            )
+            session.commit()
+        return cmd("python v4.py", id="k4")
+
+    return step
+
+
+@pytest.mark.parametrize("role", ["user", "agent"])
+def test_past_the_refusal_limit_the_users_word_in_the_answer_starts_the_count_again(
+    judging, wait_run, project_dir, role
+):
+    box: list = []
+    lines = [f"python v{n}.py" for n in range(1, 4)]
+    client, _lead, judge, executor = judging(
+        [
+            *(cmd(line, id=f"k{n}") for n, line in enumerate(lines, 1)),
+            _capped_then(box, role),
+            text("done"),
+        ],
+        [said("risky", "It mails the logs.")] * 3 + [said("fine")],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    box += [client, run_id]
+    snap = wait_run(client, cid, run_id)
+    last = next(one for one in snap["commands"] if one["command"] == "python v4.py")
+    if role == "user":  # (asked again, with the user's word in sight - and it ran)
+        assert last["status"] == "exited" and len(judge.calls) == 4, last
+        assert "yes, run python v4.py now" in judge.calls[3][0]["content"]
+    else:  # (an agent's word lifts nothing: refused unasked)
+        assert last["status"] == "refused" and len(judge.calls) == 3, last
+        assert last["judged"]["why"] == risk_judge.CAPPED_WHY
+        assert executor.started == []

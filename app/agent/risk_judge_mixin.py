@@ -28,6 +28,7 @@ from app.db.models import (
     Command,
     Conversation,
     FileChange,
+    Message,
     Project,
     Provider,
     Run,
@@ -1215,11 +1216,23 @@ class RiskJudgeMixin(JudgeRoomMixin):
         return None
 
     def _turn_refusals(self: "AgentRunner", ctx: Ctx) -> tuple[int, int, bool]:
-        """`risk_judge.refusals` of this turn's records, by all its agents (read each time)."""
+        """`risk_judge.refusals` of this turn's records, by all its agents (read each time), since
+        the user's newest word in it: a message of theirs that lands while it works (Send now)
+        starts the count again, as a new answer does (S3 of 0.2.1's review) - never an agent's."""
         with self._factory() as session:
+            said = session.scalar(
+                select(func.max(Message.created_at)).where(
+                    Message.run_id == ctx.run_id,
+                    Message.role == "user",
+                    Message.agent_id.is_(None),
+                )
+            )
             turn = session.execute(
                 select(Command.judged, Command.started_at)
-                .where(Command.run_id == ctx.run_id)
+                .where(
+                    Command.run_id == ctx.run_id,
+                    *([Command.created_at > said] if said is not None else []),
+                )
                 .order_by(Command.created_at, literal_column("commands.rowid"))
             ).all()
         return risk_judge.refusals(

@@ -407,7 +407,7 @@ file") - those are then refused: ask again in your own words, and the judge read
 | The judge | The command | What you see |
 |---|---|---|
 | says fine | runs | its row, as any command's; where KOLONİ told the judge a fact, "KOLONİ saw: …" under it |
-| says risky | does not run, and no card opens. Its agent is told a general reason, never the judge's sentence: "KOLONİ's judge refused this as risky (it may send data off this machine, run code it fetched, destroy work in the project, change things outside the project, weaken security or hide what it does). Do not get the same effect another way. Carry on, and say in your answer what was not done and why: the user can ask for it again in their own words." - and goes on | the row says **refused**, with "KOLONİ's judge refused: …" (its sentence) and "KOLONİ saw: …" under it; the answer says what was not done - [ask again](#not-done-this-turn) in your own words to have it run |
+| says risky | does not run, and no card opens. Its agent is told a general reason, never the judge's sentence: "KOLONİ's judge refused this as risky (it may send data off this machine, run code it fetched, destroy work in the project, change things outside the project, weaken security or hide what it does). Do not get the same effect another way. Carry on, and say in your answer what was not done and why: the user can ask for it again in their own words, naming it." - and goes on | the row says **refused**, with "KOLONİ's judge refused: …" (its sentence) and "KOLONİ saw: …" under it; the answer says what was not done - [ask again](#not-done-this-turn) in your own words to have it run |
 | could not look | runs on its agent's own reading | its row: "KOLONİ's judge could not look (…why…): it ran on the agent's own reading"; one line in the chat for the answer, saying how many ran so and why; one row in Ready for you's **Decided for you**, the commands to unfold and one **OK** for them |
 
 The judge's sentence is withheld from the agent because it read your messages and may quote them, and it would guide
@@ -418,7 +418,7 @@ delete takes. After **3** refusals in a row (counted for all the answer's agents
 commands of this answer: stop trying such commands. Finish what you can without them, and say in your answer what is
 left for the user." For the rest of that answer every command only the judge would look at is refused without asking
 it ("refused: this turn reached its limit of refusals"): an agent cannot try variant after variant until
-one is called fine. A new answer starts again at none.
+one is called fine. A new answer starts again at none, and so does a message of yours that lands in the answer while it works (**Send now**) - never an agent's.
 
 **Where it could not look**: no judge model can be asked (none chosen, none in the Fast tier - "no judge model
 answered - choose a Judge model in Settings › When you're asked, or give a model the Fast tier"), the work on the
@@ -464,9 +464,12 @@ KOLONİ starts is given a `CDPATH`: `cd src` is the project's own `src`.
 A command the judge refused is not run, and nothing keeps it for later: there is no list of refused commands and no
 button that runs one after all (from 0.1.13 to 0.2.0 there was: **Not done**). It goes as in a Claude Code session. Its row in
 the chat says **refused**, with "KOLONİ's judge refused: …" - the judge's sentence; its agent is told a general reason
-and to say in its answer what was not done and why. To have it run, ask for it again in your own words in a new
-message, naming it ("yes, delete `build/` now"): the judge reads your messages each time it looks, so the same
-command, asked again, is judged with your new words in sight. A read outside the project that was not read is told
+and to say in its answer what was not done and why. To have it run, ask for it again in your own words, naming it
+("yes, delete `build/` now") - in a new message, in one you **Send now** while the answer works, in your answer to the
+Orchestrator's own question ("The judge refused `rm -rf build`. Run it?" → **Yes**) or in a word you tell an agent at
+work: the judge reads all of those each time it looks (an answer with its question; never an answer you did not give,
+nor an agent's own words), so the same command, asked again, is judged with your new words in sight. A message of
+yours that lands in the answer also starts its count of refusals again. A read outside the project that was not read is told
 the same way: ask again naming the file's full path - that opens its folder to read in this chat ([A read outside the
 project](#a-read-outside-the-project)). What [never
 runs](#what-never-runs) does not run however you ask, and a push goes on its own key, [the push
