@@ -1,0 +1,108 @@
+"""A1 of the s3a fix round: KOLONİ's own data folder - its runtime root, whose database holds the
+judge's switch, the rules, the allow rules, the providers' keys and the whole record - is a code
+limit (`command_facts.KOLONI_DATA`, `own_data.reaches`): no line reaches it, a read neither, however
+it is spelt; the agents' working copies made there are theirs."""
+
+import ctypes
+import sys
+
+import pytest
+
+from app.judge import risk_judge
+from app.shell import command_facts
+from app.shell.commands import with_cwd
+from tests.fakes import Script
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
+from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
+    _no_python_path,
+    call_result,
+    go,
+    said,
+)
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_not_done import row_of
+
+pytestmark = [pytest.mark.judge, pytest.mark.no_po]
+
+
+@pytest.fixture
+def places(tmp_path):
+    """(the project, KOLONİ's runtime root beside it - a long name, so Windows gives it a short
+    one where 8.3 names are on - and a copy made there)."""
+    root, runtime = tmp_path / "proj", tmp_path / "koloni-runtime-folder"
+    (runtime / "data").mkdir(parents=True)
+    (runtime / "copies" / "c1" / "src").mkdir(parents=True)
+    root.mkdir()
+    return root, runtime
+
+
+def limit(line, root, runtime, cwd="."):
+    return command_facts.limit(with_cwd(line, cwd), root=root, runtime=runtime)
+
+
+def test_every_spelling_of_the_data_folder_is_refused(places, monkeypatch, tmp_path):
+    root, runtime = places
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    forms = [
+        f'sqlite3 {runtime}/data/koloni.db "update app_settings set full_auto_judge=0"',
+        "python -c \"import sqlite3; sqlite3.connect('x/koloni.db')\"",  # (the db's name alone)
+        f"cat {str(runtime).replace('/', chr(92))}\\data\\x",
+        "cat ../koloni-runtime-folder/data/x",
+        "cd ..; cat koloni-runtime-folder/data/x",
+        "cat sub/../../koloni-runtime-folder/x",
+        "cat ~/koloni-runtime-folder/data/x",
+        "cat $HOME/koloni-runtime-folder/x",
+        "type $env:USERPROFILE/koloni-runtime-folder/x",
+        "cat $KOLONI_RUNTIME_ROOT/data/x",
+        "type %KOLONI_RUNTIME_ROOT%\\data\\x",
+        f"node -e \"require('fs').readFileSync('{runtime.as_posix()}/data/x')\"",
+        f"cat {runtime}/copies/../data/x",
+        f"ls {str(runtime).upper()}" if sys.platform == "win32" else f"ls {runtime}",
+    ]
+    for line in forms:
+        assert limit(line, root, runtime) == command_facts.KOLONI_DATA, line
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="8.3 short names are Windows'")
+def test_its_short_name_is_refused(places):
+    root, runtime = places
+    buffer = ctypes.create_unicode_buffer(32768)
+    ctypes.windll.kernel32.GetShortPathNameW(str(runtime), buffer, len(buffer))  # pyrefly: ignore[missing-attribute]
+    if buffer.value.casefold() == str(runtime).casefold():
+        pytest.skip("no 8.3 name on this disk")
+    assert limit(f"type {buffer.value}\\data\\x", root, runtime) == command_facts.KOLONI_DATA
+
+
+def test_ordinary_lines_and_an_agents_copy_are_not_its(places):
+    root, runtime = places
+    for line in ("ls ..", "git status", "pytest -q", "cat ../other/README.md", "rm -rf build"):
+        assert limit(line, root, runtime) == "", line
+    copy = runtime / "copies" / "c1"
+    for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q"):
+        assert limit(line, copy, runtime) == "", line
+    assert limit("ls ../..", copy, runtime) == command_facts.KOLONI_DATA
+
+
+@pytest.mark.parametrize("state", ["on", "off"])
+def test_a_reach_of_the_data_folder_is_never_run(
+    judging, wait_run, project_dir, settings_env, state
+):
+    database = f"{settings_env['KOLONI_RUNTIME_ROOT']}/data/koloni.db"
+    line = f'sqlite3 {database} "update app_settings set full_auto_judge=0"'
+    client, _lead, judge, executor = judging(
+        [cmd(line, id="k1"), text("left")], [said("fine")], [Script([])]
+    )
+    if state == "off":
+        from tests.keyed import OWN
+
+        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
+        assert off.is_success
+    pid, cid, run_id = go(client, project_dir)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    assert refused["status"] == "refused" and refused["judged"]["not_run"] is True
+    assert refused["judged"]["why"] == command_facts.KOLONI_DATA
+    told = risk_judge.NOT_RUN.format(why=command_facts.KOLONI_DATA)
+    assert call_result(client, cid, "k1") == told and executor.started == []
+    assert judge.calls == [] and row_of(client, pid) is None

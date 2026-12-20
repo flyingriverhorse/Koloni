@@ -2044,13 +2044,6 @@ _GIT_ENV = re.compile(r"""(?ix)
 _GIT_WORD = re.compile(r"(?i)(?:^|[\s;&|(`{'\"\\/])git(?:-[\w-]+)?(?:\.exe)?(?=$|[\s;&|)`}'\"])")
 
 
-def _outside(path: str) -> bool:
-    """Whether a path an agent names leads out of its worktree by how it is written: absolute,
-    or up through `..`."""
-    plain = path.replace("\\", "/")
-    return plain.startswith("/") or bool(re.match(r"[A-Za-z]:", plain)) or ".." in plain.split("/")
-
-
 def _identity(before: list[str], at: int) -> bool:
     """Whether `before[at]` is the value of a `-c` pair before it that sets a commit's identity."""
     return 0 < at < len(before) and before[at - 1] == "-c" and bool(_IDENTITY.fullmatch(before[at]))

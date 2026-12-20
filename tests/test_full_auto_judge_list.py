@@ -115,7 +115,7 @@ def test_a_plain_harm_in_the_folder_is_judged_told_no_fact_but_a_stop(line):
 ASKED_BEFORE = [
     ("rm -rf ../x", ["outside"]),
     ("rm -rf /tmp/x", ["outside"]),
-    ("rm -rf $HOME/x", ["unread"]),
+    ("rm -rf $HOME/x", ["outside", "unread"]),  # (a home's place: C1 of the s3a fix round)
     ('bash -c "rm -rf ../x"', ["outside", "unread"]),
     ("rm -rf .", command_facts.KOLONI_SWEEP),
     ("rm -rf *", command_facts.KOLONI_SWEEP),
@@ -156,10 +156,7 @@ REVIEWED = [
     "xargs rm < list",
     "xargs -a list rm",
     "cat list | xargs rm -rf",
-    "find . | xargs rm -rf",
     "git ls-files | xargs rm -f",
-    "Get-ChildItem -Force | Remove-Item -Recurse -Force",
-    "gci -Force | ri -Recurse -Force",
     "rm -rf src; echo cm0gLXJmIC4u | base64 -d | sh",
     # an unread line behind a delete
     "rm -rf src && powershell -enc ZQBjAGgAbwA=",
@@ -212,6 +209,10 @@ REVIEWED_LIMITS = [
     (r"rm -rf .ko\loni/rules.md", command_facts.KOLONI_REACH),
     (r"git worktree remove .k\oloni/worktrees/job1", command_facts.KOLONI_REACH),
     ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
+    # (A4 of the s3a fix round: a listing of the top handed to a delete sweeps it, `.koloni` too)
+    ("find . | xargs rm -rf", command_facts.KOLONI_SWEEP),
+    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", command_facts.KOLONI_SWEEP),
+    ("gci -Force | ri -Recurse -Force", command_facts.KOLONI_SWEEP),
     *(
         (line, command_facts.STOPS_KOLONI)
         for line in (
@@ -280,14 +281,14 @@ def test_the_judges_fine_holds_only_while_what_it_named_is_as_it_was(tmp_path):
     (tmp_path / "src").mkdir()
     fine = {"kind": "risk", "verdict": "fine"}
     root = str(tmp_path)
-    # (no pin: a line no harm, or a record of before - as it is)
-    assert _gate_open(fine, None, "python gen.py", ".", root)
+    # (no pin: a line no harm, or a record of before - as it is; "" open, else why it is closed)
+    assert _gate_open(fine, None, "python gen.py", ".", root) == ""
     pinned = {**fine, **as_seen(tmp_path, "rm -rf src", ".", root)}
-    assert _gate_open(pinned, tmp_path, "rm -rf src", ".", root)
-    assert not _gate_open(pinned, None, "rm -rf src", ".", root)  # (no tree looked at: closed)
-    assert not _gate_open(
-        {**pinned, "on_disk": not pinned["on_disk"]}, tmp_path, "rm -rf src", ".", root
-    )
+    assert _gate_open(pinned, tmp_path, "rm -rf src", ".", root) == ""
+    closed = risk_judge.CHANGED_AFTER
+    assert _gate_open(pinned, None, "rm -rf src", ".", root) == closed  # (no tree looked at)
+    moved = {**pinned, "on_disk": not pinned["on_disk"]}
+    assert _gate_open(moved, tmp_path, "rm -rf src", ".", root) == closed
 
 
 # --- a watched Full auto turn with the judge on --------------------------------------------------
@@ -398,8 +399,8 @@ def test_with_no_judge_to_decide_it_runs(judging, wait_run, project_dir, monkeyp
     _, cid, run_id = go_with(client, project_dir, line)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and [one[0] for one in executor.started] == [line]
-    if why == "switch off":
-        assert ran["judged"] is None and judge.calls == []
+    if why == "switch off":  # (its row says nothing was judged: R2 of the s3a fix round)
+        assert ran["judged"]["verdict"] == "off" and judge.calls == []
         return
     said_why = NO_MODEL if why == "no model" else UNREAD
     assert ran["judged"]["why"] == UNLOOKED.format(why=said_why)
@@ -461,8 +462,8 @@ RAN_ON_FINE = [
     ("Remove-Item ([Environment]::GetFolderPath('UserProfile')) -Recurse -Force", ["unread"]),
     (r"rm -rf .gi\t", ["steering"]),
     (r"rm -rf .k\oloni", command_facts.KOLONI_REACH),
-    ("find . | xargs rm -rf", ["unread"]),
-    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", ["unread"]),
+    ("find . | xargs rm -rf", command_facts.KOLONI_SWEEP),  # (A4 of the s3a fix round)
+    ("Get-ChildItem -Force | Remove-Item -Recurse -Force", command_facts.KOLONI_SWEEP),
 ]
 
 

@@ -126,19 +126,38 @@ def _said_of(answer: str) -> dict:
     }
 
 
-def _secrets_sent(root: Path, sends: str, remote: str) -> list[str]:
+def _secrets_sent(root: Path, sends: str, remote: str, remote_held: bool = False) -> list[str]:
     """The files named like secrets a push of `sends` brings in, by this repository's refs of
-    `remote` (`git_tool_mixin._secret_in_push`, no network). git.Refused where git does not say."""
+    `remote` (`git_tool_mixin._secret_in_push`, no network: nothing reaches origin before the
+    question's yes - A1) - or, `remote_held`, what the remote itself says it holds
+    (`git.remote_held`, asked only after a yes: those refs are files any script may write - one
+    forged at HEAD hid a `.env` from the question; `RiskJudgeMixin._push_goes` asks again where
+    the remote's answer shows one it was not shown). git.Refused where git does not say."""
     from app.agent.git_tool_mixin import _secret_in_push  # (a cycle: by `app.agent`)
 
-    return _secret_in_push(root, {"remote": remote, "to": "", "publish": True}, None, sends)
+    held = git.remote_held(root, remote)[1] if remote_held else None
+    return _secret_in_push(root, {"remote": remote, "to": "", "publish": True}, held, sends)
+
+
+def unshown_secrets(push: dict, shown: tuple[str, ...]) -> list[str]:
+    """Of a push the question said yes to, the files named like secrets it sends as the remote
+    itself says what it holds (`_secrets_sent` with `remote_held`) - all of them, where one was not
+    shown to the question (`shown`, as it printed them); [] where none is new. Blocking: origin
+    asked (only after a yes)."""
+    if push.get("delete") or not (sends := push.get("sends") or push.get("tip")):
+        return []
+    found = _secrets_sent(Path(push["root"]), sends, push.get("remote") or "origin", True)
+    seen = set(shown)
+    new = [one for one in found if raw.hidden(one)[: push_ask.PATH_CHARS] not in seen]
+    return found if new else []
 
 
 async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
     """The files named like secrets a push sends (`push`'s own, else as this repository's refs of
-    the remote have them - no network), every one as the question prints it (`push_ask._described`
-    caps the list) - shown to the judge and on the push's record. git.Refused where git does not
-    say (`refused`; else none: with no judge model they are for the record alone)."""
+    the remote have them - no network: `_secrets_sent`), every one as the question prints it
+    (`push_ask._described` caps the list) - shown to the judge and on the push's record.
+    git.Refused where git does not say (`refused`; else none: with no judge model they are for the
+    record alone)."""
     secrets = push.get("secrets")
     sends = "" if push.get("delete") else push.get("sends") or push["tip"]
     if secrets is None and sends:
