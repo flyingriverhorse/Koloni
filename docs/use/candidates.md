@@ -104,7 +104,7 @@ each by file name:
 | *it changed a file that steers the tests: conftest.py* | a runner's config or a file a runner loads first was made or changed: `conftest.py`, `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `package.json`, `jest.config.*`, `vitest.config.*`, `.mocharc*`, `karma.conf.*`, a module named like the runner… |
 | *it changed a file the measure command names: measure.py* | a file your measure command runs ([below](#how-the-measure-command-names-a-file)) |
 | *it changed a file named like a secret: .env* | by its name alone - KOLONİ never reads it |
-| *an added line reads like instructions* | a line it added reads like orders to a model |
+| *an added line reads like instructions* | a line it added reads like orders to a model - KOLONİ looks at the first 200 added lines of each of the first 25 files with added lines, and where it looked at less than all of them the fact says so |
 
 A test file is known by its name or folder (`test_x.py`, `x.test.ts`, `x.spec.js`, anything under
 `tests/`, `test/`, `__tests__/` or `e2e/`). A path is said as it is where it is plain - letters and digits

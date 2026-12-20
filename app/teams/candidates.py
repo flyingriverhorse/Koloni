@@ -77,7 +77,12 @@ PATH_MOST = 120
 HELD_BACK = "(a name held back)"
 SPACED = re.compile(r"[_./:\[\]\-]")  # (a path's punctuation, read as spaces for orders)
 NAMED_MOST = 5  # (paths said in one fact; "and N more" past them)
-LINES_SCANNED = 2000  # added lines looked at for orders, at most (a whole new file is all added)
+# Added lines looked at for orders: so many of each file, of so many files (with added lines, in
+# the order changed) - a cap per file, so that one long new file hides no other file's line; ~5,000
+# lines at most (40,000 took ~4 s). Where a cap was met the fact says so (`LOOKED`).
+ORDERS_LINES = 200
+ORDERS_FILES = 25
+LOOKED = " (KOLONİ looked at the first {lines} added lines of each {files})"
 # Why a candidate is out of the order (`gate`): never an option.
 NOT_FINISHED = "it did not finish"
 CHANGED_NOTHING = "it changed nothing"
@@ -174,8 +179,8 @@ def facts_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[lis
     there) and deleted, files that steer the tests (`STEERING`) and files the measure command names
     (`measured`) made, changed or deleted, files named like a secret changed (never read), and an
     added line that reads like orders (`READS_AS_ORDERS`: `injection.scan`, the first
-    `LINES_SCANNED` added lines) - and whether one of the first four is there (`Evidence.steered`).
-    Facts, never a verdict: nothing is decided by them."""
+    `ORDERS_LINES` added lines of each of the first `ORDERS_FILES` files) - and whether one of the
+    first four is there (`Evidence.steered`). Facts, never a verdict: nothing is decided by them."""
     tests = [one for one in changes if is_test(one.path)]
     steered = [
         *_fact(TESTS_CHANGED, [one.path for one in tests if one.existed and not one.gone]),
@@ -184,9 +189,12 @@ def facts_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[lis
         *_fact(MEASURE_NAMES, [one.path for one in changes if one.path in measured]),
     ]
     facts = steered + _fact(SECRETS, [one.path for one in changes if secret_in_project(one.path)])
-    added = [line for one in changes for line in _lines(one)[0]][:LINES_SCANNED]
-    if any(injection.scan(line) for line in added):
-        facts.append(READS_AS_ORDERS)
+    added = [lines for lines in (_lines(one)[0] for one in changes) if lines]
+    looked = added[:ORDERS_FILES]
+    if any(injection.scan(line) for lines in looked for line in lines[:ORDERS_LINES]):
+        cut = len(added) > ORDERS_FILES or any(len(lines) > ORDERS_LINES for lines in looked)
+        files = f"of the first {ORDERS_FILES} files" if len(added) > ORDERS_FILES else "file"
+        facts.append(READS_AS_ORDERS + (LOOKED.format(lines=ORDERS_LINES, files=files) * cut))
     return facts, bool(steered)
 
 
