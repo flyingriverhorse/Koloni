@@ -52,53 +52,12 @@ MODEL_HEAD, MODEL_TAIL = 2000, 6000
 # breaks) is absent, so no reading has to chase each shell's syntax.
 _PLAIN = re.compile(r"""[A-Za-z0-9 _\-./\\:=,+'"]*""")
 
-# Programs whose first argument names what they actually do.
-_SUBCOMMAND_TOOLS = frozenset(
-    {
-        "git",
-        "npm",
-        "pnpm",
-        "yarn",
-        "uv",
-        "poetry",
-        "pipenv",
-        "pdm",
-        "hatch",
-        "pip",
-        "cargo",
-        "dotnet",
-        "docker",
-        "go",
-    }
-)
-# ...and those where the task is one word further on: `npm run build`, `uv run pytest`.
-_RUNNERS = frozenset({("npm", "run"), ("pnpm", "run"), ("yarn", "run"), ("uv", "run")})
-# ...of them, those whose `run` runs any program of an environment (`poetry run python x.py`): a
-# rule must name the program, never the bare tool.
-_ENV_RUNS = frozenset({("uv", "run"), ("poetry", "run"), ("pipenv", "run"), ("pdm", "run")})
-_ENV_RUNS |= {("hatch", "run")}
-_RUNNERS |= _ENV_RUNS
+# Package runners: what they run is the package named after them (`npx tsc`).
 _RUNNER_PROGRAMS = frozenset({"npx", "pnpx", "uvx", "bunx"})
-# Code style and types: the linters and type checkers KOLONİ runs on a turn's files. A
-# rule for one is its line's fixed part - the program and its options, up to the first file it is
-# given (`./x`) - never the bare program: what it reads and where it writes is in those options.
-_LINTERS = frozenset({"ruff", "mypy", "eslint", "tsc"})
-# ...and subcommands that do the same: a rule must name the package (`uv tool run x`: one
-# word further on).
-_EXECUTORS = {
-    ("npm", "exec"): 3,
-    ("npm", "x"): 3,
-    ("pnpm", "dlx"): 3,
-    ("pnpm", "exec"): 3,
-    ("yarn", "dlx"): 3,
-    ("yarn", "exec"): 3,
-    ("uv", "tool"): 4,
-    ("bun", "x"): 3,
-}
-# `corepack x ...` runs the package manager x as it is: a rule for it is x's, past `corepack`.
-_COREPACK_RUNS = frozenset({"npm", "npx", "pnpm", "pnpx", "yarn"})
-# These run whatever they are handed, so a rule must name the script or module too - by
-# any version in their name (`python3.12`, `pythonw`, `node22`); `.exe` is dropped first.
+# PowerShell's fetchers.
+_PS_FETCHERS = frozenset({"invoke-webrequest", "iwr", "invoke-restmethod", "irm"})
+# These run whatever they are handed - by any version in their name (`python3.12`, `pythonw`,
+# `node22`); `.exe` is dropped first.
 _INTERPRETER = re.compile(
     r"(python|pythonw|pyw?|node|nodejs|deno|bun|ruby|perl|php|rscript|lua|luajit|tclsh)[\d.]*w?"
 )
@@ -127,65 +86,6 @@ def _program(word: str) -> str:
     # `host.command_env` sets NoDefaultCurrentDirectoryInExePath)
     # (`npx.ps1`, npm's PowerShell shim, is npx too)
     return name.removesuffix(".exe").removesuffix(".cmd").removesuffix(".bat").removesuffix(".ps1")
-
-
-def _offer(command: str) -> str:  # noqa: C901
-    """The allow-list rule to offer for a command, or "" when none should be offered. A rule names
-    one program and one task. Nothing is offered where the shortest honest rule would still mean
-    "run anything": shells, interpreters given inline code, or commands that use shell syntax - nor
-    where it deletes, cannot be undone or sends something off this machine (`harms`: asked at every
-    level, a rule would be a lie)."""
-    # shortcut: such a rule can still be written by hand (`tidy_rule`) and serves a trigger's
-    # exact match (`is_exactly`) - in unwatched turns; refuse it there too if asked.
-    # (Nor for any delete at all, whatever it deletes: a rule names a program, not its paths.)
-    if (
-        not is_plain(command)
-        or is_wrapped(command)
-        or harms(command)
-        or _git_runs(command)
-        or (_fetch_writes(command))
-        or any(_program(words[0]) in _DELETERS for words in _commands_in(command) if words)
-        or elsewhere(command)
-    ):
-        return ""
-    words = _words(command.strip())
-    if not words:
-        return ""
-    program = _program(words[0])
-    rest = words[1:]
-    if program in _SHELLS:
-        return ""
-    if program == "corepack":  # (never the bare `corepack`: it runs any package manager)
-        inner = _offer(" ".join(rest)) if rest and _program(rest[0]) in _COREPACK_RUNS else ""
-        return f"{words[0]} {inner}" if inner else ""
-    if rest and (need := _EXECUTORS.get((program, rest[0]))) is not None:
-        named = len(words) >= need and not any(w.startswith("-") for w in words[2:need])
-        return " ".join(words[:need]) if named else ""  # (`bun x tsc` too: bun is no interpreter)
-    if program in _LINTERS:
-        return " ".join(
-            words[: next((at for at, w in enumerate(words) if at and w.startswith("./")), None)]
-        )
-    if _INTERPRETER.fullmatch(program):
-        if len(rest) >= 2 and rest[0] == "-m":
-            return " ".join(words[:3])
-        if rest and not rest[0].startswith("-"):
-            return " ".join(words[:2])
-        return ""
-    if program in _RUNNER_PROGRAMS:
-        return " ".join(words[:2]) if rest and not rest[0].startswith("-") else ""
-    if program in _SUBCOMMAND_TOOLS:
-        if not rest:
-            return words[0]
-        if rest[0].startswith("-"):
-            return ""  # options before the subcommand can change what it runs
-        if (program, rest[0]) in _RUNNERS:
-            task_named = len(rest) >= 2 and not rest[1].startswith("-")
-            if task_named and _INTERPRETER.fullmatch(_program(rest[1])):  # (`uv run python -m x`)
-                inner = _offer(" ".join(rest[1:]))
-                return f"{words[0]} {rest[0]} {inner}" if inner else ""
-            return " ".join(words[:3]) if task_named else ""
-        return " ".join(words[:2])
-    return words[0]
 
 
 # Words that run whatever follows them.
@@ -507,176 +407,6 @@ def _long(word: str, *names: str) -> bool:
     return bool(name) and any(full.startswith(name) for full in names)
 
 
-# The git commands a rule may cover (others - `filter-branch`,
-# `bisect`, `format-patch`, `difftool`, `archive`, `update-ref`... - are asked every time); and
-# in them what makes git run a program or write a file it is told of (`git grep -O<cmd>`,
-# `--upload-pack=`, `--output=`): long options in any, short ones in these; and any option
-# before git's command (`-c core.fsmonitor=x`, `--exec-path`).
-_GIT_RULED = frozenset(
-    {
-        "status",
-        "diff",
-        "log",
-        "show",
-        "add",
-        "commit",
-        "fetch",
-        "pull",
-        "clone",
-        "rebase",
-        "grep",
-        "checkout",
-        "switch",
-        "branch",
-        "push",
-        "merge",
-        "stash",
-        "tag",
-        "remote",
-        "restore",
-        "rm",
-        "mv",
-        "reset",
-        "blame",
-        "shortlog",
-        "describe",
-        "rev-parse",
-        "ls-files",
-        "cherry-pick",
-        "ls-remote",
-        "rev-list",
-        "cat-file",
-        "reflog",
-        "worktree",
-        "submodule",
-    }
-)
-# ...and of these, only the forms that look (their first word past the options; "" for none).
-_GIT_RULED_ONLY = {
-    "reflog": ("", "show", "list"),
-    "worktree": ("", "list"),
-    "submodule": ("", "status"),
-}
-_GIT_RUNS = (
-    "open-files-in-pager",
-    "upload-pack",
-    "receive-pack",
-    "exec",
-    "extcmd",
-    "output",
-    "output-directory",
-    "template",
-    "config",
-)
-_GIT_RUNS_SHORT = {"grep": "O", "clone": "uc", "rebase": "x", "ls-remote": "u"}
-_GIT_STRATEGIES = frozenset({"ort", "recursive", "resolve", "octopus", "ours", "subtree"})
-
-
-def _git_runs(command: str) -> bool:
-    """Whether a git line names no command a rule may cover (`_GIT_RULED`), an option before it,
-    or one that runs a program or writes a file it is told of (`_GIT_RUNS`): no rule covers it,
-    and none is offered."""
-    words = [re.sub(r"['\"]", "", word) for word in _words(command.strip())]
-    if not words or _program(words[0]) != "git":
-        return False
-    if len(words) < 2 or words[1] not in _GIT_RULED:
-        return True
-    sub, args = words[1], words[2:]
-    if (
-        sub in _GIT_RULED_ONLY
-        and next((a for a in args if not a.startswith("-")), "") not in _GIT_RULED_ONLY[sub]
-    ):
-        return True
-    for at, a in enumerate(args if sub in ("merge", "pull", "rebase") else ()):
-        # (a strategy not git's own runs `git-merge-<name>` from PATH)
-        after = args[at + 1] if at + 1 < len(args) else ""
-        if _long(a, "strategy") or _cluster(a, "s"):
-            name = a.partition("=")[2] if a.startswith("--") else a[a.index("s", 1) + 1 :]
-            if (name or after) not in _GIT_STRATEGIES:
-                return True
-    return any(
-        _long(a, *_GIT_RUNS) or any(_cluster(a, letter) for letter in _GIT_RUNS_SHORT.get(sub, ""))
-        for a in args
-    )
-
-
-# What makes a fetcher write a file or read its options from one
-# (`curl -o`, `-K`, `wget -P`): short ones in a cluster (`-sSo`), long ones by prefix; and
-# PowerShell's `-OutFile`, by any prefix of it (`-OutF`), in any case.
-_FETCH_WRITES = {
-    "curl": (
-        "oODKc",
-        (
-            "output",
-            "output-dir",
-            "remote-name",
-            "remote-name-all",
-            "config",
-            "dump-header",
-            "cookie-jar",
-            "trace",
-            "trace-ascii",
-            "stderr",
-            "libcurl",
-            "etag-save",
-            "etag-compare",
-            "hsts",
-            "alt-svc",
-            "ssl-sessions",
-            "proto-default",
-        ),
-    ),
-    "wget": (
-        "oOaPe",
-        (
-            "output-document",
-            "output-file",
-            "append-output",
-            "directory-prefix",
-            "execute",
-            "config",
-            "use-askpass",
-            "save-cookies",
-            "warc-file",
-            "rejected-log",
-            "hsts-file",
-        ),
-    ),
-}
-_PS_FETCHERS = frozenset({"invoke-webrequest", "iwr", "invoke-restmethod", "irm"})
-
-
-def _fetch_writes(command: str) -> bool:
-    """Whether a fetcher's line does more than fetch: it writes a file, reads its options from
-    one or sends something (`_only_fetches`). A rule for it is offered for a GET, so it covers
-    that and nothing more. shortcut: wget writes the file it fetches into its folder unasked."""
-    words = [re.sub(r"['\"]", "", word) for word in _words(command.strip())]
-    program = _program(words[0]) if words else ""
-    if any("file:" in word.casefold() for word in words[1:]):  # (`--url=file:///x` too)
-        return program in _PS_FETCHERS or program in _FETCH_WRITES  # (it reads a local file)
-    if program in _PS_FETCHERS:
-        return not _only_fetches(words) or any(
-            word.startswith("-") and _long("--" + word.lstrip("-").casefold(), "outfile")
-            for word in words[1:]
-        )
-    if program not in _FETCH_WRITES:
-        return False
-    short, long = _FETCH_WRITES[program]
-    if program == "wget":  # (`-qO-`, `-O -`: to the output, no file)
-        words = [
-            word[:-2]
-            if word.endswith("O-") and word.startswith("-")
-            else word[:-1]
-            if (_cluster(word, "O") and word.endswith("O") and after == "-")
-            else word
-            for word, after in zip(words, [*words[1:], ""], strict=True)
-        ]
-    # (`-G -d @file` reads a file into the address: `@` is not `_PLAIN`, so no rule covers it)
-    return not _only_fetches(words) or any(
-        _long(word, *long) or any(_cluster(word, letter) for letter in short) for word in words[1:]
-    )
-
-
 def is_exactly(command: str, rule: str) -> bool:
     """Whether a command is `rule`'s text, character for character - how the user's own test
     command is read (`project_map.own_test`): no further argument, no other spacing, nothing
@@ -695,7 +425,7 @@ def is_exactly(command: str, rule: str) -> bool:
 
 # A node runner's options that run it in another package or folder of a monorepo - its
 # `bin`, its scripts (measured, npm 11.9: `npm exec tsc -w sub` runs sub's own `bin`, which the
-# folder's checks never read): no rule covers such a line, and none is offered.
+# folder's checks never read): such a line is never the user's own test command (`is_exactly`).
 _NPM_ELSEWHERE = ("-w", "--workspace", "--workspaces", "--ws", "--prefix", "-C")
 _PNPM_ELSEWHERE = ("--filter", "-F", "-r", "--recursive", "-C", "--dir", "-w", "--workspace-root")
 _ELSEWHERE = {
@@ -737,7 +467,7 @@ def elsewhere(command: str) -> bool:
 
 def _in_a_shell(command: str) -> bool:
     """Whether a command hands its rest to a shell (`cmd /c del x`): a shell runs whatever it is
-    handed, so no rule covers it, not even one already stored."""
+    handed, so it is never the user's own test command (`is_exactly`)."""
     words = _words(command.strip())
     return bool(words) and _program(words[0]) in _SHELLS
 
@@ -3906,8 +3636,8 @@ def danger(command: str, instructions: bool = True) -> str:
     """What a command does that cannot be taken back - it deletes, overwrites a git remote, opens a
     secret file or names `.koloni` or another file that steers later turns (`names_standing`,
     `standing_asked`: `instructions` False leaves the instruction files out) - in one sentence; ""
-    when it does none. Each part of a chained command is looked at. No rule covers such a command,
-    and none is offered; Full auto asks about one too (`harms`). shortcut: a list of programs and
+    when it does none. Each part of a chained command is looked at. Full auto's judge looks at
+    such a command (`harms`). shortcut: a list of programs and
     flags, not a sandbox; a deleting script, a program renamed or a shell in a shell's quotes is not
     seen - add what the user meets. A continued line is read joined too (`_readings`)."""
     return next(filter(None, (_danger(line, instructions) for line in _readings(command))), "")
@@ -3986,7 +3716,7 @@ def _harm(command: str) -> str:
 
 # Pytest empties the folder it is given as --basetemp before it runs - on its line, in `-o
 # addopts=...` or PYTEST_ADDOPTS (sh's prefix, `$env:`). shortcut: one a config file names (`-c
-# x.ini`, an ini's addopts) is not read; the rule check asks of `-c` (`_PAST_A_RULE`).
+# x.ini`, an ini's addopts) is not read.
 BASETEMP = "Deletes the folder given to pytest's --basetemp: pytest empties it first."
 _BASETEMP = re.compile(r"--basetemp(?:=|\s+)['\"]?([^\s'\";&|()]+)")
 
@@ -5414,8 +5144,8 @@ def harms(command: str, instructions: bool = True) -> str:
     something off this machine (`_sends`, but for a line that only fetches: `_only_fetches`)
     - in one sentence; "" for none; what a shell or a wrapper is handed is looked at too
     (`_commands_in`: `cmd /c "git push"`, `sh -c 'rm -rf x'`). Full auto asks about nothing but
-    harm, so this is asked at every level in a watched turn as in a job while the user is away,
-    and no rule is offered for it; there an instruction file alone is no harm (`instructions`
+    harm, so this is asked at every level in a watched turn as in a job while the user is away;
+    there an instruction file alone is no harm (`instructions`
     False, `standing_asked`).
     shortcut: `robocopy /MIR`, `mail` / `sendmail` and `ssh host 'cmd'` are in neither `danger`
     nor `_sends` today; add them there when the user meets one. shortcut: a shell nested in
