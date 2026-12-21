@@ -442,25 +442,25 @@ def _home_login(cased: PurePath) -> str | None:
     return None
 
 
-def never(path: Path, system: bool = False) -> str | None:
-    """Why KOLONİ never opens this absolute path, or None: in such a place, or a folder
-    that holds one (the home folder itself, say). (On Windows and macOS paths compare in
-    any case.) `opened` judges where a path really leads, and its folder. `system`: the
-    system's own folders (`SYSTEM`) are no such place - KOLONİ's file tools put them to the
-    judge (`Workspace.judged`)."""
+def never(path: Path, system: bool = False, wide: bool = False) -> str | None:
+    """Why KOLONİ never opens this absolute path, or None: in such a place, or a folder that
+    holds one (the home folder itself, say); paths compare in any case on Windows and macOS.
+    `opened` judges where a path really leads, and its folder. `system`: the system's own folders
+    (`SYSTEM`) are no such place - the judge's (`Workspace.judged`). `wide` (a Full access chat,
+    `app.levels`): only KOLONİ's own code or record, the running system's, a network path."""
     if str(path).startswith(NETWORK):
         return "it is a network path: KOLONİ works in this machine's own folders only"
-    if _drive_root(path):  # (first: it holds the user's places too)
+    if _drive_root(path) and not wide:  # (first: it holds the user's places too)
         return "it is a drive's root"
     cased = _cased(path)
-    if login := _home_login(cased):
+    if not wide and (login := _home_login(cased)):
         return login
     for place, why in _never_places():
-        if system and why == SYSTEM:
+        if system and why == SYSTEM or wide and why not in (OWN_RECORD, OWN_CODE, RUNNING):
             continue
         if cased.is_relative_to(_cased(place)):
             return why
-        if _cased(place).is_relative_to(cased):
+        if not wide and _cased(place).is_relative_to(cased):
             return f"it holds {place}, which KOLONİ never opens"
     return None
 
@@ -490,24 +490,24 @@ def not_written_as_named(rel: str) -> str | None:
     return None
 
 
-def opened(raw: str, judged: bool = False) -> Path:
+def opened(raw: str, judged: bool = False, wide: bool = False) -> Path:
     """Where an absolute path outside the project really leads - through `..`, any case,
     a short name or a link - or WorkspaceError with why KOLONİ never opens it. Its folder
     (the path itself, or the file's) is judged too. A secret is refused by its name
     first, before anything of it is looked at on disk; a network path likewise. `judged`: a
     path KOLONİ's file tools put to Full auto's judge (`Workspace.judged`) - the system's own
     folders are no limit (`never`'s `system`), nor, for a file, a folder that holds a place
-    never opened (`~/.gitconfig` beside `~/.ssh`: Q1 of the s3b plan)."""
+    never opened (`~/.gitconfig` beside `~/.ssh`: Q1 of the s3b plan). `wide`: `never`'s."""
     if "\x00" in raw:  # (3.13+ resolve() no longer raises on one)
         raise WorkspaceError(NUL_IN_PATH)
     try:
         named = Path(raw) if raw.startswith(NETWORK) else Path(os.path.abspath(raw))
-        why = never(named, judged)
+        why = never(named, judged, wide)
         real = Path(raw).resolve() if why is None else None
         if real is not None:
             folder = real if real.is_dir() else real.parent
-            why = never(real, judged)
-            held = None if judged and folder != real else never(folder, judged)
+            why = never(real, judged, wide)
+            held = None if judged and folder != real else never(folder, judged, wide)
             if why is None and held:  # "it holds" is the folder's
                 why = f"its folder {folder}{held.removeprefix('it')}"
     except (ValueError, OSError) as exc:  # a NUL in it, or too long a path
@@ -517,14 +517,14 @@ def opened(raw: str, judged: bool = False) -> Path:
     return real
 
 
-def _kept_out(path: Path, system: bool = False) -> str | None:
+def _kept_out(path: Path, system: bool = False, wide: bool = False) -> str | None:
     """Why a folder is on no list of folders to work in, and a path in a listed one is not opened.
     A network path, a place KOLONİ never opens or a path in one, the home folder or one holding
     it, a drive's root, one holding the user's or the system's places. One holding only KOLONİ's
     own places may be listed: every path a tool names there is judged by itself; a walk passes
-    those places by."""
-    if str(path).startswith(NETWORK) or _drive_root(path):
-        return never(path)
+    those places by. `wide`: a Full access chat's, as `never`'s."""
+    if wide or str(path).startswith(NETWORK) or _drive_root(path):
+        return never(path, wide=wide)
     cased = _cased(path)
     if login := _home_login(cased):
         return login
@@ -650,6 +650,7 @@ class Workspace:
         also: Iterable[str | Path] = (),
         granted: Path | None = None,
         judged: bool = False,
+        wide: bool = False,
     ):
         self.root = Path(root).resolve()
         # For a working copy (`app.workspace.copies`): the folders in it that are links to the
@@ -660,8 +661,8 @@ class Workspace:
         self.also = [Path(folder) for folder in also]
         # The one file in a CLI's own folder the judge let through, for one call (`CliHome`).
         self.granted = granted
-        # KOLONİ's own file tools: a path outside goes to Full auto's judge (`opened`'s `judged`).
-        self.judged = judged
+        # KOLONİ's own file tools: outside, Full auto's judge's (`opened`'s `judged`, and `wide`).
+        self.judged, self.wide = judged, wide
 
     def resolve(self, rel: str) -> Path:
         """Turn a path into an absolute one: one relative to the project, or an absolute
@@ -677,7 +678,7 @@ class Workspace:
             candidate = (self.root / rel).resolve()
         else:
             try:
-                candidate = opened(str(lexical), self.judged)
+                candidate = opened(str(lexical), self.judged, self.wide)
             except WorkspaceError:
                 # In a listed folder that holds a place never opened a path is
                 # judged by itself and its own folder.
@@ -694,13 +695,13 @@ class Workspace:
             return candidate
         if inside:
             try:
-                opened(str(candidate), self.judged)  # led out of the project by a link
+                opened(str(candidate), self.judged, self.wide)  # led out of the project by a link
             except WorkspaceError:
                 if self._cli_file(rel, candidate) is None:
                     raise
         # Out of the project a secret (.env, a key) is never opened, nobody asked: by the
         # name it was given or the one it really has.
-        if is_secret(rel) or is_secret(str(candidate)):
+        if not self.wide and (is_secret(rel) or is_secret(str(candidate))):
             raise WorkspaceError(f"{rel!r} is never opened: it is a secret")
         if candidate == self.granted or any(
             candidate == folder or candidate.is_relative_to(folder) for folder in self.also
@@ -814,7 +815,7 @@ class Workspace:
                 child.name in SKIP_DIRS
                 or self.koloni_s(child)
                 or not self.is_own(child)
-                and (_kept_out(child, self.judged) or is_secret(str(child)))
+                and (_kept_out(child, self.judged, self.wide) or is_secret(str(child)))
             ):
                 continue
             if child.is_dir():
@@ -921,6 +922,7 @@ class Workspace:
                 "links": {at: str(to) for at, to in self.links.items()},
                 "also": [str(folder) for folder in self.also],
                 "judged": self.judged,
+                "wide": self.wide,
                 "pattern": pattern,
                 "rel": rel,
                 "glob": glob,
@@ -1048,7 +1050,7 @@ class Workspace:
                 or (
                     not self.is_own(child)
                     and (
-                        _kept_out(child, self.judged)
+                        _kept_out(child, self.judged, self.wide)
                         or is_secret(str(child))
                         or _name(child.name) == ".koloni"
                     )

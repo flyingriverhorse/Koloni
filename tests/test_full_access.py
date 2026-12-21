@@ -1,0 +1,369 @@
+"""Full access (0.2.1's `k-tam-erisim`): a second permission level above Full auto, picked per chat
+from the app's own page - no judge, no card, no push question, KOLONİ's file tools open what Full
+auto never opens. Its gates (who may raise a chat to it, when, and where it never starts), the judge
+it skips in THAT chat only, and the push that goes without the question while a secret KOLONİ knows
+still stops it. The limits it keeps and a CLI's own tools: `test_full_access_kept.py`."""
+
+import pytest
+from sqlalchemy import select
+
+from app import levels
+from app.agent.risk_judge_mixin import JUDGE_OFF
+from app.api.conversations import ABOVE_SHOWN, LEVEL_WHILE_NATIVE
+from app.db.judge_models import JudgedRead
+from app.db.models import Conversation, Run
+from app.levels import ELEVATED, NOT_JUDGED
+from app.nights.decisions import _read_row, _went_on
+from app.toolbox.tools_at_work import GIT_ASKED, GIT_FULL_ACCESS
+from tests.fakes import Script
+from tests.keyed import NO_ORIGIN, OWN
+from tests.test_agent_commands import HARMS, cmd
+from tests.test_agent_writes import write
+from tests.test_chat_flow import text
+from tests.test_full_auto_judge import go, said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401  (a fixture)
+from tests.test_mcp_scenarios import LONG, calls, events, give, server
+from tests.test_outside_read_full_auto import read
+from tests.test_push_judge import commit, pushed  # noqa: F401  (a fixture)
+from tests.test_push_leave import origin_has
+from tests.test_spawn import begin, call, step
+from tests.test_take_in_scenarios import needs_git
+from tests.test_web_tool_scenarios import Net, results, setup
+
+FULL = "full_access"
+
+
+def chat(client, project_dir, headers=OWN, **body):
+    """A project and a chat made in it (`body`: what the page picked), as the server made it."""
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    made = client.post(f"/api/projects/{pid}/conversations", json=body or None, headers=headers)
+    assert made.status_code == 201, made.text
+    return pid, made.json()
+
+
+def level(client, cid, mode, headers=OWN):
+    return client.patch(
+        f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=headers
+    )
+
+
+def elevated(monkeypatch):
+    monkeypatch.setattr(levels, "elevated", lambda: True)
+
+
+# --- the gates --------------------------------------------------------------------------------
+
+
+def test_raising_a_chat_to_full_access_is_the_app_s_own_page_s_alone(make_client, project_dir):
+    """Gate 1: a command an agent runs against the app's address says nothing of where it is
+    from - it may lower a chat, never raise it."""
+    client, _ = make_client([])
+    _pid, made = chat(client, project_dir)
+    for headers in (NO_ORIGIN, {"Origin": "http://evil.example"}):
+        refused = level(client, made["id"], FULL, headers)
+        assert refused.status_code == 403, refused.text
+    raised = level(client, made["id"], FULL)
+    assert (raised.status_code, raised.json()["permission_mode"]) == (200, FULL)
+    lowered = level(client, made["id"], "full_auto", NO_ORIGIN)
+    assert (lowered.status_code, lowered.json()["permission_mode"]) == (200, "full_auto")
+
+
+def test_a_new_chat_asked_at_full_access_from_no_page_starts_at_full_auto(make_client, project_dir):
+    """Gate 1 and 4: a new chat - Settings saying Full access, the request too - made by a
+    request that says nothing of where it is from starts at Full auto; from the page, as asked."""
+    client, _ = make_client([])
+    assert client.patch("/api/settings", json={"new_chat_mode": FULL}, headers=OWN).is_success
+    pid, own = chat(client, project_dir, permission_mode=FULL)
+    assert own["permission_mode"] == FULL
+    for body in (None, {"permission_mode": FULL}):
+        made = client.post(f"/api/projects/{pid}/conversations", json=body, headers=NO_ORIGIN)
+        assert made.json()["permission_mode"] == "full_auto", made.text
+
+
+@pytest.mark.parametrize(("start", "to"), [("full_auto", FULL), (FULL, "full_auto")])
+def test_no_level_change_while_a_cli_works_with_its_own_tools(make_client, project_dir, start, to):
+    """Gate 2: its CLI's session holds the level it began at - either way, 409 until it stops."""
+    client, _ = make_client([])
+    _pid, made = chat(client, project_dir, permission_mode=start)
+    client.app.state.runner._native[made["id"]] = 1
+    try:
+        held = level(client, made["id"], to)
+        assert (held.status_code, held.json()["detail"]) == (409, LEVEL_WHILE_NATIVE)
+    finally:
+        client.app.state.runner._native.pop(made["id"])
+    assert level(client, made["id"], to).json()["permission_mode"] == to
+
+
+def test_a_message_sent_from_a_box_that_showed_full_auto_is_refused_in_a_full_access_chat(
+    make_client, project_dir
+):
+    """Gate 3: the chat was raised meanwhile (another tab) - nothing is taken."""
+    client, model = make_client([text("never")])
+    _pid, made = chat(client, project_dir, permission_mode=FULL)
+    sent = client.post(
+        f"/api/conversations/{made['id']}/messages",
+        json={"content": "rm -rf build", "shown_level": "full_auto"},
+        headers=OWN,
+    )
+    said_ = ABOVE_SHOWN.format(now="Full access", shown="Full auto")
+    assert (sent.status_code, sent.json()["detail"]) == (409, said_)
+    assert model.calls == []
+
+
+def test_full_access_is_refused_where_koloni_runs_elevated(make_client, project_dir, monkeypatch):
+    """KOLONİ as administrator (root): every way to Full access says why; a default saved before
+    starts a new chat at Full auto; the page is told (`elevated`)."""
+    client, _ = make_client([])
+    assert client.patch("/api/settings", json={"new_chat_mode": FULL}, headers=OWN).is_success
+    elevated(monkeypatch)
+    pid, made = chat(client, project_dir)
+    assert made["permission_mode"] == "full_auto"
+    asked = client.post(
+        f"/api/projects/{pid}/conversations", json={"permission_mode": FULL}, headers=OWN
+    )
+    assert (asked.status_code, asked.json()["detail"]) == (409, ELEVATED)
+    raised = level(client, made["id"], FULL)
+    assert (raised.status_code, raised.json()["detail"]) == (409, ELEVATED)
+    setting = client.patch("/api/settings", json={"new_chat_mode": FULL}, headers=OWN)
+    assert (setting.status_code, setting.json()["detail"]) == (409, ELEVATED)
+    assert client.get("/api/settings").json()["elevated"] is True
+    provider = client.get("/api/providers").json()[0]
+    row = client.patch(
+        f"/api/providers/{provider['id']}", json={"options": {"level": FULL}}, headers=OWN
+    )
+    assert row.status_code == 422 and ELEVATED in row.text
+
+
+def test_a_providers_default_is_read_once_as_the_user_opens_a_chat_on_its_model(
+    make_client, project_dir
+):
+    """CLI plan §5a: a provider's own Full access starts a chat the user opens from the page on its
+    model (over Settings' Full auto); never one made from no page; the chat's own word after."""
+    client, _ = make_client([])
+    provider = client.get("/api/providers").json()[0]
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    saved = client.patch(
+        f"/api/providers/{provider['id']}", json={"options": {"level": FULL}}, headers=OWN
+    )
+    assert saved.status_code == 200 and saved.json()["options"] == {"level": FULL}, saved.text
+    body = {"provider_id": provider["id"]}
+    own = client.post(f"/api/projects/{pid}/conversations", json=body, headers=OWN).json()
+    assert own["permission_mode"] == FULL
+    elsewhere = client.post(f"/api/projects/{pid}/conversations", json=body, headers=NO_ORIGIN)
+    assert elsewhere.json()["permission_mode"] == "full_auto"
+    lowered = level(client, own["id"], "full_auto")
+    again = client.patch(
+        f"/api/conversations/{own['id']}", json={"provider_id": provider["id"]}, headers=OWN
+    )
+    assert lowered.is_success and again.json()["permission_mode"] == "full_auto"
+    # (another of its settings saved: the row keeps its word; Full auto takes it off)
+    kept = client.patch(f"/api/providers/{provider['id']}", json={"options": {}}, headers=OWN)
+    assert kept.json()["options"] == {"level": FULL}, kept.text
+    off = client.patch(
+        f"/api/providers/{provider['id']}", json={"options": {"level": "full_auto"}}, headers=OWN
+    )
+    assert off.json()["options"] is None, off.text
+    wrong = client.patch(
+        f"/api/providers/{provider['id']}", json={"options": {"level": "auto"}}, headers=OWN
+    )
+    assert wrong.status_code == 422
+
+
+# --- no judge, in THAT chat only ----------------------------------------------------------------
+
+
+def second_chat(client, pid, mode):
+    made = client.post(
+        f"/api/projects/{pid}/conversations", json={"permission_mode": mode}, headers=OWN
+    ).json()
+    run = client.post(
+        f"/api/conversations/{made['id']}/messages", json={"content": "go on"}, headers=OWN
+    ).json()["run"]
+    return made["id"], run["id"]
+
+
+@pytest.mark.judge
+def test_a_command_full_autos_judge_would_look_at_runs_unjudged_in_a_full_access_chat(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """The command judge: skipped in the Full access chat, its record "not judged: Full access";
+    a Full auto chat beside it is judged as ever."""
+    client, _lead, judge, executor = judging(
+        [cmd(HARMS), text("done"), cmd(HARMS, id="k2"), text("done")],
+        [said("risky", "It deletes.")],
+        [Script([])],
+    )
+    pid, cid, run_id = go(client, project_dir, "clean the build", mode=FULL)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and judge.calls == [], ran
+    assert (ran["judged"]["verdict"], ran["judged"]["why"]) == ("off", NOT_JUDGED)
+    other, run2 = second_chat(client, pid, "full_auto")
+    (beside,) = wait_run(client, other, run2)["commands"]
+    assert beside["status"] == "refused" and len(judge.calls) == 1, beside
+    assert [one[0] for one in executor.started] == [HARMS]
+
+
+@pytest.mark.judge
+@pytest.mark.parametrize("step_of", ["read", "write"])
+def test_a_file_step_outside_runs_unjudged_said_on_its_row_and_on_decided_for_you(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    step_of,
+):
+    """The file tools' funnel (`OutsideMixin._judged`): the outside read's judge and the command
+    judge of a write, both skipped; its row and Decided for you say "not judged: Full access"."""
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "notes.md").write_text("plan\n", encoding="utf-8")
+    one = read(other / "notes.md") if step_of == "read" else write(str(other / "a.md"), "x\n")
+    client, _lead, judge, _ = judging([one, text("done"), one, text("done")], [said("risky")], [])
+    pid, cid, run_id = go(client, project_dir, "use the other folder", mode=FULL)
+    snap = wait_run(client, cid, run_id)
+    (made,) = snap["tool_calls"]
+    assert made["status"] == "succeeded" and judge.calls == [], made
+    assert made["why_asked"].endswith(NOT_JUDGED), made
+    with client.app.state.session_factory() as session:
+        (row,) = session.scalars(select(JudgedRead)).all()
+        decided = _read_row(row, None, cid, "t")
+    assert decided.why == NOT_JUDGED and decided.who == "orchestrator"
+    other_cid, run2 = second_chat(client, pid, "full_auto")
+    (beside,) = wait_run(client, other_cid, run2)["tool_calls"]
+    assert beside["status"] in ("denied", "failed") and len(judge.calls) == 1, beside
+
+
+@pytest.mark.judge
+def test_a_send_runs_unjudged_in_a_full_access_chat(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    net = Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
+    monkeypatch.setattr("app.toolbox.web.resolve", lambda host: ["93.184.216.34"])
+    make, held = judged(judging, [said("risky")])
+    sent = {"method": "POST", "url": "https://example.com/hook", "body": "{}"}
+    client, _m, _pid, cid = setup(
+        make,
+        project_dir,
+        [step(call("http_request", sent, "p")), text("done")],
+        permission_mode=FULL,
+    )
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert results(snap, "http_request")[0][0] == "succeeded" and held["judge"].calls == []
+    assert snap["tool_calls"][0]["why_asked"].endswith(NOT_JUDGED)
+    assert [one[0] for one in net.asked] == ["POST"]
+
+
+@pytest.mark.judge
+def test_an_mcp_call_and_a_skill_go_unjudged_in_a_full_access_chat(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    from tests.test_ag_judged import skill_folder
+
+    folder = skill_folder(tmp_path)
+    make, held = judged(judging, [said("risky")])
+    client, _ = make(
+        [
+            step(call("fake__echo", {"text": "hi"}, "m1")),
+            step(call("add_skill", {"folder": str(folder), "roles": ["Coder"]}, "s1")),
+            text("done"),
+        ]
+    )
+    _made, record, _ = server(client, tmp_path)
+    give(client, "Lead", "fake")
+    cid, run_id = begin(client, project_dir, mode=FULL)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert calls(snap)["fake__echo"][0] == "succeeded" and held["judge"].calls == []
+    assert [e["arguments"] for e in events(record, "call")] == [{"text": "hi"}]
+    (added,) = [t for t in snap["tool_calls"] if t["name"] == "add_skill"]
+    assert added["status"] == "succeeded" and added["why_asked"].endswith(NOT_JUDGED), added
+
+
+def test_a_to_do_turn_or_an_unattended_one_in_a_full_access_chat_is_judged(
+    make_client, project_dir
+):
+    """Gate 4 at work: a To-do task's turn (a night's job too) and an unattended one go at Full
+    auto in a Full access chat; the user's own goes at Full access; Settings' switch is its own."""
+    client, _ = make_client([])
+    _pid, made = chat(client, project_dir, permission_mode=FULL)
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        runs = {
+            "own": Run(conversation_id=made["id"], by_user=True),
+            "task": Run(conversation_id=made["id"], task_id="t1"),
+            "away": Run(conversation_id=made["id"], unattended=True),
+        }
+        session.add_all(runs.values())
+        session.commit()
+        ids = {name: one.id for name, one in runs.items()}
+
+    class At:
+        cid = made["id"]
+
+        def __init__(self, run_id):
+            self.run_id = run_id
+
+    said_ = {name: runner._not_judged(At(run)) for name, run in ids.items()}
+    assert said_ == {"own": NOT_JUDGED, "task": "", "away": ""}
+    runner._todo_turns.add(ids["own"])
+    try:
+        assert runner._not_judged(At(ids["own"])) == ""
+    finally:
+        runner._todo_turns.discard(ids["own"])
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
+    assert runner._not_judged(At(ids["task"])) == JUDGE_OFF
+    with client.app.state.session_factory() as session:  # (gate 5: read anew at each step)
+        session.get_one(Conversation, made["id"]).permission_mode = "full_auto"
+        session.commit()
+    assert runner._not_judged(At(ids["own"])) == JUDGE_OFF
+
+
+# --- the push: no question; a secret KOLONİ knows still stops it ------------------------------
+
+
+@needs_git
+@pytest.mark.judge
+def test_a_push_goes_with_no_question_in_a_full_access_chat(judging, wait_run, pushed):  # noqa: F811
+    client, _lead, judge, executor = judging([cmd("git push"), text("pushed")], [], [Script([])])
+    _, cid, run_id = go(client, pushed, "tidy the login page", mode=FULL)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and judge.calls == [], ran
+    assert ran["judged"]["unjudged"] == NOT_JUDGED and ran["judged"]["verdict"] == "fine"
+    assert origin_has(pushed) and executor.started == []  # (KOLONİ's pinned push: its own)
+    assert _went_on(ran["judged"], "push") == NOT_JUDGED
+
+
+@needs_git
+@pytest.mark.judge
+def test_a_known_secret_in_what_a_full_access_push_sends_still_stops_it(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    token = "ghp_" + "a1B2c3D4e5" * 4
+    monkeypatch.setenv("PUSH_TEST_TOKEN", token)
+    commit(pushed, "settings.py", f"TOKEN = '{token}'\n")
+    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [], [])
+    _, cid, run_id = go(client, pushed, "push it", mode=FULL)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], executor.started, judge.calls) == ("refused", [], []), ran
+    assert "holds a secret" in ran["judged"]["why"], ran
+
+
+def test_the_git_tools_words_at_full_access_say_nothing_looks_at_a_push():
+    """The one model-facing sentence that changes: the git tool's last, in a Full access chat."""
+    from app.toolbox.tools_at_work import GIT_FULL_ACCESS_SCHEMA, GIT_SCHEMA
+
+    asked = GIT_SCHEMA["function"]["description"]
+    full = GIT_FULL_ACCESS_SCHEMA["function"]["description"]
+    assert asked.endswith(GIT_ASKED) and full == asked.replace(GIT_ASKED, GIT_FULL_ACCESS)
+    assert GIT_FULL_ACCESS_SCHEMA["function"]["parameters"] == GIT_SCHEMA["function"]["parameters"]

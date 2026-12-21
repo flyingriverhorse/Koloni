@@ -16,6 +16,7 @@ def _search_apart() -> None:
         {at: Path(to) for at, to in asked["links"].items()},
         [Path(folder) for folder in asked["also"]],
         judged=asked.get("judged", False),
+        wide=asked.get("wide", False),
     )
     try:
         matches, truncated, secrets, big = ws._search_here(

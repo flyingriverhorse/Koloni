@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from app import levels
 from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.chain import branch_held
@@ -42,6 +43,7 @@ from app.shapes.serialize import command_event, file_change_out
 from app.shell.command_facts import (
     CLI_REASON,
     CWD_ELSEWHERE,
+    KOLONI_WRITE,
     OUTSIDE_HERE,
     READ_ONLY,
     SECRET_NAMED,
@@ -781,7 +783,13 @@ class ApprovalsMixin:
         # As for KOLONİ's own write tools, at any depth and as Windows opens the name
         # (outside the project: wherever in that folder's path).
         standing = stands_over_later_turns(Workspace(root), relative)
-
+        full = self._full_access(ctx)  # (no card there - but `.koloni` stays KOLONİ's: refused)
+        if full and standing == ".koloni":
+            why = risk_judge.NOT_RUN.format(why=KOLONI_WRITE)
+            self._note(
+                ctx, transcript, "edit_file", {"path": relative}, "denied", why, parent=under
+            )
+            return deny(why, fixed=True)
         if standing in (".claude", ".mcp.json", ".claude.json"):
             # What it is allowed to do next time is decided there: never without asking.
             whose = "its own" if who == "Claude Code" else "Claude Code's"
@@ -810,6 +818,7 @@ class ApprovalsMixin:
         ) is not None:
             return no
         asks = (standing_asks(standing) or bool(reason)) and (copy is None or bool(reason))
+        asks = asks and not full
         if not asks and not outside:
             # Written by the CLI; recorded when it reports it done. In a working copy
             # at every level: the user is asked once, when the copy is taken in.
@@ -1111,6 +1120,10 @@ class ApprovalsMixin:
                 self._note(ctx, transcript, "search", given, "denied", why, parent=under)
                 return deny(why)
         profiles = await asyncio.to_thread(_profiles_reached, tool, given, root, inside)
+        if profiles and self._full_access(ctx):  # (KOLONİ's own: no card to ask it on there)
+            why = KOLONI_IN_SEARCH.format(place=profiles[0])
+            self._note(ctx, transcript, "search", given, "denied", why, parent=under)
+            return deny(why)
         return await self._secret_reads(
             ctx,
             transcript,
@@ -1219,6 +1232,10 @@ class ApprovalsMixin:
             self._note(ctx, transcript, name, given, "denied", refused, parent=watch.under(use_id))
             return deny(refused)
         call_id = self._note(ctx, transcript, name, given, None, None, parent=watch.under(use_id))
+        if self._full_access(ctx):  # (no card in a Full access chat: on its row, as it goes)
+            self._set_call(ctx.cid, call_id, why_asked=levels.NOT_JUDGED)
+            watch.asked_other[use_id] = call_id
+            return allow
         # Headed as KOLONİ's own: what does not show in it (the CLI's words: a path, the
         # tool's inputs) is written out, as where a call of an MCP server's tool is asked about.
         _status, answer = await self._ask_user(

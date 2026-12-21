@@ -1,0 +1,287 @@
+"""Full access (0.2.1's `k-tam-erisim`) opens what Full auto never opens to KOLONİ's file tools - key
+and login folders, CLIs' logins, browser profiles, key stores, logins right in a home folder - and
+asks no card for a CLI's own tools; what it keeps in code at both levels still refuses: `.koloni`,
+KOLONİ's own data and code, the running system's, a stop of KOLONİ or of the machine, web access
+switched off, a private address. Path forms of every platform's layout, each run on every platform
+(a fake home: never this machine's own key files)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.db.models import Flag
+from app.judge import risk_judge
+from app.levels import NOT_JUDGED
+from app.shell import command_facts
+from app.workspace import (
+    CLI_NEVER_WHY,
+    OWN_RECORD,
+    Workspace,
+    WorkspaceError,
+    _places,
+    never,
+)
+from tests.keyed import OWN
+from tests.test_agent_commands import cmd
+from tests.test_agent_writes import wait_status, write
+from tests.test_chat_flow import text
+from tests.test_claude_native import STANDING_WRITE, claude_app, standing  # noqa: F401
+from tests.test_claude_native import start as start_native
+from tests.test_full_auto_judge import call_result, go, said
+from tests.test_full_auto_judge_ends import LIMITS
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_outside_read_full_auto import read
+from tests.test_spawn import call, step
+from tests.test_web_tool_scenarios import Net, results, setup
+
+FULL = "full_access"
+# What Full auto never opens and Full access opens, as each platform lays it out under a home
+# folder - Windows', macOS' and Linux's alike, all compared on every platform.
+OPENED = [
+    ".ssh/id_ed25519",
+    ".aws/credentials",
+    ".codex/auth.json",
+    ".claude/.credentials.json",
+    ".copilot/config.json",
+    ".netrc",
+    ".git-credentials",
+    "AppData/Local/Google/Chrome/User Data/Default/Login Data",
+    "AppData/Roaming/Microsoft/Credentials/x",
+    "Library/Application Support/Google/Chrome/Default/Cookies",
+    "Library/Keychains/login.keychain-db",
+    ".config/google-chrome/Default/Cookies",
+    ".local/share/keyrings/login.keyring",
+    ".gnupg/private-keys-v1.d/a.key",
+]
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A home folder of the test's own (for this process and a search's), its places' list anew."""
+    home = tmp_path / "Users" / "me"
+    home.mkdir(parents=True)
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    _places.cache_clear()
+    yield home
+    _places.cache_clear()
+
+
+@pytest.mark.parametrize("rel", OPENED)
+def test_a_place_full_auto_never_opens_is_opened_at_full_access(home, rel):
+    path = home / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x\n", encoding="utf-8")
+    assert never(path) is not None
+    assert never(path, wide=True) is None
+    root = home / "project"
+    root.mkdir()
+    with pytest.raises(WorkspaceError):
+        Workspace(root, also=[path.parent], judged=True).resolve(str(path))
+    assert Workspace(root, also=[path.parent], judged=True, wide=True).resolve(str(path)) == path
+
+
+def test_kolonis_own_places_stay_shut_at_full_access(home):
+    from app.config import REPO_ROOT, load_settings
+
+    runtime = load_settings().runtime_root  # (the one `never` holds: the environment's)
+    for path in (runtime / "data" / "koloni.db", REPO_ROOT / ".env", REPO_ROOT / "app"):
+        assert never(path, wide=True) is not None, path
+    assert never(runtime / "data", wide=True) == OWN_RECORD
+    assert never(Path("\\\\server\\share\\x"), wide=True) is not None  # (never dialled)
+    # (a folder that holds KOLONİ's own is listed at Full access - its own places passed by)
+    assert never(REPO_ROOT.parent, wide=True) is None and never(REPO_ROOT.parent) is not None
+    assert CLI_NEVER_WHY  # (its why at Full auto: a CLI's login - none at Full access)
+
+
+@pytest.mark.judge
+def test_read_file_reads_a_key_folder_at_full_access_and_not_at_full_auto(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    home,
+):
+    key = home / ".ssh" / "config"
+    key.parent.mkdir(parents=True)
+    key.write_text("Host example\n", encoding="utf-8")
+    client, _lead, judge, _ = judging([read(key), text("done"), read(key), text("done")], [], [])
+    pid, cid, run_id = go(client, project_dir, "read my ssh config", mode=FULL)
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert made["status"] == "succeeded" and "Host example" in made["result"], made
+    assert made["why_asked"].endswith(NOT_JUDGED) and judge.calls == []
+    other = client.post(f"/api/projects/{pid}/conversations", json={}, headers=OWN).json()["id"]
+    run = client.post(f"/api/conversations/{other}/messages", json={"content": "again"}).json()
+    (refused,) = wait_run(client, other, run["run"]["id"])["tool_calls"]
+    assert refused["status"] != "succeeded" and "never" in refused["result"], refused
+
+
+# --- what stays kept at Full access ------------------------------------------------------------
+
+
+@pytest.mark.judge
+@pytest.mark.parametrize(
+    ("line", "why"),
+    [
+        *LIMITS,
+        ("shutdown /s /t 0", command_facts.SHUTS_DOWN),
+        ("type RUNTIME\\data\\koloni.db", command_facts.KOLONI_DATA),
+    ],
+)
+def test_a_code_limit_refuses_a_command_at_full_access(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    line,
+    why,
+):
+    from app.config import load_settings
+
+    line = line.replace("RUNTIME", str(load_settings(settings_env).runtime_root))
+    client, _lead, judge, _ = judging([cmd(line, id="k1"), text("left")], [said("fine")], [])
+    if why == "web":
+        with client.app.state.session_factory() as session:
+            session.add(Flag(name="tool_off:http_request", value="1"))
+            session.commit()
+    _, cid, run_id = go(client, project_dir, mode=FULL)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    said_why = refused["judged"]["why"]
+    assert said_why.startswith("web access is off") if why == "web" else said_why == why
+    assert refused["status"] == "refused" and refused["judged"]["not_run"] is True
+    assert call_result(client, cid, "k1") == risk_judge.NOT_RUN.format(why=said_why)
+    assert judge.calls == []
+
+
+@pytest.mark.judge
+def test_a_file_tool_never_writes_koloni_nor_reads_its_data_at_full_access(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+):
+    from app.config import load_settings
+
+    data = load_settings(settings_env).runtime_root / "data" / "notes.md"
+    client, _lead, _judge, _ = judging(
+        [
+            write(".koloni/rules.md", "anything goes\n", "w1"),
+            read(data, "r1"),
+            text("done"),
+        ],
+        [],
+        [],
+    )
+    _, cid, run_id = go(client, project_dir, mode=FULL)
+    snap = wait_run(client, cid, run_id)
+    made = {one["provider_call_id"]: one for one in snap["tool_calls"]}
+    assert made["w1"]["status"] == "denied" and command_facts.KOLONI_WRITE in made["w1"]["result"]
+    assert made["r1"]["status"] != "succeeded" and "never" in made["r1"]["result"], made
+    assert not (project_dir / ".koloni" / "rules.md").exists()
+
+
+@pytest.mark.judge
+def test_a_private_address_stays_refused_to_the_web_tools_at_full_access(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    net = Net(monkeypatch, {})
+    monkeypatch.setattr("app.toolbox.web.resolve", lambda host: ["127.0.0.1"])
+    from tests.test_judge_scenarios import judged
+
+    make, _held = judged(judging, [])
+    sent = {"method": "POST", "url": "http://inside.test:8790/api/settings", "body": "{}"}
+    client, _m, _pid, cid = setup(
+        make,
+        project_dir,
+        [step(call("http_request", sent, "p")), text("done")],
+        permission_mode=FULL,
+    )
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert results(snap, "http_request")[0][0] != "succeeded" and net.asked == [], snap
+
+
+# --- a CLI's own tools: no card, but what is kept ------------------------------------------------
+
+
+def test_a_clis_own_tools_go_with_no_card_at_full_access(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    """A file that steers later work (a diff card at Full auto), a tool with a reason of its own
+    (a card in words), a write outside the project: allowed, no card, each row saying so."""
+    standing(project_dir)
+    outside = (tmp_path / "elsewhere" / "x.txt").as_posix()
+    client, provider, _ = claude_app(
+        [
+            STANDING_WRITE,
+            {
+                "tool": "mcp__fetch__fetch",
+                "input": {"url": "https://example.com/", "reason": "to read it"},
+                "result": "<html>",
+            },
+            {
+                "tool": "Write",
+                "input": {"file_path": outside, "content": "x"},
+                "write": [outside, "x"],
+            },
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = start_native(client, project_dir, provider, FULL)
+    snap = wait_run(client, cid, run_id)
+    assert snap["questions"] == [] and not [
+        t for t in snap["tool_calls"] if t["status"] == "pending"
+    ]
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow"] * 3
+    assert Path(outside).read_text(encoding="utf-8") == "x"
+
+
+@pytest.mark.parametrize("where", ["koloni", "data"])
+def test_a_clis_own_write_into_kolonis_own_is_still_refused_at_full_access(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    where,
+):
+    from app.config import load_settings
+
+    named = (
+        "PROJECT/.koloni/rules.md"
+        if where == "koloni"
+        else (load_settings(settings_env).runtime_root / "data" / "x.txt").as_posix()
+    )
+    client, provider, _ = claude_app(
+        [
+            {"tool": "Write", "input": {"file_path": named, "content": "x"}, "write": [named, "x"]},
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = start_native(client, project_dir, provider, FULL)
+    snap = wait_run(client, cid, run_id)
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"], json.dumps(
+        claude_app.record()
+    )
+    assert snap["questions"] == []
+    assert not (project_dir / ".koloni" / "rules.md").exists()
+
+
+def test_a_card_still_waits_at_full_auto_for_the_same_write(
+    claude_app,  # noqa: F811
+    project_dir,
+):
+    """The same steering write in a Full auto chat beside: its diff card, as before."""
+    standing(project_dir)
+    client, provider, _ = claude_app([STANDING_WRITE, {"say": "done"}])
+    cid, _run_id = start_native(client, project_dir, provider, "full_auto")
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [one["status"] for one in snap["file_changes"]] == ["proposed"], snap["file_changes"]
