@@ -209,6 +209,14 @@ class SkillsMixin:
             facts.append(context_fact("skill", SKILL_ASKED, skill.name))
         return {"command": line}, leave, facts
 
+    def _limits_read(self: "AgentRunner", tool: str, command: str) -> str:
+        """`command` as the code limits read it (`_limited`): a skill's script is KOLONİ's own line
+        (`skills.script_line`: a runner and its path, nothing of the agent's), so that its place in
+        KOLONİ's store is no reach of the agent's; any other line whole."""
+        if tool != "run_skill_script":
+            return command
+        return command.replace(str(self.settings.runtime_root), "store")
+
     async def _add_skill(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
     ) -> tuple[str, str]:

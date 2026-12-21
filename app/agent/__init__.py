@@ -3214,7 +3214,11 @@ class AgentRunner(
         judged = (
             None
             if unasked
-            else await self._limited(planned.command, planned.cwd_rel, root=place or ws.root)
+            else await self._limited(
+                self._limits_read(request.name, planned.command),
+                planned.cwd_rel,
+                root=place or ws.root,
+            )
         )
         if judged is None:
             judged = await self._risk_judged(

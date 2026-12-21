@@ -16,6 +16,7 @@ from app.config import REPO_ROOT
 from app.levels import NOT_JUDGED
 from app.shell import command_facts, own_port
 from app.workspace import _places
+from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -24,6 +25,7 @@ from tests.test_command_look_lands import linked, unlinked
 from tests.test_full_auto_judge import call_result, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_outside_read_full_auto import read
+from tests.test_skill_scenarios import give
 from tests.test_spawn import call, step
 
 FULL = "full_access"
@@ -284,3 +286,33 @@ def test_a_clis_question_too_long_for_a_card_runs_at_full_access(
     snap = wait_run(client, cid, run_id)
     asked = [one["behavior"] for one in claude_app.record()["asked"]]
     assert asked == ["allow"] and snap["questions"] == [], json.dumps(claude_app.record())[:300]
+
+
+@pytest.mark.judge
+def test_a_skills_script_still_runs_by_its_own_tool_at_full_access(
+    make_client,
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    """run_skill_script's line is KOLONİ's own, its path in KOLONİ's store no reach of the agent's -
+    a line of the agent's to the same script is refused."""
+    from tests.fakes import Script, ScriptedExecutor
+    from tests.test_ag_judged import skill_folder
+    from tests.test_spawn import begin
+
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    script = {"skill": "tidy", "script": "scripts/check.py"}
+    steps: list = [step(call("run_skill_script", script, "s1")), text("done")]
+    client, _model = make_client(steps, executor=executor)
+    found = {"folder": str(skill_folder(tmp_path))}
+    added = client.post("/api/skills", json=found, headers=OWN)
+    assert added.is_success, added.text
+    one = f"/api/skills/{added.json()['id']}"
+    assert client.patch(one, json={"scripts_run_unasked": False}, headers=OWN).is_success
+    give(client, "Lead", "tidy")
+    cid, run_id = begin(client, project_dir, mode=FULL)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and len(executor.started) == 1, ran
+    runtime = client.app.state.settings.runtime_root
+    assert limit(ran["command"], project_dir, runtime) == OWN_LIMIT
