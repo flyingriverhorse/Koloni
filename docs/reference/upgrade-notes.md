@@ -95,7 +95,9 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
 
 - **Breaking: your old Always run rules are gone.** The rules a chat kept with **Always run**, and the lines marked
   **Don't ask about this line again here** on a judge's card, are dropped with the upgrade (migration 0240): those
-  commands go to Full auto's judge like any other - an ordinary one (tests, a build, a read) still runs unasked. The
+  commands are read like any other. Ordinary work still runs unasked (`npm test`, `npm run build`, `pytest`, `cargo
+  test`, `ruff check .`, a read); a line that is not - `make build`, `uv run pytest`, `python gen.py`, `npx tsc`,
+  `dotnet test` - now goes to Full auto's judge each time, where a rule let it by before. The
   Project page's **Runs without asking** lists each chat's requests and the project's sites only. A page left open
   from before that removes a rule is told to reload.
 - **Background commands have no count of their own.** **Agents at the same time** no longer also caps how many

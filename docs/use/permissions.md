@@ -173,8 +173,8 @@ ordinary goes to Full auto's judge ([below](#a-file-step-outside-the-ordinary)).
 
 Until 0.2.1 a command's card had **Always run**, which kept a rule for that chat, and a judge's card had **Don't ask
 about this line again here**. Both are gone, and so are the rules and marks kept from before: a command one of them
-covered is read like any other - an ordinary one runs, the rest go to Full auto's judge with what KOLONİ found
-([upgrade notes](../reference/upgrade-notes.md#021)).
+covered is read like any other - ordinary work runs, the rest (`make build`, `uv run pytest`, `python gen.py`)
+goes to Full auto's judge with what KOLONİ found ([upgrade notes](../reference/upgrade-notes.md#021)).
 
 Whatever runs unjudged as ordinary work is judged all the same where it runs a program an agent wrote (an agent's
 write of the program, its `package.json`, `.npmrc`, lock, `pyproject.toml`, a `tsconfig`, a `.venv` - the judge reads

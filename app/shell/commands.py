@@ -102,7 +102,7 @@ _COREPACK_RUNS = frozenset({"npm", "npx", "pnpm", "pnpx", "yarn"})
 _INTERPRETER = re.compile(
     r"(python|pythonw|pyw?|node|nodejs|deno|bun|ruby|perl|php|rscript|lua|luajit|tclsh)[\d.]*w?"
 )
-# A rule for a shell would allow anything at all.
+# A shell runs anything at all it is handed.
 _SHELLS = frozenset({"cmd", "powershell", "pwsh", "sh", "bash", "zsh", "wsl"})
 
 
@@ -188,7 +188,7 @@ def _offer(command: str) -> str:  # noqa: C901
     return words[0]
 
 
-# Words that run whatever follows them: a rule for one of these would cover anything.
+# Words that run whatever follows them.
 _WRAPPERS = frozenset(
     {
         "env",
