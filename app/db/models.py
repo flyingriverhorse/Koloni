@@ -452,8 +452,8 @@ class Command(Base):
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
     # A server (`npm run dev`): no timeout, the tool answers while it runs on.
     keep_running: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Asked because a web tool was off and it reaches the internet: no rule
-    # covers it then, and its card offers none. Set by KOLONİ, never from a CLI's own words.
+    # Asked because a web tool was off and it reaches the internet. Set by KOLONİ, never from a
+    # CLI's own words.
     web_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The first address on this machine it printed, KOLONİ's and model servers' ports aside.
     preview_url: Mapped[str | None] = mapped_column(Text, default=None)
@@ -469,25 +469,6 @@ class Command(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
     started_at: Mapped[datetime | None] = mapped_column(default=None)
     ended_at: Mapped[datetime | None] = mapped_column(default=None)
-
-
-class AllowedCommand(Base):
-    """An "Always run" rule: a command prefix a chat runs unasked in one folder (`project_id`); one
-    per chat, folder and prefix."""
-
-    __tablename__ = "allowed_commands"
-    __table_args__ = (
-        UniqueConstraint(
-            "conversation_id", "project_id", "prefix", name="uq_allowed_commands_prefix"
-        ),
-    )
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
-    # The folder it was made in: a rule holds for its chat there only. Not a
-    # key, as on a memory record.
-    project_id: Mapped[str] = mapped_column(String(32))
-    prefix: Mapped[str] = mapped_column(String(200))
-    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class WebRequest(Base):

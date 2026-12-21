@@ -817,15 +817,11 @@ class CommandOut(BaseModel):
     output: str
     output_truncated: bool
     timeout_seconds: int
-    # The allow-list rule "Always run" would add for this command ("" for one that keeps
-    # running, or one asked because web is off: it is asked every time).
-    suggested_prefix: str
     # Asked because a web tool is off on the Tools page and it reaches the internet:
     # KOLONİ's own word, never a CLI's.
     web_off: bool
     # What it does that cannot be taken back - deletes, overwrites a git remote, opens a
-    # secret file, sends something off this machine (`harms`) - in one sentence, or "": no
-    # rule covers such a command; it is asked at every level, Full auto too.
+    # secret file, sends something off this machine (`harms`) - in one sentence; "" for none.
     danger: str
     # A command that keeps running (a dev server), and the address it serves on: loopback
     # only, never KOLONİ's own port nor a model server's.
@@ -841,16 +837,6 @@ class CommandOut(BaseModel):
 class FrameOut(BaseModel):
     # Whether a served page may be shown in KOLONİ's frame; None: nothing answered.
     frameable: bool | None
-
-
-class AllowedCommandOut(Out):
-    id: str
-    conversation_id: str
-    prefix: str
-    # `CommandOut.danger` of the rule's own text: a rule stored before such a command was
-    # asked at every level, for one that deletes or names a secret file, covers nothing now.
-    danger: str
-    created_at: datetime
 
 
 class WebRequestOut(Out):
@@ -934,7 +920,6 @@ class ChatRulesOut(BaseModel):
 
     conversation_id: str
     title: str
-    commands: list[AllowedCommandOut]
     web: list[AllowedWebOut]
 
 
@@ -1941,7 +1926,6 @@ class SnapshotOut(BaseModel):
     tool_calls: list[ToolCallOut]
     file_changes: list[FileChangeOut]
     commands: list[CommandOut]
-    allowed_commands: list[AllowedCommandOut]
     # The searches and requests that were asked about, and what is allowed without asking.
     web_requests: list[WebRequestOut]
     allowed_web: list[AllowedWebOut]

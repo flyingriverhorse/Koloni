@@ -7,7 +7,6 @@ import pytest
 from sqlalchemy import select
 
 from app.config import load_settings
-from app.db.judge_models import JudgeAllowed
 from app.db.models import OwnRequest
 from app.main import create_app
 from tests.fakes import ScriptedModel
@@ -67,16 +66,6 @@ def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):
     assert none.json()["provider_id"] is None and none.json()["now"] == first
     # (the user's preferences untouched by it)
     assert client.get("/api/preferences").json()["text"] is None
-
-
-def test_the_lines_not_asked_again_go_with_their_project(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:
-        session.add(JudgeAllowed(project_id=pid, command="python gen.py", cwd=".", program_sha=""))
-        session.commit()
-    assert client.delete(f"/api/projects/{pid}", headers=OWN).status_code == 204
-    with client.app.state.session_factory() as session:
-        assert session.scalars(select(JudgeAllowed)).all() == []
 
 
 @pytest.mark.no_po

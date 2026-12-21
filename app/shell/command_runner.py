@@ -17,7 +17,6 @@ from sqlalchemy import func, literal_column, or_, select, true
 from app.checked import ledger, proof
 from app.db.models import (
     Agent,
-    AllowedCommand,
     Command,
     Conversation,
     FileChange,
@@ -29,7 +28,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
-from app.shapes.serialize import allowed_command_out, command_event, command_out
+from app.shapes.serialize import command_event, command_out
 from app.shell import planted
 from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS
 from app.shell.commands import (
@@ -45,7 +44,6 @@ from app.shell.commands import (
     for_model,
     held_back,
     recallable,
-    rules_here,
     secret_values,
 )
 from app.shell.commands import ANSI as _ANSI
@@ -223,7 +221,7 @@ _NODE_SETTINGS = {
 # installed into its cache and run from there, never node_modules/.bin), yarn and pnpm a script of
 # its own, `npm install` every workspace's lifecycle scripts, and npm reads any `*.npmrc` it
 # is pointed at - so an agent's write of any package.json or runner setting in the project
-# (`_NODE_EVERYWHERE`, a package's in a node_modules too) stops the rule: an install follows a
+# (`_NODE_EVERYWHERE`, a package's in a node_modules too) has the line judged: an install follows a
 # lock's `resolved` address and runs node-gyp on a `binding.gyp`. A line of npm's or pnpm's that
 # runs a script by its name (`npm run x`, `npm test`) runs the project's code by design and is not
 # so - yarn's and bun's `run` run a bin too, npx's `test` is a package.
@@ -419,8 +417,8 @@ def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[st
 def _written_settings(
     reach: _Reach, root: Path, cwd: str, words: list[str], tsc: bool
 ) -> tuple[list[str], Callable[[str], str | None]]:
-    """The settings files anywhere in the project an agent's write of which stops a rule of the
-    line - a node runner's (`_node_setting`), a Python runner's (`_python_setting`), tsc's
+    """The settings files anywhere in the project an agent's write of which has the line judged -
+    a node runner's (`_node_setting`), a Python runner's (`_python_setting`), tsc's
     (`planted.tsc_setting`): the names a write's record is looked up by, and the test of its
     path (the place said; None: not one)."""
     names: list[str] = []
@@ -439,16 +437,16 @@ def _written_settings(
 
 
 def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | None:
-    """Why a rule, a yes given before or a trigger's leave - each matches by the line's text, in any
-    folder - does not cover `command`: its program, named by its path, is one an agent wrote on
+    """Why an ordinary line, or a skill's script the user lets run, is not let by as it is:
+    `command`'s program, named by its path, is one an agent wrote on
     record - any turn's, as it still stands in `root` (`planted.still_written`) -, or is in the
     install folder such a write is in (`planted.wrote_program`); or a package runner's line
     (`_runner_places`) finds its program where such a write is; or a Python imports a module such a
     write is (`planted.shadows`); or such a write is a setting the line reads
     (`_written_settings`). None: no such write. In a thread: the records are matched to the
     program's place first, and only those files are read, once the session is closed.
-    shortcut: the program alone - a script an interpreter is given (`node x.js`) is not judged so;
-    judge it too if a rule of one is seen to run one an agent wrote."""
+    shortcut: the program alone - a script an interpreter is given (`node x.js`) is not looked
+    at so."""
     words = [word.strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     program = _program_word(words)
@@ -493,7 +491,7 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
     imported = [(cwd, False)] * own + [(one, reach.startup_only) for one in _COPY_PATH] * path
 
     def plants(rel: str) -> str | None:
-        """Why `rel` stops the line's rule: its program, or a file it may read or load."""
+        """Why `rel` has the line judged: its program, or a file it may read or load."""
         if places is None:
             found = planted.wrote_program(root, cwd, program, [rel])
         elif found := planted.planted_in(root, places, anywhere, rel):
@@ -1145,15 +1143,6 @@ class CommandRunner:
             self.bus.emit(cid, run_id, "command.updated", payload)
 
     # --- steps -----------------------------------------------------------------
-
-    def emit_rules(self, cid: str) -> None:
-        """Send the page a chat's "Always run" rules as they hold (`rules_here`), oldest first."""
-        with self._factory() as session:
-            rules = session.scalars(
-                rules_here(session.get_one(Conversation, cid)).order_by(AllowedCommand.created_at)
-            ).all()
-            payload = {"rules": [allowed_command_out(rule) for rule in rules]}
-        self.bus.emit(cid, None, "allowed_commands.updated", payload)
 
     async def _drain(
         self, cid: str, command_id: str, running, state: dict, heard: dict | None = None

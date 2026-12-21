@@ -346,34 +346,6 @@ def test_reading_the_line_is_quick_on_a_long_adversarial_one():
     assert float(done.stdout) < limit, done.stdout
 
 
-@pytest.mark.parametrize(
-    ("family", "why", "offered"),
-    [
-        ("rule", 'your rule "pytest" does not cover this line: …', True),  # (`cards.KEPT_OFF`)
-        ("rule", "", True),
-        ("outside", NAMED, False),
-        ("install", "It installs or removes packages: …", False),
-        ("other", "it may reach https://example.invalid", False),
-    ],
-)
-def test_a_card_offers_its_rule_unless_the_gate_gave_it_a_reason(monkeypatch, family, why, offered):
-    from datetime import datetime
-
-    from app.db.models import Command
-    from app.shapes import serialize
-
-    monkeypatch.setattr(serialize, "_why_asked", lambda _command: why)
-    row = Command(
-        id="c", run_id="r", agent_id="a", tool_call_id="t", command="pytest -q", cwd=".",
-        location="host", image=None, status="proposed", exit_code=None, output="",
-        output_truncated=False, timeout_seconds=60, origin="koloni", keep_running=False,
-        web_off=False, preview_url=None, judged=None, asked_reason=family,
-        created_at=datetime(2026, 11, 30), started_at=None, ended_at=None,
-    )  # fmt: skip
-    said = serialize.command_out(row)["suggested_prefix"]
-    assert said == ("pytest" if offered else ""), (family, said)
-
-
 # --- through the gate, with a scripted runner ------------------------------------------------
 
 

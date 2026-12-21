@@ -1016,8 +1016,8 @@ def test_copilots_exit_code_is_read_from_its_trailer_only():
     assert item["aggregated_output"] == "job completed with exit code 0\nFAILED\n"
 
 
-def test_always_run_rules_cannot_be_stretched_with_a_wrapper():
-    from app.shell.commands import is_allowed, suggest_prefix
+def test_a_wrapper_is_read_as_one():
+    from app.shell.commands import is_wrapped
 
     for wrapped in (
         "PYTHONPATH=. pytest -q",
@@ -1027,10 +1027,8 @@ def test_always_run_rules_cannot_be_stretched_with_a_wrapper():
         "sudo pytest",
         "nohup pytest",
     ):
-        assert suggest_prefix(wrapped) == "", wrapped
-    assert not is_allowed("PYTHONPATH=. rm -rf src", ["PYTHONPATH=."])
-    assert not is_allowed("env X=1 rm -rf src", ["env"])
-    assert is_allowed("pytest -q tests", ["pytest"])
+        assert is_wrapped(wrapped), wrapped
+    assert not is_wrapped("pytest -q tests")
 
 
 def test_a_copilot_command_with_no_exit_code_fails_only_once_it_is_over():

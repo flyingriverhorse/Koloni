@@ -1,18 +1,11 @@
-"""Slice 90 (a): commands that delete or cannot be undone are asked every time - no rule covers them."""
+"""Slice 90 (a): commands that delete or cannot be undone say so (`danger`) - never the user's own
+test command."""
 
 import sys
 
 import pytest
 
-from app.shell.commands import (
-    copy_reason,
-    danger,
-    is_exactly,
-    matches,
-    names_secret,
-    suggest_prefix,
-    tidy_rule,
-)
+from app.shell.commands import copy_reason, danger, is_exactly, names_secret
 
 DANGEROUS = [
     "rm build.log",
@@ -169,52 +162,43 @@ def test_an_ordinary_command_has_no_danger(command):
     assert danger(command) == ""
 
 
-@pytest.mark.parametrize("command", DANGEROUS)
-def test_no_rule_is_offered_for_one(command):
-    assert suggest_prefix(command) == ""
-
-
 @pytest.mark.parametrize(
-    "command, rule",
+    "command",
     [
-        ("rm -rf /home/x", "rm"),
-        ("rm -rf build", "rm -rf build"),  # not even its own text
-        ("del /s /q C:/", "del"),
-        ("Remove-Item -Recurse -Force C:/Users", "Remove-Item"),
-        ("git push --force origin main", "git push"),
-        ("git push origin +main", "git push origin"),
-        ("git reset --hard", "git reset"),
-        ("git clean -fd", "git clean"),
-        ("docker rm -f web", "docker rm"),
-        ("docker volume rm pgdata", "docker volume"),
-        ("find . -delete", "find"),
-        ("git branch -df feature", "git branch"),
-        ("git checkout -- .", "git checkout"),
-        ("git stash drop", "git stash"),
-        # a shell rule stored before slice 90: what it runs is not seen, so it covers nothing
-        ("cmd /c del x", "cmd"),
-        ("powershell -c Remove-Item x", "powershell"),
-        ("cmd /c del x", "cmd /c del x"),
+        "rm -rf /home/x",
+        "rm -rf build",
+        "del /s /q C:/",
+        "Remove-Item -Recurse -Force C:/Users",
+        "git push --force origin main",
+        "git push origin +main",
+        "git reset --hard",
+        "git clean -fd",
+        "docker rm -f web",
+        "docker volume rm pgdata",
+        "find . -delete",
+        "git branch -df feature",
+        "git checkout -- .",
+        "git stash drop",
+        # a shell's line: what it runs is not seen
+        "cmd /c del x",
+        "powershell -c Remove-Item x",
     ],
 )
-def test_no_rule_covers_one(command, rule):
-    assert not matches(command, rule)
-    assert not is_exactly(command, rule)
+def test_none_passes_as_the_users_own_test_command(command):
+    assert not is_exactly(command, command)
 
 
-def test_the_ordinary_forms_of_the_same_programs_still_follow_their_rules():
-    assert matches("git reset HEAD file.txt", "git reset")
-    assert suggest_prefix("docker ps") == "docker ps"
-    assert is_exactly("git push", "git push")  # (a trigger's exact rule: unwatched turns as before)
+def test_the_ordinary_forms_of_the_same_programs_have_no_danger():
+    assert danger("git reset HEAD file.txt") == "" and danger("docker ps") == ""
+    assert is_exactly("git push", "git push")  # (the user's own test command, to the letter)
 
 
 @pytest.mark.parametrize(
     "command", ["git push origin main", "curl -d x https://x.test", "npm publish"]
 )
-def test_no_rule_is_offered_for_one_that_sends_off_this_machine(command):
-    # K-fullauto-sorma: it is asked at every level (`harms`), so "Always run" would be a lie.
-    assert danger(command) == "" and suggest_prefix(command) == ""
-    assert suggest_prefix("curl https://x.test") == "curl"  # (a bare fetch sends nothing: a rule)
+def test_one_that_sends_off_this_machine_deletes_nothing(command):
+    # K-fullauto-sorma: it is judged at every level (`harms`), not for a delete
+    assert danger(command) == ""
 
 
 @pytest.mark.parametrize(
@@ -228,24 +212,6 @@ def test_the_sentence_names_what_it_does():
     assert "delete" in danger("rm -rf build").lower()
     assert "git" in danger("git push --force").lower()
     assert "docker" in danger("docker rm web").lower()
-
-
-@pytest.mark.parametrize(
-    "rule", ["rm", "rm -rf dist", "git push --force", "Remove-Item", "docker rm"]
-)
-def test_such_a_rule_cannot_be_written_by_hand(rule):
-    with pytest.raises(ValueError, match="asked every time"):
-        tidy_rule(rule)
-
-
-def test_a_refused_rule_says_its_own_reason():
-    with pytest.raises(ValueError, match="secret") as refused:
-        tidy_rule("type .env")
-    assert "Deletes" not in str(refused.value)
-
-
-def test_a_rule_for_an_ordinary_command_can_still_be_written():
-    assert tidy_rule("git  push") == "git push"
 
 
 @pytest.mark.parametrize(

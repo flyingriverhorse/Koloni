@@ -27,7 +27,6 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as codex_start
 from tests.test_skill_scenarios import add, give, skill_dir  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, step
-from tests.turn_helpers import allow
 
 LIVE = "Invoke-RestMethod https://api.github.com/repos/koloni/koloni"
 REACHES = [
@@ -120,7 +119,7 @@ def not_run(client, snap, why_starts, what):
     """The chat's one command, not run for web off: its row refused and marked, no rule offered, its
     agent told `NOT_RUN` with the reason, its record KOLONİ's (`not_run`, the judge never looked)."""
     (asked,) = [c for c in snap["commands"] if c["web_off"]]
-    assert (asked["status"], asked["suggested_prefix"]) == ("refused", ""), asked
+    assert asked["status"] == "refused", asked
     record = looked(client, asked["id"])
     assert (record["verdict"], record["looked"], record["not_run"]) == ("refuse", False, True)
     why = record["why"]
@@ -144,24 +143,6 @@ def test_web_off_at_full_auto_curl_is_not_run_and_says_why(make_client, wait_run
         make_client, project_dir, [cmd("curl https://x.test"), text("left it")], executor
     )
     snap = wait_run(client, cid, run_id)
-    not_run(client, snap, "web access is off on the Tools page (http_request is off)", "curl")
-    assert executor.started == []
-
-
-def test_an_always_run_rule_does_not_cover_it_while_web_is_off_nor_is_one_offered(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([Script(["a\n"])])
-    client, _ = make_client([cmd("curl https://x.test"), text("done")], executor=executor)
-    client.headers.update(OWN)
-    switch(client, "http_request", False).raise_for_status()
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    allow(client, cid, "curl")  # (ticked before: "Always run curl")
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "fetch it"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, run_id)  # the rule is there, and it still does not run
     not_run(client, snap, "web access is off on the Tools page (http_request is off)", "curl")
     assert executor.started == []
 

@@ -1,4 +1,4 @@
-"""Rules about shell commands: allow-list matching and what the model gets to see."""
+"""How KOLONİ reads shell commands: what they do, and what the model gets to see."""
 
 import fnmatch
 import itertools
@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from sqlalchemy import or_, select
 
-from app.db.models import AllowedCommand, AllowedWeb
+from app.db.models import AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
 from app.shell.push_forms import unread_push
@@ -46,10 +46,10 @@ from app.workspace.copies import LINKED, folders
 MAX_STORED_OUTPUT = 1024 * 1024
 MODEL_HEAD, MODEL_TAIL = 2000, 6000
 
-# A command the allow list may cover is made of these characters only: words, paths,
+# A plain command is made of these characters only: words, paths,
 # flags and simple quotes. Everything a shell could use to run a second command,
 # substitute a value or redirect output (; | & < > ( ) { } $ ` % # ! * ~ and line
-# breaks) is absent, so the list does not have to chase each shell's syntax.
+# breaks) is absent, so no reading has to chase each shell's syntax.
 _PLAIN = re.compile(r"""[A-Za-z0-9 _\-./\\:=,+'"]*""")
 
 # Programs whose first argument names what they actually do.
@@ -107,7 +107,7 @@ _SHELLS = frozenset({"cmd", "powershell", "pwsh", "sh", "bash", "zsh", "wsl"})
 
 
 def is_plain(command: str) -> bool:
-    """Whether a command is a single plain invocation the allow list may cover."""
+    """Whether a command is a single plain invocation: no shell syntax (`_PLAIN`)."""
     return _PLAIN.fullmatch(command) is not None
 
 
@@ -127,16 +127,6 @@ def _program(word: str) -> str:
     # `host.command_env` sets NoDefaultCurrentDirectoryInExePath)
     # (`npx.ps1`, npm's PowerShell shim, is npx too)
     return name.removesuffix(".exe").removesuffix(".cmd").removesuffix(".bat").removesuffix(".ps1")
-
-
-def suggest_prefix(command: str) -> str:
-    """The allow-list rule to offer for a command, or "" when none should be offered (`_offer`) -
-    nor where the command's words past it hold an option no rule covers (`_past_the_rule`: the
-    rule would not cover the very line it was offered for)."""
-    offered = _offer(command)
-    normal = " ".join(command.split())
-    extra = normal[len(offered) :].split() if normal.startswith(offered) else normal.split()
-    return "" if offered and _past_the_rule(normal.split(), extra) else offered
 
 
 def _offer(command: str) -> str:  # noqa: C901
@@ -500,23 +490,6 @@ def _unwrapped(words: list[str]) -> list[list[str]]:  # noqa: C901
     return [*found, *lines_handed, *([[UNREAD]] if unread else [])]
 
 
-def _hands_on(command: str) -> bool:
-    """Whether a command's program runs what its arguments name: an interpreter, a package runner
-    (`npx`, `npm exec`; `corepack` before one; `poetry run`). A rule for one covers a command only
-    where it names as much as "Always run" would offer now (`suggest_prefix`): one stored before, or
-    written by hand, for the program alone covers nothing."""
-    words = _words(command.strip())
-    if not words:
-        return False
-    program = _program(words[0])
-    return bool(
-        _INTERPRETER.fullmatch(program)
-        or program in _RUNNER_PROGRAMS
-        or program == "corepack"
-        or (len(words) > 1 and (program, words[1]) in {*_EXECUTORS, *_ENV_RUNS})
-    )
-
-
 def is_wrapped(command: str) -> bool:
     """Whether a command starts by setting a variable or with a word that runs another
     command (`VAR=x cmd`, `env cmd`, `timeout 5 cmd`): what really runs comes later."""
@@ -704,368 +677,11 @@ def _fetch_writes(command: str) -> bool:
     )
 
 
-def matches(command: str, prefix: str) -> bool:
-    """Whether an allow-list rule covers a command. Only a plain command can match, and never
-    one that deletes or cannot be undone (`danger`), makes git run a program (`_git_runs`) or a
-    fetcher write a file (`_fetch_writes`) - nor one whose words past the rule hold an option
-    that runs another program, fetches code or writes outside (`_past_the_rule`)."""
-    if (
-        not prefix
-        or not is_plain(command)
-        or is_wrapped(command)
-        or _in_a_shell(command)
-        or danger(command)
-        or _git_runs(command)
-        or _git_runs(prefix)
-        or _fetch_writes(command)
-        or elsewhere(command)
-    ):
-        return False
-    if _hands_on(command):
-        offered = _offer(command)
-        if not offered or len(prefix.split()) < len(offered.split()):
-            return False
-    normal = " ".join(command.split())
-    return (normal == prefix or normal.startswith(prefix + " ")) and not _past_the_rule(
-        normal.split(), normal[len(prefix) :].split()
-    )
-
-
-# Options that make a program run another one, fetch code or write outside the
-# folder - a rule ("Always run") for the program does not cover a line that adds one past it
-# (`_past_the_rule`): asked as if no rule matched. The rule names the program; these change what
-# it runs. Past a rule that names a runner's package (`npx tsc`, `pnpm dlx x`, `bunx x`) the words
-# are the tool's own - those runners read their options before it - so theirs are not here; npm
-# exec reads `--package` anywhere (npm's row), and a hand-written `uv run` rule covers uv's own.
-_PAST_A_RULE = {
-    # emptied first (a delete: `_deletes_basetemp`); a plugin loaded by its name; which
-    # conftest.py and ini file run; settings of another's (its addopts: any of these again)
-    "pytest": (
-        "--basetemp",
-        "-p",
-        "--rootdir",
-        "--confcutdir",
-        "-o",
-        "--override-ini",
-        "-c",
-        "--config-file",
-    ),
-    "go": ("-exec", "-toolexec", "-C"),  # (a program run on what it builds; another module)
-    "cargo": ("--config", "--manifest-path"),  # (any setting: a runner, a linker; another crate)
-    # code run before the build; another project's build
-    **dict.fromkeys(
-        ("gradle", "gradlew"), ("-I", "--init-script", "-p", "--project-dir", "-b", "--build-file")
-    ),
-    # scripts run by another program; another folder's package.json or config; a package
-    # fetched; node given code to load; a shell line `npm exec` runs (`-c`, `--call`)
-    "npm": (
-        *("--script-shell", "--prefix", "-C", "--package", "--userconfig", "--node-options"),
-        *("-c", "--call"),
-    ),
-    "make": ("SHELL=", "-f", "--file"),  # (recipes run by another program; another makefile)
-    "tox": ("-c",),  # (another tox.ini: its commands)
-    "mvn": ("-Dmaven.ext",),  # (an extension's classes loaded into the build)
-    # a package fetched to run (`_fetches_to_run`): `uv run --with x`, `pipx run --spec x`
-    "uv": ("-w", "--with", "--from"),
-    "uvx": ("-w", "--with", "--from"),
-    "pipx": ("--spec",),
-    # Code style and types: another config (a plugin it loads is code), a rules folder or
-    # plugins found elsewhere, another Python run for it; a fix written into the files; a
-    # formatter (but its own, `_ESLINT_FORMATS`), plugin or parser loaded by name or path; eslint's
-    # `--init` and `--inspect-config`, which fetch a package and run it (npm init, npx), and its
-    # suppressions file written; mypy's stubs installed (pip); tsc made to write - its build info,
-    # a trace, its output, a build (but `--incremental false`, `--composite false`, `--noEmit`,
-    # `--generateTrace null`, which Code style's own line gives: `_harmless`)
-    "ruff": ("--config", "--fix", "--fix-only", "--unsafe-fixes", "--add-noqa"),
-    "mypy": ("--config-file", "--python-executable", "--install-types"),
-    "eslint": (
-        *("-c", "--config", "--resolve-plugins-relative-to", "--rulesdir"),
-        *("-f", "--format", "--plugin", "--parser", "--fix", "--init", "--inspect-config"),
-        *("--suppress-all", "--suppress-rule", "--prune-suppressions"),
-    ),
-    "tsc": ("--incremental", "--composite", "--noEmit", "--generateTrace", "-b", "--build"),
-}
-_ESLINT_FORMATS = frozenset({"stylish", "json", "json-with-metadata", "html"})
-# ...these only where their value leads out of the folder (a report written there)...
-_PAST_A_RULE_OUT = {
-    "pytest": ("--junitxml", "--junit-xml"),
-    # (a report, a cache or a build put elsewhere; tsc on another folder's config, its
-    # trace or profile - tsc reads its options in any case, `--OUTDIR` too: measured, 5.9)
-    "ruff": ("--output-file", "-o", "--cache-dir"),
-    "mypy": (
-        *("--cache-dir", "--junit-xml", "--html-report", "--txt-report", "--xml-report"),
-        *("--xslt-html-report", "--xslt-txt-report", "--cobertura-xml-report"),
-        *("--linecount-report", "--linecoverage-report", "--lineprecision-report"),
-        *("--any-exprs-report", "--memory-xml-report"),
-    ),
-    "eslint": (
-        *("--output-file", "-o", "--cache-location", "--cache-file"),
-        "--suppressions-location",
-    ),
-    "tsc": (
-        *("-p", "--project", "--outDir", "--outFile", "--tsBuildInfoFile", "--declarationDir"),
-        "--generateCpuProfile",
-    ),
-}
-# ...the short options that take a value where a program bundles its short ones (`pytest -qo x`:
-# the bundle ends at one of these; elsewhere only the first letter counts, `-pfoo`)...
-_SHORT_VALUES = {
-    "pytest": "kmnrW",
-    "make": "CIjloW",
-    "tox": "e",
-    "uv": "p",
-    "uvx": "p",
-    "gradle": "DPx",
-    "gradlew": "DPx",
-}
-# ...and what of pytest's `-p` / `-o` changes nothing of what runs: a plugin turned off
-# (`-p no:x`), how it logs.
-_HARMLESS_INI = frozenset({"log_cli", "log_cli_level", "log_level", "console_output_style"})
-# ...and a shell handed a line (`... bash -c "x"`, `cmd /c x`), anywhere past the rule.
-_SHELL_LINE = re.compile(
-    r"(?i)(?:^|\s)['\"]?(?:\S*[\\/])?(?:sh|bash|zsh|dash|cmd|powershell|pwsh)"
-    r"(?:\.exe)?['\"]?\s+[-/](?:c|command)\b"
-)
-
-
-# A node runner's own options past its rule. npm reads its settings from any of them -
-# `--globalconfig=x` a file of them (`node-options=--require x`), `--shell=`, `--node-gyp=`,
-# `--editor=` a program -, so a rule covers only these, which change what it prints, where it
-# fetches from or that it runs less:
-_HARMLESS_RUNNER_OPTIONS = frozenset(
-    {
-        *("--silent", "-s", "--quiet", "-q", "--loglevel"),  # (how much it prints)
-        *("--color", "--no-color"),  # (its colours)
-        *("--offline", "--prefer-offline"),  # (its cache alone, no network)
-        "--no",  # (npx / npm exec: installs nothing missing)
-        *("--no-audit", "--no-fund"),  # (sends for no report)
-        "--ignore-scripts",  # (runs no package's scripts)
-        *("--frozen-lockfile", "--immutable"),  # (changes no lockfile)
-    }
-)
-# ...these two with any value; the rest are switches, harmless only on: alone or `=true` - npm's
-# parser (nopt) reads `--ignore-scripts=false`, `=0`, `=null` and a `false` word after it as off.
-_VALUED_RUNNER_OPTIONS = frozenset({"--loglevel", "--color"})
-# ...npm reads its own up to `--`, anywhere; pnpm, yarn and bun theirs up to the verb that hands
-# the rest on (a bin's, a script's); npx, pnpx and bunx theirs before the package only.
-_HAND_ON = frozenset({"exec", "dlx", "x", "run", "run-script"})
-
-
-def _runner_options_past(words: list[str], extra: list[str]) -> bool:
-    """Whether a node runner's line (`corepack` before one too) gives, past its rule (`extra`, up
-    to `--`), an option of the runner's own that is not in `_HARMLESS_RUNNER_OPTIONS`, its value
-    a word of its own (`--loglevel silent`) or after `=`; or turns one of those switches off
-    (`--ignore-scripts=false`, `--ignore-scripts false`, its `false` past a rule that ends in
-    the switch too)."""
-    words = words[1:] if words and _program(words[0]) == "corepack" else words
-    program = _program(words[0]) if words else ""
-    if program not in ("npm", "pnpm", "yarn", "bun") or (
-        program != "npm" and words[1:2] and words[1] in _HAND_ON
-    ):
-        return False
-    own = extra[: extra.index("--")] if "--" in extra else extra
-    last = words[-len(extra) - 1] if len(words) > len(extra) else ""  # (the rule's last word)
-    seen = [last, *own] if last in _HARMLESS_RUNNER_OPTIONS else own
-    return any(
-        not _harmless_runner_option(word, after)
-        for word, after in zip(seen, [*seen[1:], ""], strict=False)
-    )
-
-
-def _harmless_runner_option(word: str, after: str) -> bool:
-    """Whether a word of a node runner's own past its rule changes only what it prints, where it
-    fetches from or that it runs less (`_HARMLESS_RUNNER_OPTIONS`): not an option, or one of
-    those - a switch on (`--offline`, `=true`), never followed by a `false` word (`"false"`,
-    `fal""se`: as a shell joins it). An option in pieces (`'--ignore-scripts=false'`) never is."""
-    plain = _PIECES.sub("", word)
-    if not plain.startswith("-"):
-        return True
-    if plain != word:
-        return False
-    name, sep, value = word.partition("=")
-    if name in _VALUED_RUNNER_OPTIONS:
-        return True
-    return name in _HARMLESS_RUNNER_OPTIONS and (
-        value == "true" if sep else _PIECES.sub("", after) != "false"
-    )
-
-
-def _past_the_rule(words: list[str], extra: list[str]) -> bool:
-    """Whether a line's words past a rule (`extra`, up to a `--`: past it they are a script's)
-    give an option `_PAST_A_RULE` lists for a program the line names (`python -m pytest`, `uv run
-    pytest`: pytest's too), by `_option_given`, or `_PAST_A_RULE_OUT`'s one that leads out; hand
-    a shell a line (`_SHELL_LINE`); or give a node runner's option no rule covers."""
-    if _runner_options_past(words, extra):
-        return True
-    named = {_program(word) for word in words}
-    given, out = (
-        [
-            (program, _option_spelling(program, option), _SHORT_VALUES.get(program))
-            for program in named
-            for option in rows.get(program, ())
-        ]
-        for rows in (_PAST_A_RULE, _PAST_A_RULE_OUT)
-    )
-    own = extra[: extra.index("--")] if "--" in extra else extra
-    for at, written in enumerate(own):
-        after = own[at + 1] if at + 1 < len(own) else ""
-        # (an option's name in pieces a shell joins - `--incre"mental"` - is past any rule of
-        # these; its value after `=` may be quoted whole, `--select="E,F"`; a value in pieces is
-        # judged with its option - as `after`, or glued as written)
-        name, sep, glued = written.partition("=")
-        if (bare := _one_piece(name)) is None:
-            # (...and so is a word of its own the shell joins into one: `'SHELL=/x'`, `SH""ELL=`)
-            joined = _PIECES.sub("", written)
-            if (
-                (given or out)
-                and joined.startswith("-")
-                or any(
-                    _option_given(joined, after, option, takes) is not None
-                    for _program_name, option, takes in given
-                    if not option.startswith("-")
-                )
-            ):
-                return True
-            continue
-        word = f"{bare}{sep}{_one_piece(glued, path=True) or glued}"
-        for program, option, takes in given:
-            value = _option_given(_option_spelling(program, word), after, option, takes)
-            if value is not None and not _harmless(program, option, value):
-                return True
-        if any(
-            (value := _option_given(_option_spelling(program, word), after, option, takes))
-            is not None
-            and _value_leads_out(value)
-            for program, option, takes in out
-        ):
-            return True
-    return bool(_SHELL_LINE.search(" ".join(extra)))
-
-
-def _option_spelling(program: str, word: str) -> str:
-    """A word as `program` reads an option's name: tsc's in any case (`--OUTDIR`, `-P`: measured,
-    5.9); eslint's long ones in any case and with or without inner dashes (`--outputFile`) -
-    optionator 0.9.4, eslint's, looks a name up as written and refuses `--Fix` or `-F`: this
-    fails closed if a version does not. A value after `=` stays as written."""
-    if program == "tsc":  # (and `--p` is `-p` to it)
-        folded = word.casefold()
-        return folded[1:] if len(folded) == 3 and folded.startswith("--") else folded
-    if program == "eslint" and word.startswith("--"):
-        name, sep, value = word[2:].partition("=")
-        return f"--{name.replace('-', '').casefold()}{sep}{value}"
-    return word
-
-
-def _harmless(program: str, option: str, written: str) -> bool:
-    """What of an option `_PAST_A_RULE` lists changes nothing of what runs: pytest's plugin
-    turned off (`-p no:x`) or how it logs (`-o log_cli=true`), eslint's own formatter, tsc
-    told to write nothing (`--incremental false`, `--composite false`, `--noEmit`,
-    `--generateTrace null` - tsc reads `false` and `null` as written: `FALSE` is true). A value
-    in pieces a shell joins (`fal""se`, `f\\alse`) never is (`_one_piece`)."""
-    if (value := _one_piece(written)) is None:
-        return False
-    if program == "tsc":  # (`--noEmit` last, before another option, or `true`: on)
-        return (
-            (option in ("--incremental", "--composite") and value == "false")
-            or (option == "--noemit" and (value in ("", "true") or value.startswith("-")))
-            or (option == "--generatetrace" and value == "null")
-        )
-    if program == "pytest":
-        return (option == "-p" and value.startswith("no:")) or (
-            option in ("-o", "--override-ini") and value.split("=", 1)[0] in _HARMLESS_INI
-        )
-    return program == "eslint" and option in ("-f", "--format") and value in _ESLINT_FORMATS
-
-
-# A quote or a backslash in a word past a rule: a shell joins or unescapes its pieces.
-_PIECES = re.compile(r"[\"'\\]")
-
-
-def _one_piece(text: str, path: bool = False) -> str | None:
-    """`text` without one pair of outer quotes - None where a quote or a backslash is anywhere
-    else in it (a `path` on Windows may hold a backslash: its separator there): a shell joins
-    or unescapes such pieces (`fal""se`, `".."/x`, sh's `f\\alse`), never worked out here."""
-    quoted = len(text) > 1 and text[0] == text[-1] and text[0] in "'\""
-    inner = text[1:-1] if quoted else text
-    odd = re.search(r"[\"']", inner) if path and sys.platform == "win32" else _PIECES.search(inner)
-    return None if odd else inner
-
-
-def _value_leads_out(value: str) -> bool:
-    """Whether an option's value leads out of the folder - or is in pieces (`_one_piece`)."""
-    plain = _one_piece(value, path=True)
-    return plain is None or _outside(plain) or bool(re.search(r"[$%~]", plain))
-
-
-def _option_given(word: str, after: str, option: str, takes: str | None) -> str | None:
-    """The value `word` (and the word `after` it) gives `option`, "" for none; None where it is
-    not that option. A short one alone, glued to its value (`-pfoo`) or - `takes` its program's
-    value letters, None for one that bundles none - after flags in a bundle (`-qo x`); a long one
-    by any start of three letters or more (argparse and getopt take one cut short), `--x=v` too;
-    one dash and a long name (go's `-exec`, `--exec` too; maven's `-Dmaven.ext...`) as it starts;
-    a word of its own (`SHELL=`) as it starts."""
-    if not option.startswith("-"):
-        return word[len(option) :] if word.startswith(option) else None
-    full = option.lstrip("-")
-    if len(full) == 1:
-        if not word.startswith("-") or word.startswith("--"):
-            return None
-        for at, letter in enumerate(word[1:], 1):
-            if letter == full:  # (`-o=x` is `-o x` to clap and argparse)
-                return word[at + 1 :].removeprefix("=") or after
-            if takes is None or not letter.isalpha() or letter in takes:
-                return None
-        return None
-    name, sep, glued = word.lstrip("-").partition("=")
-    if word.startswith("--") and option.startswith("--"):
-        hit = name == full or len(name) >= 3 and full.startswith(name)
-    else:
-        hit = word.startswith("-") and (name == full or word.startswith(option))
-    return (glued if sep else after) if hit else None
-
-
-MAX_RULE = 200
-
-
-def tidy_rule(command: str) -> str:
-    """A command the user puts on a conversation's allow list by hand, as "Always run"
-    would have stored it: its words with one space between them. ValueError says why it
-    cannot be a rule - one line of plain words that names a program, nothing a shell
-    could turn into a second command, and no word that runs whatever follows it."""
-    if not isinstance(command, str) or not is_plain(command):
-        raise ValueError(
-            "a rule is one plain command: no chaining, pipes, redirection or substitution"
-        )
-    words = _words(command.strip())
-    if not words:
-        raise ValueError("a rule names a command: this one is empty")
-    if is_wrapped(command) or _program(words[0]) in _SHELLS:
-        raise ValueError(
-            "a rule cannot start with a shell, a variable or a word that runs another "
-            "command: it would allow anything"
-        )
-    if said := danger(command):
-        raise ValueError(f"{said} No rule covers it: it is asked every time.")
-    if _git_runs(command):
-        raise ValueError(
-            "a git rule names git's command and no option that runs a program or "
-            "writes a file it is told of (`git status`): it is asked every time"
-        )
-    if _fetch_writes(command):
-        raise ValueError(
-            "a fetcher's rule only fetches: no option that writes a file, reads "
-            "a config or sends (`-o`, `-K`, `-OutFile`, `-d`)"
-        )
-    rule = " ".join(words)
-    if len(rule) > MAX_RULE:
-        raise ValueError(f"a rule is a command of at most {MAX_RULE} characters")
-    return rule
-
-
 def is_exactly(command: str, rule: str) -> bool:
-    """Whether a command is a rule's text, character for character - how a rule is read where nobody
-    is watching: no further argument, no other spacing, nothing chained or wrapped, nothing that
-    deletes or cannot be undone, nor runs in another package (`elsewhere`)."""
+    """Whether a command is `rule`'s text, character for character - how the user's own test
+    command is read (`project_map.own_test`): no further argument, no other spacing, nothing
+    chained or wrapped, nothing that deletes or cannot be undone, nor runs in another package
+    (`elsewhere`)."""
     return (
         bool(rule)
         and command == rule
@@ -1124,15 +740,6 @@ def _in_a_shell(command: str) -> bool:
     handed, so no rule covers it, not even one already stored."""
     words = _words(command.strip())
     return bool(words) and _program(words[0]) in _SHELLS
-
-
-def rules_here(conversation):
-    """The "Always run" rules that hold in a chat now: its own, made in the folder it is in.
-    A plain chat has none: a rule's folder may not be empty (`AllowedCommand.project_id`)."""
-    return select(AllowedCommand).where(
-        AllowedCommand.conversation_id == conversation.id,
-        AllowedCommand.project_id == conversation.project_id,
-    )
 
 
 def web_rules_here(conversation):
@@ -3665,11 +3272,11 @@ def names_standing(command: str) -> str:
     `.koloni`...) and does more than read (`only_reads`: `cat AGENTS.md`, `git log -- .github`
     run as any read does), as `names_koloni` finds `.koloni` - also by a wildcard or a short
     name (`_standing_of`); "" for none. Such a command is asked at every level, Full
-    auto too (`CommandRunner`), and refused in a turn nobody watches (its `danger` keeps any
-    rule from covering it: `is_exactly`): a write to one tells later turns what they may do,
-    or runs by itself. One that writes one without naming it: `git config` setting a value
-    (`.git/config`: `core.fsmonitor` runs at the next `git status`), and a patch applied
-    (`git apply`, `git am`, `patch`: PATCH), which may write any file.
+    auto too (`CommandRunner`), and refused in a turn nobody watches (its `danger` keeps it
+    from passing as the user's test command: `is_exactly`): a write to one tells later turns
+    what they may do, or runs by itself. One that writes one without naming it: `git config`
+    setting a value (`.git/config`: `core.fsmonitor` runs at the next `git status`), and a patch
+    applied (`git apply`, `git am`, `patch`: PATCH), which may write any file.
     shortcut: by the names written in it. Code that builds the name (`python -c
     "open('.cla'+'ude/x','w')"`), an encoded command (`powershell -enc`), a variable, a
     helper script or another program that writes one unnamed (`claude mcp add --scope
@@ -5592,11 +5199,6 @@ class OutputMask:
         """What is left once the output ended, hidden."""
         held, self._held = self._held, ""
         return self.hide(held) if held else ""
-
-
-def is_allowed(command: str, prefixes: Iterable[str]) -> bool:
-    """Whether one of the allow-list rules `prefixes` covers a command (`matches`)."""
-    return any(matches(command, prefix) for prefix in prefixes)
 
 
 # A terminal's colours, and its links (OSC 8: an address round an address).

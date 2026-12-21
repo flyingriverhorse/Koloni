@@ -1,6 +1,6 @@
 """The settings every project and chat share (Settings in one place): one row, id 1. Where the
 projects' own values differed when the row was made from them, `merged` says what was kept and
-each project's value before. `app.db` imports this module, as it does `JudgeAllowed`, so
+each project's value before. `app.db` imports this module, as it does `JudgedRead`, so
 `Base.metadata` has the table."""
 
 from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, false, true
