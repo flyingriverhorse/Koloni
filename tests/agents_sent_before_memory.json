@@ -200,10 +200,14 @@
    "type": "function",
    "function": {
     "name": "browser_screenshot",
-    "description": "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate for browser_click. It is shown to you if your model takes images - the result says so - and saved in .koloni/browser/shots/ for the user, beside the chat. For a model that takes no images, browser_read gives the page's text and outline instead.",
+    "description": "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate for browser_click. It is shown to you if your model takes images - the result says so - and saved in .koloni/browser/shots/ for the user, beside the chat, and at path too where given. For a model that takes no images, browser_read gives the page's text and outline instead.",
     "parameters": {
      "type": "object",
      "properties": {
+      "path": {
+       "type": "string",
+       "description": "Also save it in the project here, a .png (docs/page.png)."
+      },
       "marks": {
        "type": "boolean",
        "description": "Number what one can click or read on the picture (1, 2, 3...) and list them, for browser_click's mark."

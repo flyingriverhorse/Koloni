@@ -62,7 +62,13 @@ def write_picture(ws: Workspace, rel: str, format: str, data: bytes) -> str:
         else data.lstrip().startswith((b"<?xml", b"<svg")) and b"<svg" in data[:4096]
     ):
         raise WorkspaceError(f"that is not a {format.upper()} picture")
-    out = picture_of(rel, format)
+    return write_into(ws, picture_of(rel, format), data)
+
+
+def write_into(ws: Workspace, out: str, data: bytes) -> str:
+    """Writes a picture KOLONİ made (a diagram's, a screenshot) at `out`, a path of the project or
+    the agent's copy, over an earlier one; `out`. WorkspaceError says why not: a name that is a
+    secret's or that later turns obey (.koloni/, .claude/, .git/...), or a link on its way."""
     if secret_in_project(out) or stands_over_later_turns(ws, out):
         raise WorkspaceError(
             f"{out} is not written here: later turns or the user's keys are kept under that name"

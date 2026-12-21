@@ -126,6 +126,44 @@ def test_the_tools_end_to_end_on_the_stand_in_and_the_screenshot_reaches_user_an
     assert next(r for r in snap["runs"] if r["id"] == run_id)["status"] == "completed"
 
 
+def test_a_screenshot_is_also_saved_in_the_project_where_asked_and_never_in_koloni(
+    fake, served, make_client, wait_run, project_dir
+):
+    # (the fix round's SHOULD 2: `.koloni/browser/shots/` is no agent's to copy out of - KOLONİ
+    # saves the picture where it is asked, through the door a drawn diagram goes)
+    asked = ["docs/page.png", ".koloni/rules.png", "../out.png", ".github/x.png", "docs/page.txt"]
+    client, _model = make_client(
+        [
+            step(call("browser_open", {"url": served}, "b1")),
+            *(
+                step(call("browser_screenshot", {"path": path}, f"s{n}"))
+                for n, path in enumerate(asked)
+            ),
+            step(call("browser_screenshot", {}, "s9")),
+            text("done"),
+        ]
+    )
+    (project_dir / "docs").mkdir()
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id, timeout=15)
+    shots = [
+        t["result"]
+        for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+        if t["name"] == "browser_screenshot"
+    ]
+    said = dict(zip(["s0", "s1", "s2", "s3", "s4", "s9"], shots, strict=True))
+    assert all(one.startswith("screenshot saved: .koloni/browser/shots/") for one in said.values())
+    assert "also saved at docs/page.png; " in said["s0"]
+    assert (project_dir / "docs" / "page.png").read_bytes().startswith(b"\x89PNG")
+    for one in ("s1", "s2", "s3", "s4"):
+        assert "not saved at" in said[one] and "also saved" not in said[one], said[one]
+    assert not (project_dir / ".koloni" / "rules.png").exists()
+    assert not (project_dir.parent / "out.png").exists()
+    assert "saved at" not in said["s9"].split("; ", 1)[1]  # (no path: as before)
+    shown = [v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()]
+    assert "docs/page.png" in shown
+
+
 def test_a_mark_is_clicked_from_the_last_marked_screenshot_and_a_stale_one_is_refused(
     fake, served, make_client, wait_run, project_dir
 ):

@@ -4,6 +4,7 @@ own look at one) - `BrowserMixin`.
 """
 
 import asyncio
+import contextlib
 import os
 import re
 import time
@@ -21,7 +22,7 @@ from app.agent.words import (
 )
 from app.db.models import AllowedWeb, Conversation, ShownFile, WebRequest
 from app.shell.commands import web_rules_here
-from app.toolbox import browser
+from app.toolbox import browser, diagram
 from app.toolbox.tools import ToolError
 from app.workspace import (
     Workspace,
@@ -169,7 +170,7 @@ class BrowserMixin:
         elif name == "browser_read":
             said = await one.read()
         elif name == "browser_screenshot":
-            said = await self._shot(ctx, one, call_id, args.get("marks") is True)
+            said = await self._shot(ctx, one, call_id, args.get("marks") is True, (ws, args))
         elif name == "browser_click":
             at, named = await one.point(
                 args.get("selector"),
@@ -462,16 +463,38 @@ class BrowserMixin:
         if copy != "":
             self._set_call(ctx.cid, call_id, result=(said + copy).lstrip())
 
+    def _shot_saved(self: "AgentRunner", ctx: Ctx, ws: Workspace, data: bytes, path: object) -> str:
+        """A screenshot also saved where the agent asked (`path`, a .png of the project or its
+        copy - never `.koloni`, a secret's or a steering name, nor through a link: `write_into`),
+        put before the user as a drawn diagram is; what the result says of it ("" for no path)."""
+        if path is None:
+            return ""
+        if not isinstance(path, str) or not path.casefold().endswith(".png"):
+            return "not saved at path: give a .png of the project; "
+        try:
+            out = diagram.write_into(ws, path.replace("\\", "/").removeprefix("./"), data)
+        except WorkspaceError as exc:
+            return f"not saved at {path}: {exc}; "
+        with contextlib.suppress(ToolError):
+            self._show(ctx, ws, {"path": out, "note": "a screenshot of the page"})
+        return f"also saved at {out}; "
+
     async def _shot(
-        self: "AgentRunner", ctx: Ctx, one: "browser.Browser", call_id: str, marks: bool = False
+        self: "AgentRunner",
+        ctx: Ctx,
+        one: "browser.Browser",
+        call_id: str,
+        marks: bool = False,
+        asked: tuple[Workspace, dict] | None = None,
     ) -> str:
-        """A screenshot: saved in `.koloni/browser/shots/` for the user, put in the view beside
-        the chat under the call's own id (`app.api.views` serves it there), and shown to the model
-        at its next step where it takes images (`_history`) - a CLI session's in this result
+        """A screenshot: saved in `.koloni/browser/shots/` for the user (and where `asked` - the
+        agent's workspace and arguments - names a path, there too: `_shot_saved`), put in the view
+        beside the chat under the call's own id (`app.api.views` serves it there), and shown to the
+        model at its next step where it takes images (`_history`) - a CLI session's in this result
         (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first in the
-        result. A model not known to see images is told where the screenshot is saved and to
-        read the page with browser_read; so is a CLI session's whose image is over the size it
-        is sent."""
+        result. A model not known to see images is told where the screenshot is saved and to read
+        the page with browser_read; so is a CLI session's whose image is over the size it is
+        sent."""
         data, listed = await one.screenshot(marks)
         name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
         rel = f"{koloni.FOLDER}/browser/shots/{name}"
@@ -494,6 +517,8 @@ class BrowserMixin:
         said = (
             f"marks (for browser_click's mark): {listed}\n" if marks else ""
         ) + f"screenshot saved: {rel} (the user sees it beside the chat); "
+        if asked is not None:
+            said += self._shot_saved(ctx, asked[0], data, asked[1].get("path"))
         if "image" not in takes:
             return said + (
                 "your model is not known to see images, so it is not shown to you: "

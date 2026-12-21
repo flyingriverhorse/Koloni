@@ -200,7 +200,10 @@ instruction file - you there or not: that is the accepted cost of turning it off
   `list_dir` or `search` opens it, a command naming it - and a CLI's own search or listing of its
   folder (Claude Code's Grep of `.koloni/browser`, say) - goes to
   Full auto's judge told it names a secret, as a secret file does, and a search of the whole folder counts it as one secret folder.
-  Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
+  Its screenshots beside it, in `shots/`, are no secret, but they are `.koloni`'s: a command that reads one goes
+  to the judge told it reads `.koloni`, and one that copies it out is not run - an agent saves a screenshot in the
+  project by `browser_screenshot`'s `path` instead (KOLONİ writes it there, never into `.koloni` or a steering or
+  secret-named file). A command that reaches the profile without spelling its
   path in one piece - a wildcard (`.koloni/b*/p*/Cookies`), a folder entered first, a short name -
   is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
   `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
