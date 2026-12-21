@@ -3,10 +3,8 @@ import { type ReactNode, useState } from 'react'
 import { errorText } from '../api/client'
 import { CardMore } from '../shell/CardMore'
 
-// (The card on opening a sub-agent went in 0.2.1 - no card asks before an agent opens; its row and window say what it
-// runs on. The two-answer card and the tool chips it was built from stay here for the cards that use them.)
-
-export type SpawnDecision = 'approve' | 'reject'
+/** A card's yes or no. (This file held the card on opening a sub-agent until 0.2.1.) */
+export type CardDecision = 'approve' | 'reject'
 
 interface CardProps {
   kicker: string
@@ -16,7 +14,7 @@ interface CardProps {
   reject?: string
   /** Neither answer can be given right now: the card itself says what it waits for. */
   off?: boolean
-  onDecide: (decision: SpawnDecision) => Promise<void>
+  onDecide: (decision: CardDecision) => Promise<void>
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
   more?: ReactNode
@@ -38,7 +36,7 @@ export function DecisionCard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function decide(decision: SpawnDecision | (() => Promise<void>)) {
+  async function decide(decision: CardDecision | (() => Promise<void>)) {
     setBusy(true)
     setError(null)
     try {

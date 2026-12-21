@@ -1342,12 +1342,11 @@ class AgentOut(Out):
     provider_mode: str | None
     # Its CLI keeps what it is sent itself (`Agent.compacts_itself`): no Compact now for it.
     compacts_itself: bool
-    # The agent that opened it picked this model from the team guide.
+    # Its opener picked its model (team guide); why, in its own words (shown as its words; on a
+    # lead before 0.2.0 a guess "hard: ..."); KOLONİ's own fact where it runs on one paid per token.
     chosen: bool
-    # Why, in that agent's own words (one sentence): to be shown as its words, not as
-    # KOLONİ's. None where the model was no pick, and where nobody gave a reason. (On a lead
-    # before 0.2.0: how hard a fast model said the message was - "hard: ...", a guess.)
     chosen_why: str | None
+    paid: str | None
     # The tier the user gave the model it was opened on; None where it has none.
     tier: Tier | None
     role_name: str

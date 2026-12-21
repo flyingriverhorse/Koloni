@@ -122,3 +122,18 @@ test('a CLI’s own sub-agent says whose models it uses, and the model only wher
     within(screen.getByRole('complementary', { name: 'Inspector' })).getByText(ownSubAgentModel(unnamed)),
   ).toBeInTheDocument()
 })
+
+test('KOLONİ’s fact of a provider paid per token is shown apart from the agent’s own words', async () => {
+  const paid = 'Fast is paid per token, Local is not'
+  const state = { ...picked, agents: picked.agents.map(a => (a.id === 'kid' ? { ...a, paid } : a)) }
+  render(
+    <AgentWindow state={state} agentId="kid" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+  )
+  const root = screen.getByRole('region', { name: 'Agent window' })
+  await openAgentFold('Details', root)
+  const provider = within(root).getByText('Provider', { exact: true }).nextElementSibling
+  expect(provider).toHaveTextContent(`Fast · ${paid}`)
+  // (the opener's reason stays in its quotes, without KOLONİ's fact)
+  expect(await modelIn('Agent window')).toHaveTextContent(`deep · chosen by Orchestrator: “${WHY}”`)
+  expect(await modelIn('Agent window')).not.toHaveTextContent('paid per token')
+})

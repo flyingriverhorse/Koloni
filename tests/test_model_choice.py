@@ -67,8 +67,9 @@ def test_a_reason_is_kept_as_one_line_and_one_too_long_or_not_in_words_is_refuse
     assert (long, not_words, taken) == ("failed", "failed", "succeeded")
     assert "at most 300 characters" in said_long and "why must be a string" in said_not
     (reviewer,) = snap["agents"][1:]
-    # (Fast is an API key, Local is not: that fact first - 0.2.1, no card)
-    assert reviewer["chosen_why"] == "Fast is paid per token, Local is not. The bug is subtle."
+    assert reviewer["chosen_why"] == "The bug is subtle."
+    # (Fast is an API key, Local is not: KOLONİ's fact, apart from its words - 0.2.1, no card)
+    assert reviewer["paid"] == "Fast is paid per token, Local is not"
 
 
 def test_a_pick_that_cannot_be_had_is_told_what_stands_in_its_way(team, wait_run, project_dir):  # noqa: F811
@@ -103,10 +104,7 @@ def test_a_pick_with_no_reason_or_spaces_alone_opens_and_says_so(team, wait_run,
     snap = wait_run(client, cid, run_id)
     assert [status for status, _said in results(snap)] == ["succeeded"] * 3
     # not that a string is no string: spaces alone are no reason, as none is
-    paid = "Fast is paid per token, Local is not. "
-    assert [one["chosen_why"] for one in snap["agents"][1:]] == [
-        paid + NO_REASON[0].upper() + NO_REASON[1:]
-    ] * 3
+    assert [one["chosen_why"] for one in snap["agents"][1:]] == [NO_REASON] * 3
     assert len(fast.calls) == 3  # (each ran on the pick)
 
 

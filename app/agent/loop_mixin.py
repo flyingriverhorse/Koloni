@@ -230,6 +230,7 @@ class LoopMixin:
         continues: tuple[str, str] | None = None,
         chosen_why: str | None = None,
         effort: str | None = None,
+        paid: str | None = None,
     ) -> Ctx:
         """Record a new agent and return the context its work is done in. `model_name`
         is the model it is to run on, where that is known before it has run. `continues`:
@@ -320,6 +321,7 @@ class LoopMixin:
                 model_id=model_name,
                 chosen=chosen,
                 chosen_why=chosen_why,
+                paid=paid,
                 tier=tier_of(provider, model_name) if provider else None,
                 role_name=role,
                 name=name,

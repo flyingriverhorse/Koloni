@@ -265,6 +265,7 @@ export function agent(runId: string, status: Agent['status'] = 'running', over: 
     compacts_itself: false,
     chosen: false,
     chosen_why: null,
+    paid: null,
     tier: null,
     role_name: 'Lead',
     name: over.role_name ?? 'Lead',

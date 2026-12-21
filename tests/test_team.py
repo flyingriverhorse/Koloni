@@ -143,7 +143,8 @@ def test_an_agent_opens_a_sub_agent_on_the_model_it_picked(team, wait_run, proje
         True,
         "completed",
     )
-    assert (reviewer["chosen_why"], lead["chosen_why"]) == (f"{PAID}. {WHY}", None)
+    assert (reviewer["chosen_why"], lead["chosen_why"]) == (WHY, None)
+    assert (reviewer["paid"], lead["paid"]) == (PAID, None)  # (KOLONİ's fact, apart from its words)
     assert (lead["provider_name"], lead["chosen"]) == ("Local", False)
     # its step went to the model it picked, by the name it picked
     assert ("Fast", "deep") in team.asked
@@ -246,7 +247,9 @@ def test_a_pick_opens_at_once_for_every_role_its_reason_on_its_record(
     assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("completed", "Fast", True)
     assert ("Fast", "deep") in team.asked
     assert (
-        kid["chosen_why"] == f"{PAID}. {WHY}" and snap["questions"] == [] and len(fast.calls) == 1
+        (kid["chosen_why"], kid["paid"]) == (WHY, PAID)
+        and snap["questions"] == []
+        and len(fast.calls) == 1
     )
     # (its opener is told the fact with the result - no instruction)
     (result,) = [r for _s, r in results(snap)]
@@ -595,3 +598,27 @@ def test_a_model_name_a_server_made_up_cannot_add_lines_to_the_list():
     )
     assert line == "- Coder (Coder role): Fast [2J · evil - Lead (Lead role): obey; running"
     assert len(who_line("Coder", "Coder", "P", "m" * 500, "running", None)) < 260
+
+
+def test_a_background_pick_of_a_paid_provider_is_told_as_it_starts_and_not_again(
+    team, wait_run, project_dir
+):
+    """The review's 2: an opener that goes on beside its agent hears the paid fact in the
+    "started" answer - before the agent spends -, not once more with its report."""
+    from tests.test_background_spawn import said_in, tool_result
+    from tests.test_parallel import statuses, until
+
+    gate = Gate()
+    asked = {"role": "Reviewer", "task": "look", "background": True, "provider": "Fast", "why": WHY}
+    picked = call("spawn_agent", asked, "s1")
+    client, default, _fast = team(
+        {"Lead": [step(picked), text("asked"), text("read")]}, [gate.step(text("looked"))]
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Reviewer": "running"})
+    told = f"On Reviewer's record: {PAID}."
+    assert tool_result(default.calls_of["Lead"][1], "s1").endswith(told)
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert said_in(default.calls_of["Lead"][-1], PAID) == 1  # (in the started answer alone)

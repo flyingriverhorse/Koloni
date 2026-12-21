@@ -4873,6 +4873,8 @@ export interface components {
             nano_aiu: number | null;
             /** Output Tokens */
             output_tokens: number | null;
+            /** Paid */
+            paid: string | null;
             /** Parent Agent Id */
             parent_agent_id: string | null;
             /** Premium Requests */

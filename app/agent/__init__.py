@@ -1100,8 +1100,8 @@ class AgentRunner(
         # native agent there is left to look; and how many such agents look there now.
         self._wrote_for: dict[tuple[str, str], str | None] = {}
         self._native_in: dict[str, int] = {}  # (`_native_looks`)
-        # Sub-agents whose opener went on beside them (`_see_through`), until the turn's end.
-        self._went_on: set[str] = set()
+        # Sub-agents whose opener went on (`_see_through`) / was told "started" (`_paid_told`).
+        self._went_on, self._heard_started = set[str](), set[str]()
         # The agents the Orchestrator waits for now in a call no question lets go of (a reply turn
         # of a CLI's, a spawn in an answer's call: `lead_questions.hears`); a sub-agent's question
         # with the Orchestrator, by its asker (`lead_questions`).

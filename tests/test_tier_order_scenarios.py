@@ -344,7 +344,7 @@ def test_koloni_moving_an_agent_onto_a_pay_per_token_provider_is_told_not_asked(
     paid = "Fast is paid per token, Local is not"
     reviewers = snap["agents"][1:]
     assert [(a["provider_name"], a["status"]) for a in reviewers] == [("Fast", "completed")] * 2
-    assert all(a["chosen_why"].startswith(paid) for a in reviewers), reviewers
+    assert all(a["paid"] == paid for a in reviewers), reviewers
     spawned = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert [t["status"] for t in spawned] == ["succeeded"] * 2
     assert all(t["result"].endswith(f"record: {paid}.") for t in spawned), spawned
@@ -377,7 +377,7 @@ def test_no_card_where_the_roles_own_model_is_paid_per_token_already(
     snap = wait_run(client, cid, run_id)
     reviewer = snap["agents"][1]
     assert reviewer["provider_name"] == "Paid Api" and reviewer["status"] != "rejected"
-    assert snap["questions"] == [] and "paid per token" not in (reviewer["chosen_why"] or "")
+    assert snap["questions"] == [] and reviewer["paid"] is None
 
 
 def test_a_discussion_member_on_a_paid_move_has_it_on_its_record(
@@ -396,4 +396,8 @@ def test_a_discussion_member_on_a_paid_move_has_it_on_its_record(
     assert said["discuss"]["status"] == "succeeded", said["discuss"]
     (member,) = [a for a in snap["agents"] if a["depth"]]
     assert member["provider_name"] == "Fast"
-    assert member["chosen_why"] == "Fast is paid per token, Local is not"
+    assert member["paid"] == "Fast is paid per token, Local is not"
+    # (its opener is told it with what was said: 0.2.1, as of a sub-agent)
+    assert said["discuss"]["result"].endswith(
+        "On Reviewer's record: Fast is paid per token, Local is not."
+    )

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.agent.words import (
+    STOP_ASKED,
     STOP_DONE,
     STOP_DONE_HERE,
     STOP_DONE_NOTHING,
@@ -509,3 +510,24 @@ def test_a_word_to_the_orchestrator_about_an_agent_wakes_it_while_it_waits(
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+
+
+def test_one_with_no_work_under_way_yet_says_so_without_a_card(make_client, wait_run, project_dir):
+    """The review's 4: an agent its Orchestrator opened that has no work of its own under way (its
+    place or copy still being made, or answering a message) cannot be stopped this moment - and
+    no card is named (0.2.1: none asks before an agent opens)."""
+    from app.agent.ctx import Ctx
+    from tests.test_spawn import begin, spawn
+
+    client, _model = make_client([spawn("Coder"), text("c"), text("l")])
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    lead, coder = snap["agents"]
+    with client.app.state.session_factory() as session:  # (on record at work, no task of its own)
+        session.get_one(Agent, coder["id"]).status = "running"
+        session.commit()
+    runner = client.app.state.runner
+    by = Ctx(run_id=run_id, cid=cid, root=None, agent_id=lead["id"], role="Lead", tools=(), depth=0)
+    said = client.portal.call(runner.stop_agent, coder["id"], by)
+    assert said == STOP_ASKED.format(name="Coder")
+    assert "card" not in said and "answering a message" in said

@@ -62,11 +62,11 @@ def test_a_plan_past_its_share_gives_a_pick_one_tier_lower(team, wait_run, proje
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert ("Fast", "deep") in team.asked and ("Local", "big-model") not in team.asked[1:]
     assert coder["tier"] == "balanced"
-    # (KOLONİ's move onto a provider paid per token, first: a fact on its record, nobody asked)
     assert coder["chosen_why"] == (
-        f"Fast is paid per token, Local is not. {WHY[0].upper()}{WHY[1:]}. Local's weekly plan "
-        "84% used: balanced instead of strongest"
+        f"{WHY}. Local's weekly plan 84% used: balanced instead of strongest"
     )
+    # (KOLONİ's move onto a provider paid per token: a fact on its record, nobody asked)
+    assert coder["paid"] == "Fast is paid per token, Local is not"
 
 
 def test_the_users_own_rule_and_a_ranges_end_are_never_stepped_down(team):  # noqa: F811
@@ -119,9 +119,10 @@ def test_a_provider_past_its_limit_is_passed_over_for_the_next_of_its_tier(
     reviewer = next(agent for agent in agents if agent["role_name"] == "Reviewer")
     assert reviewer["provider_name"] == "Fast" and team.asked[-1] == ("Fast", "deep")
     paid = "Fast is paid per token, Local is not"
-    assert reviewer["chosen_why"] == (  # (the paid words first: MAX_WHY never cuts them)
-        f"{paid}. Over Local's limit of 5.00 USD a day (10.50 spent today): the next strongest model"
+    assert reviewer["chosen_why"] == (
+        "over Local's limit of 5.00 USD a day (10.50 spent today): the next strongest model"
     )
+    assert reviewer["paid"] == paid
     assert default.calls[-1][-1]["content"].endswith(f"On Reviewer's record: {paid}.")
 
 
@@ -186,7 +187,11 @@ def test_a_provider_that_fails_before_its_first_word_gives_the_sub_agent_to_the_
         reviewer["status"],
         reviewer["report"],
     ) == ("Fast", "fast-model", "completed", "looked")
-    assert (reviewer["chosen"], reviewer["chosen_why"]) == (False, f"{PAID}. {MOVED_NOTE}")
+    assert (reviewer["chosen"], reviewer["chosen_why"], reviewer["paid"]) == (
+        False,
+        MOVED_NOTE,
+        PAID,
+    )
     assert len(fast.calls) == 1 and "Reviewer sub-agent" in fast.calls[0][0]["content"]
     told = default.calls[-1][-1]["content"]
     assert told.startswith("Reviewer finished.\n\nlooked") and reported(told).endswith(MOVED)
@@ -322,9 +327,9 @@ def test_a_native_copilot_sub_agent_refused_its_model_switches_it_off_and_moves_
     assert refusing.started == 1
     assert (coder["provider_name"], coder["status"]) == ("Fast", "completed")
     assert coder["chosen_why"] == (
-        f"Fast is paid per token, Copilot is not. Coder moved from Copilot to Fast, the next "
-        f"strongest model: {before}{LIVE}."
+        f"Coder moved from Copilot to Fast, the next strongest model: {before}{LIVE}."
     )
+    assert coder["paid"] == "Fast is paid per token, Copilot is not"
     row = model_row(client, native, "gpt-6.1-sol")
     assert (row["enabled"], row["off_why"]) == (
         False,
@@ -366,9 +371,8 @@ def test_a_move_after_a_refusal_onto_a_paid_provider_is_told_not_asked(
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
     # (no card - 0.2.1: the paid move is said on its record)
-    assert reviewer["chosen_why"].startswith(
-        "Fast is paid per token, Copilot is not. Reviewer moved"
-    )
+    assert reviewer["chosen_why"].startswith("Reviewer moved")
+    assert reviewer["paid"] == "Fast is paid per token, Copilot is not"
 
 
 def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as_before(
@@ -436,9 +440,8 @@ def test_a_next_that_was_not_answering_when_last_looked_at_is_passed_over_for_th
         "completed",
         "looked by gold",
     )
-    assert reviewer["chosen_why"].startswith(
-        "Paid Api is paid per token, Local is not. Reviewer moved from Local to Paid Api, the next"
-    )
+    assert reviewer["chosen_why"].startswith("Reviewer moved from Local to Paid Api, the next")
+    assert reviewer["paid"] == "Paid Api is paid per token, Local is not"
     assert fast.calls == []
 
 

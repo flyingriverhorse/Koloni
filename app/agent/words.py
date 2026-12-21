@@ -270,7 +270,10 @@ STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 # (Before 0.2.1 also: its opening card waited for the user - "Reject it there".)
-STOP_ASKED = "{name} has no work under way to stop yet: it is about to start - try again soon"
+STOP_ASKED = (
+    "{name} cannot be stopped this moment (it is starting, or answering a message) - try again "
+    "when that is over"
+)
 STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
 # Copilot's and agy's own sessions hear nothing while they work - the user's word about one
 # goes to the Orchestrator instead.

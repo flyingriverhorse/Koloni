@@ -1113,6 +1113,7 @@ class AtWorkMixin:
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
         said = lead_questions.told_now(self, ctx, child_id, told.result())  # (wait's end)
+        self._heard_started.add(child_id)  # (with its paid fact, where it has one: `_paid_told`)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
             self._went_on_calls.add(call_id)
             self._set_call(ctx.cid, call_id, status="succeeded", result=said)

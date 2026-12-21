@@ -232,6 +232,58 @@ def late_in_line(monkeypatch):
 
 
 @pytest.mark.parametrize("late", [False, True])
+def test_a_question_in_line_behind_a_held_call_as_the_turn_ends_is_asked_when_its_turn_comes(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    late,
+):
+    # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
+    # behind it, and Codex ended its turn (0.2.1: no spawn card either - the call in front is a
+    # spawn_agent whose Reviewer is held at its step, `gate`) - the question in line was let go of before it was ever
+    # asked. Now it is let go of only once it has its turn: asked then, and handed on. `late`: the
+    # turn's end once closed the tool server as the card ended, the question still on its way to
+    # its turn - cut unasked, the Orchestrator completed (CI, three times on 10 Dec).
+    if late:
+        late_in_line(monkeypatch)
+    runs, go, gate = tmp_path / "runs.log", tmp_path / "go", Gate()
+    opens = {"role": "Reviewer", "task": "Read hello.py"}
+    client, provider, _default = native_app(
+        [
+            {"koloni": "spawn_agent", "args": opens, "pending": True, "after": str(go)},
+            {"koloni": "ask_user", "args": ASKED, "pending": True},
+            {"wait_for": taken(monkeypatch, "ask_user", tmp_path / "taken")},
+            {"say": LEFT_OPEN, "phase": "final_answer"},
+        ],
+        runs=str(runs),
+        later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
+        later_when="after your CLI had let go of it",
+        default_steps=[gate.step(text("Looks fine."))],
+    )
+    # (its Reviewer on the scripted Local)
+    local = next(p for p in client.get("/api/providers").json() if p["name"] == "Local")
+    client.patch(f"/api/providers/{local['id']}", json={"for_agents": True}, headers=OWN)
+    reviewer = f"/api/roles/{role_id(client, 'Reviewer')}"
+    client.patch(reviewer, json={"provider_id": local["id"]}, headers=OWN)
+    cid, run_id = native_start(client, project_dir, provider, mode="full_auto")
+    gate.wait_partial()  # (the Reviewer at its step: the spawn call holds the tool server's turn)
+    go.touch()
+    until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
+    gate.release()
+    waits_for_the_user(client, cid, runs)
+    # (Asked as its turn came: the loop may wait for it before its ask has put it on record.)
+    (question,) = until(client, cid, lambda s: s["questions"], timeout=30)["questions"]
+    assert question["status"] == "pending"
+    answer(client, question, "median")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert _runs_of(runs) == ["start", "end", "start", "end"]
+    assert calls(snap) == [("spawn_agent", "succeeded"), ("ask_user", "succeeded")]
+
+
+@pytest.mark.parametrize("late", [False, True])
 def test_a_second_question_in_line_as_the_turn_ends_is_refused_on_record_not_cut(
     native_app,  # noqa: F811
     wait_run,  # noqa: F811

@@ -242,10 +242,10 @@ def test_a_list_entry_that_is_on_the_ladder_too_is_not_moved_onto_itself(
     assert (reviewer["provider_name"], reviewer["status"], reviewer["chosen_why"]) == (
         "Fast",
         "completed",
-        # (Fast is an API key, Local is not: that fact first, on record - 0.2.1, no card)
-        "Fast is paid per token, Local is not. Reviewer moved from Local to Fast, the next "
-        "strongest model: model server returned 503: busy.",
+        "Reviewer moved from Local to Fast, the next strongest model: model server returned "
+        "503: busy.",
     )
+    assert reviewer["paid"] == "Fast is paid per token, Local is not"  # (0.2.1, no card)
 
 
 def test_after_the_list_a_failed_sub_agent_moves_onto_the_roles_own_model(

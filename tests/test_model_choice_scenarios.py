@@ -42,7 +42,8 @@ def test_the_reason_for_a_pick_is_on_the_agent(team, wait_run, project_dir):  # 
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["chosen"] is True
     # (Fast is an API key, Local is not: that fact first - 0.2.1)
-    assert snap["agents"][1]["chosen_why"] == f"Fast is paid per token, Local is not. {WHY}"
+    assert snap["agents"][1]["chosen_why"] == WHY
+    assert snap["agents"][1]["paid"] == "Fast is paid per token, Local is not"
     assert len(fast.calls) == 1
     assert snap["agents"][0]["chosen_why"] is None
 

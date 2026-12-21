@@ -189,6 +189,35 @@ def test_an_agent_writes_a_note_and_goes_on(make_client, wait_run, project_dir):
     wait_run(client, cid, run_id)
 
 
+def test_an_agent_in_line_for_a_place_is_handed_a_note_before_its_first_step(
+    make_client, wait_run, project_dir
+):
+    """(Before 0.2.1 shown with an agent held on its opening card.) Two opened at once under the
+    turn's one place: the first at work notes something; the one in line for the place is
+    counted at work, and handed the note before its first step."""
+    gate = Gate()
+    client, model = make_client(
+        {
+            "Lead": [SPAWN_BOTH, text("both done")],
+            "Coder": [gate.step(post("from the coder")), text("A done")],
+            "Tester": [gate.step(post("from the tester")), text("B done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, spawn_max_parallel=1)
+    gate.wait_partial()  # (one has the place; the other waits in line for it)
+    until(client, cid, lambda s: sorted(statuses(s).values()) == ["queued", "running", "waiting"])
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert set(statuses(snap).values()) == {"completed"}
+    first, second = sorted(
+        ("Coder", "Tester"), key=lambda role: shown(model.calls_of[role][0], "from the")
+    )
+    note = {"Coder": "from the coder", "Tester": "from the tester"}[first]
+    assert shown(model.calls_of[second][0], note) == 1  # (handed before its first step)
+    (said,) = [c for c in snap["tool_calls"] if c["arguments"] == json.dumps({"text": note})]
+    assert "other agent" in said["result"] and "at work" in said["result"], said["result"]
+
+
 def test_a_note_has_a_length_and_a_turn_no_count_of_them(make_client, wait_run, project_dir):
     # (G51, live: one answer of 29.7 minutes - two teams - ran out of 40 notes; the count goes
     # as the message limit did - a turn is bounded by its notebook's room, `board.room`)

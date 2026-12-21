@@ -292,8 +292,8 @@ class LivingMixin:
 
     def _in_project(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
         """Whether an agent the Orchestrator opened on a branch works in the project itself: as
-        its copy is - made before its opener hears it began (`_see_through`) -, or, its card still
-        waiting for the user's yes, as the turn began (`_git_holds`): one whose branch then cannot
+        its copy is - made before its opener hears it began (`_see_through`) -, or, its copy not
+        made yet, as the turn began (`_git_holds`): one whose branch then cannot
         be made after its answer is over is stopped before its first write (`_no_copy_lives`)."""
         if child.agent_id not in self._branch_only:
             return False
@@ -924,6 +924,7 @@ class LivingMixin:
         self._placed.discard(agent_id)
         self._slot_lent.discard(agent_id)
         self._went_on.discard(agent_id)
+        self._heard_started.discard(agent_id)
         self._asks.pop(agent_id, None)
         self._out.pop(agent_id, None)
         self._away.discard(agent_id)

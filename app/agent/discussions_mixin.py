@@ -12,6 +12,7 @@ from app.agent.ctx import Ctx
 from app.agent.model_gate import for_agent
 from app.agent.words import (
     ANSWER_TOOLS,
+    PAID_TOLD,
     TURN_ANSWERED,
 )
 from app.api.usage import past_its_limit
@@ -170,7 +171,8 @@ class DiscussionsMixin:
         member would break the turn's limits or run on a provider or model that cannot have it
         (`_discuss_joins`, `_discuss_role`, `_discuss_within`, `_discuss_on`). A new member on a
         provider paid per token its role's first model is not on has that on its record
-        (`_paid_for`), as a spawned one has. The discussion ends by agreement, the round
+        (`_paid_for`), and the opener is told it with what was said, as of a spawned one. The
+        discussion ends by agreement, the round
         limit, the budget, too few members left, or the user (`WHY`). Another discussion of the
         turn may go on beside it: a member of both speaks in one at a time (`_speak`: its turn's
         lock)."""
@@ -281,7 +283,13 @@ class DiscussionsMixin:
         _talk, _members, said_all = self._posts(talk_id)
         kept = memory(topic, outcome, said_all)
         self._discuss_told(ctx, members, kept, left, last_word)
-        return "succeeded", f"The discussion ended: {WHY[outcome]}\n\n{said_all}"
+        with self._factory() as session:  # (its new members on a provider paid per token)
+            told = "".join(
+                PAID_TOLD.format(name=member.name, said=paid)
+                for member, new in members
+                if new and (paid := session.get_one(Agent, member.agent_id).paid)
+            )
+        return "succeeded", f"The discussion ended: {WHY[outcome]}\n\n{said_all}{told}"
 
     def _discuss_cut(
         self: "AgentRunner",
@@ -413,7 +421,7 @@ class DiscussionsMixin:
                 model=model,
                 model_name=model_name,
                 provider_id=provider_id,
-                chosen_why=paid,
+                paid=paid,
             )
             self._set_agent(ctx.cid, new_ctx.agent_id, started_at=now())
             members.append((new_ctx, True))

@@ -662,7 +662,7 @@ class SpawnMixin:
         unmoved = self._said_with_result(
             child,
             role,
-            unmoved + paid,
+            unmoved + self._paid_told(child, provider, paid),
             status=status,
             asked=asked,
             takes=takes,
@@ -835,7 +835,7 @@ class SpawnMixin:
             if not ran:  # (stopped before it started: no copy, so no branch, for it)
                 for held in (self._on_branch, self._left_on):
                     held.pop(child.agent_id, None)
-        return status, result + paid
+        return status, result + self._paid_told(child, provider, paid)
 
     def _ran_on_before(
         self: "AgentRunner",
@@ -901,11 +901,12 @@ class SpawnMixin:
         effort: str | None = None,
         tiered: bool = False,
         tier: str | None = None,
-    ) -> tuple[Ctx, str]:
+    ) -> tuple[Ctx, str | None]:
         """The last checks between an agent and a sub-agent it asks for, then the sub-agent on
         record, `queued` until it has its place - no card asks first (the owner, 22 Dec 2026).
-        Returns it, and what its opener is told with its result where it runs on a provider paid
-        per token that its role's first model is not on (`PAID_TOLD`; else ""): on its record too.
+        Returns it, and PAID_SWITCH's fact where it runs on a provider paid per token that its
+        role's first model is not on (`Agent.paid`, on its record too; its opener is told it:
+        `_paid_told`), else None.
         `earlier`: it goes on from that agent of an earlier turn, and passes every check here like
         any other. `why`: the opener's reason for a model of its own choosing - `NO_REASON` on
         record where it gave none (a go-on needs none).
@@ -964,22 +965,21 @@ class SpawnMixin:
             # What was no choice has no reason, whatever was said. A tier the opener gave
             # the job is its choice within the user's rule (`tiered`): kept.
             # PAID_SWITCH's words first, so MAX_WHY never cuts them.
-            chosen_why=_then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
-            if paid
-            else (why if (chosen or tiered) and earlier is None else None),
+            chosen_why=why if (chosen or tiered) and earlier is None else None,
             effort=effort,
+            paid=paid,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
         if self._looks_in_place(role):  # (a built-in Reviewer: where the work is, `_copy_owner`)
             # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts gets a
             # copy of its own at its first command, as any agent; keep it on the agent if met.
             self._review_commands.add(child.agent_id)
-        return child, PAID_TOLD.format(name=child.name, said=paid) if paid else ""
+        return child, paid
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
-        """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not one declined on
-        its card before 0.2.1 (it never ran), or a look KOLONİ opened itself before 0.2.0 (on
-        record in an older chain)."""
+        """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not a look KOLONİ opened
+        itself before 0.2.0 (on record in an older chain). (One declined on its card before 0.2.1
+        is of an earlier turn: a restart ended every turn it could be in.)"""
         looks = ledger.calls_named(PROOF_CALL)
         return (
             session.scalar(
@@ -988,7 +988,6 @@ class SpawnMixin:
                 .where(
                     Agent.run_id == run_id,
                     Agent.depth > 0,
-                    Agent.status != "rejected",
                     or_(Agent.tool_call_id.is_(None), Agent.tool_call_id.not_in(looks)),
                 )
             )
@@ -1123,12 +1122,29 @@ class SpawnMixin:
     ) -> None:
         """`_see_through`'s start: an agent on a branch has its place - its worktree, or, git
         holding none, the project itself - before its opener hears it began (`told`, with that
-        fact: one in the project is waited for, `_outlives`)."""
+        fact: one in the project is waited for, `_outlives`; and where it runs on a provider paid
+        per token, that: before it spends, not with its result - `_paid_told`)."""
         if child.agent_id in self._on_branch:
             await self._working_copy(child, child.agent_id)
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
-            told.set_result(" ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here])))
+            with self._factory() as session:
+                paid = session.get_one(Agent, child.agent_id).paid
+            said = PAID_TOLD.format(name=child.name, said=paid).strip() if paid else ""
+            told.set_result(
+                " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, said]))
+            )
+
+    def _paid_told(self: "AgentRunner", child: Ctx, opened_on: Provider, paid: str | None) -> str:
+        """What a sub-agent's opener is told with its result of a provider paid per token it was
+        opened on (`PAID_TOLD`): "" where it opened on none, where its opener heard it when told it
+        began (`_place_then_told`, `_cli_call`), or where it moved since - its move's words say
+        where it runs now (`_moved_on`)."""
+        if not paid or child.agent_id in self._heard_started:
+            return ""
+        with self._factory() as session:
+            now_on = session.get_one(Agent, child.agent_id).provider_name
+        return PAID_TOLD.format(name=child.name, said=paid) if now_on == opened_on.name else ""
 
     def _said_unchanged(
         self: "AgentRunner", ctx: Ctx, child: Ctx, report: str, left_out: str | None
@@ -1370,7 +1386,11 @@ class SpawnMixin:
                 else f"the next {tier} model",
                 why=self._failed[child.agent_id][0].rstrip("."),
             )
-            paid = self._paid_switch(role, provider, to) or ""
+            # (where it runs now, against its role's first - its list's, else its tier's ladder's -
+            # or the one that failed, where that was the ladder's first and is off now)
+            paid = self._paid_for(
+                session, ctx, role, conversation, to, list(child.tools), None if listed else tier
+            ) or self._paid_switch(role, provider, to)
             had = agent.chosen_why
         self._set_agent(
             # (model_from: none - not auto's pick any more.)
@@ -1380,8 +1400,8 @@ class SpawnMixin:
             model_id=model_name,
             model_from=None,
             provider_mode=mode_of(to),
-            # (PAID_SWITCH's words first, so MAX_WHY never cuts them.)
-            chosen_why=_then(paid, _then(had or "", note))[:MAX_WHY],
+            chosen_why=_then(had or "", note)[:MAX_WHY],
+            paid=paid,
         )
         note += f" {paid}." if paid else ""
         model = _in_its_chat(ctx, self.providers.client(to, model_name))

@@ -7,7 +7,7 @@ import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
 import { SkillApproval } from '../agents/SkillApproval'
-import type { SpawnDecision } from '../agents/SpawnApproval'
+import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
 import { isReadyCard } from '../agents/teamRun'
@@ -84,13 +84,13 @@ interface Props {
   /** A role an agent asked to create, or a path outside the project: once, or its whole folder. */
   onDecideRole?: (
     toolCallId: string,
-    decision: SpawnDecision,
+    decision: CardDecision,
     scope?: 'once' | 'folder' | 'ask_scripts',
   ) => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
-  onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
+  onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
   /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
-  onDecideMerge?: (mergeId: string, decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
+  onDecideMerge?: (mergeId: string, decision: CardDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void
   /**

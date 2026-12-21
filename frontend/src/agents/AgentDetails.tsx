@@ -11,7 +11,7 @@ import { AgentSteps, stepsOf } from './AgentSteps'
 import { Fold, many } from './agentParts'
 import { CopyRaw } from './CopyRaw'
 import { LET_THROUGH, letThrough } from './ownWork'
-import { ToolChips } from './SpawnApproval'
+import { ToolChips } from './DecisionCard'
 
 /** What a reason on record is said as: a sub-agent's tier, else its model's. */
 const whyLabel = (depth: number) => (depth > 0 ? 'why this tier' : 'why this model')
@@ -120,7 +120,10 @@ function ModelFacts({ state, agent, providers }: { state: ConvState; agent: Agen
         <ChosenBy state={state} agent={agent} />
       </dd>
       <dt>Provider</dt>
-      <dd className="mono">{agent.provider_name ?? 'unknown'}</dd>
+      <dd className="mono">
+        {agent.provider_name ?? 'unknown'}
+        {paidLine(agent)}
+      </dd>
       <dt>Id</dt>
       <dd className="mono">{agent.id}</dd>
       <dt>Depth</dt>
@@ -152,6 +155,9 @@ export function LeftOut({ agent }: { agent: Agent }) {
     )
   )
 }
+
+/** KOLONİ's fact of a provider paid per token, beside the provider: not the opener's words, apart from its reason. */
+const paidLine = (agent: Agent) => (agent.paid ? ` · ${agent.paid}` : '')
 
 /** Who chose its model, and why. */
 function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {

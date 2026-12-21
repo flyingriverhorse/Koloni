@@ -84,7 +84,6 @@ def _cards(session: Session, project_id: str) -> list[str]:
         (Command, "proposed", Command.command, "run"),
         (FileChange, "proposed", FileChange.path, "change"),
         (WebRequest, "proposed", WebRequest.target, "reach"),
-        (Agent, "proposed", Agent.role_name, "open a sub-agent"),
         (Question, "pending", Question.question, "answer"),
     )
     found = [

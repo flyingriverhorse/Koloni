@@ -112,11 +112,11 @@ for (const theme of ['light', 'dark'] as const)
     expect((await sent).postDataJSON().content).toBe('Ask a sub-agent in the Coder role to do this: tidy the greeting')
     await expect(chip).toHaveCount(0)
     await expect(chat.getByText('Ask a sub-agent in the Coder role to do this: tidy the greeting')).toBeVisible()
-    // the Lead asks for a Coder: it opens at once (0.2.1: no card asks first), and /stop stops the turn - what it
-    // changed is on its own branch or copy, never in the project, for the other specs
-    await expect(chat.getByRole('button', { name: /Coder.*tidy the greeting/ })).toBeVisible({ timeout: 20_000 })
-    await box.fill('/stop')
-    await page.keyboard.press('Enter')
+    // the Lead asks for a Coder: it opens at once (0.2.1: no card asks first) and is done in moments - it writes
+    // nothing (/stop is above)
+    await expect(chat.getByRole('button', { name: /Coder.*tidy the greeting/ })).toContainText('done', {
+      timeout: 20_000,
+    })
     // last: the level's menu it opens (0.1.5), with the focus in it
     await box.fill('/mode')
     await page.keyboard.press('Enter')

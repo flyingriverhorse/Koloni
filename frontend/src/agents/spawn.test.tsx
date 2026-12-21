@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { agent } from '../test-fixtures'
-import { DecisionCard } from './SpawnApproval'
+import { DecisionCard } from './DecisionCard'
 import { SpawnRow } from './SpawnRow'
 
 const coder = agent('r', 'queued', {
@@ -72,4 +72,12 @@ test('B-363: a spawn row shows the task’s own words, not the folder line it op
   )
   expect(screen.getByRole('button')).not.toHaveTextContent('KOLONİ opened you')
   expect(screen.getByRole('button')).toHaveTextContent(/^Coder/)
+})
+
+test('a spawn row marks an agent on a provider paid per token, and says which in its title', () => {
+  const paid = 'Fast is paid per token, Local is not'
+  const { rerender } = render(<SpawnRow agent={{ ...coder, status: 'running', paid }} onSelect={() => {}} />)
+  expect(screen.getByText('paid per token')).toHaveAttribute('title', paid)
+  rerender(<SpawnRow agent={{ ...coder, status: 'running', paid: null }} onSelect={() => {}} />)
+  expect(screen.queryByText('paid per token')).toBeNull()
 })

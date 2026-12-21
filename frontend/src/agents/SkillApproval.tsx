@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { PendingSkill, SkillFound, SkillPreview } from '../api/types'
 import { Seen } from '../tools/PackageLook'
 import { titleOf } from './agentStatus'
-import { DecisionCard, type SpawnDecision } from './SpawnApproval'
+import { DecisionCard, type CardDecision } from './DecisionCard'
 
 /** A size in bytes the way a person reads it. */
 const sizeText = (bytes: number) =>
@@ -173,7 +173,7 @@ export function SkillShown({ skill }: { skill: SkillPreview }) {
 interface Props {
   skill: PendingSkill
   /** Yes with `ask_scripts`: added, without leave for its scripts. */
-  onDecide: (decision: SpawnDecision, scope?: 'ask_scripts') => Promise<void>
+  onDecide: (decision: CardDecision, scope?: 'ask_scripts') => Promise<void>
 }
 
 /** Asks before a skill an agent proposed is added: its text, files, size, licence, scripts and the roles it goes to. */
