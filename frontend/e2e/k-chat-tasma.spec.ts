@@ -238,23 +238,8 @@ test('at its narrowest the chat has nothing that scrolls sideways, a long approv
         ended_at: null,
       },
     ],
-    web_requests: [
-      {
-        id: 'w-get',
-        run_id: answer.run_id,
-        agent_id: lead.id,
-        tool_call_id: 'c-get',
-        kind: 'http',
-        method: 'GET',
-        target: url,
-        host: HOST,
-        headers: [],
-        body_chars: null,
-        status: 'proposed',
-        created_at: answer.created_at,
-        decided_at: null,
-      },
-    ],
+    // (0.2.1's k-ag-kartsiz: a web request waits on no card - its row alone, its long address in it)
+    web_requests: [],
   }
   await page.route(
     url => url.pathname === `/api/conversations/${id}`,
@@ -263,7 +248,6 @@ test('at its narrowest the chat has nothing that scrolls sideways, a long approv
   await page.reload()
   const chat = page.getByRole('region', { name: 'Chat' })
   const card = chat.getByRole('article')
-  await expect(card.getByRole('button', { name: `Always allow GET to ${HOST}` })).toBeVisible()
   await expect(card.getByRole('button', { name: `Allow reading this folder: ${FOLDER}` })).toBeVisible()
   await expect(card.getByText(/^Saved it under \/srv\/kept_notes/)).toBeVisible()
 
