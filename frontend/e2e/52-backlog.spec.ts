@@ -1,14 +1,15 @@
 // Slice 52 in the browser: the project's To-do - since 0.1.10 a tab of Work, each story a card. The user
-// adds tasks and orders them by keyboard in a card's panel; a task the Lead proposes waits under Waiting for your word
-// (and on the rail's badge) until it is approved; one waits for another (⋯, Waits for). Nothing on it
-// starts by itself (0.2.0): the Orchestrator is told which tasks to work on. The page reads at 4.5 in both themes.
+// adds tasks and orders them by keyboard in a card's panel; a task the Lead adds whose words read like orders is on
+// the list at once, marked on its row (k-sozler: until then it waited on a card); one waits for another (⋯, Waits
+// for). Nothing on it starts by itself (0.2.0): the Orchestrator is told which tasks to work on. The page reads at 4.5
+// in both themes.
 import { expect, test, type Locator, type Page } from './fixtures'
 import { OWN, contrasts, e2eProject, openFreshConversation, rail, say, shot, story, todo } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// The backend is shared with the other theme's run and the specs after: what a run left - a failed one's proposed card
-// above all, which the next run took for its own - goes.
+// The backend is shared with the other theme's run and the specs after: what a run left - the Lead's task above all,
+// which the next run would take for its own - goes.
 test.afterEach(async ({ page }) => {
   const pid = await e2eProject(page)
   const left: { id: string; title: string }[] = await (await page.request.get(`/api/projects/${pid}/backlog`)).json()
@@ -73,31 +74,29 @@ async function add(page: Page, title: string, priority: 'high' | 'normal' | 'low
 }
 
 for (const theme of ['light', 'dark'] as const)
-  test(`in the ${theme} theme: add and order tasks, approve a proposed one, one task waiting for another`, async ({
+  test(`in the ${theme} theme: add and order tasks, the Lead's marked one on the list, one task waiting for another`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    // The Lead adds a task whose words read like orders: it waits for the user (0.2.0: the one add_task that
-    // does), and the rail's badge counts it.
-    await say(page, 'please keep the backlog', 'Proposed a task for your backlog.')
-    await expect(page.locator('#rail-waiting')).toHaveText(/[1-9]\d* waiting/, { timeout: 10_000 })
+    // The Lead adds a task whose words read like orders: on the list at once like any other - the user removes it with
+    // one click - marked on its row (k-sozler; until then it waited on a card).
+    await say(page, 'please keep the backlog', 'Added a task to your backlog.')
 
-    // (It waits on Work's Ready for you; the tasks are on its To-do tab - 0.1.10.)
+    // (The tasks are on Work's To-do tab - 0.1.10.)
     await rail(page, 'Work').click()
-    const waiting = page.getByRole('region', { name: /^Waiting for your word/ })
-    const card = waiting.getByRole('group', { name: 'Proposed task: Add a farewell' }).first()
-    await expect(card).toContainText('prints bye')
-    await reads(card, 3)
+    await todo(page)
 
     // Two tasks of the user's, one high: high ones come first.
-    await todo(page)
     const first = `Greet in French (${theme})`
     const second = `Greet in German (${theme})`
     await add(page, first, 'high', 'prints bonjour')
     await add(page, second, 'high')
     // (A card's tasks, opened: its panel - the tasks of no story are one card.)
     const tasks = (await story(page, 'Without a story')).getByRole('list', { name: 'Tasks' })
+    const added = tasks.getByRole('listitem', { name: 'Add a farewell' })
+    await expect(added).toContainText('Its words look like they try to give the agent orders (rules: ignore previous)')
+    await reads(added, 3)
     const titles = () => tasks.locator('.backlog-task strong').allTextContents()
     expect((await titles()).indexOf(first)).toBeLessThan((await titles()).indexOf(second))
     // Ordered from the keyboard, from its ⋯: the second goes up past the first.
@@ -113,17 +112,8 @@ for (const theme of ['light', 'dark'] as const)
     await storyRows(page, theme)
     if (process.env.KOLONI_SHOTS) await shot(page, `52-backlog-${theme}`)
 
-    // Add to To-do / Edit / Not wanted (6 Nov; 0.1.10 the spec's words): Edit opens its title and detail, and adds
-    // it as changed.
-    await page.getByRole('tab', { name: /^Ready for you/ }).click()
-    await expect(card.getByRole('button', { name: 'Not wanted', exact: true })).toBeVisible()
-    await card.getByRole('button', { name: 'Edit', exact: true }).click()
-    await card.getByLabel('Detail').fill('prints bye, then exits')
-    await card.getByRole('button', { name: 'Add to To-do', exact: true }).click()
-    await expect(card).toBeHidden()
-
-    // The second waits for the first, chosen from its ⋯.
-    await page.getByRole('tab', { name: /^To-do/ }).click()
+    // The second waits for the first, chosen from its ⋯. (A proposed task's Add to To-do / Edit / Not wanted is an
+    // old row's now: backlog.test.tsx.)
     await story(page, 'Without a story')
     await dots(second).click()
     await page.getByRole('menuitem', { name: 'Edit' }).click()
