@@ -292,10 +292,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **Nothing asks you before a sub-agent opens, and Settings' Opening a sub-agent is gone.** No **Open this
   sub-agent?** card: not at **Always ask**, not for a model the Orchestrator picked, and not for one on a provider
   paid per token - KOLONİ's move of an agent there (its first model had no room) or the Orchestrator's pick of one.
-  What you lose: you are no longer asked before an agent runs on a provider paid per token. Your [monthly
-  budget](../money/usage.md), each provider's limits and each role's allowed models and tiers are what bound it -
-  set them if you rely on the card; the agent's window (**Details**) says "… is paid per token, … is not" before the reason, and the
-  Orchestrator is told the same with the agent's result. Settings › When you're asked › **Opening a sub-agent**
+  What you lose: you are no longer asked before an agent runs on a provider paid per token; its row is marked
+  **paid per token**, its window's **Details** say which ("… is paid per token, … is not"), and the Orchestrator is
+  told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, nothing stops a chain of answers from opening paid agents but the sub-agents per request. Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
   (`app_settings.spawn_approval`) is dropped by migration 0237; a page left open from before that saves it is
   refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
   by itself is never asked about either. An old chat's agent that waited on the card when KOLONİ stopped reads

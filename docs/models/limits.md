@@ -34,8 +34,8 @@ or **Cancel**.
 
 Nothing asks you first (0.2.1). Where a sub-agent opens on a provider that is paid per token while
 its role's first model is on one that is not - KOLONİ moved it there (the first had no room), or the
-Orchestrator picked it - its window's Details say so ("… is paid per token, … is not", before the
-Orchestrator's reason), and the Orchestrator is told the same with the sub-agent's result. What bounds the spend is
-yours: the monthly budget, each provider's limit and each role's allowed models.
+Orchestrator picked it - its row in the chat is marked **paid per token**, its window's Details say which beside
+its provider ("… is paid per token, … is not"), and the Orchestrator is told the same as the agent starts (or with its
+result, where it waited for it). Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). The monthly budget is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, nothing stops a chain of answers from opening paid agents but the sub-agents per request.
 
 See also [Usage and budgets](../money/usage.md).
