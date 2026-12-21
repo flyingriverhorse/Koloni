@@ -1,6 +1,5 @@
 """An agent whose model is a CLI session: KOLONİ records and runs every tool it asks for."""
 
-import asyncio
 import json
 import sqlite3
 import sys
@@ -11,7 +10,6 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-import app.toolbox.web
 from app.agent.words import UNFINISHED
 from app.config import load_settings
 from app.llm.model_session import ClaudeSessionClient
@@ -441,58 +439,6 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
     spawns = [t["status"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert spawns == ["succeeded"] * 2
     assert statuses(snap) == {"Lead": "completed", "Reviewer": "completed", "Coder": "completed"}
-
-
-def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
-    session_app, wait_run, project_dir, tmp_path, monkeypatch
-):
-    on_its_way, go, on = threading.Event(), tmp_path / "go", tmp_path / "on"
-
-    async def hangs(*_asked):
-        on_its_way.set()
-        await asyncio.Event().wait()
-
-    # (No test touches the network: the name and the request are stood in for.)
-    monkeypatch.setattr(app.toolbox.web, "resolve", lambda host: ["93.184.216.34"])
-    monkeypatch.setattr(app.toolbox.web, "raw", hangs)
-    client, provider, _ = session_app(
-        [
-            {
-                "send": "http_request",
-                # (a header of its own: asked at Full auto, where a bare GET goes unasked)
-                "args": {"method": "GET", "url": "https://example.com/x", "headers": {"X": "1"}},
-            },
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"wait_for": str(on)},
-            {"say": "Went on."},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = until(
-        client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], timeout=20
-    )
-    assert (
-        client.post(
-            f"/api/web-requests/{snap['web_requests'][0]['id']}/approve",
-            json={"remember": False},
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    assert on_its_way.wait(scaled(10))
-    go.touch()
-    # Not left "approved", which is what one that went out is: "interrupted", as its call.
-    snap = until(
-        client, cid, lambda s: one_call(s, "http_request")["status"] != "running", timeout=10
-    )
-    assert (
-        [w["status"] for w in snap["web_requests"]],
-        one_call(snap, "http_request")["status"],
-        snap["runs"][0]["status"],
-    ) == (["interrupted"], "interrupted", "running")
-    on.touch()
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
 def test_a_cli_that_fails_fails_the_turn_with_its_reason(session_app, wait_run, project_dir):

@@ -39,7 +39,6 @@ from tests.test_session_agent import FAKE as FAKE_SESSION
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import begin, call, role_id, step
-from tests.test_web_tool_scenarios import Net
 
 # (At Full auto its python runs through the shell unasked: the one running these tests.)
 pytestmark = pytest.mark.usefixtures("this_python_first")
@@ -480,35 +479,6 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
 
 
 PAGE = "https://example.com/guide"
-
-
-def test_a_requests_card_whose_call_is_given_up_is_not_called_rejected(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-    monkeypatch,
-):
-    # A request may send: a late yes must not send it for a turn that is over, so its card goes
-    # with the call - but nobody said no to it: "interrupted", undecided, not "rejected".
-    Net(monkeypatch)
-    go = tmp_path / "go"
-    client, provider, _default = session_app(
-        [
-            {"send": "http_request", "args": {"method": "POST", "url": PAGE, "body": "x"}},
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"say": "I gave up on the request."},
-        ]
-    )
-    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
-    until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
-    go.touch()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (asked,) = snap["web_requests"]
-    assert (asked["status"], asked["decided_at"]) == ("interrupted", None), asked
-    assert calls(snap) == [("http_request", "interrupted")]
 
 
 def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(

@@ -23,7 +23,6 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 from tests.test_spawn import call, step
 from tests.test_web_tool_scenarios import Net, get, go, results, setup
-from tests.test_web_tools import asked_of, decide
 
 ASKED = [
     "rm -rf build",
@@ -314,9 +313,11 @@ def test_at_full_auto_a_native_clis_push_is_refused_with_no_rule(native_app, wai
     assert answers(native_app) == [(RUN, DECLINE)]
 
 
-def test_at_full_auto_a_request_that_is_not_a_bare_get_is_asked(
+def test_at_full_auto_a_request_that_is_not_a_bare_get_is_judged(
     make_client, wait_run, project_dir, monkeypatch
 ):
+    """The bare GET goes unjudged; the POST goes to Full auto's judge (0.2.1's k-ag-kartsiz: no
+    card) - none here: it runs, and its row says so."""
     net = Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
     client, _model, _pid, cid = setup(
         make_client,
@@ -333,14 +334,11 @@ def test_at_full_auto_a_request_that_is_not_a_bare_get_is_asked(
             text("done"),
         ],
     )
-    run_id = go(client, cid)["id"]
-    _snap, asked = asked_of(client, cid)  # the bare GET went unasked; the POST waits
-    assert (asked["method"], asked["target"]) == ("POST", "https://example.com/b")
-    assert [method for method, _url, _ip in net.asked] == ["GET"]
-    assert decide(client, asked).status_code == 200
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, go(client, cid)["id"])
     assert [status for status, _ in results(snap, "http_request")] == ["succeeded"] * 2
     assert [method for method, _url, _ip in net.asked] == ["GET", "POST"]
+    told = {t["provider_call_id"]: t["why_asked"] for t in snap["tool_calls"]}
+    assert told["g"] is None and "it sends data off this machine: POST" in told["p"]
 
 
 @pytest.mark.parametrize(
