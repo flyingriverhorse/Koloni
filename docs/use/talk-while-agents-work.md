@@ -143,8 +143,8 @@ Claude Code session does:
   decision log then says *Pushed … (in an answer nobody typed for) - on KOLONİ's judge's reading - it quoted: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
-- **A woken answer's card waits for you, as in any answer.** What cards there are is the same - a CLI run **Native**'s own
-  tools, a secret asked for ([What still waits on a card](permissions.md#the-cards)); a command, a web request, an MCP tool
+- **A woken answer's card waits for you, as in any answer.** What cards there are is the same - the own tools of Codex, Copilot
+  or agy run **Native**, a secret asked for ([What still waits on a card](permissions.md#the-cards)); a command, a web request, an MCP tool
   and KOLONİ's own file tools go to Full auto's judge - and the answer waits on such a card as an answer you started does,
   however long. A report that comes while the answer waits is not
   lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into

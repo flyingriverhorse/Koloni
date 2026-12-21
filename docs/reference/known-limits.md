@@ -584,9 +584,9 @@ running each case, in `tests/test_unattended_rules.py`:
 - **An install**: in an agent's own worktree, whose dependency folders are the project's own, linked
   in, it goes to the judge told it reaches outside the agent's copy; in the project itself - an answer the
   report wakes works there, as any answer - it is the judge's, as above.
-- **A CLI agent's own shell** (Claude Code's Bash is not held to its worktree): at Full auto its line goes
-  to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
-  a path (`cd ~ && …`) included.
+- **A CLI agent's own shell** (no CLI's is held to its worktree but by a sandbox of its own): at Full auto its line
+  goes to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
+  a path (`cd ~ && …`) included. Claude Code's goes to [its own check](../use/permissions.md#claude-codes-own-check).
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
   with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile

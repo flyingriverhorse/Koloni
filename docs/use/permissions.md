@@ -1214,7 +1214,8 @@ way". A search of an outside folder - one you allowed too - passes another proje
 file that holds a key or has a secret's name, counted with the secret files it did not search; a line it shows has
 its keys hidden before it is cut.
 
-For a CLI run **Native** with its own tools, its own read outside is its card, as before.
+For Codex, Copilot or agy run **Native**, its own read outside is its card, as before; Claude Code's is
+[its own check's](#claude-codes-own-check).
 
 ### The judge is not a wall
 
@@ -1249,7 +1250,8 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
   added by itself is read by no judge until you press **Keep as mine**. The scan is a short list of phrases: words
   that steer a model without them pass it.
 - **With the judge switched off**, every command but a push and what never runs runs, unjudged.
-- For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
+- For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports; Claude Code's own tools
+  the judge does not look at at all ([its own check](#claude-codes-own-check)).
 - Each command it looks at waits for a model request, a few seconds; with only a CLI to ask, from that CLI's quota.
 
 What you get instead: every command on the record with what KOLONİ saw and what the judge said, the judge's sentence on the row of what it
