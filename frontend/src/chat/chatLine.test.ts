@@ -97,15 +97,16 @@ test('every card that waits for the user is counted, of every kind, and nothing 
     [{ questions: [question('q', 'r'), question('a', 'r', { status: 'answered' })] }, 1],
     // (0.2.1: a command never waits on a card - an old chat's "proposed" one is no card)
     [{ commands: [command('k', 'r', { status: 'proposed' }), command('d', 'r', { status: 'exited' })] }, 0],
+    // (0.2.1: no card asks before an agent opens - one about to open waits for its place)
     [
       {
         agents: [
           agent('r', 'waiting'),
-          agent('r', 'proposed', { id: 'kid', depth: 1 }),
+          agent('r', 'queued', { id: 'kid', depth: 1 }),
           agent('r', 'rejected', { id: 'no', depth: 1 }),
         ],
       },
-      1,
+      0,
     ],
     // (0.2.1's k-ag-kartsiz: a web request no longer waits - an old one left proposed holds nothing)
     [{ webRequests: records<ConvState['webRequests'][number]>('proposed', 'approved') }, 0],

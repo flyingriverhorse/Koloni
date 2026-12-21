@@ -1241,7 +1241,6 @@ def test_a_local_lead_picks_claude_code_from_the_team_guide_for_a_review(tmp_pat
             "KOLONI_DETECT_CLI": "0",
         }
     )
-    cards = []
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         local = client.get("/api/providers").json()[0]
         assert local["for_agents"] is True  # the model server on this machine starts ticked
@@ -1277,13 +1276,7 @@ def test_a_local_lead_picks_claude_code_from_the_team_guide_for_a_review(tmp_pat
         deadline = time.monotonic() + 600
         while True:
             snap = client.get(f"/api/conversations/{cid}").json()
-            status = snap["runs"][0]["status"]
-            if status == "waiting_approval":
-                for agent in snap["agents"]:
-                    if agent["status"] == "proposed":
-                        cards.append((agent["provider_name"], agent["model_id"], agent["chosen"]))
-                        client.post(f"/api/agents/{agent['id']}/approve")
-            elif status != "running":
+            if snap["runs"][0]["status"] != "running":
                 break
             assert time.monotonic() < deadline, _stuck(snap)
             time.sleep(1)
@@ -1294,8 +1287,7 @@ def test_a_local_lead_picks_claude_code_from_the_team_guide_for_a_review(tmp_pat
     assert snap["runs"][0]["status"] == "completed", (snap["runs"][0]["error"], calls)
     assert len(snap["agents"]) == 2, calls
     lead, reviewer = snap["agents"]
-    # the user was asked, though the level is Full auto: the agent chose the model
-    assert cards and cards[0][0] == "Claude Code" and cards[0][2] is True, (cards, calls)
+    # (no card asks, 0.2.1: the agent's pick is on its record)
     assert (lead["provider_name"], reviewer["provider_name"]) == ("Local", "Claude Code")
     assert reviewer["chosen"] is True and reviewer["status"] == "completed", calls
     assert "haiku" in (reviewer["model_id"] or ""), reviewer["model_id"]  # as it reported
@@ -1363,7 +1355,7 @@ def _memory_turns(tmp_path, provider=None):
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        patch = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        patch = {"permission_mode": "full_auto"}
         if provider:
             patch["provider_id"] = client.post("/api/providers", json=provider).json()["id"]
         client.patch(f"/api/conversations/{cid}", json=patch, headers=OWN)
@@ -1537,7 +1529,7 @@ def _topic_turns(tmp_path, provider=None):
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        patch = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        patch = {"permission_mode": "full_auto"}
         if provider:
             patch["provider_id"] = client.post("/api/providers", json=provider).json()["id"]
         client.patch(f"/api/conversations/{cid}", json=patch, headers=OWN)

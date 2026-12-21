@@ -1125,11 +1125,9 @@ def test_an_agent_can_pick_native_agy_at_full_auto_now_that_it_asks_first(
         provider={"for_agents": True},
     )
     cid, run_id = start(client, project_dir, None, mode="full_auto")
-    # (the user approves a model the agent chose; native agy no longer needs Full auto for it)
-    proposed = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert (proposed["provider_name"], proposed["status"]) == ("agy", "proposed")
-    assert client.post(f"/api/agents/{proposed['id']}/approve").status_code == 200
+    # (a model the agent chose opens at once - no card, 0.2.1; native agy no longer needs Full auto)
     snap = wait_run(client, cid, run_id)
+    assert snap["agents"][1]["provider_name"] == "agy"
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert snap["agents"][1]["status"] == "completed" and agy_app.ran()
 

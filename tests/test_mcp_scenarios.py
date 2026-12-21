@@ -261,7 +261,7 @@ def test_a_sub_agent_has_no_server_its_opener_has_not(make_client, wait_run, pro
     )
     server(client, tmp_path)
     give(client, "Coder", "fake")  # the Coder may, the Lead may not
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id, timeout=LONG)
     assert len(model.tool_args) == 3
     assert not [n for tools in model.tool_args for n in names(tools) if n.startswith("fake__")]
@@ -437,7 +437,7 @@ def test_the_server_runs_in_a_folder_of_kolonis_own_without_kolonis_settings(
     _made, record, _ = server(client, tmp_path, free=True)
     give(client, "Lead", "fake")
     give(client, "Coder", "fake")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # a call to a server is no reason for a working copy: the server does not run in one (here

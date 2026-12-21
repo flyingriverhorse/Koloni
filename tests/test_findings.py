@@ -252,7 +252,7 @@ def test_a_role_closed_in_this_conversation_is_no_role_named_and_is_not_offered(
         f"/api/roles/{role_id(client, 'UI designer')}", json={"enabled": False}, headers=ORIGIN
     )
     assert off.status_code == 200, off.text
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert [f["role"] for f in agent(snap, "Reviewer")["findings"]] == ["Coder", None, None]
     assert (
@@ -326,7 +326,7 @@ def test_findings_from_an_agent_of_an_earlier_turn_is_refused(make_client, wait_
             "Coder": [text("fixed")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     posted = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "fix it"}, headers=ORIGIN

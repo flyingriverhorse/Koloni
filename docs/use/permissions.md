@@ -165,8 +165,6 @@ still wait for you:
   the project?"**, **Allow once**, **Allow reading this folder** / **Allow changes in this folder**, **Reject**), and a
   change KOLONİ shows as a diff (**Approve** / **Reject**) where the CLI gives a reason or writes a file that steers
   agents. After a change is written you can still **Revert** it.
-- A sub-agent to open, where Settings › When you're asked › **Opening a sub-agent** says so - by default one on a
-  provider paid per token ([Sub-agents](#sub-agents)).
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
@@ -304,12 +302,15 @@ told ("git may run the filter …"); its push goes on [one key](#two-keys-for-a-
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
-Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
-**Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
-provider paid per token you have not said yes to in this answer, or on a model other than its role's),
-**Always ask** or **Never ask**. **Always ask** covers a sub-agent that Claude Code or Copilot opens by
-itself too: KOLONİ asks you in words (**Allow** or **Deny**) and it waits for you - the Orchestrator does
-not answer it for you -, and one you deny never opens.
+Nothing asks you before a sub-agent opens (0.2.1; until then Settings › When you're asked › **Opening a
+sub-agent** could): whether to open one, in which role and on which of the models the role allows is the
+Orchestrator's call, as in a Claude Code session. KOLONİ records it and shows it: the sub-agent's window says under
+**Details** its model and who picked it, with the Orchestrator's reason. Where it runs on a provider paid per token
+while its role's first model is not on one - KOLONİ moved it there, or the Orchestrator picked it - its row in the
+chat is marked **paid per token**, Details say which beside its provider ("… is paid per token, … is not"), and the
+Orchestrator is told the same as it starts (or with its result, where it waited for it); a discussion's new member
+too. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). A sub-agent that Claude Code or Copilot opens by itself is
+never a card either.
 
 ## Full auto's judge
 

@@ -325,7 +325,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     # (a Reviewer that only reads, its Run commands unticked: started natively, read-only)
     tools = {"tools": reads_only(client)} if role == "Reviewer" else {}
     assert patch_role(client, role, provider_id=provider["id"], **tools).status_code == 200
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     agents = wait_run(client, cid, run_id, timeout=40)["agents"]  # (two agents, a CLI started)
     assert [a["status"] for a in agents] == ["completed", "completed"], agents
     given = set(copilot_native.record()["create"]["availableTools"])
@@ -404,7 +404,7 @@ def test_a_native_copilot_not_given_http_request_cannot_call_it_by_name(
             patch_role(client, "Reviewer", provider_id=provider["id"], tools=reads).status_code
             == 200
         )
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=40)
     seen = copilot_native.record()
     assert "koloni-http_request" not in seen["create"]["availableTools"]

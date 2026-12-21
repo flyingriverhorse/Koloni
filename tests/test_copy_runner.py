@@ -793,7 +793,6 @@ def test_from_a_copy_a_command_run_in_the_project_by_a_listed_parent_is_refused(
         f"/api/conversations/{cid}",
         json={
             "permission_mode": "full_auto",
-            "spawn_approval": "never",
             "also_in": [str(project_dir.parent)],
         },
     )
@@ -932,7 +931,6 @@ def test_closing_the_app_keeps_the_copies_whose_changes_wait_or_are_being_made(
                 f"/api/conversations/{cid}",
                 json={
                     "permission_mode": "full_auto",
-                    "spawn_approval": "never",
                     "spawn_max_parallel": 2,
                 },
             ).status_code
@@ -982,7 +980,7 @@ def at_work(settings_env, project_dir, coder):
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "full_auto", "spawn_approval": "never"},
+                json={"permission_mode": "full_auto"},
             ).status_code
             == 200
         )

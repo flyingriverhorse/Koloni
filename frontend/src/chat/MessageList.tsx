@@ -6,11 +6,10 @@ import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
-import { SpawnApproval, type SpawnDecision } from '../agents/SpawnApproval'
+import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
 import { isReadyCard } from '../agents/teamRun'
-import { staysOn } from '../agents/staysOn'
 import type {
   Agent,
   Attachment,
@@ -23,7 +22,6 @@ import type {
   Price,
   Provider,
   Question,
-  Role,
   Run,
   ToolCall,
   Usage,
@@ -45,7 +43,6 @@ import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
-import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
 import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
@@ -79,20 +76,15 @@ interface Props {
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string, action: ChangeAction) => Promise<void>
   onSelectAgent?: (agentId: string) => void
-  onDecideSpawn?: (agentId: string, decision: SpawnDecision) => Promise<void>
   /** A path outside the project a CLI's own tool asked for: once, or its whole folder. */
-  onDecideRole?: (toolCallId: string, decision: SpawnDecision, scope?: 'once' | 'folder') => Promise<void>
+  onDecideRole?: (toolCallId: string, decision: CardDecision, scope?: 'once' | 'folder') => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
-  onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
+  onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
   /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
-  onDecideMerge?: (mergeId: string, decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
+  onDecideMerge?: (mergeId: string, decision: CardDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void
-  /**
-   * The roles and providers as they stand now: a card that asks before an agent goes on
-   * from an earlier turn says where its role would run today. Not known, it does not.
-   */
-  roles?: Role[]
+  /** The providers as they stand now: the one the Orchestrator runs on, what a notice says of it. Not known, it does not. */
   providers?: Provider[]
   /** What a turn's agents spent and its known cost, read when an answer's details are opened; without it the cost is a dash. */
   onUsage?: (runId: string) => Promise<Usage>
@@ -247,7 +239,6 @@ type Handlers = Required<
     | 'onRemoveQueued'
     | 'onOpenDiscussion'
     | 'onDecidePlan'
-    | 'roles'
     | 'providers'
     | 'onUsage'
     | 'prices'
@@ -257,7 +248,6 @@ type Handlers = Required<
     | 'onShowGit'
   >
 >
-type Known = Required<Pick<Props, 'roles' | 'providers'>>
 /** A call as the chat shows it (`callView`). */
 type View = { node: ReactNode; stands: boolean; folds: boolean }
 /** What `SubtreeRequests` needs to put a card before you and take your word on it. */
@@ -271,17 +261,7 @@ const stood = new Set<string>()
  * conversation is not in the chat, so their questions are brought here, each one
  * saying who asks - a question's card says it itself.
  */
-export function SubtreeRequests({
-  root,
-  state,
-  on,
-  known,
-}: {
-  root: Agent
-  state: ConvState
-  on: Handlers
-  known: Known
-}) {
+export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvState; on: Handlers }) {
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
   for (const agent of state.agents) {
@@ -309,20 +289,6 @@ export function SubtreeRequests({
                 question's card says who asks: 0.1.4.) */}
             {q.leave && <div className="asked-by mono">for {who(q.agent_id)}</div>}
             <ChatQuestion question={q} onAnswer={answer => on.onAnswer(q.id, answer)} />
-          </Fragment>
-        ))}
-      {state.agents
-        .filter(a => a.status === 'proposed' && a.id !== root.id && a.parent_agent_id && inside.has(a.parent_agent_id))
-        .map(a => (
-          <Fragment key={a.id}>
-            {asks(a.parent_agent_id ?? '')}
-            <SpawnApproval
-              agent={a}
-              openedBy={state.agents.find(parent => parent.id === a.parent_agent_id)?.name}
-              continuesTurn={continuesFrom(state, a.id)}
-              stays={staysOn(state, a, known.roles, known.providers)}
-              onDecide={decision => on.onDecideSpawn(a.id, decision)}
-            />
           </Fragment>
         ))}
       {state.toolCalls
@@ -415,7 +381,7 @@ function askedBy(row: Waiting, nameOf: (agentId: string) => string): ReactNode {
  * cards the chat draws - also what the chat could not draw where it stands (B-99, B-128). A question no longer asked is
  * shown grey, with nothing to answer.
  */
-export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
+export function WaitingList({ state, on, onDecidePlan }: WaitingProps) {
   const id = useId()
   // (What can be answered now: a question no longer asked waits for nothing - the panel counts these.)
   const rows = waitingOf(state).filter(row => row.current)
@@ -444,7 +410,7 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
                   {askedBy(row, nameOf)}
                   {/* (By its id the chat's ready line opens the list at it: K-hazir-satir.) */}
                   <div id={waitingId(row.key)} tabIndex={-1}>
-                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} known={known} />
+                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} />
                   </div>
                 </Fragment>
               ))}
@@ -459,10 +425,10 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
   )
 }
 
-type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan']; known: Known }
+type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan'] }
 
 /** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
-export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProps & { row: Waiting }): ReactNode {
+export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
@@ -473,16 +439,6 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
           change={row.item}
           onOpen={() => on.onOpenChange(row.item.id)}
           onDecide={action => on.onDecide(row.item.id, action)}
-        />
-      )
-    case 'spawn':
-      return (
-        <SpawnApproval
-          agent={row.item}
-          openedBy={nameOf(row.item.parent_agent_id)}
-          continuesTurn={continuesFrom(state, row.item.id)}
-          stays={staysOn(state, row.item, known.roles, known.providers)}
-          onDecide={decision => on.onDecideSpawn(row.item.id, decision)}
         />
       )
     case 'outside':
@@ -724,13 +680,11 @@ export function MessageList({
   onOpenChange,
   onDecide,
   onSelectAgent = () => {},
-  onDecideSpawn = async () => {},
   onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
   onAnswer = async () => {},
   onOpenDiscussion = () => {},
-  roles = NONE,
   providers = NONE,
   onUsage,
   prices,
@@ -744,7 +698,6 @@ export function MessageList({
     onOpenChange,
     onDecide,
     onSelectAgent,
-    onDecideSpawn,
     onDecideRole,
     onDecideMerge,
     onAnswer,
@@ -877,16 +830,7 @@ export function MessageList({
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
         {question}
-        {child.status === 'proposed' && (
-          <SpawnApproval
-            agent={child}
-            openedBy={state.agents.find(a => a.id === child.parent_agent_id)?.name}
-            continuesTurn={continuesFrom(state, child.id)}
-            stays={staysOn(state, child, roles, providers)}
-            onDecide={decision => onDecideSpawn(child.id, decision)}
-          />
-        )}
-        <SubtreeRequests root={child} state={state} on={on} known={{ roles, providers }} />
+        <SubtreeRequests root={child} state={state} on={on} />
       </Fragment>
     )
   }

@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0236 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0239 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -51,7 +51,7 @@ auto is the one level, and every chat is at it after the upgrade - Settings' lev
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below), nor a
 web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card: a CLI run
-**Native**'s own tools, a sub-agent's opening where Settings say so, a paid model and Plan first's plan. A sub-agent's question
+**Native**'s own tools and Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
@@ -123,8 +123,8 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   delete, spending) for you and says so in its answer; its card closes as not answered. With **Its question waits
   for you** (before: "A sub-agent to open waits for you") it waits as long as it takes. Your choice and minutes are
   kept. **Minutes set to 0 now mean its question goes on at once**: set more, or choose **Its question waits for
-  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards, a sub-agent to open among
-  them, wait for you at either choice
+  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards (a CLI's own tools', a secret
+  KOLONİ asks you for) wait for you at either choice
   ([When you are not at the screen](../automation/answering-for-you.md#when-you-are-not-at-the-screen)).
 - **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
   for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.
@@ -327,12 +327,23 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   asked › More › **Agents may delete what is disposable without asking** is gone, with the record of what of a
   command was disposable (migration 0236): every delete goes to Full auto's judge. An old command's row that ran
   as disposable shows no note of it. A page left open from before that saves the switch is refused (422): reload it.
+- **Nothing asks you before a sub-agent opens, and Settings' Opening a sub-agent is gone.** No **Open this
+  sub-agent?** card: not at **Always ask**, not for a model the Orchestrator picked, and not for one on a provider
+  paid per token - KOLONİ's move of an agent there (its first model had no room) or the Orchestrator's pick of one.
+  What you lose: you are no longer asked before an agent runs on a provider paid per token; its row is marked
+  **paid per token**, its window's **Details** say which ("… is paid per token, … is not"), and the Orchestrator is
+  told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
+  (`app_settings.spawn_approval`) is dropped by migration 0238; a page left open from before that saves it is
+  refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
+  by itself is never asked about either. An old chat's agent that waited on the card when KOLONİ stopped reads
+  "rejected", as before; old answers of the card stay under Decided for you
+  ([Sub-agents](../use/permissions.md#sub-agents)).
 - **KOLONİ stops no agent for going round in circles or moving nothing, and asks you nothing about it.** An agent
   that repeats itself is told what it repeats, and so is the agent that opened it, which decides when it reads
   that - at its next step, or with the agent's report where it waits for it; a watched
   sub-agent quiet for 10 minutes is told so, and its opener too. No **Go on** / **Stop here** card comes for the
   Orchestrator, and no card before a role stopped twice is opened again. What holds a long or repeating agent is the
-  token limit per message, the budget and **Stop** - set **Stop the work on a message over this many tokens** if you
+  token limit per message and **Stop** (the budget is checked only before the next message or woken answer) - set **Stop the work on a message over this many tokens** if you
   leave work running without one. An agent that works on after its answer is still stopped at **Stuck after**
   minutes. Old chats show their old cards and "stopped going round in circles" lines as they were
   ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
@@ -351,6 +362,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
 | 0235 | Twelve settings nothing read since they left the page in 0.2.0 or 0.2.1 are dropped from `app_settings`: the Scout's follow-up tasks and their tier (`suggest_tasks`, `suggest_tier`), Check what I said first (`full_auto_check`, `judge_words`), the judge's "risky" (`judge_risky`), the end check and its ladder (`after_change`, `fix_rounds`, `stronger_model`), Check by kind of work (`check_kinds`), automatic notes (`auto_notes`), the day summary's time (`day_note_at`) and a new chat's automatic Orchestrator model (`new_chat_lead_auto`). Every other setting keeps its value. Going back adds the twelve again with their defaults: what they held is not kept. |
 | 0236 | Settings' **Agents may delete what is disposable without asking** (`app_settings.disposable_deletes`) and what of a command was disposable (`commands.disposable`) are dropped: every delete is Full auto's judge's. Going back adds both again, the switch off and no command's note: what they held is not kept. |
+| 0237 | The agents' `ask_folder` tool leaves every role's tools, your own roles too (you add a folder with the folder button). Going back gives it again to the built-in Lead and Planner, after `ask_user`; a role of yours that had it does not get it back. |
+| 0238 | Settings' **Opening a sub-agent** (`app_settings.spawn_approval`) is dropped: nothing asks before a sub-agent opens. Every other setting keeps its value. Going back adds it again as **Ask when it matters** (`auto`): what it held is not kept. |
+| 0239 | An agent gets `paid`: KOLONİ's fact where it runs on a provider paid per token that its role's first model is not on ("Fast is paid per token, Local is not"), kept apart from the opener's own reason. An older agent's row has none. Going back drops it: what it held is not kept. |
 
 ### 0.2.0
 

@@ -53,9 +53,9 @@ afterEach(() => vi.useRealTimers())
 
 // --- what waits for you: one count, from the Board's own data -----------------------------------
 
-test('an approval, a question or a sub-agent asked for is one thing; each set of changes to apply is one more', () => {
+test('an approval or a question is one thing; each set of changes to apply is one more', () => {
   const asks = talk('a', 'Docs', { agents: [worker({ status: 'waiting_approval' })] })
-  // a sub-agent waits to be let start: its opener is the one asking, it is not counted twice
+  // (an agent "proposed" before 0.2.1 is no card: its opener asks one thing)
   const spawn = talk('b', 'Plans', {
     agents: [worker({ status: 'waiting_approval' }), worker({ name: 'Coder', status: 'proposed' })],
   })
@@ -83,7 +83,8 @@ test('the evening note counts what waits the same way: the cases of `waiting_in`
       worker({ name: 'Coder 2', status: 'proposed' }),
     ],
   })
-  expect([mixed, proposed, two].map(waitCount)).toEqual([3, 1, 2])
+  // (an agent "proposed" before 0.2.1 waits for nothing: no card asks before one opens)
+  expect([mixed, proposed, two].map(waitCount)).toEqual([3, 0, 2])
   // a plan that waits for a yes is one thing more (K-60b-kalan)
   expect(
     waitCount(talk('d', 'Plan', { merges_pending: 1, turn: boardTurn('r', 'completed', 't', { plan_waits: true }) })),

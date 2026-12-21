@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
-import { DecisionCard, type SpawnDecision } from '../agents/SpawnApproval'
+import { DecisionCard, type CardDecision } from '../agents/DecisionCard'
 import type { Merge, MergeFile } from '../api/types'
 import { Committed } from './Committed'
 import { isKept } from './copies'
@@ -276,7 +276,7 @@ interface Props {
   unfinished?: boolean
   /** Take in (with what the card shows) or Discard. */
   /** `said`: of a branch's card, keep the branch, and Open pull request's `way` (0.2.0: the click's, nothing saved). */
-  onDecide: (decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
+  onDecide: (decision: CardDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
 }
 
 /** The card's own button: Merge on a branch, always (git decides, a refusal says why); none on a copy with nothing

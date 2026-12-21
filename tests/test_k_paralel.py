@@ -83,9 +83,18 @@ def test_a_full_provider_queues_the_next_agent_with_why_and_lets_it_in_when_a_pl
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     a.wait_partial()
-    snap = until(client, cid, lambda s: statuses(s).get("Tester") == "queued")
+    # (opened "queued" before it stands in a line: 0.2.1 - its provider's line says so once it is)
+    snap = until(
+        client,
+        cid,
+        lambda s: any(x["name"] == "Tester" and x["queued_on"] for x in s["agents"]),
+    )
     tester = next(x for x in snap["agents"] if x["name"] == "Tester")
-    assert tester["queued_on"] == {"provider": local["name"], "at_work": 1, "most": 1}
+    assert tester["status"] == "queued" and tester["queued_on"] == {
+        "provider": local["name"],
+        "at_work": 1,
+        "most": 1,
+    }
     assert statuses(snap)["Coder"] == "running"
     a.release()
     b.wait_partial()  # the Coder's place is the Tester's now
@@ -346,47 +355,6 @@ def test_one_more_run_of_the_cli_reads_the_reports_after_its_turn(
     until(client, cid, lambda s: statuses(s)["Tester"] == "completed")
     a.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert _runs(runs) == ["script", "later"]
-
-
-def test_a_spawn_that_waits_for_the_user_is_said_proposed_and_a_no_comes_as_kolonis_word(
-    session_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-):
-    runs = tmp_path / "runs.log"
-    lead_go = tmp_path / "lead-go"
-    client, provider, _default = session_app(
-        [
-            {"call": "spawn_agent", "args": {"role": "Coder", "task": "do A"}},
-            {"wait_for": str(lead_go)},
-            {"say": "Asked."},
-        ],
-        default_steps=[text("A done")],
-        later_script=[{"say": "Understood."}],
-        later_when="for Coder (denied)",
-        runs=str(runs),
-    )
-    client.patch(
-        f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
-    )
-    cid, run_id = _begin(client, project_dir, provider, "full_auto", spawn_approval="always")
-    (said,) = (r["content"][0]["text"] for r in results(session_app, 1))
-    assert said.startswith("proposed: Coder waits for the user's approval")
-    snap = until(client, cid, lambda s: statuses(s).get("Coder") == "proposed")
-    # Its CLI works on meanwhile: it is not waiting, and holds its place.
-    assert statuses(snap)["Lead"] == "running"
-    coder = next(x for x in snap["agents"] if x["name"] == "Coder")
-    assert client.post(f"/api/agents/{coder['id']}/reject").status_code == 200
-    lead_go.write_text("")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (note,) = [m for m in snap["messages"] if m["role"] == "agent"]
-    # KOLONİ's word, from nobody - not the declined sub-agent's.
-    assert note["from_agent_id"] is None and note["delivered_at"]
-    assert note["content"].startswith("KOLONİ, of your spawn_agent for Coder (denied): rejected:")
-    assert snap["messages"][-1]["content"] == "Understood."
     assert _runs(runs) == ["script", "later"]
 
 

@@ -92,7 +92,7 @@ AT_WORK_LINE = (
     "last said: {said}"
 )
 # How a status is said where it is not its own word.
-AT_WORK_SAID = {"proposed": "waits for the user's yes", "queued": "waits for a place"}
+AT_WORK_SAID = {"queued": "waits for a place"}
 SAID_MOST = 300  # characters of an agent's last words
 
 # The API Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).

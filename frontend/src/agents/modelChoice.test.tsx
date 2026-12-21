@@ -4,7 +4,6 @@ import { Inspector } from '../inspector/Inspector'
 import { agent, assistantMessage, convState, openAgentFold, run, toolCall, userMessage } from '../test-fixtures'
 import { AgentWindow } from './AgentWindow'
 import { ownSubAgentModel } from './ownWork'
-import { SpawnApproval } from './SpawnApproval'
 
 /** The Model line under Details, in the agent window. */
 const modelIn = async (name: 'Agent window') => {
@@ -32,22 +31,6 @@ const picked = convState({
     agent('r', 'running', { id: 'own', parent_agent_id: 'lead', role_name: 'Coder', depth: 1 }),
   ],
   messages: [userMessage('r', 'look hard')],
-})
-
-test('the card says why the agent picked the model, as the agent’s own words', () => {
-  const kid = picked.agents[1]
-  const { rerender } = render(
-    <SpawnApproval agent={{ ...kid, status: 'proposed' }} openedBy="Lead" onDecide={async () => {}} />,
-  )
-  expect(screen.getByText('chosen by Orchestrator')).toBeInTheDocument()
-  const reason = screen.getByText(WHY)
-  expect(reason.tagName).toBe('Q') // in quotes: data, not KOLONİ's words
-  expect(reason.parentElement).toHaveTextContent(`Its reason: ${WHY}`)
-  // its role's own model: nobody chose it, and there is no reason to show
-  rerender(
-    <SpawnApproval agent={{ ...picked.agents[2], status: 'proposed' }} openedBy="Lead" onDecide={async () => {}} />,
-  )
-  expect(screen.queryByText(/Its reason/)).not.toBeInTheDocument()
 })
 
 test('the agent’s window says who chose the model and why, under Details', async () => {
@@ -138,4 +121,19 @@ test('a CLI’s own sub-agent says whose models it uses, and the model only wher
   expect(
     within(screen.getByRole('complementary', { name: 'Inspector' })).getByText(ownSubAgentModel(unnamed)),
   ).toBeInTheDocument()
+})
+
+test('KOLONİ’s fact of a provider paid per token is shown apart from the agent’s own words', async () => {
+  const paid = 'Fast is paid per token, Local is not'
+  const state = { ...picked, agents: picked.agents.map(a => (a.id === 'kid' ? { ...a, paid } : a)) }
+  render(
+    <AgentWindow state={state} agentId="kid" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+  )
+  const root = screen.getByRole('region', { name: 'Agent window' })
+  await openAgentFold('Details', root)
+  const provider = within(root).getByText('Provider', { exact: true }).nextElementSibling
+  expect(provider).toHaveTextContent(`Fast · ${paid}`)
+  // (the opener's reason stays in its quotes, without KOLONİ's fact)
+  expect(await modelIn('Agent window')).toHaveTextContent(`deep · chosen by Orchestrator: “${WHY}”`)
+  expect(await modelIn('Agent window')).not.toHaveTextContent('paid per token')
 })

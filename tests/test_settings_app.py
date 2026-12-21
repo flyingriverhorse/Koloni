@@ -15,7 +15,6 @@ ONE_EACH = {
     "full_auto_judge": False,
     "when_away": "waits",
     "away_minutes": 30,
-    "spawn_approval": "always",
     "longest_command": 45,
     "hide_secrets": False,
     "canary": False,
@@ -41,7 +40,6 @@ SLICE_2 = {
     "full_auto_judge",
     "when_away",
     "away_minutes",
-    "spawn_approval",
     "longest_command",
     "hide_secrets",
     "canary",
@@ -77,7 +75,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "full_auto_judge": True,
         "when_away": "lead",
         "away_minutes": 5,
-        "spawn_approval": "auto",
         "longest_command": 0,
         "hide_secrets": True,
         "canary": True,
@@ -138,7 +135,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"lead_work": "x"},
         {"judge_risky": "run"},  # (gone in 0.2.1: refused with its sentence, test_patch_refusals)
         {"when_away": "never"},
-        {"spawn_approval": "sometimes"},
         {"away_minutes": -1},
         {"away_minutes": 1441},
         {"away_minutes": True},
@@ -237,14 +233,14 @@ def test_every_chat_is_told(client, project_dir, monkeypatch):
         == 200
     )
     # (refused, empty or the same as saved: nobody is told)
-    client.patch("/api/settings", json={"spawn_approval": "always"})
-    client.patch("/api/settings", json={"spawn_approval": "often"}, headers=OWN)
+    client.patch("/api/settings", json={"when_away": "waits"})
+    client.patch("/api/settings", json={"when_away": "often"}, headers=OWN)
     client.patch("/api/settings", json={}, headers=OWN)
-    client.patch("/api/settings", json={"spawn_approval": "auto"}, headers=OWN)
+    client.patch("/api/settings", json={"when_away": "lead"}, headers=OWN)
     assert told == []
-    saved = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=OWN)
-    assert sorted((cid, kind, payload["spawn_approval"]) for cid, kind, payload in told) == sorted(
-        [(in_project, "settings.changed", "always"), (plain, "settings.changed", "always")]
+    saved = client.patch("/api/settings", json={"when_away": "waits"}, headers=OWN)
+    assert sorted((cid, kind, payload["when_away"]) for cid, kind, payload in told) == sorted(
+        [(in_project, "settings.changed", "waits"), (plain, "settings.changed", "waits")]
     )
     assert all(payload == saved.json() for _cid, _kind, payload in told)
 
@@ -263,7 +259,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
+    [("lead_work", "itself"), ("when_away", "lead")]
     + [("full_auto_judge", False), ("hide_secrets", False)]
     + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2]
     + [("monthly_budget", None)],
@@ -291,28 +287,6 @@ def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
     assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
     assert client.get(f"/api/conversations/{plain}").json()["conversation"]["title"] != "t"
     assert client.get("/api/settings").json() == before
-
-
-def test_a_chat_with_no_folder_follows_the_app(make_client):
-    """Q4 (the user's yes): a plain chat follows the app - a sub-agent asks as the app says. (Since
-    k-soru the card is the user's alone: the Orchestrator no longer answers it after the minutes.)"""
-    from tests.test_agent_writes import wait_status
-    from tests.test_chat_flow import text
-    from tests.test_spawn import spawn
-    from tests.turn_helpers import held, lead_timers
-
-    client, _model = make_client([spawn("Coder", "sort the list"), text("never reached")])
-    clock = held(client)
-    app = {"spawn_approval": "always", "when_away": "lead", "away_minutes": 10}
-    assert client.patch("/api/settings", json=app, headers=OWN).status_code == 200
-    cid = client.post("/api/conversations", headers=OWN).json()["id"]
-    level = {"permission_mode": "full_auto"}
-    assert client.patch(f"/api/conversations/{cid}", json=level, headers=OWN).status_code == 200
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=OWN)
-    # (Always ask: opening the Coder waits for the user - at Auto-edit "Ask when it matters" would not)
-    wait_status(client, cid, "waiting_approval")
-    # (nothing is armed for the Orchestrator to answer it: the minutes open nothing any more)
-    assert lead_timers(client.app.state.runner.call_later, 600.0) == [], clock.set
 
 
 @pytest.mark.parametrize("body", [{"candidates_most": 2}, {"evolve_rounds": 6}])

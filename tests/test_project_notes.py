@@ -55,9 +55,7 @@ def test_a_turn_ends_with_no_offer_and_nothing_written_for_the_notes(
             ],
         }
     )
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="fix the total"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="fix the total")
     snap = wait_run(client, cid, run_id)
     assert next(r for r in snap["runs"] if r["id"] == run_id)["status"] == "completed"
     assert "notes_offers" not in snap and snap["questions"] == []
@@ -203,7 +201,7 @@ def test_the_notes_reach_their_projects_orchestrator_every_turn_as_data(
     def lead(root, content="go on") -> tuple[str, list[str]]:
         """A turn there: what its Lead's first step was told, and its tools."""
         at = len(model.calls)
-        cid, run_id = begin(client, root, mode="full_auto", spawn_approval="never", content=content)
+        cid, run_id = begin(client, root, mode="full_auto", content=content)
         wait_run(client, cid, run_id)
         return str(model.calls[at][0]["content"]), names(model.tool_args[at] or [])
 

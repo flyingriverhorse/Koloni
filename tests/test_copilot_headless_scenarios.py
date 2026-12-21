@@ -447,7 +447,7 @@ def test_a_sub_agent_on_a_model_not_on_the_account_switches_it_off_and_moves_on(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert (coder["provider_name"], coder["status"]) == ("Local", "completed")
     assert coder["chosen_why"] == (

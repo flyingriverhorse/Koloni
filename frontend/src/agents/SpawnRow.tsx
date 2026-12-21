@@ -40,6 +40,12 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
         </span>
         {/* L1: a role that writes, done with no file changed on KOLONİ's record. */}
         {agent.changed_nothing && <span className="tag tag-warn">No file changed</span>}
+        {/* On a provider paid per token its role's first model is not on (0.2.1: no card asks first). */}
+        {agent.paid && (
+          <span className="tag" title={agent.paid}>
+            paid per token
+          </span>
+        )}
         <StatusLabel color={color}>{label}</StatusLabel>
       </button>
     </div>

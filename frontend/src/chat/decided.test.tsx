@@ -59,7 +59,6 @@ const state = boxState({
     decided('seen', { agent_id: 'spec', seen_at: '2026-10-27T08:00:00Z' }),
   ],
 })
-const known = { roles: [], providers: [] }
 const on = {
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
@@ -85,7 +84,7 @@ test('what the Lead decided and you did not say OK to is to look at, not waiting
 })
 
 test('Decided for you: what was asked, what the Lead chose and why, with its count and times', () => {
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
   const section = screen.getByRole('region', { name: /^Decided for you/ })
   expect(within(section).getByText(/^3 · /)).toBeInTheDocument()
   expect(within(section).getByText('Spec writer asked: sort the list by date or by name?')).toBeInTheDocument()
@@ -97,7 +96,7 @@ test('Decided for you: what was asked, what the Lead chose and why, with its cou
 })
 
 test('the box says who decided each, as Ready for you’s Decided for you does', () => {
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
   const section = screen.getByRole('region', { name: /^Decided for you/ })
   expect(
     within(section)
@@ -114,7 +113,7 @@ test('a project’s chat says it in one line - no box -, and Ready for you opens
   useApp.setState({
     board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 5 },
   })
-  render(<WaitingList state={inProject} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={inProject} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
   expect(screen.getByText('5 things were decided for you in this project.')).toBeInTheDocument()
   const asked = vi.fn()
@@ -177,7 +176,7 @@ test('the line counts what was decided and what waits besides, and is not there 
 
 test('an old row has OK alone - no Change: the Orchestrator answers no card or question for you since k-soru-2', async () => {
   const ok = vi.spyOn(useApp.getState(), 'decidedOk').mockResolvedValue()
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
   const [, , slow] = screen
     .getAllByRole('button', { name: 'OK' })
     .map(button => button.closest('.decided-item') as HTMLElement)
@@ -187,7 +186,7 @@ test('an old row has OK alone - no Change: the Orchestrator answers no card or q
 })
 
 test('with nothing decided and nothing waiting, nothing waits', () => {
-  render(<WaitingList state={boxState({ runs: [run('r', 'running')] })} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={boxState({ runs: [run('r', 'running')] })} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Nothing waits for you.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
 })
@@ -202,7 +201,7 @@ test('a night past midnight reads from its first time to its last', () => {
       decided('early', { agent_id: 'spec', options: ['a', 'b'], answer: 'b', answered_at: at(26, 23, 30) }),
     ],
   })
-  render(<WaitingList state={night} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={night} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('2 · 23:30–02:40')).toBeInTheDocument()
 })
 
@@ -245,12 +244,7 @@ test('a follow-up task the Orchestrator decided at Full auto: OK keeps its word,
   const seen = vi.spyOn(useApp.getState(), 'seenTask').mockResolvedValue()
   const decide = vi.spyOn(useApp.getState(), 'decideTask').mockResolvedValue()
   render(
-    <WaitingList
-      state={boxState({ runs: [run('r', 'running')], agents: [lead] })}
-      on={on}
-      onDecidePlan={vi.fn()}
-      known={known}
-    />,
+    <WaitingList state={boxState({ runs: [run('r', 'running')], agents: [lead] })} on={on} onDecidePlan={vi.fn()} />,
   )
   const section = screen.getByRole('region', { name: /Decided for you/ })
   expect(within(section).getByText('3')).toBeInTheDocument() // (this chat's only; no times)
@@ -297,7 +291,6 @@ test('a record of the check of your words (gone in 0.2.0) kept from before is no
       state={boxState({ runs: [run('r', 'running')], agents: [lead], commands })}
       on={on}
       onDecidePlan={vi.fn()}
-      known={known}
     />,
   )
   expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
@@ -319,7 +312,6 @@ test('a command Full auto’s judge refused is no line of Decided for you (0.2.1
       state={boxState({ runs: [run('r', 'running')], agents: [lead], commands: [refused] })}
       on={on}
       onDecidePlan={vi.fn()}
-      known={known}
     />,
   )
   expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()

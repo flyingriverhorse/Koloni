@@ -114,7 +114,7 @@ def test_a_non_ascii_name_of_this_turn_never_takes_an_older_namesakes_piece(
     role(client, "Çoder")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     client.patch(f"/api/conversations/{cid}", json=settings)
     again(client, cid, "go", wait_run)
     model = model_of(client)
@@ -380,7 +380,7 @@ def test_a_part_agents_root_file_goes_in_with_its_branch_and_needs_no_reason(
     client.headers["Origin"] = "http://127.0.0.1:8790"
     pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     client.patch(f"/api/conversations/{cid}", json=settings)
     snap = again(client, cid, "go", wait_run)
     went = result_of(model_of(client), "t")

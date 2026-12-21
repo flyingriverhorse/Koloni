@@ -179,7 +179,7 @@ def test_the_chats_part_is_the_leads_and_its_sub_agents_unless_the_lead_says(
     assert client.patch(url, json={"part": "core"}).status_code == 403
     assert client.patch(url, json={"part": "docs"}, headers=OWN).status_code == 422
     assert client.patch(url, json={"part": "../x"}, headers=OWN).status_code == 422
-    settings = {"part": "core", "permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"part": "core", "permission_mode": "full_auto"}
     patched = client.patch(url, json=settings, headers=OWN)
     assert patched.status_code == 200 and patched.json()["part"] == "core/"
     run_id = client.post(f"{url}/messages", json={"content": "go"}, headers=OWN).json()["run"]["id"]

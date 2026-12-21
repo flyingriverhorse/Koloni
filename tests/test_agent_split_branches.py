@@ -118,7 +118,6 @@ def test_an_expert_whose_model_to_learn_with_is_gone_learns_nothing(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert to learn",
     )
     snap = wait_run(client, cid, run_id)
@@ -164,9 +163,7 @@ def test_a_discussion_opens_no_member_past_the_turns_limit_of_agents(
             ]
         }
     )
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", spawn_max_agents=1
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_agents=1)
     snap = wait_run(client, cid, run_id)
     (refused,) = snap["tool_calls"]
     assert (refused["status"], refused["result"]) == (

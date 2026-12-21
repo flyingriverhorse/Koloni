@@ -144,7 +144,6 @@ def test_its_expert_is_not_given_learn_nor_told_to_learn(make_client, wait_run, 
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Guide expert",
     )
     wait_run(client, cid, run_id)

@@ -47,8 +47,6 @@ interface Props {
   onOpenChange?: (changeId: string) => void
   /** Asked to select another node (a sub-agent from its parent's list). */
   onSelect?: (nodeId: string) => void
-  /** Rendered for a sub-agent that waits to be opened. */
-  renderSpawnApproval?: (agent: Agent) => ReactNode
   /** Rendered for what the selected agent changed in its working copy, while you are asked about it. */
   renderMerge?: (merge: Merge, agent: Agent) => ReactNode
   /** Rendered for a question the selected agent is waiting on. */
@@ -169,7 +167,6 @@ function agentPanel({
   providers,
   onOpenChange,
   onSelect,
-  renderSpawnApproval,
   renderMerge,
   renderQuestion,
 }: Shown): ReactNode {
@@ -207,7 +204,6 @@ function agentPanel({
             providers={providers}
             onOpenChange={id => onOpenChange?.(id)}
             onSelectAgent={id => onSelect?.(`agent:${id}`)}
-            renderSpawnApproval={renderSpawnApproval}
             renderMerge={renderMerge}
             renderQuestion={renderQuestion}
           />

@@ -1,5 +1,5 @@
-"""The role and knowledge tools (`_create_role`, `_lookup`, `_learn`), the user's yes or no to a
-proposed sub-agent, the channel between agents and a turn's last answer - `RoomsMixin`. The class
+"""The role and knowledge tools (`_create_role`, `_lookup`, `_learn`), the channel between agents
+and a turn's last answer - `RoomsMixin`. The class
 keeps the name of the rooms it once ran; there are none now: a discussion lets agents talk, and
 sub-agents work at once."""
 
@@ -60,17 +60,8 @@ def _taken(session: Session, role: Role) -> str:
 
 
 class RoomsMixin:
-    """The part of the agent runner for the role and knowledge tools, the user's word on a proposed
-    sub-agent, the channel between agents and the last answer of a turn."""
-
-    def decide_spawn(self: "AgentRunner", agent_id: str, decision: str) -> bool:
-        """Deliver the user's approve or reject for a proposed sub-agent. False where no proposal
-        waits for `agent_id` (or it was answered already)."""
-        future = self._spawn_decisions.get(agent_id)
-        if future is None or future.done():
-            return False
-        future.set_result(decision)
-        return True
+    """The part of the agent runner for the role and knowledge tools, the channel between agents
+    and the last answer of a turn."""
 
     def _channel(
         self: "AgentRunner",

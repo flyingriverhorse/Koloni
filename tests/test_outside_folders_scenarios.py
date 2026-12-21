@@ -255,7 +255,7 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
         headers={"Origin": ORIGIN},
     )
     if kept:  # (put on the list before B-93, when it could be: no request lists it now)

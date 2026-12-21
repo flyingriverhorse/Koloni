@@ -208,7 +208,7 @@ def kept_at_close(settings_env, project_dir):
         client.headers["Origin"] = ORIGIN
         pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        settings = {"permission_mode": "full_auto"}
         assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
         until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], 3 * LONG)

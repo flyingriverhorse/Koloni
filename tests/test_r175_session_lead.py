@@ -51,7 +51,7 @@ def run(settings_env, wait_run, project_dir, lead, tells=None):
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
     ) as client:
         client.headers["Origin"] = ORIGIN
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto")
         return cli, wait_run(client, cid, run_id)
 
 

@@ -526,7 +526,7 @@ def test_what_another_agents_merge_brings_into_the_project_is_not_put_down_to_na
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never", "spawn_max_parallel": 2},
+        json={"permission_mode": "full_auto", "spawn_max_parallel": 2},
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
@@ -740,7 +740,7 @@ def below_the_coder(client, project_dir):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
         headers={"Origin": ORIGIN},
     )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]

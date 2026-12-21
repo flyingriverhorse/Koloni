@@ -32,9 +32,10 @@ or **Cancel**.
 
 ## When an agent would move to a paid provider
 
-If KOLONİ would open a sub-agent on a provider that is paid per token, while the chat runs on one that
-is not, it asks on the **Open this sub-agent?** card. The card's reason says that the new provider is
-paid per token and the other is not. Press **Open agent** or **Reject**. Your choice counts for that
-provider for the rest of the Orchestrator's answer.
+Nothing asks you first (0.2.1). Where a sub-agent opens on a provider that is paid per token while
+its role's first model is on one that is not - KOLONİ moved it there (the first had no room), or the
+Orchestrator picked it - its row in the chat is marked **paid per token**, its window's Details say which beside
+its provider ("… is paid per token, … is not"), and the Orchestrator is told the same as the agent starts (or with its
+result, where it waited for it). Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly budget is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**).
 
 See also [Usage and budgets](../money/usage.md).

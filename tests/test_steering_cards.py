@@ -246,7 +246,7 @@ def test_another_agents_judged_steering_write_while_a_command_waits_is_not_the_c
         executor=ScriptedExecutor([Script(["1 passed\n"])]),
     )
     asked, release = held_judge(monkeypatch, verdict)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     until(
         client,
         cid,

@@ -122,7 +122,11 @@ To-do lists them under its cards.
 What waits:
 
 - **Chat cards** from every chat of the open project; under **All projects**, or in a plain chat, from
-  every chat, including chats in other folders.
+  every chat, including chats in other folders. Since 0.2.1 those are: the Orchestrator's own question, Plan first's
+  plan, a CLI run **Native**'s own cards (a file change it wants, a path outside the project, a secret file), a secret
+  KOLONİ asks you for, and finished work to **Merge** or **Take in**. A command, KOLONİ's own file tools, a web
+  request, an MCP tool, a site's page and a skill an agent adds wait on no card (Full auto's judge decides them), and
+  an agent opens at once.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
   once, a row of **Decided for you** - also one whose words read like orders to an agent, marked so on
@@ -144,7 +148,6 @@ What waits:
 | **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A CLI run **Native** reaches a path outside the project with its own tools. KOLONİ's own file tools never ask: Full auto's judge decides ([which](permissions.md#a-read-outside-the-project)). |
 | **Read a secret file?** | **Allow once**, **Reject** | A CLI run **Native** reads a `.env` file, a key or a similar file with its own tools. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
-| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
 | **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
 | **…'s changes did not reach the project — take in what it had changed?** (a kept card) | **Take in**, **Discard** | Work kept on disk as files, a copy or a branch's worktree (a card from before 0.2.0, or one kept where a branch's worktree could not be read or its work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still worked, or after a crash): **Take in** writes what your project did not change since, and lists the rest under **Copy by hand**. See [Taking work in](workspace.md#taking-work-in). |
@@ -156,8 +159,8 @@ What waits:
 See [Permission levels](permissions.md#the-cards) for when each card is asked. The cards 0.2.1 took away - a
 command's card, **Search the web?**, **Make this request?**, **Open this site?**, **Send this form?** and the other
 page steps' cards, an MCP tool's **Allow this?** and its **Start it anyway?**, **Add this skill?** (each goes to Full
-auto's judge now: [how](permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)), **Create this role?** (a role an
-agent proposes is made at once), a plain GET's
+auto's judge now: [how](permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)), **Open this sub-agent?** (an
+agent opens at once), **Create this role?** (a role an agent proposes is made at once), a plain GET's
 and an unlisted site's - are listed in the [upgrade notes](../reference/upgrade-notes.md#021).
 
 ### Cards that only tell

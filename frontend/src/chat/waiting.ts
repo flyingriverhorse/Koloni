@@ -1,5 +1,5 @@
 import { isReadyCard } from '../agents/teamRun'
-import type { Agent, BacklogTask, Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
+import type { BacklogTask, Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
 import { keptToTake } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 import { asksOutside } from './toolSummary'
@@ -11,7 +11,6 @@ export type WaitingKind = 'question' | 'decision' | 'ready'
 export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; current: boolean } & (
   | { what: 'question'; item: Question }
   | { what: 'change'; item: FileChange }
-  | { what: 'spawn'; item: Agent }
   | { what: 'outside'; item: ToolCall }
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
@@ -73,10 +72,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...conv.fileChanges
       .filter(f => f.status === 'proposed')
       .map(f => ({ ...decision, key: f.id, agentId: f.agent_id, what: 'change' as const, item: f })),
-    // (Its opener is the one that asks.)
-    ...conv.agents
-      .filter(a => a.status === 'proposed')
-      .map(a => ({ ...decision, key: a.id, agentId: a.parent_agent_id, what: 'spawn' as const, item: a })),
     ...conv.toolCalls
       .filter(asksOutside)
       .map(t => ({ ...decision, key: t.id, agentId: t.agent_id, what: 'outside' as const, item: t })),
@@ -129,7 +124,6 @@ export const unaskedCommands = (conv: ConvState): Command[] =>
 // What a row of the list is, in the canvas's one line: one, and more than one.
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   change: ['change', 'changes'],
-  spawn: ['agent to open', 'agents to open'],
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],
   merge: ['card to copy from or discard', 'cards to copy from or discard'],

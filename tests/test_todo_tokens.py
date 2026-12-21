@@ -41,7 +41,7 @@ def lead_requests(make_client, wait_run, settings_env, tmp_path, how) -> list[li
     for i, task in enumerate(TASKS):
         if how == "separate" and i:
             cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-            settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+            settings = {"permission_mode": "full_auto"}
             assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         before = len(model.calls_of.get("Lead", ()))
         snap, run = turn(client, wait_run, cid, task, new_topic=how == "topics")

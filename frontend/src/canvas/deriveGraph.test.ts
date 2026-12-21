@@ -301,14 +301,11 @@ test('a findings line flows only while the agent it was handed to is at work (sl
   expect([flows('running'), flows('queued'), flows('completed'), flows('failed')]).toEqual([true, false, false, false])
 })
 
-test('a waiting agent names who it waits for and a proposed one waits for you', () => {
+test('a waiting agent names who it waits for', () => {
   expect(activityOf(tree('running'), 'agent:lead')).toBe('Waiting for Reviewer')
   expect(activityOf(tree('running'), 'agent:kid')).toBe('Waiting for the model…')
-  const asked = tree('proposed')
-  expect(activityOf(asked, 'agent:kid')).toBe('Waits for your approval')
-  // (One you declined says so, as the chat, the Board and the legend do - not "Not started".)
+  // (One declined on the card of before 0.2.1 says so, as the chat, the Board and the legend do - not "Not started".)
   expect(activityOf(tree('rejected'), 'agent:kid')).toBe('Rejected')
-  expect((asked.nodes.find(n => n.id === 'agent:kid')!.data as AgentData).status).toBe('proposed')
 })
 
 test('a waiting agent calls the Lead the Orchestrator, and an old chat’s team lead by its name, as their nodes do', () => {

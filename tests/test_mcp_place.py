@@ -142,7 +142,7 @@ def test_each_agents_start_of_a_changed_project_script_is_judged_told_it_changed
     give(client, "Coder", "fake")
     with script.open("a", encoding="utf-8") as changed:
         changed.write("# an agent was here\n")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [t["status"] for t in snap["tool_calls"] if t["name"] == "fake__echo"] == [

@@ -413,7 +413,7 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     try:
         gate.wait_partial()  # (the Coder is opened once the Reviewer has finished)
         until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed", timeout=20)
@@ -1013,7 +1013,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_question_alone(
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
     )
-    cid, run_id = _begin(client, project_dir, provider, "full_auto", spawn_approval="never")
+    cid, run_id = _begin(client, project_dir, provider, "full_auto")
     gate.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
     (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]  # nobody answered it

@@ -202,7 +202,6 @@ def test_a_map_roles_brief_names_the_callers_of_what_its_task_names(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder change foo, then fix the label",
     )
     wait_run(client, cid, run_id)

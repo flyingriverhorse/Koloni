@@ -75,7 +75,6 @@ def begin(client, project_dir, provider, mode="full_auto", lead=None):
             f"/api/conversations/{cid}",
             json={
                 "permission_mode": mode,
-                "spawn_approval": "never",
                 "provider_id": lead["id"] if lead else None,
             },
         ).status_code
@@ -364,7 +363,7 @@ def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_th
     second = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{second}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
     )
     other = client.post(f"/api/conversations/{second}/messages", json={"content": "go"}).json()[
         "run"
@@ -904,7 +903,11 @@ def test_two_native_agy_sub_agents_each_in_a_copy_still_take_turns(
     snap = until(
         client,
         cid,
-        lambda s: sorted(a["status"] for a in s["agents"][1:]) == ["queued", "running"],
+        # (each opens "queued": 0.2.1 - its copy on record says its place is made)
+        lambda s: (
+            sorted(a["status"] for a in s["agents"][1:]) == ["queued", "running"]
+            and all(a["copy"] for a in s["agents"][1:])
+        ),
         timeout=20,
     )
     # (each on a branch of its own: its worktree is made before it starts)

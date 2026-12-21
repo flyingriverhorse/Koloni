@@ -12,9 +12,6 @@ import pytest
 
 from app.agent.words import WORD_MAYBE_UNREAD
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents, copilot_tools
-from tests.conftest import Gate
-from tests.judged_helpers import judge_on, said
-from tests.test_agent_writes import wait_status
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_copilot_headless_scenarios import APPROVE, REJECT, answers, judged
 from tests.test_copilot_resume import copilot  # noqa: F401  (a fixture)
@@ -95,7 +92,7 @@ def test_roles_go_to_copilot_as_agents_of_its_own_only_with_none_of_its_built_in
 
 @pytest.mark.parametrize(
     "how",
-    ["role off", "protocol 3", "asked every time", "closed to agents"],
+    ["role off", "protocol 3", "closed to agents"],
 )
 def test_no_role_and_no_task_tool_where_none_may_be_offered(
     copilot_native,
@@ -110,16 +107,7 @@ def test_no_role_and_no_task_tool_where_none_may_be_offered(
         **({"protocol": 3, "version": "1.0.91-fake"} if how == "protocol 3" else {}),
         open_to_agents=how != "closed to agents",
     )
-    if how == "asked every time":
-        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"spawn_approval": "always", "permission_mode": "full_auto"}
-        settings |= {"provider_id": provider["id"]}
-        client.patch(f"/api/conversations/{cid}", json=settings, headers=ORIGIN)
-        run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "x"}).json()
-        snap = wait_run(client, cid, run_id["run"]["id"])
-    else:
-        _cid, snap = run(client, project_dir, provider, wait_run)
+    _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     made = copilot_native.record()["create"]
     available = made.get("tools", {}).get("availableTools") or made.get("availableTools")
@@ -209,16 +197,12 @@ def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_judged(
     assert ran["parent_call_id"] == sub["id"], (ran, sub)
 
 
-@pytest.mark.parametrize("answer", [None])
 def test_a_role_that_only_reads_opens_with_no_card(
     copilot_native,
     wait_run,
-    project_dir,
-    answer,  # noqa: F811
+    project_dir,  # noqa: F811
 ):
-    role, step = (RUNNER, {"shell": "Set-Content ran.txt x", "touches": {"ran.txt": "x"}})
-    if answer is None:
-        role, step = (CHECKER, {"read": "hello.py"})
+    role, step = (CHECKER, {"read": "hello.py"})
     client, provider = p4(
         copilot_native,
         [
@@ -227,23 +211,11 @@ def test_a_role_that_only_reads_opens_with_no_card(
         ],
         role,
     )
-    if answer:  # (Always ask: the role is a card)
-        always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
-        assert always.status_code == 200, always.text
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    if answer:
-        question = wait_status(client, cid, "waiting_approval")["questions"][0]
-        client.post(
-            f"/api/questions/{question['id']}/answer", json={"answer": answer}, headers=ORIGIN
-        )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (task,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
-    if answer:
-        assert task["status"] == "denied" and answers(copilot_native) == [("hook", REJECT)]
-        assert not (project_dir / "ran.txt").exists()
-    else:
-        assert snap["questions"] == [] and task["status"] == "succeeded", snap["questions"]
+    assert snap["questions"] == [] and task["status"] == "succeeded", snap["questions"]
 
 
 def test_approve_holds_it_to_its_roles_tools_by_what_each_file_is_asked_as(
@@ -483,7 +455,7 @@ def gate(own, data, request, use_id="u1"):
 def opened(roles):
     """An OwnAgents given `roles` ({name: Copilot tools}), its task call t1 of the first let
     through and its sub-agent a1 started."""
-    own = OwnAgents(set(), call_tool=None)  # (no role here is asked about: `asks`)
+    own = OwnAgents(set())
     own.given(
         {"tools": {"availableTools": []}},
         {n: {"description": "", "prompt": "", "tools": t} for n, t in roles.items()},
@@ -623,7 +595,7 @@ def test_a_start_naming_a_role_by_name_but_another_type_or_no_call_opens_nothing
         {"toolCallId": "t1", "agentName": "koloni-x", "agentType": "general-purpose"},
         {"agentName": "koloni-x", "agentType": "koloni-x"},
     ):
-        own = OwnAgents(set(), call_tool=None)
+        own = OwnAgents(set())
         own.given({"tools": {}}, {"koloni-x": {"description": "", "prompt": "", "tools": ["view"]}})
         hook = {
             "kind": "hook",
@@ -669,7 +641,7 @@ def turn_counts(checkpoint, calls=(), spent=None):
     from app.llm.copilot_own_agents import with_own_calls
     from app.llm.model_session import SessionResult, copilot_since
 
-    own = OwnAgents(set(), call_tool=None)
+    own = OwnAgents(set())
     for agent, tokens in calls:
         event = {"type": "assistant.usage", "data": {"inputTokens": tokens}}
         own.apart({**event, **({"agentId": agent} if agent else {})})
@@ -690,142 +662,9 @@ def test_a_sub_agents_own_usage_is_counted_in_its_turn_never_twice_nor_kept_as_s
     assert turn_counts(500, [(None, 100), ("a1", 400)])[0] == 500
     # with no sub-agent, as before: the checkpoint less what was spent
     assert turn_counts(300, [(None, 999)], {"input_tokens": 100})[0] == 200
-    own = OwnAgents(set(), call_tool=None)
+    own = OwnAgents(set())
     # its context is never its Lead's
     assert own.apart({"type": "session.usage_info", "agentId": "a1", "data": {}}) is True
-
-
-def asking(answers):
-    """A gate whose role is asked about (`asks`), each `approve` waiting for its turn in
-    `answers` (asyncio events, then the verdict); and the task calls `approve` was asked of."""
-    asked: list = []
-
-    async def call_tool(name, arguments):
-        asked.append(json.loads(arguments)["tool_use_id"])
-        release, verdict = answers[len(asked) - 1]
-        await release.wait()
-        return True, json.dumps({"behavior": verdict})
-
-    own = OwnAgents(set(), call_tool)
-    own.given(
-        {"tools": {}},
-        {"koloni-w": {"description": "", "prompt": "", "tools": ["view"], "asks": lambda: True}},
-    )
-    return own, asked
-
-
-TASK_HOOK = {
-    "kind": "hook",
-    "toolName": "task",
-    "toolArgs": {"agent_type": "koloni-w", "mode": "sync", "name": "w", "prompt": "p"},
-}
-
-
-def test_one_task_call_asked_twice_while_its_card_waits_is_one_card_one_yes():
-    # (The review's Q1 and Q1b: two cards, two yeses - the late one put the task back as not yet
-    # started, and its sub-agent worked on past its task's end.)
-    async def told(phase, item):
-        pass
-
-    async def twice():
-        first, second = asyncio.Event(), asyncio.Event()
-        own, asked = asking([(first, "allow"), (second, "allow")])
-        one = asyncio.ensure_future(own.gate({}, TASK_HOOK, "t1", told))
-        await asyncio.sleep(0)
-        again = await own.gate({}, TASK_HOOK, "t1", told)  # (while its card waits)
-        first.set()
-        second.set()
-        return own, asked, await one, again
-
-    own, asked, one, again = asyncio.run(twice())
-    assert asked == ["t1"] and one == APPROVE_ONCE, (asked, one)
-    assert again["kind"] == "reject" and "asked again" in again["feedback"]
-    start = {
-        "type": "subagent.started",
-        "agentId": "a1",
-        "data": {"toolCallId": "t1", "agentType": "koloni-w"},
-    }
-    translate = own.translator(lambda _event: [], {})
-    translate(start)
-    assert gate(own, {}, TASK_HOOK, "t1")[0]["kind"] == "reject"  # (and once it has started)
-    translate({"type": "tool.execution_complete", "data": {"toolCallId": "t1", "success": True}})
-    view = {"kind": "hook", "toolName": "view", "toolArgs": {"path": "a.py"}}
-    answer, _told = gate(own, {"agentId": "a1"}, view, "u9")
-    assert answer["kind"] == "reject" and own.agents == {}, (answer, own.agents)
-
-
-def test_whether_its_role_is_asked_about_is_read_as_its_task_comes():
-    # (The review: decided once at the turn's start, a setting tightened mid-turn showed no card.)
-    level = {"asks": False}
-    asked: list = []
-
-    async def call_tool(name, arguments):
-        asked.append(json.loads(arguments)["tool_use_id"])
-        return True, json.dumps({"behavior": "allow"})
-
-    own = OwnAgents(set(), call_tool)
-    own.given(
-        {"tools": {}},
-        {
-            "koloni-w": {
-                "description": "",
-                "prompt": "",
-                "tools": ["view"],
-                "asks": lambda: level["asks"],
-            }
-        },
-    )
-    assert gate(own, {}, TASK_HOOK, "t1")[0] == APPROVE_ONCE and asked == []
-    level["asks"] = True
-    assert gate(own, {}, TASK_HOOK, "t2")[0] == APPROVE_ONCE and asked == ["t2"]
-
-
-@pytest.mark.judge
-@pytest.mark.parametrize("answer", ["Allow", "Deny"])
-def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_opens(
-    copilot_native,
-    wait_run,
-    project_dir,
-    answer,  # noqa: F811
-):
-    # (A read of .env goes to the judge: while its answer is held the user sets Opening a
-    # sub-agent to Always ask - read as the role's task comes, not as the turn began.)
-    (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
-    client, provider = p4(
-        copilot_native,
-        [
-            {"shell": "Get-Content .env", "quiet": True, "output": "TOKEN=x"},
-            {**RUNNER_TASK, "steps": [{"say": "built"}]},
-            {"say": "Done."},
-        ],
-        RUNNER,
-    )
-    held = Gate()
-    judge = judge_on(client, [held.step(said("fine", "The user's own file."))])
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    held.wait_partial()
-    always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
-    assert always.status_code == 200, always.text
-    held.release()
-    question = until_question(client, cid)
-    assert "koloni-runner" in question["question"]
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": answer}, headers=ORIGIN)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(judge.calls) == 1 and snap["commands"][0]["status"] == "exited"
-    (task,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
-    assert task["status"] == ("succeeded" if answer == "Allow" else "denied"), task
-
-
-RUNNER_TASK = {"task": "koloni-runner", "mode": "sync"}
-
-
-def until_question(client, cid):
-    """The question waiting for the user, once it is shown."""
-    from tests.test_parallel import until
-
-    snap = until(client, cid, lambda s: bool(s["questions"]))
-    return snap["questions"][0]
 
 
 @pytest.mark.judge  # (Full auto's judge stands aside in tests unless marked: conftest)
