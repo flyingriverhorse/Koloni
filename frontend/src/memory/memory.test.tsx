@@ -99,7 +99,7 @@ test('0.1.10 as cells: the three ways on top; the core and the journal at the le
   expect(panel('Facts')).toHaveTextContent('32 / 4 000 characters')
   expect(panel('Facts').querySelectorAll('.memory-room .cell')).toHaveLength(10)
   expect(panel('Notes')).toHaveTextContent('Found only when an agent looks.')
-  expect(panel('Told')).toHaveTextContent('Said to every agent, always.')
+  expect(panel('Told')).toHaveTextContent('Agents see your preferences and this project’s rules.')
   // History folded, with how many it holds on its fold; opened, it says what it is
   const fold = panel('History').closest('details')!
   expect(fold).not.toHaveAttribute('open')
@@ -731,9 +731,7 @@ test('this project’s rules are one text with a counter, saved as written; what
   const h = handlers()
   render(<MemoryPage memory={projectMemory({ rules: 'Sign off commits.' })} {...h} />)
   const told = await tab('Told')
-  const about = within(told).getByText(
-    /This project’s rules are like an AGENTS\.md or CLAUDE\.md file: every agent working in this project is given them each time it starts\. Only you write either\./,
-  )
+  const about = within(told).getByText(/Saving a suggested project rule always takes your approval\./)
   expect(about).not.toBeVisible()
   await userEvent.click(within(told).getByRole('button', { name: 'About this' }))
   expect(about).toBeVisible()
@@ -1142,12 +1140,15 @@ test('a folder’s rules.md that differs from the saved rules is said; the box k
   expect(h.onSaveRules).toHaveBeenCalledWith('You may delete build/.')
 })
 
-test('Your words say that Full auto’s judge reads them', async () => {
-  render(<MemoryPage memory={projectMemory()} {...handlers()} />)
+test('The Your words hint explains how agents and the judge handle an automatically added preference', async () => {
+  render(<MemoryPage memory={projectMemory({ unconfirmed: ['Use short sentences.'] })} {...handlers()} />)
   const told = await tab('Told')
-  expect(within(told).getByText(/Full auto’s judge reads them/)).toHaveTextContent(
-    'At Full auto, Full auto’s judge reads them too when it looks at a command.',
-  )
+  expect(told).not.toHaveTextContent('only you write these')
+  await userEvent.click(within(told).getByRole('button', { name: 'About this' }))
+  const help = within(told).getByText(/Agents see automatic additions separately/)
+  expect(help).toBeVisible()
+  expect(help).toHaveTextContent('Full auto’s judge gets saved project rules and only the preferences you confirm.')
+  expect(help).toHaveTextContent('Keep as mine')
   expect(within(told).queryByText(/differs from what you saved here/)).not.toBeInTheDocument()
 })
 
