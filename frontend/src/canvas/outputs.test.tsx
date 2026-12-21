@@ -1,14 +1,17 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
-import { expect, test, vi } from 'vitest'
+import { StrictMode } from 'react'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import { api } from '../api/client'
 import type { View } from '../api/types'
 import { useApp } from '../state/store'
-import { agent, convState, run, userMessage } from '../test-fixtures'
+import { agent, convState, conversation, run, userMessage } from '../test-fixtures'
+import { AT_MOST } from '../views/views'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph } from './foldGraph'
 import { layoutGraph } from './layout'
-import { isOutput } from './outputs'
+import { isOutput, useOutputs } from './outputs'
 import type { SharedData } from './sharedColumn'
 import { SharedNode } from './SharedNode'
 import { ToggleGroup } from './toggleGroup'
@@ -50,6 +53,70 @@ test('a note, the browser’s own screenshots and what no agent made are no outp
   expect(isOutput(view('.koloni/browser/shots/a.png', 'image'))).toBe(false)
   expect(isOutput(view('.koloni/images/r-1/a.png', 'image'))).toBe(true)
   expect(isOutput(view('a.png', 'image', { agent_id: null }))).toBe(false)
+})
+
+function watchReads() {
+  vi.useFakeTimers()
+  const get = vi.spyOn(api, 'get').mockResolvedValue(made)
+  onTestFinished(() => {
+    get.mockRestore()
+    vi.useRealTimers()
+  })
+  return get
+}
+
+const advance = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+
+test('rapidly reopening the same canvas waits only the rest of the second, including after a failed read', async () => {
+  const get = watchReads().mockRejectedValueOnce(new Error('offline'))
+  const conv = convState({ conversation: { ...conversation, id: 'output-retry' } })
+  const open = () => renderHook(() => useOutputs(conv), { wrapper: StrictMode })
+  const first = open()
+  await advance(0)
+  expect(get).toHaveBeenCalledTimes(1)
+  first.unmount()
+  await advance(200)
+  const second = open()
+  await advance(AT_MOST - 201)
+  expect(get).toHaveBeenCalledTimes(1)
+  await advance(1)
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(second.result.current).toEqual(made)
+  second.unmount()
+  const third = open()
+  expect(third.result.current).toEqual([])
+  third.unmount()
+  await advance(AT_MOST)
+  expect(get).toHaveBeenCalledTimes(2)
+})
+
+test('a new output, project or conversation reads immediately and cancels any deferred read', async () => {
+  const get = watchReads()
+  const conv = convState({ conversation: { ...conversation, id: 'output-change' } })
+  const open = () => renderHook(useOutputs, { initialProps: conv })
+  const first = open()
+  await advance(0)
+  first.unmount()
+  const next = open()
+  await advance(10)
+  expect(get).toHaveBeenCalledTimes(1)
+  const shown = { ...conv, shown: 1 }
+  next.rerender(shown)
+  await advance(0)
+  expect(get).toHaveBeenCalledTimes(2)
+  const moved = { ...shown, conversation: { ...conv.conversation, project_id: 'p2' } }
+  next.rerender(moved)
+  expect(next.result.current).toEqual([])
+  await advance(0)
+  expect(get).toHaveBeenCalledTimes(3)
+  next.rerender({ ...moved, conversation: { ...moved.conversation, id: 'output-next' } })
+  await advance(0)
+  expect(get).toHaveBeenLastCalledWith('/conversations/output-next/views')
+  await advance(AT_MOST)
+  expect(get).toHaveBeenCalledTimes(4)
 })
 
 test('one card an agent, joined to its box, folded to three and unfolded in place', () => {
