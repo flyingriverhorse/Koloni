@@ -86,10 +86,6 @@ ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran 
 # it reads, looks in the project's memory and may keep a note there; it changes no file.
 ANSWER_TOOLS = READ_TOOLS | {"recall", "remember", LOOKUP}
 
-# The loop guard's card's Stop (`_circling_goes_on`). (Not "Stop", which `_ask_user` keeps from
-# the Orchestrator.)
-STEPS_STOP = "Stop here"
-
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0
 

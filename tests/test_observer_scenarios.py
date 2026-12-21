@@ -28,6 +28,7 @@ from tests.test_spawn import begin, call, step  # noqa: E402
 
 SAME_FAILURE = "failed {n} times with the same arguments and the same error"
 SAME_RESULT = "returned the same result {n} times with the same arguments"
+UNMOVED = ", with no change of this turn on record and no command of its own succeeding in between."
 
 
 def miss(id, path="missing.txt"):
@@ -64,10 +65,8 @@ def watched(make_client, wait_run, project_dir, steps, **more):
 def test_the_third_time_a_call_fails_the_same_way_the_agent_is_told_and_it_shows(
     make_client, wait_run, project_dir
 ):
-    # (a sub-agent. 0.1.11: the loop guard holds sub-agents too, in a turn somebody watches as
-    # well - at the fifth the agent is told to try another way (AGENT_NUDGE) and its counts start
-    # again; only the next fifth would stop it. Before, nothing was stopped for it, however often,
-    # and its sixth result said "6 times".)
+    # (a sub-agent: at the fifth it is told once more, what it repeats and a way on
+    # (AGENT_NUDGE); nothing is stopped for it, however often - 18 Dec 2026.)
     model, snap = watched(
         make_client,
         wait_run,
@@ -77,7 +76,7 @@ def test_the_third_time_a_call_fails_the_same_way_the_agent_is_told_and_it_shows
             "Coder": [*(miss(str(n)) for n in range(6)), text("I give up.")],
         },
     )
-    # not stopped at six: its sixth call is its first since it was told; the turn completes
+    # not stopped: the turn completes
     assert snap["runs"][0]["status"] == "completed" and len(model.calls_of["Coder"]) == 7
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
     first, second, third, _fourth, fifth, sixth = told(model, "Coder")
@@ -85,13 +84,15 @@ def test_the_third_time_a_call_fails_the_same_way_the_agent_is_told_and_it_shows
     # what the call returned is there as it was, and after it what was counted - a fact
     assert third.startswith("error: 'missing.txt' does not exist")
     assert SAME_FAILURE.format(n=3) in third and SAME_FAILURE.format(n=5) in fifth
-    nudge = AGENT_NUDGE.format(tool="read_file")
+    nudge = AGENT_NUDGE.format(why=f"read_file {SAME_FAILURE.format(n=5)}{UNMOVED}")
     seen = [str(m) for m in model.calls_of["Coder"]]
     assert nudge in seen[5] and nudge not in seen[4]  # (told after its fifth, in its next step)
-    assert sixth.startswith("error: 'missing.txt' does not exist") and "times" not in sixth
+    # (its counts go on: told once, its sixth is counted as the sixth)
+    assert sixth.startswith("error: 'missing.txt' does not exist")
+    assert SAME_FAILURE.format(n=6) in sixth and str(seen[-1]).count(nudge) == 1
     sign = agent(snap, "Coder")["sign"]  # (what was counted stays on its record)
-    assert (sign["kind"], sign["count"]) == ("same_failure", 5)
-    assert SAME_FAILURE.format(n=5) in sign["text"]
+    assert (sign["kind"], sign["count"]) == ("same_failure", 6)
+    assert SAME_FAILURE.format(n=6) in sign["text"]
 
 
 def test_a_command_that_fails_the_same_way_counts_whatever_the_clock_said(

@@ -30,7 +30,6 @@ from app.db.settings_models import app_settings
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.team import quoted
-from app.toolbox import signs
 from app.toolbox.tools import ToolError, plan_question
 
 if TYPE_CHECKING:
@@ -39,20 +38,12 @@ if TYPE_CHECKING:
 log = logging.getLogger("app.agent")
 
 # Seen live: with its answer given at once, an agent asked the same question 20 times in 8
-# minutes for "a new answer". From the third time it is not asked; at `signs.STOP_AT` it stops.
+# minutes for "a new answer". From the third time it is not asked: it is told how often it asked
+# and that the answer stands - a fact; nothing is stopped.
 ASKED_AGAIN_AT = 3
 ASKED_AGAIN = (
     "You asked this {count} times; the answer stands: {answer}. Don't ask it again; "
     "go on with the answer, or report what blocks you."
-)
-ASKED_STOPPED = (
-    "stopped: it asked the same question {count} times, though it was answered: "
-    "{answer}. KOLONİ ends its work here."
-)
-# ...a sub-agent's that nobody answered (`lead_questions.UNANSWERED`).
-ASKED_STOPPED_UNANSWERED = (
-    "stopped: it asked the same question {count} times, and nobody answered it. KOLONİ ends its "
-    "work here."
 )
 
 # The Orchestrator's own question the user did not answer in Settings' minutes (`when_away` "lead",
@@ -99,7 +90,7 @@ class QuestionsMixin:
         and options, answered twice in the turn (a sub-agent's: asked twice), are not asked a third
         time: the agent is told the answer stands (`ASKED_AGAIN`); the Orchestrator's that went on
         unanswered (`AWAY_LEFT`) is not asked again at all - it reads the same words at once, no
-        card. Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched or not."""
+        card."""
         text, options = plan_question(args)
         if text.casefold().startswith(READY_FOR_YOU.casefold()):
             # (The page would draw it as KOLONİ's own card, with its Take in.)
@@ -111,23 +102,12 @@ class QuestionsMixin:
         asked = self._asked_again.setdefault(ctx.run_id, {})
         count, answer = asked.get(key, (0, None))
         if answer is not None and answer.startswith(WENT_ON_KEPT):  # (no card again: `AWAY_LEFT`)
-            asked[key] = (count := count + 1, answer)
-            if count >= signs.STOP_AT:
-                self._stuck[ctx.agent_id] = ASKED_STOPPED_UNANSWERED.format(count=count)
-                self._stopped_by_koloni(ctx)
+            asked[key] = (count + 1, answer)
             return "succeeded", answer.removeprefix(WENT_ON_KEPT)
         if (answer is not None or ctx.depth) and count + 1 >= ASKED_AGAIN_AT:
-            never = not answer or answer == lead_questions.UNANSWERED
             answer = answer or lead_questions.UNANSWERED  # (a sub-agent's never answered)
             count += 1
             asked[key] = (count, answer)
-            if count >= signs.STOP_AT:
-                self._stuck[ctx.agent_id] = (
-                    ASKED_STOPPED_UNANSWERED.format(count=count)
-                    if never
-                    else ASKED_STOPPED.format(count=count, answer=quoted(answer[:300]))
-                )
-                self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
         if ctx.depth:  # (the Orchestrator's: it answers, asks the user, or nobody does)
             status, said, given = await lead_questions.ask(self, ctx, text, options)

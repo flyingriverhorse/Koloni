@@ -966,11 +966,12 @@ def test_where_the_orchestrator_waits_in_a_call_it_cannot_let_go_the_asker_is_to
     assert lead_questions.hears(runner, runner._ctxs["rev"]) == ""
 
 
-def test_a_sub_agent_asking_the_same_again_is_told_it_stands_then_stopped(
+def test_a_sub_agent_asking_the_same_again_is_told_it_stands_and_goes_on(
     make_client, wait_run, project_dir
 ):
-    # (the repeat guard on the new road: from the third ask it is not asked, at the fifth it stops)
-    from app.agent.questions_mixin import ASKED_AGAIN, ASKED_STOPPED
+    # (the repeat guard on the new road: from the third ask it is not asked - told how often it
+    # asked and that the answer stands; nothing stops it, 18 Dec 2026)
+    from app.agent.questions_mixin import ASKED_AGAIN
 
     holder: dict = {}
     client, _model = made(
@@ -981,10 +982,10 @@ def test_a_sub_agent_asking_the_same_again_is_told_it_stands_then_stopped(
                 *read_then(holder, tell("Coder", "Strict.")),
                 *read_then(holder, tell("Coder", "Strict.", id="m2"), id="l2"),
                 text("Answered twice."),
-                text("Coder stopped."),
+                text("Coder done."),
                 text("ok"),
             ],
-            "Coder": [ask(id=f"q{n}") for n in range(1, 6)] + [text("never")],
+            "Coder": [ask(id=f"q{n}") for n in range(1, 6)] + [text("Strict it is.")],
         },
         holder,
     )
@@ -996,8 +997,7 @@ def test_a_sub_agent_asking_the_same_again_is_told_it_stands_then_stopped(
     for n in (3, 4, 5):
         assert result_of(snap, f"q{n}")["result"] == ASKED_AGAIN.format(count=n, answer=stands)
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
-    assert coder["status"] != "completed", coder
-    assert ASKED_STOPPED.format(count=5, answer=stands) in str(snap), coder
+    assert (coder["status"], coder["error"]) == ("completed", None), coder
     no_card(client, cid)
 
 
@@ -1298,26 +1298,27 @@ def test_a_stop_as_a_held_spawns_wait_gives_its_place_back_stops_the_spawn(
     assert snap["runs"][0]["status"] == "cancelled", snap["runs"][0]
 
 
-def test_a_sub_agent_asking_again_where_nobody_answers_is_stopped_in_true_words(
+def test_a_sub_agent_asking_again_where_nobody_answers_is_told_so_and_goes_on(
     make_client, project_dir
 ):
-    from app.agent.questions_mixin import ASKED_STOPPED, ASKED_STOPPED_UNANSWERED
+    from app.agent.questions_mixin import ASKED_AGAIN
 
     holder: dict = {}
     client, _model = made(
         make_client,
         {
             "Lead": [step(bg("Coder", "review", "s1")), text("Coder is at work."), text("ok")],
-            "Coder": [ask(id=f"q{n}") for n in range(1, 6)] + [text("never")],
+            "Coder": [ask(id=f"q{n}") for n in range(1, 6)] + [text("I went on without it.")],
         },
         holder,
     )
     holder["runner"]._lead_for = lambda ctx: None  # (no Orchestrator takes it: no answer)
     cid, _run_id = begin(client, project_dir)
     snap = settled(client, cid)
-    assert ASKED_STOPPED_UNANSWERED.format(count=5) in str(snap), snap["agents"]
-    assert "though it was answered" not in str(snap)
-    assert ASKED_STOPPED != ASKED_STOPPED_UNANSWERED
+    unanswered = quoted(lead_questions.UNANSWERED)
+    assert result_of(snap, "q5")["result"] == ASKED_AGAIN.format(count=5, answer=unanswered)
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert (coder["status"], coder["error"]) == ("completed", None), coder
 
 
 def test_a_held_spawns_card_approved_then_asking_is_told_started_and_options_are_scanned(

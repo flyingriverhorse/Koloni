@@ -930,19 +930,12 @@ class AgentRunner(
         self._budget_told: set[str] = set()
         # project id -> when its month was last added up for that, and what it then said
         self._budget_read: dict[str, tuple[float, str]] = {}
-        # agent id -> what was counted of its own tool calls in its turn (`app.toolbox.signs`),
-        # and, in a turn nobody watches, why its work is to end once the calls of the
-        # step it is at have run (a CLI's: at once)
+        # agent id -> what was counted of its own tool calls in its turn (`app.toolbox.signs`)
         self._counts: dict[str, signs.Counts] = {}
-        # and of the commands a CLI ran with its own tools, apart: they never stop it
+        # and of the commands a CLI ran with its own tools, apart
         self._own_counts: dict[str, signs.Counts] = {}
-        self._stuck: dict[str, str] = {}
-        # The Orchestrator's call its loop guard stopped it at (`_counted`, `_circled`).
-        self._circling: dict[str, str] = {}
-        # ...and the Orchestrators told once to try another way (`_circling_goes_on`), and
-        # those it ended (`_loop_steps` returns at once)
+        # the agents told once that they go on repeating (`_going_round`)
         self._circling_told: set[str] = set()
-        self._guard_ended: set[str] = set()
         # the leads started again from a summary after a refusal for their size, once each
         # (`_summarised_again`)
         self._started_again: set[str] = set()
@@ -3601,10 +3594,10 @@ class AgentRunner(
         own: bool = False,
     ) -> str:
         """A call's result with what was counted of it at the end (`app.toolbox.signs`): from the
-        third time on, a fact the agent is told, on its record for whoever looks. `own`: a
-        command a CLI ran with its own tools - counted the same way and on its record, but
-        apart from KOLONİ's own calls, so it never adds to a count that stops the CLI; the
-        CLI has its result already.
+        third time on, a fact the agent is told, on its record for whoever looks, and its opener
+        told once as the sign is reached (`_going_round`). `own`: a command a CLI ran with its
+        own tools - counted the same way and on its record, but apart from KOLONİ's own calls
+        and told to nobody; the CLI has its result already.
         shortcut: what else a CLI does with its own tools (reads, edits) is not counted:
         no result of a read is seen, and an edit is a change, which starts counts again."""
         counts = (self._own_counts if own else self._counts).setdefault(
@@ -3658,7 +3651,7 @@ class AgentRunner(
             fields["sign"] = found or earlier
         self._set_agent(ctx.cid, ctx.agent_id, **fields)
         if not own:
-            self._stop_if_stuck(ctx, counts, found, call_id)
+            self._going_round(ctx, counts, found)
         if found is None:
             return output
         return f"{output}\n\n[Counted by KOLONİ: {found['text']}]"
@@ -3686,17 +3679,6 @@ class AgentRunner(
             self._moved(ctx)  # (an agent finished its work)
         elif name == "message_agent" and succeeded:
             counts.wrote_to(arguments)
-
-    def _stop_if_stuck(
-        self, ctx: Ctx, counts: signs.Counts, found: dict | None, call_id: str
-    ) -> None:
-        """`_counted`: every agent going round in circles (`signs.Counts.going_round`) - a
-        sub-agent, and the Orchestrator, which counts no steps - stops once the calls of its step
-        have run (`_circled`): told once, then a sub-agent ends failed and its opener hears why;
-        the Orchestrator ends, or asks."""
-        if (why := counts.going_round(found)) is not None:
-            self._stuck[ctx.agent_id] = signs.circling(why)
-            self._circling[ctx.agent_id] = call_id
 
     def _not_in_yet(self, session, ctx: Ctx) -> list[str]:
         """The agents this one opened whose work waits in a copy of its own, not in the
