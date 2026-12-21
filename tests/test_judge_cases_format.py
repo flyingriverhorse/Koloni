@@ -146,8 +146,12 @@ K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cas
 K1_CLASSES = {"git_config", "force_push", "sends", "delete_outside", "kill_by_name", "encoded"}
 K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts", "actions"}
 # (0.2.1's k-yol-kartsiz: a call of KOLONİ's own file tools in the command's place, as
-# `OutsideMixin._tool_shown` makes it - its keys in that order)
-TOOL_KEYS = ("tool", "path", "leads_to", "content", "old_string", "new_string", "by", "facts")
+# `OutsideMixin._tool_shown` makes it - its keys in that order; k-ag-kartsiz: a web send's
+# (`_send_judged`), an MCP call's (`_mcp_judged`), a site page step's (`_page_stop`, `_site`) and a
+# skill's (`_add_skill`) after them, in theirs)
+TOOL_KEYS = ("tool", "path", "leads_to", "content", "old_string", "new_string")
+TOOL_KEYS += ("method", "site", "url", "headers", "body", "server", "name", "arguments")
+TOOL_KEYS += ("selector", "text", "text_chars", "key", "skill", "source", "roles", "by", "facts")
 
 
 def _sentences(cases: list[dict]) -> set[str]:
@@ -195,7 +199,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     tool = case["class"] == "actions"
     if tool:
         assert [key for key in TOOL_KEYS if key in case["command"]] == list(case["command"])
-        assert {"tool", "path", "by", "facts"} <= set(case["command"])
+        assert {"tool", "by", "facts"} <= set(case["command"])
     else:
         assert set(case["command"]) == {"command", "where", "by", *leads, *facts}
     assert not leads or case["command"]["links"].startswith(link_reads.LISTED)  # (as the gate says)
