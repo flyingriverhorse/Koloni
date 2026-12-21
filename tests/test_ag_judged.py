@@ -24,7 +24,7 @@ from app.db.models import McpServer, Skill
 from app.judge import risk_judge
 from app.nights import decisions
 from app.nights.decisions import ACTION_WHAT, _read_row
-from app.toolbox import web
+from app.toolbox import browser, web
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
@@ -336,12 +336,12 @@ def test_a_page_steps_judge_is_shown_its_tools_own_arguments_alone():
     facts: list = []
     odd = {"action": "read", "tool": "read_file", "site": "evil.test", "q" * 300: "x"}
     shown = _page_shown(
-        "browser_click", "shop.test", {**odd, "text": "Sign in", "x": 10}, False, facts
+        "browser_click", "shop.test", {**odd, "text": "Sign in", "x": 10}, "sign", facts
     )
     assert shown == {"tool": "browser_click", "site": "shop.test", "text": "Sign in", "x": 10}
     assert facts == []
     typed = _page_shown(
-        "browser_type", "shop.test", {"selector": "#pw", "text": "hunter2"}, True, facts
+        "browser_type", "shop.test", {"selector": "#pw", "text": "hunter2"}, "password", facts
     )
     assert typed == {
         "tool": "browser_type",
@@ -584,3 +584,26 @@ def test_a_server_that_ended_while_its_call_was_judged_is_not_started_unjudged(
     assert echoes["a"]["status"] == "succeeded"
     assert echoes["b"]["status"] == "denied" and risk_judge.CHANGED_AFTER in echoes["b"]["result"]
     assert len(events(record, "start")) == 1
+
+
+def test_typing_in_a_frame_or_where_the_page_could_not_be_read_is_shown_by_its_length():
+    """The recheck's: a login or card frame's text reached the judge, in its own question and in
+    later ones - as a password field's never does."""
+    for found in ({"host": "shop.test", "frame": True}, None):
+        kind, said_, host = browser.stop(found, "type")
+        shown = _page_shown("browser_type", host or None, {"text": "4111 1111"}, kind, [])
+        assert shown["text_chars"] == 9 and "text" not in shown
+        row = SAW.format(facts=f'on the site it would "{said_}"', end="")
+        assert "4111" not in risk_judge.sent("browser_type", json.dumps({"text": "4111 1111"}), row)
+
+
+def test_what_is_hidden_is_counted_by_the_values_not_by_a_rewriting():
+    """The recheck's: a 3 KB secret-named value beside 3,200 compact numbers was told as "about 1
+    character" - the body rewritten grew by a space a comma."""
+    padded = '{"session":"' + "S" * 3000 + '","pad":[' + ",".join(["1"] * 3200) + "]}"
+    ((_kind, fact),) = _hidden_said("body", padded, web.kept_body(padded))
+    assert fact == SEND_HIDDEN.format(what="body", length=3000)
+    url = "https://x.test/p?token=" + "T" * 500 + "&q=1"
+    assert _hidden_said("address", url, web.kept_url(url)) == [
+        ("send", SEND_HIDDEN.format(what="address", length=500))
+    ]

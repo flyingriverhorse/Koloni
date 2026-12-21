@@ -187,8 +187,30 @@ def _hidden_said(what: str, given: str, kept: str) -> list[tuple[str, str]]:
         return []
     if kept == "***":
         return [("send", SEND_UNREAD.format(what=what, length=len(given)))]
-    hidden = max(1, len(given) - len(kept.replace("***", "")))
-    return [("send", SEND_HIDDEN.format(what=what, length=hidden))]
+    return [("send", SEND_HIDDEN.format(what=what, length=_hidden_chars(given, kept)))]
+
+
+def _hidden_chars(given: str, kept: str) -> int:
+    """How many characters of `given` its kept form hides: of JSON, the values under fields named
+    like secrets (`web._SECRET`) counted themselves - never a difference of two writings, which
+    padding can drive to anything -, of a form or an address (kept letter for letter but the
+    hidden values, each `***`) what the `***`s stand for."""
+    try:
+        data = json.loads(given)
+    except ValueError:
+        return max(1, len(given) - len(kept) + 3 * kept.count("***"))
+    total, left = 0, [data]
+    while left:
+        one = left.pop()
+        if isinstance(one, dict):
+            for name, value in one.items():
+                if web._SECRET.search(name):
+                    total += len(value if isinstance(value, str) else json.dumps(value))
+                else:
+                    left.append(value)
+        elif isinstance(one, list):
+            left += one
+    return max(1, total)
 
 
 def _by(ctx: Ctx) -> str:

@@ -490,9 +490,15 @@ def unshown(name: str, arguments: str) -> str:
 SENDS = ("http_request", "browser_type")
 
 
-# A page step's row (`ToolCall.why_asked`) that says it typed into a password field or one KOLONİ
-# cannot see into (`browser.stop`'s words): what was typed there is shown by its length (`sent`).
-TYPED_HIDDEN = ("type into a password field", "type into a field KOLONİ cannot see into")
+# A page step's row (`ToolCall.why_asked`) that says it typed into a password field, one KOLONİ
+# cannot see into, a frame, or where it could not read the page (`browser.stop`'s words): what was
+# typed there is shown by its length (`sent`).
+TYPED_HIDDEN = (
+    "type into a password field",
+    "type into a field KOLONİ cannot see into",
+    "type inside a frame of the page",
+    "type on the page: KOLONİ could not tell what it reaches",
+)
 
 
 def sent(name: str, arguments: str, row: str | None = None) -> str:

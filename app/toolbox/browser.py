@@ -553,13 +553,17 @@ def _what_js(arg: dict) -> str:
   const form = act.form || null;
   // A key pressed in a field (`press`): what it sends is the form's - its submit control's words,
   // never what was typed into the field.
-  const field = arg.press && act.matches('input, textarea, select');
-  const says = field ? (form && form.querySelector('button:not([type]), button[type=submit], '
-    + 'input[type=submit], input[type=image]')) : act;
+  // (only a control one types into: a button-like input pressed is read by its own words, as a
+  // click; a submit tied from outside by `form=` is in `form.elements`, an image input is not)
+  const field = arg.press && act.matches('textarea, select, input:not([type=button])'
+    + ':not([type=submit]):not([type=image]):not([type=reset])');
+  const SUBMIT = 'button:not([type]), button[type=submit], input[type=submit], input[type=image]';
+  const says = field ? (form && (Array.from(form.elements).find(e => e.matches(SUBMIT))
+    || form.querySelector(SUBMIT))) : act;
   out.words = !says ? '' : [says.innerText, out.password && !field ? '' : says.value,
     says.getAttribute('aria-label'), says.title, says.alt].map(norm).filter(Boolean).join(' / ');
   const submits = 'x' in arg
-    ? act.matches('button:not([type]), button[type=submit], input[type=submit], input[type=image]')
+    ? act.matches(SUBMIT)
     : act.matches('input, button:not([type]), button[type=submit]');
   const method = ('x' in arg && act.formMethod) || (form && form.method) || 'get';
   out.posts = !!form && submits && String(method).toLowerCase() === 'post';

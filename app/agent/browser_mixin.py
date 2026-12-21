@@ -64,11 +64,13 @@ PAGE_KEYS = ("selector", "text", "key", "x", "y", "mark")
 
 
 def _page_shown(
-    name: str, site: str | None, args: dict, hidden: bool, facts: list[tuple[str, str]]
+    name: str, site: str | None, args: dict, kind: str, facts: list[tuple[str, str]]
 ) -> dict:
     """A step on a site's page as its judge is shown it: the tool, the site, then its own
-    arguments (`PAGE_KEYS`) - each text masked and cut (`_shown_cut`), and what was typed into a
-    password field or one KOLONİ cannot see into (`hidden`) by its length only."""
+    arguments (`PAGE_KEYS`) - each text masked and cut (`_shown_cut`), and what was typed where
+    KOLONİ cannot see (`browser.stop`'s `kind`: a password field, a hidden one, a frame or a page it
+    could not read - "sign" of a browser_type) by its length only."""
+    hidden = name == "browser_type" and kind in ("password", "field", "sign")
     shown: dict = {"tool": name, "site": site}
     for key in PAGE_KEYS:
         value = args.get(key)
@@ -283,7 +285,7 @@ class BrowserMixin:
             facts.append(("pays", PAYS))
         if injection.scan(said, "command"):  # (the page's words: a site's, never KOLONİ's)
             facts.append(("orders", TOOL_ORDERS))
-        shown = _page_shown(name, host or None, args, kind in ("password", "field"), facts)
+        shown = _page_shown(name, host or None, args, kind, facts)
         shown["by"] = _by(ctx)
         # (asked each time - what a form sends was typed before it: `keep` None)
         await self._judged(
