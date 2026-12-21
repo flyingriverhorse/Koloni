@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Conversation, FileChange, Project, Run
+from app.levels import FULL_ACCESS
 from app.shapes.schemas import FileChangeDiffOut, FileChangeOut
 from app.shapes.serialize import file_change_out
 from app.workspace import WorkspaceError, for_change, unified_diff
@@ -94,7 +95,9 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     if why := held_by_another(request, project.root_path, change):
         raise HTTPException(409, why)
     try:
-        revert_change(session, for_change(project.root_path, change.path), change)
+        # (a Full access chat's: where its file tools wrote - `never`'s `wide`)
+        wide = conversation.permission_mode == FULL_ACCESS
+        revert_change(session, for_change(project.root_path, change.path, wide), change)
     except (ValueError, ChangeConflict, WorkspaceError) as exc:
         raise HTTPException(409, str(exc)) from None
     # Not the doing of a CLI that is at work in a copy of the project and watched there.

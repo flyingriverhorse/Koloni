@@ -59,7 +59,7 @@ from app.db.settings_models import app_settings
 from app.judge import injection, push_ask
 from app.levels import FULL_ACCESS, refuse_elevated
 from app.llm.model_native import forget_session
-from app.llm.providers import start_level
+from app.llm.providers import list_providers, start_level
 from app.shapes.schemas import (
     ConversationIn,
     ConversationListed,
@@ -207,7 +207,12 @@ def _made(
         _picked(session, conversation, body, own)
     if own and (body is None or body.permission_mode is None):
         # (its model's provider's own default, read this once: over Settings', CLI plan §5a)
-        chosen = session.get(Provider, conversation.provider_id or "")
+        # (no provider chosen: the Models page's first, the one its agents run on)
+        chosen = (
+            session.get(Provider, conversation.provider_id)
+            if conversation.provider_id
+            else next(iter(list_providers(session)), None)
+        )
         conversation.permission_mode = start_level(chosen) or conversation.permission_mode
     # (a default never starts a chat at Full access where KOLONİ runs elevated)
     if conversation.permission_mode == FULL_ACCESS and levels.elevated():

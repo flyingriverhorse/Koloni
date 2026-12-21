@@ -25,6 +25,7 @@ from app.workspace import (
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
+from tests.test_browser_sites import fake  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import STANDING_WRITE, claude_app, standing  # noqa: F401
 from tests.test_claude_native import start as start_native
@@ -285,3 +286,120 @@ def test_a_card_still_waits_at_full_auto_for_the_same_write(
     cid, _run_id = start_native(client, project_dir, provider, "full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     assert [one["status"] for one in snap["file_changes"]] == ["proposed"], snap["file_changes"]
+
+
+def test_a_clis_own_harmful_command_runs_unjudged_and_its_own_push_is_still_held(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    """Its own shell: a line Full auto's judge would refuse runs, its record "not judged: Full
+    access"; its own `git push` is still refused as at Full auto (`CLI_PUSH`: KOLONİ cannot hold
+    what it sends to a look - a push goes by KOLONİ's git tool, the secret scan with it)."""
+    from app.agent.risk_judge_mixin import CLI_PUSH
+    from tests.test_claude_native import HARM_BASH
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse")
+    push = {"tool": "Bash", "input": {"command": "git push"}, "result": "pushed"}
+    client, provider, _ = claude_app([HARM_BASH, push, {"say": "done"}])
+    cid, run_id = start_native(client, project_dir, provider, FULL)
+    snap = wait_run(client, cid, run_id)
+    harm, pushed_ = snap["commands"]
+    assert harm["status"] == "exited" and harm["judged"]["why"] == NOT_JUDGED, harm
+    assert pushed_["status"] == "refused" and CLI_PUSH in pushed_["judged"]["why"], pushed_
+    assert asked == [] and snap["questions"] == []
+
+
+def test_a_role_without_the_tile_and_a_tool_switched_off_stay_so_at_full_access(
+    make_client, wait_run, project_dir
+):
+    from tests.test_lead_tiles import WRITERS, lead_tiles, no_writes
+    from tests.test_spawn import begin, names
+
+    sent = {"method": "POST", "url": "https://example.com/hook", "body": "{}"}
+    client, model = make_client(
+        [
+            step(call("write_file", {"path": "made.txt", "content": "x"}, "w")),
+            step(call("http_request", sent, "h")),
+            text("done"),
+        ]
+    )
+    lead_tiles(client, no_writes())
+    off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=OWN)
+    assert off.status_code == 200, off.text
+    cid, run_id = begin(client, project_dir, mode=FULL, content="write it and tell the hook")
+    snap = wait_run(client, cid, run_id)
+    offered = set(names(model.tool_args[0]))
+    assert not WRITERS & offered and "http_request" not in offered
+    assert [c["status"] in ("failed", "denied") for c in snap["tool_calls"]] == [True, True], snap
+    assert not (project_dir / "made.txt").exists()
+
+
+@pytest.mark.judge
+def test_a_page_step_on_an_ask_first_site_runs_unjudged_at_full_access(
+    fake,  # noqa: F811
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    from tests.test_browser_sites import LOGIN, PUBLIC, _allow, _go, _served, _setup
+    from tests.test_judge_scenarios import judged
+
+    monkeypatch.setattr("app.toolbox.web.resolve", lambda host: [PUBLIC])
+    server, url = _served(LOGIN)
+    make, held = judged(judging, [said("risky")])
+    try:
+        client, _pid, cid = _setup(
+            make,
+            project_dir,
+            [
+                step(call("browser_open", {"url": url}, "b1")),
+                step(call("browser_click", {"text": "Sign in"}, "b2")),
+                text("done"),
+            ],
+            FULL,
+        )
+        _allow(client, cid, "site.test", ask_first=True)
+        snap = wait_run(client, cid, _go(client, cid))
+    finally:
+        server.shutdown()
+    rows = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert [rows[one]["status"] for one in ("b1", "b2")] == ["succeeded", "succeeded"], [
+        rows[one]["result"] for one in ("b1", "b2")
+    ]
+    assert all(rows[one]["why_asked"].endswith(NOT_JUDGED) for one in ("b1", "b2")), rows
+    assert held["judge"].calls == []
+
+
+def test_every_carrier_of_the_level_shown_refuses_a_full_access_chat_shown_as_full_auto():
+    """Gate 3: a message, Send again, a plan's approval and a question's answer carry the level
+    shown (`shown_level`) to the one `refuse_above_shown`; the order is Full auto < Full access."""
+    from fastapi import HTTPException
+
+    from app.api.conversations import refuse_above_shown
+    from app.db.models import Conversation
+
+    with pytest.raises(HTTPException) as refused:
+        refuse_above_shown(Conversation(permission_mode=FULL), "full_auto")
+    assert refused.value.status_code == 409
+    refuse_above_shown(Conversation(permission_mode="full_auto"), FULL)
+    refuse_above_shown(Conversation(permission_mode=FULL), FULL)
+    refuse_above_shown(Conversation(permission_mode=FULL), None)  # (a script: as before)
+
+
+def test_a_cli_session_is_started_anew_when_the_level_changes():
+    """Gate 7: the level is in what a CLI's session is kept under - another level, another
+    session (Codex's thread; Claude Code's and Copilot's alike: `_under`)."""
+    from types import SimpleNamespace
+
+    from app.llm.model_native import CodexNativeClient
+
+    me = SimpleNamespace(home="h", _model="m")
+    under = [
+        CodexNativeClient._under(me, "m", "/r", (), (), (), level)  # type: ignore[arg-type]
+        for level in ("full_auto", FULL)
+    ]
+    assert under[0] != under[1]

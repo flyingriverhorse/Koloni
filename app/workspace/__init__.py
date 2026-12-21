@@ -622,11 +622,11 @@ def named_folders(text: str) -> list[Path]:
     return found
 
 
-def for_change(root: str | Path, path: str) -> "Workspace":
+def for_change(root: str | Path, path: str, wide: bool = False) -> "Workspace":
     """Where a recorded change is: the project, or - for a file outside it, by its full path - its
-    folder too, as the file tools saw it (`judged`: a place never opened stays shut)."""
+    folder too, as the file tools saw it (`judged`: a place never opened stays shut; `wide`)."""
     outside = [Path(path).parent] if Path(path).is_absolute() else []
-    return Workspace(root, also=outside, judged=True)
+    return Workspace(root, also=outside, judged=True, wide=wide)
 
 
 def _as_written(rel: str) -> None:
