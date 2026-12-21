@@ -83,9 +83,10 @@ Some ways in open a tab of their own:
 
 - **The greeting** and one line: how many things wait for your word. Over the greeting, "Ready for
   you · this project" while it shows the open project's.
-- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**, **Web request**, **New agent**, **New skill**,
-  **Outside the folder**, **Plan**, **Take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
-  proposal** or **Suggestion** (a **Command** row is gone since 0.2.1: a command waits on no card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
+- **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**,
+  **Outside the folder**, **Plan**, **Take in**, **Ready to take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
+  proposal** or **Suggestion** (**Command**, **Web request**, **New agent** and **New skill** are gone since 0.2.1: none of
+  them waits on a card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
   own question ("Coder asks" for a request of an agent's, and on a question an earlier version put to
   you - a sub-agent's question goes to the Orchestrator since 0.2.1), "for Coder" on KOLONİ's own card about it, such as its work waiting for
   **Take in**. Each says how long it has waited, and has **Open chat** to go to its chat.
@@ -144,7 +145,7 @@ What waits:
 
 | Card | Buttons | When |
 |---|---|---|
-| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | A CLI run **Native** wants to write a file that asks: one that steers agents, or with a reason of its own. KOLONİ's own file tools and a command wait on no card since 0.2.1: Full auto's judge looks at them ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). |
+| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | A CLI run **Native** wants to write a file that asks: one that steers agents, or with a reason of its own. Also a file you attached with **Save these to the project too** whose name steers agents (`AGENTS.md`). KOLONİ's own file tools and a command wait on no card since 0.2.1: Full auto's judge looks at them ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). |
 | **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A CLI run **Native** reaches a path outside the project with its own tools. KOLONİ's own file tools never ask: Full auto's judge decides ([which](permissions.md#a-read-outside-the-project)). |
 | **Read a secret file?** | **Allow once**, **Reject** | A CLI run **Native** reads a `.env` file, a key or a similar file with its own tools. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |

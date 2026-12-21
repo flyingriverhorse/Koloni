@@ -11,8 +11,8 @@ Do not open a public issue: until it is fixed, anyone could use it. Report it pr
 Only the maintainers see it. The fix is prepared there in private; once a release carries it, the
 advisory is published and you are credited unless you ask not to be.
 
-What to report: an agent writing, running or reaching the network where your
-[permission level](../use/permissions.md) says it must ask; another site driving KOLONİ; KOLONİ's
+What to report: an agent doing what [never runs](../use/permissions.md#what-never-runs), or a step
+[Full auto's judge](../use/permissions.md#full-autos-judge) should have been asked about running unasked; another site driving KOLONİ; KOLONİ's
 own data, keys or CLI sign-ins reachable from a project; a provider key shown in the page, a log or an
 export. The limits the [Security model](model.md) names are known; a way around a check it says holds
 is a vulnerability.

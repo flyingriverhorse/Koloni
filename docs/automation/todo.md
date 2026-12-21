@@ -37,8 +37,7 @@ stand alone. A story's **Add** adds that story; **✕** drops a task; **Add
 all** adds the rest. The tasks are yours and to do, as if you had typed them. Nothing is saved until you
 add it. **Plan it in a chat** works the other way: it opens a chat in the project whose first message
 asks for the Hive keeper. The Hive keeper reads the project and adds tasks to the list, each a row of
-Decided for you. That chat starts at Full auto, the lowest level, whatever Settings say - its first message is KOLONİ's,
-sent for you - with Plan first and model as Settings › How agents work ›
+Decided for you. That chat starts at Full auto - its first message is KOLONİ's, sent for you - with Plan first and model as Settings › How agents work ›
 [A new chat starts with](../settings.md#a-new-chat-starts-with) say.
 
 ![Work's To-do tab: a rough note in its box, and under it the stories and tasks the model wrote from it, each story with Add and each task with a cross to drop it](../images/todo-draft.png)
@@ -97,8 +96,7 @@ yet" beside **Done**.
 Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
 under Decided for you shows the one before ("was: …").
 
-It cannot change the status of a task you marked
-done, or move one at done? (its **Done?** card is yours); **doing** starts nothing. A task you wrote whose
+It cannot move a task at done? (its **Done?** card is yours); **doing** starts nothing. A task you wrote whose
 words an agent changed since is no longer handed on as "written by you": `read_backlog` says an agent
 changed them. An agent's assessment that reads like orders
 is kept and marked the same way, and the chat warns you. Reading the list, it

@@ -91,9 +91,8 @@ and what was not run, and each command's row shows how it ended. See
 [Working copies and Take in](../use/workspace.md).
 
 What the Orchestrator writes itself, and an agent's work where git can hold no branch here (a repository with no
-commit yet, a very large project), goes into your folder as it is written - with no card, except for a file that
-steers agents (`.claude/`, `.github/`, …; `AGENTS.md` alone does not ask) - and **Revert** on its row in **Changes**
-puts it back. (Settings' **Who changes the files** is gone since 0.2.1: the Orchestrator's own Tools tiles say
+commit yet, a very large project), goes into your folder as it is written - with no card; a file that steers agents (`.claude/`, `.github/`, …; not
+`AGENTS.md` alone) goes to Full auto's judge first - and **Revert** on its row in **Changes** puts it back. (Settings' **Who changes the files** is gone since 0.2.1: the Orchestrator's own Tools tiles say
 whether it writes - [upgrade notes](../reference/upgrade-notes.md#021).)
 
 While something waits for you, the project's tab above the canvas turns orange, and **Work** on the
@@ -101,7 +100,8 @@ rail counts it, so you can do something else meanwhile.
 
 ## Next
 
-- [Permission levels](../use/permissions.md): what runs, what Full auto's judge looks at and what still asks.
+- [Permission levels](../use/permissions.md): what runs, what Full auto's judge looks at and what still
+  waits on a card.
 - [Memory](../memory.md): what KOLONİ remembers between chats.
 - [Settings](../settings.md): one list, the same in every project and chat; a project's own things are on its
   [Project page](../use/project-page.md).

@@ -48,11 +48,11 @@ Your click starts the work, and it runs as a message you write does (0.2.0):
   rounds). Say "run the tests" and it does. See [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 - Whose words count: the request you typed - the message the plan answers - is your word in the
   work, as a message is in a plain chat: "Add a CSV export and push it to origin." lets the push go
-  at Full auto as it would there (Full auto's judge and the push question, both). The plan's words
+  at Full auto as it would there ([one key](permissions.md#two-keys-for-a-push), the push question). The plan's words
   are the model's, even once you approve them, and so is an edit you make to the plan before
   approving it: a push, a pull request, a role the plan names or a line it says to keep as a
   preference rests on nothing the plan says - say it in the chat instead. A push nobody typed for
-  waits on its card for your click - in an answer an agent's report woke too, which waits on it.
+  is refused, the Orchestrator told why - in an answer an agent's report woke too.
 
 ## On the canvas
 

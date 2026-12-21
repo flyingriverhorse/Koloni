@@ -306,9 +306,8 @@ In a project that is a git repository the Orchestrator has one tool, **git**, fo
 one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `revert`
 (one new commit that takes a commit of the branch's history out again), `branch`
 (switch to a branch, or make one
-where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`,
-`stash` (save, list, apply, pop, drop)
-(open one of the branch, once it is pushed, with your own `gh`) and `pr_comments` (one pull request's
+where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`
+(open one of the branch, once it is pushed, with your own `gh`), `stash` (save, list, apply, pop, drop) and `pr_comments` (one pull request's
 reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
 
 It is held as a command is. For each action KOLONİ itself writes the command line it stands for -
@@ -371,8 +370,8 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
   turns them as it stages: that is done the same way - but a file with a CR that has no LF after it git keeps as it
   is, and it is not staged so).
 
-Then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which you are asked
-about), or a question to you. Where one call stages one file and refuses another, its answer says which stay
+Then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which Full auto's
+judge looks at), or a question to you. Where one call stages one file and refuses another, its answer says which stay
 staged and that a patch must hold only the refused file - one that also covers a file staged there does not
 apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
 
@@ -431,8 +430,7 @@ Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `d
 writes a ref: a `reference-transaction` hook would run) - and never sets aside or brings back anything
 in `.koloni/`. Your repository's `filter` programs (clean and smudge) and merge drivers do run, as at
 its `stage`. As the bar's, it does not set aside or bring back while another agent works in the
-project, one of the Orchestrator's own too, or while a finished copy waits for your **Take in** - and
-it says so before any card is shown, so you are not asked for a yes that would be refused. The
+project, one of the Orchestrator's own too, or while a finished copy waits for your **Take in** - and it says so before the judge is asked. The
 Orchestrator is told who is at work, that its work is in the project's folder, and to try the stash
 once that agent has finished or to stop it first. A `drop` is done all the same: it takes no file out
 of the folder.
@@ -462,8 +460,7 @@ What no level and no word of yours opens for the tool:
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
-  Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before 0.2.1's k-push-4
-  none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
+  Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before, none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
   a branch or remote whose name is not a plain name is yours to push.
 - In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".

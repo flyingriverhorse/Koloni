@@ -2,11 +2,11 @@
 
 An MCP server is a program on this machine that gives agents more tools. "A server runs with your
 rights on this machine": it can read and write files anywhere you can, and reach the network.
-KOLONİ's cards do not stand between a server and your machine; they stand between an agent and the
+KOLONİ does not stand between a server and your machine; Full auto's judge stands between an agent and the
 server's tools.
 
-Servers are on the Tools page, tab **Servers**: "Programs that give agents more tools. A new one asks
-before every call until you trust it." The tab says how many servers are watched ("2 watching").
+Servers are on the Tools page, tab **Servers**: "Programs that give agents more tools. Full auto's judge
+looks at every call of a new one until you trust it." The tab says how many servers are watched ("2 watching").
 
 ![The Servers tab: one server whose trust a reading took back, one watched, one trusted, each a card with its cell](../images/tools-servers.png)
 
@@ -96,7 +96,7 @@ with a ✓. A choice changes only when you press another: arrow keys move nowher
 
 | Choice | What it does |
 |---|---|
-| **Runs without asking** | For a trusted server, it runs always, Full auto too, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still asks, and is not green. |
+| **Runs without asking** | For a trusted server, it runs always, Full auto too, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still goes to the judge, and is not green. |
 | **Ask** | Full auto's judge looks at each call first, in your place, told you marked it so ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Its fine runs the call; its risky refuses it. |
 | **Off** | No agent is given it. |
 

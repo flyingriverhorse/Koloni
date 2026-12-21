@@ -111,9 +111,9 @@ tools, and the commands it runs itself, counted apart), and told only with the r
 KOLONİ's tools: between those KOLONİ cannot reach it, and one that calls none again hears it only
 when it is run again.
 
-A sub-agent that asks the same question again, with the same words and choices, is not asked a third
-time: it is told the answer stands, the same words each time - counted as any repeated failure (a
-chip at the third, a word at the fifth); it goes on
+A sub-agent that asks the same question again, with the same words and choices, after it was asked twice is
+told the answer stands, the same words each time. Those answers are counted as any repeated result: the
+chip comes at the third time it is told so, the word to it and its opener at the fifth. It goes on
 ([The same question again](../automation/answering-for-you.md#the-same-question-again)).
 
 #### What the Orchestrator sees at any time { #what-the-orchestrator-sees-before-that }
