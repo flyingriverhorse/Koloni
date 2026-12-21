@@ -141,7 +141,8 @@ run on a leave you gave before ("KOLONİ did not run this: …, and nobody is he
 | `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search - runs as any read; a write, a delete or a program run there is not run |
 | Everything else: `rules.md`, `knowledge/`, KOLONİ's own `browser/` and `images/`, and an older KOLONİ's `tmp/`, `recipes/` and `shared/` | A read goes to the judge ("it reads .koloni, the folder's KOLONİ rules and settings"); a change is not run |
 
-Each worktree and copy is one agent's work: that agent works in it as its own folder. A search told to pass `.koloni`
+Each worktree and copy is one agent's work: that agent works in it as its own folder. Where KOLONİ cannot tell where
+a line's shell stands and the line goes into a worktree or copy to look there, the judge is told so. A search told to pass `.koloni`
 by (`rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `| grep -v .koloni`) does not name it. KOLONİ gives agents
 no scratch folder of their own (0.2.1: `.koloni/tmp/` is `.koloni` as the rest): an agent's temporary files go where
 its model puts them - in the project they show in git status and on its branch card, as any new file; add a

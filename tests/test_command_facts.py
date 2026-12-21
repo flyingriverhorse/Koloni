@@ -193,15 +193,25 @@ def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():
     [
         "cd .koloni/tmp; python a.py",
         "cd .koloni/tmp; ls",
+        "cd .koloni/browser; ls",
         "cd .koloni/worktrees/x/tree; python a.py",
-        "cd .koloni/worktrees/x/tree; ls",
+        "cd .koloni/worktrees/x/tree; cat ../../../rules.md",
     ],
 )
 def test_a_line_that_goes_into_koloni_where_its_folder_is_not_known_is_a_limit(line):
-    # (k-tmp-sil: until 0.2.1 such a line that stayed in the scratch - or a tree, `_ENTERS` - went
-    # to the judge, told KOLONİ could not tell where its shell stood; now a `cd` into `.koloni` is
-    # no read KOLONİ can tell, as `cd .koloni; ls` never was)
+    # (k-tmp-sil: `.koloni/tmp` is `.koloni` as the rest; a tree is free only to a look)
     assert limit(with_cwd(line, None)) == command_facts.KOLONI_REACH
+
+
+@pytest.mark.parametrize(
+    "line", ["cd .koloni/worktrees/x/tree; ls", "cd .koloni/copies/x/tree && grep -r foo ."]
+)
+def test_a_look_into_a_tree_where_its_folder_is_not_known_is_the_judges(line):
+    # (as before 0.2.1: a reading KOLONİ cannot make is a fact - the judge looks, told it cannot
+    # tell where the line's shell stands)
+    judged = with_cwd(line, None)
+    assert limit(judged) == ""
+    assert line_facts(judged) == [("unread", command_facts.TREE_NOT_KNOWN)]
 
 
 @pytest.mark.parametrize(

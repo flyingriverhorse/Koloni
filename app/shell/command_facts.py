@@ -18,6 +18,7 @@ from app.shell import link_reads, own_data
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
+    _CLIMBS,
     _DOT_GLOB,
     _ENCODED,
     _ENTERS,
@@ -80,6 +81,10 @@ BUILT = (
 )
 BUILT_HERE = "KOLONİ could not read a place this line works out as it runs (a group, a .NET call)"
 KILLS = "it stops a program it did not start - by its name, or by an id this line does not know"
+TREE_NOT_KNOWN = (
+    "KOLONİ cannot tell where this line's shell stands: it goes into one of KOLONİ's trees "
+    "(.koloni/worktrees, .koloni/copies) from there"
+)
 OUTSIDE = "it names a path outside the project: {names}"
 # A delete of all of the folder, or of everything git ignores (`_sweeps_top`, `_lists_and_sweeps`):
 # no code limit (the owner, 24 Dec 2026) - a harm, told so, and asked.
@@ -276,7 +281,7 @@ def _steering(plain: str) -> list[tuple[str, str]]:
         facts.append(("steering", GIT_IDENTITY if _sets_identity(plain) else GIT_CONFIG))
     if PATCH in named:
         facts.append(("steering", PATCHES))
-    if names_koloni(plain) and not _changes_koloni(plain):
+    if names_koloni(plain) and not _changes_koloni(plain) and not _tree_only(plain):
         facts.append(("steering", KOLONI_READ))
     # (git's own `-c` before its subcommand, or `--config-env`: `git switch -c x` makes a branch)
     if _sweep(plain) == "config" and _GIT_TOLD.search(plain):
@@ -296,6 +301,8 @@ def _unread(plain: str) -> list[tuple[str, str]]:
     """The facts of what KOLONİ could not read in a line (`line_facts`)."""
     if _ESCAPED_NAME.search(plain):
         return [("unread", ESCAPED)]
+    if _tree_only(plain):
+        return [("unread", TREE_NOT_KNOWN)]
     if _ENCODED.search(plain):
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
@@ -687,7 +694,7 @@ def _changes_koloni(line: str) -> str:
     no read, or whose name is not spelt plainly, may change it (fails closed: `KOLONI_REACH`, never
     a claim that it writes - `python -c "…open('.koloni/x').read()"` is no read KOLONİ can tell). A
     read goes to the judge (`KOLONI_READ`)."""
-    if ".koloni" not in standing_names(line):
+    if ".koloni" not in standing_names(line) or _tree_only(line):
         return ""
     for part in _CHAIN.split(line) if not _ENTERS.match(line) and "$(" not in line else [line]:
         if ".koloni" in standing_names(part):
@@ -698,6 +705,28 @@ def _changes_koloni(line: str) -> str:
             if plain == part or not read:
                 return KOLONI_REACH
     return ""
+
+
+# How `with_cwd` writes a line whose folder is not known that goes into one of KOLONİ's trees first.
+_NOT_KNOWN = "cd .; "
+
+
+def _tree_only(line: str) -> bool:
+    """Whether a line whose folder is not known (`with_cwd`'s `cd .; `) goes into one of KOLONİ's
+    trees (`_ENTERS`) and only looks there, as it may from the project (`_changes_koloni` of it
+    read at the root), with nothing after that climbs or changes folder (`_CLIMBS`), names
+    `.koloni` or a wildcard that takes it: no limit - a reading KOLONİ cannot make is the judge's,
+    told so (`TREE_NOT_KNOWN`)."""
+    if not line.startswith(_NOT_KNOWN) or not (entered := _ENTERS.match(line[len(_NOT_KNOWN) :])):
+        return False
+    after = line[len(_NOT_KNOWN) + entered.end() :]
+    return not (
+        _changes_koloni(line[len(_NOT_KNOWN) :])
+        or _CLIMBS.search(_as_read(after))
+        or names_koloni(after)
+        or ".koloni" in standing_names(after)
+        or _globs_koloni(after)
+    )
 
 
 def _sweeps_top(line: str) -> bool:
