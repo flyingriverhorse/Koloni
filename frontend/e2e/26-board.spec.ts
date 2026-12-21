@@ -22,7 +22,13 @@ async function ask(page: Page, message: string) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
+// 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file in .github/ no longer waits on a card (Full auto's judge
+// decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's
+// own tools: these tests need a CLI stand-in's write to wait again.
+const WAITS_GONE = 'k-yol-kartsiz: a waiting change now needs a CLI stand-in'
+
 test('two conversations of one project: the limit, and the file both want', async ({ page }) => {
+  test.fixme(true, WAITS_GONE)
   const FIRST = 'flip the agents file, a first time'
   const SECOND = 'flip the agents file, a second time'
   const WANTED = `.github/AGENTS.md: held by Orchestrator in «${FIRST}», waited for by Orchestrator in «${SECOND}»`

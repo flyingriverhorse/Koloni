@@ -60,6 +60,11 @@ const sizeNote = (result: string, seconds: ReturnType<typeof commandSeconds>) =>
   </div>
 )
 
+/** What KOLONİ saw of a file step it put to Full auto's judge, and how it ended (`ToolCall.why_asked`, 0.2.1's
+ *  k-yol-kartsiz: no card) - an old card's reason (a CLI's) is not shown here. */
+export const SAW = 'KOLONİ saw: '
+const sawOf = (call: ToolCall) => (call.why_asked?.startsWith(SAW) ? call.why_asked : null)
+
 /** The picture of a step, small under it: a click puts it beside the chat. */
 const shotButton = (call: ToolCall, shot: string, cid: string) => (
   <button
@@ -119,6 +124,7 @@ export function ToolRow({ call, waits = null, sized = false, icon }: Props) {
   const [open, setOpen] = useState(false)
   const { label, color, mark, summary, pill } = lookOf(call, waits, icon)
   const answered = webNote(call)
+  const saw = sawOf(call)
   const cid = useApp(s => s.conv?.conversation.id)
   const shot = shotOf(call)
   const seconds = commandSeconds(call)
@@ -134,6 +140,7 @@ export function ToolRow({ call, waits = null, sized = false, icon }: Props) {
       </button>
       {/* A search or a request: which way answered, without opening the row. */}
       {answered && <div className="tool-row-note mono muted">{answered}</div>}
+      {saw && <div className="tool-row-note muted">{saw}</div>}
       {sized && call.result !== null && sizeNote(call.result, seconds)}
       {/* The agent's screenshot (slice 51), or the image it looked at (28e): small under the step; a click puts it beside the chat, as `show` does. */}
       {shot && cid && shotButton(call, shot, cid)}

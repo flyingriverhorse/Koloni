@@ -51,7 +51,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Write files',
     line: 'create or replace',
     hint: 'create or replace files',
-    asks: true,
+    // (0.2.1's k-yol-kartsiz: no card - a step outside the ordinary is Full auto's judge's)
   },
   {
     name: 'edit_file',
@@ -59,7 +59,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Edit files',
     line: 'change parts',
     hint: 'change parts of files',
-    asks: true,
+    // (0.2.1's k-yol-kartsiz: no card - a step outside the ordinary is Full auto's judge's)
   },
   {
     name: 'show',
@@ -191,15 +191,6 @@ export const ROLE_TOOLS: RoleTool[] = [
     // (k-soru: a sub-agent's question goes to the Orchestrator; only the Orchestrator's own is your card.)
     line: 'the Orchestrator’s to you, an agent’s to the Orchestrator',
     hint: 'ask questions - the Orchestrator’s come to you on a card, an agent’s go to the Orchestrator',
-  },
-  {
-    name: 'ask_folder',
-    group: 'Files',
-    label: 'Ask for a folder',
-    line: 'outside the project, on a card',
-    hint: 'ask you, on a card, for a folder outside the project to read or write in',
-    // (Always a card: app/agent/__init__.py.)
-    asks: true,
   },
   {
     name: 'message_agent',

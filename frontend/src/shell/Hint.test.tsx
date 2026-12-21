@@ -207,18 +207,12 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       render(
         <>
           {card('read_file', '{"path":".env"}', 'This is a secret file.')}
-          {card(
-            'edit_file',
-            '{"path":"C:/Users/me/.codex/config.toml"}',
-            'It is Codex’s settings for this whole computer.',
-          )}
           {card('ask_secret', '{"name":"API_KEY"}')}
         </>,
       )
     },
     [
       /agy started to only read does not ask\. A script that does not name the file can still read it, unless/,
-      /and refused when nobody is watching\. A key in it is a secret\. One KOLONİ knows by its shape is hidden from the model\./,
       /a command you approve can still print it encoded, send it, or write it to a file/,
     ],
   ],
@@ -340,21 +334,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
             onDecide={vi.fn()}
           />
           <OutsideApproval
-            call={toolCall('f', 'r', 'ask_folder', 'pending', '{"path":"D:/s","access":"read","why":"schemas"}', {
-              outside_folder: 'D:/s',
-            })}
-            who="Lead"
-            onDecide={vi.fn()}
-          />
-          <OutsideApproval
             call={toolCall('w', 'r', 'edit_file', 'pending', '{"path":"C:/m/b.md"}', { outside_folder: 'C:/m' })}
-            who="Lead"
-            onDecide={vi.fn()}
-          />
-          <OutsideApproval
-            call={toolCall('g', 'r', 'ask_folder', 'pending', '{"path":"E:/t","access":"write","why":"output"}', {
-              outside_folder: 'E:/t',
-            })}
             who="Lead"
             onDecide={vi.fn()}
           />
@@ -372,8 +352,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       /“Allow this site” lets every chat of this project open it without asking/,
       /“Always” is for GET to https:\/\/example\.com only: this scheme, host and port\./,
       /“Allow reading this folder” lets this conversation read there from now on/,
-      /^Read only: a change there is asked about every time\. “Add to this chat”: no agent in this chat asks again/,
-      /^Read and write: as in the project, at this chat’s permission level\. “Add to this chat”: no agent in this chat asks again/,
       /“Allow changes in this folder” lets this conversation work there from now on/,
       /Discard deletes that folder\./,
       /Tester made these in a working copy of its own\. Until you decide it holds these files/,
