@@ -783,7 +783,8 @@ def rewritten(task: BacklogTask, fields: set[str]) -> None:
         return
     done = (task.po or {}).get("done") or {}
     left = [getattr(task, one) for one in SIZES if one not in fields]
-    orders = injection.scan("\n".join(filter(None, [*left, task.assessment, done.get("evidence")])))
+    words = [*left, task.assessment, done.get("evidence")]
+    orders = injection.scan("\n".join(str(one) for one in words if one))
     po = {key: value for key, value in (task.po or {}).items() if key != "injection"}
     task.po = ({**po, "injection": orders} if orders else po) or None
 
