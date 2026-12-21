@@ -7,7 +7,7 @@ async function ask(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
-test('the user puts a provider in the team guide, the lead picks it for a sub-agent, and the card says so', async ({
+test('the user puts a provider in the team guide, the lead picks it for a sub-agent, and its record says so', async ({
   page,
 }) => {
   await openFreshConversation(page)

@@ -182,11 +182,9 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with Longest command (minutes)](images/settings-project.png)
+![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes), Hide secret files from commands and Planted test key (canary)](images/settings-project.png)
 
-*Settings at **When you're asked** (the picture is from before 0.2.1: its head now reads "A chat keeps only its own Plan
-first and model.", it still shows **Opening a sub-agent**, gone in 0.2.1 - nothing asks before a sub-agent opens -, and a
-choice under **More** for a risky command, which is always refused now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+*Settings at **When you're asked**; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
