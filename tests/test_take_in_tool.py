@@ -644,7 +644,6 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "spawn_approval": "never",
         },
         headers=OWN,
     )

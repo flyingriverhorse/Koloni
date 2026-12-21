@@ -47,7 +47,7 @@ def test_there_is_one_notebook_for_the_whole_turn(make_client, wait_run, project
             "Tester": [read("rt"), text("tested")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert [p["content"] for p in posted(client, cid)] == ["hello.py is mine", "for all of you"]
     assert not {"team_id", "team", "everyone"} & set(posted(client, cid)[0])
@@ -84,7 +84,7 @@ def test_an_agent_discuss_was_refused_at_work_is_said_to_its_asker_once_it_can_j
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = until(
         client,
         cid,
@@ -129,7 +129,7 @@ def test_an_agent_with_discuss_opens_a_discussion(make_client, wait_run, project
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (opened,) = [t for t in snap["tool_calls"] if t["name"] == "discuss"]
     assert opened["status"] == "succeeded", opened
@@ -152,7 +152,7 @@ def test_without_its_tile_an_agent_has_neither_discuss_nor_post_note(
         client.patch(f"/api/roles/{coder['id']}", json={"tools": without}, headers=OWN).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     (offered,) = [
         {tool["function"]["name"] for tool in tools or []}
@@ -259,9 +259,7 @@ def test_the_note_names_what_was_done_and_never_says_the_user_asked_where_they_d
             ],
         }
     )
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content=ASKED
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content=ASKED)
     wait_run(client, cid, run_id)
     (note,) = koloni_notes(client, cid)
     assert note["content"].splitlines() == [

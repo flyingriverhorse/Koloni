@@ -635,7 +635,7 @@ def test_a_sub_agent_on_a_branch_is_told_its_worktrees_path_and_a_lead_the_proje
     _made, record, _ = server(client, tmp_path, free=True)
     give(client, "Lead", "fake")
     give(client, "Coder", "fake")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     tree = worktree_of(client, snap, "Coder")
@@ -689,7 +689,7 @@ def test_a_cli_session_on_a_branch_is_told_its_worktrees_path(
     give(client, "Lead", "fake")
     give(client, "Coder", "fake")
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
-    cid, run_id = begin_on(client, project_dir, None, "full_auto", spawn_approval="never")
+    cid, run_id = begin_on(client, project_dir, None, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     tree = worktree_of(client, snap, "Coder")

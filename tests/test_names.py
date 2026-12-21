@@ -72,7 +72,7 @@ def test_a_role_from_before_is_shown_clean_and_its_agents_are_named_clean(
             Role(name=stored, description="Writes docs", instructions="", tools=["read_file"])
         )
         session.commit()
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     offered = next(t for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent")
     assert "\n- Doc writer — Writes docs" in offered["function"]["description"]

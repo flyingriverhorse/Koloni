@@ -75,7 +75,6 @@ def begin(client, project_dir, provider, mode="full_auto", lead=None):
             f"/api/conversations/{cid}",
             json={
                 "permission_mode": mode,
-                "spawn_approval": "never",
                 "provider_id": lead["id"] if lead else None,
             },
         ).status_code
@@ -364,7 +363,7 @@ def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_th
     second = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{second}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
     )
     other = client.post(f"/api/conversations/{second}/messages", json={"content": "go"}).json()[
         "run"

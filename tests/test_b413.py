@@ -231,7 +231,7 @@ def test_a_siblings_change_does_not_start_a_circling_agents_counts_again(
             ],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
     assert (
@@ -248,7 +248,7 @@ def test_its_own_change_starts_its_counts_again(make_client, wait_run, project_d
     client, _model = make_client(
         {"Lead": [spawn("Coder"), text("back")], "Coder": [*own, step(GONE), text("done")]}
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert agent(snap, "Coder")["sign"] is None, agent(snap, "Coder")["sign"]
 
@@ -271,7 +271,7 @@ def fails(n):  # (the same failing call, n times)
 
 def coder_circling(make_client, project_dir, coder, mode="full_auto"):
     client, model = make_client({"Lead": [spawn("Coder"), text("the Coder could not")], **coder})
-    cid, run_id = begin(client, project_dir, mode=mode, spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode=mode)
     return client, model, cid, run_id
 
 
@@ -358,7 +358,6 @@ def test_an_unattended_turns_sub_agent_is_not_stopped_either(make_client, wait_r
         }
     )
     pid, _ = backlog_setup(client, project_dir, "one")
-    assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
     auto(client, pid, True)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
     cid, _run_id = first_run(client, pid)
@@ -418,7 +417,7 @@ def test_a_session_cli_sub_agent_is_told_with_its_koloni_calls_result_and_goes_o
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
     ) as client:
         client.headers["Origin"] = OWN["Origin"]
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto")
         snap = wait_run(client, cid, run_id, timeout=30)
     # told with its 5th call's result, once; all its 20 calls run
     assert told("read_file") in cli.coder[signs.AGAIN_AT - 1], cli.coder
@@ -460,7 +459,7 @@ def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_told(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
     ) as client:
         client.headers["Origin"] = OWN["Origin"]
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto")
         snap = wait_run(client, cid, run_id, timeout=30)
     # (its first read is new: the five in a row are its 2nd to 6th messages; told with the 6th
     # call's result, once - and all its 20 calls run)
@@ -871,7 +870,6 @@ def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
     ) as client:
         clock = client.app.state.runner.call_later = HeldClock()
         pid, _ = backlog_setup(client, project_dir, "one")
-        assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
         auto(client, pid, True)
         assert model.first.wait(scaled(20)), "the Coder never made its first call"
         cid, run_id = first_run(client, pid)
@@ -915,7 +913,6 @@ def test_a_sub_agents_own_clock_keeps_no_unattended_turn_alive(
     ) as client:
         clock = client.app.state.runner.call_later = HeldClock(agents=True)
         pid, _ = backlog_setup(client, project_dir, "one")
-        assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
         auto(client, pid, True)
         assert model.first.wait(scaled(20)), "the Coder never made its first call"
         cid, run_id = first_run(client, pid)

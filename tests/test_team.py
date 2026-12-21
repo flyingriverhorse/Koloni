@@ -133,7 +133,7 @@ def test_an_agent_opens_a_sub_agent_on_the_model_it_picked(team, wait_run, proje
         [step(pick("Reviewer", " fast ", "deep", task="Look hard", why=WHY)), text("done")],
         [text("looked hard")],
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
 
     lead, reviewer = snap["agents"]
@@ -177,7 +177,7 @@ def test_a_default_model_that_is_not_in_the_list_cannot_be_named(team, wait_run,
         [text("ok")],
         default_model="base",
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "failed" and 'You can choose: "quick", "deep"' in said, said
@@ -276,7 +276,7 @@ def test_never_ask_does_not_ask_about_a_pick_either(team, wait_run, project_dir)
     client, _default, fast = team(
         [step(pick("Coder", "Fast", why=WHY)), text("done")], [text("ok")]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["status"] == "completed" and len(fast.calls) == 1
 
@@ -300,7 +300,7 @@ def test_a_provider_that_is_not_in_the_guide_cannot_be_picked_however_it_is_spel
     team, wait_run, project_dir, name
 ):
     client, default, _fast = team([step(pick("Reviewer", name)), text("did it myself")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "failed" and len(snap["agents"]) == 1
@@ -325,7 +325,7 @@ def test_a_model_must_be_one_the_user_listed_exactly(team, wait_run, project_dir
             text("gave up"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     said = [result for _status, result in results(snap)]
     assert [status for status, _result in results(snap)] == ["failed"] * 6
@@ -345,7 +345,7 @@ def test_with_nothing_ticked_nothing_can_be_picked(team, wait_run, project_dir):
     client, default, fast = team([step(pick("Reviewer", "Fast")), text("fine")])
     for provider in client.get("/api/providers").json():
         client.patch(f"/api/providers/{provider['id']}", headers=OWN, json={"for_agents": False})
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert results(snap) == [
         (
@@ -368,7 +368,7 @@ def test_a_tick_removed_in_the_middle_of_a_turn_ends_the_choice_at_once(
         ],
         [text("first")],
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     held.wait_partial()
     client.patch(
         f"/api/providers/{team.providers['Fast']['id']}", headers=OWN, json={"for_agents": False}
@@ -506,7 +506,7 @@ def test_two_sub_agents_opened_together_run_on_the_models_picked_for_each(
         },
         {"Reviewer": [text("on deep")], "Reviewer 3": [text("on quick")]},
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert {
         (a["name"], a["provider_name"], a["chosen"], a["status"]) for a in snap["agents"][1:]
@@ -531,7 +531,7 @@ def test_the_address_and_the_key_reach_no_agent_and_no_event(team, wait_run, pro
         ],
         [text("looked")],
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     seen = "".join(
         [
@@ -578,7 +578,7 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
         },
         {"Reviewer": [text("looked")]},
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
 
     # With nobody else there, both tools read exactly as they always did.

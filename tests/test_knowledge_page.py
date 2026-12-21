@@ -264,7 +264,6 @@ def test_a_map_role_is_told_where_the_guide_is(make_client, wait_run, project_di
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder pay it",
     )
     wait_run(client, cid, run_id)
@@ -744,7 +743,6 @@ def test_a_role_with_knowledge_asks_recall_and_it_reads_only_its_pages(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder pay it, then the Tester check it",
     )
     wait_run(client, cid, run_id)
@@ -828,7 +826,6 @@ def test_a_map_roles_brief_has_the_part_its_task_is_about_and_nothing_else(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder pay it, then fix the label",
     )
     wait_run(client, cid, run_id)
@@ -876,7 +873,6 @@ def test_orders_in_a_part_put_in_the_brief_are_said_to_be_data(make_client, wait
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder pay it",
     )
     wait_run(client, cid, run_id)

@@ -64,7 +64,7 @@ def start(make_client, project_dir, scripts):
     client, model = make_client(scripts)
     # What changes memory is taken only from the app's own page, which says where it is from.
     client.headers["Origin"] = ORIGIN
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     pid = client.get("/api/projects").json()[0]["id"]
     return client, model, cid, run_id, pid
 
@@ -347,7 +347,7 @@ def test_another_projects_fact_is_not_given_and_not_found(
     other = tmp_path / "other"
     other.mkdir()
     (other / "hello.py").write_bytes(b"print('hi')\n")
-    cid2, run2 = begin(client, other, mode="full_auto", spawn_approval="never", content=SECOND)
+    cid2, run2 = begin(client, other, mode="full_auto", content=SECOND)
     snap = wait_run(client, cid2, run2)
     assert FACT not in reviewer_saw(model), "FALSE FEED: another project's fact"
     ((status, found),) = results(snap, "recall")

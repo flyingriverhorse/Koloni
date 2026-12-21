@@ -290,7 +290,7 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
             "Reviewer": [text("looked")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     lead = next(i for i, sent in enumerate(model.calls) if TASK not in json.dumps(sent))
     sub = next(
@@ -1786,7 +1786,7 @@ def test_lines_another_agent_read_or_read_in_an_earlier_turn_are_not_lines_it_re
             "Reviewer": [step(remember("sub", **cited)), text("looked")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, again["run"]["id"])

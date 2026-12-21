@@ -485,7 +485,7 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
             spawn_max_parallel=3,
             spawn_max_depth=2,
         ),
-        talk(client, pid, spawn_approval="never", spawn_max_parallel=2, spawn_max_depth=2),
+        talk(client, pid, spawn_max_parallel=2, spawn_max_depth=2),
         talk(
             client, pid, permission_mode="full_auto", spawn_approval="always", spawn_max_parallel=1
         ),
@@ -595,7 +595,7 @@ def test_the_server_going_down_with_agents_in_line_leaves_none_of_them_at_work(
 
     client, model = up()
     pid = limited(client, project_dir, 1)
-    a, b = talk(client, pid), talk(client, pid, spawn_approval="never")
+    a, b = talk(client, pid), talk(client, pid)
     say(client, a, "[[hold a]]")
     model.gate("a").wait_partial()
     say(client, b, "[[spawn 2 leaf]]")
@@ -1320,7 +1320,7 @@ def test_the_user_ends_a_discussion_whose_speaker_stands_in_line_for_a_place(
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a, b = talk(client, pid, spawn_approval="never"), talk(client, pid)
+    a, b = talk(client, pid), talk(client, pid)
     run_a = go(client, a)
     speaking.wait_partial()  # the Coder speaks: one agent at work
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200

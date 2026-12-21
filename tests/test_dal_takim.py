@@ -378,7 +378,7 @@ def test_on_branch_names_the_branch_its_agent_and_the_helpers_it_opens_work_on(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"

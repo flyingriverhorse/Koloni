@@ -203,7 +203,7 @@ def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, projec
             "Docs writer": [step(write("b.md", "b\n", id="w2")), text("written")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     runner = client.app.state.runner
     lead = next(c for c in runner._ctxs.values() if c.name == "Lead")

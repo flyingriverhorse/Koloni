@@ -156,7 +156,7 @@ def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200
-    a = talk(client, pid, permission_mode="full_auto", spawn_approval="never")
+    a = talk(client, pid, permission_mode="full_auto")
     b = talk(client, pid)
     run_a = go(client, a)
     until(client, a, lambda s: "write_file" in [t["name"] for t in s["tool_calls"]], LONG)
@@ -191,7 +191,7 @@ def test_a_sub_agent_counts_and_its_waiting_lead_does_not(make_client, wait_run,
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200
-    a, b = talk(client, pid, spawn_approval="never"), talk(client, pid)
+    a, b = talk(client, pid), talk(client, pid)
     run_a = go(client, a)
     held.wait_partial()
     told = board(client, pid)

@@ -84,7 +84,7 @@ def test_under_a_limit_of_one_its_own_agent_is_not_kept_waiting_by_it(
     client, _model = told()
     places = watched(client)
     pid = limited(client, project_dir, limit)
-    a = talk(client, pid, spawn_approval="never", spawn_max_parallel=parallel)
+    a = talk(client, pid, spawn_max_parallel=parallel)
     snap = wait_run(client, a, say(client, a, "[[spawn 1 leaf]]"))
     assert snap["runs"][0]["status"] == "completed"
     assert names(snap) == {"Lead": "completed", "Coder": "completed"}

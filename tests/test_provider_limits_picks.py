@@ -59,7 +59,7 @@ def test_a_plan_past_its_share_gives_a_pick_one_tier_lower(team, wait_run, proje
         client.patch(f"/api/providers/{local['id']}", json={"step_down_at": 80}).status_code == 200
     )
     reading(client, local["id"], 84)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert ("Fast", "deep") in team.asked and ("Local", "big-model") not in team.asked[1:]
     assert coder["tier"] == "balanced"
@@ -177,7 +177,7 @@ def test_a_provider_that_fails_before_its_first_word_gives_the_sub_agent_to_the_
     client, default, fast = fails_first(team)
     both_strongest(team, client)  # strongest: Local big-model, then Fast deep
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (
         reviewer["provider_name"],
@@ -241,7 +241,7 @@ def test_a_model_the_cli_refuses_is_switched_off_with_why_and_the_next_is_taken(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
     row = model_row(client, sol_on, "sol")
@@ -316,7 +316,7 @@ def test_a_native_copilot_sub_agent_refused_its_model_switches_it_off_and_moves_
         == 200
     )
     role_tier(client, "Coder", "strongest")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert refusing.started == 1
     assert (coder["provider_name"], coder["status"]) == ("Fast", "completed")
@@ -382,7 +382,7 @@ def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as
     client, default, _fast = fails_first(team)
     tiered(team, client)  # strongest: Local big-model alone
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"], reviewer["chosen_why"]) == (
         "Local",
@@ -402,7 +402,7 @@ def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as
         patch_role(client, "Reviewer", provider_id=local_id, model_id="big-model").status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Local", "failed")
     assert "moved" not in default.calls[-1][-1]["content"]
@@ -469,7 +469,7 @@ def test_a_next_that_was_not_answering_when_last_looked_at_is_passed_over_for_th
     role_tier(client, "Reviewer", "strongest")
     with client.app.state.session_factory() as session:
         looked_down(session)[fast_id] = ("not answering", None)
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"], reviewer["report"]) == (
         "Paid Api",
@@ -502,7 +502,7 @@ def test_the_move_passes_over_what_another_account_rule_holds_back(
     both_strongest(team, client)
     gold_too(team, client)
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Paid Api", "completed")
     assert ("Local", "Fast", "other") in asked and fast.calls == []

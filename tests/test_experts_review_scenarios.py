@@ -75,9 +75,7 @@ def test_an_expert_reads_an_address_where_web_requests_are_on_whatever_its_opene
         off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=OWN)
         assert off.status_code == 200
     expert(client, project_dir, URL_EXPERT)
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     wait_run(client, cid, run_id)
     assert ("learn" in offered_to(model, "Pay expert")) is not http_off
 
@@ -114,7 +112,6 @@ def test_an_expert_learns_again_in_the_same_turn_unless_paid_per_token(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert to learn",
     )
     snap = wait_run(client, cid, run_id)
@@ -174,7 +171,6 @@ def test_it_learns_with_its_own_model_one_its_provider_may_run(make_client, wait
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert to learn",
     )
     snap = wait_run(client, cid, run_id)
@@ -198,7 +194,6 @@ def test_it_learns_with_its_own_model_one_its_provider_may_run(make_client, wait
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert to learn",
     )
     snap = wait_run(client, cid, run_id)
@@ -226,7 +221,6 @@ def test_a_model_that_does_not_answer_is_said_on_the_knowledge_tab(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert to learn",
     )
     snap = wait_run(client, cid, run_id)

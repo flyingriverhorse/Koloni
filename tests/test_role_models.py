@@ -202,7 +202,7 @@ def test_a_first_choice_that_fails_before_its_first_word_gives_the_sub_agent_to_
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     moved = (
         "Reviewer moved from Local to Fast, the role's 2nd choice: model server returned 503: busy."
@@ -237,7 +237,7 @@ def test_a_list_entry_that_is_on_the_ladder_too_is_not_moved_onto_itself(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"], reviewer["chosen_why"]) == (
         "Fast",
@@ -271,7 +271,7 @@ def test_after_the_list_a_failed_sub_agent_moves_onto_the_roles_own_model(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"], reviewer["chosen_why"]) == (
         "Fast",

@@ -36,7 +36,7 @@ def test_its_opener_is_told_what_a_failed_agent_wrote_and_its_work_waits(
             "Coder": [step(write("a.py", "a = 1\n")), RuntimeError("its model broke")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = until(client, cid, over, timeout=LONG)
     # Its opener is told from the record what the failed one wrote (K-kanit's line).
     ((status, said),) = by_call(snap)
@@ -168,7 +168,7 @@ def test_a_foreground_agents_work_is_not_said_to_wait_while_its_answer_still_run
             "Coder": [step(write("a.py", "a = 1\n")), text("A done")],
         }
     )
-    cid, run_id = begin(client, repo, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, repo, mode="full_auto")
     lead_on.wait_partial()  # (the Coder has ended; the Lead's answer still runs)
     assert landed(client.get(f"/api/conversations/{cid}").json()) == []
     lead_on.release()

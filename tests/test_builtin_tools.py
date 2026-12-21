@@ -117,9 +117,7 @@ def test_web_search_switched_off_an_expert_is_not_told_it_may_search(
     expert(client, project_dir, SEARCHING)
     client.headers.update(OWN)
     switch(client, "web_search", False).raise_for_status()
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     wait_run(client, cid, run_id)
     assert "web_search" not in offered_to(model, "Pay expert")
     assert "each search costs" not in model.calls_of["Pay expert"][0][0]["content"]
@@ -154,7 +152,6 @@ def test_web_search_switched_off_an_expert_neither_gets_learn_nor_learns(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Pay expert learn",
     )
     snap = wait_run(client, cid, run_id)

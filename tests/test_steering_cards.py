@@ -273,7 +273,7 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
         executor=ScriptedExecutor([Script(["1 passed\n"])]),
     )
     asked, release = held_judge(monkeypatch, verdict)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     # (0.2.0: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
     # change's own card)
     # (each agent's copy said too: on Linux 3.13 the Tester's was still None when the change and

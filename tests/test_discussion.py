@@ -445,7 +445,7 @@ def test_a_discussion_whose_call_its_cli_gave_up_on_is_not_left_running(
 
         client.app.state.bus.emit = watched
         client.app.state.runner._recall = model.recalls
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto")
         try:
             snap = wait_run(client, cid, run_id)
         finally:

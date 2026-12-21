@@ -323,7 +323,6 @@ def start(client, cid, **settings):
     # (the Lead writes itself in these tests: slice 48's default is off)
     settings = {
         "permission_mode": "full_auto",
-        "spawn_approval": "never",
         "spawn_max_parallel": 2,
         **settings,
     }

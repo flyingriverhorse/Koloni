@@ -59,7 +59,6 @@ def asked_one_place(native_app, project_dir, answer, asker_script, orchestrator_
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "spawn_approval": "never",
         },
         headers=OWN,
     )

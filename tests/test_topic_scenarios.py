@@ -34,7 +34,7 @@ def setup(make_client, project_dir, scripts, **conversation):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
+    settings = {"permission_mode": "full_auto", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     return client, model, pid, cid
 

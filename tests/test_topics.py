@@ -94,7 +94,7 @@ def with_fast(settings_env, project_dir):
             made[body["name"]] = answer.json()
         pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        settings = {"permission_mode": "full_auto"}
         assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         return client, default, quick, made, pid, cid
 
@@ -408,7 +408,7 @@ def test_another_conversation_and_another_project_reach_nothing(
         other = client.post(f"/api/projects/{project}/conversations").json()["id"]
         client.patch(
             f"/api/conversations/{other}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
+            json={"permission_mode": "full_auto"},
             headers={"Origin": ORIGIN},
         )
         model.by_agent["Lead"] = [GO_ON, text("done")]

@@ -251,7 +251,6 @@ def test_in_a_working_copy_web_off_is_the_reason_it_is_not_run(make_client, wait
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder fetch it",
     )
     snap = wait_run(client, cid, run_id)

@@ -364,7 +364,7 @@ def test_an_agent_s_name_given_as_a_role_points_to_message_agent(
             text("ok"),
         ]
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     status, said = snap["tool_calls"][-1]["status"], snap["tool_calls"][-1]["result"]
     assert (
@@ -525,7 +525,7 @@ def test_always_and_never(make_client, wait_run, project_dir):
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
     client, _ = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
 
 
@@ -622,7 +622,7 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
             text("l"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
     # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
@@ -864,7 +864,7 @@ def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_ru
             text("written"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     client.post(f"/api/runs/{run_id}/cancel")

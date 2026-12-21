@@ -141,7 +141,7 @@ def spec_written(client, project_dir, wait_run):
     """The Orchestrator opens a Hive keeper and a Spec writer - no git here, so they work in the
     project itself and the spec is there as it is written (0.2.0). Their spawn results. (Until
     0.2.1 a team's lead ran them as a recipe's steps.)"""
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "docs" / "spec.md").read_bytes() == SPEC.encode()
     assert not (project_dir / "docs" / "own.md").exists()  # its own write never happened
@@ -187,7 +187,7 @@ def test_a_codex_reviewers_own_command_ends_its_turn_even_one_it_runs_unasked(
     on(client, providers, "Codex", "Reviewer")
     reads = {"tools": reads_only(client)}  # (Run commands unticked: a role with no shell)
     assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=reads).is_success
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = by_call(snap)
     assert status == "failed" and "started without its shell" in said
@@ -205,7 +205,7 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
         codex=[{"run": "type .env", "unasked": True, "output": "TOKEN=x"}, {"say": "read it"}],
     )
     on(client, providers, "Codex", "Reviewer")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = by_call(snap)
     seen = clis.record("Codex")
@@ -240,7 +240,7 @@ def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_a_card(
         codex=[{"koloni": "read_file", "args": {"path": ".env"}}, {"say": "read it"}],
     )
     on(client, providers, "Codex", "Reviewer")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     card = next_pending(client, cid, set())
     assert card["name"] == "read_file" and card["why_asked"] == SECRET_CARD, card
     assert client.post(f"/api/tool-calls/{card['id']}/reject").status_code == 200
@@ -256,7 +256,7 @@ def test_a_codex_that_answers_read_only_with_a_writable_sandbox_is_stopped(
     )
     on(client, providers, "Codex", "Reviewer")
     clis.plan("Codex", [{"say": "never"}], handshake="writable")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = by_call(snap)
     assert status == "failed" and '"workspaceWrite", not read-only' in said
@@ -275,7 +275,7 @@ def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_on_the_judges_
     )
     judge = judge_on(client, LineJudge())
     on(client, providers, "Codex", "Tester")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert judge.asked == ["rm -rf build"], judge.asked
     assert [status for status, _said in by_call(snap)] == ["succeeded"]
@@ -292,7 +292,7 @@ def test_a_codex_coder_still_works_in_its_writable_sandbox(clis, wait_run, proje
         [spawn("Coder", "fix it", "c0"), text("done")], codex=[{"say": "nothing to fix"}]
     )
     on(client, providers, "Codex", "Coder")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     seen = clis.record("Codex")
     assert seen["thread"]["sandbox"] == "workspace-write"
@@ -381,7 +381,7 @@ def test_a_hive_keeper_on_agy_reads_the_backlog_through_kolonis_bridge(clis, wai
         agy=[{"koloni": "read_backlog", "args": {}}, {"say": "The list is empty."}],
     )
     on(client, providers, "agy", "Hive keeper")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, said),) = by_call(snap)
     assert status == "succeeded", said
@@ -405,7 +405,7 @@ def test_a_hive_keeper_on_an_agy_whose_bridge_never_comes_is_not_left_to_wander(
     )
     clis.plan("agy", [{"say": "never told its task"}], no_bridge=True)
     on(client, providers, "agy", "Hive keeper")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, said),) = by_call(snap)
     assert status == "failed" and "needs KOLONİ's own tools (add_task, assess_task" in said, said
@@ -472,7 +472,7 @@ def test_a_read_only_role_on_a_copilot_past_its_share_says_its_model_and_why(
     only_copilot(client, providers, 92)
     reads = {"tools": reads_only(client)}  # (Run commands unticked: started read-only)
     assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=reads).is_success
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=60)
     reviewer = next(a for a in snap["agents"] if a["role_name"] == "Reviewer")
     # (its model as the stand-in Copilot names it; the tier is the one it was picked at)
@@ -515,7 +515,7 @@ def test_a_tester_tier_lands_on_a_native_copilot_whose_write_is_refused_and_harm
     claude = next(one for one in client.get("/api/providers").json() if one["name"] == "Claude")
     chosen = {"provider_id": claude["id"], "model_id": "haiku"}
     assert client.put("/api/judge", json=chosen).is_success
-    cid, run_id = begin(client, project_dir, "full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert [(c["command"], c["origin"], c["status"]) for c in snap["commands"]] == [
         ("rm -rf build", "cli", "refused")
@@ -536,7 +536,7 @@ def test_at_full_auto_a_tester_on_a_protocol_3_copilot_works_as_its_session(
     client, providers = clis([spawn("Tester", "test hello.py", "t0"), text("done")])
     clis.plan("Copilot", [{"say": "ok"}], version="1.0.105")
     only_copilot(client, providers, 10)
-    cid, run_id = begin(client, project_dir, "full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
     tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
     assert (tester["provider_name"], tester["status"]) == ("Copilot", "completed"), tester

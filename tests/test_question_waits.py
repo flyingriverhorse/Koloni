@@ -866,7 +866,7 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]}, headers=OWN
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     runner = client.app.state.runner
     # (k-soru: A's question goes to the Orchestrator, which opens B and answers it at the end)
     until(client, cid, lambda s: runner._to_lead, timeout=40)

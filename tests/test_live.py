@@ -1363,7 +1363,7 @@ def _memory_turns(tmp_path, provider=None):
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        patch = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        patch = {"permission_mode": "full_auto"}
         if provider:
             patch["provider_id"] = client.post("/api/providers", json=provider).json()["id"]
         client.patch(f"/api/conversations/{cid}", json=patch, headers=OWN)
@@ -1537,7 +1537,7 @@ def _topic_turns(tmp_path, provider=None):
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        patch = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        patch = {"permission_mode": "full_auto"}
         if provider:
             patch["provider_id"] = client.post("/api/providers", json=provider).json()["id"]
         client.patch(f"/api/conversations/{cid}", json=patch, headers=OWN)

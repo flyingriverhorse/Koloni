@@ -217,7 +217,7 @@ def _go(client, repo):
     """A chat at Full auto on `repo` whose sub-agents open with no card; its message sent."""
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=settings, headers=OWN).is_success
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
     return cid, sent.json()["run"]["id"]
@@ -527,7 +527,7 @@ def test_a_reviewer_reads_a_waiting_branchs_files_with_read_file_under_its_workt
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
     snap = wait_run(client, cid, sent.json()["run"]["id"], 60)

@@ -51,7 +51,7 @@ def test_an_agent_answering_may_look_things_up_and_keep_a_note(make_client, wait
             ],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     first, in_answer = results(snap, "remember")

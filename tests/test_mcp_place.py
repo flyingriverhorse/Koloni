@@ -134,7 +134,7 @@ def test_an_agent_is_asked_before_a_changed_project_script_starts_at_every_level
     give(client, "Coder", "fake")
     with script.open("a", encoding="utf-8") as changed:
         changed.write("# an agent was here\n")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
     assert question["leave"] and question["options"] == ["Start it", "Don't start"]
     assert str(script.resolve()) in question["question"] and ASKED in question["question"]

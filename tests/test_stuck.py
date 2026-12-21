@@ -41,7 +41,7 @@ def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
             "Coder": [step(call("list_dir", {}, "l1")), a.step(text("Looked."), partial="Lo")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     a.wait_partial()
     snap = until(
         client,
@@ -193,7 +193,7 @@ def quiet(settings_env, project_dir):
         opened.append(client)
         client.app.state.runner.call_later = HeldClock(agents=True)
         client.headers["Origin"] = OWN["Origin"]
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto")
         until_true(lambda: cli.results)
         coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
         return client, cli, cid, run_id, coder
@@ -446,7 +446,7 @@ def test_an_agent_that_ended_leaves_no_timer(make_client, wait_run, project_dir)
         {"Lead": [spawn("Coder"), held.step(text("done"))], "Coder": [text("looked")]}
     )
     client.app.state.runner.call_later = HeldClock(agents=True)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     held.wait_partial()  # (the Coder is back: its clock is still set)
     coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
     fire(client, clock_of(client, coder))  # (its minutes, after it ended: nothing)
