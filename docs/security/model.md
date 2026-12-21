@@ -15,6 +15,15 @@ way, and where that ends.
   on a card - a read or a change outside, a secret file, a file that steers agents, a CLI's settings file each go
   to the judge, told so ([A file step outside the ordinary](../use/permissions.md#a-file-step-outside-the-ordinary)).
   What KOLONİ never opens is held by code.
+- **No web request, MCP tool, site's page or skill waits on a card** (since 0.2.1's `k-ag-kartsiz`): a request that
+  sends data, a call of a server you have not trusted or of a tool you marked **Ask**, a start of a server whose
+  program agents can change, opening a site you marked **Ask first**, a form, a password, a sign-in or a payment on a
+  site's page, and a skill an agent adds each go to Full auto's judge, told what KOLONİ saw ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). A header's
+  value is never shown to it. A payment is fine only on your own words for that very payment. **A send is not
+  undone**, nor an MCP tool's act where its server reaches; a judge's fine on loose words sends. What code still
+  refuses: this machine and its network as an address (each redirect checked), the web tools switched off, a
+  preview on KOLONİ's or a model server's port, a key typed one at a time into a password field, the planted test
+  key in any call.
 - **No command waits on a card** (since 0.2.1). A command's **line** is read as text: what KOLONİ finds there - a
   path outside the project, a secret's name, something it cannot read, a file that steers agents - it tells
   [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
@@ -159,8 +168,8 @@ Every delete is the judge's (0.2.1: Settings' disposable deletes, which let some
 
 Work you leave running - an agent that works on after its answer, an answer its report wakes - is held
 by the same code limits and Full auto's judge as when you are there
-([Leaving work running](../automation/overnight.md)); no command waits on a card. A card that does wait (a file
-change, a web request) holds only its own agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
+([Leaving work running](../automation/overnight.md)); no command waits on a card, nor a web request (0.2.1). A card
+that does wait (a CLI's file change) holds only its own agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
 and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). An agent's question goes to the Orchestrator,
 which answers it in its own words - never taken as yours - or asks you; it is never a card of its own: one nobody
@@ -371,7 +380,8 @@ What is not framed:
   its hooks, its config -, and git runs such a hook at the next commit in the project
   ([The short version](#the-short-version)).
 - **Web searches and requests** reach only public addresses, never this machine or your local
-  network. A page read through a CLI (**Read pages**) is asked about as a plain GET is, and its host is
+  network. One that sends data goes to Full auto's judge first (0.2.1; no card). A page read through a CLI
+  (**Read pages**) goes as a plain GET does, and its host is
   looked up and found public before any CLI is given the address; the CLI is started with its fetch tool
   alone, and its answer counts only where its stream shows that tool read that very address - anything
   else it does stops it, and KOLONİ fetches the page itself. The CLI's own fetch is not checked hop by hop
@@ -387,7 +397,8 @@ What is not framed:
   the command it shows has its keys hidden. Likewise a message is
   drawn "from KOLONİ" only where KOLONİ marked it as its own when it wrote it: an agent's message in
   KOLONİ's words ("KOLONİ: … as data: …") stays the agent's.
-- **MCP servers** you have not trusted ask before every call. But a server itself runs with your rights,
+- **MCP servers** you have not trusted go to Full auto's judge before every call (0.2.1; no card), as does a tool you
+  marked **Ask** - the judge decides in your place, and its fine trusts nothing. But a server itself runs with your rights,
   outside KOLONİ's gate. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
   reviewer, any such role - on Claude Code run **Native** with **Use my own
   Claude Code setup** is refused your own MCP servers' tools, never asked on
@@ -435,7 +446,8 @@ What is not framed:
   **Native** it sees only the command the CLI reports. KOLONİ looks at the disk on the way to what a delete names
   before the judge is asked and again before it runs, not inside a folder it deletes. Nothing undoes a delete or a
   send. A refused agent is told a general reason, never the judge's sentence, and after 3 refusals in a row or 20 in
-  an answer the rest of that answer's judge-only commands are refused without asking. Nothing runs a refused line
+  an answer (a file step's, a send's, an MCP call's, a page step's or a skill's counted with commands') the rest of
+  that answer's judge-only commands and steps are refused without asking. Nothing runs a refused line
   or read after all (the "Not done" list and its one-use Allow went in 0.2.1): you ask again in your own words, and the
   judge looks again with them in sight. What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)).
   No rule lets a line by: the **Always run** rules are gone (0.2.1). With the judge switched off, every command

@@ -826,8 +826,6 @@ class AgentRunner(
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
-        # add_skill tool call id -> (conversation id, proposed skill, decision future)
-        self._skill_requests: dict[str, tuple[str, dict, asyncio.Future[str]]] = {}
         # tool call id -> future resolved with "once", "folder" or "reject": a path
         # outside the project and the folders it also works in
         self._outside_asks: dict[str, asyncio.Future[str]] = {}
@@ -1037,11 +1035,6 @@ class AgentRunner(
         # (agent id, MCP server id) -> that agent's own process of that server, from its
         # first allowed call of one of the server's tools until its work is over.
         self._servers: dict[tuple[str, str], mcp_client.Client] = {}
-        # Run id -> server id -> one start card of that MCP server at a time in that
-        # turn, and the user's answers there - (what it runs from a project, as answered,
-        # and whether to start it): no second card for the same answer.
-        self._mcp_asking: dict[str, dict[str, asyncio.Lock]] = {}
-        self._mcp_said: dict[str, dict[str, tuple[dict, bool]]] = {}
         # The turns on a task's words (`Run.task_id`) - its chat's in all but two things: it ends
         # where nothing moves (`_arm_todo_deadline`), and nobody waits for its answer
         # (`_answer_waits`).
@@ -1196,10 +1189,6 @@ class AgentRunner(
         return {self.settings.port} | {
             port for url in urls if is_local(url) and (port := port_of(url))
         }
-
-    def pending_skills(self, conversation_id: str) -> list[dict]:
-        """Skills agents of this conversation asked to add and nobody decided yet."""
-        return [skill for cid, skill, _ in self._skill_requests.values() if cid == conversation_id]
 
     def live_messages(self, conversation_id: str) -> dict[str, str]:
         return {mid: text for mid, (cid, text) in self._live.items() if cid == conversation_id}

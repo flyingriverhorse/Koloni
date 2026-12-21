@@ -19,7 +19,6 @@ from sqlalchemy import literal_column, select
 
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
-from app.agent.merge import _kept
 from app.agent.risk_judge_mixin import (
     FAILED,
     JUDGE_OFF,
@@ -28,43 +27,37 @@ from app.agent.risk_judge_mixin import (
     WORDS_MOVED_RISK,
     _facts_of,
 )
-from app.agent.words import (
-    ANSWER_PREFIX,
-    NOT_IN_THE_PART,
-    WEB_REJECTED,
-)
+from app.agent.words import NOT_IN_THE_PART
 from app.db.judge_models import JudgedRead
 from app.db.models import (
     AllowedWeb,
     Conversation,
     McpServer,
-    WebRequest,
-    now,
     project_of,
 )
 from app.db.settings_models import app_settings
 from app.extensions import mcp_client
-from app.judge import injection, no_room, outside_read, risk_judge
+from app.judge import as_json, injection, no_room, outside_read, risk_judge
 from app.judge.risk_judge import CHANGED_AFTER, RUN_AGAIN
 from app.llm import raw
 from app.memory import knows
-from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
+from app.shapes.serialize import allowed_web_out, conversation_out
 from app.shell import command_facts
 from app.shell.command_facts import (
     CWD_ELSEWHERE,
     OUTSIDE,
     READ_ONLY,
     SECRET_NAMED,
+    _said,
     context_fact,
 )
 from app.shell.command_runner import CARRY_ON
-from app.shell.commands import hide_keys, new_web_rule, web_rules_here
+from app.shell.commands import hide_keys, web_rules_here
 from app.teams.roles import find_role
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import (
     MAX_LINE_CHARS,
-    MAX_QUESTION_CHARS,
     READ_TOOLS,
     WRITE_TOOLS,
     ToolError,
@@ -131,6 +124,28 @@ SAW = "KOLONİ saw: {facts}. {end}"
 SAW_OUTSIDE = "it reads outside the project"
 LET_THROUGH = "KOLONİ's judge let it through: {why}"
 REFUSED_ROW = "KOLONİ's judge refused: {why}"
+# What a web request that sends is told (`_send_judged`; 0.2.1's k-ag-kartsiz).
+SEND = "it sends data off this machine: {verb} to {host}, {body}, headers {names}"
+# What of a send its judge is not shown (`_hidden_said`).
+SEND_HIDDEN = (
+    "about {length} characters of its {what} are values of fields named like secrets, not shown to "
+    "you"
+)
+SEND_UNREAD = "its {what} could not be read as fields: its {length} characters are not shown to you"
+# What a call of an MCP tool is told (`_mcp_judged`): why it is judged.
+MCP_UNTRUSTED = (
+    "it calls {tool} of the user's MCP server {server}; the user has not trusted this server yet"
+)
+MCP_ASK = (
+    "it calls {tool} of the user's MCP server {server}; the Tools page marks this tool Ask (the "
+    "user's own mark, or a tool new or changed since they last looked at the server)"
+)
+MCP_START = (
+    "it starts the user's MCP server {server}, whose program is {files}, in a folder agents can "
+    "change"
+)
+MCP_CHANGED = "what the server runs changed since the user last started it"
+MCP_NOT_STARTED = "the user has not started the server as it is now"
 # What a write of KOLONİ's own `.koloni` by a file tool is (K2, a code limit: `_write`).
 KOLONI_WRITE = command_facts.KOLONI_WRITE
 
@@ -150,12 +165,57 @@ def _shown_texts(shown: dict, args: dict, secret: bool) -> tuple[dict, list[tupl
             shown[f"{key}_chars"] = len(text)
             facts.append(("secret", TEXT_HIDDEN.format(what=key, length=len(text))))
             continue
-        hidden = hide_keys(raw.hidden(text))
-        shown[key] = hidden[:SHOWN_CHARS] + (" …cut" if len(hidden) > SHOWN_CHARS else "")
-        if len(hidden) > SHOWN_CHARS:
-            cut = LOOK_CUT.format(what=key, length=len(hidden), most=SHOWN_CHARS)
-            facts.append(("written_cut", cut))
+        shown[key] = _shown_cut("written_cut", key, text, facts)
     return {**shown, **({"by": by} if by is not None else {})}, facts
+
+
+def _shown_cut(kind: str, what: str, text: str, facts: list[tuple[str, str]]) -> str:
+    """A text of a call as its judge is shown it: its secrets and keys masked, then its first
+    SHOWN_CHARS - a longer one said cut as a fact of `kind` (`LOOK_CUT`), added to `facts`."""
+    hidden = hide_keys(raw.hidden(text))
+    if len(hidden) <= SHOWN_CHARS:
+        return hidden
+    facts.append((kind, LOOK_CUT.format(what=what, length=len(hidden), most=SHOWN_CHARS)))
+    return f"{hidden[:SHOWN_CHARS]} …cut"
+
+
+def _hidden_said(what: str, given: str, kept: str) -> list[tuple[str, str]]:
+    """What of a send's address or body its judge is not shown, said as a fact with its size: the
+    values under fields named like secrets (`web.kept_url`, `web.kept_body`), or all of it, where
+    it could not be read as fields - a field's name is the agent's to choose."""
+    if kept == given:
+        return []
+    if kept == "***":
+        return [("send", SEND_UNREAD.format(what=what, length=len(given)))]
+    return [("send", SEND_HIDDEN.format(what=what, length=_hidden_chars(given, kept)))]
+
+
+def _hidden_chars(given: str, kept: str) -> int:
+    """How many characters of `given` its kept form hides: of JSON, the values under fields named
+    like secrets (`web._SECRET`) counted themselves - never a difference of two writings, which
+    padding can drive to anything -, of a form or an address (kept letter for letter but the
+    hidden values, each `***`) what the `***`s stand for."""
+    try:
+        data = json.loads(given)
+    except ValueError:
+        return max(1, len(given) - len(kept) + 3 * kept.count("***"))
+    total, left = 0, [data]
+    while left:
+        one = left.pop()
+        if isinstance(one, dict):
+            for name, value in one.items():
+                if web._SECRET.search(name):
+                    total += len(value if isinstance(value, str) else json.dumps(value))
+                else:
+                    left.append(value)
+        elif isinstance(one, list):
+            left += one
+    return max(1, total)
+
+
+def _by(ctx: Ctx) -> str:
+    """Who calls a tool, as its judge is shown it."""
+    return "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}")
 
 
 def _looked_at(look: Callable[[], object]) -> object:
@@ -200,6 +260,21 @@ def _kind_of(project: Path, runtime: Path, ws: Workspace, name: str, path: str, 
     return "key" if any(outside_read.holds_a_login(one) for one in lines) else kind
 
 
+def _texts(value: object) -> str:
+    """Every text in a call's arguments, at any depth (an MCP tool's nest), keys too: where
+    `_orders_in` looks."""
+    found, left = [], [value]
+    while left:
+        one = left.pop()
+        if isinstance(one, str):
+            found.append(one)
+        elif isinstance(one, dict):
+            left += [*one.keys(), *one.values()]
+        elif isinstance(one, list):
+            left += one
+    return "\n".join(found)
+
+
 def _looks(name: str, args: dict) -> dict[str, str]:
     """A search's pattern and glob, whole; nothing for another read."""
     if name != "search":
@@ -242,14 +317,13 @@ class OutsideMixin:
     async def _web(
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict
     ) -> tuple[str, str]:
-        """A web search, an HTTP request or a notification: refused, asked about or let
-        through as the turn stands, then made. Returns the call's status and its text.
+        """A web search, an HTTP request or a notification: refused, judged or let through,
+        then made. Returns the call's status and its text.
 
-        What is never reachable is refused first, before anybody is asked. A request is asked
-        about unless it is a bare GET or HEAD (no body, no header of the agent's own), or a bare
-        GET to a host the conversation has a rule for: a body, a header or another verb is asked.
-        A search is not asked about. A notification is not asked about - it goes only where the
-        user said.
+        What is never reachable is refused first, in code, before any judge. A request with a
+        body, a header or another verb than GET or HEAD is put to Full auto's judge
+        (`_send_judged`); a bare GET or HEAD is not. A search is not judged. A notification goes
+        only where the user said.
         """
         cid = ctx.cid
         with self._factory() as session:
@@ -281,30 +355,15 @@ class OutsideMixin:
             verb, url, headers, body = web.planned(
                 args.get("method"), args.get("url"), args.get("headers"), args.get("body")
             )
-            # Before anything is put on record or asked: no leave covers an address that
+            # Before anything is put on record or judged: no judge covers an address that
             # is inside as it is written. A name is not looked up yet - that already
             # leaves this machine, and a name can carry data; it is looked up, and what
             # it stands for judged, once the request may go (`web.fetch`).
             web.host_of(url)
-            # What a rule names: the scheme, the host and the port, as one.
-            host = web.rule_of(url)
-            reads = verb in ("GET", "HEAD")
-            bare = body is None and not headers
-            # A rule is for a GET with nothing of the agent's own on it, here too.
-            plain = verb == "GET" and bare
-            # Only a bare GET or HEAD goes unasked: a body, a header or another verb carries
-            # anything out.
-            if not (reads and bare) and not (plain and host in self._web_rules(cid)[1]):
-                asked = WebRequest(
-                    kind="http",
-                    method=verb,
-                    target=url,
-                    host=host,
-                    headers=sorted(headers),
-                    body_chars=len(body) if body is not None else None,
-                )
-                if await self._ask_web(ctx, call_id, asked) == "reject":
-                    return "denied", WEB_REJECTED.format(what="request")
+            # Only a bare GET or HEAD goes unjudged: a body, a header or another verb carries
+            # anything out (0.2.1's k-ag-kartsiz: Full auto's judge, no card).
+            if not (verb in ("GET", "HEAD") and body is None and not headers):
+                await self._send_judged(ctx, call_id, verb, url, headers, args.get("body"))
 
             if name == "read_page":
                 return "succeeded", await web.read_page(url, args["question"], None)
@@ -353,71 +412,46 @@ class OutsideMixin:
             paid=not expert,
         )
 
-    def _web_rules(self: "AgentRunner", cid: str) -> tuple[bool, set[str]]:
-        """What the conversation does on the web without asking, as it stands right
-        now: whether it searches, and the hosts it makes GET requests to."""
-        with self._factory() as session:
-            rules = session.scalars(
-                select(AllowedWeb).where(AllowedWeb.conversation_id == cid)
-            ).all()
-            return (
-                any(rule.kind == "search" for rule in rules),
-                {rule.host for rule in rules if rule.kind == "host"},
+    async def _send_judged(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        verb: str,
+        url: str,
+        headers: dict[str, str],
+        body: object,
+    ) -> None:
+        """`_web`'s request that sends - a body, a header, another verb - put to Full auto's judge
+        (`_judged`), told where it goes (`SEND`): its headers by their names only, its address and
+        body masked (`web.kept_url`, `web.kept_body`: as its record keeps them) and cut. Kept by
+        the whole request, header values too."""
+        text = body if isinstance(body, str) and body else None
+        facts = [
+            (
+                "send",
+                SEND.format(
+                    verb=verb,
+                    host=as_json(web.rule_of(url)),
+                    body=f"a body of {len(text)} characters" if text else "no body",
+                    names=as_json(sorted(headers)) if headers else "none",
+                ),
             )
-
-    async def _ask_web(self: "AgentRunner", ctx: Ctx, call_id: str, asked: WebRequest) -> str:
-        """Put a search or a request before the user and wait: "once", "always" or
-        "reject". "always" keeps a rule for the conversation - searching, or GET from
-        that host; for a request that is not a GET, or is one with a body or headers of
-        the agent's own (no rule covers it), it is a yes for this once."""
-        run_id, cid = ctx.run_id, ctx.cid
-        with self._factory() as session:
-            asked.run_id, asked.agent_id, asked.tool_call_id = run_id, ctx.agent_id, call_id
-            session.add(asked)
-            session.commit()
-            asked_id, payload = asked.id, web_request_out(asked)
-        self.bus.emit(cid, run_id, "web_request.updated", payload)
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._decisions[asked_id] = future
-        self._update_run(run_id, cid, status="waiting_approval")
-
-        def heard(decision: str, _waits: bool) -> None:
-            # On record the moment the user has spoken: the agent may stand in line for
-            # a place before anything goes out, and the decision is not asked for twice.
-            with self._factory() as session:
-                row = session.get_one(WebRequest, asked_id)
-                row.status = "rejected" if decision == "reject" else "approved"
-                row.decided_at = now()
-                if row.kind in ("http", "page"):
-                    row.target = _kept(web.kept_url, row.target)  # decided: as `web.kept` has it
-                rule = None
-                if decision == "always" and (
-                    row.kind in ("search", "page")
-                    or (row.method == "GET" and not row.headers and row.body_chars is None)
-                ):
-                    rule = (
-                        ("search", "")
-                        if row.kind == "search"
-                        else ("page" if row.kind == "page" else "host", row.host or "")
-                    )
-                    # (A site is the project's: one rule for it in any of its chats.)
-                    conversation = session.get_one(Conversation, cid)
-                    known = web_rules_here(conversation).where(
-                        AllowedWeb.kind == rule[0], AllowedWeb.host == rule[1]
-                    )
-                    if session.scalar(known) is None:
-                        session.add(new_web_rule(conversation, *rule))
-                session.commit()
-                payload = web_request_out(row)
-            self.bus.emit(cid, run_id, "web_request.updated", payload)
-            if rule:
-                self.emit_web_rules(cid)
-
-        try:
-            return await self._users_word(ctx, future, heard)
-        finally:
-            self._decisions.pop(asked_id, None)
-            self._update_run(run_id, cid, status="running")
+        ]
+        # (what is named like a secret in the address and the body, as its record keeps them)
+        shown: dict = {"tool": "http_request", "method": verb}
+        kept_url = web.kept_url(url)
+        facts += _hidden_said("address", url, kept_url)
+        shown["url"] = _shown_cut("send", "url", kept_url, facts)
+        shown["headers"] = sorted(headers)
+        if text:
+            kept_body = web.kept_body(text)
+            facts += _hidden_said("body", text, kept_body)
+            shown["body"] = _shown_cut("send", "body", kept_body, facts)
+        shown["by"] = _by(ctx)
+        whole = {"method": verb, "url": url, "headers": headers, "body": text}
+        await self._judged(
+            ctx, call_id, "http_request", shown, facts, args=whole, where=web.rule_of(url)
+        )
 
     def emit_web_rules(self: "AgentRunner", cid: str | None, project_id: str | None = None) -> None:
         """The chat's web rules as they stand - and those of every other chat of its project
@@ -493,13 +527,14 @@ class OutsideMixin:
         arguments: str,
         args: dict,
     ) -> tuple[str, str]:
-        """A call of a tool of an MCP server. It is asked about at every level unless the user
-        marked the tool as running without asking, and always, with the server's own words for
-        it, while the user has not trusted the server. Then it is run by the agent's own process
-        of that server, started now, in an empty folder of its own, if it has none: never where
-        the agent works, since no file of a project decides what is started, and so no working
-        copy is made for it. Nothing is started before the yes. Returns the call's status and
-        its text: what the server said is data, framed and cut, its secrets hidden."""
+        """A call of a tool of an MCP server, run by the agent's own process of that server,
+        started now, in an empty folder of its own, if it has none: never where the agent works,
+        since no file of a project decides what is started, and so no working copy is made for it.
+        It is put to Full auto's judge first (`_mcp_judged`; 0.2.1's k-ag-kartsiz: no card) where
+        the user has not trusted the server, the tool is not marked to run without asking, or
+        the server would be started from files agents can change - nothing is started before.
+        Returns the call's status and its text: what the server said is data, framed and cut, its
+        secrets hidden."""
         shown = f"{server.name} · {tool['name']}"
         if len(arguments) > mcp_client.MAX_CALL_ARGUMENTS:
             raise ToolError(
@@ -512,41 +547,40 @@ class OutsideMixin:
             raise ToolError(
                 "the arguments hold a number that is not finite (NaN, Infinity)"
             ) from None
-        # A server not yet trusted is asked about at every level, whatever the mark;
-        # a tool marked "Ask" is the user's word too, over Full auto.
-        if not server.trusted or tool["mark"] != "free":
-            allowed = await self._mcp_asked(ctx, call_id, name, server, tool, args)
-            if allowed is None:
-                return "denied", WEB_REJECTED.format(what="tool call")
-            server, tool = allowed
         key = (ctx.agent_id, server.id)
         # Told the copy's path (`MCP_IN_A_COPY`), its git there is given what the agent's
         # commands' is: no hook of the repository's (`copies.git_env`).
         copy = self._copies.get(self._works_in(ctx) or "")
         git = copies.git_env(copy.root, server.env) if copy is not None else {}
+        client = self._servers.get(key)
+        # One started before the user changed the server is the program before: ended - and one
+        # started before its agent had a copy, or in another.
+        starts = (
+            client is None
+            or not client.alive
+            or client.started_as != (server.command, server.env)
+            or client.git != git
+        )
+        server, tool = await self._mcp_judged(ctx, call_id, name, (server, tool), args, starts)
+        # (as its process stands once its judge answered: another call may have started it - or a
+        # start nobody judged is due: not run, "run it again")
+        client = self._servers.get(key)
+        due = (
+            client is None
+            or not client.alive
+            or client.started_as != (server.command, server.env)
+            or client.git != git
+        )
+        if due and not starts:
+            raise _NobodyToAsk(RUN_AGAIN.format(why=CHANGED_AFTER))
+        starts = due
         try:
-            client = self._servers.get(key)
-            # One started before the user changed the server is the program before: ended -
-            # and one started before its agent had a copy, or in another.
-            if (
-                client is None
-                or not client.alive
-                or client.started_as != (server.command, server.env)
-                or client.git != git
-            ):
+            if starts or client is None:
                 if client is not None:
                     await self._servers.pop(key).end()
-                server, refused, yes = await self._mcp_may_start(ctx, call_id, name, server)
-                if refused:
-                    return "denied", refused
                 client = self._servers[key] = await mcp_client.Client.start(
                     server.command, server.env, self.settings.mcp_home, git
                 )
-                if yes:  # kept once it started
-                    with self._factory() as session:
-                        if (row := session.get(McpServer, server.id)) is not None:
-                            row.trusted_files = {p: d for p, d in yes.items() if d}
-                            session.commit()
             failed, text = await client.call(tool["name"], args)
         except mcp_client.McpError as exc:
             # It was ended where it failed: the next call starts another.
@@ -559,104 +593,65 @@ class OutsideMixin:
             [*told, web.framed(text[: mcp_client.MAX_RESULT], f"result of the MCP tool {shown}")]
         )
 
-    async def _mcp_asked(
+    async def _mcp_judged(
         self: "AgentRunner",
         ctx: Ctx,
         call_id: str,
         name: str,
-        server: McpServer,
-        tool: dict,
+        found: tuple[McpServer, dict],
         args: dict,
-    ) -> tuple[McpServer, dict] | None:
-        """Ask on a card whether a call of an MCP tool may run. Returns the server and the tool as
-        they stand once the user said yes (a ToolError where the tool is gone by then), or None
-        for their no."""
-        # As it is sent - and what does not show in it written out: the user's yes
-        # is to what they see.
-        given = mcp_client.visible(json.dumps(args, ensure_ascii=False))
-        if len(given) > 600:
-            given = f"{given[:600]}… ({len(given)} characters: the call has all of it)"
-        question = (
-            f"May the tool {quoted(tool['name'])} of the MCP server "
-            f"{quoted(server.name)} run? It would be given: {given}"
-        )
+        starts: bool,
+    ) -> tuple[McpServer, dict]:
+        """`_mcp_call`'s judge (`_judged`), with what KOLONİ knows (`MCP_UNTRUSTED`, `MCP_ASK`,
+        `MCP_START`) - asked once for the call and the start together: a server not trusted, a tool
+        not marked to run without asking, or a start of a server that runs files from a folder
+        agents write in (`mcp_client.in_project`) the user has not started as they are now
+        (`trusted_files`: the user's own start on the Tools page - a judge's "fine" does not keep
+        it). Returns the server and the tool as they stand once it answered; the server or the tool
+        changed meanwhile - not run, "run it again" (K4)."""
+        server, tool = found
+        named = {"tool": as_json(tool["name"]), "server": as_json(server.name)}
+        facts = []
         if not server.trusted:
-            question += mcp_client.watched(server, tool, MAX_QUESTION_CHARS - len(question))
-        _status, answer = await self._ask_user(
-            ctx,
-            call_id,
-            {
-                "question": question,
-                "options": ["Allow", "Deny"],
-            },
-            leave=True,
+            facts.append(("mcp", MCP_UNTRUSTED.format(**named)))
+        elif tool["mark"] != "free":
+            facts.append(("mcp", MCP_ASK.format(**named)))
+        files: dict[str, str | None] = {}
+        folders: list[Path] = []
+        if starts:
+            with self._factory() as session:
+                folders = mcp_client.agents_folders(session)
+                kept = dict(server.trusted_files or {})
+            files = await asyncio.to_thread(mcp_client.in_project, server.command, folders)
+            if not mcp_client.trusted(kept, files):
+                again = any(path in kept for path in files)
+                changed = MCP_CHANGED if again else MCP_NOT_STARTED
+                facts.append(
+                    ("mcp", MCP_START.format(server=named["server"], files=_said(list(files))))
+                )
+                facts.append(("mcp", changed))
+        if not facts:
+            return server, tool
+        before = (server.command, server.env, server.trusted, tool)
+        shown = {"tool": "mcp", "server": server.name, "name": tool["name"]}
+        given = json.dumps(args, ensure_ascii=False)
+        shown |= {"arguments": _shown_cut("mcp", "arguments' text", given, facts), "by": _by(ctx)}
+        look = (lambda: mcp_client.in_project(server.command, folders)) if files else None
+        where = f"{server.name} · {tool['name']}"
+        # (kept by what the look saw - each file's digest: a program changed again is asked again;
+        # never kept where one is too big to hash)
+        keep = None if None in files.values() else json.dumps(files, sort_keys=True)
+        await self._judged(
+            ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where, keep=keep
         )
-        if answer.removeprefix(ANSWER_PREFIX).strip().casefold() != "allow":
-            return None
-        # As the server stands now: the user may have changed it while they were asked.
-        found = self._mcp(ctx).get(name)
-        if found is None:
+        # As the server stands now: the user may have changed it while its judge looked.
+        now_found = self._mcp(ctx).get(name)
+        if now_found is None:
             raise ToolError(f"{name} is no longer available")
-        return found
-
-    async def _mcp_may_start(
-        self: "AgentRunner",
-        ctx: Ctx,
-        call_id: str,
-        name: str,
-        server: McpServer,
-    ) -> tuple[McpServer, str | None, dict | None]:
-        """Whether an MCP server may be started now: one that runs code from a folder agents
-        write in (`mcp_client.in_project`) is started only once the user says so, at every
-        level, for a tool that runs without asking too: an agent could have changed what it
-        runs, and it runs as the user, outside every agent's card. The yes holds for that code
-        as it is now (`trusted_files`, kept by the caller once it started); changed, it is
-        asked about again. In one turn one such card of a server is up at a time, and its
-        answer stands for the rest of the turn: a no for that server, a yes for that code as it
-        was answered (not for code too big to hash: asked every time). Returns the server as it
-        stands, why it is not started (None: it is), and what a yes was given to."""
-        said = self._mcp_said.setdefault(ctx.run_id, {})
-        locks = self._mcp_asking.setdefault(ctx.run_id, {})
-        async with locks.setdefault(server.id, asyncio.Lock()):
-            while True:
-                with self._factory() as session:
-                    folders = mcp_client.agents_folders(session)
-                    row = session.get(McpServer, server.id)
-                    kept = row.trusted_files if row else {}
-                files = await asyncio.to_thread(mcp_client.in_project, server.command, folders)
-                if mcp_client.trusted(kept, files):
-                    return server, None, None
-                runs = mcp_client.runs(files)
-                no = (
-                    f"The user said not to start the MCP server {quoted(server.name)}: it runs "
-                    f"{runs} from a project agents can change."
-                )
-                if server.id in said and (
-                    not said[server.id][1]
-                    or (said[server.id][0] == files and None not in files.values())
-                ):
-                    return server, None if said[server.id][1] else no, files
-                _status, answer = await self._ask_user(
-                    ctx,
-                    call_id,
-                    {
-                        "question": f"The MCP server {quoted(server.name)} runs {runs} from your "
-                        "project, which agents can change. Start it anyway?",
-                        "options": ["Start it", "Don't start"],
-                    },
-                    leave=True,
-                )
-                if answer.removeprefix(ANSWER_PREFIX).strip().casefold() != "start it":
-                    said[server.id] = (files, False)
-                    return server, no, None
-                found = self._mcp(ctx).get(name)
-                if found is None:
-                    raise ToolError(f"{name} is no longer available")
-                server = found[0]
-                # Changed while the user was asked (the code, or the server): asked again.
-                if await asyncio.to_thread(mcp_client.in_project, server.command, folders) == files:
-                    said[server.id] = (files, True)
-                    return server, None, files
+        server, tool = now_found
+        if (server.command, server.env, server.trusted, tool) != before:
+            raise _NobodyToAsk(RUN_AGAIN.format(why=CHANGED_AFTER))
+        return server, tool
 
     def _also_in(self: "AgentRunner", ctx: Ctx, write: bool = True) -> list[str]:
         """The folders outside the project this agent also works in, as the record has them
@@ -910,7 +905,7 @@ class OutsideMixin:
             "path": raw.hidden(str(real)),
             # (never a part `..` takes away: it is not read)
             "as_written": raw.hidden(os.path.normpath(path)),
-            "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+            "by": _by(ctx),
             **looks,
         }
         return read, facts
@@ -923,7 +918,7 @@ class OutsideMixin:
         shown: dict = {"tool": name, "path": raw.hidden(path)}
         if real is not None and str(real) != path:
             shown["leads_to"] = raw.hidden(str(real))
-        shown["by"] = "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}")
+        shown["by"] = _by(ctx)
         return shown
 
     async def _judged(
@@ -936,6 +931,8 @@ class OutsideMixin:
         kind: str = "plain",
         look: Callable[[], object] | None = None,
         args: dict | None = None,
+        where: str | None = None,
+        keep: str | None = "",
     ) -> None:
         """A step of KOLONİ's own file tools that leaves the ordinary, put to Full auto's judge with
         what KOLONİ knows of it (`facts`) - no card (0.2.1's `k-yol-kartsiz`): a read outside on its
@@ -952,10 +949,13 @@ class OutsideMixin:
         goes on the call's row (`ToolCall.why_asked`). A code limit is the caller's, before this.
         A To-do task's turn is judged as any (S3a). `args`: the call's whole arguments - the
         judge's answer is kept by them, never by what it was shown of them (cut), and its words
-        are looked at whole for orders."""
+        are looked at whole for orders. `where`: what its record names in place of a path - a
+        send's host, "<server> · <tool>" (0.2.1's k-ag-kartsiz: those are shown their own way).
+        `keep`: what KOLONİ's own look saw that the answer is kept by too (an MCP program's files
+        with their digests, a skill's content); None - never kept: asked each time."""
         reads = "action" in shown
         args = args or {}
-        if not reads:
+        if not reads and name in (*READ_TOOLS, *WRITE_TOOLS):
             shown, more = _shown_texts(shown, args, any(one[0] == "secret" for one in facts))
             facts = [*facts, *more]
         with self._factory() as session:
@@ -963,9 +963,18 @@ class OutsideMixin:
         if off:
             self._said_on_row(ctx, call_id, facts, JUDGE_OFF)
             return
+        row, total, capped = self._turn_refusals(ctx)
+        if capped:  # (the answer's limit of refusals, commands' and steps' alike: refused unasked)
+            self._judged_row(
+                ctx, call_id, name, where, shown, {"why": risk_judge.CAPPED_WHY, "model": ""}, True
+            )
+            self._said_on_row(ctx, call_id, facts, REFUSED_ROW.format(why=risk_judge.CAPPED_WHY))
+            if reads:
+                raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]))
+            raise _NobodyToAsk(risk_judge.REFUSED)
         try:
             seen = await asyncio.to_thread(_looked_at, look) if look else None
-            record, why = await self._file_asked(ctx, shown, facts, kind, args)
+            record, why = await self._file_asked(ctx, shown, facts, kind, (args, keep))
             moved = look is not None and await asyncio.to_thread(_looked_at, look) != seen
         except (asyncio.CancelledError, ToolError):
             raise
@@ -978,17 +987,21 @@ class OutsideMixin:
             raise (ToolError if reads else _NobodyToAsk)(RUN_AGAIN.format(why=CHANGED_AFTER))
         if record is None:
             said = UNLOOKED.format(why=why)
-            self._judged_row(ctx, call_id, name, shown, {"why": said, "model": ""})
+            self._judged_row(ctx, call_id, name, where, shown, {"why": said, "model": ""})
             self._said_on_row(ctx, call_id, facts, said)
             return
         risky = record["verdict"] != "fine"
-        self._judged_row(ctx, call_id, name, shown, record, risky)
+        self._judged_row(ctx, call_id, name, where, shown, record, risky)
         end = REFUSED_ROW if risky else LET_THROUGH
         self._said_on_row(ctx, call_id, facts, end.format(why=record["why"] or NO_REASON))
+        # (once the answer reaches its limit of refusals, its agent is told to stop trying, once)
+        reached = row + 1 >= risk_judge.MOST_REFUSED_IN_A_ROW
+        reached = reached or total + 1 >= risk_judge.MOST_REFUSED_IN_A_TURN
+        stop = f" {risk_judge.STOP_TRYING}" if reached else ""
         if risky and reads:
-            raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]))
+            raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]) + stop)
         if risky:
-            raise _NobodyToAsk(risk_judge.REFUSED)
+            raise _NobodyToAsk(risk_judge.REFUSED + stop)
 
     async def _file_asked(
         self: "AgentRunner",
@@ -996,7 +1009,7 @@ class OutsideMixin:
         shown: dict,
         facts: list[tuple[str, str]],
         kind: str,
-        args: dict,
+        asked: tuple[dict, str | None],
     ) -> tuple[dict | None, str]:
         """`_judged`'s question, with what the command gate uses: the judges asked one by one
         (`_judges_now`, `_judge_chain`), the user's words as the judge reads them (`_words_read`:
@@ -1005,7 +1018,8 @@ class OutsideMixin:
         read like orders to a model, in the call or an earlier action, told as a fact. Its record
         ({"verdict", "why", "model"}), kept for the turn by what it was shown, the user's words and
         the agent; or None and why it could not look. The user's words changed while it looked:
-        not run ("run it again")."""
+        not run ("run it again"). `asked`: the call's whole arguments, and `_judged`'s `keep`."""
+        args, keep = asked
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             said, digest, _leave = self._words_read(session, ctx, project_of(session, conversation))
@@ -1014,14 +1028,15 @@ class OutsideMixin:
         told = json.dumps(shown, ensure_ascii=False)
         whole = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
         # (each text as written: JSON's `\n` would run a line's last letter into the next word)
-        texts = "\n".join(one for one in args.values() if isinstance(one, str))
-        facts = list(dict.fromkeys([*facts, *_orders_in(f"{told}\n{texts}", earlier)]))
-        # (by the whole arguments: two writes alike in what the judge is shown are two questions)
-        # (a read by what it is shown: its pages - `offset`, `limit` - are one question)
-        writes = shown.get("tool") in WRITE_TOOLS
-        called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest() if writes else ""
-        key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id)
-        cache = self._risk_cache.setdefault(ctx.run_id, {})
+        facts = list(dict.fromkeys([*facts, *_orders_in(f"{told}\n{_texts(args)}", earlier)]))
+        # (by the whole arguments: two writes, sends or MCP calls alike in what the judge is shown
+        # are two questions; a read by what it is shown: its pages - `offset`, `limit` - are one)
+        acts = "tool" in shown and shown["tool"] not in READ_TOOLS
+        called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest() if acts else ""
+        key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id, keep)
+        # (`keep` None: asked each time - a step on a site's page, whose form was typed before it;
+        # an MCP program too big to hash)
+        cache = {} if keep is None else self._risk_cache.setdefault(ctx.run_id, {})
         if isinstance(found := cache.get(key), dict):
             return found, ""
         if why:
@@ -1049,6 +1064,7 @@ class OutsideMixin:
         ctx: Ctx,
         call_id: str,
         name: str,
+        where: str | None,
         shown: dict,
         record: dict,
         refused: bool = False,
@@ -1063,7 +1079,7 @@ class OutsideMixin:
                     agent_id=ctx.agent_id,
                     tool_call_id=call_id,
                     action=name,
-                    path=shown.get("leads_to") or shown["path"],
+                    path=where or shown.get("leads_to") or shown["path"],
                     why=record["why"][: risk_judge.WHY_CHARS],
                     model=record["model"][:200],
                     unread="judged" if refused else None,

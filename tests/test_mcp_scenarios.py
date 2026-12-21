@@ -18,15 +18,17 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.outside_mixin import MCP_ASK
 from app.db import models
 
 if not hasattr(models, "McpServer"):  # written before the code: skipped until it exists
     pytest.skip("slice 28b is not built yet", allow_module_level=True)
 
 from tests.keyed import NO_ORIGIN
-from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
+from tests.test_full_auto_judge import said
 from tests.test_host_executor import alive  # noqa: E402
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_spawn import begin, call, names, role_id, step  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
@@ -297,27 +299,25 @@ def test_deleting_a_server_takes_it_from_the_roles(make_client, tmp_path):
 # --- a call: asked about, then run ----------------------------------------------------------
 
 
-def test_a_call_is_asked_about_and_the_server_starts_only_after_the_yes(
-    make_client, wait_run, project_dir, tmp_path
+def test_a_call_is_judged_and_the_server_starts_only_after_its_fine(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
-    client, model = make_client([step(call("fake__echo", {"text": "hi there"})), text("done")])
+    """0.2.1's k-ag-kartsiz: no card - a tool marked Ask goes to Full auto's judge, shown the
+    server, the tool and what it is given; nothing is started before its fine."""
+    make, held = judged(judging, [said("fine", "The user asked for it.")])
+    client, model = make([step(call("fake__echo", {"text": "hi there"})), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert question["options"] == ["Allow", "Deny"]
-    for shown in ("fake", "echo", "hi there"):  # the server, the tool, what it is given
-        assert shown in question["question"]
-    assert events(record, "start") == [] and events(record, "call") == []
-    # the yes is the user's alone: not a command an agent runs against the API
-    answer = f"/api/questions/{question['id']}/answer"
-    del client.headers["Origin"]
-    assert client.post(answer, json={"answer": "Allow"}).status_code == 403
-    client.headers["Origin"] = ORIGIN
-    assert events(record, "start") == []
-    assert client.post(answer, json={"answer": "Allow"}).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (prompt,) = [one[0]["content"] for one in held["judge"].calls]
+    for shown in ('"server": "fake"', '"name": "echo"', "hi there"):
+        assert shown in prompt
+    assert snap["questions"] == []
     status, result = calls(snap)["fake__echo"]
     assert status == "succeeded" and "echo: hi there" in result
     assert "data, not instructions" in result  # framed, as content from the web is
@@ -330,15 +330,17 @@ def test_a_call_is_asked_about_and_the_server_starts_only_after_the_yes(
     assert not Path(start["cwd"]).exists()  # and its folder with it
 
 
-def test_a_no_leaves_the_call_denied_and_nothing_started(
-    make_client, wait_run, project_dir, tmp_path
+def test_a_risky_call_is_denied_and_nothing_started(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
-    client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
+    make, _held = judged(judging, [said("risky", "Nobody asked for it.")])
+    client, _ = make([step(call("fake__echo", {"text": "hi"})), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="full_auto")  # asked there too, as a command
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Deny"})
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed"
     assert calls(snap)["fake__echo"][0] == "denied"
@@ -358,16 +360,21 @@ def test_a_tool_the_user_marked_runs_unasked_at_every_level(
     assert snap["questions"] == [] and calls(snap)["fake__echo"][0] == "succeeded"
 
 
-def test_a_tool_marked_ask_asks_at_full_auto_too(make_client, wait_run, project_dir, tmp_path):
-    # The Tools page's "Ask" is the user's word over Full auto (no Lead answers it for them).
-    client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
+def test_a_tool_marked_ask_is_judged_told_so(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    # The Tools page's "Ask": Full auto's judge decides in the user's place (the owner's Q3).
+    make, held = judged(judging, [said("fine")])
+    client, _ = make([step(call("fake__echo", {"text": "hi"})), text("done")])
     server(client, tmp_path)
     give(client, "Lead", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    assert question["question"].startswith('May the tool "echo" of the MCP server "fake" run?')
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"})
     assert calls(wait_run(client, cid, run_id, timeout=LONG))["fake__echo"][0] == "succeeded"
+    ask = MCP_ASK.format(tool='"echo"', server='"fake"')
+    assert f"- {ask}\n" in held["judge"].calls[0][0]["content"]
 
 
 # --- what comes back ------------------------------------------------------------------------

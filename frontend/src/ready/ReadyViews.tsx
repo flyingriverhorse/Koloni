@@ -56,7 +56,6 @@ function handlersOf(
   return {
     onOpenChange: changeId => void openChat(id).then(() => useApp.getState().openChange(changeId)),
     onDecide: then(s.decide),
-    onDecideWeb: then(s.decideWeb),
     onSelectAgent: agentId => s.select(`agent:${agentId}`),
     onDecideRole: then(s.decideRole),
     onDecideMerge: then(s.decideMerge),
@@ -84,8 +83,6 @@ function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | 
 const CARD_WORD: Record<WaitingRow['what'], string> = {
   question: 'Question',
   change: 'File change',
-  web: 'Web request',
-  skill: 'New skill',
   outside: 'Outside the folder',
   plan: 'Plan',
   merge: 'Take in',

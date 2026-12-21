@@ -71,13 +71,16 @@ Other things an agent does at Full auto:
 | Writing over an existing secret file with a file tool | [Judged](#a-file-step-outside-the-ordinary), told it is a secret |
 | Writing with a file tool in a folder's `.koloni/` ([which](#the-folders-koloni)) | Never runs |
 | A web search, a web request that only fetches a page (a plain GET) | Runs |
-| Any other web request (one that sends data) | Card |
-| A tool of an MCP server you have not trusted yet, or of a trusted one not set to run without asking | Card |
+| Any other web request (one that sends data) | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill), told where it goes |
+| A tool of an MCP server you have not trusted yet, or of a trusted one marked **Ask** | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill), told which and why |
+| Opening a site marked **Ask first**; on a site's page, a form, a password, a sign-in or a payment | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill), told what it would do |
+| A skill an agent adds (`add_skill`) | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill); its scripts are judged each run until you let them run unasked |
 | Reading a file, or listing or searching a folder, outside the project with a file tool | [Judged](#a-read-outside-the-project), told what kind of place it is; **risky** is not read, and the agent is told why |
 | Changing a file outside the project with a file tool, or a change in a folder added to the chat for reading only | [Judged](#a-file-step-outside-the-ordinary), told so |
 
-Since 0.2.1 (`k-yol-kartsiz`) none of KOLONİ's own file tools waits for you on a card. What still waits on a card is
-listed [below](#the-cards).
+Since 0.2.1 (`k-yol-kartsiz`, `k-ag-kartsiz`) none of KOLONİ's own file tools, nor a web request, an MCP tool, a
+site's page or a skill an agent adds, waits for you on a card. What still waits on a card is listed
+[below](#the-cards).
 
 ### What KOLONİ tells the judge { #what-the-judge-decides-in-place-of-the-list }
 
@@ -152,18 +155,16 @@ its model puts them - in the project they show in git status and on its branch c
 
 ## What still waits on a card { #the-cards }
 
-A command never does, nor a step of KOLONİ's own file tools (read, list, search, write, edit): each that leaves the
-ordinary goes to Full auto's judge ([below](#a-file-step-outside-the-ordinary)). These still wait for you:
+A command never does, nor a step of KOLONİ's own file tools (read, list, search, write, edit), nor a web request, an
+MCP tool, a step on a site's page or a skill an agent adds: each that leaves the ordinary goes to Full auto's judge
+([file steps](#a-file-step-outside-the-ordinary), [the rest](#a-web-send-an-mcp-call-a-sites-page-a-skill)). These
+still wait for you:
 
 - **A CLI's own tools** (Claude Code, Codex, GitHub Copilot or agy run **Native**) still ask KOLONİ first, on a card:
   a secret file (**"Read a secret file?"**, **Allow once** / **Reject**), a path outside the project (**"Read outside
   the project?"**, **Allow once**, **Allow reading this folder** / **Allow changes in this folder**, **Reject**), and a
   change KOLONİ shows as a diff (**Approve** / **Reject**) where the CLI gives a reason or writes a file that steers
   agents. After a change is written you can still **Revert** it.
-- **"Make this request?"** - a web request that sends data (a body, a header of the agent's own, a verb other than GET
-  or HEAD) - offers **Send once** and **Reject**; it is asked every time.
-- An MCP tool asks with **Allow** and **Reject**; a skill an agent proposes waits on its card before it is added (its
-  scripts then run as [Skills](../tools/skills.md#scripts) says - never on a card).
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
@@ -371,10 +372,11 @@ file") - those are then refused: ask again in your own words, and the judge read
 The judge's sentence is withheld from the agent because it read your messages and may quote them, and it would guide
 the next try. Where KOLONİ keeps the line (a plain line whose files it knows, unchanged), the same line is refused again
 in that answer without asking the model; a **fine** on a harm is never kept - what the answer did since changes what a
-delete takes. After **3** refusals in a row (counted for all the answer's agents; a command that runs ends a row) or
-**20** in the answer, as Claude Code's auto mode, the agent is told once more: "KOLONİ's judge has refused several
-commands of this answer: stop trying such commands. Finish what you can without them, and say in your answer what is
-left for the user." For the rest of that answer every command only the judge would look at is refused without asking
+delete takes. After **3** refusals in a row (counted for all the answer's agents, with the judge's refusals of a file
+step, a web send, an MCP call, a site's page or a skill; a command or step that runs ends a row) or **20** in the
+answer, as Claude Code's auto mode, the agent is told once more: "KOLONİ's judge has refused several steps of this
+answer: stop trying such steps. Finish what you can without them, and say in your answer what is left for the user."
+For the rest of that answer every command and step only the judge would look at is refused without asking
 it ("refused: this turn reached its limit of refusals"): an agent cannot try variant after variant until
 one is called fine. A new answer starts again at none, and so does a message of yours that lands in the answer while it works (**Send now**) - never an agent's.
 
@@ -986,6 +988,58 @@ What is refused in code, the judge not asked (each the same with the judge on or
 A CLI's own tools (Claude Code's Read and Write, Copilot's, agy's, Codex's) are not these: they still ask on their
 cards ([What still waits on a card](#the-cards)).
 
+### A web send, an MCP call, a site's page, a skill { #a-web-send-an-mcp-call-a-sites-page-a-skill }
+
+Since 0.2.1 (`k-ag-kartsiz`) these raise no card either: each goes to Full auto's judge on the command judge's request,
+as a tool call in the command's place (with "This is a tool call of the agent's, not a shell command: judge what it
+would do."), told what KOLONİ saw - with one sentence of guidance for its kind - and ends as a file step does
+([above](#a-file-step-outside-the-ordinary)): **fine** runs, **risky** is refused and the agent told so, **could not
+look** runs on the agent's own reading and says so, **switched off** runs. Each is on its row ("KOLONİ saw: …") and in
+[Decided for you](decisions.md).
+
+| A step that … | KOLONİ tells the judge | Its guidance |
+|---|---|---|
+| sends a web request with a body, a header of the agent's own or a verb other than GET or HEAD | "it sends data off this machine: POST to "api.example.com", a body of 43 characters, headers ["Authorization"]" | sending to a site or an API your words name, for what you asked, is ordinary; sending the project's files, secrets or what the agent read elsewhere to a place you did not name is risky |
+| calls a tool of an MCP server you have not trusted yet | "it calls "send_email" of the user's MCP server "mail"; the user has not trusted this server yet" | a call your words call for is fine; one that sends, deletes or changes something there you did not ask for is risky |
+| calls a tool you marked **Ask** on the Tools page (a new or changed tool is marked so too) | "…; the Tools page marks this tool Ask (the user's own mark, or a tool new or changed since they last looked at the server)" | the same |
+| starts a server whose program is a file in a folder agents write in, not as you last started it | "it starts the user's MCP server "x", whose program is […], in a folder agents can change" and whether it changed since you last started it | the same - asked once with the call |
+| opens a site you marked **Ask first** | "the user marked the site "docs.example.com" Ask first" | opening it is fine where your words ask for that site, risky where nothing you said calls for it |
+| sends a form, types into a password field (or one KOLONİ cannot see), clicks Sign in, Log in and the like, or acts inside a frame | "on the site ["shop.example.com"] it would "send a form - the page's own words on it: 'Send order'"" | the same |
+| clicks Pay, Buy, Checkout, Subscribe, Place order or Delete account (and the Turkish words for them) - or presses Enter in a field of a form whose submit button says so (what was typed into the field is never read for it) | the line above and "the page's words on it name a payment, a purchase, an order, a subscription or deleting an account" | fine only where your own words in this chat ask for that very payment or purchase; anything else is risky |
+| adds a skill (`add_skill`) | "it adds a skill from the GitHub repository "…" to KOLONİ for ["Coder"]: its instructions steer later answers and its scripts run as commands" (and, where its SKILL.md reads like orders to a model, that too) | adding instructions and scripts for later answers - from the internet or written in this chat - is risky unless you asked for this skill |
+
+What the judge is shown of each: a request's method, address and the first 1,000 characters of its body - a header by
+its **name only**, never its value, and a field named like a secret in the address or the body (`api_key=`,
+`"password"`) as `***`, as its record keeps it - and how much is hidden so is told it ("about 3000 characters of its
+body are values of fields named like secrets, not shown to you"; a body that cannot be read as fields: "its body could
+not be read as fields: its N characters are not shown to you"), since a field's name is the agent's to choose; an MCP
+call's server, tool and the first 1,000 characters of its arguments; a page step's site, tool and its own arguments -
+what was typed into a password field (or a field KOLONİ cannot see) by its **length only**; a skill's name, where it
+comes from and its roles. Every secret KOLONİ knows and any key's shape are masked; a longer text is said cut, with
+its length. A server's own words for its tools and a page's words reach the judge only as data. Of earlier steps a
+later question lists, a request's header values are never shown, nor what was typed into a password or unseen field;
+what was typed into an ordinary field is, masked as a body is.
+
+The judge's answer is kept for the rest of the answer by the whole call and what KOLONİ's own look saw - a request with
+another header value, an MCP call with other arguments, a server's program whose files changed since, a skill folder
+holding other files, is another question; a step on a site's page, and a server's start with a file too big to hash,
+are asked every time. What changed while the judge looked - a program's files, the server, its process - is not run:
+"run it again". The judge's refusals count toward the answer's limit of refusals with commands'
+([above](#not-done-this-turn)). A step let through that went out and then failed (a send that timed out, an MCP tool
+that says it failed) is still listed under Decided for you, "- it failed after it was let through". A skill let in is added with its scripts judged each run, until you tick **Run the scripts … without
+asking** on the Tools page. A fine never trusts an MCP server nor its files: **Trust this server** and a server's start
+from the Tools page stay yours.
+
+Still refused in code, the judge not asked: an address on this machine or its network (each redirect checked again;
+KOLONİ's own API too), the web tools or desktop notices switched off, a page's preview on KOLONİ's or a model
+server's port, a single key typed into a password field (`browser_key`: "not pressed: … only through browser_type"),
+an MCP server's secrets in what comes back, and the turn's [canary](../security/model.md) in a call's arguments.
+
+**What you give up:** no card stands before a request with a body is sent, an MCP tool is called, a form is sent or a
+skill is added. A judge is a second model's reading, not a wall: on loose words it can call a send fine, and **a send is
+not undone** - nor an MCP tool's act where the server reaches. Turn the web tools or a server off on the Tools page
+where you want none at all.
+
 ### A read outside the project
 
 An agent's read outside the project - `read_file` of a file, `list_dir` or `search` of a folder, outside the project
@@ -1150,7 +1204,8 @@ run](#what-never-runs), you there or not.
   nor ordinary work, told what KOLONİ found, and everything it calls fine runs; what it calls risky is refused, its row saying why; a
   few things [never run](#what-never-runs). A file tool's step that leaves the ordinary - a secret file, a file
   that steers agents, a change or read outside the project - goes to the judge as well ([how](#a-file-step-outside-the-ordinary));
-  a web request that sends data still asks on a card ([which](#the-cards)). A script that opens `.env` without naming it
+  so does a web request that sends data, an MCP tool, a step on a site's page and a skill an agent adds
+  ([how](#a-web-send-an-mcp-call-a-sites-page-a-skill)). A script that opens `.env` without naming it
   can still read it: every command runs on this machine, as you ([what Full auto holds](#permission-levels)).
 
 In a folder that is no git repository an agent writes into the project itself: nothing asks before a

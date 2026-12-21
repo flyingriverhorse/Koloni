@@ -69,8 +69,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Card**
 : A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
-  are cards for file changes that ask, web requests that send data, secret files, plans and more - never for a
-  command or for opening a sub-agent since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
+  are cards for a CLI's file changes and secret files, plans and more - never for a command, opening a sub-agent, a
+  web request, an MCP tool, a site's page or a skill an agent adds since 0.2.1
+  ([Permission levels](../use/permissions.md#the-cards)).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -135,7 +136,8 @@ KOLONİ's own words, as they appear on screen.
 
 **MCP server**
 : A program on your machine that gives agents more tools. You add it on the Tools page, under
-  **Servers**. Each tool asks before it runs unless you say otherwise.
+  **Servers**. Full auto's judge looks at each tool's call first unless you trust the server and mark the tool
+  **Runs without asking** (no card since 0.2.1).
 
 **Measure command**
 : A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
@@ -261,7 +263,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Skill**
 : A folder with a `SKILL.md` and its files, in the form Claude Code reads. You add skills on the
-  Tools page and give them to roles.
+  Tools page and give them to roles; one an agent adds goes to Full auto's judge first (0.2.1).
 
 **Stop everything**
 : The button in the top bar that stops every answer and agent in every chat and holds what starts by

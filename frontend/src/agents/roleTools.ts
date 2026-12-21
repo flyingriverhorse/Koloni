@@ -23,9 +23,6 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
-   * outside the project. */
-  asks?: true
 }
 
 /**
@@ -97,7 +94,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Web requests',
     line: 'call an address',
     hint: 'make HTTP requests to the internet',
-    asks: true,
+    // (0.2.1's k-ag-kartsiz: no card - one that sends is Full auto's judge's)
   },
   // k-web-cli (0.2.0): a GET under the same rules, read through a CLI where one can.
   {
@@ -114,8 +111,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Open a page',
     line: 'previews, sites you allow',
     hint: 'open a preview on this machine, a page of the project, or a site you allow, in its own headless browser',
-    // (An Ask-first site asks.)
-    asks: true,
+    // (0.2.1's k-ag-kartsiz: no card - an Ask-first site, and a form or a password on a site, are Full auto's judge's)
   },
   {
     name: 'browser_screenshot',
@@ -179,10 +175,9 @@ export const ROLE_TOOLS: RoleTool[] = [
     name: 'add_skill',
     group: 'Team',
     label: 'New skills',
-    line: 'propose on a card',
-    hint: 'propose a skill for you to add, on a card',
-    // (Always a card: app/agent/skills_mixin.py.)
-    asks: true,
+    line: 'add one, judged',
+    hint: 'add a skill to KOLONİ, which Full auto’s judge looks at first; its scripts are judged each run until you let them run unasked',
+    // (0.2.1's k-ag-kartsiz: no card - app/agent/skills_mixin.py)
   },
   {
     name: 'ask_user',

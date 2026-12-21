@@ -1043,7 +1043,7 @@ test('a new role’s summary says where it runs, for each way to choose it; with
   expect(lines().slice(1)).toEqual([
     'run on the model the Orchestrator picks for each job, fast to strongest',
     'do nothing yet: give it at least one tool',
-    'never wait for your yes',
+    'use its tools with no card: Full auto’s judge looks at what leaves the ordinary',
   ])
   await userEvent.click(seg('As the chat'))
   expect(lines()[1]).toBe('run on the chat’s model')

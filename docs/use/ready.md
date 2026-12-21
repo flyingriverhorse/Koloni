@@ -122,7 +122,11 @@ To-do lists them under its cards.
 What waits:
 
 - **Chat cards** from every chat of the open project; under **All projects**, or in a plain chat, from
-  every chat, including chats in other folders.
+  every chat, including chats in other folders. Since 0.2.1 those are: the Orchestrator's own question, Plan first's
+  plan, a CLI run **Native**'s own cards (a file change it wants, a path outside the project, a secret file), a secret
+  KOLONİ asks you for, and finished work to **Merge** or **Take in**. A command, KOLONİ's own file tools, a web
+  request, an MCP tool, a site's page and a skill an agent adds wait on no card (Full auto's judge decides them), and
+  an agent opens at once.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
   once, a row of **Decided for you** - also one whose words read like orders to an agent, marked so on
@@ -141,13 +145,9 @@ What waits:
 | Card | Buttons | When |
 |---|---|---|
 | A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | A CLI run **Native** wants to write a file that asks: one that steers agents, or with a reason of its own. KOLONİ's own file tools and a command wait on no card since 0.2.1: Full auto's judge looks at them ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). |
-| **Make this request?** | **Send once**, **Reject** | A web request that sends data: a body, a header of the agent's own, or a verb other than GET or HEAD. Asked every time. A web search and a plain GET run unasked. |
-| **Open this site?** | **This time**, **Allow this site**, **Reject** | An agent's browser would open a site you marked **Ask first**; any other site opens unasked. |
-| **Send this form?**, **Click this?**, **Type into this field?**, **Type into a password field?** | **Yes, this once**, **Reject** | A form, sign-in or payment step in an agent's browser. Asked every time. |
 | **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A CLI run **Native** reaches a path outside the project with its own tools. KOLONİ's own file tools never ask: Full auto's judge decides ([which](permissions.md#a-read-outside-the-project)). |
 | **Read a secret file?** | **Allow once**, **Reject** | A CLI run **Native** reads a `.env` file, a key or a similar file with its own tools. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
-| **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
 | **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |
 | **…'s changes did not reach the project — take in what it had changed?** (a kept card) | **Take in**, **Discard** | Work kept on disk as files, a copy or a branch's worktree (a card from before 0.2.0, or one kept where a branch's worktree could not be read or its work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still worked, or after a crash): **Take in** writes what your project did not change since, and lists the rest under **Copy by hand**. See [Taking work in](workspace.md#taking-work-in). |
@@ -157,7 +157,10 @@ What waits:
 | **Decided for you** (on Work's Ready for you tab; a chat with no folder: its own **Decided for you** box) | **OK**; on an earlier version's answer, **Change and redo →** once the agent that asked has finished; on **KOLONİ's judge could not look …**, **The N commands** to unfold and one **OK** | An earlier version's Orchestrator answered for you (see [Answering for you](../automation/answering-for-you.md)) or the Orchestrator noted a decision it took itself, "Decided: …" (its **Change** takes your own words), or the judge could not look - no judge model, no answer in time or none it can read, every judge's provider out of room - and the commands it would have looked at ran on their agent's own reading ([which](permissions.md#full-autos-judge)). See [Decisions](decisions.md). |
 
 See [Permission levels](permissions.md#the-cards) for when each card is asked. The cards 0.2.1 took away - a
-command's card, **Search the web?**, **Create this role?** (a role an agent proposes is made at once), a plain GET's
+command's card, **Search the web?**, **Make this request?**, **Open this site?**, **Send this form?** and the other
+page steps' cards, an MCP tool's **Allow this?** and its **Start it anyway?**, **Add this skill?** (each goes to Full
+auto's judge now: [how](permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)), **Open this sub-agent?** (an
+agent opens at once), **Create this role?** (a role an agent proposes is made at once), a plain GET's
 and an unlisted site's - are listed in the [upgrade notes](../reference/upgrade-notes.md#021).
 
 ### Cards that only tell

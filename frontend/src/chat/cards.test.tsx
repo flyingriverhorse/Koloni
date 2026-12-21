@@ -5,7 +5,6 @@ import { QuestionCard } from '../agents/QuestionCard'
 import type { InjectionWarning as Found, Merge } from '../api/types'
 import { MergeCard } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
-import { WebApproval } from '../commands/WebApproval'
 import { OutsideApproval } from '../commands/OutsideApproval'
 import { ReadyPage } from '../ready/ReadyViews'
 import { useReady } from '../ready/useReady'
@@ -209,25 +208,21 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
         name="Coder"
       />
       <DecidedForYou state={decided} />
-      <WebApproval
-        request={{
-          ...{ id: 'w', run_id: 'r', agent_id: 'r', tool_call_id: 't', kind: 'search', method: null },
-          ...{ target: 'python docs', host: null, headers: [], body_chars: null, status: 'proposed' },
-          ...{ created_at: 't', decided_at: null },
-        }}
+      <OutsideApproval
+        call={toolCall('t', 'r', 'read_file', 'pending', '{"path":"C:/notes/a.md"}', { outside_folder: 'C:\\notes' })}
+        who="Coder"
         onDecide={vi.fn()}
       />
     </>,
   )
   for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
     expect(card(title)).toHaveClass('card-tell')
-  expect(card('Search the web?')).not.toHaveClass('card-tell')
+  expect(card('Read outside the project?')).not.toHaveClass('card-tell')
 })
 
 const on = {
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
-  onDecideWeb: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),

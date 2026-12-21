@@ -1,12 +1,11 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import type { Merge, Project, Provider, WebRequest } from '../api/types'
+import type { Merge, Project, Provider } from '../api/types'
 import { LimitsTab } from '../models/LimitsTab'
 import { BacklogPage } from '../backlog/BacklogPage'
 import { TodayView } from '../usage/TodayView'
 import { OutsideApproval } from '../commands/OutsideApproval'
-import { WebApproval } from '../commands/WebApproval'
 import { MergeCard } from '../changes/MergeCard'
 import { memoryRecord, projectMemory, toolCall } from '../test-fixtures'
 import { MemoryPage } from '../memory/MemoryPage'
@@ -280,22 +279,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
     'The approval cards',
     async () => {
       // (Sample A folds what only explains a button under Details: never how far a yes reaches, nor what is deleted.)
-      const web = (over: Partial<WebRequest>): WebRequest => ({
-        id: 'w',
-        run_id: 'r',
-        agent_id: 'r',
-        tool_call_id: 't',
-        kind: 'search',
-        method: null,
-        target: 'x',
-        host: null,
-        headers: [],
-        body_chars: null,
-        status: 'proposed',
-        created_at: 't',
-        decided_at: null,
-        ...over,
-      })
       const file = {
         path: 'a.txt',
         kind: 'new',
@@ -320,14 +303,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       }
       render(
         <>
-          <WebApproval
-            request={web({ kind: 'page', target: 'https://example.com/a', host: 'example.com' })}
-            onDecide={vi.fn()}
-          />
-          <WebApproval
-            request={web({ kind: 'http', method: 'GET', target: 'https://example.com/a', host: 'example.com' })}
-            onDecide={vi.fn()}
-          />
           <OutsideApproval
             call={toolCall('p', 'r', 'read_file', 'pending', '{"path":"C:/n/a.md"}', { outside_folder: 'C:/n' })}
             who="Lead"
@@ -349,8 +324,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
         )
     },
     [
-      /“Allow this site” lets every chat of this project open it without asking/,
-      /“Always” is for GET to https:\/\/example\.com only: this scheme, host and port\./,
       /“Allow reading this folder” lets this conversation read there from now on/,
       /“Allow changes in this folder” lets this conversation work there from now on/,
       /Discard deletes that folder\./,

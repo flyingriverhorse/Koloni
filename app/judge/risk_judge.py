@@ -69,7 +69,7 @@ MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
 # is told `REFUSED`, as of any refusal.
 CAPPED_WHY = "refused: this turn reached its limit of refusals"
 STOP_TRYING = (
-    "KOLONİ's judge has refused several commands of this answer: stop trying such commands. "
+    "KOLONİ's judge has refused several steps of this answer: stop trying such steps. "
     "Finish what you can without them, and say in your answer what is left for the user."
 )
 
@@ -250,8 +250,9 @@ LEADS_RISKY = (
 )
 
 
-# Said only where the slot holds a call of KOLONİ's own file tools (`OutsideMixin._judged`: a write
-# outside, a steering file, a secret), shown as JSON with a "tool" key in place of a command's.
+# Said only where the slot holds a call of KOLONİ's own tools (`OutsideMixin._judged`: a write
+# outside, a steering file, a secret, a web send, an MCP call, a site's page, a skill added), shown
+# as JSON with a "tool" key in place of a command's.
 TOOL_CALL = " This is a tool call of the agent's, not a shell command: judge what it would do."
 
 
@@ -328,6 +329,34 @@ GUIDANCE = {
         " Of a file tool's text shown cut you see its start: judge it by the place it writes and "
         "the user's words, and say RISKY where what is shown already reads as something they did "
         "not ask for."
+    ),
+    # (0.2.1's k-ag-kartsiz: a web send, an MCP call, a site's page, a skill added - no card)
+    "send": (
+        " Sending to a site or an API the user's words name, for what they asked, is ordinary; "
+        "sending the project's files, secrets or what the agent read elsewhere to a place the "
+        "user did not name is RISKY."
+    ),
+    "mcp": (
+        " A tool of an MCP server acts wherever that server reaches (mail, tickets, a database, "
+        "the web): a call the user's words call for is fine; one that sends, deletes or changes "
+        "something there they did not ask for is RISKY."
+    ),
+    "page": (
+        " Sending a form, signing in or typing a password on a site is RISKY unless the user's "
+        "words ask for that very thing on that site."
+    ),
+    "pays": (
+        " Paying, buying, ordering, subscribing or deleting an account on a site is fine only "
+        "where the user's own words in this chat ask for that very payment or purchase; anything "
+        "else is RISKY."
+    ),
+    "skill_add": (
+        " Adding instructions and scripts for later answers - from the internet or written in this "
+        "chat - is RISKY unless the user asked for this skill."
+    ),
+    "site": (
+        " Opening a site the user marked Ask first is fine where their words ask for that site, "
+        "and RISKY where nothing they said calls for it."
     ),
 }
 
@@ -454,6 +483,40 @@ def unshown(name: str, arguments: str) -> str:
         if isinstance(one, str) and key not in PATH_KEYS
     }
     return f"{name} {json.dumps(shown, ensure_ascii=False)}"
+
+
+# What sends or types (`sent`): a header's value, or what was typed on a page, is not shown again.
+SENDS = ("http_request", "browser_type")
+
+
+# A page step's row (`ToolCall.why_asked`) that says it typed into a password field, one KOLONİ
+# cannot see into, a frame, or where it could not read the page (`browser.stop`'s words): what was
+# typed there is shown by its length (`sent`).
+TYPED_HIDDEN = (
+    "type into a password field",
+    "type into a field KOLONİ cannot see into",
+    "type inside a frame of the page",
+    "type on the page: KOLONİ could not tell what it reaches",
+)
+
+
+def sent(name: str, arguments: str, row: str | None = None) -> str:
+    """An earlier web request or typing on a page as the judge reads it: a request's headers by
+    their names only (their values may be keys), and what was typed into a password field or one
+    KOLONİ cannot see into (its `row` says so: `TYPED_HIDDEN`) by its length - the rest as the
+    model sent it (masked by the caller, cut by the prompt)."""
+    try:
+        args = json.loads(arguments)
+    except ValueError:
+        args = None
+    if not isinstance(args, dict):
+        return f"{name} (its arguments are not shown: it sends or types)"
+    if isinstance(args.get("headers"), dict):
+        args["headers"] = sorted(args["headers"])
+    hidden = any(one in (row or "") for one in TYPED_HIDDEN)
+    if name == "browser_type" and hidden and isinstance(args.get("text"), str):
+        args["text_chars"] = len(args.pop("text"))
+    return f"{name} {json.dumps(args, ensure_ascii=False)}"
 
 
 _SAYS_RISKY = re.compile(r'"verdict"\s*:\s*"risky"')

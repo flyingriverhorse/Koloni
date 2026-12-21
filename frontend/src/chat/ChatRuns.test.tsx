@@ -35,7 +35,7 @@ test('a chat with no folder: its window holds what runs without asking in it, ea
   expect(window).toHaveFocus()
   const list = within(window).getByRole('region', { name: 'Runs without asking' })
   expect(list).toHaveTextContent('search the web')
-  await userEvent.click(within(list).getByRole('button', { name: 'Remove rule search the web' }))
+  await userEvent.click(within(list).getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }))
   expect(removeWebRule).toHaveBeenCalledWith('r1')
   // Nothing else of the chat's: no page scripts, no way to Settings - those are over a page's preview and on the rail.
   expect(screen.queryByLabelText('Page scripts')).toBeNull()
@@ -83,10 +83,8 @@ test('a chat with a folder has no such window: its rules are on its Project page
   expect(container).toBeEmptyDOMElement()
 })
 
-test.each([
-  ['a host to GET', 'Allow GET to a host'],
-  ['a site to open', 'Allow a site'],
-])(
+// (0.2.1's k-ag-kartsiz: no host to GET is added - a bare GET needs no rule)
+test.each([['a site to open', 'Allow a site']])(
   'typed and not added yet - %s - closing the window asks first: ✕, Esc, a click beside it; Keep editing keeps it',
   async (_, label) => {
     open({ project_id: null })
@@ -126,7 +124,9 @@ test('a rule removed takes the focus with it: Tab comes back into the window, an
       </>,
     )
     const window = screen.getByRole('dialog', { name: 'Runs without asking in this chat' })
-    await userEvent.click(within(window).getByRole('button', { name: 'Remove rule search the web' }))
+    await userEvent.click(
+      within(window).getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }),
+    )
     expect(document.activeElement).toBe(document.body)
     await userEvent.tab()
     expect(window.contains(document.activeElement)).toBe(true)
@@ -143,16 +143,16 @@ test('a rule removed takes the focus with it: Tab comes back into the window, an
   }
 })
 
-test('another plain chat opened closes the window: a host typed for one is never added to the other', async () => {
+test('another plain chat opened closes the window: a site typed for one is never added to the other', async () => {
   open({ project_id: null })
   render(<OpenedSettings folder={null} />)
   act(() => useApp.getState().askSettings('project'))
-  await userEvent.type(screen.getByLabelText('Allow GET to a host'), 'one.test')
+  await userEvent.type(screen.getByLabelText('Allow a site'), 'one.test')
   act(() => useApp.setState(s => ({ conv: { ...s.conv!, conversation: { ...s.conv!.conversation, id: 'other' } } })))
   expect(screen.queryByRole('dialog', { name: 'Runs without asking in this chat' })).toBeNull()
   // (asked again there: its own, empty)
   act(() => useApp.getState().askSettings('project'))
-  expect(screen.getByLabelText('Allow GET to a host')).toHaveValue('')
+  expect(screen.getByLabelText('Allow a site')).toHaveValue('')
 })
 
 test('closed, the focus goes back to what opened it - where that is gone (its list regrouped), to ⚙ beside the folder button', async () => {

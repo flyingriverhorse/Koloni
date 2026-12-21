@@ -1,7 +1,7 @@
 """K-tarayici-disari A1: the agent's browser opens the sites the user allows - a project's list
 (`allowed_web` kind "page"), each site with its Ask first mark; one marked on the web card, one not
-on it opened unasked at Full auto (the one level since 0.2.1) and not listed; never in a turn
-nobody watches. A site is faked by a name of a test's
+on it opened unasked at Full auto (the one level since 0.2.1) and not listed; one marked, and a
+form, a password or a payment on a site's page, go to Full auto's judge (0.2.1's k-ag-kartsiz). A site is faked by a name of a test's
 own (site.test) for a server on loopback: the stand-in browser fetches it there, the real Chrome
 is told so by --host-resolver-rules. Nothing reaches the network."""
 
@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import functools
 import http.server
+import json
 import os
 import socket
 import threading
@@ -17,11 +18,16 @@ import time
 import pytest
 
 import app.toolbox.web
+from app.agent.browser_mixin import ASK_FIRST, PAYS
+from app.agent.risk_judge_mixin import JUDGE_OFF
 from app.db.models import AllowedWeb
+from app.judge import risk_judge
 from app.toolbox import browser
 from app.workspace import Workspace
 from tests.test_browser import FAKE, REAL, _calls, chrome_waits, closed_server  # noqa: F401
 from tests.test_chat_flow import text
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 
@@ -280,35 +286,43 @@ def _allow(client, cid, host, ask_first=False):
     return rule
 
 
-def test_a_site_marked_ask_first_is_asked_at_full_auto_and_this_time_keeps_no_rule(
-    fake, site, make_client, wait_run, project_dir
+def test_a_site_marked_ask_first_is_judged_told_so_and_keeps_no_rule(
+    fake,
+    site,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
 ):
+    """0.2.1's k-ag-kartsiz, the owner's Q3: Full auto's judge decides in the user's place."""
     port, _asked_paths = site
+    make, held = judged(judging, [said("fine", "The user asked for this site.")])
     client, _pid, cid = _setup(
-        make_client,
+        make,
         project_dir,
         [step(call("browser_open", {"url": f"http://site.test:{port}/"}, "b1")), text("done")],
         "full_auto",
     )
     rule = _allow(client, cid, "SITE.test", ask_first=True)
     assert (rule["host"], rule["ask_first"]) == ("site.test", True)
-    run_id = _go(client, cid)
-    card = _asked(client, cid)
-    assert (
-        client.post(f"/api/web-requests/{card['id']}/approve", json={"remember": False}).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, _go(client, cid))
     assert _calls(client, cid)["browser_open"]["status"] == "succeeded"
+    (asked,) = held["judge"].calls
+    assert f"- {ASK_FIRST.format(host=chr(34) + 'site.test' + chr(34))}\n" in asked[0]["content"]
     assert [(r["host"], r["ask_first"]) for r in snap["allowed_web"]] == [("site.test", True)]
+    assert snap["web_requests"] == []
 
 
-def test_an_allowed_site_opens_unasked_and_a_no_is_on_record_as_denied(
-    fake, site, make_client, wait_run, project_dir
+def test_an_allowed_site_opens_unasked_and_a_refusal_is_on_record_as_denied(
+    fake,
+    site,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
 ):
     port, asked = site
+    make, held = judged(judging, [said("risky", "Nobody asked for it.")])
     client, _pid, cid = _setup(
-        make_client,
+        make,
         project_dir,
         [
             step(call("browser_open", {"url": f"http://site.test:{port}/"}, "b1")),
@@ -318,19 +332,16 @@ def test_an_allowed_site_opens_unasked_and_a_no_is_on_record_as_denied(
         "full_auto",
     )
     _allow(client, cid, "site.test")
-    _allow(client, cid, "other.test", ask_first=True)  # (its card at Full auto)
-    run_id = _go(client, cid)
-    card = _asked(client, cid)
-    assert card["host"] == "other.test"
-    assert client.post(f"/api/web-requests/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    _allow(client, cid, "other.test", ask_first=True)  # (judged at Full auto)
+    wait_run(client, cid, _go(client, cid))
     opened = [
         t
         for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
         if t["name"] == "browser_open"
     ]
     assert [t["status"] for t in opened] == ["succeeded", "denied"]
-    assert "declined this site" in opened[1]["result"]
+    assert opened[1]["result"].endswith(risk_judge.REFUSED)
+    assert len(held["judge"].calls) == 1  # (the listed site was never judged)
     assert asked == ["/"]  # (other.test was never asked for)
 
 
@@ -355,8 +366,12 @@ LOGIN = (
 )
 
 
-def test_a_password_and_a_form_on_a_site_wait_for_a_yes_at_full_auto(
-    fake, make_client, wait_run, project_dir, tmp_path
+def test_a_password_and_a_form_on_a_site_are_judged_at_full_auto(
+    fake,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
     folder = tmp_path / "login"
     folder.mkdir()
@@ -370,9 +385,10 @@ def test_a_password_and_a_form_on_a_site_wait_for_a_yes_at_full_auto(
         ("127.0.0.1", 0), functools.partial(Quiet, directory=str(folder))
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    make, held = judged(judging, [said("fine", "Asked to sign in."), said("risky", "Not asked.")])
     try:
         client, _pid, cid = _setup(
-            make_client,
+            make,
             project_dir,
             [
                 step(
@@ -392,24 +408,7 @@ def test_a_password_and_a_form_on_a_site_wait_for_a_yes_at_full_auto(
             ],
             "full_auto",
         )
-        run_id = _go(client, cid)
-        card = _asked(client, cid)
-        assert (card["kind"], card["target"], card["host"]) == (
-            "password",
-            "type into a password field",
-            "site.test",
-        )
-        assert (
-            client.post(
-                f"/api/web-requests/{card['id']}/approve", json={"remember": True}
-            ).status_code
-            == 200
-        )
-        card = _asked(client, cid)
-        assert (card["kind"], card["host"]) == ("form", "site.test")
-        assert "Sign in" in card["target"]
-        assert client.post(f"/api/web-requests/{card['id']}/reject").status_code == 200
-        snap = wait_run(client, cid, run_id)
+        snap = wait_run(client, cid, _go(client, cid))
     finally:
         server.shutdown()
     done = [(t["name"], t["status"]) for t in snap["tool_calls"]]
@@ -422,20 +421,36 @@ def test_a_password_and_a_form_on_a_site_wait_for_a_yes_at_full_auto(
         ("browser_key", "failed"),
         ("browser_key", "succeeded"),
     ]
+    password, form = (one[0]["content"] for one in held["judge"].calls)
+    assert '"type into a password field"' in password and '"text_chars": 14' in password
+    assert '"send a form' in form and "Sign in" in form and risk_judge.GUIDANCE["page"] in form
+    # (the review's P3: what was typed into an ordinary field is shown to the form's judge; the
+    # password, by its length only)
+    assert "murat" in form and "text_chars" in form
+    assert risk_judge.GUIDANCE["pays"] not in form  # (a sign-in pays nothing)
     # (a key at a time into the password field - focused by browser_type - is never pressed)
     assert "not pressed" in snap["tool_calls"][5]["result"]
-    assert [w["kind"] for w in snap["web_requests"]] == ["password", "form"]
-    assert "SECRET" not in str(snap["web_requests"])
-    assert snap["allowed_web"] == []  # (a yes here is never a rule)
+    assert "SECRET" not in json.dumps([password, form])  # (the judge sees its length only)
+    assert snap["web_requests"] == [] and snap["allowed_web"] == []
 
 
-def test_a_click_at_a_mark_on_sign_in_waits_for_a_yes_as_its_words_do(
-    fake, make_client, wait_run, project_dir, tmp_path
+@pytest.mark.parametrize(
+    "page, pays", [(LOGIN, False), (LOGIN.replace("Sign in", "Pay now"), True)]
+)
+def test_a_click_at_a_mark_on_sign_in_or_pay_is_judged_as_its_words_are(
+    fake,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    page,
+    pays,
 ):
-    """K-gorsel-motor: A2 looks at what is at a mark's point, as at x, y."""
+    """K-gorsel-motor: A2 looks at what is at a mark's point, as at x, y. A button that pays (the
+    owner's Q4) is told so: fine only on the user's own words for that payment."""
     folder = tmp_path / "login"
     folder.mkdir()
-    (folder / "index.html").write_text(LOGIN, encoding="utf-8")
+    (folder / "index.html").write_text(page, encoding="utf-8")
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
@@ -445,9 +460,10 @@ def test_a_click_at_a_mark_on_sign_in_waits_for_a_yes_as_its_words_do(
         ("127.0.0.1", 0), functools.partial(Quiet, directory=str(folder))
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    make, held = judged(judging, [said("risky", "Not asked.")])
     try:
         client, _pid, cid = _setup(
-            make_client,
+            make,
             project_dir,
             [
                 step(
@@ -463,16 +479,16 @@ def test_a_click_at_a_mark_on_sign_in_waits_for_a_yes_as_its_words_do(
             ],
             "full_auto",
         )
-        run_id = _go(client, cid)
-        card = _asked(client, cid)
-        assert (card["kind"], card["host"]) == ("form", "site.test")
-        assert "Sign in" in card["target"]
-        assert client.post(f"/api/web-requests/{card['id']}/reject").status_code == 200
-        snap = wait_run(client, cid, run_id)
+        snap = wait_run(client, cid, _go(client, cid))
     finally:
         server.shutdown()
-    assert "2: button 'Sign in'" in snap["tool_calls"][1]["result"]
+    words = "Pay now" if pays else "Sign in"
+    assert f"2: button '{words}'" in snap["tool_calls"][1]["result"]
     assert snap["tool_calls"][2]["status"] == "denied"
+    (asked,) = held["judge"].calls
+    assert '"send a form' in asked[0]["content"] and words in asked[0]["content"]
+    assert (PAYS in asked[0]["content"]) is pays
+    assert (risk_judge.GUIDANCE["pays"] in asked[0]["content"]) is pays
 
 
 def test_an_allowed_name_that_stands_for_an_inside_address_is_not_opened(
@@ -498,34 +514,37 @@ def test_an_allowed_name_that_stands_for_an_inside_address_is_not_opened(
 
 
 def test_a_site_unlisted_or_marked_while_the_browser_runs_is_out_from_the_next_call(
-    fake, site, make_client, wait_run, project_dir
+    fake,
+    site,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    gate,
 ):
     port, _asked_paths = site
     opens = [
         step(call("browser_open", {"url": f"http://{host}.test:{port}/"}, f"b{n}"))
         for n, host in enumerate(("site", "other", "third", "fourth"))
     ]
-    client, _pid, cid = _setup(make_client, project_dir, [*opens, text("done")], "full_auto")
+    # (the judge of third.test holds while the user changes the list)
+    make, held = judged(judging, [gate.step(said("fine")), said("risky")])
+    client, _pid, cid = _setup(make, project_dir, [*opens, text("done")], "full_auto")
     rule = _allow(client, cid, "site.test")
     _allow(client, cid, "third.test", ask_first=True)
     _allow(client, cid, "fourth.test", ask_first=True)
     run_id = _go(client, cid)
-    approve = "/api/web-requests/{}/approve"
     # site.test is listed, other.test is not: both open unasked and the browser holds them.
-    card = _asked(client, cid)
-    assert card["host"] == "third.test"
-    one = client.app.state.runner._browsers[card["agent_id"]]
+    gate.wait_partial()
+    (one,) = client.app.state.runner._browsers.values()
     assert one.sites == {"site.test", "other.test"}
     # The user takes site.test off the list and marks other.test Ask first: both are gone
-    # from the next call, not kept as a yes.
+    # from the next call, not kept as a let-through.
     assert client.delete(f"/api/allowed-web/{rule['id']}").status_code == 204
     _allow(client, cid, "other.test", ask_first=True)
-    client.post(approve.format(card["id"]), json={"remember": False})
-    card = _asked(client, cid)
-    assert card["host"] == "fourth.test"
-    assert one.sites == {"third.test"}, one.sites
-    client.post(f"/api/web-requests/{card['id']}/reject")
+    gate.release()
     wait_run(client, cid, run_id)
+    assert one.sites == {"third.test"}, one.sites
+    assert len(held["judge"].calls) == 2  # (third.test, then fourth.test)
 
 
 def test_a_site_is_listed_by_its_name_and_only_a_site_is_marked(make_client, project_dir):
@@ -547,12 +566,15 @@ def test_a_site_is_listed_by_its_name_and_only_a_site_is_marked(make_client, pro
     one = _allow(client, cid, "https://Example.com:8443/x")
     assert (one["host"], one["conversation_id"]) == ("example.com", None)
     assert _allow(client, cid, "example.com")["id"] == one["id"]  # (one rule for one site)
-    get = client.post(f"/api/conversations/{cid}/allowed-web", json={"host": "example.com"})
-    assert get.json()["kind"] == "host"
-    assert (
-        client.patch(f"/api/allowed-web/{get.json()['id']}", json={"ask_first": True}).status_code
-        == 404
-    )
+    # (0.2.1: a host to GET from is no rule - 410; one from before is no site, and has no mark)
+    host = client.post(f"/api/conversations/{cid}/allowed-web", json={"host": "example.com"})
+    assert host.status_code == 410
+    with client.app.state.session_factory() as session:
+        kept = AllowedWeb(conversation_id=cid, kind="host", host="example.com")
+        session.add(kept)
+        session.commit()
+        kept_id = kept.id
+    assert client.patch(f"/api/allowed-web/{kept_id}", json={"ask_first": True}).status_code == 404
     # From another place than the app's own page: no.
     assert (
         client.patch(
@@ -584,7 +606,11 @@ def test_a_site_is_the_projects_added_on_its_settings_and_outlives_the_chat(
     assert [r["id"] for r in client.get(f"/api/conversations/{cid}").json()["allowed_web"]] == [
         site["id"]
     ]
-    get = client.post(f"/api/conversations/{cid}/allowed-web", json={"host": "api.test"}).json()
+    with client.app.state.session_factory() as session:  # (a GET rule from before 0.2.1)
+        kept = AllowedWeb(conversation_id=cid, kind="host", host="api.test")
+        session.add(kept)
+        session.commit()
+        get = {"id": kept.id}
     # The chat goes for good, with its own GET rule; the site stays the project's.
     assert client.patch(f"/api/conversations/{cid}", json={"archived": True}).status_code == 200
     assert client.post("/api/conversations/delete", json={"ids": [cid]}).json()["deleted"] == [cid]
@@ -889,3 +915,109 @@ async def test_the_real_chrome_does_not_follow_a_page_to_an_allowed_name_that_is
         assert "/away" not in asked
     finally:
         await one.close()
+
+
+def _served(page):
+    """A page of a test's own on loopback, as site.test: (server, its address)."""
+
+    class One(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        do_POST = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), One)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://site.test:{server.server_address[1]}/"
+
+
+@pytest.mark.parametrize(
+    "form, typed, asked, pays",
+    [
+        (
+            '<form method="post" action="/todo"><input id="f"><button>Add</button></form>',
+            "buy milk",
+            True,
+            False,
+        ),
+        (
+            '<form method="get" action="/s"><input id="f"><button>Search</button></form>',
+            "how to pay taxes",
+            False,
+            False,
+        ),
+        (
+            '<form method="post" action="/pay"><input id="f"><button>Place order</button></form>',
+            "4242",
+            True,
+            True,
+        ),
+    ],
+)
+def test_s2_enter_in_a_field_is_read_by_its_forms_submit_never_by_what_was_typed(
+    fake,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    form,
+    typed,
+    asked,
+    pays,
+):
+    """The review's S2: "pays" was read off the focused field's own value - a to-do's "buy milk"
+    paid, a search for "how to pay taxes" was a pay button, and Enter in a checkout field paid
+    nothing. A key pressed in a field now reads its form's submit control."""
+    server, url = _served(f"<title>Form</title>{form}")
+    make, held = judged(judging, [said("fine", "Asked.")])
+    try:
+        client, _pid, cid = _setup(
+            make,
+            project_dir,
+            [
+                step(call("browser_open", {"url": url}, "b1")),
+                step(call("browser_type", {"selector": "#f", "text": typed}, "b2")),
+                step(call("browser_key", {"key": "Enter"}, "b3")),
+                text("done"),
+            ],
+            "full_auto",
+        )
+        wait_run(client, cid, _go(client, cid))
+    finally:
+        server.shutdown()
+    prompts = [one[0]["content"] for one in held["judge"].calls]
+    assert len(prompts) == int(asked), prompts
+    assert any(PAYS in one for one in prompts) is pays
+
+
+@pytest.mark.parametrize("off", [False, True])
+def test_an_ask_first_site_and_a_form_run_where_the_judge_cannot_look_or_is_off(
+    fake, make_client, wait_run, project_dir, off
+):
+    server, url = _served(LOGIN)
+    try:
+        client, _pid, cid = _setup(
+            make_client,
+            project_dir,
+            [
+                step(call("browser_open", {"url": url}, "b1")),
+                step(call("browser_click", {"text": "Sign in"}, "b2")),
+                text("done"),
+            ],
+            "full_auto",
+        )
+        _allow(client, cid, "site.test", ask_first=True)
+        if off:
+            assert client.patch("/api/settings", json={"full_auto_judge": False}).is_success
+        snap = wait_run(client, cid, _go(client, cid))
+    finally:
+        server.shutdown()
+    rows = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert [rows[one]["status"] for one in ("b1", "b2")] == ["succeeded", "succeeded"]
+    end = JUDGE_OFF if off else "could not look"
+    assert all(end in rows[one]["why_asked"] for one in ("b1", "b2")), rows

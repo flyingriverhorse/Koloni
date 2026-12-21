@@ -49,10 +49,9 @@ changes a chat's or a project's teams is refused by name: reload it.
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
-judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below). What
-still asks on a card: a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
-the agents' browser, a new skill and Plan first's plan (a sub-agent's opening and a paid model no
-longer: below). A sub-agent's question
+judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below), nor a
+web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card: a CLI run
+**Native**'s own tools and Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
@@ -73,6 +72,22 @@ your home folder are judged (your key folders, browser profiles, the CLIs' sign-
 you attach with a secret's name is sent to the model (masked), and agents can no longer ask for a folder: add one
 yourself with the folder button. A CLI run **Native** still asks on its own cards. See [A file step outside the
 ordinary](../use/permissions.md#a-file-step-outside-the-ordinary).
+
+**Breaking: no web request, MCP tool, site's page or skill waits on a card either** (`k-ag-kartsiz`). There is no card
+now before a web request with a body, a header or another verb is sent (**Make this request?**), before a tool of an
+MCP server you have not trusted, or one you marked **Ask**, is called (**Allow this?**) or such a server is started
+from files agents can change (**Start it anyway?**), before a site you marked **Ask first** is opened or a form, a
+password, a sign-in or a payment on a site's page is done (**Open this site?**, **Send this form?** and the like), and
+before a skill an agent adds is added (**Add this skill?**). Each goes to Full auto's judge, told what KOLONİ saw - a
+payment is fine only on your own words for that very payment -: its fine runs it, its risky refuses it (ask again in
+your own words), and where it cannot look, or is switched off, it runs and its row says so. **A send is not undone**,
+nor what an MCP tool did where its server reaches. Your **Ask** marks and **Ask first** sites stay: they now mean "the
+judge decides in my place, told I marked it". A skill an agent adds asks for its scripts (each run judged) until you
+tick **Run the scripts … without asking** on the Tools page. The Tools page's **Proposed by agents** and the "Allow GET
+to a host" boxes are gone (a GET never needed a rule; an old one says it covers nothing now). Where you want none of
+it, switch the web tools or the server off on the Tools page. A page left open from before that answers such a card
+is told so (410): reload it. See [A web send, an MCP call, a site's page, a
+skill](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill).
 
 **No command waits on a card at Full auto.** The command card is gone - **Run once**, **Always run**, **Reject**,
 **Don't ask about this line again here** and **Allow such deletes in every project** with it - and so is Settings ›
@@ -116,8 +131,8 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   delete, spending) for you and says so in its answer; its card closes as not answered. With **Its question waits
   for you** (before: "A sub-agent to open waits for you") it waits as long as it takes. Your choice and minutes are
   kept. **Minutes set to 0 now mean its question goes on at once**: set more, or choose **Its question waits for
-  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards, a sub-agent to open among
-  them, wait for you at either choice
+  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards (a CLI's own tools', a secret
+  KOLONİ asks you for) wait for you at either choice
   ([When you are not at the screen](../automation/answering-for-you.md#when-you-are-not-at-the-screen)).
 - **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
   for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.

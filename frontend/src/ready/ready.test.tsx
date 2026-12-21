@@ -12,7 +12,7 @@ import {
   projectMemory,
   question,
   run,
-  webRequest,
+  waitingChange,
 } from '../test-fixtures'
 import { greeting, readyItems } from './ready'
 import { ReadyPage, ReadyPanel } from './ReadyViews'
@@ -48,8 +48,8 @@ const here = convState({
 const other = convState({
   conversation: { ...conversation, id: 'x', title: 'Fix the login' },
   runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-  // (0.2.1: a command never waits on a card - the decision here is a web request's)
-  webRequests: [webRequest('cmd', 'rx', { target: LONG, created_at: '2026-10-05T09:00:00Z' })],
+  // (0.2.1: a command, a web request, a skill never wait on a card - the decision here is a CLI's change)
+  fileChanges: [waitingChange('cmd', 'rx', { path: LONG, created_at: '2026-10-05T09:00:00Z' })],
 })
 
 /** The panel or the page as App draws them, from the store. */
@@ -286,11 +286,11 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
   })
   render(<Shown page />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'chat: “Fix the login”' })).getByRole('button', { name: 'Search once' }),
+    within(screen.getByRole('group', { name: 'chat: “Fix the login”' })).getByRole('button', { name: 'Approve' }),
   )
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
     expect.arrayContaining([
-      expect.stringContaining('/api/web-requests/cmd/approve'),
+      expect.stringContaining('/api/file-changes/cmd/approve'),
       // (its newest turn, not the whole chat: every older turn that still waits comes with it)
       expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
@@ -324,15 +324,15 @@ test('Open chat: a card’s row opens its chat at that card; a To-do row has no 
 })
 
 test('a chat answered here that asks again with the same Board row is read again: the badge says 1, not 0', async () => {
-  let asking = webRequest('cmd', 'rx')
+  let asking = waitingChange('cmd', 'rx')
   const snapshot = () => ({
     conversation: other.conversation,
     messages: [],
     runs: other.runs,
     tool_calls: [],
-    file_changes: [],
+    file_changes: [asking],
     commands: [],
-    web_requests: [asking],
+    web_requests: [],
     agents: [],
     channel_messages: [],
     questions: [],
@@ -376,10 +376,10 @@ test('a chat answered here that asks again with the same Board row is read again
   )
   const ready = screen.getByRole('button', { name: 'Work' })
   expect(ready).toHaveAccessibleDescription('1 waiting')
-  await userEvent.click(screen.getByRole('button', { name: 'Search once' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   await vi.waitFor(() => expect(ready).not.toHaveAccessibleDescription())
   // It asks again; the next reading of the Board finds the same row.
-  asking = webRequest('cmd2', 'rx')
+  asking = waitingChange('cmd2', 'rx')
   await act(() => useApp.getState().loadReadyChats())
   expect(ready).toHaveAccessibleDescription('1 waiting')
 })
@@ -395,9 +395,9 @@ test('opening with 6 waiting chats asks no 40 turns of any (0.2.1: no agent wait
       run(`new-${id}`, 'completed', { conversation_id: id }),
     ],
     tool_calls: [],
-    file_changes: [],
+    file_changes: [waitingChange(`cmd-${id}`, `old-${id}`)],
     commands: [],
-    web_requests: [webRequest(`cmd-${id}`, `old-${id}`)],
+    web_requests: [],
     agents: [],
     channel_messages: [],
     questions: [],
@@ -439,7 +439,7 @@ test('opening with 6 waiting chats asks no 40 turns of any (0.2.1: no agent wait
     return <span data-testid="count">{useReady().length}</span>
   }
   render(<Badge />)
-  // (each chat's web request to answer)
+  // (each chat's change to answer)
   expect(screen.getByTestId('count')).toHaveTextContent('6')
 })
 

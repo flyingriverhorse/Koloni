@@ -1,13 +1,11 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { PendingSkill, Role, Skill, SkillFound, SkillPreview, SkillRecordRow } from '../api/types'
-import { waitingCards } from '../chat/chatLine'
-import { applyEvent } from '../state/applyEvent'
-import { agent, convState } from '../test-fixtures'
+import type { Role, Skill, SkillFound, SkillPreview, SkillRecordRow } from '../api/types'
+import { agent } from '../test-fixtures'
 import { AgentsPage } from './AgentsPage'
 import { SkillsSection } from '../tools/Skills'
-import { SkillApproval } from './SkillApproval'
+import { ScriptsLeave, SkillShown } from './SkillApproval'
 import { SkillBars } from './SkillWindow'
 import { LeftOut } from './AgentDetails'
 
@@ -377,21 +375,20 @@ test('a .zip is sent whole as base64, and one larger than a .zip may be is refus
   await waitFor(() => expect(a.onPreviewSkill).toHaveBeenCalledWith({ upload: { zip: btoa('PK') } }))
 })
 
-const pending: PendingSkill = {
-  ...shown({ license: null }),
-  tool_call_id: 'k1',
-  run_id: 'r',
-  agent_id: 'a',
-  roles: ['Coder'],
-}
+const pending: SkillPreview = shown({ license: null })
 
-test("the Lead's skill is asked about with its text, files, size, licence, scripts and roles", async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  render(<SkillApproval skill={pending} onDecide={onDecide} />)
-  expect(screen.getByText('Add this skill?')).toBeInTheDocument()
+// (0.2.1's k-ag-kartsiz: an agent's add_skill is Full auto's judge's - no card; a skill shown before you add it
+// yourself, and its scripts' leave, are these parts)
+test('a skill is shown with its text, files, size, licence and scripts, and its scripts’ leave', async () => {
+  const onChange = vi.fn()
+  render(
+    <>
+      <SkillShown skill={pending} />
+      <ScriptsLeave id="k1" skill={pending} texts={pending.script_texts} checked onChange={onChange} />
+    </>,
+  )
   expect(screen.getByText('licence unknown')).toBeInTheDocument()
   expect(screen.getByText(/3 files, 2\.0 KiB\./)).toBeInTheDocument()
-  expect(screen.getByText(/Given to: Coder\./)).toBeInTheDocument()
   expect(screen.getByText('scripts/check.py')).toBeInTheDocument()
   expect(screen.getByText('.env')).toBeInTheDocument()
   // (0.2.1: no command card - its scripts without that leave, or once changed, go to the judge)
@@ -401,22 +398,18 @@ test("the Lead's skill is asked about with its text, files, size, licence, scrip
   )
   await userEvent.click(screen.getByText('Show scripts/check.py'))
   expect(screen.getByText("print('checked')")).toBeVisible()
-  // yes without leave for its scripts
   await userEvent.click(screen.getByLabelText('Run the scripts of tidy without asking'))
-  await userEvent.click(screen.getByRole('button', { name: 'Add skill' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', 'ask_scripts')
-  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-  expect(onDecide).toHaveBeenLastCalledWith('reject', undefined)
+  expect(onChange).toHaveBeenCalledWith(false)
 })
 
-test("a skill's card says what its scripts name outright, and that one which hides it cannot be trusted", () => {
+test('a skill shown says what its scripts name outright, and that one which hides it cannot be trusted', () => {
   const seen = {
     ...pending.seen,
     reaches: { programs: ['subprocess'] },
     programs: ['curl'],
     hidden: ['exec in scripts/check.py'],
   }
-  render(<SkillApproval skill={{ ...pending, seen }} onDecide={vi.fn()} />)
+  render(<SkillShown skill={{ ...pending, seen }} />)
   expect(screen.getByRole('alert')).toHaveTextContent(
     'It hides what it does (exec in scripts/check.py): what is said below of it cannot be trusted.',
   )
@@ -424,7 +417,7 @@ test("a skill's card says what its scripts name outright, and that one which hid
   expect(screen.getByText('What its SKILL.md tells an agent to do: read it below.')).toBeInTheDocument()
 })
 
-test('slice 92: the card lists its files, what runs as a program, its allowed-tools and the commands it would run', () => {
+test('slice 92: a skill shown lists its files, what runs as a program, its allowed-tools and the commands it would run', () => {
   const told = {
     ...pending,
     programs: ['bin/go', 'setup.bat'],
@@ -433,9 +426,8 @@ test('slice 92: the card lists its files, what runs as a program, its allowed-to
     shell_blocks: 2,
     read_whole: false,
   }
-  const { rerender } = render(<SkillApproval skill={told} onDecide={vi.fn()} />)
+  const { rerender } = render(<SkillShown skill={told} />)
   expect(screen.getByText(/^Its files:/)).toHaveTextContent('Its files: SKILL.md, LICENSE, scripts/check.py')
-  expect(screen.getByText('scripts/check.py')).toBeInTheDocument() // its scripts, apart
   expect(screen.getByText('bin/go, setup.bat').parentElement).toHaveTextContent(
     'Files that run as programs: bin/go, setup.bat. KOLONİ does not run them',
   )
@@ -446,20 +438,12 @@ test('slice 92: the card lists its files, what runs as a program, its allowed-to
   expect(screen.getByText(/Its SKILL\.md has 2 shell blocks/)).toBeInTheDocument()
   expect(screen.getByText(/a #! line in another file is not seen here/)).toBeInTheDocument()
   // none of them: it says it declares no tools, and nothing of the rest
-  rerender(<SkillApproval skill={pending} onDecide={vi.fn()} />)
+  rerender(<SkillShown skill={pending} />)
   expect(screen.getByText('It declares no allowed-tools.')).toBeInTheDocument()
   expect(screen.queryByText(/Files that run as programs|shell block|Claude Code would run|#! line/)).toBeNull()
   // one block is said as one
-  rerender(<SkillApproval skill={{ ...pending, shell_blocks: 1 }} onDecide={vi.fn()} />)
+  rerender(<SkillShown skill={{ ...pending, shell_blocks: 1 }} />)
   expect(screen.getByText(/Its SKILL\.md has a shell block: commands it/)).toHaveClass('cmd-approval-note')
-})
-
-test("a skill's card comes and goes with its events, and waits for the user", () => {
-  let state = applyEvent(convState(), 1, 'skill_request.created', pending)
-  expect(state.pendingSkills).toEqual([pending])
-  expect(waitingCards(state)).toBe(1)
-  state = applyEvent(state, 2, 'skill_request.resolved', { tool_call_id: 'k1' })
-  expect(state.pendingSkills).toEqual([])
 })
 
 test('an agent’s Details name the skills of its role it is not given, and why, a comma between; none left out, no line', () => {

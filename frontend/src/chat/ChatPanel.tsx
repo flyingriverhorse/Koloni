@@ -497,7 +497,6 @@ function ChatPane({ conv, tab }: { conv: ConvState | null; tab: ChatTab }) {
   const usage = useApp(s => s.usage)
   const turnUsage = useCallback((runId: string) => usage(null, null, runId), [usage])
   const providers = useApp(s => s.providers)
-  const roles = useApp(s => s.roles)
   const prices = useApp(s => s.prices)
   const app = useApp.getState()
   if (tab === 'Notes') return <NotesPanel state={conv} onWrite={app.writeNote} />
@@ -512,7 +511,6 @@ function ChatPane({ conv, tab }: { conv: ConvState | null; tab: ChatTab }) {
         {...handlersOf()}
         onDecidePlan={app.decidePlan}
         onOpenDiscussion={id => useApp.getState().openDiscussion(id)}
-        roles={roles}
         providers={providers}
         onUsage={turnUsage}
         prices={prices}
@@ -531,7 +529,6 @@ function handlersOf(): RequestHandlers {
   return {
     onOpenChange: app.openChange,
     onDecide: app.decide,
-    onDecideWeb: app.decideWeb,
     onSelectAgent: agentId => useApp.getState().select(`agent:${agentId}`),
     onDecideRole: app.decideRole,
     onDecideMerge: app.decideMerge,

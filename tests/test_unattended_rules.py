@@ -25,7 +25,7 @@ from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import begin, judged_by_local, judging  # noqa: F401  (a fixture)
-from tests.test_mcp_scenarios import events, give, server
+from tests.test_mcp_scenarios import give, server
 from tests.test_outlive_scenarios import a_repository  # noqa: F401  (a fixture: a branch needs one)
 from tests.test_spawn import begin as spawn_begin
 from tests.test_spawn import call, step
@@ -162,9 +162,19 @@ def test_a_woken_answer_at_full_auto_meets_the_same_rules(judging, project_dir, 
     assert outcome(client, judge, cid) == LINES[name][2]
 
 
-def test_n5_a_living_agents_mcp_call_waits_on_its_card_at_full_auto(
+def ended(snap):
+    """The snapshot once its echo call has ended, else None."""
+    calls = snap["tool_calls"]
+    return (
+        snap if any(t["name"] == "fake__echo" and t["status"] != "running" for t in calls) else None
+    )
+
+
+def test_n5_a_living_agents_mcp_call_is_judged_as_any_at_full_auto(
     make_client, project_dir, tmp_path
 ):
+    # (0.2.1's k-ag-kartsiz: no card - Full auto's judge, as in a watched turn; none here: it runs,
+    # and its row says so)
     gate = Gate()
     client, _model = make_client(
         {
@@ -178,11 +188,11 @@ def test_n5_a_living_agents_mcp_call_waits_on_its_card_at_full_auto(
     cid, _run_id = spawn_begin(client, project_dir, mode="full_auto")
     answered(client, cid)
     gate.release()
-    (asked,) = until(
-        lambda: client.get(f"/api/conversations/{cid}").json()["questions"], scaled(10)
-    )
-    assert asked["status"] == "pending" and '"echo" of the MCP server "fake"' in asked["question"]
-    assert events(record, "call") == []  # (nothing reached the server: it waits for the user)
+    snap = until(lambda: ended(client.get(f"/api/conversations/{cid}").json()), scaled(10))
+    (echo,) = [t for t in snap["tool_calls"] if t["name"] == "fake__echo"]
+    assert snap["questions"] == [] and echo["status"] == "succeeded", echo
+    assert '"echo" of the user\'s MCP server "fake"' in echo["why_asked"]
+    assert "could not look" in echo["why_asked"]
 
 
 def test_n4_claude_codes_own_shell_is_judged_at_full_auto(
@@ -333,7 +343,7 @@ def test_with_room_the_judge_decides_them(judging, project_dir, name):  # noqa: 
     assert first_record(client, cid)[1]["verdict"] == "fine"
 
 
-def test_n5_an_untrusted_servers_tool_waits_on_its_card_too(make_client, project_dir, tmp_path):
+def test_n5_an_untrusted_servers_tool_is_judged_too(make_client, project_dir, tmp_path):
     gate = Gate()
     client, _model = make_client(
         {
@@ -347,19 +357,9 @@ def test_n5_an_untrusted_servers_tool_waits_on_its_card_too(make_client, project
     cid, _run_id = spawn_begin(client, project_dir, mode="full_auto")
     answered(client, cid)
     gate.release()
-    snap = until(
-        lambda: (
-            (
-                (s := client.get(f"/api/conversations/{cid}").json())["questions"]
-                or any(
-                    t["name"] == "fake__echo" and t["status"] != "running" for t in s["tool_calls"]
-                )
-            )
-            and s
-        ),
-        scaled(10),
-    )
-    assert [q["status"] for q in snap["questions"]] == ["pending"] and events(record, "call") == []
+    snap = until(lambda: ended(client.get(f"/api/conversations/{cid}").json()), scaled(10))
+    (echo,) = [t for t in snap["tool_calls"] if t["name"] == "fake__echo"]
+    assert snap["questions"] == [] and "has not trusted this server" in echo["why_asked"], echo
 
 
 def test_n12_a_living_agents_push_of_its_feature_branch_by_shell_is_refused(judging, project_dir):  # noqa: F811

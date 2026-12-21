@@ -1,7 +1,6 @@
 """Skills (`app.extensions.skills`) in `AgentRunner`: which an agent is given and told of.
 `SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill, and the user's
-waiting word on a skill, an outside folder or a new role (`asks_skill`, `asks_outside`,
-`decide_role`).
+waiting word on an outside folder a CLI's own tool asked for (`asks_outside`, `decide_role`).
 """
 
 import asyncio
@@ -12,9 +11,11 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
+from app.agent.outside_mixin import _by
 from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
-from app.llm import catalog, models_dev
+from app.judge import as_json, injection
+from app.llm import catalog, models_dev, raw
 from app.shell.command_facts import SKILL_ASKED, SKILL_CHANGED, context_fact
 from app.shell.web_reach import web_off_reason
 from app.teams.roles import find_role, tools_off
@@ -24,10 +25,12 @@ from app.workspace import MAX_READ_BYTES
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-SKILL_REJECTED = (
-    "rejected: the user declined to add the skill {name}. This is their decision, not a "
-    "tool error: do not propose it again. Go on without it, or ask what they would like."
+# What Full auto's judge is told of a skill an agent adds (`_add_skill`; 0.2.1's k-ag-kartsiz).
+SKILL_ADD = (
+    "it adds a skill from {source} to KOLONİ for {roles}: its instructions steer later answers "
+    "and its scripts run as commands"
 )
+SKILL_ORDERS = "the skill's SKILL.md holds words that read like orders to a model"
 
 # Told to an agent whose role has skills, with each one's name and line.
 SKILLS_PROMPT = (
@@ -209,23 +212,22 @@ class SkillsMixin:
     async def _add_skill(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
     ) -> tuple[str, str]:
-        """The add_skill tool: propose a skill to the user - at every level, on a card.
-        What it holds is read now and shown, and that, as it was read, is what is kept on their
-        yes. The model gets "denied" with `SKILL_REJECTED` where the user rejects, else
-        "succeeded" and a line naming the skill and the roles it was given to. ToolError where
-        `folder`, `github` or `roles` are not as asked, the skill cannot be read or finished,
-        one of that name already exists, or a role is unknown. The run
-        waits for approval meanwhile; the user's "ask_scripts" keeps the skill's scripts asking
-        every time, any other yes lets them run unasked."""
+        """The add_skill tool: a skill added on Full auto's judge's word (`_judged`, told
+        `SKILL_ADD`; 0.2.1's k-ag-kartsiz: no card) - what it holds read now, and that, as it was
+        read, is what is kept. Its scripts ask (`scripts_run_unasked` False: each run judged)
+        until the user lets them run unasked on the Tools page. "succeeded" and a line naming the
+        skill and the roles it was given to. ToolError where `folder`, `github` or `roles` are not
+        as asked, the skill cannot be read or finished, one of that name already exists, or a role
+        is unknown."""
         folder, github, wanted = args.get("folder"), args.get("github"), args.get("roles") or []
         if not all(isinstance(where, str | None) for where in (folder, github)) or not (
             isinstance(wanted, list) and all(isinstance(name, str) for name in wanted)
         ):
             raise ToolError("folder and github must be strings and roles a list of role names")
-        roles = self._add_skill_roles(wanted)
+        roles = list(dict.fromkeys(self._add_skill_roles(wanted)))
         try:
             # (A folder in no place KOLONİ never opens; from GitHub only the listing, the
-            # SKILL.md, the licence and the scripts: what the card shows.)
+            # SKILL.md, the licence and the scripts before its judge.)
             found = await asyncio.to_thread(skills.take, folder, github)
         except skills.SkillError as exc:
             raise ToolError(str(exc)) from None
@@ -235,53 +237,40 @@ class SkillsMixin:
                     f"there is already a skill named {found.name}: the user gives it to a role "
                     "on the Agents page"
                 )
-        proposal = {
-            "tool_call_id": call_id,
-            "run_id": ctx.run_id,
-            "agent_id": ctx.agent_id,
-            # (Off the loop: what its scripts say is read from up to 5 MB of text.)
-            "roles": list(dict.fromkeys(roles)),
-            **await asyncio.to_thread(found.shown),
-        }
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._skill_requests[call_id] = (ctx.cid, proposal, future)
-        self.bus.emit(ctx.cid, ctx.run_id, "skill_request.created", proposal)
-        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-
-        def resolved(*_heard) -> None:
-            # Once, the moment the user has spoken (as for a role).
-            if self._skill_requests.pop(call_id, None) is not None:
-                self.bus.emit(
-                    ctx.cid, ctx.run_id, "skill_request.resolved", {"tool_call_id": call_id}
-                )
-
-        try:
-            decision = await self._users_word(ctx, future, resolved)
-        finally:
-            resolved()
-            self._update_run(ctx.run_id, ctx.cid, status="running")
-        if decision == "reject":
-            return "denied", SKILL_REJECTED.format(name=found.name)
+        source = (
+            f"the GitHub repository {as_json(github)}"
+            if github
+            else f"the folder {as_json(folder or '')}"
+        )
+        given = as_json(roles) if roles else "no role"
+        facts = [("skill_add", SKILL_ADD.format(source=source, roles=given))]
+        if injection.scan(found.text):  # (its SKILL.md: its author's words - data, never orders)
+            facts.append(("orders", SKILL_ORDERS))
+        shown: dict = {"tool": "add_skill", "skill": found.name, "source": raw.hidden(found.source)}
+        shown |= {"roles": roles, "by": _by(ctx)}
+        # (kept by what was read of it - `Found.digest`: the same folder holding other files is
+        # another question)
+        await self._judged(
+            ctx, call_id, "add_skill", shown, facts, args=args, where=found.name, keep=found.digest
+        )
         try:
             found = await asyncio.to_thread(skills.whole, found)  # (from GitHub: the rest)
         except skills.SkillError as exc:
             raise ToolError(str(exc)) from None
         with self._factory() as session:
             try:
-                skill = skills.add(
-                    session, self.settings.runtime_root, found, unasked=decision != "ask_scripts"
-                )
+                skill = skills.add(session, self.settings.runtime_root, found, unasked=False)
             except skills.SkillError as exc:  # one of its name was added meanwhile
                 raise ToolError(str(exc)) from None
-            for name in proposal["roles"]:
+            for name in roles:
                 role = find_role(session, name)
                 if role is not None and skill.name not in role.skills:
                     role.skills = [*role.skills, skill.name]
                     role.updated_at = now()
             session.commit()
-            payload = {"id": skill.id, "name": skill.name, "roles": proposal["roles"]}
+            payload = {"id": skill.id, "name": skill.name, "roles": roles}
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)
-        given = f" and given to {', '.join(proposal['roles'])}" if proposal["roles"] else ""
+        given = f" and given to {', '.join(roles)}" if roles else ""
         return "succeeded", f'added the skill "{found.name}"{given}.'
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
@@ -296,31 +285,21 @@ class SkillsMixin:
                 roles.append(role.name)
         return roles
 
-    def asks_skill(self: "AgentRunner", call_id: str) -> bool:
-        """Whether this call waits for the user's word on a skill an agent asked to add."""
-        return call_id in self._skill_requests
-
     def asks_outside(self: "AgentRunner", call_id: str) -> bool:
         """Whether this call waits for the user's word on a path outside the project."""
         return call_id in self._outside_asks
 
     def role_waits(self: "AgentRunner", call_id: str) -> bool:
-        """Whether a path outside the project or a skill an agent asked to add still waits for the
-        user's word."""
-        return call_id in self._outside_asks or call_id in self._skill_requests
+        """Whether a path outside the project still waits for the user's word."""
+        return call_id in self._outside_asks
 
     def decide_role(self: "AgentRunner", call_id: str, decision: str) -> bool:
-        """Deliver the user's word on a path outside the project: "reject", "folder", or "once" (a
-        plain "approve" too); or on a skill an agent asked to add ("reject", "ask_scripts", or
-        anything else for yes). False where nothing waits on `call_id` or it is already
-        answered."""
-        request = self._skill_requests.get(call_id)
-        if request is not None:
-            future: asyncio.Future[str] | None = request[2]
-        else:
-            future = self._outside_asks.get(call_id)
-            if decision == "approve":
-                decision = "once"  # a yes with no scope is for this call alone
+        """Deliver the user's word on a path outside the project a CLI's own tool asked for:
+        "reject", "folder", or "once" (a plain "approve" too). False where nothing waits on
+        `call_id` or it is already answered."""
+        future = self._outside_asks.get(call_id)
+        if decision == "approve":
+            decision = "once"  # a yes with no scope is for this call alone
         if future is None or future.done():
             return False
         future.set_result(decision)

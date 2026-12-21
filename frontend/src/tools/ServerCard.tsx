@@ -25,7 +25,8 @@ function subOf(server: McpServer) {
   if (server.read_error) return off + server.read_error
   if (server.read_at === null) return `${off}not read yet: no agent is offered any`
   const asks = server.tools.filter(tool => tool.mark === 'ask' && !tool.unusable).length
-  const how = server.trusted ? `${asks} ${asks === 1 ? 'asks' : 'ask'} first` : 'every call asks until you trust it'
+  // (0.2.1's k-ag-kartsiz: an Ask tool's call, and a watched server's, are Full auto's judge's - no card)
+  const how = server.trusted ? `${asks} judged first` : 'every call judged until you trust it'
   return `${off}${count(server.tools.length, 'tool')} · ${how} · read ${since(server.read_at)} ago`
 }
 
@@ -159,10 +160,10 @@ function Trust({
             <span className="mono">{unpinned}</span> updates itself: trust covers future versions
           </span>
         )}
-        {/* That every call asks is on its head; why, and what watches it again, behind ⓘ. */}
+        {/* That every call is judged is on its head; why, and what watches it again, behind ⓘ. */}
         <Hint doc={GUIDE.mcpTrust}>
-          Until you trust it, every call of its tools asks you on a card with what the server says of the tool, Full
-          auto too, and “Runs without asking” waits. Read its tools and what they say first. Another command, another
+          Until you trust it, Full auto’s judge looks at every call of its tools first, told that you have not trusted
+          the server, and “Runs without asking” waits. Read its tools and what they say first. Another command, another
           variable, or a reading that finds a new or changed tool watches it again.
         </Hint>
       </div>

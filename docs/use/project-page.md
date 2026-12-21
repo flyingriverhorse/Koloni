@@ -98,11 +98,12 @@ the list scrolls in a box of its own, with how many are chosen over it ("2 of 12
 One row, saying how many rules there are ("2 rules"), with **Show the rules**: each is removed there at once, not by
 Save.
 
-- **Sites agents open**: the agents' own browsers open these in every chat of this project without asking, unless
-  marked **Ask first**. Add one with **Allow site**.
-- **Requests, by chat**: the web requests each chat makes without asking, grouped by chat; remove one with its ✕.
-  You can also allow plain GET requests to a host for a chat. (The **Always run** commands that stood here went in
-  0.2.1.)
+- **Sites agents open**: the agents' own browsers open these in every chat of this project without asking. Marked
+  **Ask first**, Full auto's judge looks at each opening first, in your place (no card since 0.2.1). Add one with
+  **Allow site**.
+- **Requests, by chat**: the web rules each chat kept from before 0.2.1, grouped by chat; remove one with its ✕. A GET
+  or search rule covers nothing now (a plain GET goes without asking, anything that sends is judged): it says so. (The
+  **Always run** commands that stood here went in 0.2.1.)
 
 See [Permission levels](permissions.md) for what runs without asking and what is judged.
 

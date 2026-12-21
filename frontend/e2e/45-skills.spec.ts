@@ -73,27 +73,14 @@ test('a skill is added on the Tools page and given to a role on its row there, a
     page.getByRole('complementary', { name: 'Role Coder' }).getByRole('button', { name: 'tidy, on the Tools page' }),
   ).toBeVisible()
 
-  // The Lead proposes one: a card with what it holds, and nothing is kept before the yes.
+  // The Lead adds one: no card (0.2.1's k-ag-kartsiz) - it goes to Full auto's judge (switched off as the e2e app
+  // starts: it is added, and its row says so).
   await rail(page, 'Canvas').click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await page.getByLabel('Message', { exact: true }).fill('add the plain skill')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Add this skill?')).toBeVisible()
-  await expect(chat.getByText('licence unknown')).toBeVisible()
-  await expect(chat.getByText(/Given to: Coder\./)).toBeVisible()
-  await expect(chat.getByText('It has no scripts.')).toBeVisible()
-  // 0.1.10: on the Tools page's Skills it waits for your word too - its yes is on its card, not there.
-  await rail(page, 'Tools').click()
-  await page.getByRole('tab', { name: /^Skills \d+ proposed$/ }).click()
-  const plain = page
-    .getByRole('region', { name: 'Proposed by agents' })
-    .getByRole('listitem')
-    .filter({ hasText: 'Say it plainly.' })
-  await expect(plain).toContainText('For Coder.')
-  await expect(plain.getByRole('button', { name: 'Open on Ready for you' })).toBeVisible()
-  await rail(page, 'Canvas').click()
-  await chat.getByRole('button', { name: 'Add skill' }).click()
   await expect(chat.getByText('The skill is added.')).toBeVisible()
+  await expect(chat.getByText('Add this skill?')).toHaveCount(0)
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await editRole(page, 'Coder', 'Tools')
   await expect(

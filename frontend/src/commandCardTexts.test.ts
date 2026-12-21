@@ -11,7 +11,8 @@ test('no page text says a command asks on a card', () => {
   expect(LEVELS.full_auto.says).toBe(
     'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
   )
-  expect(ROLE_TOOLS.find(tool => tool.name === 'run_command')?.asks).toBeUndefined()
+  // (0.2.1's k-ag-kartsiz: no tile asks at all - the field is gone)
+  expect(ROLE_TOOLS.every(tool => !('asks' in tool))).toBe(true)
   expect(projectRules).not.toContain('allowed-commands')
   expect(asked).not.toContain('“Always run” commands')
   // (0.2.1: no disposable deletes - every delete is the judge's, said nowhere as a switch)

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { BacklogTask } from '../api/types'
 import { useApp } from '../state/store'
-import { agent, command, conversation, convState, question, run, webRequest } from '../test-fixtures'
+import { agent, command, conversation, convState, question, run, waitingChange } from '../test-fixtures'
 import { WaitingList } from './MessageList'
 import { decidedOf, waitingOf } from './waiting'
 import { OPEN_DECISIONS, decidedSentence } from '../ready/decisionLog'
@@ -142,7 +142,7 @@ test('beside the chat’s tabs it is "5 decided for you": the whole sentence its
   const asks = convState({
     conversation,
     runs: [run('r', 'waiting_approval')],
-    webRequests: [webRequest('k', 'r')],
+    fileChanges: [waitingChange('k', 'r')],
   })
   rerender(<DecidedChip conv={asks} />)
   expect(screen.getByRole('button', { name: '5 decided for you' })).toHaveAccessibleDescription(
@@ -167,7 +167,7 @@ test('the line counts what was decided and what waits besides, and is not there 
   const asks = convState({
     conversation,
     runs: [run('r', 'waiting_approval')],
-    webRequests: [webRequest('k', 'r')],
+    fileChanges: [waitingChange('k', 'r')],
   })
   expect(waitingOf(asks)).toHaveLength(1)
   const { container: one } = render(<DecidedLine conv={asks} />)

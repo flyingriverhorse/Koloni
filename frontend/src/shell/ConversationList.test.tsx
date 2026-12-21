@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Board, ListedConversation, Project, Run } from '../api/types'
 import { type ReadyItem, readyItems } from '../ready/ready'
 import { resetStoreForTests, scopeOf, useApp } from '../state/store'
-import { boardTurn, conversation, convState, question, run, webRequest } from '../test-fixtures'
+import { boardTurn, conversation, convState, question, run, waitingChange } from '../test-fixtures'
 import { ConversationList, dayOf } from './ConversationList'
 
 type BoardConversation = Board['conversations'][number]
@@ -845,7 +845,7 @@ const asks = () =>
       x: convState({
         conversation: { ...conversation, id: 'x', title: 'Fix the login' },
         runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-        webRequests: [webRequest('cmd', 'rx', { created_at: '2026-10-05T09:00:00Z' })],
+        fileChanges: [waitingChange('cmd', 'rx', { created_at: '2026-10-05T09:00:00Z' })],
         questions: [question('q', 'rx', { created_at: '2026-10-05T09:05:00Z' })],
       }),
     },
@@ -888,7 +888,7 @@ test('a chat’s row says what waits for your word in it - Ready for you’s own
   )
   const rows = screen.getAllByRole('button', { name: /^(Docs|Fix the login)/ })
   expect(rows.map(row => row.querySelector('.conv-row-title')!.textContent)).toEqual(['Fix the login', 'Docs'])
-  expect(rows[0]).toHaveTextContent('2 wait for your word · Web request, Question')
+  expect(rows[0]).toHaveTextContent('2 wait for your word · File change, Question')
   expect(within(rows[0].closest('li')!).getByRole('img', { name: 'waits for your word' })).toBeInTheDocument()
   expect(rows[1]).toHaveTextContent('Done')
   const now = screen.getByRole('complementary', { name: 'Now every folder' })
@@ -901,7 +901,7 @@ test('a chat’s row says what waits for your word in it - Ready for you’s own
       .slice(0, 3)
       .map(cell => cell.getAttribute('aria-label')),
   ).toEqual([
-    'Web request in “Fix the login”: waits for your word',
+    'File change in “Fix the login”: waits for your word',
     'Question in “Fix the login”: waits for your word',
     '“Docs”: done today',
   ])
@@ -1187,7 +1187,7 @@ describe('by the open project', () => {
         qw: convState({
           conversation: { ...conversation, id: 'qw', title: 'q waits', project_id: 'q' },
           runs: [run('rq', 'waiting_approval', { conversation_id: 'qw' })],
-          webRequests: [webRequest('cmd', 'rq', { created_at: at })],
+          fileChanges: [waitingChange('cmd', 'rq', { created_at: at })],
         }),
       },
       projectId: 'p',
@@ -1231,13 +1231,13 @@ describe('by the open project', () => {
     expect(choice).toHaveDisplayValue('This project')
     let now = screen.getByRole('complementary', { name: 'Now this project' })
     expect(now).toHaveTextContent('Nothing at work; nothing waits for your word. Today 1 done.')
-    expect(within(now).queryByRole('img', { name: 'Web request in “q waits”: waits for your word' })).toBeNull()
+    expect(within(now).queryByRole('img', { name: 'File change in “q waits”: waits for your word' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^q waits/ })).toBeNull()
     act(() => useApp.setState({ everyProject: true }))
     rerender(list(null))
     expect(choice).toHaveDisplayValue('All projects')
     now = screen.getByRole('complementary', { name: 'Now every folder' })
     expect(now).toHaveTextContent('1 chat at work; 1 thing waits for your word. Today 2 done.')
-    expect(within(now).getByRole('img', { name: 'Web request in “q waits”: waits for your word' })).toBeInTheDocument()
+    expect(within(now).getByRole('img', { name: 'File change in “q waits”: waits for your word' })).toBeInTheDocument()
   })
 })

@@ -43,7 +43,7 @@ from app.workspace.browser_profile import browser_own
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
 # shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes;
 # not before they say so.
-NOT_HERE = "only this machine's previews, and sites the user allows: browser_open asks for one"
+NOT_HERE = "only this machine's previews, and sites out on the internet: browser_open opens one"
 ENDED = (
     "the browser ended (its connection to KOLONİ dropped, or a frame of the page could "
     "not be guarded): browser_open starts a new one"
@@ -291,7 +291,7 @@ def outside(url: str, sites: frozenset[str], closed: set[int], main: bool) -> No
     if port_of(url) in closed:
         raise BrowserError(f"{url}: a closed port (KOLONİ's own or a model server's)")
     if main and host not in sites:
-        raise BrowserError(f"{host} is not a site the user allowed: browser_open asks for it")
+        raise BrowserError(f"{host} is not a site the user allowed here: browser_open opens it")
     if not main and not url.startswith("https:"):
         raise BrowserError(f"{url}: only https is loaded by a site's page")
 
@@ -496,19 +496,24 @@ _WIDE_JS = _tag("wide") + (
     "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
 )
 
-# On a site, what waits for the user's yes at every level - a form sent,
-# a password typed, a click on words like these (case aside).
+# On a site, what goes to Full auto's judge first (0.2.1's k-ag-kartsiz: no card) - a form sent,
+# a password typed, a click on words like these (case aside); those that pay, buy or delete an
+# account (`PAY_WORDS`) are told so to the judge too (`BrowserMixin._page_stop`).
 # shortcut: English and Turkish words only; a button in another language is not stopped (its
 # form still is, if it posts).
+PAY_WORDS = re.compile(
+    r"\b(pay|checkout|check out|buy|subscribe|place order|purchase|delete account|öde|satın al|"
+    r"abone ol|sipariş ver|hesabı sil)\b",
+    re.IGNORECASE,
+)
 SIGN_WORDS = re.compile(
-    r"\b(sign ?in|sign ?up|log ?in|log ?on|pay|checkout|check out|buy|subscribe|place order|"
-    r"purchase|delete account|giriş yap|oturum aç|öde|satın al|abone ol|sipariş ver|hesabı sil)"
-    r"\b",
+    r"\b(sign ?in|sign ?up|log ?in|log ?on|giriş yap|oturum aç)\b|" + PAY_WORDS.pattern,
     re.IGNORECASE,
 )
 FORM_HELD = (
-    "{url}: the page tried to send a form; it was not sent - a form goes only after the user's "
-    "yes: browser_click its submit button, or browser_key Enter in its field, and they are asked"
+    "{url}: the page tried to send a form; it was not sent - a form goes only through "
+    "browser_click on its submit button, or browser_key Enter in its field, which KOLONİ's judge "
+    "looks at first"
 )
 
 
@@ -545,11 +550,20 @@ def _what_js(arg: dict) -> str:
   const act = el.closest('button, a, [role=button], [role=link], input, select, textarea, '
     + 'summary, label') || el;
   out.password = act.matches('input[type=password]');
-  out.words = [act.innerText, out.password ? '' : act.value, act.getAttribute('aria-label'),
-    act.title, act.alt].map(norm).filter(Boolean).join(' / ');
   const form = act.form || null;
+  // A key pressed in a field (`press`): what it sends is the form's - its submit control's words,
+  // never what was typed into the field.
+  // (only a control one types into: a button-like input pressed is read by its own words, as a
+  // click; a submit tied from outside by `form=` is in `form.elements`, an image input is not)
+  const field = arg.press && act.matches('textarea, select, input:not([type=button])'
+    + ':not([type=submit]):not([type=image]):not([type=reset])');
+  const SUBMIT = 'button:not([type]), button[type=submit], input[type=submit], input[type=image]';
+  const says = field ? (form && (Array.from(form.elements).find(e => e.matches(SUBMIT))
+    || form.querySelector(SUBMIT))) : act;
+  out.words = !says ? '' : [says.innerText, out.password && !field ? '' : says.value,
+    says.getAttribute('aria-label'), says.title, says.alt].map(norm).filter(Boolean).join(' / ');
   const submits = 'x' in arg
-    ? act.matches('button:not([type]), button[type=submit], input[type=submit], input[type=image]')
+    ? act.matches(SUBMIT)
     : act.matches('input, button:not([type]), button[type=submit]');
   const method = ('x' in arg && act.formMethod) || (form && form.method) || 'get';
   out.posts = !!form && submits && String(method).toLowerCase() === 'post';
@@ -561,8 +575,8 @@ def _what_js(arg: dict) -> str:
 
 
 def stop(found: object, action: str) -> tuple[str, str, str] | None:
-    """Whether an action on a site's page waits for the user's yes - and as what: the
-    card's kind, what it says, and the host. `action` is "click", "type" or "press" (Enter
+    """Whether an action on a site's page goes to Full auto's judge first - and as what: its
+    kind, what it does, and the host. `action` is "click", "type" or "press" (Enter
     or Space on the field or button with the focus, which may send or click it); `found`
     what `_what_js` gave. Fails closed: what cannot be read, or a frame, waits too.
     shortcut: a field a page masks itself (no type=password) is not seen as one; the page can
@@ -622,8 +636,8 @@ class Browser:
         # for a preview: the two never share a browser. `sites` is kept fresh as `closed` is.
         self.away = False
         self.sites: frozenset[str] = frozenset()
-        self.once: set[str] = set()  # (sites the user said yes to on a card, for this browser)
-        # Till when the page's own POST may go - a yes on a card for the action that sends it.
+        self.once: set[str] = set()  # (sites marked Ask first let through, for this browser)
+        # Till when the page's own POST may go - the action that sends it let through.
         self.posting = 0.0
         # The last marked screenshot's - where the page was (`_HERE`), and each mark's centre.
         self.marked: tuple[str, list[tuple[float, float]]] = ("", [])
@@ -882,7 +896,7 @@ class Browser:
                 if main:  # (what it is out there; a frame and a load are judged by name)
                     await looked_up(url)
                 # A form a page or a frame of it sends (a navigation that is not a GET)
-                # goes once, right after the user's yes for the action that sends it. A
+                # goes once, right after the action that sends it was let through. A
                 # page's own fetch/XHR POST is not asked.
                 # shortcut: a sign-in by fetch (most single-page sites) is not stopped here;
                 # its password field and its button are (`stop`).
@@ -1102,14 +1116,17 @@ class Browser:
         return f"clicked {named} at ({at[0]:.0f}, {at[1]:.0f}); now at {await self._settled()}"
 
     async def what(
-        self, at: tuple[float, float] | None = None, selector: str | None = None
+        self,
+        at: tuple[float, float] | None = None,
+        selector: str | None = None,
+        press: bool = False,
     ) -> object:
         """What a click at `at`, or typing into `selector` (None: the field with the focus), would
-        reach (`_what_js`) - looked at in a world of KOLONİ's own, where the page's scripts cannot
-        change what it calls. None where it cannot be read."""
-        value = await self._world(
-            _what_js({"x": at[0], "y": at[1]} if at else {"selector": selector})
-        )
+        reach (`_what_js`) - or a key pressed there (`press`: a field's words are its form's submit
+        control's, never what was typed) - looked at in a world of KOLONİ's own, where the page's
+        scripts cannot change what it calls. None where it cannot be read."""
+        asked = {"x": at[0], "y": at[1]} if at else {"selector": selector, "press": press}
+        value = await self._world(_what_js(asked))
         with contextlib.suppress(ValueError, TypeError):
             return json.loads(value)
         return None

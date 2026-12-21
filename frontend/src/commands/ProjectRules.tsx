@@ -6,8 +6,8 @@ import { webRule } from './AllowList'
 
 /**
  * The Project page › Runs without asking (0.1.11; This project's When you’re asked before, tek-ev): each chat's web rules, by the chat's
- * title, each removed here as it was in the chat. (The old "Always run" commands went in 0.2.1.) The open chat is listed even with none, so a host can be allowed for it.
- * No <form>: it sits in the Project page's own form, so Enter and the button add the host and never send the settings.
+ * title, each removed here as it was in the chat. (The old "Always run" commands went in 0.2.1.) The open chat is listed even with none.
+ * (No host is added here since 0.2.1: a bare GET goes without asking, and anything that sends is judged.)
  */
 export function ProjectRules({
   projectId,
@@ -20,7 +20,6 @@ export function ProjectRules({
 }) {
   const [chats, setChats] = useState<ChatRules[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [hosts, setHosts] = useState<Record<string, string>>({})
   const read = useCallback(
     () => api.get<ChatRules[]>(`/projects/${projectId}/allowed`).then(setChats, err => setError(errorText(err))),
     [projectId],
@@ -36,12 +35,6 @@ export function ProjectRules({
     }
     await read()
   }
-  const allow = (id: string) => {
-    const host = (hosts[id] ?? '').trim()
-    if (!host) return
-    void act(api.post(`/conversations/${id}/allowed-web`, { host }).then(() => setHosts(was => ({ ...was, [id]: '' }))))
-  }
-
   const listed =
     chats && chat && !chats.some(c => c.conversation_id === chat.id)
       ? [{ conversation_id: chat.id, title: chat.title, web: [] }, ...chats]
@@ -69,29 +62,6 @@ export function ProjectRules({
               </button>
             </div>
           ))}
-          <div className="allow-list-rule">
-            <input
-              className="input mono"
-              aria-label={`Allow GET to a host in ${rules.title}`}
-              placeholder="Allow GET to a host…"
-              value={hosts[rules.conversation_id] ?? ''}
-              maxLength={500}
-              onChange={e => setHosts(was => ({ ...was, [rules.conversation_id]: e.target.value }))}
-              onKeyDown={e => {
-                if (e.key !== 'Enter') return
-                e.preventDefault()
-                allow(rules.conversation_id)
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={!hosts[rules.conversation_id]?.trim()}
-              onClick={() => allow(rules.conversation_id)}
-            >
-              Allow
-            </button>
-          </div>
         </div>
       ))}
       {error && (

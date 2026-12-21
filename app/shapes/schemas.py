@@ -639,8 +639,7 @@ class ToolCallOut(Out):
 
 class ToolCallDecision(BaseModel):
     # For a path outside the project: this call only, or its whole folder from here on.
-    # For a skill an agent asks to add: "ask_scripts" adds it without leave for its scripts.
-    scope: Literal["once", "folder", "ask_scripts"] = "once"
+    scope: Literal["once", "folder"] = "once"
 
 
 class SecretIn(BaseModel):
@@ -1782,15 +1781,6 @@ class SkillPatch(BaseModel):
     enabled: bool | None = None
 
 
-class PendingSkillOut(SkillPreview):
-    """A skill an agent asked to add, and the roles to give it, not decided on yet."""
-
-    tool_call_id: str
-    run_id: str
-    agent_id: str
-    roles: list[str]
-
-
 class DiscussionMemberOut(Out):
     agent_id: str
     status: Literal["in", "left"]
@@ -1930,7 +1920,6 @@ class SnapshotOut(BaseModel):
     allowed_web: list[AllowedWebOut]
     agents: list[AgentOut]
     channel_messages: list[ChannelMessageOut]
-    pending_skills: list[PendingSkillOut]
     questions: list[QuestionOut]
     discussions: list[DiscussionOut]
     discussion_posts: list[DiscussionPostOut]

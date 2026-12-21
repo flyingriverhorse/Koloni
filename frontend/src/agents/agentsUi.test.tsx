@@ -101,7 +101,7 @@ test('a new role: the Orchestrator picks its model unless told, its packs tick t
     'be called Data checker, in Check',
     'run on the first fast model of your team guide',
     'read and search · run commands; nothing else',
-    'never wait for your yes',
+    'use its tools with no card: Full auto’s judge looks at what leaves the ordinary',
   ])
   await userEvent.click(within(form).getByRole('button', { name: 'Create role' }))
   expect(h.onCreate).toHaveBeenCalledWith(

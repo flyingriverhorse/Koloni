@@ -27,7 +27,10 @@ const server = (over: Partial<McpServer> = {}): McpServer => ({
 test('a tool is green only on a server that is on and trusted, usable and marked to run without asking', () => {
   expect(toolRuns(server(), tool('free'))[0]).toBe('free')
   // a server not trusted yet asks at every level, whatever the mark (outside_mixin: not trusted or mark != free)
-  expect(toolRuns(server({ trusted: false }), tool('free'))).toEqual(['ask', 'asks you: the server is not trusted yet'])
+  expect(toolRuns(server({ trusted: false }), tool('free'))).toEqual([
+    'ask',
+    "Full auto's judge looks first: the server is not trusted yet",
+  ])
   expect(toolRuns(server(), tool('ask'))[0]).toBe('ask')
   expect(toolRuns(server(), tool('off'))[0]).toBe('off')
   expect(toolRuns(server(), tool('free', { unusable: 'stale' }))[0]).toBe('off')
@@ -35,11 +38,14 @@ test('a tool is green only on a server that is on and trusted, usable and marked
 })
 
 test('a server by the most its tools may do without you; a reading that took its trust back is red-orange', () => {
-  expect(serverRuns(server(), false)).toEqual(['ask', 'trusted: each of its tools asks you first'])
+  expect(serverRuns(server(), false)).toEqual([
+    'ask',
+    "trusted: Full auto's judge looks at each of its tools' calls first",
+  ])
   expect(serverRuns(server({ tools: [tool('free')] }), false)[0]).toBe('free')
   expect(serverRuns(server({ tools: [tool('free')], trusted: false }), false)).toEqual([
     'ask',
-    'watching: every call asks you',
+    "watching: Full auto's judge looks at every call",
   ])
   expect(serverRuns(server({ tools: [tool('off')] }), false)[0]).toBe('off')
   expect(serverRuns(server({ read_at: null, tools: [] }), false)[1]).toBe('not read yet: no agent is offered any')
@@ -61,7 +67,6 @@ test('a server by the most its tools may do without you; a reading that took its
 })
 
 test('one of KOLONİ’s own tools: off where switched off, else as its role tile says', () => {
-  expect(builtinRuns(true, true)[0]).toBe('ask')
-  expect(builtinRuns(false, true)[0]).toBe('free')
-  expect(builtinRuns(true, false)[0]).toBe('off')
+  expect(builtinRuns(true)[0]).toBe('free')
+  expect(builtinRuns(false)[0]).toBe('off')
 })

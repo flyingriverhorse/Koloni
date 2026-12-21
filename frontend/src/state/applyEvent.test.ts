@@ -68,7 +68,6 @@ const snapshot: Snapshot = {
   allowed_web: [],
   agents: [],
   channel_messages: [],
-  pending_skills: [],
   questions: [],
   discussions: [],
   discussion_posts: [],
@@ -223,7 +222,7 @@ test('commands are upserted and live output is appended to a running command onl
   expect(s.commands[0]).toMatchObject({ status: 'exited', output: 'final' })
 })
 
-test('a search or a request that is asked about is kept, and so is what is allowed without asking', () => {
+test('an old search or request on record is kept, and so is what is allowed without asking', () => {
   const asked = {
     id: 'w',
     run_id: 'r',
@@ -239,9 +238,9 @@ test('a search or a request that is asked about is kept, and so is what is allow
     created_at: 't',
     decided_at: null,
   }
-  let s = applyEvent(base(), 1, 'web_request.updated', asked)
-  s = applyEvent(s, 2, 'web_request.updated', { ...asked, status: 'approved' })
-  expect(s.webRequests).toEqual([{ ...asked, status: 'approved' }])
+  // (0.2.1's k-ag-kartsiz: no web card - an old page's event of one changes nothing; old records still load)
+  let s = base()
+  expect(applyEvent(s, 1, 'web_request.updated', asked).webRequests).toEqual([])
   const rule = { id: 'x', conversation_id: 'c', kind: 'search', host: '', ask_first: false, created_at: 't' }
   s = applyEvent(s, 3, 'allowed_web.updated', { rules: [rule] })
   expect(s.allowedWeb).toEqual([rule])
@@ -387,7 +386,6 @@ test('each record’s event puts it in its own list - added at the end, replaced
     [['question.created', 'question.updated'], 'questions'],
     [['tool_call.created', 'tool_call.updated'], 'toolCalls'],
     [['file_change.created', 'file_change.updated'], 'fileChanges'],
-    [['web_request.updated'], 'webRequests'],
     [['topic.created', 'topic.updated'], 'topics'],
     [['merge.updated'], 'merges'],
     [['attachment.created', 'attachment.updated'], 'attachments'],
@@ -536,22 +534,8 @@ test('a turn’s, a message’s and a command’s events change their own slices
   expect(applyEvent(ran, null, 'command.updated', { ...update, output: 'all' }).commands[0].output).toBe('all')
 })
 
-test('requests for a skill, files taken off, warnings, what was shown and who holds what', () => {
+test('files taken off, warnings, what was shown and who holds what', () => {
   const s = base()
-  for (const [kind, key] of [['skill_request', 'pendingSkills']] as const) {
-    let now = applyEvent(s, 1, `${kind}.created`, { tool_call_id: 't1', name: 'A' })
-    now = applyEvent(now, 2, `${kind}.created`, { tool_call_id: 't2', name: 'B' })
-    // Asked again by the same call: its request once, the newest, at the end.
-    const again = applyEvent(now, 3, `${kind}.created`, { tool_call_id: 't1', name: 'A2' })
-    expect(again[key]).toEqual([
-      { tool_call_id: 't2', name: 'B' },
-      { tool_call_id: 't1', name: 'A2' },
-    ])
-    expect(changed(now, again)).toEqual([key, 'lastEventId'])
-    const resolved = applyEvent(again, 4, `${kind}.resolved`, { tool_call_id: 't2' })
-    expect(resolved[key]).toEqual([{ tool_call_id: 't1', name: 'A2' }])
-    expect(changed(again, resolved)).toEqual([key, 'lastEventId'])
-  }
   const files = applyEvent(applyEvent(s, 1, 'attachment.created', { id: 'f1' }), 2, 'attachment.created', { id: 'f2' })
   const off = applyEvent(files, 3, 'attachment.deleted', { id: 'f1' })
   expect(off.attachments).toEqual([{ id: 'f2' }])

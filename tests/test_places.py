@@ -23,7 +23,6 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-import app.toolbox.web
 from app.agent import recover_interrupted, slots_mixin
 from app.config import load_settings
 from app.db.models import (
@@ -56,7 +55,6 @@ from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_recovery import seed
 from tests.test_spawn import call, step
-from tests.test_web_tool_scenarios import Net, get
 from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
 
@@ -1081,75 +1079,6 @@ def test_a_command_nobody_is_asked_about_is_not_shown_as_waiting_nor_left_reject
     snap = wait_run(client, cid, run_id)
     assert [(c["status"], c["started_at"]) for c in snap["commands"]] == [("interrupted", None)]
     nobody_holds_anything(client, pid)
-
-
-def test_a_request_approved_in_line_and_never_sent_is_not_left_approved(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """ "approved" is what a request that went out is. One whose agent never got its
-    place is "interrupted", as its call is - and when the yes was said stays."""
-    net = Net(monkeypatch)
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(get("https://example.com/x", headers=TRACED))
-    )
-    asked = snap["web_requests"][0]["id"]
-    said = _at_once(client, f"/api/web-requests/{asked}/approve", remember=False)
-    assert said["status"] == "approved" and said["decided_at"]
-    queued(client, a)
-    cancel(client, run_a)
-    snap = wait_run(client, a, run_a)
-    assert [(w["status"], w["decided_at"]) for w in snap["web_requests"]] == [
-        ("interrupted", said["decided_at"])
-    ]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"] and net.asked == []
-    held.release()
-    wait_run(client, b, run_b)
-
-
-def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays_approved(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    net = Net(monkeypatch, {"example.com/a": (200, "text/plain", "ok")})
-    answer, on_its_way = app.toolbox.web.raw, threading.Event()
-
-    async def raw(method, url, *more):
-        if url.endswith("/hangs"):
-            on_its_way.set()
-            await asyncio.Event().wait()
-        return await answer(method, url, *more)
-
-    monkeypatch.setattr(app.toolbox.web, "raw", raw)
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(get("https://example.com/a", "h1", headers=TRACED)),
-                step(get("https://example.com/hangs", "h2", headers=TRACED)),
-                text("never said"),
-            ]
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="full_auto")
-    run_id = go(client, cid)
-    for count in (1, 2):
-        snap = until(
-            client,
-            cid,
-            lambda s, count=count: (
-                len(s["web_requests"]) == count and s["web_requests"][-1]["status"] == "proposed"
-            ),
-        )
-        said = _at_once(
-            client, f"/api/web-requests/{snap['web_requests'][-1]['id']}/approve", remember=False
-        )
-        assert said["status"] == "approved"
-    assert on_its_way.wait(5)
-    cancel(client, run_id)
-    snap = wait_run(client, cid, run_id)
-    assert [w["status"] for w in snap["web_requests"]] == ["approved", "interrupted"]
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "interrupted"]
-    assert len(net.asked) == 1
 
 
 def test_a_restart_does_not_leave_a_request_that_never_went_out_approved(tmp_path):

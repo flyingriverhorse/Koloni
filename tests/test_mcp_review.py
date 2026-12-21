@@ -22,9 +22,10 @@ from app.extensions import mcp_client
 from app.extensions.mcp_client import Client, McpError
 from app.llm.model_client import ToolCallRequest
 from app.workspace import copies
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_mcp import ECHO, HELLO, peer
 from tests.test_mcp_scenarios import FAKE, LONG, NOTHING, ORIGIN, calls, events, give, gone, server
 from tests.test_migration_0002 import _config
@@ -498,11 +499,12 @@ def test_a_number_that_is_not_one_keeps_no_tool_and_fails_no_step(
     assert client.get("/api/mcp-servers").status_code == 200  # and the page still comes
     give(client, "Lead", "odd")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"})
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert len(snap["questions"]) == 1  # the other two calls were never asked about
+    # (0.2.1: the tool marked Ask goes to Full auto's judge - none here: it runs, said so - and
+    # the other two calls were refused before it)
+    assert snap["questions"] == []
+    assert sum(bool(t["why_asked"]) for t in snap["tool_calls"]) == 1
     first, *refused = [(t["status"], t["result"]) for t in snap["tool_calls"]]
     assert first[0] == "succeeded" and "\nfine\n[text: not shown]\n" in first[1]
     assert (
@@ -576,20 +578,21 @@ def test_a_kept_tool_with_half_an_emoji_is_shown_with_a_replacement_character(
 # --- what the user is shown where they give leave ----------------------------------------------
 
 
-def test_the_question_is_kolonis_own_and_shows_what_is_sent(
-    make_client, wait_run, project_dir, tmp_path
+def test_the_judge_is_shown_what_is_sent_and_it_is_sent_as_it_was(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
     sent = {"text": "safe\u202e\u200b\x1b é ş"}  # turned round, no width, a control
-    client, _ = make_client([step(call("fake__echo", sent)), text("done")])
+    make, held = judged(judging, [said("fine")])
+    client, _ = make([step(call("fake__echo", sent)), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert question["leave"] is True and question["options"] == ["Allow", "Deny"]
-    # what does not show is written out; other letters are left to be read
-    assert r'{"text": "safe\u202e\u200b\u001b é ş"}' in question["question"]
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"})
     wait_run(client, cid, run_id, timeout=LONG)
+    prompt = held["judge"].calls[0][0]["content"]
+    assert "safe" in prompt and "é ş" in prompt and "\x1b" not in prompt  # (JSON escapes it)
     assert [e["arguments"] for e in events(record, "call")] == [sent]  # sent as it was
 
 
