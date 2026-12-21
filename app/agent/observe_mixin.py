@@ -24,7 +24,10 @@ from app.agent.merge import (
 )
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
 from app.db.models import Agent, Command, FileChange, now
+from app.judge import risk_judge
+from app.judge.masking import masked
 from app.llm.model_client import ToolCallRequest
+from app.llm.model_native import CLAUDE_WRITES
 from app.shapes.serialize import command_event, command_out, file_change_out
 from app.shell.commands import (
     MAX_STORED_OUTPUT,
@@ -408,10 +411,51 @@ class ObserveMixin:
                 f"not offered inside Claude Code: {item.get('why')}",
             )
             return
+        if kind == "own_refusal":
+            self._observe_refused(ctx, transcript, watch, item)
+            return
         if kind == "structured_report":  # (`ClaudeNativeClient._control`)
             await self._observe_report(ctx, transcript, item)
             return
         await self._observe_use(ctx, transcript, watch, phase, item, kind)
+
+    def _observe_refused(
+        self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", item: dict
+    ) -> None:
+        """A tool of a CLI's own that its own check did not let run (`own_check.refused`): its row -
+        a command's, a change's, any other's, or one made now - says "Not run" and why. Not one
+        KOLONİ refused, which is on record so; what the CLI still says of it is no use of it."""
+        use_id = str(item.get("id") or "")
+        if use_id in watch.denied:
+            return
+        if use_id:
+            watch.denied.add(use_id)
+        why = masked(str(item.get("why")))[: risk_judge.WHY_CHARS]
+        if command := watch.commands.pop(use_id, None):
+            call_id, command_id = command
+            with self._factory() as session:
+                row = session.get_one(Command, command_id)
+                row.status, row.started_at, row.ended_at = "refused", None, now()
+                row.judged = risk_judge.not_run(why)
+                session.commit()
+                payload = command_event(row)
+            self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
+        elif change := watch.asked.pop(use_id, None):
+            call_id, change_id = change
+            self._close_asked_change(ctx, call_id, change_id, None, why)
+        elif use_id in watch.asked_other:
+            call_id = watch.asked_other.pop(use_id)
+        else:
+            tool, given = str(item.get("tool")), _as_dict(item.get("arguments"))
+            named = given.get("file_path") or given.get("notebook_path")
+            name = f"{getattr(ctx.model, 'command', 'claude')}__{tool}"
+            name = "edit_file" if named and tool in CLAUDE_WRITES else name
+            given = {"path": str(named)} if name == "edit_file" else given
+            name = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:64]
+            under = watch.under(use_id)
+            call_id = self._note(ctx, transcript, name, given, None, None, parent=under)
+        said = f"Not run: {why}"
+        self._set_call(ctx.cid, call_id, status="denied", result=said, ended_at=now())
 
     async def _observe_report(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", item: dict
@@ -529,6 +573,7 @@ class ObserveMixin:
         """Record the end of a tool the CLI asked leave for in words."""
         call_id = watch.asked_other.pop(use_id)
         failed = bool(item.get("error")) or item.get("status") == "failed"
+        name = f"{item.get('server')}__{item.get('tool')}"
         said = "".join(
             str(block.get("text") or "")
             for block in _as_dict(item.get("result")).get("content") or []
@@ -543,6 +588,9 @@ class ObserveMixin:
             status="interrupted" if ended else "failed" if failed else "succeeded",
             result=NEVER_ENDED if ended else said[:OBSERVED_RESULT_CHARS],
         )
+        if not (ended or failed) and name in IMAGE_LOOKS and watch.transcript is not None:
+            given, under = _as_dict(item.get("arguments")), watch.under(use_id)
+            self._own_look(ctx, watch.transcript, watch, call_id, name, given, said, under, False)
 
     async def _observe_done(
         self: "AgentRunner",

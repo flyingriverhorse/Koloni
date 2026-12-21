@@ -11,6 +11,7 @@ import {
   fullAccessConfirmed,
   LEVELS,
   levelOf,
+  OWN_CHECK,
   PLAN_FIRST,
   RUNS_UNASKED,
 } from './levels'
@@ -51,6 +52,8 @@ interface Props {
   /** 0.1.9: Full auto's judge, the app's (0.1.11: every project's) - and its setter, none in a plain chat. */
   judge?: boolean
   onJudge?: (on: boolean) => void
+  /** The chat's model is Claude Code run Native: its own check looks at its tools at Full auto (`checksItself`). */
+  ownCheck?: boolean
   /** Full auto: commands run on this machine without asking - a mark on the control, and said in
    *  its title, to a screen reader, and in its menu (0.1.11; it was a line of its own over the message box). */
   warn?: boolean
@@ -163,7 +166,7 @@ const titleOf = (mode: PermissionMode | null, planFirst: boolean, warn?: boolean
  * commands run on this machine without asking (`warn`), a warning mark stands on it, and the sentence is its title, its
  * description and a line of its menu.
  */
-export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, onJudge, warn }: Props) {
+export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, onJudge, ownCheck, warn }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const id = useId()
   const level = levelOf(mode)
@@ -231,7 +234,8 @@ export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, 
           </div>
           {confirm.shown()}
           {warnId && <p className="level-says level-warn">{RUNS_UNASKED}</p>}
-          {/* (who looks at Full auto: KOLONİ's judge - at Full access nobody does) */}
+          {/* (who looks at Full auto: KOLONİ's judge, or the CLI's own check - at Full access nobody does) */}
+          {ownCheck && mode !== 'full_access' && <p className="level-says level-who">{OWN_CHECK}</p>}
           {mode !== 'full_access' && <ProjectSwitches id={id} judge={judge} onJudge={onJudge} />}
           {onPlanFirst && (
             <>

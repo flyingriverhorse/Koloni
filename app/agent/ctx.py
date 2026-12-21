@@ -110,6 +110,12 @@ class Ctx:
     part: str | None = None
 
     @property
+    def own_check(self) -> bool:
+        """Whether its CLI's own check decides on the CLI's own tools (Claude Code run Native:
+        `app.llm.own_check`): they meet KOLONİ's code limits, no judge and no card of KOLONİ's."""
+        return getattr(self.model, "own_check", False)
+
+    @property
     def folder(self) -> str:
         """Its root, where what it does needs one.
         Raises `ToolError` (`NO_FOLDER`) in a plain chat, which has none."""

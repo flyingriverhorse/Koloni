@@ -4,8 +4,10 @@ FAKE_CLI_PLAN names a JSON file: {"record": path, "script": [...]}. Like the rea
 --input-format stream-json (slice 89b) it reads lines on stdin: KOLONİ's `initialize`
 control request (with its PreToolUse hook), then the prompt as a user message, then its
 answers. It starts the MCP servers of --mcp-config. Before each of its own tools it sends
-`hook_callback`; where the hook says "ask", `can_use_tool` - each with the fields measured
-on 2.1.310 (24 Oct 2026). The plan's top level may say "initialize": "error" | "silent" |
+`hook_callback`, with the fields measured on 2.1.310 (24 Oct 2026); a tool the hook says nothing
+of runs, or its own check refuses it ("refused" below). It runs in its --permission-mode, as its
+init and hooks say - or in the plan's "permission_mode" -, and `set_permission_mode` moves it
+("set_mode": "error" - it does not take it; the modes asked for are the record's "modes"). The plan's top level may say "initialize": "error" | "silent" |
 "die" | "flood" (it refuses, never answers, exits with a complaint, or says ~12 KB of other
 lines on each stream and never answers), "hooks_applied": false (it
 answers without taking the hook) and "account": {...} and "models": [...] (M1), given back in
@@ -16,11 +18,12 @@ skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's 
     {"say": "text"}
     {"wait_for": "path"}                go on only once that file is there ("take": True - and take it)
     {"tool": "Write", "input": {...}, "write": ["a.txt", "x"], "result": "ok"}
-        its own tool: announce it, ask the hook (and then `can_use_tool`, if the hook says
-        "ask"), do it ("write": really write the file; "delete": really remove it), then
-        report the result ("error": the tool fails; "agent_type": the hook is told it is
-        used in that sub-agent of --agents). "unhooked": the hook is not asked (a
-        tool it runs past it); "prompt": `can_use_tool` is sent all the same; "no_id":
+        its own tool: announce it, ask the hook, do it ("write": really write the file;
+        "delete": really remove it), then report the result ("error": the tool fails;
+        "agent_type": the hook is told it is used in that sub-agent of --agents). "refused":
+        its own check's reason, where the hook said nothing (`system/permission_denied`, then
+        its failed result, as measured on 2.1.353). "unhooked": the hook is not asked (a
+        tool it runs past it); "prompt": `can_use_tool` is sent after the hook's nothing; "no_id":
         neither names the tool use; "cancel": seconds after `can_use_tool` it withdraws it
         (control_cancel_request) and does not run the tool
     {"koloni": "spawn_agent", "args": {...}}   one of KOLONİ's own tools, over MCP ("parent",
@@ -189,6 +192,7 @@ lines: "queue.Queue[dict | None]" = queue.Queue()
 
 
 steered = threading.Event()
+mode = plan.get("permission_mode") or argv[argv.index("--permission-mode") + 1]
 unechoed: list[dict] = []  # (C2: the steered lines it has not echoed yet)
 REPLAY = "--replay-user-messages" in argv
 
@@ -220,6 +224,7 @@ def listen() -> None:
     """Every line KOLONİ writes. An interrupt is taken at once, as the real CLI takes it
     while a tool is at work; so is a user line after the prompt (89d: read in the turn it
     comes in, measured 25 Oct); the rest waits for the script."""
+    global mode
     prompted = False
     for raw in sys.stdin.buffer:
         try:
@@ -263,6 +268,26 @@ def listen() -> None:
                         "subtype": "error",
                         "request_id": message.get("request_id"),
                         "error": "get_context_usage is not supported in this context",
+                    },
+                }
+            )
+            continue
+        if (
+            message.get("type") == "control_request"
+            and request.get("subtype") == "set_permission_mode"
+        ):
+            taken = plan.get("set_mode") != "error"
+            with lock:
+                record.setdefault("modes", []).append(request.get("mode"))
+            mode = request.get("mode") if taken else mode
+            save()
+            emit(
+                {
+                    "type": "control_response",
+                    "response": {
+                        "subtype": "success" if taken else "error",
+                        "request_id": message.get("request_id"),
+                        **({"response": {}} if taken else {"error": "it cannot be set here"}),
                     },
                 }
             )
@@ -412,14 +437,14 @@ def control(request: dict, cancel: float | None = None) -> dict | None:
 def hooked(
     name: str, given: dict, use_id: str | None, kind: str | None = None
 ) -> tuple[str | None, str | None]:
-    """The hook's word on a tool: "allow", "deny" or "ask"; and its reason. `kind`: the
+    """The hook's word on a tool: "allow", "deny" or none; and its reason. `kind`: the
     sub-agent of its own (one of --agents) the tool is used in, as measured on 2.1.311."""
     told = {
         "session_id": "fake-session",
         "transcript_path": "C:/Users/someone/.claude/x.jsonl",
         "cwd": str(cwd),
         "prompt_id": "fake-prompt",
-        "permission_mode": "default",
+        "permission_mode": mode,
         "hook_event_name": "PreToolUse",
         "tool_name": name,
         "tool_input": given,
@@ -482,7 +507,7 @@ emit(
         "subtype": "init",
         "model": plan.get("model", "claude-fake-1"),
         "tools": ["Task", "Bash", "Read", "Write", "Edit", "Monitor"],
-        "permissionMode": "default",
+        "permissionMode": mode,
         "session_id": plan.get("session_id", "fake-session"),
         "messaging_socket_path": "C:/Users/someone/.claude/sock",
         "memory_paths": ["C:/Users/someone/.claude/CLAUDE.md"],
@@ -505,7 +530,7 @@ def actions():
                         "session_id": "fake-session",
                         "transcript_path": "C:/Users/someone/.claude/x.jsonl",
                         "cwd": str(cwd),
-                        "permission_mode": "default",
+                        "permission_mode": mode,
                         "hook_event_name": "Stop",
                         "stop_hook_active": bool(record.get("stops")),
                     },
@@ -566,15 +591,21 @@ for number, action in enumerate(actions()):
         )
         if decision == "deny":
             allowed, said = False, reason or "denied"
-        elif decision == "ask" or action.get("prompt"):
+        elif action.get("prompt"):
             verdict = prompted(
                 action["tool"], given, None if action.get("no_id") else use_id, action.get("cancel")
             )
             allowed = verdict.get("behavior") == "allow"
             if not allowed:
                 said = verdict.get("message", "denied")
-        elif decision not in ("allow", None):
+        elif decision is not None:  # ("allow" would skip its own check, "ask" is a card)
             allowed, said = False, f"the hook said {decision!r}"
+        elif action.get("refused") and mode == "auto":
+            why, allowed = action["refused"], False
+            said = f"Permission for this action was denied by the Claude Code auto mode. {why}"
+            told = {"tool_name": action["tool"], "tool_use_id": use_id}
+            told |= {"decision_reason_type": "classifier", "decision_reason": why, "message": said}
+            emit({"type": "system", "subtype": "permission_denied", **told})
         if allowed and "write" in action:
             path = Path(action["write"][0])
             path = path if path.is_absolute() else cwd / path
@@ -650,9 +681,6 @@ for number, action in enumerate(actions()):
             }
         )
         decision, reason = hooked(name, action.get("args", {}), use_id, action.get("agent_type"))
-        if decision == "ask" and action.get("agent_type"):
-            verdict = prompted(name, action.get("args", {}), use_id, None)
-            decision, reason = verdict.get("behavior"), verdict.get("message")
         if decision == "allow":
             answer = rpc(
                 "tools/call", {"name": action["koloni"], "arguments": action.get("args", {})}
