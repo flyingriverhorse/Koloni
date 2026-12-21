@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from app.agent import lead_questions
 from app.agent.ctx import Ctx
+from app.agent.push_words import USER_TELL
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
@@ -301,14 +302,15 @@ class QuestionsMixin:
                 return "the Orchestrator is not at work"
             name = ctx.name or ctx.role
             said = LEAD_TOLD_ABOUT.format(name=name, words=quoted(words))
-            self._told_lead_word(lead, self._send(lead, lead, said, False, True), name, words)
+            note = self._send(lead, lead, said, False, True, blocks={USER_TELL: words})
+            self._told_lead_word(lead, note, name, words)
             return None
         told = USER_TOLD.format(words=quoted(words))
         door = agent_id in self._doors
         sent = await self._steer_sent(ctx, told, kept=True)
         if isinstance(sent, str):
             return self._not_taken(ctx, sent, door)
-        note = self._send(ctx, ctx, told, delivered=True, koloni=True)
+        note = self._send(ctx, ctx, told, delivered=True, koloni=True, blocks={USER_TELL: words})
         if sent is not None:  # (into its CLI's turn - what came of it, once it shows it)
             sent.then(lambda outcome: self._told_went(ctx, note, words, outcome))
         if ctx.depth and (lead := self._lead_of(ctx.run_id)) is not None:

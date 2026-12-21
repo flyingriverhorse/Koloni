@@ -467,8 +467,8 @@ the chat says **refused**, with "KOLONİ's judge refused: …" - the judge's sen
 and to say in its answer what was not done and why. To have it run, ask for it again in your own words, naming it
 ("yes, delete `build/` now") - in a new message, in one you **Send now** while the answer works, in your answer to the
 Orchestrator's own question ("The judge refused `rm -rf build`. Run it?" → **Yes**) or in a word you tell an agent at
-work: the judge reads all of those each time it looks (an answer with its question; never an answer you did not give,
-nor an agent's own words), so the same command, asked again, is judged with your new words in sight. A message of
+work from its window: the judge reads all of those each time it looks (an answer with its question, a word told as you
+typed it; never an answer you did not give, nor an agent's own words or a note that names an agent), so the same command, asked again, is judged with your new words in sight. A message of
 yours that lands in the answer also starts its count of refusals again. A read outside the project that was not read is told
 the same way: ask again naming the file's full path - that opens its folder to read in this chat ([A read outside the
 project](#a-read-outside-the-project)). What [never
