@@ -18,7 +18,7 @@ it. Click its name to open it under its head; one is open at a time.
 | Cell | The server |
 |---|---|
 | Green | Trusted, and at least one of its tools runs without asking - or, its tools not shown after a failed reading, may. |
-| Honey rim | Watched: every call asks. Or trusted, with every tool on Ask. |
+| Honey rim | Watched: Full auto's judge looks at every call. Or trusted, with every tool on Ask. |
 | Empty | Off, not read yet, or none of its tools on. |
 | Red-orange | A reading on this page took its trust back. |
 
@@ -66,8 +66,11 @@ are listed as addresses it can reach. Its dependencies are not read. "This is wh
 ## Trust
 
 A server you have not trusted is **watching**: its cell is a honey rim and its card says "every call
-asks until you trust it". Every call of its tools asks you on a card, at every level, Full auto too. The
-card shows the server's own description of the tool.
+judged until you trust it". Since 0.2.1 no call waits for you on a card: every call of its tools goes to Full auto's
+judge first, told "the user has not trusted this server yet", whatever the tool's mark - and a start of a server
+whose program is a file in a folder agents write in, not as you last started it from this page, is told so in the
+same question ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). The judge is never shown the server's own words for a tool. Its fine trusts nothing:
+**Trust this server**, and a start from this page, stay yours.
 
 After its tools are read, **Trust this server** on its card's head trusts it - the card can be closed.
 What is trusted is the tools you read: before the first reading, or after another command or other
@@ -94,7 +97,7 @@ with a ✓. A choice changes only when you press another: arrow keys move nowher
 | Choice | What it does |
 |---|---|
 | **Runs without asking** | For a trusted server, it runs always, Full auto too, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still asks, and is not green. |
-| **Ask** | A card asks you first, Full auto too. |
+| **Ask** | Full auto's judge looks at each call first, in your place, told you marked it so ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Its fine runs the call; its risky refuses it. |
 | **Off** | No agent is given it. |
 
 A choice is saved as it is made. New tools come in as **Ask**. A tool whose description or inputs change goes back from **Runs without

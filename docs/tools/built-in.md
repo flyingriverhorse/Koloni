@@ -13,13 +13,12 @@ heading, once for the three tabs:
 | Cell | Meaning |
 |---|---|
 | Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **asks you first** - on a card: a server's tool, a new skill, a web request that sends data (a command and a file tool's step never: Full auto's judge looks at them) |
+| Honey rim, lightly filled | **judged first** - Full auto's judge looks at each call first: a tool of a server you have not trusted, or one you marked **Ask** (since 0.2.1 nothing here waits on a card: [how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)) |
 | Empty | **off: given to no agent** |
 | Red-orange, filled | **changed: trust taken back** - a server whose new reading found new or changed tools ([Trust](mcp.md#trust)) |
 
 The colour is never all there is: a cell's meaning is its name for a screen reader and its tooltip, and
-the words beside it say it too. The **Servers** tab says how many servers are watched ("2 watching"),
-and **Skills** how many skills agents proposed.
+the words beside it say it too. The **Servers** tab says how many servers are watched ("2 watching").
 
 ## The KOLONİ's tools tab
 
@@ -27,11 +26,10 @@ and **Skills** how many skills agents proposed.
 
 "KOLONİ's own tools, grouped as a role's Tools tab has them: one "by role" is given there; one with a
 switch, switched off here, is given to no agent." Each tool has its cell: green where it runs without
-asking, a honey rim where it waits for your yes on a card ("asks you first, on a card"; [the groups
-below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. **Web requests** has the
-honey rim: a web request that sends data asks. **Write files**, **Edit files** and **Run commands** are green: a
-file tool's step and a command wait on no card - what leaves the ordinary goes to Full auto's judge ([Permission
-levels](../use/permissions.md#a-file-step-outside-the-ordinary)). Five of them can be switched off for every agent at once:
+asking, empty where it is switched off here. Since 0.2.1 none waits for your yes on a card: a file tool's step, a
+command, a web request that sends data, a site marked Ask first, a form or a payment on a site's page and a new skill
+go to Full auto's judge where they leave the ordinary ([file steps](../use/permissions.md#a-file-step-outside-the-ordinary),
+[the rest](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Five of them can be switched off for every agent at once:
 
 | Tool | What it does |
 |---|---|
@@ -44,7 +42,7 @@ levels](../use/permissions.md#a-file-step-outside-the-ordinary)). Five of them c
 A tool switched off here is given to no agent, whatever its role says. Claude Code's and Codex's own
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
-where its role has them and they are on, and each asks you on the same card as for any agent. While either is off, a command that
+where its role has them and they are on, and each is judged as for any agent ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). While either is off, a command that
 reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
 run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)).
 
@@ -53,16 +51,16 @@ run: web access is off on the Tools page …" ([What never runs](../use/permissi
 Which tools an agent has is set per role, on the role's **Tools** tab on the Agents page. There they
 are grouped like this, and so they are on the **KOLONİ's tools** tab, marked "by role". **Read attached
 files** (with Files) and **Read earlier output again** (with Commands) have no role tile: only their
-switch here. "Asks" means it waits for your card, as the chat's permission level says (see
-[Permission levels](../use/permissions.md)).
+switch here. No tile asks since 0.2.1: what leaves the ordinary goes to Full auto's judge (see
+[Permission levels](../use/permissions.md)). A judge is a second model's reading, not a wall.
 
 | Group | Tools |
 |---|---|
 | **Files** | List folders · Read files · Search · Look at images · Write files · Edit files (a file that steers agents, a secret file or a file outside: judged) · Show you a file · Diagram pictures |
 | **Commands** | Run commands (no card since 0.2.1: Full auto's judge looks at the risky ones) |
-| **Web** | Search the web · Web requests (asks: only one that sends data) · Read pages |
-| **Browser** | Open a page (asks: a site marked Ask first; a form, sign-in or payment step too) · Screenshots (saved in the project too where the agent names a `.png` path) · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
+| **Web** | Search the web · Web requests (judged: only one that sends data) · Read pages |
+| **Browser** | Open a page (judged: a site marked Ask first; a form, sign-in or payment step too) · Screenshots (saved in the project too where the agent names a `.png` path) · Click · Type · Press keys · Scroll · Read the page · Console |
+| **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (judged; its scripts judged each run until you let them run unasked) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 
@@ -96,14 +94,11 @@ web request does, and says so. What comes back is what the CLI's model made of t
 question, not the page's text, and it is framed as web content: data, not instructions. The address and
 the question go to the CLI's vendor (Anthropic, OpenAI, GitHub). Every role that has **Web requests** has it; it switches off with **Web requests**. agy does not read pages
 here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
-([Known limits](../reference/known-limits.md#outside-content)). A page read's or a search's card waits
-for you as long as you take: where the agent's CLI gives up on the call meanwhile (Codex did, 300 s in -
-its own limit, not KOLONİ's), the card stays, the agent is told to wait for it, and your answer reaches
-the agent once you give it. A web request's card goes with the call then - a late yes must not send
-anything for an answer that is over - and is marked interrupted, not rejected: nobody said no.
+([Known limits](../reference/known-limits.md#outside-content)). A page read and a search wait on no card; a web
+request that sends data goes to Full auto's judge (0.2.1).
 
-New skills always go to a card (agents' **Ask for a folder** went in 0.2.1: each step outside is judged). Open a page asks for a site off the browser's list below
-Full auto, and for a site marked **Ask first** at every level.
+New skills and a site marked **Ask first** go to Full auto's judge ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)); agents' **Ask for a folder** went in
+0.2.1: each step outside is judged.
 
 The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list,
 **Change tasks** (`change_task`) changes its title, detail, what makes it done,

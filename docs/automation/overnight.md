@@ -21,8 +21,9 @@ Nothing is looser or stricter because you left. The [code limits](../use/permiss
 Full auto's judge hold the
 Orchestrator's answer, an agent that works on after it and an answer a report wakes alike.
 
-- No command waits on a card (since 0.2.1). A card that does wait - a file change that asks, a web request that
-  sends data - holds that agent alone; the other agents go on, and their reports still wake the Orchestrator.
+- No command waits on a card (since 0.2.1), nor a web request, an MCP tool, a site's page or a skill an agent adds:
+  each goes to Full auto's judge. A card that does wait - a CLI's file change that asks - holds that agent alone; the
+  other agents go on, and their reports still wake the Orchestrator.
 - **At Full auto** (the one level) a command that is no read nor ordinary work goes to the judge, which sees your
   words and what KOLONİ found; its "fine" runs it, its "risky" refuses it - its row says why, and you ask
   again in your own words when you are back. Where it cannot look - no model, an error, a timeout, every judge's provider out of room - the command runs

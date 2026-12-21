@@ -604,8 +604,8 @@ running each case, in `tests/test_unattended_rules.py`:
   web search, and Codex's search, go where **Web requests** / **Search the web** are on on the Tools page,
   whatever the role's own tiles say.
 - **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
-  without asking" asks on its card, and its card holds only its agent; the
-  Orchestrator never answers it for you.
+  without asking", and every tool of a server you have not trusted, goes to Full auto's judge (0.2.1: no card);
+  where the judge cannot look, or is off, it runs and its row says so.
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
   Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources go exactly
   as in an answer you typed for: at Full auto unasked, as in a Claude Code session - ticking the box is
@@ -631,8 +631,9 @@ running each case, in `tests/test_unattended_rules.py`:
 Nothing stricter holds these either, you there or not - read from the code, not pinned in that file:
 
 - **The browser**: at Full auto an agent's browser opens any site that carries no **Ask first** mark,
-  unasked - an agent working on after its answer and an answer a report wakes alike. A site marked Ask first, and an action on a page that sends a form, signs in or pays,
-  still wait on their card.
+  unasked - an agent working on after its answer and an answer a report wakes alike, a To-do task's turn too. A site
+  marked Ask first, and an action on a page that sends a form, signs in or pays, go to Full auto's judge (0.2.1: no
+  card); where it cannot look, or is off, they run and the row says so.
 - **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
   held at the level of the chat they are in - no stricter level holds because nobody is there.
 - **A narrow Always run rule** the chat kept from before 0.2.1 lets its very line by with no judge, at the project's root,
