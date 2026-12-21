@@ -98,8 +98,8 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await expect(page.getByRole('button', { name: 'fake, on the Tools page' })).toBeVisible()
   await expect(page.getByText(/^May use/)).toContainText('· 1 MCP server ·')
 
-  // The Lead calls the tool: no card (0.2.1's k-ag-kartsiz) - Full auto's judge looks first, told the server is not
-  // trusted yet (the stand-in judge finds it fine); its row says what KOLONİ saw.
+  // The Lead calls the tool: no card (0.2.1's k-ag-kartsiz) - it goes to Full auto's judge, told the server is not
+  // trusted yet (switched off as the e2e app starts: it runs, said so); its row says what KOLONİ saw.
   await rail(page, 'Canvas').click()
   await page.getByLabel('Message', { exact: true }).fill('echo through the server')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

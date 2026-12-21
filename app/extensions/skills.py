@@ -175,8 +175,8 @@ def blob_id(data: bytes) -> str:
 class Found:
     """A skill as it was listed.
     It holds every file it keeps with its git id and size, and the bytes read so far: all of them
-    from a folder; from GitHub its SKILL.md, licence and scripts, the rest on the user's yes
-    (`whole`)."""
+    from a folder; from GitHub its SKILL.md, licence and scripts, the rest once it is let in - the
+    user's add, or Full auto's judge's fine of an agent's (`whole`)."""
 
     name: str
     description: str

@@ -349,7 +349,7 @@ ONE_LINE = (
 )
 LINKS = (
     "Links in the message are not read by KOLONİ: an agent that needs one reads it with "
-    "http_request, which asks the user as it always does."
+    "http_request; one that sends data goes to KOLONİ's judge first."
 )
 
 

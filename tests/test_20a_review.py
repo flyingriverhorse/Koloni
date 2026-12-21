@@ -20,7 +20,7 @@ from tests.test_spawn import call, step
 from tests.test_web import Net as Wire
 from tests.test_web import hops, run
 from tests.test_web_tool_scenarios import ORIGIN, Net, get, go, results, setup
-from tests.test_web_tools import asked_of, kept_everywhere
+from tests.test_web_tools import kept_everywhere
 
 # The body as an agent writes it: JSON text that spells half of a character's pair.
 HALF = r'{"token":"S-SURR-1","a":"\ud800"}'
@@ -48,10 +48,8 @@ def test_a_body_that_spells_half_a_pair_ends_the_call_as_any_other(
     client, model, pid, cid = setup(
         make_client, project_dir, [step(call("http_request", POSTS_HALF, "p")), text("done")]
     )
-    run_id = go(client, cid)["id"]
-    _snap, asked = asked_of(client, cid)  # (a POST is asked at Full auto too: K-fullauto-sorma)
-    client.post(f"/api/web-requests/{asked['id']}/approve", json={"remember": False})
-    snap = wait_run(client, cid, run_id)
+    # (a POST goes to Full auto's judge, 0.2.1's k-ag-kartsiz - none here: it runs, said so)
+    snap = wait_run(client, cid, go(client, cid)["id"])
     ((status, said),) = results(snap, "http_request")
     assert status == "succeeded" and "HTTP 200" in said
     kept = kept_everywhere(client, cid) + json.dumps(model.calls[-1])
@@ -69,10 +67,7 @@ def test_where_hiding_fails_the_call_still_ends_with_its_result_and_keeps_no_sec
         [step(call("http_request", POSTS_HALF, "p")), text("done")],
         permission_mode="full_auto",
     )
-    run_id = go(client, cid)["id"]
-    _snap, asked = asked_of(client, cid)
-    client.post(f"/api/web-requests/{asked['id']}/approve", json={"remember": False})
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, go(client, cid)["id"])
     ((status, said),) = results(snap, "http_request")
     assert status == "succeeded" and "HTTP 200" in said  # the call's own result
     kept = kept_everywhere(client, cid)

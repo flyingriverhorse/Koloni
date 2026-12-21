@@ -73,8 +73,8 @@ test('a skill is added on the Tools page and given to a role on its row there, a
     page.getByRole('complementary', { name: 'Role Coder' }).getByRole('button', { name: 'tidy, on the Tools page' }),
   ).toBeVisible()
 
-  // The Lead adds one: no card (0.2.1's k-ag-kartsiz) - Full auto's judge looks first (the stand-in finds it fine), and
-  // its row says what KOLONİ saw.
+  // The Lead adds one: no card (0.2.1's k-ag-kartsiz) - it goes to Full auto's judge (switched off as the e2e app
+  // starts: it is added, and its row says so).
   await rail(page, 'Canvas').click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await page.getByLabel('Message', { exact: true }).fill('add the plain skill')

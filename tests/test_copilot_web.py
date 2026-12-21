@@ -28,7 +28,6 @@ from tests.test_copilot_headless_scenarios import P4
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, reads_only, step
 from tests.test_web_tool_scenarios import Net, results
-from tests.test_web_tools import asked_of, decide
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_cli.py"))]
 URL = "https://docs.example.com/guide?page=2"
@@ -333,7 +332,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     assert (BRIDGED & given) == (BRIDGED if web else set())
 
 
-def test_a_bridged_http_request_with_a_body_is_a_card_as_in_a_session(
+def test_a_bridged_http_request_with_a_body_is_judged_as_any_agents(
     copilot_native,  # noqa: F811
     wait_run,
     project_dir,
@@ -342,7 +341,8 @@ def test_a_bridged_http_request_with_a_body_is_a_card_as_in_a_session(
     net = Net(monkeypatch)
     url = "https://docs.example.com/guide"
     client, provider = copilot_native(
-        # (at Full auto a bare GET goes unasked; one that sends a body is a card)
+        # (at Full auto a bare GET goes unasked; one that sends a body goes to Full auto's judge -
+        # none here: it runs, and its row says so - 0.2.1's k-ag-kartsiz)
         [
             {"koloni": "http_request", "args": {"method": "POST", "url": url, "body": "x"}},
             {"say": "ok"},
@@ -350,13 +350,12 @@ def test_a_bridged_http_request_with_a_body_is_a_card_as_in_a_session(
         **P4,
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    _snap, asked = asked_of(client, cid)
-    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "POST", "docs.example.com")
-    assert decide(client, asked, "reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap, "http_request")
-    assert status == "denied" and "declined" in said
-    assert net.asked == []  # (nothing reached the outside)
+    ((status, _said),) = results(snap, "http_request")
+    (sent,) = [t for t in snap["tool_calls"] if t["name"] == "http_request"]
+    assert status == "succeeded" and "could not look" in sent["why_asked"]
+    assert '"docs.example.com"' in sent["why_asked"] and snap["web_requests"] == []
+    assert [method for method, _url, _ip in net.asked] == ["POST"]
 
 
 def test_claude_code_and_codex_native_are_given_none_of_kolonis_web_tools(

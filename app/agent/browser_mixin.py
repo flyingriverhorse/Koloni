@@ -19,7 +19,7 @@ from app.db.models import AllowedWeb, Conversation, ShownFile
 from app.judge import as_json, injection
 from app.shell.command_facts import context_fact
 from app.shell.commands import web_rules_here
-from app.toolbox import browser, diagram
+from app.toolbox import browser, diagram, web
 from app.toolbox.tools import ToolError
 from app.workspace import (
     Workspace,
@@ -56,6 +56,29 @@ PAYS = (
     "account"
 )
 ASK_FIRST = "the user marked the site {host} Ask first"
+
+
+# A page step's arguments its judge is shown (`_page_shown`): its tools' own, in this order -
+# never another key a model adds (one named "action" or "tool" would pass for KOLONİ's own).
+PAGE_KEYS = ("selector", "text", "key", "x", "y", "mark")
+
+
+def _page_shown(
+    name: str, site: str | None, args: dict, hidden: bool, facts: list[tuple[str, str]]
+) -> dict:
+    """A step on a site's page as its judge is shown it: the tool, the site, then its own
+    arguments (`PAGE_KEYS`) - each text masked and cut (`_shown_cut`), and what was typed into a
+    password field or one KOLONİ cannot see into (`hidden`) by its length only."""
+    shown: dict = {"tool": name, "site": site}
+    for key in PAGE_KEYS:
+        value = args.get(key)
+        if key == "text" and hidden and isinstance(value, str):
+            shown["text_chars"] = len(value)  # (a password, or what may be one)
+        elif isinstance(value, str):
+            shown[key] = _shown_cut("page", key, value, facts)
+        elif isinstance(value, int | float) and not isinstance(value, bool):
+            shown[key] = value
+    return shown
 
 
 def _number(args: dict, key: str) -> float | None:
@@ -227,7 +250,7 @@ class BrowserMixin:
         if marked:
             facts = [("page", ASK_FIRST.format(host=as_json(host)))]
             shown = {"tool": "browser_open", "site": host}
-            shown |= {"url": _shown_cut("page", "url", url, facts), "by": _by(ctx)}
+            shown |= {"url": _shown_cut("page", "url", web.kept_url(url), facts), "by": _by(ctx)}
             await self._judged(
                 ctx, call_id, "browser_open", shown, facts, args={"url": url}, where=host
             )
@@ -260,14 +283,7 @@ class BrowserMixin:
             facts.append(("pays", PAYS))
         if injection.scan(said, "command"):  # (the page's words: a site's, never KOLONİ's)
             facts.append(("orders", TOOL_ORDERS))
-        shown: dict = {"tool": name, "site": host or None}
-        for key, value in args.items():
-            if key == "text" and kind in ("password", "field") and isinstance(value, str):
-                shown["text_chars"] = len(value)  # (a password, or what may be one)
-            elif isinstance(value, str):
-                shown[key] = _shown_cut("page", key, value, facts)
-            elif isinstance(value, int | float):
-                shown[key] = value
+        shown = _page_shown(name, host or None, args, kind in ("password", "field"), facts)
         shown["by"] = _by(ctx)
         await self._judged(ctx, call_id, name, shown, facts, args=args, where=host or "?")
         if kind in ("form", "sign"):

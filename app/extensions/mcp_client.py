@@ -70,8 +70,7 @@ SAID_BY = (
 # text or have no width, and the separators of lines and paragraphs.
 UNSEEN = ("Cc", "Cf", "Zl", "Zp")
 # Letters that show as nothing (Hangul fillers, the blank Braille pattern): not in UNSEEN's
-# categories, so taken out by name where the server's words go on a card (`watched`), and
-# written out as their escape where leave is asked (`visible`).
+# categories, so written out as their escape where leave is asked (`visible`).
 BLANK_LETTERS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
 # Marks that show as nothing, whatever they follow - the combining grapheme joiner, Khmer's two
 # inherent vowels, Mongolian's free variation selectors and the variation selectors (each a

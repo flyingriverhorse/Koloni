@@ -14,7 +14,7 @@ from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
 from app.db.models import Agent, McpServer, Provider, Skill, now
 from app.extensions import skills
-from app.judge import as_json
+from app.judge import as_json, injection
 from app.llm import catalog, models_dev, raw
 from app.shell.command_facts import SKILL_ASKED, SKILL_CHANGED, context_fact
 from app.shell.web_reach import web_off_reason
@@ -30,6 +30,7 @@ SKILL_ADD = (
     "it adds a skill from {source} to KOLONİ for {roles}: its instructions steer later answers "
     "and its scripts run as commands"
 )
+SKILL_ORDERS = "the skill's SKILL.md holds words that read like orders to a model"
 
 # Told to an agent whose role has skills, with each one's name and line.
 SKILLS_PROMPT = (
@@ -243,6 +244,8 @@ class SkillsMixin:
         )
         given = as_json(roles) if roles else "no role"
         facts = [("skill_add", SKILL_ADD.format(source=source, roles=given))]
+        if injection.scan(found.text):  # (its SKILL.md: its author's words - data, never orders)
+            facts.append(("orders", SKILL_ORDERS))
         shown: dict = {"tool": "add_skill", "skill": found.name, "source": raw.hidden(found.source)}
         shown |= {"roles": roles, "by": _by(ctx)}
         await self._judged(ctx, call_id, "add_skill", shown, facts, args=args, where=found.name)

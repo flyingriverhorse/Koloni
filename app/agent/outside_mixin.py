@@ -519,6 +519,18 @@ class OutsideMixin:
             or client.git != git
         )
         server, tool = await self._mcp_judged(ctx, call_id, name, (server, tool), args, starts)
+        # (as its process stands once its judge answered: another call may have started it - or a
+        # start nobody judged is due: not run, "run it again")
+        client = self._servers.get(key)
+        due = (
+            client is None
+            or not client.alive
+            or client.started_as != (server.command, server.env)
+            or client.git != git
+        )
+        if due and not starts:
+            raise _NobodyToAsk(RUN_AGAIN.format(why=CHANGED_AFTER))
+        starts = due
         try:
             if starts or client is None:
                 if client is not None:
