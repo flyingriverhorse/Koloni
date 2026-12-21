@@ -212,13 +212,26 @@ def test_what_change_task_is_refused(client, project_dir):
     for where, args, says in (
         (other, {"task_id": mine, "title": "x"}, "no task"),  # another project's task
         (pid, {"task_id": mine, "status": "done", "evidence": " "}, "done needs its evidence"),
-        (pid, {"task_id": closed, "status": "todo"}, "the user marked this task done"),
         (pid, {"task_id": mine, "status": "review"}, "status must be one of"),
     ):
         with pytest.raises(backlog.Refused, match=says):
             agent(client, where, "change_task", **args)
     with client.app.state.session_factory() as session:
         assert session.get_one(BacklogTask, mine).title == "mine"
+
+
+def test_an_agent_reopens_a_task_the_user_marked_done_and_it_is_logged(client, project_dir):
+    # (refused until 0.2.1: "ask them"; the change is on the task's log, the user closes it again)
+    pid, (closed,) = setup(client, project_dir, "closed")
+    client.patch(f"/api/backlog/{closed}", json={"status": "done"})  # the user's done
+    agent(client, pid, "change_task", task_id=closed, status="todo")
+    with client.app.state.session_factory() as session:
+        task = session.get_one(BacklogTask, closed)
+        assert task.status == "todo"
+        assert task.po["log"][-1]["did"] == "changed", task.po
+        logged = len(task.po["log"]) - 1
+    (row,) = [one for one in todo_rows(client, pid) if one["id"] == f"todo:{closed}:{logged}"]
+    assert (row["what"], row["link"]["id"]) == ("Changed status", closed), row
 
 
 def test_a_card_waiting_from_before_is_still_answered(client, project_dir):

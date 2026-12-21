@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import NoResultFound
 
 from app.db.models import Conversation
-from app.db.settings_models import AppSettings, app_settings
+from app.db.settings_models import AppSettings
 from app.shapes.schemas_settings import AppSettingsPatch
 from tests.conftest import set_settings
 from tests.keyed import NO_ORIGIN, OWN
@@ -125,11 +125,8 @@ def _chats(client) -> int:
 
 
 def test_a_new_chat_automatic_stored_before_0_1_14_is_read_by_nothing(client, project_dir):
-    """A settings row of the old shape, with "New chats' Orchestrator model: automatic" on: its
-    chats are made as any chat is, and neither Settings nor the chat says it."""
-    with client.app.state.session_factory() as session:
-        app_settings(session).new_chat_lead_auto = True
-        session.commit()
+    """New chats' Orchestrator model "automatic" (its column gone since 0235): chats are made as
+    any chat is, and neither Settings nor the chat says it."""
     assert "new_chat_lead_auto" not in client.get("/api/settings").json()
     chat = _chat(client, _project(client, project_dir))
     assert "lead_auto" not in chat and pick(chat) == ("full_auto", False, None, None)

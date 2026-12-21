@@ -305,7 +305,7 @@ def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_d
     described = tool_named(model.tool_args[3], "message_agent")["description"]
     assert "- Coder (Coder role): it has finished: in one reply" in described
     assert "- Lead (Lead role): it is at work" in described
-    assert names(model.tool_args[4]) == [*READ, "recall"]
+    assert names(model.tool_args[4]) == [*READ, "remember", "recall"]
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
     coder = snap["agents"][1]
     assert (coder["status"], coder["report"]) == ("completed", "coded")

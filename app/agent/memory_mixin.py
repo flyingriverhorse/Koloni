@@ -22,7 +22,7 @@ from app.judge import injection
 from app.memory import earlier, knows
 from app.shapes.serialize import message_out
 from app.teams import handoff
-from app.teams.roles import LOOKUP, find_role
+from app.teams.roles import LEARN, LOOKUP, find_role
 from app.todo.stories import YOU
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
@@ -248,13 +248,8 @@ class MemoryMixin:
         in this turn, changed in it, or not seen by KOLONİ - kept either way; one put forward for
         the core (`propose`) must rest on lines of a file that did not change in this turn - no
         change to it on the turn's record, the file not newer than the turn's start, and one that
-        cannot be looked at counts as changed (`kept.changed_in_turn`). ToolError where refused,
-        also in a turn taken on a message or in a discussion. Nothing here waits (no await): the
-        note is checked and written in one go."""
-        if ctx.answering or ctx.in_turn:  # not offered there, and not taken either
-            raise ToolError(
-                "nothing is written into the memory in a turn taken on a message or in a discussion"
-            )
+        cannot be looked at counts as changed (`kept.changed_in_turn`). ToolError where refused.
+        Nothing here waits (no await): the note is checked and written in one go."""
         try:
             asked = kept.plan_remember(args)
             source, checked = None, None
@@ -395,9 +390,9 @@ class MemoryMixin:
         "continue") or answers ("answer"); returns (status, result) as the sender is told it.
         `koloni`: the words are KOLONİ's own (a Go on), not the opener's - told as a nudge, no
         message between agents, not counted against the turn's. `left`: the id of the note it was
-        left (`app.agent.message_modes`), its message - read in this turn, once. A turn on a
-        message writes nothing into the project's memory. `let_go`: the Orchestrator's wait for
-        it is let go by a question (`lead_questions.reply_turn`), so it can hear one asked in it."""
+        left (`app.agent.message_modes`), its message - read in this turn, once. `let_go`: the
+        Orchestrator's wait for it is let go by a question (`lead_questions.reply_turn`), so it can
+        hear one asked in it."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
             previous = record.status
@@ -429,21 +424,17 @@ class MemoryMixin:
         now_on = self._role_now(target)
         inbound_id = self._reply_turn_send(ctx, target, body, koloni, inbound_id, left)
 
-        # A turn taken on somebody's message writes nothing into the project's memory,
-        # whether it answers or carries on: what is kept is noted in an agent's own work.
-        turn = replace(
-            now_on,
-            calls_from=last_call or 0,
-            in_turn=True,
-            tools=tuple(t for t in target.tools if t != "remember"),
-        )
+        turn = replace(now_on, calls_from=last_call or 0, in_turn=True)
         if kind == "answer":
             turn = replace(
                 turn,
                 answering=True,
                 own_calls=set(),
+                # (learn too: its cost is held by `_learn`'s own checks and the token limits)
                 tools=tuple(
-                    t for t in target.tools if t in ANSWER_TOOLS or searches and t == "web_search"
+                    t
+                    for t in target.tools
+                    if t in ANSWER_TOOLS or t == LEARN or searches and t == "web_search"
                 ),
             )
         if kind == "answer":

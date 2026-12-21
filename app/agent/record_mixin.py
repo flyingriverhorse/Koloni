@@ -32,7 +32,6 @@ from app.db.models import (
     Merge,
     Message,
     Question,
-    Role,
     Run,
     ToolCall,
     WebRequest,
@@ -52,7 +51,7 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.teams import board
-from app.teams.roles import LEAD, shown_name
+from app.teams.roles import shown_name
 from app.todo import backlog
 from app.workspace import in_scratch
 
@@ -321,68 +320,6 @@ class RecordMixin:
                     .where(Run.id == run_id)
                 )
                 announce(self._factory, self.bus, project_id, "backlog.changed")
-
-    def _roles_not_opened(self: "AgentRunner", run_id: str, cid: str, ctx: Ctx) -> None:
-        """An Orchestrator's answer that claims a role's work ("Reviewer confirmed the change",
-        "I asked Tester to run it") while no agent of that role was ever opened in the chat - in
-        this answer or any before it - gets one line of
-        KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
-        is not told of a check that was not made. Role names as whole words, whatever their case;
-        not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
-        will / may / might / should, or a line ending with "?" is no claim - nor what stands in a
-        table row, a quote (">") or code (fenced, or inline), which is not the Orchestrator's own
-        word.
-        shortcut: English only - the name then a past-tense verb in the same sentence, or "I
-        asked / had / opened / let / got / told / sent / made" before it; a claim worded
-        otherwise is missed (better than noise) - add its words where a line is seen to mislead."""
-        did = (
-            r"\b(?:confirmed|checked|reviewed|tested|verified|found|reported|approved|agreed"
-            r"|said|wrote|fixed|ran|looked|finished|done|(?:has|have|had) \w+e[dn])\b"
-        )
-        i_had = r"\bI (?:asked|had|opened|let|got|told|sent|made)\b"
-        modal = r"\b(?:could|would|can|will|may|might|should)\b"
-        with self._factory() as session:
-            message = self.last_answer(session, run_id, ctx.agent_id)
-            if message is None:
-                return
-            # Every agent ever opened in the chat (G45, live: an answer telling an earlier
-            # message's agent's report - at work, finished, read by a woken answer - got "Coder
-            # was not opened."): a false line is worse than a missed one. Not one declined, nor
-            # one still waiting to be let start.
-            opened = {
-                name.casefold()
-                for name in session.scalars(
-                    select(Agent.role_name).where(
-                        Agent.run_id.in_(select(Run.id).where(Run.conversation_id == cid)),
-                        Agent.status.not_in(("rejected", "proposed")),
-                        Agent.id != ctx.agent_id,
-                    )
-                )
-            }
-            # (A fence left open: the rest of the answer is its code.)
-            said = re.sub(r"(```|~~~).*?(?:\1|\Z)", "", message.content, flags=re.S)
-            claims = [
-                one
-                for line in said.splitlines()
-                if not line.rstrip().endswith("?") and not line.lstrip().startswith((">", "|"))
-                for one in re.split(r"[.!;]", re.sub(r"`[^`]*`", "", line))
-                if not re.search(modal, one, re.I)
-            ]
-            named = [
-                name
-                for name in session.scalars(select(Role.name).order_by(Role.name))
-                if name.casefold() not in opened
-                and name.casefold() != LEAD.casefold()
-                and (word := rf"\b{re.escape(name)}\b")
-                and any(re.search(rf"{word}.*?{did}|{i_had}.*?{word}", one, re.I) for one in claims)
-            ]
-            if not named:
-                return
-        self._koloni_line(
-            cid,
-            run_id,
-            f"{', '.join(named)} {'was' if len(named) == 1 else 'were'} not opened.",
-        )
 
     def _closed_not_opened(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """At the turn's end, however it ended, tell the user of each role refused on a model

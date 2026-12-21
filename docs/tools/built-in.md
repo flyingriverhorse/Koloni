@@ -85,10 +85,10 @@ not its read counts -, on the provider's first **Fast** model you left on, else 
 first model of its list you left on; a provider with no model left on - or with no list and no default
 model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
 read is a model run on your plan - one more for each further reader tried where the first does not get
-the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
-reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
-every page read is one premium request of your Copilot plan - unasked at Full auto, up to 30 a minute in a
-chat -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
+the page -, and these runs count toward no token limit or budget of KOLONİ's. Nothing of KOLONİ's own
+bounds how many searches, page reads or web requests a chat makes (it counted them a minute until 0.2.1),
+unless you set a token limit or a monthly budget for what is not run by a CLI. Where Copilot is the only CLI that can read,
+every page read is one premium request of your Copilot plan - unasked at Full auto -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
 Claude Code or Codex, which read first. Its answer counts only where the CLI's own stream shows it read that very address
 and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
 address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
@@ -109,8 +109,9 @@ The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a tas
 **Change tasks** (`change_task`) changes its title, detail, what makes it done,
 priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
 done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
-status or one story. It cannot change the status of a task you marked done, and a task that waits for
-one it marked done still waits until your **Done**. Each add and change is a row of
+status or one story. It can open again a task you marked done (since 0.2.1; the change is a row of
+Decided for you and on the task's log, and you set it done again), and a task that waits for one it
+marked done still waits until your **Done**. Each add and change is a row of
 [Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
 not made as asked: the task waits for you as a proposal, the change is refused, and the chat warns you
 ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator

@@ -850,17 +850,17 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
     )
     runner = client.app.state.runner
-    late, roles_not_opened = [], runner._roles_not_opened
+    late, take_say = [], runner._take_say
 
-    def ending(run_id, cid, ctx):
+    def ending(run_id, ctx):
         # (Once its last answer is in: a spawn now - Reviewer 4's, live - is refused.)
         try:
             runner._propose(ctx, "late", None, "task", None, None, None, False, None)
         except ToolError as exc:
             late.append(str(exc))
-        roles_not_opened(run_id, cid, ctx)
+        take_say(run_id, ctx)
 
-    runner._roles_not_opened = ending
+    runner._take_say = ending
     cid, run_id = start(client, project_dir, provider)
     a.wait_partial()
     results(session_app, 1)  # (answered at once: "started")

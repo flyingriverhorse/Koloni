@@ -426,18 +426,16 @@ def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
     assert looked_up == ["data.example.com"]
 
 
-def test_no_more_than_so_many_searches_go_out_in_a_minute(
-    make_client, wait_run, project_dir, monkeypatch
-):
+def test_searches_are_not_counted_a_minute(make_client, wait_run, project_dir, monkeypatch):
+    # (at most 10 a minute until 0.2.1: the token limit and the loop guard hold a run now)
     net = Net(monkeypatch, {"duckduckgo.com": (200, "text/html", DDG_PAGE)})
     steps = [step(search(f"q{n}", f"s{n}")) for n in range(11)]
     client, model, pid, cid = setup(make_client, project_dir, [*steps, text("done")])
     snap = wait_run(client, cid, go(client, cid)["id"], timeout=15)
     found = results(snap, "web_search")
-    assert [status for status, _ in found] == ["succeeded"] * 10 + ["failed"]
-    # (a CLI asked first, then DuckDuckGo: ten searches, each one POST to it)
-    searched = [one for one in net.asked if one[0] == "POST"]
-    assert "at most 10 searches a minute" in found[-1][1] and len(searched) == 10
+    assert [status for status, _ in found] == ["succeeded"] * 11, found
+    # (a CLI asked first, then DuckDuckGo: each search one POST to it)
+    assert len([one for one in net.asked if one[0] == "POST"]) == 11
 
 
 def test_a_call_with_arguments_that_make_no_request_fails_before_anybody_is_asked(

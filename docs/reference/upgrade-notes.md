@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0234 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0235 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -253,11 +253,23 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   already-failing test from a new failure, the count of tests held against the last passing run, and the rows for
   new and removed tests. For the API: `POST /api/runs/{id}/ci/approve`, `/check/stop`, `/check/put-back`, `/api/test-load`, a project's
   `tests_found`, `test_runs` and `forget_tests_found`, the settings' `check_kinds`, a message's `checked` and `passes`, a
-  command's `use_it` and the `project.changed` event go too - no migration: their columns stay, read by nothing.
+  command's `use_it` and the `project.changed` event go too - the settings' `check_kinds` column with migration
+  0235, the others with no migration: their columns stay, read by nothing.
   A command the Orchestrator named before is no longer read: set it on the Project page if you want it told. If
   your machine cannot take two whole test suites at once, say so in the project's AGENTS.md. Old chats open as they
   were, their Checked rows kept on record but not shown. A page left open from before that saves **Check by kind
   of work** is refused: reload it.
+- **Fewer of KOLONİ's own rules stand between the Orchestrator and its judgement.** Each was a refusal or a line
+  of KOLONİ's own that no other agent app has; what they decided is now the model's, on record and in sight. Gone:
+  the line "Reviewer was not opened." under an answer; the refusal of an Orchestrator's question whose options
+  read like a card's buttons ("Take in", "Discard") while a card waits; the git tool's refusal to stage or commit
+  a file named like a secret (it stages and commits it and names it; a push names such files to the judge
+  where one looks, and on its record and row in every case; a hard link is still left out); the count of a chat's web searches (10) and requests (30) a minute (desktop
+  notifications stay at 6); the refusal of `remember` to an agent answering a message or in a discussion, and of
+  `learn` to an expert answering a message; the refusal to open again a To-do task you marked done (the change is
+  on its log and under Decided for you); and the refusal to hand on a reviewer's suggestions with `findings_from`
+  (now every finding is handed on, a suggestion marked so). Migration 0235 drops twelve settings' columns nothing
+  read since 0.2.0 or 0.2.1 (the table below).
 
 #### Migrations { #021-migrations }
 
@@ -271,6 +283,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0232 | A decision the Orchestrator noted for you can say which earlier one it replaces (`noted_decisions.replaced_by`); every row there is now stands. Going back drops it: which rows were replaced is not kept. |
 | 0233 | Recipes, teams and team leads go (KOLONİ copies the database to `runtime/data/backups/` first, as before every migration; saved recipes and teams are not kept). The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
 | 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
+| 0235 | Twelve settings nothing read since they left the page in 0.2.0 or 0.2.1 are dropped from `app_settings`: the Scout's follow-up tasks and their tier (`suggest_tasks`, `suggest_tier`), Check what I said first (`full_auto_check`, `judge_words`), the judge's "risky" (`judge_risky`), the end check and its ladder (`after_change`, `fix_rounds`, `stronger_model`), Check by kind of work (`check_kinds`), automatic notes (`auto_notes`), the day summary's time (`day_note_at`) and a new chat's automatic Orchestrator model (`new_chat_lead_auto`). Every other setting keeps its value. Going back adds the twelve again with their defaults: what they held is not kept. |
 
 ### 0.2.0
 

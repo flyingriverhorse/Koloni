@@ -180,7 +180,7 @@ def staged(
     whose change is wholly the chat's own writes (`mine`, else `whole`'s) staged whole, as a plain
     stage does (with `filters`, the ones asked about); one that holds others' changes too, its own
     alone (`built`, `put`) - or why not, and the old way for it; one the chat never wrote, nothing.
-    What was done, a line a file; and those `git.stage` left out as it ran (a secret's link then).
+    What was done, a line a file; and those `git.stage` left out as it ran (a hard link then).
     Blocking: it reads and writes git's index."""
     writes = waiting.own_writes(factory, cid)
     seen = git.state(root)
@@ -189,7 +189,7 @@ def staged(
     said, later, taken, patch = [], [], [], []
     mine = whole(factory, cid, root, paths) if mine is None else mine
     if mine:
-        later = git.stage(root, mine, no_hooks=no_hooks, filters=filters)
+        later = git.stage(root, mine, no_hooks=no_hooks, filters=filters, names_too=True)
         taken = [path for path in mine if path not in later]
         said.append(f"Staged {len(taken)}: {', '.join(taken)}" if taken else "")
     on = {waiting.path_key(one["path"]) for one in seen["staged"]}
