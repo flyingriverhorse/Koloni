@@ -52,7 +52,8 @@ Which tools an agent has is set per role, on the role's **Tools** tab on the Age
 are grouped like this, and so they are on the **KOLONİ's tools** tab, marked "by role". **Read attached
 files** (with Files) and **Read earlier output again** (with Commands) have no role tile: only their
 switch here. No tile asks since 0.2.1: what leaves the ordinary goes to Full auto's judge (see
-[Permission levels](../use/permissions.md)). A judge is a second model's reading, not a wall.
+[Permission levels](../use/permissions.md)). A judge is a second model's reading, not a wall - and in
+a [Full access](../use/permissions.md#full-access) chat none looks.
 
 | Group | Tools |
 |---|---|

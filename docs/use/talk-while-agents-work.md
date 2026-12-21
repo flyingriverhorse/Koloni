@@ -135,7 +135,7 @@ Claude Code session does:
   what can be undone: take the work in unless you said you want to look first (`take_in`, with the
   clause and test facts as for any answer), send the agent on, open the next agent, run the tests, write a note,
   and say plainly what came back. It is never your word: keeping a preference or raising the permission
-  level is yours alone. A push or a pull request goes in it only on the words of **your message that
+  level is yours alone, and in a [Full access](permissions.md#full-access) chat it goes at Full auto. A push or a pull request goes in it only on the words of **your message that
   started it**, read as in your own answer, by the same [push question](permissions.md#two-keys-for-a-push): a
   sentence you typed there asking for it ("…and push it when the tests pass" - the Orchestrator runs the tests
   first), and anything you said later in the chat against it ("Don't push yet.") can take it back. Main, a force

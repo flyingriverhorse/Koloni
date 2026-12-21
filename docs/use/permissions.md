@@ -58,7 +58,7 @@ before they do it. **Full access holds for an answer you start; an answer that w
   stops it, and the push is pinned to what was looked at, as at Full auto. The agent's git tool tells it to commit and
   push only where you ask. A push line KOLONİ cannot read is still refused (it says the forms it reads). A CLI run
   Native pushes with its own `git push` as any other command of its own: no question, and no scan by KOLONİ.
-- **KOLONİ's file tools open what Full auto never opens**: key and credential folders (`~/.ssh`, `~/.aws`), the CLIs'
+- **KOLONİ's file tools open what Full auto never opens**: secret files outside the project, key and credential folders (`~/.ssh`, `~/.aws`), the CLIs'
   logins (`~/.codex/auth.json`), browser profiles, the system's key stores, logins right in your home folder
   (`.netrc`, `.git-credentials`), the system's folders. Each such step is on its row.
 - **No card for a CLI's own tools** (a CLI run Native): a file that steers later work, a tool with a reason of its
@@ -79,10 +79,13 @@ before they do it. **Full access holds for an answer you start; an answer that w
 - Your switches: web access switched off, tools off on the Tools page, a role's tiles and allowed models, token
   limits, the budget.
 - The web tools' own-address limits: private, loopback and metadata addresses, KOLONİ's and the model servers' ports.
-  A network share or a device is never opened by a file tool.
+  A network share, a device or the running system's own folders (`/proc`, `/sys`, `/dev`, `/run`) are never opened by
+  a file tool.
 - What is masked: secrets you gave (in a command's output, a push), key-shaped values in a file `read_file` opens
   outside the project and in a search's lines. A secret file in the project (`.env`) is shown as it is, as at Full
-  auto once the judge lets it. The planted test key still stops a turn.
+  auto once the judge lets it. The planted test key still stops an answer.
+- What is yours to answer: the Orchestrator's own question, Plan first's plan, a secret an agent asks for, and finished
+  work on its card, what only your click takes in included ([Sub-agents](#sub-agents)).
 
 **Nothing here is a sandbox.** At either level a command runs on this machine as you. At Full auto a second model
 reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a wall.
@@ -91,7 +94,7 @@ reads it first; at Full access nothing does. The limits above are kept by readin
 account can - change any file, use the network, push - with no second look. Only KOLONİ's own data and records are
 kept from them, and that only by reading what they run." The level button then reads **Full access** in the warning's
 colour, and the chat's row in Chats and its folder's tab say "Full access". The level cannot be changed while an agent
-of the chat works with a CLI's own tools (its session keeps the level it began at) - stop the turn first. A request
+of the chat works with a CLI's own tools (its session keeps the level it began at) - stop the answer first. A request
 that raises a chat's level has to say it comes from the app's own page; one from anywhere else may only lower it.
 Any program on your machine can say so - what keeps an agent's command from it is the address limit above.
 
@@ -99,7 +102,7 @@ Any program on your machine can say so - what keeps an agent's command from it i
 only an answer you start - your message, **Send again**, a plan you approve - goes at Full access. An answer an
 agent's report wakes, an agent that works on after its answer ended, the rest of an answer once its Orchestrator
 went on without you (Settings › **When you're away**), **Change** or a redo from Decided for you, and a To-do task's
-own turn all go at Full auto, judged and with the push question. While KOLONİ runs as
+own work all go at Full auto, judged and with the push question. While KOLONİ runs as
 administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
 say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
 
@@ -147,7 +150,7 @@ Other things an agent does at Full auto:
 | Reading a file, or listing or searching a folder, outside the project with a file tool | [Judged](#a-read-outside-the-project), told what kind of place it is; **risky** is not read, and the agent is told why |
 | Changing a file outside the project with a file tool, or a change in a folder added to the chat for reading only | [Judged](#a-file-step-outside-the-ordinary), told so |
 
-Since 0.2.1 (`k-yol-kartsiz`, `k-ag-kartsiz`) none of KOLONİ's own file tools, nor a web request, an MCP tool, a
+Since 0.2.1 none of KOLONİ's own file tools, nor a web request, an MCP tool, a
 site's page or a skill an agent adds, waits for you on a card. What still waits on a card is listed
 [below](#the-cards).
 
@@ -316,10 +319,11 @@ reaches outside its copy - the project, another agent's copy, a place above it, 
   Orchestrator takes such work in on its own judgement, as any work - as a plain Claude Code session
   merges a branch that touched `AGENTS.md` once it has read it. Its facts name the file ("It changes a
   file that steers agents: AGENTS.md."), and the card marks it **steers agents**. Not one under
-  `.github/hooks/`, which may run by itself, one named as a secret, or one git reads the tree by
-  (`.gitattributes`): those wait for your click.
+  `.github/hooks/`, which may run by itself, or one git reads the tree by (`.gitattributes`): those wait for your click.
+- A file named like a secret (`.env`): since 0.2.1 the Orchestrator's to decide too. `take_in`'s first call tells it the
+  names and takes nothing in, its next takes the work in ([how](workspace.md#a-finished-branch-waits-on-its-card)).
 - Always your card, whatever the Orchestrator reads: a clash with your own
-  change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
+  change, a file holding a secret KOLONİ knows, any file the card held back, any other steering file (`.claude/`, `.git/`,
   `.koloni/`, …) - an instruction file beside one of these too -, and a kept card's Take in (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
   Not a lockfile at the project root since 0.2.1: it goes in, and the answer says an install in the agent's copy may
   have emptied your linked dependency folders.
@@ -340,7 +344,7 @@ reaches outside its copy - the project, another agent's copy, a place above it, 
   brought in (where one cannot be written, the Orchestrator is told which went in and which
   waits). A branch holds nothing open while it waits: `take_in`
   merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card));
-  a pull request is only ever your click. Work merged is one commit: the git tool's `revert` of that
+  a pull request goes only by your click, or by `take_in` where your words ask for one (above). Work merged is one commit: the git tool's `revert` of that
   commit takes it out (ask the Orchestrator to take it back); work still waiting is discarded from its
   card. Every agent's finished work waits on a card, whoever
   opened it - the Orchestrator, an agent that only reads, or KOLONİ itself: an agent
@@ -622,7 +626,7 @@ refuses the push, saying why:
   the branch). Each of
   those says the way on, and the agent is told only that: once fetched, what the force push drops
   is shown to the question, and whether your words ask for dropping it is the judge's reading.
-  Before 0.2.1's k-push-4 a commit this branch had never held (by its own reflog) was refused for
+  Before 0.2.1 a commit this branch had never held (by its own reflog) was refused for
   good, fetched or not - "origin's branch has commits this branch never held: a force push would
   drop them. Do not push another way" - though you had said to drop it. A force push over a commit
   the pushed one holds drops nothing and goes as asked;
@@ -663,7 +667,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   the branch the answer began on was rewritten in it (an amend, a squash, a rebase - each needs a
   force push exactly then - or the name re-pointed at other work), a line of its own says so:
   "rewritten in this answer: its tip no longer holds the commit it began on - 1 commit it held then
-  is not on it now" (before 0.2.1's k-push-4 such a branch was said "in hand: no", and a judge read
+  is not on it now" (before 0.2.1 such a branch was said "in hand: no", and a judge read
   "force push the branch" after a reword as no). Rewritten or not, where commits the work in hand
   sends - none origin's refs here hold - were on other branches of this repository as the answer
   began, it says how many and which branches: "of the commits it sends, 2 were already on other
@@ -1002,7 +1006,7 @@ or "Not pushed: …" where it was refused.
 
 ### A file step outside the ordinary { #a-file-step-outside-the-ordinary }
 
-Since 0.2.1 (`k-yol-kartsiz`) KOLONİ's own file tools - `read_file`, `list_dir`, `search`, `write_file`, `edit_file`,
+Since 0.2.1 KOLONİ's own file tools - `read_file`, `list_dir`, `search`, `write_file`, `edit_file`,
 called by any agent, an API model's or a CLI's over KOLONİ's bridge - never wait for you on a card. A step that leaves
 the ordinary goes to Full auto's judge instead, told what KOLONİ found, as a command is:
 
@@ -1062,7 +1066,7 @@ cards ([What still waits on a card](#the-cards)).
 
 ### A web send, an MCP call, a site's page, a skill { #a-web-send-an-mcp-call-a-sites-page-a-skill }
 
-Since 0.2.1 (`k-ag-kartsiz`) these raise no card either: each goes to Full auto's judge on the command judge's request,
+Since 0.2.1 these raise no card either: each goes to Full auto's judge on the command judge's request,
 as a tool call in the command's place (with "This is a tool call of the agent's, not a shell command: judge what it
 would do."), told what KOLONİ saw - with one sentence of guidance for its kind - and ends as a file step does
 ([above](#a-file-step-outside-the-ordinary)): **fine** runs, **risky** is refused and the agent told so, **could not
@@ -1116,7 +1120,7 @@ where you want none at all.
 
 An agent's read outside the project - `read_file` of a file, `list_dir` or `search` of a folder, outside the project
 and the folders you added to the chat - goes to the judge ([above](#a-file-step-outside-the-ordinary)), told what kind
-of place it is. Since 0.2.1 (`k-yol-kartsiz`) nothing of it is a card, in a chat you watch or in a To-do task's work,
+of place it is. Since 0.2.1 nothing of it is a card, in a chat you watch or in a To-do task's work,
 and there is no limit of 20 reads an answer: each read is judged on its own.
 
 | A read of … | KOLONİ tells the judge |
@@ -1255,7 +1259,7 @@ words.
 
 With **Plan first** on, each new message first gets a plan to approve. While it plans, an agent
 can only read, search and ask you. It cannot write or run anything. The work you
-approve runs at Full auto. The request you typed is your word in the work, as a message is;
+approve runs at the chat's level. The request you typed is your word in the work, as a message is;
 the plan's words are the model's, not yours - nor is an edit you make to the plan: a push, a pull
 request, a role it names, a preference or a level it states rest on nothing it says
 ([After you approve](plan-first.md#after-you-approve)).
@@ -1263,14 +1267,15 @@ request, a role it names, a preference or a level it states rest on nothing it s
 ## While you are away
 
 Nothing changes when you leave: work you leave running - agents that work on after the answer, and
-the answers their reports wake - is held by the same level, the same code limits and the same judge
-([Leaving work running](../automation/overnight.md)). Where the judge cannot look, the command runs on its agent's own
+the answers their reports wake - is held by the same code limits and Full auto's judge
+([Leaving work running](../automation/overnight.md)) - in a [Full access](#full-access) chat too, where only an answer you
+start goes without the judge. Where the judge cannot look, the command runs on its agent's own
 reading and the chat says so; with the judge switched off, Full auto runs whatever does not [never
 run](#what-never-runs), you there or not.
 
 ## The two levels { #choosing-a-level }
 
-- **Full access** (0.2.1) is Full auto with no judge, no card and no push question, per chat: [Full access](#full-access).
+- **Full access** (0.2.1) is the level above it: no judge, no card and no push question, per chat, for an answer you start: [Full access](#full-access).
 - **Full auto** is the default level since 0.2.1 (**Auto-edit files** is gone). Files are written at once and each change can
   be reverted; in a git project each agent writes on its own branch, and its work comes in by its card or the
   Orchestrator's `take_in`. No command waits on a card: [Full auto's judge](#full-autos-judge) looks at what is no read
@@ -1283,7 +1288,7 @@ run](#what-never-runs), you there or not.
 
 In a folder that is no git repository an agent writes into the project itself: nothing asks before a
 write - a new secret-named file (`.env`, `id_rsa`, `credentials.json`) too, as a plain Claude Code
-session writes it; an existing secret file is written over only on Full auto's judge's word, and a file holding a secret value KOLONİ knows is held
+session writes it; an existing secret file is written over at Full auto only on its judge's word, and a file holding a secret value KOLONİ knows is held
 ([Secrets](../security/model.md#secrets)). Each change's own **Revert** on its row takes it back; Undo is gone, and git's revert needs a
 repository. (Until 0.2.0 a level Ask before changes put a card before every write, and until 0.2.1 **Auto-edit files**
 put one before every command; chats that had either are at Full auto now - see the

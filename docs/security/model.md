@@ -11,11 +11,11 @@ way, and where that ends.
 
 - **Full auto** is the default level since 0.2.1 (**Auto-edit files**, which held every command for your card,
   is gone); **Full access**, per chat, has no judge at all ([below](#full-access)). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
-  added unless Full auto's judge lets a step outside through; since 0.2.1 (`k-yol-kartsiz`) none of them waits
+  added unless Full auto's judge lets a step outside through; since 0.2.1 none of them waits
   on a card - a read or a change outside, a secret file, a file that steers agents, a CLI's settings file each go
   to the judge, told so ([A file step outside the ordinary](../use/permissions.md#a-file-step-outside-the-ordinary)).
   What KOLONİ never opens is held by code.
-- **No web request, MCP tool, site's page or skill waits on a card** (since 0.2.1's `k-ag-kartsiz`): a request that
+- **No web request, MCP tool, site's page or skill waits on a card** (since 0.2.1): a request that
   sends data, a call of a server you have not trusted or of a tool you marked **Ask**, a start of a server whose
   program agents can change, opening a site you marked **Ask first**, a form, a password, a sign-in or a payment on a
   site's page, and a skill an agent adds each go to Full auto's judge, told what KOLONİ saw ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). A header's
@@ -30,7 +30,7 @@ way, and where that ends.
   the command, its **risky** refuses it (its row says why; you ask again in your own words), and where it cannot look the command runs on
   the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
   ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of `.koloni/`,
-  KOLONİ's own data, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
+  KOLONİ's own data, code, runtime folder and address, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
   is no wall against a deliberate one ([Who decides a command](#cards-and-rules)). Nothing ties a command running on
   this machine to the project folder; what remains is the record, git and **Stop**. A push is not the judge's: it goes on
   [one key](../use/permissions.md#two-keys-for-a-push), a question of whichever model is the judge -
@@ -109,8 +109,9 @@ the page.)
 From the page, a message carries the level shown under the message box as you pressed Send, and a chat
 above it refuses the message (409, nothing written): a level raised meanwhile - in another tab, or by a
 level you picked that was still being set - never runs words you wrote for a lower one. A
-plan you approve in the chat and Send on a message not sent carry it too. Not carried: a word
-to an agent at work, a plan approved or Send again on Ready for you (no level is shown there), decisions and answers to questions.
+plan you approve in the chat and Send on a message not sent carry it too, and so does your answer to
+a question. Not carried: a word to an agent at work, a plan approved or Send again on Ready for you (no level is shown
+there), and decisions.
 
 ## Who decides a command { #cards-and-rules }
 
@@ -194,8 +195,7 @@ folder; a CLI's own tools raise no card. Each step is on its row, "not judged: F
 ([Permission levels](../use/permissions.md#full-access)).
 
 What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own code and runtime
-folder (its database, CLI homes, skills store, logs) are never reached, by a file tool or - at every level since the
-Full access fix round - by a command; another project's `.koloni/` and KOLONİ's working copies stay shut to the
+folder (its database, CLI homes, skills store, logs) are never reached, by a file tool or - at every level - by a command; another project's `.koloni/` and KOLONİ's working copies stay shut to the
 file tools; a command that reaches KOLONİ's own address (its port on `127.0.0.1`, `localhost`, `[::1]`, this
 machine's name, in any spelling of the address) never runs - the page's key sits in your browser's storage, which a
 Full access agent can read, and the address limit is what keeps it from the API; a command that stops KOLONİ or shuts
@@ -210,7 +210,7 @@ Who can set it: a request that says it comes from the app's own page raises a ch
 lower a level, never raise one; an agent's command cannot reach the address at all); a chat a request from elsewhere
 or KOLONİ itself opens starts at Full auto. Full access holds for an answer you start (your message, Send again, a
 plan you approve); an answer that wakes by itself (an agent's report), an agent that outlives its answer, the rest of
-an answer once its Orchestrator went on without you, Change and redo, a To-do task's own turn work at Full auto. A level never changes while an agent of the
+an answer once its Orchestrator went on without you, Change and redo, and a To-do task's own work go at Full auto. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
 one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot
 starts in its own sandbox as at Full auto, but where it asks to leave it KOLONİ allows that with no card. A native
@@ -225,25 +225,24 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
   KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent.
 - Files outside the project go to [Full auto's judge](../use/permissions.md#a-read-outside-the-project) when
-  KOLONİ's own file tools reach them - since 0.2.1 (`k-yol-kartsiz`) with no card: a read (told what kind of place
+  KOLONİ's own file tools reach them - since 0.2.1 with no card: a read (told what kind of place
   it is), a change (told it is outside the project), a file of a CLI's settings (told so). Its "fine" runs it,
   listed under Decided for you; its "risky" does not, the agent told why; where it cannot look it runs, its row
   says so. The system's and installed programs' folders and a file right in your home folder are judged too; the
   places above, and Claude Code's `~/.claude.json`, stay never opened (at Full access only KOLONİ's own places do).
-  A CLI's own tools still ask on its card at Full auto; at Full access they are allowed with no card.
+  A CLI's own tools still ask on a card at Full auto; at Full access they are allowed with none.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
-  `list_dir` or `search` opens it, a command naming it - and a CLI's own search or listing of its
-  folder (Claude Code's Grep of `.koloni/browser`, say) - goes to
-  Full auto's judge told it names a secret, as a secret file does, and a search of the whole folder counts it as one secret folder.
+  `list_dir` or `search` opens it, and a command that reaches it never runs, at either level. A CLI's own search or
+  listing of its folder (Claude Code's Grep of `.koloni/browser`, say) asks on a card at Full auto, as a secret file
+  does, and is refused at Full access. A command's search of the whole project (`grep -r`) is no such limit: at Full
+  auto the judge looks at it, told the folder holds secrets.
   Its screenshots beside it, in `shots/`, are no secret, but they are `.koloni`'s: a command that reads one goes
   to the judge told it reads `.koloni`, and one that copies it out is not run - an agent saves a screenshot in the
   project by `browser_screenshot`'s `path` instead (KOLONİ writes it there as a new file, where the agent's
   `write_file` would write, for a role that writes files - never over a file, into `.koloni` or a steering or
-  secret-named file). A command that reaches the profile without spelling its
-  path in one piece - a wildcard (`.koloni/b*/p*/Cookies`), a folder entered first, a short name -
-  is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
+  secret-named file). The limits read a command's words: a path a script builds is not seen. A CLI's search kept to a glob of its
   `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
   one naming its `Cookies`, `Login Data`, `Local State` and the like is.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
@@ -257,7 +256,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
 ## Files that steer later work { #files-that-steer-later-turns }
 
 Some files change what agents, git or your editor do later, by themselves. Writing them with a file tool goes to
-Full auto's judge (since 0.2.1's `k-yol-kartsiz`: no card), and a command that writes one goes to [Full auto's judge](../use/permissions.md#what-the-judge-decides-in-place-of-the-list),
+Full auto's judge (since 0.2.1: no card), and a command that writes one goes to [Full auto's judge](../use/permissions.md#what-the-judge-decides-in-place-of-the-list),
 told so - risky unless your words ask for it: `.claude/`, `.codex/`, `.gemini/`, `.copilot/`, `.git/`, `.github/`, `.vscode/`, `.idea/`,
 `.devcontainer/` (and `.devcontainer.json`), `.husky/`, `.gitmodules`, `.cargo/`, `.mvn/`, Gradle's wrapper
 (`gradle-wrapper.properties`, `gradle-wrapper.jar`), `.bazelrc`, `.bazelversion`, `.mcp.json`,
@@ -289,15 +288,17 @@ such file stays your click.
 
 ## Secrets
 
-- Secret files (`.env`, keys, …) are opened only on your **Allow once**, and searches skip them.
+- Secret files (`.env`, keys, …): at Full auto a file tool's step on one goes to Full auto's judge, told it is a secret,
+  and a CLI's own tool asks you on a card (**Allow once**); at [Full access](#full-access) both go. KOLONİ's search skips them.
 - Variables with secret names are not passed to commands or CLIs unless you name them (the
   [Project page](../use/project-page.md#commands) › **Secret variables commands may see**).
 - Keys in command output are shown and recorded as `***`.
 - **A new secret file an agent writes goes in.** An agent that writes straight
   into a folder that is no git repository writes a new `.env`, `id_rsa` or `credentials.json` there as
-  any file - as a plain Claude Code session would write it. On an agent's branch, KOLONİ's own commit
-  leaves a file named as a secret out ([Branches](../use/workspace.md#branches)), and a kept card's
-  **Take in** never writes a file that holds a secret you gave. An existing secret file is written over only on Full auto's judge's word, and a file
+  any file - as a plain Claude Code session would write it. On an agent's branch
+  it is committed as any file, named to the Orchestrator before it takes the work in, and to you on the card; only a file
+  holding a secret KOLONİ knows is left out ([Branches](../use/workspace.md#a-finished-branch-waits-on-its-card)); and a kept card's
+  **Take in** never writes a file that holds a secret you gave. An existing secret file is written over at Full auto only on its judge's word, and a file
   holding a secret value KOLONİ knows is held ([below](#a-secret-you-give-on-a-card)).
 - **Planted test key (canary)**: a made-up key in each message's commands. A command, web request,
   browser or MCP call that would send it out is refused, and the work stops.
@@ -384,7 +385,7 @@ What is not framed:
 
 - **Sub-agents** work on git branches of their own, not in your
   folder, until their work is taken in - by `take_in` or your click, never by itself; where git holds no
-  branch they write in the project itself, asked as the Orchestrator's own writes are. The commands of
+  branch they write in the project itself, held as the Orchestrator's own writes are. The commands of
   Claude Code run **Native** there are not sandboxed, nor those of GitHub Copilot CLI run **Native** where its session
   has no sandbox: at Full auto, one that reaches the project by a path it does not
   spell out changes it directly, and KOLONİ records that change after the command, by an unknown maker
@@ -445,9 +446,7 @@ What is not framed:
 - **A word sent into an answer at work** (Send now) is taken only from the app's own page: from anywhere
   else it is refused, and an agent's message is never read as yours. It enters only the answer at work in
   the chat it was written in; it does not make an answer yours that was not.
-  The Orchestrator's steps that answer it are refused Write files, Edit files, Diagram pictures, Run
-  commands, a skill's script, Web requests and any MCP server's tool (Remember and the To-do's tools
-  stay: they wait for your OK). **Stop** on one agent is yours from the app's
+  The Orchestrator keeps every tool in the step that answers it. **Stop** on one agent is yours from the app's
   own page; the Orchestrator's `stop_agent` stops only an agent at work in its own chat - one of this
   message's work, or one still working on after an earlier answer. A background agent's desktop notice says only its name and how it ended
   ([Talking while agents work](../use/talk-while-agents-work.md)).

@@ -57,10 +57,11 @@ is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 
-Next to the message box is the permission level, **Full auto**: changes and commands run without asking - a small
+Next to the message box is the permission level. A new chat is at **Full auto**: changes and commands run without asking - a small
 judge model looks at a command first and refuses one that looks risky -, and each file change can be reverted on its
 row. KOLONİ reads a command's line, it does not wall it in:
-see [Permission levels](../use/permissions.md) for what that holds.
+see [Permission levels](../use/permissions.md) for what that holds, and for
+**Full access**, the level with no judge.
 
 Write what you want done, for example "Add a README that explains how to run this project", and
 send it.

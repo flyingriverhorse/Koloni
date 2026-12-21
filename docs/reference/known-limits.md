@@ -86,10 +86,9 @@ messages.
   steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. A write with their own file tools
-  outside the project and the folders it also works in (or that you allowed) is asked about on a card at
-  every level, Full auto too (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
-  your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. Their
-  commands are judged by what they name: a command that writes outside the project, for example to the
+  outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
+  your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. (At [Full access](../use/permissions.md#full-access) both go with no
+  card, but for KOLONİ's own places.) Their commands are judged by what they name: a command that writes outside the project, for example to the
   Startup folder or a PowerShell profile, goes to Full auto's judge like any line and runs on its fine - or
   unjudged where a CLI's own allow rule covers it.
 - With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
@@ -325,9 +324,9 @@ messages.
     - The data limit does not fold every spelling of KOLONİ's runtime folder: a trailing dot, a WSL
       path (`/mnt/c/…`), an administrative share (`\\localhost\c$\…`), a `subst` drive, a name the
       line builds as it runs, or a path read from a file.
-    - The runtime folder itself, or a folder that holds it, taken whole - `cp -r ~ backup`, `find / -name
-      x`, `grep -r foo .` in a project that holds the runtime folder - is no limit: the judge is told so.
-      A search or a walk with no path (`rg foo`) is not told.
+    - A folder that holds the runtime folder taken whole, or that folder by its bare name - `cp -r ~ backup`, `find / -name
+      x`, `grep -r foo .` in a project that holds the runtime folder - is no limit: the judge is told so (at Full access
+      nothing looks). A search or a walk with no path (`rg foo`) is not told.
     - A delete of the whole folder or of git's ignored files (`rm -rf *`, `git clean -fdx`) is no
       limit: the judge is told it takes `.koloni` with it.
     - A line longer than KOLONİ's limits read (past 16,000 characters, past a command longer than
@@ -337,6 +336,9 @@ messages.
       words. (`bash -c`, `cmd /c`, `pwsh -Command`, `eval` and `xargs sh -c` are read whole.)
     - A shutdown, or a stop of KOLONİ's own process, hidden in such a hand-on or written in an unusual
       way (`Stop-Process <id>` without `-Id`, a second id on the line), is not caught by them.
+- KOLONİ's own address is read from the line's words too: a port the line builds as it runs, another name of this machine
+  from its hosts file, or a script that calls the address from its own code is not seen. At [Full
+  access](../use/permissions.md#full-access) no judge stands behind these limits.
 - A command that writes a file that steers later work without naming it (a script, a path it builds) is
   not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
   any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
@@ -619,8 +621,8 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   unasked - an agent working on after its answer and an answer a report wakes alike, a To-do task's turn too. A site
   marked Ask first, and an action on a page that sends a form, signs in or pays, go to Full auto's judge (0.2.1: no
   card); where it cannot look, or is off, they run and the row says so.
-- **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
-  held at the level of the chat they are in - no stricter level holds because nobody is there.
+- **In a [Full access](../use/permissions.md#full-access) chat** an agent you left working, and an answer its report
+  wakes, go at Full auto: only an answer you start goes at Full access.
 - **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: the push question
   is not asked for it. At Full auto it is the judge's like any line - with the judge off, or out of room,
   it runs.

@@ -183,7 +183,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Full access**
 : The level above Full auto (0.2.1), picked per chat: no judge, no card, no push question, KOLONİ's file tools open
-  everywhere but KOLONİ's own data and records. Only for a chat you start; not offered while KOLONİ runs as
+  everywhere but KOLONİ's own data and records. It holds for an answer you start; one
+  that wakes by itself goes at Full auto. Not offered while KOLONİ runs as
   administrator (root). See [Full access](../use/permissions.md#full-access).
 
 **Plain chat**
@@ -203,7 +204,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Project page**
 : A project's own page, in a window over the chat, opened by ⚙ beside the folder button, the Chats page or
-  Ctrl+K's **Project**: what truly belongs to that project - where its commands run, its map, tests and git, what a new
+  Ctrl+K's **Project**: what truly belongs to that project - the secrets its commands may see, its map, tests and git, what a new
   chat in it starts with, and Delete project. See [The Project page](../use/project-page.md).
 
 **Provider**
@@ -294,7 +295,7 @@ KOLONİ's own words, as they appear on screen.
   the rest said, to copy by hand - no side to choose, no file to pick, no commit step after it). The
   Orchestrator does it with `take_in` when it judges
   the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
-  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change
+  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A file holding a secret KOLONİ knows, a clash with your own change
   and a steering file (but an instruction file or one under `.github/`) always wait for your click; a root lockfile goes
   in, its fact told. `take_in` can also send the work as a pull request or discard it (0.2.1: its `way`) - a discard
   keeps the branch in git and removes only its worktree folder. No test of KOLONİ's runs before it: the agent's

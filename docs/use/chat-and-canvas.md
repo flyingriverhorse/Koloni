@@ -91,8 +91,8 @@ unread and how many things wait for you.
   "waits for your answer" while it asks.
   What is not known is left out: a CLI that does not tell its tokens shows none. Where the line is narrow, the
   tier goes first, then the tokens, then the time, then the model's name (down to its icon); what it does is cut last.
-- Under the message, one row: **Attach**, the permission level as two comb cells and its name (a click
-  opens its menu: the level with a line on what it does, Full auto's judge and
+- Under the message, one row: **Attach**, the permission level as comb cells and its name (a click
+  opens its menu: **Full auto** and **Full access**, each with a line on what it does, Full auto's judge and
   the **Plan first** switch - see [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan
   first is on, the level reads "Full auto · plan"), **Auto-read**, **Dictate** and **Send**.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
@@ -105,8 +105,7 @@ unread and how many things wait for you.
   folder button; in a chat with no folder, its own list there). The rest is [Settings](../settings.md), the same in
   every chat.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
-  row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name
-  ("Full auto").
+  row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name.
 - Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/candidates` and `/evolve`
   ([Candidates from the chat](candidates.md)), a role's name to hand it a task, and your own commands (Settings › How agents work › More).
 
