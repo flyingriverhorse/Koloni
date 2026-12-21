@@ -10,7 +10,6 @@ import json
 
 import app.toolbox.web
 from tests.test_chat_flow import text
-from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_web_tool_scenarios import Net, get, go, results, setup
 
@@ -68,25 +67,22 @@ def test_a_desktop_that_cannot_show_it_is_said_and_nothing_is_made_up(
     assert status == "failed" and "not available" in said
 
 
-def test_a_host_allowed_by_hand_is_kept_once_and_only_from_the_apps_own_page(
+def test_a_host_is_no_rule_any_more_and_only_the_apps_own_page_is_told_so(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (0.2.1: with Auto-edit gone a bare GET is never asked - it was not at Full auto before
-    # either - so no card shows the other host asked; what is left is the rule on record)
+    # (0.2.1's k-ag-kartsiz: a bare GET goes unasked and anything that sends is judged - a host
+    # to GET from is no rule: 410, from the user's own page only)
     net = Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
     client, model, pid, cid = setup(
         make_client, project_dir, [step(get("https://example.com/a", "a")), text("done")]
     )
     rules = f"/api/conversations/{cid}/allowed-web"
-    assert client.post(rules, json={"host": "example.com"}).status_code == 200
-    assert client.post(rules, json={"host": "example.com"}).status_code == 200  # once on record
-    for inside in ("127.0.0.1", "localhost", "http://10.0.0.5:8080", "[::1]"):
-        assert client.post(rules, json={"host": inside}).status_code == 422, inside
+    assert client.post(rules, json={"host": "example.com"}).status_code == 410
     assert (
         client.post(rules, json={"host": "example.com"}, headers={"Origin": ""}).status_code == 403
     )  # the user's own page only
     snap = wait_run(client, cid, go(client, cid)["id"])
-    assert [rule["host"] for rule in snap["allowed_web"]] == ["example.com"]
+    assert snap["allowed_web"] == []
     assert ("GET", "https://example.com/a") in [(m, u) for m, u, _ip in net.asked]
 
 
@@ -113,14 +109,8 @@ def test_a_secret_written_in_the_address_or_the_body_is_not_kept(
     client, model, pid, cid = setup(
         make_client, project_dir, [step(asked), text("done")], permission_mode="full_auto"
     )
-    run_id = go(client, cid)["id"]
-    snap = until(client, cid, lambda s: s["web_requests"])
-    card = json.dumps(snap["web_requests"])
-    assert "K-11-SECRET" in card  # before the user decides, the card shows what goes
-    client.post(
-        f"/api/web-requests/{snap['web_requests'][0]['id']}/approve", json={"remember": False}
-    )
-    snap = wait_run(client, cid, run_id)
+    # (0.2.1's k-ag-kartsiz: no card - Full auto's judge; none here, so it runs and says so)
+    snap = wait_run(client, cid, go(client, cid)["id"])
     assert results(snap, "http_request")[0][0] == "succeeded"
     ((url, _headers, went),) = out  # what went is what was written
     assert "api_key=K-11-SECRET" in url and json.loads(went)["password"] == "hunter2"

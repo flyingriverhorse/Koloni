@@ -16,25 +16,12 @@ from app.nights.decisions import ACTION_WHAT, _read_row
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
-from tests.test_judge_scenarios import judging  # noqa: F401
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_mcp_scenarios import LONG, calls, events, give, server
 from tests.test_spawn import begin, call, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
-
-
-def judged(judging, verdicts):  # noqa: F811
-    """A `make_client` whose app has Full auto's judge - a scripted model answering `verdicts` -
-    and where the judge is found once it is made (`held["judge"]`)."""
-    held = {}
-
-    def make(steps, **_more):
-        client, lead, judge, _ = judging(steps, verdicts, [])
-        held["judge"] = judge
-        return client, lead
-
-    return make, held
 
 
 def prompts(held):

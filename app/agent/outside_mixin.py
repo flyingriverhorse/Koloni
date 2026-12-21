@@ -580,7 +580,7 @@ class OutsideMixin:
         before = (server.command, server.env, server.trusted, tool)
         shown = {"tool": "mcp", "server": server.name, "name": tool["name"]}
         given = json.dumps(args, ensure_ascii=False)
-        shown |= {"arguments": _shown_cut("mcp", "arguments", given, facts), "by": _by(ctx)}
+        shown |= {"arguments": _shown_cut("mcp", "arguments' text", given, facts), "by": _by(ctx)}
         look = (lambda: mcp_client.in_project(server.command, folders)) if files else None
         where = f"{server.name} · {tool['name']}"
         await self._judged(ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where)

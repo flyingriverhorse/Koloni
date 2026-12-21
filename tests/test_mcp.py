@@ -21,7 +21,7 @@ from app.extensions.mcp_client import Client, McpError
 from app.llm.model_cli import ClaudeCliClient
 from app.main import known_secrets
 from app.toolbox import web
-from tests.conftest import Gate
+from tests.conftest import Gate, answer_question, asks_user
 from tests.test_agent_writes import wait_status
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401
 from tests.test_chat_flow import text
@@ -29,6 +29,8 @@ from tests.test_claude_native import claude_app  # noqa: F401
 from tests.test_claude_native import start as start_claude
 from tests.test_copilot_agent import copilot_native  # noqa: F401
 from tests.test_copilot_agent import start as start_copilot
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_mcp_scenarios import (
     FAKE,
     LONG,
@@ -738,40 +740,25 @@ def test_an_agents_server_started_before_the_server_was_changed_is_started_again
     client, _ = make_client(
         [
             step(call("fake__echo", {"text": "one"}, "a")),
+            asks_user("q1", "Go on?"),  # (a turn held by the Orchestrator's own question)
             step(call("fake__echo", {"text": "two"}, "b")),
             text("done"),
         ]
     )
-    made, record, _ = server(client, tmp_path)
+    made, record, _ = server(client, tmp_path, free=True)
     give(client, "Lead", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-
-    def asked(text_):
-        for _ in range(500):
-            pending = [
-                q
-                for q in client.get(f"/api/conversations/{cid}").json()["questions"]
-                if q["status"] == "pending" and text_ in q["question"]
-            ]
-            if pending:
-                return pending[0]["id"]
-            time.sleep(0.02)
-        raise AssertionError(f"never asked about {text_}")
-
-    assert (
-        client.post(f"/api/questions/{asked('one')}/answer", json={"answer": "Allow"}).status_code
-        == 200
-    )
-    second = asked("two")
-    # while it is asked, the user gives the server another variable and reads its tools again
+    wait_status(client, cid, "waiting_approval")
+    # while it waits, the user gives the server another variable and reads its tools again
     assert (
         client.patch(f"/api/mcp-servers/{made['id']}", json={"env": {"MORE": "1"}}).status_code
         == 200
     )
-    assert client.post(f"/api/mcp-servers/{made['id']}/read").status_code == 200
-    assert (
-        client.post(f"/api/questions/{second}/answer", json={"answer": "Allow"}).status_code == 200
-    )
+    read = client.post(f"/api/mcp-servers/{made['id']}/read")
+    assert read.status_code == 200
+    trusted = client.patch(f"/api/mcp-servers/{made['id']}", json={"trusted": True})
+    assert trusted.status_code == 200, trusted.text
+    answer_question(client, cid)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # the agent's first process, the reading's, and the agent's second - with the new variable
@@ -893,10 +880,14 @@ def test_a_call_that_outlasts_its_time_fails_and_its_server_is_gone(
     assert first["pid"] != second["pid"] and gone([first["pid"], second["pid"]])
 
 
-def test_arguments_have_a_size_and_a_question_shows_only_their_start(
-    make_client, wait_run, project_dir, tmp_path
+def test_arguments_have_a_size_and_the_judge_is_shown_only_their_start(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
-    client, _ = make_client(
+    make, held = judged(judging, [said("risky", "Nobody asked for it.")])
+    client, _ = make(
         [
             step(call("fake__echo", {"text": "x" * 100_000}, "big")),
             step(call("fake__echo", {"text": "y" * 2_000}, "long")),
@@ -906,16 +897,11 @@ def test_arguments_have_a_size_and_a_question_shows_only_their_start(
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    # the first call is refused for its size before anybody is asked; the second is asked about
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    whole = len(json.dumps({"text": "y" * 2_000}))
-    assert len(question["question"]) < 800
-    assert f"({whole} characters: the call has all of it)" in question["question"]
-    # an answer in the user's own words is not a yes - nor, since B-326, an answer at all
-    path = f"/api/questions/{question['id']}/answer"
-    assert client.post(path, json={"answer": "no thanks"}).status_code == 422
-    client.post(path, json={"answer": "Deny"})
+    # the first call is refused for its size before any judge; the second is judged, shown cut
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    (asked,) = held["judge"].calls
+    whole = len(json.dumps({"text": "y" * 2_000}))
+    assert f"its arguments' text is {whole} characters long" in asked[0]["content"]
     big, long = (t for t in snap["tool_calls"] if t["name"] == "fake__echo")
     assert (big["status"], big["result"]) == (
         "failed",
@@ -1009,7 +995,7 @@ def test_a_cli_asked_step_by_step_is_told_of_a_servers_tools_with_its_own(
     assert told["fake__echo"]["description"].startswith('Tool of the MCP server "fake"')
 
 
-def test_a_cli_with_tools_of_its_own_calls_a_servers_tool_through_koloni_asked_first(
+def test_a_cli_with_tools_of_its_own_calls_a_servers_tool_through_koloni_judged_first(
     native_app,
     wait_run,
     project_dir,
@@ -1021,16 +1007,11 @@ def test_a_cli_with_tools_of_its_own_calls_a_servers_tool_through_koloni_asked_f
     _made, record, plan = server(client, tmp_path)
     give(client, "Lead", "fake")
     cid, run_id = start_native(client, project_dir, provider, mode="full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    for shown in ("fake", "echo", "hi there"):  # KOLONİ's own card, as an API model's call
-        assert shown in question["question"]
-    assert events(record, "start") == []  # nothing started before the yes
-    client.headers["Origin"] = ORIGIN
-    assert (
-        client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Allow"}).status_code
-        == 200
-    )
+    # (0.2.1's k-ag-kartsiz: Full auto's judge, as for an API model's call - none here: it runs,
+    # and its row says so)
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    echo = next(t for t in snap["tool_calls"] if t["name"] == "fake__echo")
+    assert snap["questions"] == [] and "could not look" in echo["why_asked"]
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = native_app.record()
     assert "fake__echo" in seen["tools"]  # listed by KOLONİ's bridge, beside its own tools
