@@ -81,7 +81,9 @@ from app.workspace import (
     has_other_names,
     home_of,
     secret_named,
+    standing_asks,
     standing_names,
+    stands_over_later_turns,
 )
 
 if TYPE_CHECKING:
@@ -151,7 +153,8 @@ def _shown_texts(shown: dict, args: dict, secret: bool) -> tuple[dict, list[tupl
         hidden = hide_keys(raw.hidden(text))
         shown[key] = hidden[:SHOWN_CHARS] + (" …cut" if len(hidden) > SHOWN_CHARS else "")
         if len(hidden) > SHOWN_CHARS:
-            facts.append(("cut", LOOK_CUT.format(what=key, length=len(hidden), most=SHOWN_CHARS)))
+            cut = LOOK_CUT.format(what=key, length=len(hidden), most=SHOWN_CHARS)
+            facts.append(("written_cut", cut))
     return {**shown, **({"by": by} if by is not None else {})}, facts
 
 
@@ -738,6 +741,8 @@ class OutsideMixin:
             # a file holds; look there too if a key is seen to pass.
             if (name == "read_file" or name in WRITE_TOOLS) and target.is_file():
                 rel = ws.rel(target)
+                if name in WRITE_TOOLS and self._steers_asked(ctx, ws, path):
+                    return ws  # (asked once, where it is written: `_write` - both facts told)
                 if secret_named(path, rel):
                     fact = context_fact("secret", SECRET_NAMED, names=[rel])
                 elif name == "read_file" and await asyncio.to_thread(_shows_a_key, ws, path):
@@ -751,6 +756,11 @@ class OutsideMixin:
         if Workspace(ctx.folder).is_own(folder):
             return await self._outside_own(ctx, call_id, ws, name, path)
         return await self._outside_judged(ctx, call_id, ws, (name, path, args), folder, real)
+
+    def _steers_asked(self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str) -> bool:
+        """Whether `_write` judges this write as a file that steers agents: there, not twice."""
+        steers = standing_asks(stands_over_later_turns(ws, path))
+        return bool(steers) and not self._works_in(ctx) and ws.granted is None
 
     async def _held_in_project(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, name: str, path: str, target: Path
@@ -1007,7 +1017,9 @@ class OutsideMixin:
         texts = "\n".join(one for one in args.values() if isinstance(one, str))
         facts = list(dict.fromkeys([*facts, *_orders_in(f"{told}\n{texts}", earlier)]))
         # (by the whole arguments: two writes alike in what the judge is shown are two questions)
-        called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest()
+        # (a read by what it is shown: its pages - `offset`, `limit` - are one question)
+        writes = shown.get("tool") in WRITE_TOOLS
+        called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest() if writes else ""
         key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id)
         cache = self._risk_cache.setdefault(ctx.run_id, {})
         if isinstance(found := cache.get(key), dict):

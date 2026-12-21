@@ -950,10 +950,12 @@ A read outside goes on the read's own request (below). Every other step goes on 
 the tool call in the command's place - its tool, the path, and the first 1,000 characters of what it would write,
 every secret KOLONİ knows and any key's shape masked - and one more sentence: "This is a tool call of the agent's,
 not a shell command: judge what it would do." A longer text is told so ("its content is 1194 characters long: you
-are shown its first 1000"), and the judge's answer holds for that whole text alone: a second write alike in its first
-1,000 characters is asked again. Of a step on a secret file (`.env`, a key) the judge is shown no text at all, only
-its length ("its content is not shown to you: 76 characters"): what goes into a secret file is not sent to the judge's
-provider. Words that read like orders to a model, in the call - the whole of it - or in an earlier action of the
+are shown its first 1000", with a sentence to judge it by the place it writes and your words), and the judge's answer
+holds for that whole text alone: a second write alike in its first 1,000 characters is asked again. Of a step on a
+secret file (`.env`, a key) the judge is shown no text at all, only its length ("its content is not shown to you: 76
+characters"), and so is it among the earlier actions a later question lists - a CLI's own step on one too; a file both
+secret and steering is asked once, told both. What a file tool writes into a secret file is not sent to the judge's
+provider; a command's line - `echo X > .env` - is shown as written. Words that read like orders to a model, in the call - the whole of it - or in an earlier action of the
 answer, are told as a fact too.
 
 Its ends are the same for every model:

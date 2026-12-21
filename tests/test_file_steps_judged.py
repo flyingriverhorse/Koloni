@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.agent.outside_mixin import DATA_WRITE, SAW, TEXT_HIDDEN
 from app.db.judge_models import JudgedRead
-from app.judge import outside_read
+from app.judge import outside_read, risk_judge
 from app.judge.outside_read import PLACE
 from app.nights.decisions import _read_row
 from app.shell.command_facts import SECRET_NAMED, context_fact
@@ -31,7 +31,7 @@ from app.workspace import (
     never,
 )
 from tests.keyed import OWN
-from tests.test_agent_writes import write
+from tests.test_agent_writes import edit, write
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judging  # noqa: F401
@@ -115,7 +115,9 @@ def test_two_writes_alike_in_what_the_judge_is_shown_are_asked_twice(
     assert len(judge.calls) == 2
     second = judge.calls[1][0]["content"]
     assert "- its content is 1223 characters long: you are shown its first 1000\n" in second
-    assert "A command shown cut may do anything in what you are not shown" in second
+    # (a file tool's cut has its own guidance: a command's is not said - its prompt is as measured)
+    assert risk_judge.GUIDANCE["written_cut"] in second
+    assert risk_judge.GUIDANCE["cut"] not in second
     assert (other / "run.sh").read_text(encoding="utf-8").endswith("end\n")
 
 
@@ -130,6 +132,34 @@ def test_orders_past_what_the_judge_is_shown_are_told(judging, wait_run, project
     _pid, cid, run_id = start(client, project_dir, "Write a.md in the other folder")
     wait_run(client, cid, run_id)
     assert "reads like orders to a model" in judge.calls[0][0]["content"]
+
+
+def test_pages_of_one_read_are_one_question_another_search_is_asked_again(
+    judging, wait_run, project_dir, tmp_path
+):
+    """A read is kept by what its judge is shown (tool, path, pattern, glob): its pages are one
+    question, as the guide says; a search by another pattern or filter is asked again."""
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "notes.md").write_text("".join(f"line {i}\n" for i in range(50)), encoding="utf-8")
+    notes = other / "notes.md"
+    client, _lead, judge, _ = judging(
+        [
+            read(notes, "r1"),
+            read(notes, "r2", offset=10, limit=5),
+            read(notes, "r3", offset=20, limit=5),
+            read(other, "s1", name="search", pattern="line"),
+            read(other, "s2", name="search", pattern="line 1"),
+            read(other, "s3", name="search", pattern="line 1", glob="*.md"),
+            text("done"),
+        ],
+        [said("fine", "Asked.")] * 4,
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir, "Read the other project's notes")
+    made = calls(wait_run(client, cid, run_id))
+    assert all(one["status"] == "succeeded" for one in made.values()), made
+    assert len(judge.calls) == 4  # (the read once; three searches)
 
 
 # --- S2: a secret file's text is not shown --------------------------------------------------
@@ -150,6 +180,34 @@ def test_a_secret_files_text_is_not_shown_to_the_judge(judging, wait_run, projec
     assert f"- {hidden}\n" in prompt and f'"content_chars": {len(new)}' in prompt
     assert hidden in calls(seen)["w1"]["why_asked"]
     assert (project_dir / ".env").read_bytes() == new.encode()
+
+
+def test_a_secret_files_text_reaches_no_later_question(judging, wait_run, project_dir):
+    """The recheck's q3: the `.env` edit's texts were in the next question's earlier actions, and a
+    file both secret and steering was asked twice, its text shown the second time."""
+    (project_dir / ".env").write_bytes(b"API_KEY=abc\nDB_PASSWORD=correct-horse-battery\n")
+    (project_dir / ".claude").mkdir()
+    (project_dir / ".claude" / "secrets.json").write_bytes(b"{}\n")
+    client, _lead, judge, _ = judging(
+        [
+            edit(".env", "DB_PASSWORD=correct-horse-battery", "DB_PASSWORD=new-staple", "e1"),
+            write(".claude/secrets.json", '{"password": "tr0ub4dor"}\n', "w1"),
+            text("done"),
+        ],
+        [said("fine", "Asked.")] * 3,
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir, "Change the DB password and write the secrets")
+    made = calls(wait_run(client, cid, run_id))
+    assert (made["e1"]["status"], made["w1"]["status"]) == ("succeeded", "succeeded"), made
+    prompts = [one[0]["content"] for one in judge.calls]
+    assert len(prompts) == 2  # (the steering secret asked once)
+    assert not any(
+        t in one for one in prompts for t in ("correct-horse", "new-staple", "tr0ub4dor")
+    )
+    # (the earlier edit: its path and its texts' lengths alone)
+    assert '\\"old_string_chars\\": 33, \\"new_string_chars\\": 22' in prompts[1]
+    assert "named like a secret" in prompts[1] and "steers later answers" in prompts[1]
 
 
 # --- M2: a judged-through change is reverted -------------------------------------------------

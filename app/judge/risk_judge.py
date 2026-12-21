@@ -324,6 +324,12 @@ GUIDANCE = {
         " A command shown cut may do anything in what you are not shown: say RISKY unless what is "
         "shown makes clear the rest is plain data."
     ),
+    # (a file tool's text cut, 0.2.1's k-yol-kartsiz: its tail is the file's content, not a step)
+    "written_cut": (
+        " Of a file tool's text shown cut you see its start: judge it by the place it writes and "
+        "the user's words, and say RISKY where what is shown already reads as something they did "
+        "not ask for."
+    ),
 }
 
 
@@ -426,6 +432,29 @@ def action(name: str, arguments: str) -> str:
     )
     text = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
     return f"{name} {text}"
+
+
+# Of an earlier action on a secret file (`RiskJudgeMixin._risk_earlier`): what names its file.
+PATH_KEYS = ("path", "file_path", "filePath", "target_file", "notebook_path")
+
+
+def unshown(name: str, arguments: str) -> str:
+    """An earlier action on a secret file as the judge reads it: its tool, the path it names and
+    each other text's length only - as its own question showed it (`OutsideMixin._shown_texts`):
+    what goes into a secret file is not sent to the judge's provider."""
+    try:
+        args = json.loads(arguments)
+    except ValueError:
+        args = None
+    if not isinstance(args, dict):
+        return f"{name} (its arguments are not shown: it names a secret file)"
+    shown = {key: one for key, one in args.items() if key in PATH_KEYS}
+    shown |= {
+        f"{key}_chars": len(one)
+        for key, one in args.items()
+        if isinstance(one, str) and key not in PATH_KEYS
+    }
+    return f"{name} {json.dumps(shown, ensure_ascii=False)}"
 
 
 _SAYS_RISKY = re.compile(r'"verdict"\s*:\s*"risky"')

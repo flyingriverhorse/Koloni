@@ -265,6 +265,7 @@ from app.shell.command_facts import (
     IN_COPY,
     KOLONI_WRITE,
     SEARCHED,
+    SECRET_NAMED,
     STEERS,
     context_fact,
 )
@@ -3846,15 +3847,12 @@ class AgentRunner(
         # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
         # but an instruction file alone (`standing_asks`); one outside was judged as outside.
         if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)
-            fact = context_fact("steering", STEERS, names=[str(standing)])
-            await self._judged(
-                ctx,
-                call_id,
-                name,
-                self._tool_shown(ctx, name, planned.path, args),
-                [fact],
-                args=args,
-            )
+            facts = [context_fact("steering", STEERS, names=[str(standing)])]
+            # (one named as a secret too: asked once, both told, its text not shown - `_outside`)
+            if secret_named(str(args.get("path")), planned.path):
+                facts.insert(0, context_fact("secret", SECRET_NAMED, names=[planned.path]))
+            shown = self._tool_shown(ctx, name, planned.path, args)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
         with self._factory() as session:
             change = FileChange(
                 run_id=run_id,
