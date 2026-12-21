@@ -87,6 +87,62 @@ test('opening a conversation twice in a row leaves exactly one live stream', asy
   expect(useApp.getState().conv?.messages[0].content).toBe('Hi')
 })
 
+test('a failed refresh of the current chat keeps its live messages, even after an earlier refresh returns', async () => {
+  const { openConversation } = useApp.getState()
+  await openConversation('a')
+  const source = FakeEventSource.open()[0]
+  holdResponses = true
+  const first = openConversation('a')
+  const second = openConversation('a')
+  failing = true
+  pending[1]()
+  await expect(second).rejects.toThrow('Failed to fetch')
+  failing = false
+  pending[0]()
+  await first
+  expect(FakeEventSource.open()).toEqual([source])
+  source.emit('message.delta', { message_id: 'm', text: 'still here' })
+  expect(useApp.getState().conv?.messages[0].content).toBe('still here')
+  holdResponses = false
+  await openConversation('a')
+  expect(source.closed).toBe(true)
+  expect(FakeEventSource.open()).toHaveLength(1)
+})
+
+test('a manual refresh while disconnected can fail without cancelling the retry or being overtaken by it', async () => {
+  await useApp.getState().openConversation('a')
+  FakeEventSource.open()[0].onerror?.()
+  holdResponses = true
+  const refresh = useApp.getState().openConversation('a')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(pending).toHaveLength(1)
+  failing = true
+  pending[0]()
+  await expect(refresh).rejects.toThrow('Failed to fetch')
+  holdResponses = false
+  failing = false
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(FakeEventSource.open()).toHaveLength(1)
+})
+
+test('a retry superseded by a failed switch keeps trying to reconnect the visible chat', async () => {
+  await useApp.getState().openConversation('a')
+  FakeEventSource.open()[0].onerror?.()
+  holdResponses = true
+  await vi.advanceTimersByTimeAsync(1000)
+  const gone = useApp.getState().openConversation('gone')
+  pending[0]()
+  await vi.advanceTimersByTimeAsync(0)
+  failing = true
+  pending[1]()
+  await expect(gone).rejects.toThrow('Failed to fetch')
+  holdResponses = false
+  failing = false
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(FakeEventSource.open()).toHaveLength(1)
+  expect(useApp.getState().conv?.conversation.id).toBe('a')
+})
+
 test('switching conversations mid-load shows the one asked for last', async () => {
   holdResponses = true
   const first = useApp.getState().openConversation('a')
@@ -1326,6 +1382,75 @@ test('the first load does not overwrite the conversations list read after it ask
   expect(useApp.getState().conversations.map(c => c.id)).toEqual(['new'])
 })
 
+test('a burst of agents reads both boards immediately and once more for the latest changes', async () => {
+  await useApp.getState().openConversation('a')
+  const source = FakeEventSource.open()[0]
+  const calls = vi.mocked(fetch).mockClear().mock.calls
+  const boards = () => calls.map(([url]) => String(url)).filter(url => url.endsWith('/board'))
+  const pair = ['/api/board', '/api/projects/p/board']
+  for (let n = 0; n < 32; n++) source.emit('agent.created', agent('r', 'running', { id: String(n) }))
+  expect(boards()).toEqual(pair)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(boards()).toEqual([...pair, ...pair])
+  // A continuous stream still gets fresh readings. A manual read is immediate.
+  for (let n = 0; n < 10; n++) {
+    source.emit('claims.changed', { claims: [] })
+    await vi.advanceTimersByTimeAsync(10)
+  }
+  expect(boards()).toHaveLength(6)
+  source.emit('backlog.changed', {})
+  await useApp.getState().loadBoard()
+  expect(boards()).toHaveLength(8)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(boards()).toHaveLength(8)
+})
+
+test('slow boards advance during continuous changes and never roll back on out-of-order answers', async () => {
+  await useApp.getState().openConversation('a')
+  await vi.advanceTimersByTimeAsync(0)
+  const source = FakeEventSource.open()[0]
+  const answers: (() => void)[] = []
+  vi.mocked(fetch).mockImplementation(url => {
+    if (!String(url).endsWith('/board')) return Promise.resolve(new Response('[]'))
+    const running = Math.floor(answers.length / 2) + 1
+    return new Promise(resolve =>
+      answers.push(() => resolve(new Response(JSON.stringify({ running, conversations: [] })))),
+    )
+  })
+  for (let i = 0; i < 7; i++) {
+    source.emit('claims.changed', { claims: [] })
+    await vi.advanceTimersByTimeAsync(32)
+  }
+  const shown = () => [useApp.getState().everywhere?.running, useApp.getState().board?.running]
+  // Three reads are in flight. Two newer requests must not hide the first answer.
+  answers[0]()
+  answers[1]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual([1, 1])
+  answers[4]()
+  answers[3]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual([3, 2])
+  answers[2]()
+  answers[5]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual([3, 3])
+})
+
+test('switching chats and resetting the store discard pending board refreshes', async () => {
+  for (const id of ['a', 'b']) {
+    await useApp.getState().openConversation(id)
+    const source = FakeEventSource.open()[0]
+    source.emit('claims.changed', { claims: [] })
+    source.emit('claims.changed', { claims: [] })
+    if (id === 'a') await useApp.getState().openConversation('c')
+    else resetStoreForTests()
+    vi.mocked(fetch).mockClear()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/board'))).toBe(false)
+  }
+})
+
 test('what an event of the open chat has the page read again, in the order it asks', async () => {
   const asked: string[] = []
   const worker = { id: 'x', run_id: 'r', status: 'running', waiting_for: null }
@@ -1345,7 +1470,7 @@ test('what an event of the open chat has the page read again, in the order it as
     asked.length = 0
     source.emit(type, payload)
     const at = [...asked]
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(100) // next isolated event, outside the board refresh window
     return at
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
