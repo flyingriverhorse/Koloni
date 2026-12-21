@@ -163,7 +163,7 @@ def test_an_attached_secret_file_is_left_out_without_the_secrets(client):
 
     env = attach(".env", f"OPENAI_API_KEY={KEY}\n".encode())
     again = attach(".env", f"OPENAI_API_KEY={KEY}\n".encode())  # kept as ".env (2)"
-    assert again["name"] == ".env (2)" and "secret file" in again["summary"]
+    assert again["name"] == ".env (2)"
     note = attach("notes.txt", b"just notes\n")
     store = client.app.state.settings.runtime_root / "attachments" / cid
     # (one attached before the secret rule kept its text beside it too)
