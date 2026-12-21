@@ -79,6 +79,45 @@ def test_the_judges_risky_leaves_the_file_and_tells_the_model(make_client, wait_
     assert snap["runs"][0]["status"] == "completed"
 
 
+def test_file_changed_while_waiting_is_a_conflict_not_an_overwrite(
+    make_client, wait_run, project_dir
+):
+    """The file changed while the judge looked at its change (0.2.1: the wait the diff card was):
+    the change, planned on what it held before, is a conflict - your edit is kept."""
+    from tests.judged_helpers import LineJudge, judge_on
+
+    standing(project_dir)
+    client, model = make_client([edit(STANDING), text("I will re-read it.")])
+
+    def meanwhile(line):
+        if line == f"edit_file {STANDING}":
+            (project_dir / STANDING).write_bytes(b"print('edited by me')\n")
+
+    judge_on(client, LineJudge(default="fine", meanwhile=meanwhile))
+    cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert read(project_dir, STANDING) == "print('edited by me')\n"
+    assert snap["tool_calls"][0]["status"] == "failed", snap["tool_calls"]
+    assert model.calls[1][-1]["content"].startswith(f"conflict: {STANDING} changed on disk")
+
+
+def test_file_deleted_while_waiting_is_a_conflict(make_client, wait_run, project_dir):
+    from tests.judged_helpers import LineJudge, judge_on
+
+    standing(project_dir)
+    client, _ = make_client([edit(STANDING), text("ok")])
+
+    def meanwhile(line):
+        if line == f"edit_file {STANDING}":
+            (project_dir / STANDING).unlink()
+
+    judge_on(client, LineJudge(default="fine", meanwhile=meanwhile))
+    cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["tool_calls"][0]["status"] == "failed", snap["tool_calls"]
+    assert not (project_dir / STANDING).exists()
+
+
 def test_auto_mode_writes_immediately_and_can_be_reverted(make_client, wait_run, project_dir):
     client, _ = make_client([write("notes/new.txt", "first\n"), text("Created it.")])
     cid, run_id = start(client, project_dir)  # (a new chat's level: Auto-edit files)

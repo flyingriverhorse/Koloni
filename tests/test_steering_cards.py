@@ -10,12 +10,15 @@ import threading
 
 import pytest
 
-from tests.conftest import scaled
+from tests.conftest import Gate, scaled
+from tests.judged_helpers import LineJudge, judge_on
 from tests.test_board_scenarios import ORIGIN
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, calls, waits
+from tests.test_claim_scenarios import agent, calls, two, waits, write
 from tests.test_claims import edit as claims_edit
-from tests.test_claims import snapshot
+from tests.test_claims import read as claims_read
+from tests.test_claims import said_first, snapshot, two_conversations
+from tests.test_claims import spawn as claims_spawn
 from tests.test_claims import start as claims_start
 from tests.test_claude_native import (
     STANDING_WRITE,
@@ -57,6 +60,100 @@ def held_judge(monkeypatch, verdict):
 
     monkeypatch.setattr(RiskJudgeMixin, "_judge_once", held)
     return asked, release
+
+
+class TurnJudge(LineJudge):
+    """A judge of file steps that says `verdicts[n]` the nth time it is asked (the last one after),
+    its answer the nth time, for each n in `hold`, held till `release` is set: the wait the change's
+    card was before 0.2.1's k-yol-kartsiz, its agent holding the file meanwhile (`_claim`)."""
+
+    def __init__(self, verdicts, hold=()):
+        super().__init__(default=verdicts[0])
+        self.order, self.hold, self.release = list(verdicts), set(hold), threading.Event()
+        self.seen = 0  # (asked so far - counted as it is asked, before a held answer)
+
+    async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+        n, self.seen = self.seen, self.seen + 1
+        self.default = self.order[min(n, len(self.order) - 1)]
+        if n in self.hold:
+            await asyncio.to_thread(self.release.wait, scaled(20))
+        return await super().stream_step(model_id, messages, tools, on_delta, on_thinking)
+
+
+def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
+    make_client, wait_run, project_dir
+):
+    """The holder gave the file back as it was (the judge refused its change): the waiter read
+    exactly that, so its change is made - it is not sent to read again for nothing."""
+    (project_dir / AGENTS).parent.mkdir()
+    (project_dir / AGENTS).write_text("print('hi')\n", encoding="utf-8")
+    second = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [two(), text("done")],
+            "Coder": [claims_edit("'hi'", "'hello'", path=AGENTS), text("A done")],
+            "Coder 2": [
+                claims_read(AGENTS),
+                second.step(claims_edit("print", "PRINT", path=AGENTS)),
+                text("B done"),
+            ],
+        }
+    )
+    judge = judge_on(client, TurnJudge(["risky", "fine"], hold={0}))
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    run_id = claims_start(client, cid, permission_mode="full_auto")
+    # (no git here: both work in the project itself; the Coder holds AGENTS.md while the judge looks)
+    until_true(lambda: judge.seen == 1, "the judge is asked of the Coder's change")
+    snap = until(client, cid, lambda s: [c["path"] for c in s["claims"]] == [AGENTS])
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}
+    second.release()
+    until(client, cid, lambda s: waits(s, "Coder 2") is not None)
+    judge.release.set()  # (the Coder's change refused: the file as Coder 2 read it)
+    snap = wait_run(client, cid, run_id)
+    assert [said_first(one) for one in calls(snap, "Coder 2", "edit_file")] == [
+        ("succeeded", f"applied: {AGENTS} (+1 -1)")
+    ]
+    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "PRINT('hi')\n"
+    assert [f["status"] for f in snap["file_changes"]] == ["applied"]
+
+
+def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now(
+    make_client, wait_run, project_dir
+):
+    client, _model, first, second = two_conversations(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(write(AGENTS, "one")),
+                text("done"),
+                claims_spawn("Writer"),
+                text("done"),
+            ],
+            "Writer": [step(write(AGENTS, "two")), text("B done")],
+        },
+    )
+    judge = judge_on(client, TurnJudge(["fine", "risky"], hold={1}))
+    run = claims_start(client, first)
+    snap = wait_run(client, first, run)
+    change = snap["file_changes"][0]
+    assert change["status"] == "applied" and snap["claims"] == []
+    # another agent now holds the file while the judge looks at its own change: nothing is written
+    # to the project yet - so nothing but the claim stands in the way of the revert
+    other = claims_start(client, second, permission_mode="full_auto")
+    until_true(lambda: judge.seen == 2, "the judge is asked of the Writer's change")
+    snap = until(client, second, lambda s: [c["path"] for c in s["claims"]] == [AGENTS])
+    assert agent(snap, "Writer")["copy"] == {"state": "no_branch"}
+    refused = client.post(f"/api/file-changes/{change['id']}/revert")
+    assert refused.status_code == 409 and f"Writer is changing {AGENTS}" in refused.text
+    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "one"
+    judge.release.set()  # (the judge refuses the Writer's change)
+    wait_run(client, second, other)
+    # when it is done the change is reverted as ever
+    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
+    assert not (project_dir / AGENTS).exists()
 
 
 def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_it(
