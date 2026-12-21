@@ -302,9 +302,9 @@ def _variable_held(text: str) -> bool:
 def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str, str | None]]:
     """Each word of a line's parts as the shell may open it (`_spellings`; a quoted text that holds
     words one word, `as_shell_splits`), with where it lands - joined to where its part works (`root`
-    and each `cd` wherever it stands; None: a relative word where neither is known) - as (part,
-    the word as written, as spelt, landing); and after each `cd`, (part, "", "", the folder it moves
-    to). Where the line is read
+    and each `cd` wherever it stands, to where that `cd` really lands: `_really`; None: a relative
+    word where neither is known) - as (part, the word as written, as spelt, landing); and after each
+    `cd`, (part, "", "", the folder it moves to). Blocking. Where the line is read
     whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read too - a
     quoted path with a space: `builtin cd "<root>"; cat data/*`."""
     read = as_shell_splits(line, keep=True)
@@ -331,7 +331,7 @@ def _places_of(
                 known = here is not None or os.path.isabs(path)
                 yield part, word, spelt, os.path.join(here or "", path) if known else None
         if here is not None and (moved := _CD.match(part)):
-            here = os.path.join(here, _spellings(moved[1], own)[0].translate(_UNMARKS))
+            here = _really(os.path.join(here, _spellings(moved[1], own)[0].translate(_UNMARKS)))
             yield part, "", "", here
         elif here is not None and _CD_HOME.match(part):
             here = home_of("~")
@@ -379,17 +379,23 @@ def holders(line: str, root: Path | None = None, runtime: Path | None = None) ->
             continue
         if part not in taken_of:
             taken_of[part] = taken.taken(_WORD.findall(part))
-        if word in taken_of[part] and _above(landed, roots):
+        if word in taken_of[part] and (_above(landed, roots) or _above(_really(landed), roots)):
             found.append(spelt.translate(_UNMARKS))
     return list(dict.fromkeys(found))
 
 
-def _really_held(folder: str, runtime: Path | None) -> bool:
-    """Whether a folder a line moves to is held where it really is (a link `r` to the runtime
-    root: `cd r; cd data; cat *`) - a share's or a device's never looked up. Blocking."""
-    if far_or_device(folder) or not os.path.exists(folder):
-        return False  # (a folder that is not there leads nowhere: realpath of a deep one is slow)
+def _really(path: str) -> str:
+    """Where a path really is (a link `r` to the runtime root: `cd r; cat data/koloni.db`), as
+    written where it is not there or is a share's or a device's - never looked up. Blocking."""
+    if far_or_device(path) or not os.path.exists(path):
+        return path  # (a path that is not there leads nowhere: realpath of a deep one is slow)
     try:
-        return held(os.path.realpath(folder), runtime)
+        return os.path.realpath(path)
     except (OSError, ValueError):
-        return False
+        return path
+
+
+def _really_held(folder: str, runtime: Path | None) -> bool:
+    """Whether a folder a line moves to is held where it really is (`_really`: `cd r; cd data; cat
+    *`). Blocking."""
+    return held(_really(folder), runtime)
