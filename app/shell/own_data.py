@@ -507,6 +507,13 @@ _AS_FOLDER = "koloni-folder"
 _GIT_IN = re.compile(rf'(?i)^(\s*git(?:\.exe)?)\s+-C\s+"{_AS_FOLDER}[^"]*"')
 
 
+# A move, rename, copy or extract, which a folder's bare name may be the target of.
+_REPLACES = re.compile(
+    r"(?i)\s*(?:mv|move|move-item|mi|ren|rename|rename-item|rni|cp|copy|copy-item|cpi|xcopy"
+    r"|robocopy|rsync|tar)(?:\.exe)?\s"
+)
+
+
 def _hands_on(line: str) -> bool:
     """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
     into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
@@ -533,9 +540,10 @@ def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
         if re.search(r"[=@,{]", word):
             return False  # (an option's value, a list: `--output=<checkout>/x` is no plain path)
         part = part.replace(word, f'"{_AS_FOLDER}/{rel}"' if rel else f'"{_AS_FOLDER}"', 1)
-        below = below and bool(rel)
+        below = below and rel.split("/")[0] not in ("", ".git")  # (its config may hold a token)
     plain = _GIT_IN.sub(r"\1", part.translate(_UNMARKS)).strip()
-    return only_reads(plain) or below and only_searches(plain)
+    # (`harms`: a search of a secret file, or of `.git`)
+    return only_reads(plain) or below and only_searches(plain) and not harms(plain)
 
 
 def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
@@ -544,8 +552,8 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     and saved logins): a word that, as the shell may open it and joined to where its part works
     (`_places`), lands there, in a part that does more than look (`_only_looks`); or the code
     folder spelt in code the line hands an interpreter, as the data folder is read there. The
-    folder itself: by a path (`git -C <checkout>`) or in a part that harms (`rm -rf Koloni`),
-    never a word that is its name (`git commit -m Koloni`)."""
+    folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
+    Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
     if _code_in(_unread_code(line), runtime):
         return True
     configured = _configured(runtime)
@@ -566,7 +574,8 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
             return True  # (an option that holds the path: PowerShell's `-Path:<checkout>\\x`)
         if rel is None or _CD.match(part):
             continue
-        if not rel and not re.search(r"[\\/]", spelt) and spelt != "." and not harms(part, False):
+        named = not rel and spelt != "." and not re.search(r"[\\/]", spelt)
+        if named and not (_REPLACES.match(part) or harms(part, False)):
             continue
         parts.setdefault(part, []).append((word, spelt, rel))
     return bool(parts) and (

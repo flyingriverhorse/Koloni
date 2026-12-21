@@ -74,6 +74,9 @@ def limit(line, root, runtime, cwd=".", port=None):
         "python -c \"open('{repo2}\\\\app\\\\levels.py','a')\"",
         "node -e \"require('fs').writeFileSync('{repo}/app/x.py','')\"",
         # (what KOLONİ cannot read as only a read, or that hands on what it read)
+        "grep KEY {repo}/.env",
+        "rg KEY {repo}/app/levels.py {repo}/.env",
+        "grep -rn url {repo}/.git",
         "cat {repo}/.e*",
         "grep -r x {repo}",
         "cat {repo}/.git/config",
@@ -160,6 +163,15 @@ def test_a_project_beside_kolonis_folder_and_ordinary_lines_stay_free(places, li
     assert limit(said_, root, runtime) == "", said_
 
 
+def test_kolonis_folder_by_its_bare_name_is_refused_only_where_the_line_may_change_it(places):
+    _root, runtime = places
+    above, name = REPO_ROOT.parent, REPO_ROOT.name
+    for line in (f"rm -rf {name}", f"mv {name} x", f"cp -r evil {name}", f"echo x > {name}/a"):
+        assert limit(line, above, runtime) == OWN_LIMIT, line
+    for line in (f"git commit -m {name}", f"grep -rn {name} docs", f"cat {name}/README.md"):
+        assert limit(line, above, runtime) == "", line
+
+
 def test_the_python_koloni_runs_on_runs_a_script_its_venv_stays_kept(places):
     """Running KOLONİ's own interpreter by its full path reaches no more of KOLONİ than a bare
     `python` does; its venv's other files are KOLONİ's own."""
@@ -231,6 +243,7 @@ def test_a_command_reaching_the_skills_store_never_runs_at_either_level(
         "nc 127.0.0.1 {p}",
         "echo " + "a " * 9000 + "; curl http://127.0.0.1:{p}/api/x",
         "Test-NetConnection localhost -Port {p}",
+        "Test-NetConnection localhost -RemotePort {p}",
         "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:{p}/api/x')\"",
     ],
 )
