@@ -69,8 +69,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Card**
 : A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
-  are cards for file changes that ask, web requests that send data, secret files, opening a sub-agent, plans and
-  more - never for a command since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
+  are cards for file changes that ask, web requests that send data, secret files, plans and more - never for a
+  command or for opening a sub-agent since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -279,7 +279,7 @@ KOLONİ's own words, as they appear on screen.
 : An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
   opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
   itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
-  next answer.
+  next answer. Nothing asks you before one opens (0.2.1): its window's Details say its model and who picked it.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its

@@ -45,7 +45,7 @@ REPORT = """Two problems.
 
 def run(make_client, wait_run, project_dir, lead, **subs):
     client, model = make_client({"Lead": lead, **subs})
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     return client, model, wait_run(client, cid, run_id)
 
 

@@ -1,6 +1,6 @@
 import { DotsSixVertical } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { type SpawnDecision } from '../agents/SpawnApproval'
+import { type CardDecision } from '../agents/DecisionCard'
 import type {
   BacklogDrafter,
   BacklogDraft,
@@ -76,7 +76,7 @@ interface Props {
   onPlan?: (message: string, typed: string, pasted: Range[]) => Promise<void>
   onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
-  onDecide: (taskId: string, decision: SpawnDecision) => Promise<void>
+  onDecide: (taskId: string, decision: CardDecision) => Promise<void>
   onOpen: (conversationId: string) => void
   /** 0.1.8: the project's stories (null until read), its chats' titles by id, and its id (☾ Away's chat is of it). */
   stories?: Story[] | null
@@ -432,7 +432,7 @@ const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.l
 /** What waits for your word, one row each, in the page's order: proposed tasks, then "done?", then changes. */
 function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Props['onChange']): Wait[] {
   const of = (kind: Wait['kind'], task: BacklogTask): Wait => {
-    const decide = (decision: SpawnDecision) => () => onDecide(task.id, decision)
+    const decide = (decision: CardDecision) => () => onDecide(task.id, decision)
     if (kind === 'new task')
       return {
         key: `${task.id}:new`,

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, repoProject, setProject, steps, putAppBack } from './helpers'
+import { OWN, openFreshConversation, repoProject, steps, putAppBack } from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -25,7 +25,6 @@ test.beforeEach(() => {
 // alone, and your message after that is answered knowing you stopped it. The stand-in model holds the Coder's step till
 // it is stopped (fake-model.mjs, `talk92`).
 test('92: the answer ends and the agent works on, the line over the chat, and Stop on one agent', async ({ page }) => {
-  await setProject(page, { spawn_approval: 'never' })
   const id = await openFreshConversation(page, { root })
   const patched = await page.request.patch(`/api/conversations/${id}`, {
     data: { permission_mode: 'full_auto' },
@@ -78,7 +77,6 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
 // yours above it, "after Coder's report" in its place; it is still there after a reload, and a woken answer is stopped
 // like any answer.
 test('92: a finished Coder’s report wakes an answer, and a woken answer is stopped like any', async ({ page }) => {
-  await setProject(page, { spawn_approval: 'never' })
   const id = await openFreshConversation(page, { root })
   const patched = await page.request.patch(`/api/conversations/${id}`, {
     data: { permission_mode: 'full_auto' },

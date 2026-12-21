@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, messageBox, more, openFreshConversation, repoProject, setProject, shot } from './helpers'
+import { OWN, contrasts, messageBox, more, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -16,7 +16,6 @@ for (const theme of ['light', 'dark'] as const)
     test.setTimeout(90_000)
     const root = repoProject(`54-${theme}`)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    await setProject(page, { spawn_approval: 'never' }, root)
     const cid = await openFreshConversation(page, { leadWrites: false, root })
     const patched = await page.request.patch(`/api/conversations/${cid}`, {
       data: { permission_mode: 'full_auto' },

@@ -24,7 +24,7 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient, ToolServer
 from app.main import create_app
-from tests.conftest import Gate, scaled, set_settings
+from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -232,7 +232,7 @@ def late_in_line(monkeypatch):
 
 
 @pytest.mark.parametrize("late", [False, True])
-def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_turn_comes(
+def test_a_question_in_line_behind_a_held_call_as_the_turn_ends_is_asked_when_its_turn_comes(
     native_app,  # noqa: F811
     wait_run,  # noqa: F811
     project_dir,
@@ -241,13 +241,14 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     late,
 ):
     # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
-    # behind it, and Codex ended its turn - the question in line was let go of before it was ever
+    # behind it, and Codex ended its turn (0.2.1: no spawn card either - the call in front is a
+    # spawn_agent whose Reviewer is held at its step, `gate`) - the question in line was let go of before it was ever
     # asked. Now it is let go of only once it has its turn: asked then, and handed on. `late`: the
     # turn's end once closed the tool server as the card ended, the question still on its way to
     # its turn - cut unasked, the Orchestrator completed (CI, three times on 10 Dec).
     if late:
         late_in_line(monkeypatch)
-    runs, go = tmp_path / "runs.log", tmp_path / "go"
+    runs, go, gate = tmp_path / "runs.log", tmp_path / "go", Gate()
     opens = {"role": "Reviewer", "task": "Read hello.py"}
     client, provider, _default = native_app(
         [
@@ -259,24 +260,18 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
         runs=str(runs),
         later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
-        default_steps=[text("Looks fine.")],
+        default_steps=[gate.step(text("Looks fine."))],
     )
-    # (0.2.1: create_role's card went with Auto-edit - the card in front is a sub-agent to open,
-    # asked of the user at every level; its Reviewer on the scripted Local)
+    # (its Reviewer on the scripted Local)
     local = next(p for p in client.get("/api/providers").json() if p["name"] == "Local")
     client.patch(f"/api/providers/{local['id']}", json={"for_agents": True}, headers=OWN)
     reviewer = f"/api/roles/{role_id(client, 'Reviewer')}"
     client.patch(reviewer, json={"provider_id": local["id"]}, headers=OWN)
-    set_settings(client, spawn_approval="always")
     cid, run_id = native_start(client, project_dir, provider, mode="full_auto")
-    snap = until(
-        client, cid, lambda s: [a for a in s["agents"] if a["status"] == "proposed"], timeout=30
-    )
-    card = next(a for a in snap["agents"] if a["status"] == "proposed")
+    gate.wait_partial()  # (the Reviewer at its step: the spawn call holds the tool server's turn)
     go.touch()
     until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
-    approved = client.post(f"/api/agents/{card['id']}/approve", headers=OWN)
-    assert approved.status_code == 200, approved.text
+    gate.release()
     waits_for_the_user(client, cid, runs)
     # (Asked as its turn came: the loop may wait for it before its ask has put it on record.)
     (question,) = until(client, cid, lambda s: s["questions"], timeout=30)["questions"]
@@ -785,7 +780,7 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]}, headers=OWN
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     runner = client.app.state.runner
     # (k-soru: A's question goes to the Orchestrator, which opens B and answers it at the end)
     until(client, cid, lambda s: runner._to_lead, timeout=40)

@@ -67,7 +67,6 @@ def test_an_expert_answers_from_its_guide_and_its_parts_and_changes_nothing(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert how a payment is taken",
     )
     snap = wait_run(client, cid, run_id)
@@ -127,7 +126,6 @@ def test_an_expert_learns_when_its_task_asks_and_while_it_answers_too(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="ask the Pay expert, then the Coder",
     )
     snap = wait_run(client, cid, run_id)
@@ -261,7 +259,7 @@ def test_its_tiles_alone_say_what_an_expert_and_a_knowledge_user_are_offered(
         f"/api/roles/{mapper['id']}", json={"tools": ["read_file"]}, headers=OWN
     )
     assert unticked.status_code == 200, unticked.text
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never", content="go")
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="go")
     snap = wait_run(client, cid, run_id)
     calls = {t["provider_call_id"]: t for t in snap["tool_calls"]}
 
@@ -320,9 +318,7 @@ def test_the_stock_planner_makes_an_expert_naming_learn_and_lookup(
             ],
         }
     )
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Planner"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Planner")
     snap = wait_run(client, cid, run_id)
     by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert by_id["r0"]["status"] == "failed" and "has no learn, lookup" in by_id["r0"]["result"]

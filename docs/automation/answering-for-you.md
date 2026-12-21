@@ -95,10 +95,10 @@ be undone for you, and says so in its answer. Your later word that you are back 
 
 ## What always waits for you
 
-KOLONİ's own cards, at either choice of **When you're away**: a sub-agent to open where Settings ask for it, a file
+KOLONİ's own cards, at either choice of **When you're away**: a file
 change that asks (a file that steers agents, a secret file), a secret file read with a file tool, a web request that
 sends data, an **Ask first** site and a form or sign-in in the agents' browser, a secret KOLONİ asks you for, another
-folder, a change outside the project, a new skill, a model paid per token, Plan first's plan, and your own **Merge**,
+folder, a change outside the project, a new skill, Plan first's plan, and your own **Merge**,
 **Take in** and **Discard** on a card (the Orchestrator's own `take_in` is apart:
 [Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. A command waits on no card since
 0.2.1 (Full auto's judge looks at it), a push goes on [one key](../use/permissions.md#two-keys-for-a-push), and a role

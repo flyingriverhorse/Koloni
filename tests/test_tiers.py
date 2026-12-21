@@ -195,7 +195,7 @@ def test_a_tier_is_one_of_three_and_is_not_given_with_a_provider(team, wait_run,
         ]
     )
     tiered(team, client)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (first, named), (second, said) = results(snap)
     assert (first, second) == ("failed", "failed") and len(snap["agents"]) == 1
@@ -213,7 +213,7 @@ def test_a_role_with_its_own_model_is_given_no_tier(team, wait_run, project_dir)
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "failed" and "own model" in said and len(snap["agents"]) == 1
@@ -231,7 +231,7 @@ def test_a_tier_the_role_may_not_have_is_said_before_why_is_asked_for(team, wait
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     ((status, said),) = results(wait_run(client, cid, run_id))
     assert status == "failed" and "own model" in said and "give why" not in said
 
@@ -281,7 +281,7 @@ def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run,
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "succeeded" and said.endswith(
@@ -295,28 +295,6 @@ def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run,
     assert "The first model allowed for agents on Local: no model is named" in (
         coder["chosen_why"] or ""
     ), coder
-
-
-def test_after_the_users_no_nothing_is_said_of_a_tier_that_changed_nothing(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from tests.test_agent_writes import wait_status
-
-    client, _default, _fast = team([step(spawn("Coder", "fast", WHY)), text("done")])
-    local, _fast_id = tiered(team, client)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Coder')}", json={"pick_from": [local["id"]]}
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/agents/{kid['id']}/reject")
-    ((status, said),) = results(wait_run(client, cid, run_id))
-    assert status == "denied" and "changed nothing" not in said  # no agent was opened
 
 
 # --- a tier that cannot be had where the agent would really run decides nothing ---------------
@@ -355,7 +333,7 @@ def test_a_tier_lands_on_codex_for_a_coder_the_opener_leaves_no_commands(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     coder = snap["agents"][1]
     assert (coder["provider_name"], coder["chosen"]) == ("Codex", False)
@@ -389,7 +367,7 @@ def test_a_reviewer_whose_own_model_is_codex_runs_there_read_only(
             ).status_code
             == 200
         )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     row = table(client, cid)["Reviewer"]
     assert (row["provider_name"], row["source"]) == ("Codex", "role")
@@ -424,7 +402,7 @@ def test_what_is_one_tier_up_is_said_from_the_model_the_agent_ran_on(
         client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 1}).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     (coder, said), (reviewer, heard) = results(wait_run(client, cid, run_id))
     # it ran on the balanced model: the strongest is within its range (81b), and is named
     assert coder == "failed" and said.endswith(

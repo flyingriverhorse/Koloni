@@ -588,11 +588,7 @@ class TalkMixin:
 
     def _message_why_not(self: "AgentRunner", known: Ctx) -> str:
         """Why an agent of this turn cannot be messaged now, as its sender is told."""
-        with self._factory() as session:
-            state = session.get_one(Agent, known.agent_id).status
-        if state in ("proposed", "rejected"):
-            why = "it never ran"
-        elif known.agent_id in self._halted:
+        if known.agent_id in self._halted:
             why = "it was stopped, and it takes no next step"
         elif not getattr(known.model, "collaborates", True):
             # A CLI with none of KOLONİ's tools: nothing reaches it while it works.

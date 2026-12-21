@@ -165,7 +165,7 @@ def test_a_sub_agents_record_is_of_its_own_chain_only(make_client, wait_run, pro
             "Reviewer": [step(call("read_file", {"path": "other.txt"}, "r2")), text("read other")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
     wait_run(client, cid, posted.json()["run"]["id"])
@@ -188,7 +188,7 @@ def test_the_leads_record_says_where_a_sub_agents_command_output_is(
         },
         executor=ScriptedExecutor([Script(["printed after the long sleep\n"])]),
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     ran = next(c for c in wait_run(client, cid, run_id)["tool_calls"] if c["name"] == "run_command")
     model.by_agent["Lead"] += [recalled(model), text("done")]
     later = client.post(
@@ -218,7 +218,7 @@ def test_a_folded_sub_agent_command_keeps_its_recall_id(make_client, wait_run, p
         },
         executor=ScriptedExecutor([Script([f"out {n}\n"]) for n in range(many)]),
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     ran = [c for c in wait_run(client, cid, run_id)["tool_calls"] if c["name"] == "run_command"]
     model.by_agent["Lead"] += [text("done")]
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "and?"})
@@ -283,7 +283,7 @@ def test_a_spawn_result_says_what_the_agent_and_those_it_opened_did_by_the_recor
             [Script(["ok\n"]), Script(["==== 1 failed, 4 passed ====\n"], exit_code=1)]
         ),
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     back = next(m["content"] for m in model.calls_of["Lead"][-1] if m["role"] == "tool")
     assert (
@@ -471,7 +471,7 @@ def test_a_sub_agent_recalls_its_leads_output_and_never_a_siblings(
         call_of(client, "Coder"),
         text("checked"),
     ]
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=10)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     leads, siblings = recall_in(snap)

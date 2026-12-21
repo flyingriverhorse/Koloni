@@ -58,7 +58,6 @@ function handlersOf(
     onDecide: then(s.decide),
     onDecideWeb: then(s.decideWeb),
     onSelectAgent: agentId => s.select(`agent:${agentId}`),
-    onDecideSpawn: then(s.decideSpawn),
     onDecideRole: then(s.decideRole),
     onDecideMerge: then(s.decideMerge),
     onAnswer: then(s.answerQuestion),
@@ -86,7 +85,6 @@ const CARD_WORD: Record<WaitingRow['what'], string> = {
   question: 'Question',
   change: 'File change',
   web: 'Web request',
-  spawn: 'New agent',
   skill: 'New skill',
   outside: 'Outside the folder',
   plan: 'Plan',
@@ -106,10 +104,8 @@ const proposed = (item: ReadyItem) => (item.what === 'task' && item.kind === 'ne
 
 /** A chat's card, with its chat's words. */
 function ChatCard({ state, row, openChat }: { state: ConvState; row: WaitingRow; openChat: OpenChat }) {
-  const roles = useApp(s => s.roles)
-  const providers = useApp(s => s.providers)
   const on = handlersOf(state, openChat)
-  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} known={{ roles, providers }} />
+  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
 }
 
 /** A memory record that waits: a proposal for the project's memory, or a suggestion for your preferences. */
@@ -242,8 +238,6 @@ export function ReadyPanel({ items, openChat, onPage, onClose }: PanelProps) {
   const id = useId()
   const conv = useApp(s => s.conv)
   const at = useApp(s => s.readyPanel.at)
-  const roles = useApp(s => s.roles)
-  const providers = useApp(s => s.providers)
   const here = ofChat(items, conv?.conversation.id)
   const rest = items.filter(item => !here.includes(item))
   const box = useRef<HTMLElement>(null)
@@ -288,7 +282,7 @@ export function ReadyPanel({ items, openChat, onPage, onClose }: PanelProps) {
             <h3 id={`${id}-here`} className="kicker">
               This chat · {here.length}
             </h3>
-            <WaitingList state={conv} on={on} onDecidePlan={on.onDecidePlan} known={{ roles, providers }} />
+            <WaitingList state={conv} on={on} onDecidePlan={on.onDecidePlan} />
           </section>
         )}
         <section aria-labelledby={`${id}-rest`}>

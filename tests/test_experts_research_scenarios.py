@@ -182,9 +182,7 @@ def test_a_researcher_learns_where_search_and_web_requests_are_on_whatever_its_o
         switched = client.put(f"/api/builtin-tools/{off}", json={"on": False}, headers=OWN)
         assert switched.status_code == 200
     expert(client, project_dir, RESEARCHER)
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     wait_run(client, cid, run_id)
     assert ("learn" in offered_to(model, "Pay expert")) is (off is None)
 
@@ -304,9 +302,7 @@ def test_an_expert_at_work_learns_its_weekly_guide_first(
         project_dir,
         {**RESEARCHER, "knowledge": {**RESEARCHER["knowledge"], "weekly": True}},
     )
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     wait_run(client, cid, run_id)
     assert "learn" in offered_to(model, "Pay expert")
     assert "learn first (learn), then answer" in model.calls_of["Pay expert"][0][0]["content"]

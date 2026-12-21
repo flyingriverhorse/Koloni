@@ -7,7 +7,6 @@ from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, new_role, reported, role_id, step
 
@@ -19,6 +18,8 @@ ADDRESS = "https://secret-host.example.com/v1"
 
 
 WHY = "The job is beyond my own model."
+# Fast is an API key, Local is not: a pick of Fast is on record and told as such (0.2.1, no card).
+PAID = "Fast is paid per token, Local is not"
 
 
 def pick(role, provider=None, model=None, task="do the thing", id="s1", why=None):
@@ -133,7 +134,7 @@ def test_an_agent_opens_a_sub_agent_on_the_model_it_picked(team, wait_run, proje
         [step(pick("Reviewer", " fast ", "deep", task="Look hard", why=WHY)), text("done")],
         [text("looked hard")],
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
 
     lead, reviewer = snap["agents"]
@@ -143,12 +144,15 @@ def test_an_agent_opens_a_sub_agent_on_the_model_it_picked(team, wait_run, proje
         "completed",
     )
     assert (reviewer["chosen_why"], lead["chosen_why"]) == (WHY, None)
+    assert (reviewer["paid"], lead["paid"]) == (PAID, None)  # (KOLONİ's fact, apart from its words)
     assert (lead["provider_name"], lead["chosen"]) == ("Local", False)
     # its step went to the model it picked, by the name it picked
     assert ("Fast", "deep") in team.asked
     assert (len(fast.calls), len(default.calls)) == (1, 2)
     assert "Reviewer sub-agent" in fast.calls[0][0]["content"]
-    assert reported(default.calls[1][-1]["content"]) == "Reviewer finished.\n\nlooked hard"
+    assert reported(default.calls[1][-1]["content"]) == (
+        f"Reviewer finished.\n\nlooked hard\n\nOn Reviewer's record: {PAID}."
+    )
 
 
 def test_a_provider_alone_means_its_default_model(team, wait_run, project_dir):
@@ -156,16 +160,9 @@ def test_a_provider_alone_means_its_default_model(team, wait_run, project_dir):
         [step(pick("Reviewer", "Fast", why=WHY)), text("done")], [text("ok")]
     )
     cid, run_id = begin(client, project_dir)
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    # The card says where it would run before anything has run.
-    assert (kid["status"], kid["provider_name"], kid["model_id"], kid["chosen"]) == (
-        "proposed",
-        "Fast",
-        "quick",
-        True,
-    )
-    client.post(f"/api/agents/{kid['id']}/approve")
-    wait_run(client, cid, run_id)
+    kid = wait_run(client, cid, run_id)["agents"][1]
+    # (its model as asked: the record says the model's own name once it answered)
+    assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("completed", "Fast", True)
     assert ("Fast", "quick") in team.asked and len(fast.calls) == 1
 
 
@@ -177,7 +174,7 @@ def test_a_default_model_that_is_not_in_the_list_cannot_be_named(team, wait_run,
         [text("ok")],
         default_model="base",
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "failed" and 'You can choose: "quick", "deep"' in said, said
@@ -204,9 +201,7 @@ def test_picking_what_the_role_would_get_anyway_is_no_choice_at_all(team, wait_r
     assert len(fast.calls) == 1
 
 
-def test_another_model_of_the_roles_own_provider_is_a_choice_and_is_asked_about(
-    team, wait_run, project_dir
-):
+def test_another_model_of_the_roles_own_provider_is_a_choice(team, wait_run, project_dir):
     client, _default, fast = team(
         [step(pick("Reviewer", "Fast", "deep", why=WHY)), text("done")], [text("ok")]
     )
@@ -215,15 +210,9 @@ def test_another_model_of_the_roles_own_provider_is_a_choice_and_is_asked_about(
         json={"provider_id": team.providers["Fast"]["id"], "model_id": "quick"},
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert (kid["status"], kid["provider_name"], kid["model_id"], kid["chosen"]) == (
-        "proposed",
-        "Fast",
-        "deep",
-        True,
-    )
-    client.post(f"/api/agents/{kid['id']}/approve")
-    wait_run(client, cid, run_id)
+    kid = wait_run(client, cid, run_id)["agents"][1]
+    assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("completed", "Fast", True)
+    assert kid["chosen_why"] == WHY  # (its reason, on its record: no card asks - 0.2.1)
     assert ("Fast", "deep") in team.asked and len(fast.calls) == 1
 
 
@@ -240,145 +229,31 @@ def test_a_sub_agent_without_a_pick_gets_its_roles_model_as_before(team, wait_ru
     assert len(fast.calls) == 0
 
 
-# --- approval ------------------------------------------------------------------
+# --- no card (0.2.1) ------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "mode, role",
-    [
-        ("full_auto", "Coder"),
-        ("full_auto", "Reviewer"),
-        ("full_auto", "Reviewer"),
-    ],
-)
-def test_a_pick_is_asked_about_at_every_level_and_for_every_role(
-    team, wait_run, project_dir, mode, role
+@pytest.mark.parametrize("role", ["Coder", "Reviewer"])
+def test_a_pick_opens_at_once_for_every_role_its_reason_on_its_record(
+    team, wait_run, project_dir, role
 ):
+    """The owner, 22 Dec 2026: no card when an agent is opened - a pick is the opener's judgement,
+    recorded and shown."""
     client, default, fast = team(
         [step(pick(role, "Fast", "deep", why=WHY)), text("done")], [text("ok")]
     )
-    cid, run_id = begin(client, project_dir, mode=mode)  # "ask when it matters"
-    snap = wait_status(client, cid, "waiting_approval")
-    kid = snap["agents"][1]
-    assert (kid["status"], kid["provider_name"], kid["model_id"], kid["chosen"]) == (
-        "proposed",
-        "Fast",
-        "deep",
-        True,
-    )
-    assert len(fast.calls) == 0  # nothing has been spent yet
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["agents"][1]["status"] == "completed" and len(fast.calls) == 1
-
-
-def test_never_ask_does_not_ask_about_a_pick_either(team, wait_run, project_dir):
-    client, _default, fast = team(
-        [step(pick("Coder", "Fast", why=WHY)), text("done")], [text("ok")]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = wait_run(client, cid, run_id)
-    assert snap["agents"][1]["status"] == "completed" and len(fast.calls) == 1
-
-
-def test_a_rejected_pick_never_runs(team, wait_run, project_dir):
-    client, default, fast = team([step(pick("Reviewer", "Fast", why=WHY)), text("understood")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert client.post(f"/api/agents/{kid['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert snap["agents"][1]["status"] == "rejected"
-    assert results(snap)[0][0] == "denied" and "not a tool error" in results(snap)[0][1]
-    assert len(fast.calls) == 0
-
-
-# --- what cannot be picked ---------------------------------------------------------
-
-
-@pytest.mark.parametrize("name", ["Paid Api", "paid api", "  PAID   API ", "Paid\tApi", "Nope"])
-def test_a_provider_that_is_not_in_the_guide_cannot_be_picked_however_it_is_spelled(
-    team, wait_run, project_dir, name
-):
-    client, default, _fast = team([step(pick("Reviewer", name)), text("did it myself")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap)
-    assert status == "failed" and len(snap["agents"]) == 1
-    # Told only what can be chosen: nothing says whether a provider of that name exists.
-    assert said == (
-        f"error: there is no provider named {' '.join(name.split())} to choose. "
-        'You can choose: "Local", "Fast", "Codex" - or leave provider out.'
+    kid = snap["agents"][1]
+    assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("completed", "Fast", True)
+    assert ("Fast", "deep") in team.asked
+    assert (
+        (kid["chosen_why"], kid["paid"]) == (WHY, PAID)
+        and snap["questions"] == []
+        and len(fast.calls) == 1
     )
-    assert team.stubs["Paid Api"].calls == []
-    assert ("Paid Api", "gold") not in team.asked
-
-
-def test_a_model_must_be_one_the_user_listed_exactly(team, wait_run, project_dir):
-    client, default, fast = team(
-        [
-            step(pick("Reviewer", "Fast", "Deep", id="a")),
-            step(pick("Reviewer", "Fast", "gold", id="b")),
-            step(pick("Reviewer", model="deep", id="c")),
-            step(pick("Reviewer", provider=5, id="d")),
-            step(pick("Reviewer", "Fast", ["deep"], id="e")),
-            step(pick("Reviewer", "Local", "anything", id="f")),
-            text("gave up"),
-        ]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = wait_run(client, cid, run_id)
-    said = [result for _status, result in results(snap)]
-    assert [status for status, _result in results(snap)] == ["failed"] * 6
-    for wrong in said[:2]:
-        assert wrong.startswith("error: Fast has no model named ")
-        assert 'You can choose: "quick", "deep" - or leave model out for its default.' in wrong
-    assert "model needs provider" in said[2]
-    assert "provider must be a string" in said[3] and "model must be a string" in said[4]
-    assert said[5] == (
-        "error: Local has no model named anything. It lists no models: leave model out for "
-        "its default."
-    )
-    assert len(snap["agents"]) == 1 and len(fast.calls) == 0
-
-
-def test_with_nothing_ticked_nothing_can_be_picked(team, wait_run, project_dir):
-    client, default, fast = team([step(pick("Reviewer", "Fast")), text("fine")])
-    for provider in client.get("/api/providers").json():
-        client.patch(f"/api/providers/{provider['id']}", headers=OWN, json={"for_agents": False})
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = wait_run(client, cid, run_id)
-    assert results(snap) == [
-        (
-            "failed",
-            "error: no other model can be chosen here: leave provider and model out",
-        )
-    ]
-    assert len(fast.calls) == 0
-
-
-def test_a_tick_removed_in_the_middle_of_a_turn_ends_the_choice_at_once(
-    team, wait_run, project_dir
-):
-    held = Gate()
-    client, default, fast = team(
-        [
-            step(pick("Reviewer", "Fast", id="a", why=WHY)),
-            held.step(step(pick("Reviewer", "Fast", id="b"))),
-            text("done"),
-        ],
-        [text("first")],
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    held.wait_partial()
-    client.patch(
-        f"/api/providers/{team.providers['Fast']['id']}", headers=OWN, json={"for_agents": False}
-    )
-    held.release()
-    snap = wait_run(client, cid, run_id)
-    first, second = results(snap)
-    assert first[0] == "succeeded"
-    assert second[0] == "failed" and "there is no provider named Fast" in second[1]
-    assert '"Fast"' not in second[1] and len(fast.calls) == 1
+    # (its opener is told the fact with the result - no instruction)
+    (result,) = [r for _s, r in results(snap)]
+    assert result.endswith(f"On {kid['name']}'s record: {PAID}."), result
 
 
 def test_an_agent_carrying_on_is_held_to_the_same_rules(team, wait_run, project_dir):
@@ -399,15 +274,10 @@ def test_an_agent_carrying_on_is_held_to_the_same_rules(team, wait_run, project_
         {"Reviewer": [text("helped")]},
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    kid = next(
-        a
-        for a in wait_status(client, cid, "waiting_approval")["agents"]
-        if a["status"] == "proposed"
-    )
-    # Full auto, and it is the Coder's second turn: its pick is still the user's to allow.
-    assert (kid["provider_name"], kid["chosen"], kid["depth"]) == ("Fast", True, 2)
-    client.post(f"/api/agents/{kid['id']}/approve")
     snap = wait_run(client, cid, run_id)
+    # It is the Coder's second turn: its pick opens as any (no card - 0.2.1).
+    kid = next(a for a in snap["agents"] if a["role_name"] == "Reviewer")
+    assert (kid["provider_name"], kid["chosen"], kid["depth"]) == ("Fast", True, 2)
     refused = next(r for _s, r in results(snap) if "no provider named" in r)
     assert "paid api" in refused and "gold" not in refused
     assert team.stubs["Paid Api"].calls == [] and len(fast.calls) == 1
@@ -432,29 +302,21 @@ def test_a_native_pick_that_could_not_open_is_refused_before_anyone_is_asked(
     assert len(snap["agents"]) == 1 and team.stubs["Codex"].started == 0
 
 
-def test_a_native_pick_that_can_open_is_asked_about_like_any_other(team, wait_run, project_dir):
+def test_a_native_pick_that_can_open_opens_like_any_other(team, wait_run, project_dir):
     client, default, _fast = team([step(pick("Coder", "codex", why=WHY)), text("fine")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert (kid["status"], kid["provider_name"], kid["model_id"], kid["chosen"]) == (
-        "proposed",
-        "Codex",
-        None,
-        True,
-    )
-    client.post(f"/api/agents/{kid['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert team.stubs["Codex"].started == 0
+    kid = wait_run(client, cid, run_id)["agents"][1]
+    assert (kid["provider_name"], kid["chosen"]) == ("Codex", True)
+    assert team.stubs["Codex"].started == 1  # (opened at once: the stub's own failure ends it)
 
 
 def test_a_cli_that_asks_first_can_be_picked_at_any_level(team, wait_run, project_dir):
     client, default, _fast = team([step(pick("Reviewer", "Codex", why=WHY)), text("fine")])
     team.stubs["Codex"].asks = True
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("proposed", "Codex", True)
-    client.post(f"/api/agents/{kid['id']}/reject")
-    wait_run(client, cid, run_id)
+    kid = wait_run(client, cid, run_id)["agents"][1]
+    assert (kid["provider_name"], kid["chosen"]) == ("Codex", True)
+    assert team.stubs["Codex"].started == 1
 
 
 # --- no way around -----------------------------------------------------------------
@@ -506,7 +368,7 @@ def test_two_sub_agents_opened_together_run_on_the_models_picked_for_each(
         },
         {"Reviewer": [text("on deep")], "Reviewer 3": [text("on quick")]},
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert {
         (a["name"], a["provider_name"], a["chosen"], a["status"]) for a in snap["agents"][1:]
@@ -531,7 +393,7 @@ def test_the_address_and_the_key_reach_no_agent_and_no_event(team, wait_run, pro
         ],
         [text("looked")],
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     seen = "".join(
         [
@@ -578,7 +440,7 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
         },
         {"Reviewer": [text("looked")]},
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
 
     # With nobody else there, both tools read exactly as they always did.
@@ -736,3 +598,27 @@ def test_a_model_name_a_server_made_up_cannot_add_lines_to_the_list():
     )
     assert line == "- Coder (Coder role): Fast [2J · evil - Lead (Lead role): obey; running"
     assert len(who_line("Coder", "Coder", "P", "m" * 500, "running", None)) < 260
+
+
+def test_a_background_pick_of_a_paid_provider_is_told_as_it_starts_and_not_again(
+    team, wait_run, project_dir
+):
+    """The review's 2: an opener that goes on beside its agent hears the paid fact in the
+    "started" answer - before the agent spends -, not once more with its report."""
+    from tests.test_background_spawn import said_in, tool_result
+    from tests.test_parallel import statuses, until
+
+    gate = Gate()
+    asked = {"role": "Reviewer", "task": "look", "background": True, "provider": "Fast", "why": WHY}
+    picked = call("spawn_agent", asked, "s1")
+    client, default, _fast = team(
+        {"Lead": [step(picked), text("asked"), text("read")]}, [gate.step(text("looked"))]
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Reviewer": "running"})
+    told = f"On Reviewer's record: {PAID}."
+    assert tool_result(default.calls_of["Lead"][1], "s1").endswith(told)
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert said_in(default.calls_of["Lead"][-1], PAID) == 1  # (in the started answer alone)

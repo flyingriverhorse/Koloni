@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { Attachment, Message, Provider, Role } from '../api/types'
+import type { Attachment, Message, Provider } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import {
@@ -362,10 +362,10 @@ test('thinking is said for each agent whose model is thinking, as the canvas say
 })
 
 const spawned = convState({
-  runs: [run('r', 'waiting_approval')],
+  runs: [run('r', 'running')],
   agents: [
     agent('r'),
-    agent('r', 'proposed', {
+    agent('r', 'running', {
       id: 'kid',
       parent_agent_id: 'r',
       tool_call_id: '1',
@@ -393,15 +393,12 @@ test('the chat is the lead agent’s conversation: sub-agent messages stay out',
   expect(screen.queryByText(stepSaid('read_file secret.py'))).not.toBeInTheDocument()
 })
 
-test('a spawn call is one row with its approval card, and both report back', async () => {
+test('a spawn call is one row that opens its agent - no card asks before it opens (0.2.1)', async () => {
   const onSelectAgent = vi.fn()
-  const onDecideSpawn = vi.fn().mockResolvedValue(undefined)
-  render(<MessageList {...handlers} state={spawned} onSelectAgent={onSelectAgent} onDecideSpawn={onDecideSpawn} />)
+  render(<MessageList {...handlers} state={spawned} onSelectAgent={onSelectAgent} />)
   await userEvent.click(screen.getByRole('button', { name: /Coder.*Fix the greeting/ }))
   expect(onSelectAgent).toHaveBeenCalledWith('kid')
-  expect(screen.getByText('Open this sub-agent?')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
-  expect(onDecideSpawn).toHaveBeenCalledWith('kid', 'approve')
+  expect(screen.queryByRole('button', { name: 'Open agent' })).toBeNull()
 })
 
 // B-99: every kind a recipe asks (`_ask_row`), with the choices it carries - whoever opened the step's agent: the Lead
@@ -655,7 +652,7 @@ const asking = convState({
       task: 'code it',
       depth: 2,
     }),
-    agent('r', 'proposed', {
+    agent('r', 'queued', {
       id: 'tester',
       parent_agent_id: 'planner',
       tool_call_id: '3',
@@ -681,23 +678,14 @@ const asking = convState({
 
 test('what sub-agents ask for is answered in the chat, each request naming who asks', async () => {
   const onDecideRole = vi.fn().mockResolvedValue(undefined)
-  const onDecideSpawn = vi.fn().mockResolvedValue(undefined)
   const onDecide = vi.fn().mockResolvedValue(undefined)
-  render(
-    <MessageList
-      {...handlers}
-      state={asking}
-      onDecide={onDecide}
-      onDecideRole={onDecideRole}
-      onDecideSpawn={onDecideSpawn}
-    />,
-  )
-  expect(screen.getAllByText('Planner asks')).toHaveLength(1) // the Tester it wants
+  render(<MessageList {...handlers} state={asking} onDecide={onDecide} onDecideRole={onDecideRole} />)
+  // (the Tester it opened asks nothing - 0.2.1: no card before an agent opens)
+  expect(screen.queryByText('Planner asks')).toBeNull()
   // (its file change - 0.2.1: its command waits on no card)
   expect(screen.getAllByText('Coder asks')).toHaveLength(1)
   expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
-  expect(onDecideSpawn).toHaveBeenCalledWith('tester', 'approve')
+  expect(screen.queryByRole('button', { name: 'Open agent' })).toBeNull()
   expect(screen.getByText('src/deep.py')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   expect(onDecide).toHaveBeenCalledWith('f1', 'approve')
@@ -995,51 +983,6 @@ test('turns on record with no topic have no divider between them', () => {
   })
   render(<MessageList state={state} {...handlers} />)
   expect(screen.queryByRole('separator')).not.toBeInTheDocument()
-})
-
-test('the card that asks before an agent goes on from an earlier turn says so', () => {
-  const state = convState({
-    topics: [topic('ta', 'Fix the greeting')],
-    runs: [run('a1', 'completed', { topic_id: 'ta' }), run('a2', 'waiting_approval', { topic_id: 'ta' })],
-    messages: [userMessage('a1', 'Fix the greeting'), userMessage('a2', 'go on'), assistantMessage('m2', 'a2', '')],
-    agents: [
-      agent('a1', 'completed'),
-      agent('a1', 'completed', { id: 'coder1', parent_agent_id: 'a1', role_name: 'Coder', depth: 1 }),
-      agent('a2', 'waiting'),
-      agent('a2', 'proposed', {
-        id: 'coder2',
-        parent_agent_id: 'a2',
-        role_name: 'Coder',
-        depth: 1,
-        continues_id: 'coder1',
-        tool_call_id: '7',
-        task: 'Now in Turkish',
-      }),
-    ],
-    toolCalls: [
-      toolCall('7', 'a2', 'message_agent', 'running', '{"to":"Coder","message":"Now in Turkish"}', {
-        message_id: 'm2',
-      }),
-    ],
-  })
-  const { rerender } = render(<MessageList state={state} {...handlers} />)
-  expect(screen.getByText(`continues Coder from the ${when('2026-10-05T10:00:00Z')} message`)).toBeInTheDocument()
-  // with the roles not known here, only where it stays is said
-  expect(screen.getByText('It stays on Local · qwen, where it ran before.')).toBeInTheDocument()
-  // its role runs elsewhere now: the card says where, and that this agent stays where it ran before
-  const providers = [
-    { id: 'p-local', name: 'Local', default_model: 'qwen' },
-    { id: 'p-fast', name: 'Fast', default_model: 'quick' },
-  ] as Provider[]
-  const coder = (over: Partial<Role>) =>
-    [{ id: 'r', name: 'Coder', provider_id: null, model_id: null, ...over }] as Role[]
-  rerender(<MessageList state={state} {...handlers} roles={coder({ provider_id: 'p-fast' })} providers={providers} />)
-  expect(
-    screen.getByText('It stays on Local · qwen, where it ran before. Its role would now run on Fast · quick.'),
-  ).toBeInTheDocument()
-  // its role would run where it runs: nothing is said
-  rerender(<MessageList state={state} {...handlers} roles={coder({})} providers={providers} />)
-  expect(screen.queryByText(/It stays on/)).not.toBeInTheDocument()
 })
 
 test('a plan turn ends with its plan card; the decision goes with the turn it is of', async () => {

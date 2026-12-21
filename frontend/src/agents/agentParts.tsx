@@ -24,7 +24,6 @@ export const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'
 
 /** What an agent waits on you for, shown with it wherever it is shown: the same cards as the chat's. */
 export interface AgentAsks {
-  renderSpawnApproval?: (agent: Agent) => ReactNode
   renderMerge?: (merge: Merge, agent: Agent) => ReactNode
   renderQuestion?: (question: Question) => ReactNode
 }
@@ -143,20 +142,18 @@ export function ErrorAlert({ state, agent, providers }: { state: ConvState; agen
 /** Whether anything of it waits for the user now. */
 export function asksNow(state: ConvState, agent: Agent): boolean {
   return (
-    agent.status === 'proposed' ||
     cardMerges(state, agent.id).length > 0 ||
     state.questions.some(q => q.agent_id === agent.id && q.status === 'pending')
   )
 }
 
 /**
- * What it waits on you for, each as the chat's own card (answered in one place, it is answered in all): its start, its
- * changes, a question. (No key here: each renderer keys its card - B-98.)
+ * What it waits on you for, each as the chat's own card (answered in one place, it is answered in all): its changes,
+ * a question. (No key here: each renderer keys its card - B-98.)
  */
 export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent; asks: AgentAsks }) {
   return (
     <>
-      {agent.status === 'proposed' && asks.renderSpawnApproval?.(agent)}
       {cardMerges(state, agent.id).map(m => asks.renderMerge?.(m, agent))}
       {state.questions
         .filter(q => q.agent_id === agent.id && q.status === 'pending')
@@ -178,8 +175,7 @@ export function Asked({
   agent: Agent
   onSelectAgent: (agentId: string) => void
 }) {
-  // (A sub-agent that waits to be let start has its task in the card that asks.)
-  const task = agent.status === 'proposed' ? null : agent.task
+  const task = agent.task
   const continuesTurn = continuesFrom(state, agent.id)
   const parent = state.agents.find(a => a.id === agent.parent_agent_id)
   return (
@@ -421,7 +417,6 @@ function Clamped({ text, short }: { text: string; short: boolean }) {
 }
 
 function NoReport({ state, agent }: { state: ConvState; agent: Agent }) {
-  if (agent.status === 'proposed') return null
   if (!AT_WORK.has(agent.status)) return <p className="muted">It wrote no report.</p>
   const last = phasesOf(state, agent).at(-1)
   const line = last && phaseLine(state, last)

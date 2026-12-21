@@ -21,12 +21,6 @@ export function agentsSaid(now: { answer_in?: string }) {
     : `Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
 }
 
-const SPAWN: Record<AppSettings['spawn_approval'], string> = {
-  auto: 'Opening a sub-agent asks you when it matters.',
-  always: 'Every sub-agent asks you before it opens.',
-  never: 'Sub-agents open without asking.',
-}
-
 /** What When you’re asked folds under More, as it stands. */
 export type Folded = Pick<AppSettings, 'longest_command' | 'hide_secrets' | 'canary'>
 
@@ -48,22 +42,21 @@ type Judged = AppNow<'full_auto_judge'> & {
 /** Settings › When you’re asked (0.1.11). */
 export function askedSaid(
   now: Judged &
-    AppNow<'when_away' | 'away_minutes' | 'spawn_approval'> & {
+    AppNow<'when_away' | 'away_minutes'> & {
       /** What of More is not its default (`askedMore`). */
       folded?: string[]
     },
 ) {
   // Its agents' questions go to the Orchestrator (0.2.1); `when_away` says what its own question does when you do not
-  // answer it (k-soru-2), and a sub-agent to open waits for you at either choice.
-  const opening = now.spawn_approval === 'never' ? '' : '; a sub-agent to open waits for you'
+  // answer it (k-soru-2). (No sub-agent waits for you to open: 0.2.1.)
   const minutes = now.away_minutes === 1 ? '1 minute' : `${now.away_minutes} minutes`
   const own =
     now.when_away === 'lead'
       ? `its own question to you goes on after ${minutes} with no answer: it decides what can be undone, records it and leaves the rest for you`
       : 'its own question waits for you'
-  const away = `Its agents’ questions go to the Orchestrator, which answers them or asks you; ${own}${opening}.`
+  const away = `Its agents’ questions go to the Orchestrator, which answers them or asks you; ${own}.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
-  return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
+  return `${judgeSaid(now)} ${away}${folded}`.trim()
 }
 
 /** When you’re asked's judge: what it does with a command, and whom it asks. */

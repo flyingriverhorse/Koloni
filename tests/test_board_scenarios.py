@@ -196,7 +196,6 @@ def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
         repo,
         [step(write("a.txt", "A")), *looping("a"), text("never said")],
         permission_mode="full_auto",
-        spawn_approval="never",
     )
     snap = wait_run(client, cid, run_id)
     (kept,) = snap["merges"]

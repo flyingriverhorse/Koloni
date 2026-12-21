@@ -69,9 +69,6 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const cid = (await conversation.json()).id
   // (The Lead writes itself: its write tiles on, as it comes. A touch makes this chat the one opened.)
   await leadWritesTiles(page.request, true)
-  expect((await page.request.patch('/api/settings', { data: { spawn_approval: 'always' }, headers: OWN })).ok()).toBe(
-    true,
-  )
   expect(
     (await page.request.patch(`/api/conversations/${cid}`, { data: { plan_first: false }, headers: OWN })).ok(),
   ).toBe(true)
@@ -90,8 +87,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies, in git')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
-  for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
-  // Coder 2 is done and its card waits; Coder is still at work on its branch (0.2.0: each on a branch of its own).
+  // (0.2.1: no card asks before an agent opens - both open at once.) Coder 2 is done and its card waits; Coder is still at work on its branch (0.2.0: each on a branch of its own).
   await expect(chat.getByText(/^Merge koloni\/coder-2-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
     timeout: 15_000,
   })

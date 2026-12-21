@@ -9,7 +9,7 @@ CHAT = re.compile(r"^(?:https?://[^/]+)?/api/conversations/([0-9a-f]+)$")
 PROJECT = re.compile(r"^(?:https?://[^/]+)?/api/projects/([0-9a-f]+)$")
 # What no chat sets itself (Settings in one place, slices 2 and 3): the app's (`PATCH
 # /api/settings`) - an explicit list.
-APP_WIDE = {"spawn_approval", "when_away", "away_minutes"} | {
+APP_WIDE = {"when_away", "away_minutes"} | {
     "spawn_max_depth",
     "spawn_max_agents",
     "spawn_max_parallel",
@@ -22,7 +22,6 @@ APP_SETTINGS = {
     "judge_risky",
     "when_away",
     "away_minutes",
-    "spawn_approval",
     "longest_command",
     "hide_secrets",
     "canary",

@@ -655,8 +655,8 @@ CAN = {
 EARLIER_AGENTS = (
     "Agents of an earlier turn of this topic that you can go on with, by the same call "
     "(each is opened again under its name and carries on with what it knows; opening it "
-    "counts as opening an agent of this turn, with the limits and the approval that go "
-    "with that, and it has the tools its role has now):"
+    "counts as opening an agent of this turn, with the limits that go with that, and it has "
+    "the tools its role has now):"
 )
 
 

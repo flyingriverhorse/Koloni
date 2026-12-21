@@ -30,7 +30,7 @@ def test_a_chat_made_before_follows_a_changed_limit(make_client, wait_run, proje
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (an agent's command against the app's address does not loosen them)
     assert client.patch("/api/settings", json={"spawn_max_agents": 1}).status_code == 403
-    sent = {"spawn_max_agents": 1, "spawn_approval": "never"}
+    sent = {"spawn_max_agents": 1}
     assert client.patch("/api/settings", json=sent, headers=OWN).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=OWN)
     snap = wait_run(client, cid, run.json()["run"]["id"])

@@ -82,7 +82,7 @@ def on_record(client, cid, agent_id):
 
 def started(client, provider, project_dir):
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
-    return begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    return begin(client, project_dir, mode="full_auto")
 
 
 # --- B: the Lead's message ---------------------------------------------------------------
@@ -187,7 +187,7 @@ def test_a_cli_at_work_without_a_door_is_refused_as_before_and_one_that_does_not
             "Coder": [gate.step(text("sorted"))],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     runner = client.app.state.runner
     coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
@@ -253,7 +253,7 @@ def test_the_users_word_one_at_a_time_and_never_into_a_cli_that_hears_nothing(
             "Coder": [gate.step(step(call("read_file", {"path": "hello.py"}))), text("sorted")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     runner = client.app.state.runner
     coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
@@ -306,7 +306,7 @@ def test_what_came_of_the_users_word_told_into_a_cli_turn_is_kept_to(
     client, _model = make_client(
         {"Lead": [spawn("Coder", "sort the list"), text("done")], "Coder": [gate.step(text("ok"))]}
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     runner = client.app.state.runner
     coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
@@ -348,7 +348,7 @@ def test_the_lead_reads_what_the_user_told_a_sub_agent_as_the_users_word(
             "Coder": [gate.step(step(call("read_file", {"path": "hello.py"}))), text("sorted")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     coder = next(c for c in client.app.state.runner._ctxs.values() if c.name == "Coder")
     told = client.post(
@@ -378,7 +378,7 @@ def test_only_the_agent_it_works_for_writes_into_its_turn_and_each_counts_to_the
             "Reviewer": [gate.step(text("looked"))],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     runner = client.app.state.runner
     ctxs = until(
         lambda: (

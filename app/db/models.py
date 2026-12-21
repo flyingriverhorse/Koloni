@@ -556,11 +556,11 @@ class Agent(Base):
     # How its provider ran when the agent was opened, copied then (a CLI's mode: "reads"
     # is a CLI that only reads with its own tools). None for an API, or if not on record.
     provider_mode: Mapped[str | None] = mapped_column(String(8), default=None)
-    # The agent that opened it picked this model from the team guide, not its role.
+    # Its opener picked its model (team guide); why, or the tier it gave, in its own words (None:
+    # no pick, or a go-on); KOLONİ's `PAID_SWITCH` fact where it runs on one paid per token.
     chosen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Why it picked that model, or the tier it gave, in the opener's own words:
-    # one sentence. None when nothing was picked (or the agent goes on where it ran before).
     chosen_why: Mapped[str | None] = mapped_column(String(300), default=None)
+    paid: Mapped[str | None] = mapped_column(String(200), default=None)
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)

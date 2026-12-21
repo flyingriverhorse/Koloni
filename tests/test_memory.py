@@ -289,7 +289,7 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
             "Reviewer": [text("looked")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     lead = next(i for i, sent in enumerate(model.calls) if TASK not in json.dumps(sent))
     sub = next(
@@ -1785,7 +1785,7 @@ def test_lines_another_agent_read_or_read_in_an_earlier_turn_are_not_lines_it_re
             "Reviewer": [step(remember("sub", **cited)), text("looked")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, again["run"]["id"])
@@ -1869,23 +1869,6 @@ def test_what_an_agent_was_given_goes_on_record_when_it_is_sent_and_not_before(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "failed" and model.calls == []
     assert snap["agents"][0]["facts_given"] == []
-
-
-def test_an_agent_given_nothing_has_an_empty_list_whatever_was_there(
-    make_client, wait_run, project_dir
-):
-    from app.db.models import Agent
-    from tests.test_spawn import spawn, wait_status
-
-    client, _model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    with client.app.state.session_factory() as session:
-        session.get_one(Agent, kid["id"]).facts_given = ["left-over"]
-        session.commit()
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert [a["facts_given"] for a in snap["agents"]] == [[], []]
 
 
 # --- on a CLI -----------------------------------------------------------------------------

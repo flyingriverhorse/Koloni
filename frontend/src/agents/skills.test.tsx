@@ -9,7 +9,7 @@ import { AgentsPage } from './AgentsPage'
 import { SkillsSection } from '../tools/Skills'
 import { SkillApproval } from './SkillApproval'
 import { SkillBars } from './SkillWindow'
-import { SpawnApproval } from './SpawnApproval'
+import { LeftOut } from './AgentDetails'
 
 const found: SkillFound = {
   name: 'tidy',
@@ -377,18 +377,6 @@ test('a .zip is sent whole as base64, and one larger than a .zip may be is refus
   await waitFor(() => expect(a.onPreviewSkill).toHaveBeenCalledWith({ upload: { zip: btoa('PK') } }))
 })
 
-test('a spawn card names the skills its agent is not given, and why; a click opens one', async () => {
-  const onOpenSkill = vi.fn()
-  const coder = agent('r', 'proposed', {
-    role_name: 'Researcher',
-    skills: { given: ['tidy'], left_out: { ship: 'no shell' }, in_brief: [] },
-  })
-  render(<SpawnApproval agent={coder} onDecide={vi.fn()} onOpenSkill={onOpenSkill} />)
-  expect(screen.getByText(/left out/)).toHaveTextContent('Skills: ship (no shell) left out')
-  await userEvent.click(screen.getByRole('button', { name: 'ship' }))
-  expect(onOpenSkill).toHaveBeenCalledWith('ship')
-})
-
 const pending: PendingSkill = {
   ...shown({ license: null }),
   tool_call_id: 'k1',
@@ -474,19 +462,14 @@ test("a skill's card comes and goes with its events, and waits for the user", ()
   expect(state.pendingSkills).toEqual([])
 })
 
-test('a spawn card with no way to open a skill names those left out as text, a comma between; none left out, no line', () => {
-  const coder = agent('r', 'proposed', {
+test('an agent’s Details name the skills of its role it is not given, and why, a comma between; none left out, no line', () => {
+  const coder = agent('r', 'running', {
     role_name: 'Researcher',
     skills: { given: [], left_out: { ship: 'no shell', tidy: 'not for this CLI' }, in_brief: [] },
   })
-  const { rerender } = render(<SpawnApproval agent={coder} onDecide={vi.fn()} />)
-  expect(screen.getByText(/left out/)).toHaveClass('muted', 'cmd-approval-note')
+  const { rerender } = render(<LeftOut agent={coder} />)
   expect(screen.getByText(/left out/)).toHaveTextContent('Skills: ship (no shell), tidy (not for this CLI) left out')
-  expect(screen.queryByRole('button', { name: 'ship' })).toBeNull()
-  rerender(<SpawnApproval agent={coder} onDecide={vi.fn()} onOpenSkill={vi.fn()} />)
-  expect(screen.getByText(/left out/)).toHaveTextContent('Skills: ship (no shell), tidy (not for this CLI) left out')
-  expect(screen.getByRole('button', { name: 'tidy' })).toHaveClass('link-btn')
-  rerender(<SpawnApproval agent={agent('r', 'proposed', { role_name: 'Researcher' })} onDecide={vi.fn()} />)
+  rerender(<LeftOut agent={agent('r', 'running', { role_name: 'Researcher' })} />)
   expect(screen.queryByText(/left out/)).toBeNull()
 })
 

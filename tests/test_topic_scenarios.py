@@ -7,7 +7,6 @@ opening an agent: every limit, approval and permission that holds for opening on
 """
 
 import json
-import time
 
 import pytest
 
@@ -34,7 +33,7 @@ def setup(make_client, project_dir, scripts, **conversation):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
+    settings = {"permission_mode": "full_auto", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     return client, model, pid, cid
 
@@ -211,27 +210,6 @@ def test_a_new_topic_starts_clean_and_a_continued_one_does_not(make_client, wait
 # --- going on with an agent is opening an agent ------------------------------------------------
 
 
-def test_going_on_with_an_agent_is_asked_about_like_opening_one(make_client, wait_run, project_dir):
-    client, model, pid, cid = setup(make_client, project_dir, TWO_TURNS)
-    snap, first = turn(client, wait_run, cid, FIRST)
-    (old,) = [a for a in agents_of(snap, first["id"]) if a["name"] == "Coder"]
-    client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"})
-    run = say(client, cid, SECOND)
-    for _ in range(400):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        waiting = [a for a in agents_of(snap, run["id"]) if a["status"] == "proposed"]
-        if waiting:
-            break
-        time.sleep(0.02)
-    (card,) = waiting
-    assert (card["name"], card["continues_id"]) == ("Coder", old["id"])
-    assert client.post(f"/api/agents/{card['id']}/reject").status_code == 200
-    snap = wait_run(client, cid, run["id"])
-    ((status, _said),) = calls_of(snap, run["id"], "message_agent")
-    assert status == "denied"
-    assert sent_to(model, MORE, lacking=[SECOND]) == []  # it never took the turn
-
-
 def test_going_on_with_an_agent_counts_against_the_turns_agents(make_client, wait_run, project_dir):
     scripts = {
         "Lead": [
@@ -305,17 +283,16 @@ def test_an_agent_whose_role_is_gone_cannot_be_gone_on_with(make_client, wait_ru
 
 
 def test_an_agent_that_never_worked_cannot_be_gone_on_with(make_client, wait_run, project_dir):
-    client, model, pid, cid = setup(make_client, project_dir, TWO_TURNS, spawn_approval="always")
-    run = say(client, cid, FIRST)
-    for _ in range(400):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        waiting = [a for a in agents_of(snap, run["id"]) if a["status"] == "proposed"]
-        if waiting:
-            break
-        time.sleep(0.02)
-    client.post(f"/api/agents/{waiting[0]['id']}/reject")
-    wait_run(client, cid, run["id"])
-    client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "never"})
+    from app.db.models import Agent
+
+    client, model, pid, cid = setup(make_client, project_dir, TWO_TURNS)
+    snap, first = turn(client, wait_run, cid, FIRST)
+    (coder,) = [a for a in agents_of(snap, first["id"]) if a["name"] == "Coder"]
+    # (one declined on its card before 0.2.1: on record "rejected", never started)
+    with client.app.state.session_factory() as session:
+        row = session.get_one(Agent, coder["id"])
+        row.status, row.started_at = "rejected", None
+        session.commit()
     model.by_agent["Lead"] = [GO_ON, text("done")]
     snap, second = turn(client, wait_run, cid, SECOND)
     assert all("Coder" not in told for told in offered(model, SECOND))

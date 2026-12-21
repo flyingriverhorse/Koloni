@@ -8,7 +8,7 @@ import json
 import sqlite3
 
 from alembic import command
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from app.config import load_settings
@@ -63,10 +63,13 @@ def _chat(db, project_dir) -> str:
         session.add(run)
         session.flush()
         session.add(models.Message(conversation_id=chat.id, run_id="r1", role="user", content="hi"))
-        session.add(
-            models.Agent(id="a1", run_id="r1", role_name="Coder", tools=[], name="Coder", depth=1)
+        # (by its columns at 0232: the model has one added since - `agents.paid`, 0239)
+        session.execute(
+            text(
+                "INSERT INTO agents (id, run_id, role_name, name, tools, depth, status, created_at)"
+                " VALUES ('a1', 'r1', 'Coder', 'Coder', '[]', 1, 'completed', CURRENT_TIMESTAMP)"
+            )
         )
-        session.flush()
         session.add(models.Merge(run_id="r1", agent_id="a1", files=[]))
         session.add(
             models.BoardPost(

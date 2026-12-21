@@ -103,7 +103,6 @@ const on = {
   onDecideMerge: vi.fn(async () => {}),
   onAnswer: vi.fn(async () => {}),
 }
-const known = { roles: [], providers: [] }
 
 test('the three kinds, in order: questions, decisions, ready - the last turn’s lost question not current', () => {
   expect(waitingOf(state).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
@@ -181,7 +180,7 @@ test('each is answered from the list, at its own card; a question no longer aske
   // (The chat open in the store, as on the page: a question's card finds there who asks.)
   useApp.setState({ conv: state })
   onTestFinished(() => useApp.setState({ conv: null }))
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
   // (sample A: a question and a yes or no are both what needs your answer)
   const questions = screen.getByRole('region', { name: 'Needs your answer' })
   await userEvent.click(within(questions).getByRole('button', { name: 'hey' }))
@@ -207,7 +206,7 @@ test('each is answered from the list, at its own card; a question no longer aske
   expect(within(ready).getByText(/kept in/)).toBeInTheDocument()
   cleanup()
 
-  render(<WaitingList state={convState()} on={on} onDecidePlan={vi.fn()} known={known} />)
+  render(<WaitingList state={convState()} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Nothing waits for you.')).toBeInTheDocument()
 })
 

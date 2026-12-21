@@ -39,7 +39,7 @@ def turn(make_client, project_dir, script, **conversation):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    said = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
+    said = {"permission_mode": "full_auto", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=said).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
     return client, cid, run["id"]
@@ -167,7 +167,7 @@ def test_a_coder_an_only_in_project_cli_opens_waits_on_a_card(
     assert only_in_project(agy_app.cli, EXPLORER)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    said = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    said = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=said).status_code == 200
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"

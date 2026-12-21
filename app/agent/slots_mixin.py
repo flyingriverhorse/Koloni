@@ -359,7 +359,7 @@ class SlotsMixin:
         (a place, or the agent's turn), and with whether something has to be: what the user
         said is on record at once, however long the agent then stands in line. "waiting for a
         place" is what its record says in either case. `back`: False where the next wait
-        follows at once (a sub-agent the user said yes to): no place is taken between.
+        follows at once: no place is taken between.
         `tell`: False where what it waits on was told on the desktop already (`_tell_waits`).
         shortcut: its record says "waiting for a place" also while it waits for a turn another
         agent holds; that wait is short - give it words of its own if it is ever seen to

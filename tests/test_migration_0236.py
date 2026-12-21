@@ -41,7 +41,7 @@ def test_the_switch_and_the_commands_note_go_the_rest_stays_and_going_back_adds_
     with sqlite3.connect(db) as conn:
         conn.execute("UPDATE app_settings SET away_minutes = 15, disposable_deletes = 1")
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0236")
 
     assert _columns(db, "app_settings") == {
         name: one for name, one in settings.items() if name != "disposable_deletes"
@@ -60,5 +60,5 @@ def test_the_switch_and_the_commands_note_go_the_rest_stays_and_going_back_adds_
             "SELECT away_minutes, disposable_deletes FROM app_settings"
         ).fetchone() == (15, 0)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0236")
     assert "disposable" not in _columns(db, "commands")

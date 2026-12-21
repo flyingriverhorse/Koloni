@@ -5,7 +5,7 @@ import { ProjectRules } from '../../commands/ProjectRules'
 import { ProjectSites } from '../../commands/Sites'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { OPENING, WHEN_AWAY } from './Agents'
+import { WHEN_AWAY } from './Agents'
 import { useCommands } from './Commands'
 import { useJudgeModel } from './JudgeModel'
 import { fromOf, Legend, Marked, More, noSubmit, part, Row, Said, useField, within } from './part'
@@ -13,9 +13,7 @@ import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
 
 const AWAY_WHY =
-  'When the Orchestrator asks you something and you do not answer in these minutes, it decides what can be undone itself, records it under Decided for you, and leaves the rest - a push, a send, a delete, spending - for you; its answer says which. Or its question waits for you as long as it takes. Its agents’ questions go to the Orchestrator, never to you as a card: only its own question is yours. A sub-agent to open waits for you at either choice.'
-const OPENING_WHY =
-  'Ask when it matters: before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role’s. Always: before every sub-agent. Never: sub-agents open on their own.'
+  'When the Orchestrator asks you something and you do not answer in these minutes, it decides what can be undone itself, records it under Decided for you, and leaves the rest - a push, a send, a delete, spending - for you; its answer says which. Or its question waits for you as long as it takes. Its agents’ questions go to the Orchestrator, never to you as a card: only its own question is yours.'
 
 /** Full auto's judge (0.1.9): what it does and costs, in sight under its box; the rest behind ⓘ. */
 const JUDGE_SHOWN =
@@ -29,7 +27,7 @@ export type AskedFor = { what: 'more'; n: number }
 /**
  * Settings › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge and the
  * model it asks (kept as it is chosen; The app's Agents before); what the Orchestrator's question does while you are
- * away and when a sub-agent asks; under More, the deletes KOLONİ checks, how long a command
+ * away; under More, the deletes KOLONİ checks, how long a command
  * may take and what of your secret files commands see.
  * Its Save sends what changed. (What runs without asking, where commands run and the secret variables they may see are
  * the Project page's.)
@@ -38,12 +36,10 @@ export function useAsking(settings: AppSettings, more?: number) {
   const judge = useFullAutoJudge(settings)
   const model = useJudgeModel()
   const away = useAway(settings)
-  const opening = useOpening(settings)
   const commands = useCommands(settings)
   const patch: AppSettingsPatch = {
     ...judge.patch,
     ...away.patch,
-    ...opening.patch,
     ...commands.patch,
   }
   return part(
@@ -54,7 +50,6 @@ export function useAsking(settings: AppSettings, more?: number) {
         {askedSaid({
           ...judge.now,
           ...away.now,
-          ...opening.now,
           judge: model.judge,
           folded: askedMore(commands.now),
         })}
@@ -64,7 +59,6 @@ export function useAsking(settings: AppSettings, more?: number) {
       {model.view}
       <h3>While you’re away</h3>
       {away.row}
-      {opening.row}
       <More count={3} set={askedMore(settings)} bad={!commands.valid} asked={more}>
         {commands.view}
       </More>
@@ -127,39 +121,6 @@ function useAway(settings: AppSettings) {
           />{' '}
           min
         </span>
-      </Row>
-    ),
-  }
-}
-
-/** `useAsking`'s row for when a sub-agent asks before it opens. */
-function useOpening(settings: AppSettings) {
-  const savedApproval = settings.spawn_approval
-  const [approval, setApproval] = useField(savedApproval)
-  return {
-    patch: approval !== savedApproval ? { spawn_approval: approval } : {},
-    now: { spawn_approval: approval },
-    row: (
-      <Row
-        label="Opening a sub-agent"
-        htmlFor="spawn-approval"
-        doc={GUIDE.settingsAsking}
-        why={OPENING_WHY}
-        from={fromOf(approval, savedApproval, USUAL.spawn_approval)}
-        warn={approval === 'never' && <span className="choice-note">Sub-agents open on their own, in every chat.</span>}
-      >
-        <select
-          id="spawn-approval"
-          className="input"
-          value={approval}
-          onChange={e => setApproval(e.target.value as AppSettings['spawn_approval'])}
-        >
-          {OPENING.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
       </Row>
     ),
   }

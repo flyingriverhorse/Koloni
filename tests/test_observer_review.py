@@ -121,7 +121,7 @@ def test_an_agent_koloni_stopped_at_its_roles_limit_is_koloni_s_stop_in_the_reco
         client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 5}).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert agent(snap, "Coder")["error"].startswith("stopped at its role's limit of 5 tokens")
     ended = record(client)["Coder"]["ended"]

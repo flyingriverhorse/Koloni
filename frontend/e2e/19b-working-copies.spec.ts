@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { agentFold, askBeforeOpening, branchOf, openFreshConversation, repoProject, shot } from './helpers'
+import { agentFold, branchOf, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -25,14 +25,11 @@ test('two agents work on branches of their own: nothing is in the project until 
   const counter = page.getByRole('button', { name: /^Workspace/ })
   const files = page.getByRole('region', { name: 'Workspace' })
   const tree = files.getByRole('tree', { name: 'Files' })
-  // The user is asked before files change.
   await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
-  await askBeforeOpening(page, root)
 
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  // Agents that may change things are asked about before they open, at this level.
-  for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
+  // (0.2.1: no card asks before an agent opens - both open at once.)
 
   // Each wrote its file - on its branch. Nothing was asked change by change; the quick one is
   // done, and ONE card asks whether its branch is merged. The other is at work.

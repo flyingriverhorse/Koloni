@@ -264,7 +264,7 @@ def test_a_sub_agent_in_a_plain_chat_has_no_file_or_command_tool(make_client, wa
             "Coder": [text("I have no files here.")],
         }
     )
-    cid = plain(client, spawn_approval="never")
+    cid = plain(client)
     snap = done(wait_run(client, cid, say(client, cid)))
     coder = next(agent for agent in snap["agents"] if agent["role_name"] == "Coder")
     assert coder["status"] == "completed" and not NEEDS_A_FOLDER & set(coder["tools"])
@@ -364,7 +364,7 @@ def test_a_sub_agent_picked_on_codex_in_a_plain_chat_runs_as_its_talker(
     client, _default, _fast = team([step(pick("Researcher", "Codex", why=WHY)), text("done")])
     talker = ScriptedModel([text("Reviewed with no files.")], model_id="codex-talk")
     team.stubs["Codex"].talker = lambda: talker
-    cid = plain(client, spawn_approval="never")  # (at Ask: a native Codex would need Full auto)
+    cid = plain(client)  # (at Ask: a native Codex would need Full auto)
     snap = done(wait_run(client, cid, say(client, cid)))
     reviewer = next(a for a in snap["agents"] if a["role_name"] == "Researcher")
     assert (reviewer["provider_name"], reviewer["status"]) == ("Codex", "completed")

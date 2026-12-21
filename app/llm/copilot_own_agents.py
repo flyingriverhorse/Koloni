@@ -132,15 +132,12 @@ class OwnAgents:
     sub-agent that started, by agentId, the task call it is on record under; `words`: each one's
     last; `refused`: the calls refused here (their failed end is not put on record again); `hooks`:
     whose each tool call is, by its preToolUse hook (`hooked`); `calls`: every model call's own
-    usage, summed (`with_calls`); `pending`: its task calls whose card waits (`gate`). `asked`: its
-    turn's calls asked about (`_converse`'s: one of them that ends did not run unasked);
-    `call_tool`: its run's."""
+    usage, summed (`with_calls`). `asked`: its turn's calls asked about (`_converse`'s: one of
+    them that ends did not run unasked)."""
 
-    def __init__(self, asked: set[str], call_tool: CallTool) -> None:
-        self.asked, self.call_tool = asked, call_tool
+    def __init__(self, asked: set[str]) -> None:
+        self.asked = asked
         self.offered: dict[str, list[str]] = {}
-        self.asks: dict[str, Callable[[], bool] | None] = {}
-        self.pending: set[str] = set()
         self.hooks: dict[str, str] = {}
         self.calls: dict[str, int | None] = {}
         self.spent_inside = False
@@ -159,7 +156,6 @@ class OwnAgents:
         if not roles:
             return session
         self.offered = {name: list(role["tools"]) for name, role in roles.items()}
-        self.asks = {name: role.get("asks") for name, role in roles.items()}
         tools = _dict(session.get("tools"))
         return {
             **session,
@@ -306,12 +302,9 @@ class OwnAgents:
     async def gate(self, data: dict, request: dict, use_id: str, on_item: OnItem) -> dict | None:
         """KOLONİ's own answer to a request of its parent agent's task call, or of a sub-agent's.
         None means one `_permit` judges as its parent agent's are (`held`). Each request of a
-        sub-agent KOLONİ let open hangs under its task call (announced so first). A role KOLONİ's
-        own rules would ask before opening now (`asks`: as spawn_agent's, where Settings' Opening
-        a sub-agent is Always ask, read as the request comes) is asked of `approve` first, as
-        Claude Code's Agent is: a card, its call the sub-agent's
-        record once let. One task call is answered once: asked again, while its card waits too
-        (`pending`), it is refused."""
+        sub-agent KOLONİ let open hangs under its task call (announced so first). No task call is
+        asked of the user (the owner, 22 Dec 2026: no card when an agent is opened). One task
+        call is answered once: asked again, it is refused."""
         agent = self._agent(data)
         kind, name = request.get("kind"), request.get("toolName")
         if not agent and not (kind == "hook" and name == TASK):
@@ -322,23 +315,14 @@ class OwnAgents:
         given = request.get("toolArgs") if kind == "hook" else None
         why = (
             "KOLONİ declined this request: it asked again for a task call that was answered"
-            if not agent and (use_id in self.tasks or use_id in self.pending)
+            if not agent and use_id in self.tasks
             else self._why(agent, parent, kind, name, given)
         )
         self.asked.add(use_id)  # (refused too: it was asked about, it did not run unasked)
         if why is None and agent:
             return None
         if why is None:
-            role = _dict(given)["agent_type"]
-            if (asks := self.asks.get(role)) and asks():
-                self.pending.add(use_id)
-                try:
-                    refused = await self._asked(use_id, given, on_item)
-                finally:
-                    self.pending.discard(use_id)
-                if refused or use_id in self.tasks:  # (answered meanwhile: never twice)
-                    return refused or {"kind": "reject", "feedback": "it was answered"}
-            self.tasks[use_id] = {"type": role, "given": given, "agent": None}
+            self.tasks[use_id] = {"type": _dict(given)["agent_type"], "given": given, "agent": None}
             return APPROVE_ONCE
         self.refused.add(use_id)
         await on_item(
@@ -354,17 +338,6 @@ class OwnAgents:
             },
         )
         return {"kind": "reject", "feedback": why}
-
-    async def _asked(self, use_id: str, given: object, on_item: OnItem) -> dict | None:
-        """`gate`'s question to `approve` of a task call whose role is asked about.
-        It returns the refusal, or None where the call is let."""
-        await on_item("announced", {"id": use_id})
-        asked = {"tool_name": TASK, "input": given, "tool_use_id": use_id}
-        _ok, said = await self.call_tool("approve", json.dumps(asked))
-        verdict = _dict(json.loads(said))
-        if verdict.get("behavior") == "allow":
-            return None
-        return {"kind": "reject", "feedback": str(verdict.get("message") or "rejected")}
 
     def _why(
         self, agent: str, parent: str | None, kind: object, name: object, given: object

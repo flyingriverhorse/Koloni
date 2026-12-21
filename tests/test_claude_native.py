@@ -81,9 +81,7 @@ def claude_app(settings_env, tmp_path, project_dir):
         client.__exit__(None, None, None)
 
 
-def start(client, project_dir, provider, mode, asks_agents=False):
-    if asks_agents:
-        client.patch("/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN})
+def start(client, project_dir, provider, mode):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
@@ -890,18 +888,9 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(
             {"say": "Done."},
         ]
     )
-    # (at Full auto its sub-agent is asked about where Opening a sub-agent is Always ask, and its
-    # command for a delete)
-    cid, run_id = start(client, project_dir, provider, "full_auto", asks_agents=True)
-    # leave for the sub-agent itself is asked in words; nothing runs before the answer
-    snap = wait_status(client, cid, "waiting_approval")
-    question = snap["questions"][0]
-    assert "Agent" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Allow"},
-        headers={"Origin": ORIGIN},
-    )
+    # (its sub-agent opens unasked - no card when an agent is opened, 0.2.1 -; its command for a
+    # delete goes to the judge)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     for _ in range(300):
         snap = client.get(f"/api/conversations/{cid}").json()
         if snap["commands"]:
@@ -912,7 +901,7 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(
     assert calls["run_command"]["parent_call_id"] == calls["claude__Agent"]["id"]
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # one record for the sub-agent: the one leave was asked for
+    # one record for the sub-agent
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [
         ("claude__Agent", "succeeded"),
         ("run_command", "succeeded"),
@@ -956,47 +945,6 @@ def test_a_sub_agent_never_reported_done_is_not_called_done_when_the_run_ends(
         ("claude__Agent", "interrupted"),
         ("claude__Read", "succeeded"),
     ]
-
-
-def test_a_sub_agent_that_was_refused_is_no_sub_agent(claude_app, wait_run, project_dir):
-    client, provider, _ = claude_app([{**AGENT}, {"say": "Done."}])
-    # (asked about at Full auto where Opening a sub-agent is Always ask)
-    cid, run_id = start(client, project_dir, provider, "full_auto", asks_agents=True)
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    snap = wait_run(client, cid, run_id)
-    assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [("claude__Agent", "denied")]
-
-
-@pytest.mark.parametrize("answer", ["Allow", "Deny"])
-@pytest.mark.parametrize("tool", ["Agent", "Task"])  # (Task: its name in 2.1.310's init tools)
-def test_where_every_sub_agent_is_asked_about_its_own_is_asked_too_and_one_denied_never_opens(
-    claude_app, wait_run, project_dir, answer, tool
-):
-    # (Opening a sub-agent at Always ask: before, at Full auto, its own Agent opened unasked. At the
-    # default setting it still does: `test_its_own_sub_agent_is_one_tool_call_and_what_it_does…`.)
-    opened = [{"say": "It prints hi.", **SUB}, NOTIFIED] if answer == "Allow" else []
-    client, provider, _ = claude_app([{**AGENT, "tool": tool}, *opened, {"say": "Done."}])
-    always = client.patch(
-        "/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN}
-    )
-    assert always.status_code == 200, always.text
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert f"tool {tool}:" in question["question"] and "Look around" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": answer},
-        headers={"Origin": ORIGIN},
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    status = "succeeded" if answer == "Allow" else "denied"
-    assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [(f"claude__{tool}", status)]
 
 
 def started(use_id="toolu_sub", background=False):
@@ -1487,28 +1435,6 @@ def test_a_role_the_lead_may_not_open_is_not_offered_inside_it(claude_app, wait_
     client.patch(f"/api/roles/{made['id']}", json={"enabled": True}, headers={"Origin": ORIGIN})
     turn(client, project_dir, provider, wait_run, cid)
     assert offered(claude_app) == ["koloni-checker"]  # the same, once it may be opened
-
-
-def test_no_role_is_offered_inside_where_every_sub_agent_is_asked_about_first(
-    claude_app, wait_run, project_dir
-):
-    client, provider, _ = claude_app([{"say": "Done."}], version=MEASURED)
-    client.post("/api/roles", json=CHECKER, headers={"Origin": ORIGIN})
-    # (a first turn offers none: the CLI's version is known only after its first run)
-    cid = turn(client, project_dir, provider, wait_run)
-
-    def asking(how):  # (an app setting: a chat's PATCH does not take it)
-        said = client.patch(
-            "/api/settings", json={"spawn_approval": how}, headers={"Origin": ORIGIN}
-        )
-        assert said.status_code == 200, said.text
-
-    asking("always")
-    turn(client, project_dir, provider, wait_run, cid)
-    assert offered(claude_app) == []
-    asking("auto")
-    turn(client, project_dir, provider, wait_run, cid)
-    assert offered(claude_app) == ["koloni-checker"]
 
 
 def test_no_role_is_offered_inside_past_the_depth_limit(claude_app, wait_run, project_dir):
