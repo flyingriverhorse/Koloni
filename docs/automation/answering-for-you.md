@@ -132,5 +132,5 @@ revert it"; work taken in but not committed: "each change's own Revert under Cha
 ## The same question again
 
 If the same agent asks the same question again while it works, with the same words and choices, after it was
-asked twice - answered by the Orchestrator, or by nobody - it is told the answer stands (or that nobody answered it)
-and is not asked again; the fifth time, KOLONİ stops it.
+asked twice - answered by the Orchestrator, or by nobody - it is told how often it asked and that the answer stands
+(or that nobody answered it), and is not asked again. It is not stopped for asking: it goes on.

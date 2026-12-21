@@ -148,21 +148,24 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 **`step_limit`** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
 : An agent of a chat from before 0.2.0 stopped at a step limit - none stops so since: the step limit is gone, and
   its cards may show in another way, or not at all, and cannot be answered. Send a message to go on with it. What holds an agent now is the
-  tokens and money you set, its loop guard and its clocks: see [What stops an agent](agents/step-limits.md).
+  tokens and money you set, the clocks of work nobody watches, and **Stop**: see [What stops an agent](agents/step-limits.md).
 
 **"stopped going round in circles: …"**
-: An agent repeated a call with the same result 10 times in a row, the same call failed the same
-  way 5 times, or it wrote the same message 5 times, with nothing moving in between - after it was told once to try
-  another way. A sub-agent
-  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in an answer to your own
-  message, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
-  in a new message what to do differently. See
+: An agent of a chat from before 0.2.1 stopped by KOLONİ's loop guard (or asked about on a "Go on / Stop here" card).
+  KOLONİ stops none so since: an agent that repeats itself is told what it repeats, and so is the agent that opened
+  it, which decides. Read its last calls in the chat, then say in a new message what to do differently. See
   [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
-**"stopped: nothing of its work moved for 10 minutes"**
-: A sub-agent changed no file, passed no failing command, opened no agent and got nothing new from a call for 10
-  minutes (for an agent that works on after its answer, Settings' **Stuck after this many minutes with no progress**), twice - it
-  was told once in between. It fails, and its Orchestrator is told and goes on; no card asks you. See
+**"KOLONİ counted of Coder, still at work: …"** · **"KOLONİ: nothing of Coder's work has moved for 10 minutes; it is still at work."**
+: A note to the agent that opened Coder: what KOLONİ counted of it, a fact. Nothing was stopped; the opener may let it
+  go on, message it or stop it, and you have **Stop** on its box. See
+  [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
+
+**"stopped: nothing of its work moved for {minutes} minutes"**
+: An agent that worked on after its answer changed no file, passed no failing command, opened no agent and got nothing
+  new from a call for Settings' **Stuck after this many minutes with no progress**, twice - it was told once in
+  between. It fails; no card asks you. (A chat from before 0.2.1 may show it for a sub-agent of an answer at work,
+  after 10 minutes: KOLONİ only tells those now.) See
   [What stops an agent](agents/step-limits.md#when-an-agent-moves-nothing).
 
 **"could not work: Codex kept trying its own tools, which are off when it runs one step at a time (in a discussion, or on a Codex version not measured with KOLONİ)."**

@@ -77,7 +77,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   message several ways, each on a branch of its own; KOLONİ measures each and tells their order, and the
   Orchestrator takes in the one it judges best and says why; `/evolve` does it round after round; with Plan
   first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes
-  round in circles, or moves nothing for 10 minutes under an answer still at work, is told, then stopped.
+  round in circles, or moves nothing for 10 minutes under an answer still at work, is told so, and so is
+  the agent that opened it, which decides - KOLONİ stops nothing for it.
   [Which way to work](docs/agents/which-way.md) · [Roles](docs/agents/roles.md) · [Candidates](docs/use/candidates.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
   report wakes its next answer; **Send now** puts your message into the answer at work and the
