@@ -25,11 +25,13 @@ const section = (name: string | RegExp) => screen.getByRole('region', { name })
 /** 0.1.10: the page's areas, side by side, by the names its four tabs had. */
 const AREA: Record<string, string> = { Told: 'Your words', Facts: 'Facts', Notes: 'Notes', History: 'History' }
 const panel = (name: string) => section(AREA[name])
+const historySummary = () => screen.getByText('History', { selector: 'summary' })
 /** An area, History unfolded. */
 async function tab(name: string) {
-  const fold = panel(name).closest('details')
-  if (fold && !fold.open) await userEvent.click(fold.querySelector('summary')!)
-  return panel(name)
+  if (name !== 'History') return panel(name)
+  const summary = historySummary()
+  if (!summary.closest('details')!.open) await userEvent.click(summary)
+  return screen.findByRole('region', { name: 'History' })
 }
 /** The ⋯ of a row, then one of its items. */
 async function menu(row: HTMLElement, item: string) {
@@ -101,7 +103,8 @@ test('0.1.10 as cells: the three ways on top; the core and the journal at the le
   expect(panel('Notes')).toHaveTextContent('Found only when an agent looks.')
   expect(panel('Told')).toHaveTextContent('Said to every agent, always.')
   // History folded, with how many it holds on its fold; opened, it says what it is
-  const fold = panel('History').closest('details')!
+  const fold = historySummary().closest('details')!
+  expect(fold.querySelector('section')).toBeNull()
   expect(fold).not.toHaveAttribute('open')
   expect(fold.querySelector('summary')).toHaveTextContent('History 0')
   expect(await tab('History')).toHaveTextContent('Decisions and what was removed. Nothing is deleted.')
@@ -715,6 +718,8 @@ test('what was removed or replaced is under History and can be taken back', asyn
     decided_at: '2026-10-05T11:00:00Z',
   })
   render(<MemoryPage memory={projectMemory({ past: [removed, replaced] })} {...h} />)
+  expect(historySummary()).toHaveTextContent('History 2')
+  expect(screen.queryByText(removed.text)).toBeNull()
   await tab('History')
   const [first, second] = within(section('Removed / replaced')).getAllByRole('article')
   expect(first).toHaveTextContent('removed by you')
@@ -725,6 +730,10 @@ test('what was removed or replaced is under History and can be taken back', asyn
   await userEvent.click(within(first).getByRole('button', { name: 'Take back' }))
   expect(h.onRestore).toHaveBeenCalledWith('f9')
   expect(await within(first).findByRole('alert')).toHaveTextContent('remove that one first')
+  await userEvent.click(historySummary())
+  expect(historySummary().closest('details')).not.toHaveAttribute('open')
+  expect(within(await tab('History')).getByRole('alert')).toHaveTextContent('remove that one first')
+  expect(h.onRestore).toHaveBeenCalledTimes(1)
 })
 
 test('this project’s rules are one text with a counter, saved as written; what they are is behind Your words’ "?"', async () => {
@@ -1103,10 +1112,15 @@ test('as you type, all that is on the page is sifted, grouped by area, and said;
   expect(within(panel('Notes')).getByText('The port moved to 9000 in staging.').closest('article')).toHaveFocus()
   await userEvent.click(within(within(found).getByRole('group', { name: 'In Your words' })).getByRole('button'))
   expect(within(panel('Told')).getByLabelText('Rules')).toHaveFocus()
-  expect(panel('History').closest('details')).not.toHaveAttribute('open')
+  expect(historySummary()).toHaveTextContent('History 2')
+  expect(historySummary().closest('details')).not.toHaveAttribute('open')
   await userEvent.click(within(within(found).getByRole('group', { name: 'In History' })).getAllByRole('button')[0])
   expect(panel('History').closest('details')).toHaveAttribute('open')
   expect(within(panel('History')).getAllByRole('listitem')[0]).toHaveFocus()
+  await userEvent.click(historySummary())
+  expect(historySummary().closest('details')).not.toHaveAttribute('open')
+  await userEvent.click(within(within(found).getByRole('group', { name: 'In History' })).getAllByRole('button')[1])
+  expect(within(panel('History')).getByRole('article')).toHaveFocus()
   // nothing there
   await userEvent.clear(box)
   await userEvent.type(box, 'zebra')
