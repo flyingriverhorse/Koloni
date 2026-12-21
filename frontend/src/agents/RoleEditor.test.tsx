@@ -937,7 +937,9 @@ test('89g: a role may also run inside a Claude Code Lead - off until ticked, and
       'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show experimental features in Settings › How agents work, under More.',
     ),
   ).toBeInTheDocument()
-  expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toBeInTheDocument()
+  expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toHaveTextContent(
+    'Not offered when Claude Code is installed as an npm .cmd',
+  )
   await userEvent.click(inside)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(h.onSave).toHaveBeenCalledWith('r1', expect.objectContaining({ inside_cli: true }))

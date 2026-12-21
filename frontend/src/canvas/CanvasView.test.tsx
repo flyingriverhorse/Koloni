@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { type ComponentProps, type ProviderProps, createElement, useState } from 'react'
+import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
+import { type ComponentProps, type ProviderProps, StrictMode, createElement, useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
@@ -325,6 +326,35 @@ function laidOut() {
   const moved = () => new Promise(resolve => setTimeout(resolve, 500))
   return { measure, stage, view, moved }
 }
+
+test('closing the canvas stops an animated fit at the current position before the viewport is detached', async () => {
+  const { measure, stage } = laidOut()
+  let read!: ReturnType<typeof useStoreApi>['getState']
+  function WatchViewport() {
+    const store = useStoreApi()
+    useEffect(() => {
+      read = store.getState
+    }, [store])
+    return null
+  }
+  const { unmount } = render(
+    <StrictMode>
+      <ReactFlowProvider>
+        <WatchViewport />
+        <Selecting conv={topicOf(12)} />
+      </ReactFlowProvider>
+    </StrictMode>,
+  )
+  await waitFor(() => expect(read().panZoom).toBeTruthy())
+  const move = vi.spyOn(read().panZoom!, 'setViewport')
+  stage(800)
+  measure()
+  await waitFor(() => expect(move.mock.calls.some(([, options]) => (options?.duration ?? 0) > 0)).toBe(true))
+  const [x, y, zoom] = read().transform
+  move.mockClear()
+  unmount()
+  expect(move).toHaveBeenCalledWith({ x, y, zoom }, undefined)
+})
 
 test('the inspector opening beside a node selected on the canvas does not draw the turn smaller: the zoom stays, and the node is still in view', async () => {
   const { measure, stage, view, moved } = laidOut()

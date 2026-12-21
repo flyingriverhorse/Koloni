@@ -2,8 +2,7 @@
  * The conversation's views (slice 39): the files agents wrote, or put before the user with
  * `show`, previewed in the Workspace window (42c) and new there till opened. The list is read from
  * the server, and read again when a change is made or decided or a file is shown (a screenshot of the
- * agent's browser too, slice 51) - at most once
- * a second - and every 2 s while the window is open, for a shown file a command may have changed on disk.
+ * agent's browser too, slice 51). While the window is open it also checks every 2 s for changes on disk.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
@@ -96,8 +95,87 @@ export function viewsStamp(conv: ConvState): string {
 /** Where the frame, the picture or the note is loaded from: anew whenever what is there changed. */
 export const srcOf = (view: View) => `${view.url}?v=${view.sha ?? 'none'}-${view.status}`
 
-const AT_MOST = 1000
+export const AT_MOST = 1000
 const POLL = 2000
+
+type Reader = (views: View[]) => void
+const active = new Map<string, ViewList>()
+// Across rapid Canvas remounts retain only the last request's identity and start time.
+let lastRead: { key: string; stamp: string; started: number } | undefined
+
+/** One list while this conversation and project have readers. A poll updates both screens. */
+class ViewList {
+  readers = new Set<Reader>()
+  views?: View[]
+  stamp?: string
+  started = -Infinity
+  asked = 0
+  private completed = 0
+
+  async load(cid: string, key: string, stamp: string) {
+    const request = ++this.asked
+    this.stamp = stamp
+    this.started = performance.now()
+    lastRead = { key, stamp, started: this.started }
+    const views = await api.get<View[]>(`/conversations/${cid}/views`).catch(() => null)
+    // Let earlier answers establish what was already there while newer reads are pending.
+    if (!this.readers.size || request < this.completed) return
+    this.completed = request
+    if (!Array.isArray(views)) {
+      // Keep the last good list. A reader joining after a failed attempt can try again.
+      if (request === this.asked) this.stamp = undefined
+      return
+    }
+    this.views = views
+    for (const read of this.readers) read(views)
+  }
+}
+
+export function useViewList(conv: ConvState | null, source: 'workspace' | 'open' | 'canvas', read: Reader) {
+  const cid = conv?.conversation.id
+  const key = JSON.stringify([cid, conv?.conversation.project_id])
+  const stamp = conv ? viewsStamp(conv) : ''
+  const canvas = source === 'canvas'
+  const poll = source === 'open'
+  useEffect(() => {
+    if (!cid) return
+    const list = active.get(key) ?? new ViewList()
+    active.set(key, list)
+    list.readers.add(read)
+    if (list.views) read(list.views)
+    return () => {
+      list.readers.delete(read)
+      if (!list.readers.size) {
+        active.delete(key)
+        list.views = undefined
+      }
+    }
+  }, [cid, key, read])
+
+  useEffect(() => {
+    const list = active.get(key)
+    if (!cid || !list || list.stamp === stamp) return
+    const asked = list.asked
+    const started =
+      lastRead?.key === key && lastRead.stamp === stamp ? lastRead.started : canvas ? -Infinity : list.started
+    const elapsed = performance.now() - started
+    const delay = elapsed < 0 ? 0 : Math.max(0, Math.ceil(AT_MOST - elapsed))
+    // The other reader may have started (and even finished) this read before our timer fires.
+    const timer = setTimeout(() => {
+      if (list.asked === asked) void list.load(cid, key, stamp)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [cid, key, stamp, canvas])
+
+  useEffect(() => {
+    const list = active.get(key)
+    if (!cid || !list || !poll) return
+    const timer = setInterval(() => {
+      if (performance.now() - list.started >= AT_MOST) void list.load(cid, key, stamp)
+    }, POLL)
+    return () => clearInterval(timer)
+  }, [cid, key, stamp, poll])
+}
 
 /**
  * The views of the conversation on screen, its servers first, and which of them are new: come
@@ -106,51 +184,32 @@ const POLL = 2000
  */
 export function useViews(conv: ConvState | null, open: boolean) {
   const cid = conv?.conversation.id ?? null
-  const stamp = conv ? viewsStamp(conv) : ''
-  const [read, setRead] = useState<{ cid: string; views: View[]; seen: Set<string> } | null>(null)
-  const last = useRef(0)
+  const projectId = conv?.conversation.project_id
+  const [read, setRead] = useState<{ cid: string; projectId: string | null; views: View[]; seen: Set<string> } | null>(
+    null,
+  )
   const served = conv ? servedOf(conv) : []
   const servedNow = useRef(served)
-  const cidNow = useRef(cid)
   useEffect(() => {
     servedNow.current = served
-    cidNow.current = cid
   })
-  const load = useCallback(async () => {
-    if (!cid) return
-    last.current = Date.now()
-    try {
-      const views = await api.get<View[]>(`/conversations/${cid}/views`)
-      if (!Array.isArray(views)) return // (not a list: nothing is made of it)
-      // (Another conversation opened meanwhile: this late list would replace its first one.)
-      if (cidNow.current !== cid) return
-      // (What was there when the list was first read is not new.)
+  const receive = useCallback(
+    (views: View[]) => {
+      if (!cid || projectId === undefined) return
+      // What was already there when the list was first read is not new.
+      const initial = servedNow.current
       setRead(was =>
-        was?.cid === cid
+        was?.cid === cid && was.projectId === projectId
           ? { ...was, views }
-          : { cid, views, seen: new Set([...views, ...servedNow.current].map(v => v.id)) },
+          : { cid, projectId, views, seen: new Set([...views, ...initial].map(v => v.id)) },
       )
-    } catch {
-      // the list stays as it was; it is read again at the next change
-    }
-  }, [cid])
-  // Another conversation is read at once: what is there as it opens is what is not new.
-  useEffect(() => {
-    last.current = 0
-  }, [cid])
-  useEffect(() => {
-    if (!cid) return
-    const timer = setTimeout(load, Math.max(0, last.current + AT_MOST - Date.now()))
-    return () => clearTimeout(timer)
-  }, [cid, stamp, load])
-  useEffect(() => {
-    if (!open || !cid) return
-    const timer = setInterval(() => Date.now() - last.current >= AT_MOST && void load(), POLL)
-    return () => clearInterval(timer)
-  }, [open, cid, load])
-  const listed = read?.cid === cid ? read.views : []
-  const views: Item[] = [...served, ...listed]
-  const fresh = read?.cid === cid ? views.filter(v => !read.seen.has(v.id)).map(v => v.id) : []
+    },
+    [cid, projectId],
+  )
+  useViewList(conv, open ? 'open' : 'workspace', receive)
+  const listed = read?.cid === cid && read.projectId === projectId ? read : null
+  const views: Item[] = [...served, ...(listed?.views ?? [])]
+  const fresh = listed ? views.filter(v => !listed.seen.has(v.id)).map(v => v.id) : []
   /** These were seen: no longer new. */
   const see = useCallback(
     (ids: string[]) => setRead(was => was && { ...was, seen: new Set([...was.seen, ...ids]) }),

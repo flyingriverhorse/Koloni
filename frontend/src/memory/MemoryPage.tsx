@@ -214,7 +214,8 @@ export function MemoryPage({
   const [draft, setDraft] = useState<{ text: string; about: string; n: number } | undefined>(undefined)
   // A row to go to once it is shown: a search hit, or the fact box.
   const [goTo, setGoTo] = useState<{ id: string; n: number } | null>(null)
-  const [historyOpen, setHistoryOpen] = useState(false)
+  // Undefined until first opened. Keep mounted after that so a pending Take back or its error survives folding.
+  const [historyOpen, setHistoryOpen] = useState<boolean>()
   // The last row gone to: a hit clicked on the sources part is gone to once this part is shown, and only then.
   const reached = useRef(0)
   useEffect(() => {
@@ -447,33 +448,35 @@ export function MemoryPage({
       <summary>
         History <span className="mono muted">{memory.decisions.length + memory.past.length}</span>
       </summary>
-      <section className="memory-panel" aria-label="History">
-        <AreaHead
-          line="Decisions and what was removed. Nothing is deleted."
-          more="The last decision on each record and the last change to your rules, newest first. KOLONİ only knows each came from this page’s address, not who made it. If one of them was not yours, look into it."
-        />
-        <Section title="Recent decisions">
-          {memory.decisions.length === 0 ? (
-            <p className="muted">Nothing has been decided yet.</p>
-          ) : (
-            <ul className="memory-list">
-              {memory.decisions.map(decision => (
-                <li key={decisionId(decision)} id={decisionId(decision)} tabIndex={-1} className="memory-decision">
-                  <span>{decisionOf(decision)}</span>
-                  {decision.text !== null && <span> · {decision.text}</span>}
-                  <span className="mono muted"> · {moment(decision.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-        <Section title="Removed / replaced" hint="Any of these can be taken back.">
-          {memory.past.length === 0 && <p className="muted">Nothing has been removed or replaced.</p>}
-          {memory.past.map(record => (
-            <PastRecord key={record.id} record={record} onRestore={on.onRestore} />
-          ))}
-        </Section>
-      </section>
+      {historyOpen !== undefined && (
+        <section className="memory-panel" aria-label="History">
+          <AreaHead
+            line="Decisions and what was removed. Nothing is deleted."
+            more="The last decision on each record and the last change to your rules, newest first. KOLONİ only knows each came from this page’s address, not who made it. If one of them was not yours, look into it."
+          />
+          <Section title="Recent decisions">
+            {memory.decisions.length === 0 ? (
+              <p className="muted">Nothing has been decided yet.</p>
+            ) : (
+              <ul className="memory-list">
+                {memory.decisions.map(decision => (
+                  <li key={decisionId(decision)} id={decisionId(decision)} tabIndex={-1} className="memory-decision">
+                    <span>{decisionOf(decision)}</span>
+                    {decision.text !== null && <span> · {decision.text}</span>}
+                    <span className="mono muted"> · {moment(decision.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title="Removed / replaced" hint="Any of these can be taken back.">
+            {memory.past.length === 0 && <p className="muted">Nothing has been removed or replaced.</p>}
+            {memory.past.map(record => (
+              <PastRecord key={record.id} record={record} onRestore={on.onRestore} />
+            ))}
+          </Section>
+        </section>
+      )}
     </details>
   )
 
