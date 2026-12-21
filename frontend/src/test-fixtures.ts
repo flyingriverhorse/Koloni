@@ -212,6 +212,11 @@ export function fileChange(id: string, runId: string, over: Partial<FileChange> 
   }
 }
 
+/** A CLI's change that waits for your word - a card that still waits since 0.2.1 (a web request, a skill and a
+ *  command no longer do: Full auto's judge decides those). */
+export const waitingChange = (id: string, runId: string, over: Partial<FileChange> = {}): FileChange =>
+  fileChange(id, runId, { origin: 'cli', status: 'proposed', ...over })
+
 export function command(id: string, runId: string, over: Partial<Command> = {}): Command {
   return {
     id,
@@ -362,7 +367,6 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     allowedWeb: [],
     agents: [],
     channelMessages: [],
-    pendingSkills: [],
     questions: [],
     discussions: [],
     discussionPosts: [],

@@ -6,7 +6,7 @@ import { useDraft } from '../shell/Modal'
 
 /**
  * K-tarayici-disari A3: adds a site the project's agents' browsers open - its name, and whether
- * it is asked every time. No <form>: it also sits in Project settings' own form, so Enter and the
+ * Full auto's judge looks at each opening of it (0.2.1: no card). No <form>: it also sits in Project settings' own form, so Enter and the
  * button add the site and never send the settings.
  */
 export function SiteForm({ onAdd }: { onAdd: (host: string, askFirst: boolean) => Promise<unknown> }) {
@@ -44,7 +44,7 @@ export function SiteForm({ onAdd }: { onAdd: (host: string, askFirst: boolean) =
             void add()
           }}
         />
-        <label className="muted" title="Asked about every time an agent opens it, Full auto too">
+        <label className="muted" title="Full auto’s judge looks at it each time an agent opens it, in your place">
           <input
             type="checkbox"
             aria-label="Ask first for the new site"
@@ -97,7 +97,8 @@ export function ProjectSites({ projectId, onCount }: { projectId: string; onCoun
     <section aria-label="Sites agents open" className="field">
       <h4>Sites agents open</h4>
       <span className="choice-note">
-        The agents’ own browsers open these in every chat of this project without asking, unless marked Ask first.
+        The agents’ own browsers open these in every chat of this project without asking. Marked Ask first, Full auto’s
+        judge looks at each opening first, in your place.
       </span>
       {sites?.length === 0 && <p className="muted">None yet.</p>}
       {sites?.map(site => (

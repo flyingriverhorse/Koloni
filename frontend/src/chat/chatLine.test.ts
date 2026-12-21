@@ -107,7 +107,8 @@ test('every card that waits for the user is counted, of every kind, and nothing 
       },
       1,
     ],
-    [{ webRequests: records<ConvState['webRequests'][number]>('proposed', 'approved') }, 1],
+    // (0.2.1's k-ag-kartsiz: a web request no longer waits - an old one left proposed holds nothing)
+    [{ webRequests: records<ConvState['webRequests'][number]>('proposed', 'approved') }, 0],
     [
       {
         fileChanges: [
@@ -159,7 +160,7 @@ test('every card that waits for the user is counted, of every kind, and nothing 
   ]
   for (const [over, count] of each) expect(waitingCards({ ...none, ...over }), Object.keys(over)[0]).toBe(count)
   // (Together, a later case's key takes an earlier one's place: the questions are those that wait for nothing.)
-  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(5)
+  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(4)
 })
 
 test('a width kept out of range starts at 420', () => {

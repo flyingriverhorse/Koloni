@@ -6,7 +6,6 @@ import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
-import { SkillApproval } from '../agents/SkillApproval'
 import { SpawnApproval, type SpawnDecision } from '../agents/SpawnApproval'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
@@ -42,7 +41,6 @@ import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
-import { WebApproval, type WebDecision } from '../commands/WebApproval'
 import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
@@ -80,16 +78,10 @@ interface Props {
   onRemoveQueued: (runId: string) => void
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string, action: ChangeAction) => Promise<void>
-  /** Let a web search or an HTTP request go out once, always, or not at all. */
-  onDecideWeb?: (requestId: string, decision: WebDecision) => Promise<void>
   onSelectAgent?: (agentId: string) => void
   onDecideSpawn?: (agentId: string, decision: SpawnDecision) => Promise<void>
-  /** A role an agent asked to create, or a path outside the project: once, or its whole folder. */
-  onDecideRole?: (
-    toolCallId: string,
-    decision: SpawnDecision,
-    scope?: 'once' | 'folder' | 'ask_scripts',
-  ) => Promise<void>
+  /** A path outside the project a CLI's own tool asked for: once, or its whole folder. */
+  onDecideRole?: (toolCallId: string, decision: SpawnDecision, scope?: 'once' | 'folder') => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
   /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
@@ -218,12 +210,12 @@ const commandFolds = (command: Command) =>
  */
 const ownLine = (call: ToolCall) => call.name === 'ask_user' && (call.status === 'denied' || call.status === 'failed')
 
-type CallParts = Record<'asked' | 'web' | 'skill' | 'waits', unknown>
+type CallParts = Record<'asked' | 'waits', unknown>
 
 /** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
-function waitsOnYou(call: ToolCall, change: FileChange | undefined, { web, skill, waits }: CallParts) {
+function waitsOnYou(call: ToolCall, change: FileChange | undefined, { waits }: CallParts) {
   const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(web || skill || waits || decides || asksOutside(call))
+  return Boolean(waits || decides || asksOutside(call))
 }
 
 /** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
@@ -319,17 +311,6 @@ export function SubtreeRequests({
             <ChatQuestion question={q} onAnswer={answer => on.onAnswer(q.id, answer)} />
           </Fragment>
         ))}
-      {state.pendingSkills
-        .filter(skill => inside.has(skill.agent_id))
-        .map(skill => (
-          <Fragment key={skill.tool_call_id}>
-            {asks(skill.agent_id)}
-            <SkillApproval
-              skill={skill}
-              onDecide={(decision, scope) => on.onDecideRole(skill.tool_call_id, decision, scope)}
-            />
-          </Fragment>
-        ))}
       {state.agents
         .filter(a => a.status === 'proposed' && a.id !== root.id && a.parent_agent_id && inside.has(a.parent_agent_id))
         .map(a => (
@@ -341,29 +322,6 @@ export function SubtreeRequests({
               continuesTurn={continuesFrom(state, a.id)}
               stays={staysOn(state, a, known.roles, known.providers)}
               onDecide={decision => on.onDecideSpawn(a.id, decision)}
-            />
-          </Fragment>
-        ))}
-      {state.webRequests
-        .filter(w => w.status === 'proposed' && inside.has(w.agent_id))
-        .map(w => (
-          <Fragment key={w.id}>
-            {asks(w.agent_id)}
-            <WebApproval
-              request={w}
-              call={state.toolCalls.find(call => call.id === w.tool_call_id)}
-              // B-134: an expert's search is asked every time - no rule of the conversation covers it.
-              // (As the server tells one: its role, found by name in any case, has knowledge.)
-              expert={known.roles.some(
-                role =>
-                  role.name.toLowerCase() === inside.get(w.agent_id)?.role_name.toLowerCase() &&
-                  (role.knows ?? []).some(
-                    one =>
-                      one.mode === 'full' &&
-                      (one.project_id === null || one.project_id === state.conversation.project_id),
-                  ),
-              )}
-              onDecide={decision => on.onDecideWeb(w.id, decision)}
             />
           </Fragment>
         ))}
@@ -517,14 +475,6 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
           onDecide={action => on.onDecide(row.item.id, action)}
         />
       )
-    case 'web':
-      return (
-        <WebApproval
-          request={row.item}
-          call={state.toolCalls.find(call => call.id === row.item.tool_call_id)}
-          onDecide={decision => on.onDecideWeb(row.item.id, decision)}
-        />
-      )
     case 'spawn':
       return (
         <SpawnApproval
@@ -533,13 +483,6 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
           continuesTurn={continuesFrom(state, row.item.id)}
           stays={staysOn(state, row.item, known.roles, known.providers)}
           onDecide={decision => on.onDecideSpawn(row.item.id, decision)}
-        />
-      )
-    case 'skill':
-      return (
-        <SkillApproval
-          skill={row.item}
-          onDecide={(decision, scope) => on.onDecideRole(row.item.tool_call_id, decision, scope)}
         />
       )
     case 'outside':
@@ -780,7 +723,6 @@ export function MessageList({
   onRemoveQueued,
   onOpenChange,
   onDecide,
-  onDecideWeb = async () => {},
   onSelectAgent = () => {},
   onDecideSpawn = async () => {},
   onDecideRole = async () => {},
@@ -801,7 +743,6 @@ export function MessageList({
   const on: Handlers = {
     onOpenChange,
     onDecide,
-    onDecideWeb,
     onSelectAgent,
     onDecideSpawn,
     onDecideRole,
@@ -989,10 +930,8 @@ export function MessageList({
       change,
     }: { question: ReactNode; asked: Question | undefined; pending: boolean; change: FileChange | undefined },
   ) => {
-    const skill = state.pendingSkills.find(r => r.tool_call_id === call.id)
-    const web = state.webRequests.find(w => w.tool_call_id === call.id && w.status === 'proposed')
     const waits = pending ? 'waits for your answer' : callWaits(state, call)
-    const parts = { asked, web, skill, waits }
+    const parts = { asked, waits }
     const Kind = stepIcon(call, state)
     return {
       stands: standsAlone(call, change, parts),
@@ -1002,10 +941,6 @@ export function MessageList({
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
-          {web && <WebApproval request={web} call={call} onDecide={decision => onDecideWeb(web.id, decision)} />}
-          {skill && (
-            <SkillApproval skill={skill} onDecide={(decision, scope) => onDecideRole(call.id, decision, scope)} />
-          )}
           {asksOutside(call) && (
             <OutsideApproval call={call} who={nameOf(call.agent_id)} onDecide={outsideWord(onDecideRole, call.id)} />
           )}

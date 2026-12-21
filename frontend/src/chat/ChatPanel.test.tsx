@@ -15,7 +15,7 @@ import {
   toolCall,
   topic,
   userMessage,
-  webRequest,
+  waitingChange,
 } from '../test-fixtures'
 import { ChatPanel } from './ChatPanel'
 
@@ -271,7 +271,7 @@ test('closed, the line says in honey how many cards wait for you', () => {
     messages: [userMessage('r', 'Fix it')],
     agents: [agent('r', 'waiting')],
     questions: [question('q', 'r')],
-    webRequests: [webRequest('k', 'r')],
+    fileChanges: [waitingChange('k', 'r')],
   })
   useApp.setState({ conv: asking, projectId: 'p' })
   const { unmount } = render(<ChatPanel />)
@@ -279,7 +279,7 @@ test('closed, the line says in honey how many cards wait for you', () => {
   expect(opener()).toContainElement(waits)
   expect(waits).toHaveClass('chat-waits')
   unmount()
-  useApp.setState({ conv: { ...asking, webRequests: [] } })
+  useApp.setState({ conv: { ...asking, fileChanges: [] } })
   render(<ChatPanel />)
   expect(opener()).toHaveTextContent('1 waits for you')
 })

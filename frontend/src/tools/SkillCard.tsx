@@ -1,13 +1,11 @@
 import { CaretDown } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
-import type { PendingSkill, Role, Skill, SkillRecordRow } from '../api/types'
+import type { Role, Skill, SkillRecordRow } from '../api/types'
 import { titleOf } from '../agents/agentStatus'
 import type { RoleChange } from '../agents/RolePanel'
 import { Licence, ScriptsLeave, SkillText } from '../agents/SkillApproval'
 import { cannotRun, ENOUGH_JOBS, givenSaid, SkillWindow } from '../agents/SkillWindow'
-import { Cell } from '../shell/Cell'
 import { modelName } from '../shell/modelName'
-import { RUNS_CELL } from './cells'
 import { count } from './paste'
 
 /** How many of a skill's rows of the record its card shows; every one is under it, unfolded. */
@@ -146,44 +144,5 @@ export function SkillCard({ skill, roles, off, serversOff, rows, shown, question
         )}
       </div>
     </li>
-  )
-}
-
-/**
- * The skills agents proposed, each waiting for your word (0.1.10). Its yes is on its own card on Ready for you, which
- * shows its whole text and its scripts' leave first: not here.
- */
-export function Proposals({ proposals, onReady }: { proposals: PendingSkill[]; onReady?: () => void }) {
-  if (proposals.length === 0) return null
-  return (
-    <section className="tools-proposed" aria-labelledby="tools-proposed-head">
-      <h3 id="tools-proposed-head" className="kicker">
-        Proposed by agents
-      </h3>
-      <ul className="tools-skills">
-        {proposals.map(skill => (
-          <li key={skill.tool_call_id} className="tools-skill tools-proposal">
-            <span className="tools-row-name">
-              <Cell {...RUNS_CELL.ask} label="waits for your word" hidden />
-              {skill.name} <span className="tag tag-accent">waits for your word</span>
-            </span>
-            <span className="muted tools-row-sub">{skill.description || 'It says nothing of itself.'}</span>
-            <span className="muted provider-note">
-              {skill.roles.length > 0
-                ? `For ${skill.roles.map(name => titleOf(name)).join(', ')}.`
-                : 'For no role yet.'}{' '}
-              It is added only once you say yes on its card, which shows its whole text and its scripts first.
-            </span>
-            {onReady && (
-              <span>
-                <button type="button" className="btn btn-small btn-primary" onClick={onReady}>
-                  Open on Ready for you
-                </button>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }

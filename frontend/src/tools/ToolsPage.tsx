@@ -1,16 +1,7 @@
 import { Warning } from '@phosphor-icons/react'
 import { type KeyboardEvent, useLayoutEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type {
-  BuiltinTool,
-  McpRead,
-  McpServer,
-  McpServerChange,
-  NewMcpServer,
-  PendingSkill,
-  Role,
-  Skill,
-} from '../api/types'
+import type { BuiltinTool, McpRead, McpServer, McpServerChange, NewMcpServer, Role, Skill } from '../api/types'
 import { Cell } from '../shell/Cell'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -42,9 +33,6 @@ export interface Props {
   /** KOLONİ's store of skills (K-skill-uyum), its third part; `picked` "skills" or "skill:<name>" opens there. */
   skills?: Skill[]
   skillActions?: SkillActions
-  /** The skills agents proposed, waiting for your word on Ready for you; `onReady` goes there. */
-  proposals?: PendingSkill[]
-  onReady?: () => void
 }
 
 /** What a server is not held to, and where none of its tools is to be had (app/agent.py, `_mcp`). */
@@ -91,28 +79,18 @@ const openOf = (servers: McpServer[], selected: string | null) =>
   selected === 'new' || selected === '' ? null : (servers.find(s => s.id === selected) ?? servers[0] ?? null)
 
 /** KOLONİ's tools in three tabs (0.1.0-ui, layout A): its own, the MCP servers the user added, and its skills. */
-export function ToolsPage({
-  servers,
-  picked,
-  builtin = [],
-  onSwitchTool,
-  skills = [],
-  skillActions,
-  proposals = [],
-  onReady,
-  ...rest
-}: Props) {
+export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills = [], skillActions, ...rest }: Props) {
   const toSkills = picked?.startsWith('skill') ? picked : undefined
   // shortcut: the tab chosen is kept while the page is open, not in the address; a page opened anew is on Servers
   // (or where `picked` says). Keep it in the address if the user is seen coming back to another tab.
   const kinds = KINDS.filter(([id]) => (id !== 'builtin' || onSwitchTool) && (id !== 'skills' || skillActions))
   const [kind, setKind] = useState<Kind>(firstKind(toSkills, skillActions, picked, onSwitchTool))
-  // What waits on a tab, beside its name: the servers watched, the skills proposed.
+  // What waits on a tab, beside its name: the servers watched.
   const watched = servers.filter(server => !server.trusted).length
   const badges: Record<Kind, string> = {
     builtin: '',
     servers: watched ? `${watched} watching` : '',
-    skills: proposals.length ? `${proposals.length} proposed` : '',
+    skills: '',
   }
   // The server open under its row (picked, or else the first); '' none; 'new' while one is being added.
   const [selected, setSelected] = useState<string | null>(toSkills ? null : (picked ?? null))
@@ -234,11 +212,12 @@ export function ToolsPage({
         hidden={kind !== 'servers'}
       >
         <p className="muted provider-note tools-lead">
-          Programs that give agents more tools. A new one asks before every call until you trust it.{' '}
+          Programs that give agents more tools. Full auto’s judge looks at every call of a new one until you trust it.{' '}
           <Hint doc={GUIDE.mcpTrust}>
             <span className="hint-para">
-              Programs that give agents more tools (MCP). Each tool asks you before it runs, unless you say otherwise. A
-              server you add is watched: every call asks, Full auto too, until you trust it.
+              Programs that give agents more tools (MCP). Full auto’s judge looks at each tool’s call before it runs,
+              unless you mark the tool Runs without asking. A server you add is watched: the judge looks at every call
+              until you trust it. A judge is a second model’s reading, not a wall.
             </span>
             <span className="hint-para">
               <Warning size={13} color="var(--warn)" aria-hidden="true" /> A server runs with your rights on this
@@ -310,8 +289,6 @@ export function ToolsPage({
             picked={toSkills}
             adding={addingSkill}
             onAdding={setAddingSkill}
-            proposals={proposals}
-            onReady={onReady}
             {...skillActions}
           />
         </div>

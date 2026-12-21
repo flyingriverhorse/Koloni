@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Agent, Run, WebRequest } from '../api/types'
+import type { Agent, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import type { SharedData } from './sharedColumn'
 import {
@@ -12,6 +12,7 @@ import {
   run,
   toolCall,
   userMessage,
+  waitingChange,
 } from '../test-fixtures'
 import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
 
@@ -339,14 +340,15 @@ test('the agent that asked is the one that shows the approval', () => {
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
 })
 
-test('G40: an Orchestrator whose web card waits waits for you, not for a sub-agent', () => {
-  const asked = { id: 'w1', run_id: 'r', agent_id: 'lead', status: 'proposed', kind: 'http' } as WebRequest
+test('G40: an Orchestrator whose card waits waits for you, not for a sub-agent', () => {
+  // (0.2.1's k-ag-kartsiz: a web request no longer waits on a card - a CLI's change still does)
+  const asked = waitingChange('w1', 'r', { agent_id: 'lead' })
   const g = deriveGraph(
     convState({
       runs: [run('r', 'waiting_approval')],
       messages: [userMessage('r', 'x')],
       agents: [agent('r', 'waiting', { id: 'lead' })],
-      webRequests: [asked],
+      fileChanges: [asked],
     }),
   )
   expect(activityOf(g, 'agent:lead')).toBe('Waits for your approval')
@@ -354,7 +356,7 @@ test('G40: an Orchestrator whose web card waits waits for you, not for a sub-age
     runs: [run('r', 'running')],
     messages: [userMessage('r', 'x')],
     agents: [agent('r', 'waiting', { id: 'lead' })],
-    webRequests: [{ ...asked, status: 'rejected' }],
+    fileChanges: [{ ...asked, status: 'rejected' }],
   })
   expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waiting for a sub-agent')
 })

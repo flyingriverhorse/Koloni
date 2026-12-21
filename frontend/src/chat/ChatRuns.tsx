@@ -43,7 +43,6 @@ function RunsWindow({ conv, hidden, onClose }: { conv: ConvState; hidden?: boole
             web={conv.allowedWeb}
             onRemove={ruleId => void store.removeRule(ruleId)}
             onRemoveWeb={ruleId => void store.removeWebRule(ruleId)}
-            onAllowHost={host => store.allowHost(id, host)}
             onAskFirst={(ruleId, askFirst) => void store.setAskFirst(ruleId, askFirst)}
             onAllowSite={(host, askFirst) => store.allowSite(id, host, askFirst)}
           />

@@ -434,11 +434,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** "False alarm" on a warning of the open chat (93-A4): counted for its rule, once. Throws ApiError. */
   falseAlarm(warningId: number): Promise<void>
   removeRule(ruleId: string): Promise<void>
-  /** Let a waiting web search or HTTP request go out once, always (keeps a rule), or not. */
-  decideWeb(requestId: string, decision: 'once' | 'always' | 'reject'): Promise<void>
   removeWebRule(ruleId: string): Promise<void>
-  /** Let GET requests to a host the user wrote go without asking. Throws ApiError. */
-  allowHost(conversationId: string, host: string): Promise<void>
   /** K-tarayici-disari A3: add a site the user wrote for the chat's project, maybe marked Ask first. Throws ApiError. */
   allowSite(conversationId: string, host: string, askFirst: boolean): Promise<void>
   /** K-tarayici-disari: mark a site the agents' browsers open Ask first, or take the mark off. */
@@ -456,12 +452,8 @@ export interface AppStore extends CategoryActions, MemoryActions {
     shown?: Record<string, (string | null)[]>,
     said?: BranchSaid,
   ): Promise<void>
-  /** Create or decline a role an agent asked for; or let a path outside the project be opened once, for its folder, or not. Throws ApiError. */
-  decideRole(
-    toolCallId: string,
-    decision: 'approve' | 'reject',
-    scope?: 'once' | 'folder' | 'ask_scripts',
-  ): Promise<void>
+  /** Let a path outside the project a CLI's own tool asked for be opened once, for its folder, or not. Throws ApiError. */
+  decideRole(toolCallId: string, decision: 'approve' | 'reject', scope?: 'once' | 'folder'): Promise<void>
   /** The open chat's extra folders, as they are to be (slice 86b). Throws ApiError with why not. */
   setChatFolders(lists: { also_in: string[]; read_in: string[] }): Promise<void>
   /** The part of the folder's map the open chat's agents work in (K-buyuk-proje); null: all of it. Throws ApiError with why not. */
@@ -1731,18 +1723,8 @@ export const useApp = create<AppStore>()((set, get) => {
       await api.delete(`/allowed-commands/${ruleId}`)
     },
 
-    async decideWeb(requestId, decision) {
-      if (decision === 'reject') await api.post(`/web-requests/${requestId}/reject`)
-      else await api.post(`/web-requests/${requestId}/approve`, { remember: decision === 'always' })
-    },
-
     async removeWebRule(ruleId) {
       await api.delete(`/allowed-web/${ruleId}`)
-    },
-
-    async allowHost(conversationId, host) {
-      // (The list hears of it as an event, like any change to it.)
-      await api.post(`/conversations/${conversationId}/allowed-web`, { host })
     },
 
     async allowSite(conversationId, host, askFirst) {

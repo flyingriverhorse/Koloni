@@ -1,16 +1,5 @@
 import { isReadyCard } from '../agents/teamRun'
-import type {
-  Agent,
-  BacklogTask,
-  Command,
-  FileChange,
-  Merge,
-  PendingSkill,
-  Question,
-  Run,
-  ToolCall,
-  WebRequest,
-} from '../api/types'
+import type { Agent, BacklogTask, Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
 import { keptToTake } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 import { asksOutside } from './toolSummary'
@@ -22,9 +11,7 @@ export type WaitingKind = 'question' | 'decision' | 'ready'
 export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; current: boolean } & (
   | { what: 'question'; item: Question }
   | { what: 'change'; item: FileChange }
-  | { what: 'web'; item: WebRequest }
   | { what: 'spawn'; item: Agent }
-  | { what: 'skill'; item: PendingSkill }
   | { what: 'outside'; item: ToolCall }
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
@@ -86,20 +73,10 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...conv.fileChanges
       .filter(f => f.status === 'proposed')
       .map(f => ({ ...decision, key: f.id, agentId: f.agent_id, what: 'change' as const, item: f })),
-    ...conv.webRequests
-      .filter(w => w.status === 'proposed')
-      .map(w => ({ ...decision, key: w.id, agentId: w.agent_id, what: 'web' as const, item: w })),
     // (Its opener is the one that asks.)
     ...conv.agents
       .filter(a => a.status === 'proposed')
       .map(a => ({ ...decision, key: a.id, agentId: a.parent_agent_id, what: 'spawn' as const, item: a })),
-    ...conv.pendingSkills.map(s => ({
-      ...decision,
-      key: s.tool_call_id,
-      agentId: s.agent_id,
-      what: 'skill' as const,
-      item: s,
-    })),
     ...conv.toolCalls
       .filter(asksOutside)
       .map(t => ({ ...decision, key: t.id, agentId: t.agent_id, what: 'outside' as const, item: t })),
@@ -152,9 +129,7 @@ export const unaskedCommands = (conv: ConvState): Command[] =>
 // What a row of the list is, in the canvas's one line: one, and more than one.
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   change: ['change', 'changes'],
-  web: ['web request', 'web requests'],
   spawn: ['agent to open', 'agents to open'],
-  skill: ['skill', 'skills'],
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],
   merge: ['card to copy from or discard', 'cards to copy from or discard'],

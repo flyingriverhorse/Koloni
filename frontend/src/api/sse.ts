@@ -25,9 +25,7 @@ export const EVENT_TYPES = [
   // What an agent's CLI says of its context and plan while it works (89j): the latest, never stored.
   'agent.live',
   'allowed_commands.updated',
-  // A web search or an HTTP request was put before the user, or decided; and what the
-  // conversation sends out without asking changed.
-  'web_request.updated',
+  // What the conversation sends out without asking changed.
   'allowed_web.updated',
   'agent.created',
   'agent.updated',
@@ -37,9 +35,7 @@ export const EVENT_TYPES = [
   'discussion_post.created',
   'board.posted',
   'role.created',
-  // A skill an agent asked to add: its card, decided, and the skill once added.
-  'skill_request.created',
-  'skill_request.resolved',
+  // A skill an agent added.
   'skill.created',
   'question.created',
   'question.updated',

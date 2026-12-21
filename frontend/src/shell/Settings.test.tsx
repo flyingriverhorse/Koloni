@@ -703,10 +703,11 @@ test('Project › Runs without asking: the project’s sites first, then each ch
   expect(within(chats).getByRole('group', { name: 'Open one' })).toBeInTheDocument()
   await userEvent.click(within(login).getByRole('button', { name: 'Remove rule npm test' }))
   expect(remove).toHaveBeenCalledWith('/allowed-commands/r1')
-  await userEvent.click(within(login).getByRole('button', { name: 'Remove rule GET example.com' }))
+  // (0.2.1's k-ag-kartsiz: a GET needs no rule - one from before covers nothing, is removed, and none is added here)
+  await userEvent.click(within(login).getByRole('button', { name: 'Remove rule GET example.com (covers nothing now)' }))
   expect(remove).toHaveBeenLastCalledWith('/allowed-web/w1')
-  await userEvent.type(screen.getByLabelText('Allow GET to a host in Open one'), 'api.example.com{Enter}')
-  expect(post).toHaveBeenCalledWith('/conversations/c9/allowed-web', { host: 'api.example.com' })
+  expect(screen.queryByLabelText('Allow GET to a host in Open one')).toBeNull()
+  expect(post).not.toHaveBeenCalledWith('/conversations/c9/allowed-web', expect.anything())
   // (no Save in its window: each is saved as it is done - Settings' own sections have theirs)
   expect(
     within(screen.getByRole('dialog', { name: 'Project · demo' })).queryByRole('button', { name: 'Save' }),

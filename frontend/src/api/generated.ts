@@ -309,8 +309,8 @@ export interface paths {
         head?: never;
         /**
          * Ask First
-         * @description Mark a site Ask first, or take the mark off: a marked site is asked about every time
-         *     an agent opens it, at every level.
+         * @description Mark a site Ask first, or take the mark off: a marked site is put to Full auto's judge
+         *     every time an agent opens it (0.2.1's k-ag-kartsiz: no card).
          */
         patch: operations["ask_first_api_allowed_web__rule_id__patch"];
         trace?: never;
@@ -1010,11 +1010,9 @@ export interface paths {
         put?: never;
         /**
          * Allow Host
-         * @description Let GET requests to a host go without asking in this conversation, as a yes to
-         *     "Always allow GET to …" does. The host is kept as a rule names it (`web.rule_of`);
-         *     one that is already allowed stays the one rule it was. `kind` "page": a site the agents'
-         *     browsers open, in every chat of the project - its bare name, whatever the scheme or port,
-         *     marked Ask first if `ask_first`.
+         * @description A site the agents' browsers open (`kind` "page"), in every chat of the project - its bare
+         *     name, whatever the scheme or port, marked Ask first if `ask_first`; one that is already there
+         *     stays the one rule it was. A host to GET from (`kind` "host") is no rule since 0.2.1: 410.
          */
         post: operations["allow_host_api_conversations__conversation_id__allowed_web_post"];
         delete?: never;
@@ -4610,7 +4608,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Call
-         * @description Approve a tool call that waits on the user (outside path, skill).
+         * @description Approve a tool call that waits on the user (a CLI's own tool, outside the project).
          */
         post: operations["approve_call_api_tool_calls__call_id__approve_post"];
         delete?: never;
@@ -4777,48 +4775,6 @@ export interface paths {
          *     its message with the key left out.
          */
         post: operations["say_api_voice_gemini_say_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web-requests/{request_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve
-         * @description Let a search or a request go out. `remember`: also from now on without asking, in
-         *     this conversation - searching, or GET from that host (nothing is kept for a request
-         *     that is not a GET, or is one with a body or headers of the agent's own).
-         */
-        post: operations["approve_api_web_requests__request_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web-requests/{request_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject
-         * @description Say no to a search or request an agent asked leave for.
-         */
-        post: operations["reject_api_web_requests__request_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5177,18 +5133,6 @@ export interface components {
             turn_token_limit?: number | null;
             /** When Away */
             when_away?: ("waits" | "lead") | null;
-        };
-        /**
-         * ApproveIn
-         * @description The user's yes on a web request's card: `remember` also adds its host or site to the
-         *     conversation's allow list.
-         */
-        ApproveIn: {
-            /**
-             * Remember
-             * @default false
-             */
-            remember: boolean;
         };
         /**
          * AskFirstIn
@@ -8987,75 +8931,6 @@ export interface components {
             path: string;
         };
         /**
-         * PendingSkillOut
-         * @description A skill an agent asked to add, and the roles to give it, not decided on yet.
-         */
-        PendingSkillOut: {
-            /** Agent Id */
-            agent_id: string;
-            /**
-             * Allowed Tools
-             * @default []
-             */
-            allowed_tools: string[];
-            /** Description */
-            description: string;
-            /** Files */
-            files: string[];
-            /**
-             * Injection Rules
-             * @default []
-             */
-            injection_rules: string[];
-            /** License */
-            license: string | null;
-            /** Name */
-            name: string;
-            /**
-             * Programs
-             * @default []
-             */
-            programs: string[];
-            /**
-             * Read Whole
-             * @default true
-             */
-            read_whole: boolean;
-            /** Roles */
-            roles: string[];
-            /** Run Id */
-            run_id: string;
-            /**
-             * Runs As It Loads
-             * @default []
-             */
-            runs_as_it_loads: string[];
-            /** Script Texts */
-            script_texts: {
-                [key: string]: string;
-            };
-            /** Scripts */
-            scripts: string[];
-            seen: components["schemas"]["SeenOut"];
-            /** Sha256 */
-            sha256: string;
-            /**
-             * Shell Blocks
-             * @default 0
-             */
-            shell_blocks: number;
-            /** Size */
-            size: number;
-            /** Skipped */
-            skipped: string[];
-            /** Source */
-            source: string;
-            /** Text */
-            text: string;
-            /** Tool Call Id */
-            tool_call_id: string;
-        };
-        /**
          * PlanApproveIn
          * @description The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed).
          */
@@ -10498,8 +10373,6 @@ export interface components {
             older?: number | null;
             /** Older From */
             older_from?: string | null;
-            /** Pending Skills */
-            pending_skills: components["schemas"]["PendingSkillOut"][];
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
             /** Runs */
@@ -19165,72 +19038,6 @@ export interface operations {
                 };
                 content: {
                     "audio/wav": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    approve_api_web_requests__request_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebRequestOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_api_web_requests__request_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebRequestOut"];
                 };
             };
             /** @description Validation Error */
