@@ -29,6 +29,6 @@ def _model_default(name: str) -> object:
 
 def test_every_default_the_page_says_is_the_model_s():
     page = _page_defaults()
-    assert len(page) >= 30, page  # (0.2.1: judge_risky went with the command card)
+    assert len(page) >= 29, page  # (0.2.1: judge_risky went with the command card, disposable_deletes)
     for name, value in page.items():
         assert _model_default(name) == value, name
