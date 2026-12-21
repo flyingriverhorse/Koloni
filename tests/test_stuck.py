@@ -3,7 +3,8 @@ each agent's state and last tool call, and what the turn is waiting on. Checked 
 real snapshots of held turns, so that it tells something the day a live turn stalls.
 
 And a sub-agent that is stuck (0.1.11): its own clock - one that moves nothing of its work for
-its minutes is told once, then stopped (`LimitsMixin._agent_moved`, `_agent_due`)."""
+its minutes is told once, and its opener too; since 18 Dec 2026 nothing is stopped for it in a
+watched turn (`LimitsMixin._agent_moved`, `_agent_due`)."""
 
 import asyncio
 import json
@@ -12,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent.limits_mixin import AGENT_IDLE, AGENT_IDLE_NUDGE, AGENT_NUDGE
+from app.agent.limits_mixin import AGENT_IDLE, AGENT_IDLE_NUDGE, AGENT_IDLE_TOLD
 from app.agent.words import STOP_FINISHED
 from app.config import load_settings
 from app.db import models
@@ -223,13 +224,9 @@ def heard_later(client, agent_id):
 IDLE_TOLD = AGENT_IDLE_NUDGE.format(minutes=10)
 
 
-def test_a_watched_sub_agent_that_moves_nothing_is_told_at_ten_minutes_then_stopped(
-    quiet, wait_run
-):
+def test_a_watched_sub_agent_that_moves_nothing_is_told_at_ten_minutes_and_never_stopped(quiet):
+    # (18 Dec 2026: the stop goes - it and its opener are told once; Stop is the user's)
     client, cli, cid, run_id, coder = quiet(("list_dir", {}), ("list_dir", {}))
-    runner = client.app.state.runner
-    # (what its opener is told after a stop of KOLONİ's own: the advice too, as after a loop's)
-    runner._one_tier_up = lambda child, after_check=False: "\n\nOne tier up: a stronger model"
     first = clock_of(client, coder)
     assert first.delay == 10 * 60.0  # (a turn the user watches)
     quiet_spell(client, coder)  # (ten minutes, and nothing of its work moved: it is told)
@@ -239,13 +236,14 @@ def test_a_watched_sub_agent_that_moves_nothing_is_told_at_ten_minutes_then_stop
     until_true(lambda: len(cli.results) == 2)
     assert IDLE_TOLD in cli.results[1], cli.results
     assert clock_of(client, coder) is again and not again.cancelled
-    quiet_spell(client, coder)  # (ten minutes more: stopped)
-    snap = wait_run(client, cid, run_id, timeout=30)
-    found = agent(snap, "Coder")
-    assert (found["status"], found["error"]) == ("failed", AGENT_IDLE.format(minutes=10)), found
-    assert "Coder failed: stopped: nothing of its work moved for 10 minutes" in cli.lead_heard
-    assert "One tier up: a stronger model" in cli.lead_heard, cli.lead_heard
-    assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+    quiet_spell(client, coder)  # (ten minutes more: nothing more is said, nothing is stopped)
+    assert heard_later(client, coder) == [] and clock_of(client, coder) is not None
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert agent(snap, "Coder")["status"] == "running"
+    opener = AGENT_IDLE_TOLD.format(name="Coder", minutes=10)
+    assert [m["content"] for m in snap["messages"]].count(opener) == 1, snap["messages"]
+    assert snap["questions"] == []
+    client.post(f"/api/runs/{run_id}/cancel")
 
 
 def test_a_session_cli_heard_from_within_its_minutes_is_under_way(quiet):
@@ -260,14 +258,16 @@ def test_a_session_cli_heard_from_within_its_minutes_is_under_way(quiet):
     client.post(f"/api/runs/{run_id}/cancel")
 
 
-def test_told_by_the_loop_guard_a_quiet_spell_after_it_moved_is_told_not_stopped(quiet):
+def test_told_it_repeats_itself_a_quiet_spell_after_it_moved_is_told_too(quiet):
     gone, sub = ("read_file", {"path": "gone.py"}), ("list_dir", {"path": "sub"})
     client, cli, cid, run_id, coder = quiet(*[gone] * 5, sub, sub)
     for n in range(2, 7):
         cli.let()
         until_true(lambda n=n: len(cli.results) == n)
-    assert AGENT_NUDGE.format(tool="read_file") in cli.results[4]  # (the loop guard's word)
-    quiet_spell(client, coder)  # (it moved since: one quiet spell is told, not stopped)
+    assert (
+        "KOLONİ counted of your work: read_file failed 5 times" in cli.results[4]
+    )  # (what it repeats)
+    quiet_spell(client, coder)  # (it moved since: its quiet spell is told)
     assert heard_later(client, coder) == [IDLE_TOLD], cli.results
     cli.let()
     until_true(lambda: len(cli.results) == 7)
@@ -295,8 +295,9 @@ def test_told_it_was_quiet_a_later_quiet_spell_after_it_moved_is_told_again(quie
 @pytest.mark.parametrize(
     "how", ["polls its command", "polls its service", "polls its agent", "fails"]
 )
-def test_one_that_waits_on_its_own_command_is_not_stopped_for_polling_it(quiet, wait_run, how):
-    # (command_output on its own command that still runs says the same each time)
+def test_one_that_repeats_itself_is_told_once_and_never_stopped(quiet, wait_run, how):
+    # (command_output on its own command that still runs says the same each time; the same
+    # failure five times is told too - neither is stopped: 18 Dec 2026)
     same = ("read_file", {"path": "gone.py"}) if how == "fails" else ("list_dir", {})
     client, cli, cid, run_id, coder = quiet(*[same] * 25)
     runner = client.app.state.runner
@@ -323,22 +324,12 @@ def test_one_that_waits_on_its_own_command_is_not_stopped_for_polling_it(quiet, 
         )
         session.commit()
     cli.allowed = 25
-
-    def coder_now():
-        return agent(client.get(f"/api/conversations/{cid}").json(), "Coder")
-
-    until_true(lambda: len(cli.results) == 25 or coder_now()["status"] == "failed")
-    if how == "fails":  # (the same failure five times is not an honest wait: told, then stopped)
-        assert AGENT_NUDGE.format(tool="read_file") in cli.results[4]
-        # (its 10th result carries its last step's word, 0.1.11; its 11th call ends it, not run)
-        assert len(cli.results) == 10 and coder_now()["error"].startswith(
-            "stopped going round in circles: read_file failed 5 times"
-        ), cli.results
-        wait_run(client, cid, run_id, timeout=30)
-        return
-    # (told at its 11th poll; at its 22nd it goes on, its counts dropped - its command still runs)
-    assert AGENT_NUDGE.format(tool="list_dir") in cli.results[10]
-    assert len(cli.results) == 25 and coder_now()["status"] == "running", coder_now()
+    until_true(lambda: len(cli.results) == 25)
+    told_at = 4 if how == "fails" else 10  # (its 5th failure; its 11th poll)
+    told = [i for i, said in enumerate(cli.results) if "KOLONİ counted of your work: " in said]
+    assert told == [told_at], cli.results
+    coder_now = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")
+    assert coder_now["status"] == "running", coder_now
     client.post(f"/api/runs/{run_id}/cancel")
 
 

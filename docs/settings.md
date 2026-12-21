@@ -249,7 +249,7 @@ spend - see [What stops an agent](agents/step-limits.md).
 | **A discussion's tokens, at most** | A token budget for each discussion. Empty: no limit. Its speakers count toward the job's budget too: above that, the job stops first. See [Discussions](agents/discussions.md#when-it-ends). |
 | **Candidates at most** | When you ask for Candidates in a chat, the Orchestrator decides how many to open - at most this many, each one an agent run - and a number you type with the request may not ask for more. 3 unless you change it, a whole number from 2 to 5. See [Candidates from the chat](use/candidates.md). |
 | **Evolve rounds** | "How many rounds an Evolve asked for in a chat with /evolve runs at most." Rounds in all, the first one too. 4 unless you change it, a whole number from 2 to 6. See [Evolve](use/candidates.md#evolve). |
-| **Stuck after this many minutes with no progress** | An agent that works on after the Orchestrator's answer - one it opened in the background, as work you [leave running](automation/overnight.md) - is told once, then stopped, its work kept, once nothing of its own work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way keeps the minutes from running out. 30 unless you change it, a whole number from 5 to 1,440. An agent below an answer that is still at work has 10 minutes ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)); an agent on a CLI has no such clock. |
+| **Stuck after this many minutes with no progress** | An agent that works on after the Orchestrator's answer - one it opened in the background, as work you [leave running](automation/overnight.md) - is told once, then stopped, its work kept, once nothing of its own work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way keeps the minutes from running out. 30 unless you change it, a whole number from 5 to 1,440. An agent below an answer that is still at work is only told, at 10 minutes, and so is its opener - nothing stops it ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)); an agent on a CLI has no such clock. |
 | **A background agent runs at most (hours)** | A last resort: an agent that works on after the Orchestrator's answer is stopped after this many hours however it goes, its work kept - an agent on a CLI too, for which it is the only clock - but not while a card of it waits for you. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so such an agent runs until it ends, Stop everything or your provider's limit stops it. |
 
 #### KOLONİ's test runs (gone with Checked) { #test-runs }
@@ -279,7 +279,7 @@ Under **More**:
 
 Its sentence says whether a desktop notification shows. Since 0.1.11 it is one
 switch for every project: on, agents in every project's chats have the notify tool, and KOLONİ's own notices - a chat
-waiting for you, the budget, a sub-agent done, the Orchestrator going round in circles - come from chats with no folder
+waiting for you, the budget, a sub-agent done - come from chats with no folder
 too, titled "KOLONİ" (with the project's name where the chat has a folder).
 
 | Setting | What it does |

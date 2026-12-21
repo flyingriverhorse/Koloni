@@ -126,11 +126,11 @@ KOLONİ's own words, as they appear on screen.
   [Sources](../knowledge.md).
 
 **Loop guard**
-: KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
-  call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
-  with nothing moving between. The first time, the agent is told; the second time a sub-agent is
-  stopped and its Orchestrator told, and in an answer to your own message, a card asks you about the
-  Orchestrator.
+: KOLONİ's count of every agent's calls and messages that repeat with nothing moving between: the same
+  call failing the same way, calls in a row each repeating one, the same message again. From the third
+  repeat the agent is told with its results and its box shows a chip; at the fifth (the tenth call in
+  a row) the agent is told once more, and the agent that opened it once. Since 0.2.1 it stops nothing
+  and asks you nothing: the opener decides when it reads that, at its next step, and **Stop** is yours.
   See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**

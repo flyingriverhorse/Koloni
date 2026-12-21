@@ -98,8 +98,8 @@ class SessionStop(Exception):
     # As `ModelUnavailable`'s: the model it said it ran on, and why auto picked it.
     model: str | None = None
     picked_why: str | None = None
-    # How the agent's job ends - "completed" where its loop guard stopped it after the
-    # turn's work was in the project (`AgentRunner._circled`).
+    # How the agent's job ends - "cancelled" where your Stop or its opener's ended it
+    # (`_Transcript._begin`).
     ended: str = "failed"
 
 

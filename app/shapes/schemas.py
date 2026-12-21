@@ -3446,8 +3446,8 @@ class DayWordsOut(BaseModel):
 
 
 class RecordEnded(BaseModel):
-    """How the agents of a row ended. `stopped_by_koloni`: a limit, a rule or a count of
-    KOLONİ's own stopped it; every other failure - a model's, a setup's - is `failed`."""
+    """How the agents of a row ended. `stopped_by_koloni`: a limit or rule of KOLONİ's own stopped
+    it (on an old record, a count of repeats too); any other failure - a model's - is `failed`."""
 
     done: int
     failed: int
