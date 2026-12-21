@@ -45,8 +45,8 @@ def switch(client, pid, name, new=False):
 
 def test_what_is_not_committed_keeps_the_branch_where_it_is_and_is_said(repo):
     assert git.unsaved(repo) is None
-    (repo / ".koloni" / "tmp").mkdir(parents=True)
-    (repo / ".koloni" / "tmp" / "scratch.txt").write_text("x")  # (the agents' scratch: no change)
+    (repo / ".koloni" / "worktrees" / "a").mkdir(parents=True)
+    (repo / ".koloni" / "worktrees" / "a" / "x.txt").write_text("x")  # (KOLONİ's tree: no change)
     assert git.unsaved(repo) is None
     (repo / "hello.py").write_text("print('bye')\n")
     (repo / "new" / "a.txt").parent.mkdir()
