@@ -58,10 +58,9 @@ from app.shell.commands import (
     rules_here,
     with_cwd,
 )
-from app.shell.scratch_delete import scratch_delete_only
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
-from app.workspace import far_or_device, in_scratch, project_map
+from app.workspace import far_or_device, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -517,19 +516,17 @@ def _first_look(
     cwd: str | None,
     root: Path,
     known: bool,
-    scratch: str | None,
     unread: list[tuple[str, str]],
 ) -> tuple[bool, bool, bool]:
     """KOLONİ's first look at a line (`_risk_judging`): whether git runs where another repository
     may stand (`risk_judge.git_below`: a folder below, one not known, a bare root), whether it
-    harms (`harms`; a delete only in `scratch`'s scratch none: `scratch_delete_only`) and whether
-    it only reads - each, where an input broke it, as fails closed (`_looked`). Blocking."""
+    harms (`harms`) and whether it only reads - each, where an input broke it, as fails closed
+    (`_looked`). Blocking."""
     command = command_facts.read_cut(command)  # (A7: a longer line is told so, and asked)
     line = with_cwd(command, cwd)
     where = cwd if known else None
     below = _looked("git", unread, True, risk_judge.git_below, command, where, root)
-    harm = _looked("words", unread, True, harms, line, False)
-    harm = bool(harm) and not _looked("words", unread, False, scratch_delete_only, line, scratch)
+    harm = bool(_looked("words", unread, True, harms, line, False))
     return below, harm, _looked("words", unread, False, only_reads, command) and not below
 
 
@@ -538,8 +535,8 @@ def _held(
 ) -> tuple[dict, list[tuple[str, str]]]:
     """What a harm names as it is on the disk before the judge is asked (`as_seen`: the gate holds
     a "fine" to it, K3), and the facts of it: where a path it names goes through a link, every
-    such landing (`link_reads.landings`: an in-project one too - a scratch path that is a junction
-    to `src` deletes `src`; C2 of the s3a fix round), and a look an input broke (`_looked`: held as
+    such landing (`link_reads.landings`: an in-project one too - a path that is a junction to `src`
+    deletes `src`; C2 of the s3a fix round), and a look an input broke (`_looked`: held as
     not so - the gate's look then differs, and the line does not run). Blocking."""
     told: list[tuple[str, str]] = []
     held = _looked(
@@ -576,7 +573,7 @@ class _Seen(NamedTuple):
     root: Path
     cwd: str | None  # (None: no fact - `_risk_judged`'s `known`)
     path: Path | None
-    program: tuple[str, str | None, int] | None
+    program: tuple[str, str, int] | None
     digest: str
     earlier: list[str]
     leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
@@ -625,7 +622,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool = True,
         cli: bool = False,
         tool: bool = False,
-        scratch: str | None = None,
     ) -> dict | None:
         """Full auto's judge of `command` (run in `cwd` of `root`, the project or the copy it works
         in; 0.2.1: no command card): the record its command runs or is refused by - None, not
@@ -647,9 +643,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         are refused first (`_push_held`). `tool`: the git tool's line - its push looks again as it
         runs (`_git_pinned`). `cli`: a CLI's own shell's line. `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
-        read, nothing is kept for its line. `scratch`: the folder it runs in where a delete only in
-        its scratch (`scratch_delete_only`) is no harm - judged as any line, not as a harm; None, a
-        copy's or a CLI's folder not known to be the project's root."""
+        read, nothing is kept for its line."""
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
         if pushes and (held := self._push_held(ctx, cli)):
             return self._push_refused(held)[1]
@@ -695,9 +689,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 )
             facts = [*found, *unread, *context]
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
-            judged = await self._risk_judging(
-                ctx, command, cwd, root, known, facts, scratch, bool(facts)
-            )
+            judged = await self._risk_judging(ctx, command, cwd, root, known, facts, bool(facts))
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
             raise
@@ -970,20 +962,18 @@ class RiskJudgeMixin(JudgeRoomMixin):
         below: bool = False,
         judged: bool = False,
         unread: list[tuple[str, str]] | None = None,
-    ) -> tuple[bool, Path | None, tuple[str, str | None, int] | None, str, bool]:
-        """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or
-        by a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program
-        not an agent's either, nor in the agents' scratch: `_agents`), and a ruled line whose
-        program runs what its words name (`_hands_on`: an interpreter, a package runner) or that
-        builds and runs the folder's code (`_builds_and_runs`) has its file found; the file it
-        runs as its program (`_named_file`, where `known`); that
-        program as the judge is shown it where an agent wrote it (`_agents`) - its text only where
-        a write of an agent's on record made it, never one in the scratch it did not (a command's
-        output, a fetched page; text None) -; its digest whoever wrote it ("": no file found); and
-        whether that file is all the line runs (`_Files.exact`). `judged`: an ordinary line judged
-        all the same (for the links git tracks): its file is found too, as `_risk_moved` finds it
-        once the judge answered. A file found that KOLONİ cannot read (held, denied) is no program
-        shown and no key: its `unread` fact goes into `unread`, and the line is judged. Blocking."""
+    ) -> tuple[bool, Path | None, tuple[str, str, int] | None, str, bool]:
+        """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or by
+        a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program not
+        an agent's either: `_agents`), and a ruled line whose program runs what its words name
+        (`_hands_on`: an interpreter, a package runner) or that builds and runs the folder's code
+        (`_builds_and_runs`) has its file found; the file it runs as its program (`_named_file`,
+        where `known`); that program as the judge is shown it where an agent wrote it (`_agents`);
+        its digest whoever wrote it ("": no file found); and whether that file is all the line runs
+        (`_Files.exact`). `judged`: an ordinary line judged all the same (for the links git tracks):
+        its file is found too, as `_risk_moved` finds it once the judge answered. A file found that
+        KOLONİ cannot read (held, denied) is no program shown and no key: its `unread` fact goes
+        into `unread`, and the line is judged. Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
@@ -1015,11 +1005,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             fact = ("unread", command_facts.UNREAD_PROGRAM.format(names=as_json(rel)))
             (unread if unread is not None else []).append(fact)
             return False, path, None, "", False
-        written = _agents(self._factory, ctx.cid, root, path)
-        if not (written or in_scratch(shown[0])):
+        if not _agents(self._factory, ctx.cid, root, path):
             return plain, path, None, digest, exact
         # (a ruled line that runs an agent's program is judged: no rule covers what an agent wrote)
-        return False, path, shown if written else (shown[0], None, 0), digest, exact
+        return False, path, shown, digest, exact
 
     async def _risk_judging(
         self: "AgentRunner",
@@ -1029,20 +1018,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path,
         known: bool,
         facts: list[tuple[str, str]],
-        scratch: str | None = None,
         asked: bool = False,
     ) -> dict | None:
         """`_risk_judged`'s work, which may raise (a bug of KOLONİ's: what an input breaks of its
         look is an `unread` fact, `_looked`). A line is judged all the same - whatever its words, a
-        rule or an earlier allow - where it harms (`harms`; a delete only in `scratch`'s scratch
-        folder none, as at c5eac1fed: `scratch_delete_only`), the caller found a fact of its own
+        rule or an earlier allow - where it harms (`harms`), the caller found a fact of its own
         (`asked`: a copy's, a branch's...) or a look of KOLONİ's failed; else it is let by where it
         only reads, is ordinary, the user's own test command or a narrow rule's, and where git
         tracks no link here that leads away (`_risk_links`)."""
         unread: list[tuple[str, str]] = []
-        below, harm, reads = await asyncio.to_thread(
-            _first_look, command, cwd, root, known, scratch, unread
-        )
+        below, harm, reads = await asyncio.to_thread(_first_look, command, cwd, root, known, unread)
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1354,7 +1339,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
             },
             seen.earlier,
-            (raw.hidden(program[0]), program[1] and raw.hidden(program[1]), program[2])
+            (raw.hidden(program[0]), raw.hidden(program[1]), program[2])
             if program
             else None,
         )

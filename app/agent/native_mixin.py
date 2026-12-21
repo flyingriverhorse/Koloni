@@ -58,7 +58,7 @@ from app.llm.model_session import SessionResult
 from app.teams.roles import LEARN, LOOKUP, WEB, can_change_things, closed, list_roles, shown_name
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
-from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
+from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
 from app.workspace.project_view import standing as standing_files
 
@@ -414,7 +414,6 @@ class NativeMixin:
             )
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
-        await self._native_work_scratch(ctx, copy, root, ro)
         view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
         watch.koloni = frozenset(schema["function"]["name"] for schema in offered)
 
@@ -698,23 +697,6 @@ class NativeMixin:
                 "handed none of them (the Models page says why)",
             )
 
-    async def _native_work_scratch(
-        self: "AgentRunner", ctx: Ctx, copy: copies.Copy | None, root: str, ro: bool
-    ) -> None:
-        """Make the folder where Codex's commands keep their temporary files (`koloni.SCRATCH`),
-        where it is not started read-only. In the project it is made with its ignore file
-        (`koloni.scratch`); in a copy the folder alone, as an ignore file there would be one more of
-        its files to take in."""
-        if getattr(ctx.model, "command", "") == "codex" and not ro:
-            # Where its commands keep their temporary files (`run_native`) - KOLONİ's
-            # own making, before the folder is looked at. In a copy the folder alone: an ignore
-            # file there would be one more of its files to take in.
-            if copy is None:
-                await asyncio.to_thread(koloni.scratch, root)
-            else:
-                with contextlib.suppress(OSError):
-                    (Path(root) / koloni.SCRATCH).mkdir(parents=True, exist_ok=True)
-
     async def _native_work_watch(
         self: "AgentRunner",
         ctx: Ctx,
@@ -865,8 +847,7 @@ class NativeMixin:
         its ending."""
         try:
             # Whatever it changed and did not report - or changed just before it
-            # was stopped - is on record too. (Git ignores a scratch it made: `_look`.)
-            koloni.scratch(ctx.folder, made=True)
+            # was stopped - is on record too.
             self._record_found(
                 ctx,
                 transcript,

@@ -1,7 +1,8 @@
 """A2 of the s3a fix round: K1 (`.koloni` is no agent's to change) read words, and a link walked
 around it - `k` an untracked junction to `.koloni` made `rm k/rules.md` and `echo x > k/rules.md` no
-limit. Where a named path LANDS in `.koloni` outside its scratch (`link_reads.landings`) and the
-line is no plain read, it is `KOLONI_REACH` - by the disk, whatever git tracks."""
+limit. Where a named path LANDS anywhere in `.koloni` (`link_reads.landings`; its old scratch too,
+since k-tmp-sil) and the line is no plain read, it is `KOLONI_REACH` - by the disk, whatever git
+tracks."""
 
 import pytest
 
@@ -20,14 +21,17 @@ def k_to_koloni(project_dir):
     unlinked(project_dir / "t")
 
 
-@pytest.mark.parametrize("line", ["rm k/rules.md", "echo x > k/rules.md", "cp a.txt k/rules.md"])
+@pytest.mark.parametrize(
+    "line",
+    ["rm k/rules.md", "echo x > k/rules.md", "cp a.txt k/rules.md", "rm -rf t/x", "echo x > t/a.txt"],
+)
 def test_a_change_through_a_link_into_koloni_is_its_limit(k_to_koloni, line):
     root = k_to_koloni
     assert command_facts.limit_at(line, ".", root=root) == command_facts.KOLONI_REACH
     assert (root / ".koloni" / "rules.md").is_file()
 
 
-@pytest.mark.parametrize("line", ["cat k/rules.md", "rm -rf t/x", "echo x > t/a.txt", "rm src.py"])
-def test_a_read_through_it_or_the_scratch_is_not(k_to_koloni, line):
+@pytest.mark.parametrize("line", ["cat k/rules.md", "cat t/a.txt", "rm src.py"])
+def test_a_read_through_it_or_a_plain_delete_is_not(k_to_koloni, line):
     # (a read goes to the judge, told where it lands: `KOLONI_READ`, `leads`)
     assert command_facts.limit_at(line, ".", root=k_to_koloni) == ""

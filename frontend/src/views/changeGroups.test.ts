@@ -64,7 +64,7 @@ test('each state of a change lands in the group of what you have to do about it,
   ).toEqual(['new', 'deleted'])
 })
 
-test('a copy is one row, by how it stands; git’s files no agent made, the gone, the outside and the scratch each go where they belong', () => {
+test('a copy is one row, by how it stands; git’s files no agent made, the gone and the outside each go where they belong', () => {
   const got = rows({
     agents: [
       agent('r', 'running', { id: 'r' }),
@@ -77,7 +77,6 @@ test('a copy is one row, by how it stands; git’s files no agent made, the gone
       // (one in a copy is its copy's row; a newer one does not hide the project's own record of the file)
       fileChange('b1', 'r', { agent_id: 'c', path: 'b.py', status: 'applied', created_at: '2026-11-07T10:00:00Z' }),
       fileChange('b2', 'r', { agent_id: 'c', path: 'b.py', status: 'in_copy', created_at: '2026-11-07T11:00:00Z' }),
-      fileChange('x', 'r', { path: '.koloni/tmp/x.txt', status: 'proposed' }),
       fileChange('g', 'r', { path: 'g.py', status: 'applied', gone: true }),
       fileChange('p', 'r', { path: 'C:/notes/plan.md', status: 'applied' }),
       // (said no to, then changed again by someone else: git sees it)

@@ -27,7 +27,7 @@ from functools import cached_property
 from pathlib import Path
 
 from app.workspace import (
-    SCRATCH,
+    OWN,
     TREES,
     Workspace,
     WorkspaceError,
@@ -62,9 +62,9 @@ LINKED = frozenset({"node_modules", ".venv", "venv"})
 # An old project's shared folder of its teams (gone in 0.2.1): left out by its path, not its
 # name - the project's own `shared/` folders are copied as any other.
 SHARED = ".koloni/shared"
-# The agents' scratch (`workspace.SCRATCH`) is left out the same way, so what
-# an agent puts there is never offered at Take in - and so are KOLONİ's worktrees and copies in
-# the project's `.koloni/` (`workspace.TREES`): no copy holds another.
+# KOLONİ's own folders in `.koloni/` (`workspace.OWN`: its browser's profiles, screenshots, image
+# copies) are left out the same way, so none is copied or offered at Take in - and so are its
+# worktrees and copies in the project's `.koloni/` (`workspace.TREES`): no copy holds another.
 # The folder that holds every copy, each in a folder of its own (`folder`).
 FOLDER = "copies"
 # A branch's worktree (`make_branch`), and a git-less project's copy (`folder`), in
@@ -72,7 +72,7 @@ FOLDER = "copies"
 WORKTREES = "worktrees"
 EXCLUDED = (f"/.koloni/{WORKTREES}/", f"/.koloni/{FOLDER}/")
 # What of the project's `.koloni/` no copy holds or takes back (`_scan`, `_apart`), by its path.
-_LEFT_OUT = frozenset({SHARED, SCRATCH, *(f".koloni/{name}" for name in TREES)})
+_LEFT_OUT = frozenset({SHARED, *(f".koloni/{name}" for name in (*OWN, *TREES))})
 # The projects, by runtime root (`_runtime_key`), whose `.koloni/` `folders` looks in (`register`:
 # each one a copy is made in, and at the start every one on record, `main.py`).
 _PROJECTS: dict[str, set[str]] = {}

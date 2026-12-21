@@ -1,4 +1,3 @@
-import { inScratch } from '../changes/copies'
 import { Markdown } from '../chat/Markdown'
 import type { ConvState } from '../state/applyEvent'
 import { earlierLinks, messageTime, wentOnIn } from '../topics/topics'
@@ -29,7 +28,7 @@ export function EarlierWork({ state, agentId, open, onToggle, onOpenChange, onSe
   if (links.length === 0) return null
   const files = new Set(
     state.fileChanges
-      .filter(f => links.some(link => link.agent.id === f.agent_id) && !inScratch(f.path))
+      .filter(f => links.some(link => link.agent.id === f.agent_id))
       .map(f => f.path),
   ).size
   return (

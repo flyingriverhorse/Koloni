@@ -139,7 +139,7 @@ def test_the_tool_draws_on_the_stand_in_writes_beside_it_unasked_and_refuses_the
     assert said["d6"] == 'error: format is "png" or "svg"'
     assert next(r for r in snap["runs"] if r["id"] == run_id)["status"] == "completed"
     # (The stand-in's profile is gone with it.)
-    assert not list((project_dir / ".koloni" / "tmp" / "browser" / "diagram").glob("profile-*"))
+    assert not list((project_dir / ".koloni" / "browser" / "diagram").glob("profile-*"))
 
 
 def test_no_chrome_or_edge_is_said_with_what_the_user_can_do(
@@ -310,24 +310,24 @@ def test_the_viewer_is_as_downloaded_and_where_the_server_reads_it():
 
 
 def test_the_diagram_tools_own_profile_is_koloni_s_to_use_and_no_agents_to_read(tmp_path):
-    """k-canli-2a-2: the profile hold made `.koloni/tmp/browser/diagram` a secret to KOLONİ's own
-    look (`project_files._where`), and the tool said "the project's .koloni/tmp is a link". The
+    """k-canli-2a-2: the profile hold made `.koloni/browser/diagram` a secret to KOLONİ's own
+    look (`project_files._where`), and the tool said "the project's .koloni/tmp is a link" (`.koloni/browser` since 0.2.1). The
     hold is on what an agent reads: KOLONİ reaches its scratch; read_file, list_dir and search
     never reach the diagram browser's profile."""
     from app.workspace import project_files
 
-    profile = tmp_path / ".koloni" / "tmp" / "browser" / "diagram" / "profile-ab12"
+    profile = tmp_path / ".koloni" / "browser" / "diagram" / "profile-ab12"
     (profile / "Default").mkdir(parents=True)
     (profile / "Local State").write_text("made-up KEYWORD", encoding="utf-8")
     (profile / "Default" / "Cookies").write_text("made-up KEYWORD", encoding="utf-8")
-    where = project_files._where(tmp_path.resolve(), ".koloni/tmp/browser/diagram")
-    assert where == tmp_path.resolve() / ".koloni" / "tmp" / "browser" / "diagram"
+    where = project_files._where(tmp_path.resolve(), ".koloni/browser/diagram")
+    assert where == tmp_path.resolve() / ".koloni" / "browser" / "diagram"
     ws = Workspace(tmp_path)
-    rel = ".koloni/tmp/browser/diagram/profile-ab12"
+    rel = ".koloni/browser/diagram/profile-ab12"
     for path in (f"{rel}/Local State", f"{rel}/Default/Cookies"):
         with pytest.raises(WorkspaceError, match="browser profile"):
             ws.read_text(path)
     with pytest.raises(WorkspaceError, match="browser profile"):
         ws.list_dir(rel)
-    assert ws.list_dir(".koloni/tmp/browser") == []  # (diagram/ is all of it, never shown)
+    assert ws.list_dir(".koloni/browser") == []  # (diagram/ is all of it, never shown)
     assert ws.search("KEYWORD")[0] == []

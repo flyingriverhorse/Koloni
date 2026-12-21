@@ -95,7 +95,7 @@ def test_the_tools_end_to_end_on_the_stand_in_and_the_screenshot_reaches_user_an
     }
     assert made["browser_open"]["result"] == f"opened {served} - Tiny"
     shot = made["browser_screenshot"]["result"]
-    assert shot.startswith("screenshot saved: .koloni/tmp/browser/shots/")
+    assert shot.startswith("screenshot saved: .koloni/browser/shots/")
     assert "shown to you with your next step" in shot
     rel = browser.SHOT.search(shot)[0]
     assert (project_dir / rel).read_bytes().startswith(b"\x89PNG")
@@ -153,7 +153,7 @@ def test_a_mark_is_clicked_from_the_last_marked_screenshot_and_a_stale_one_is_re
     assert stale in done[1][2] and done[1][1] == "failed"
     assert done[2][2].startswith(
         "marks (for browser_click's mark): 1: button 'Start' (100,100)\n"
-        "screenshot saved: .koloni/tmp/browser/shots/"
+        "screenshot saved: .koloni/browser/shots/"
     )
     assert stale in done[3][2] and done[3][1] == "failed"  # (one mark only)
     assert done[4][1:] == ("succeeded", f"clicked mark 1 at (100, 100); now at {served} - Tiny")
@@ -205,13 +205,13 @@ def test_what_is_not_this_machines_preview_is_refused(tmp_path):
         "http://localhost:abc/": "no port that can be read",
         # (re-review: the browser's own profile is no page; its screenshots are)
         # (G37: refused where every tool of an agent's is - `Workspace.koloni_s`)
-        ".koloni/tmp/browser/profile-a/Default/Cookies": "KOLONİ's browser profile",
+        ".koloni/browser/profile-a/Default/Cookies": "KOLONİ's browser profile",
     }
-    (tmp_path / ".koloni/tmp/browser/profile-a/Default").mkdir(parents=True)
-    (tmp_path / ".koloni/tmp/browser/profile-a/Default/Cookies").write_text("x")
-    (tmp_path / ".koloni/tmp/browser/shots").mkdir()
-    (tmp_path / ".koloni/tmp/browser/shots/a.png").write_text("x")
-    assert browser.allowed(".koloni/tmp/browser/shots/a.png", ws, closed).endswith("/shots/a.png")
+    (tmp_path / ".koloni/browser/profile-a/Default").mkdir(parents=True)
+    (tmp_path / ".koloni/browser/profile-a/Default/Cookies").write_text("x")
+    (tmp_path / ".koloni/browser/shots").mkdir()
+    (tmp_path / ".koloni/browser/shots/a.png").write_text("x")
+    assert browser.allowed(".koloni/browser/shots/a.png", ws, closed).endswith("/shots/a.png")
     for url, why in refused.items():
         with pytest.raises(browser.BrowserError, match=why):
             browser.allowed(url, ws, closed)
@@ -286,10 +286,10 @@ def test_a_browser_that_is_starting_keeps_its_profile_from_another_agents_sweep(
     not hasattr(__import__("_winapi"), "CreateJunction") if os.name == "nt" else False,
     reason="no junctions",
 )
-def test_a_scratch_that_is_a_link_starts_no_browser(
+def test_a_browser_folder_that_is_a_link_starts_no_browser(
     fake, make_client, wait_run, project_dir, tmp_path
 ):
-    """Security review 9: a junction at .koloni/tmp would put the profile and the shots
+    """Security review 9: a junction at .koloni/browser would put the profile and the shots
     outside the project."""
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
@@ -297,17 +297,17 @@ def test_a_scratch_that_is_a_link_starts_no_browser(
     if os.name == "nt":
         import _winapi
 
-        _winapi.CreateJunction(str(elsewhere), str(project_dir / ".koloni" / "tmp"))
+        _winapi.CreateJunction(str(elsewhere), str(project_dir / ".koloni" / "browser"))
     else:
-        (project_dir / ".koloni" / "tmp").symlink_to(elsewhere)
+        (project_dir / ".koloni" / "browser").symlink_to(elsewhere)
     client, _model = make_client([step(call("browser_read", {}, "b1")), text("done")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id, timeout=15)
     assert _calls(client, cid)["browser_read"]["result"] == (
-        "error: the project's .koloni/tmp is a link: the browser is not started there"
+        "error: the project's .koloni/browser is a link: the browser is not started there"
     )
     assert list(elsewhere.iterdir()) == []
-    os.rmdir(project_dir / ".koloni" / "tmp") if os.name == "nt" else None
+    os.rmdir(project_dir / ".koloni" / "browser") if os.name == "nt" else None
 
 
 def test_a_page_that_reads_like_orders_is_said_to_be_data(fake, make_client, wait_run, project_dir):
@@ -337,9 +337,9 @@ def test_the_browser_ends_with_its_agent_and_its_profile_goes(
     wait_run(client, cid, run_id, timeout=15)
     runner = client.app.state.runner
     until(client, cid, lambda _snap: not runner._browsers and not runner._browser_closing)
-    profiles = list((project_dir / ".koloni" / "tmp" / "browser").glob("profile-*"))
+    profiles = list((project_dir / ".koloni" / "browser").glob("profile-*"))
     assert profiles == []
-    assert (project_dir / ".koloni" / "tmp" / "browser").is_dir()
+    assert (project_dir / ".koloni" / "browser").is_dir()
 
 
 @pytest.fixture

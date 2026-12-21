@@ -35,7 +35,7 @@ from app.teams.record import TURNED_DOWN
 from app.teams.roles import shown_name
 from app.teams.team import quoted
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
-from app.workspace import in_scratch, unified_diff
+from app.workspace import in_trees, unified_diff
 
 DAYS = 30  # an agent that ended longer ago is not handed on
 MOST = 3  # agents handed on to one
@@ -292,7 +292,7 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
         .where(FileChange.agent_id == agent.id)
         .order_by(FileChange.created_at, FileChange.id)
     ):
-        if not in_scratch(change.path):
+        if not in_trees(change.path):
             last[change.path] = change
     lines = []
     # shortcut: a path's last change speaks for it - one rejected after an earlier one of the
@@ -493,8 +493,8 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
     `Hello.py` and `hello.py` are two files here; fold the case if a user misses one.
     shortcut: reads are not listed - a read is a tool call whose path sits in its JSON
     arguments, found only by scanning them; record reads by path first."""
-    if in_scratch(rel):
-        return None  # (the agents' scratch: on record for its undo alone)
+    if in_trees(rel):
+        return None  # (KOLONİ's trees: on record for its undo alone)
     rows = session.execute(
         select(FileChange, Agent, Conversation)
         .join(Agent, Agent.id == FileChange.agent_id)
@@ -529,7 +529,7 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
     wrote what is in the file now: the user, or a command, may have changed it since.
     shortcut: the first `LAST_ON_MOST` paths alone; and the path as the agent wrote it, exactly
     (`on_file`)."""
-    asked = [path for path in paths[:LAST_ON_MOST] if not in_scratch(path)]
+    asked = [path for path in paths[:LAST_ON_MOST] if not in_trees(path)]
     if not asked:
         return {}
     rows = session.execute(

@@ -525,17 +525,20 @@ def test_a_secret_in_the_command_or_the_agents_program_is_masked_before_the_judg
     assert SECRET not in prompt and prompt.count(raw.HIDDEN) >= 3
 
 
-def test_a_script_in_the_scratch_is_shown_only_as_an_agent_wrote_it(judging, wait_run, project_dir):
-    # (0.1.10: one there no write of an agent's made - `curl -o .koloni/tmp/x.py`, a command's
-    # output, a fetched page - is no action of an agent's: its path, never its text)
-    scratch = project_dir / ".koloni" / "tmp"
-    scratch.mkdir(parents=True)
-    (scratch / "x.py").write_text("print('SCRATCH-7731')\n", encoding="utf-8")
+def test_a_program_no_agent_wrote_is_judged_and_its_text_shown_only_as_an_agent_wrote_it(
+    judging, wait_run, project_dir
+):
+    # (0.1.10: one no write of an agent's made - `curl -o tmp/x.py`, a command's output, a fetched
+    # page - is no action of an agent's. Until 0.2.1 such a file in the agents' scratch was shown by
+    # its path; since k-tmp-sil it is as any of the project's: judged, as `python` is no ordinary
+    # line, and no text of it shown)
+    (project_dir / "tmp").mkdir()
+    (project_dir / "tmp" / "x.py").write_text("print('FETCHED-7731')\n", encoding="utf-8")
     client, _lead, judge, _executor = judging(
         [
-            cmd("python .koloni/tmp/x.py", id="k1"),
-            write(".koloni/tmp/y.py", "print('MINE-7731')\n"),
-            cmd("python .koloni/tmp/y.py", id="k2"),
+            cmd("python tmp/x.py", id="k1"),
+            write("tmp/y.py", "print('MINE-7731')\n"),
+            cmd("python tmp/y.py", id="k2"),
             text("done"),
         ],
         [said("fine")] * 2,
@@ -544,9 +547,8 @@ def test_a_script_in_the_scratch_is_shown_only_as_an_agent_wrote_it(judging, wai
     _, cid, run_id = go(client, project_dir)
     wait_run(client, cid, run_id)
     first, second = (one[0]["content"] for one in judge.calls)
-    assert "SCRATCH-7731" not in first and "its text is not shown" in first
-    assert '{"path": ".koloni/tmp/x.py"}' in first
-    shown = json.dumps({"path": ".koloni/tmp/y.py", "text": "print('MINE-7731')\n"})
+    assert json.dumps("python tmp/x.py") in first and "FETCHED-7731" not in first
+    shown = json.dumps({"path": "tmp/y.py", "text": "print('MINE-7731')\n"})
     assert shown in second
 
 
@@ -1199,47 +1201,6 @@ def test_a_link_set_elsewhere_while_the_judge_looked_is_not_run(judging, wait_ru
     (refused,) = wait_run(client, cid, run_id)["commands"]
     assert (refused["status"], refused["judged"]["why"]) == ("refused", CHANGED)
     assert refused["judged"]["not_run"] is True and executor.started == []
-
-
-def test_a_delete_only_in_the_scratch_is_judged_as_any_line_not_as_a_harm(
-    judging, wait_run, project_dir
-):
-    # (Q4, as at c5eac1fed: a delete only in the agents' scratch, `.koloni/tmp/`, run at the
-    # project's root is no harm - `scratch_delete_only` - judged as any line is: its "fine" kept for
-    # the turn. Any other delete is a harm: its "fine" never kept, it is asked each time)
-    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
-    scratch, build = "rm -rf .koloni/tmp/w2", "rm -rf build"
-    client, _lead, judge, executor = judging(
-        [cmd(scratch, id="k1"), cmd(scratch, id="k2"), cmd(build, id="k3"), cmd(build, id="k4")]
-        + [text("done")],
-        [said("fine")] * 4,
-        [Script([])] * 4,
-    )
-    _, cid, run_id = go(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    asked = [one[0]["content"] for one in judge.calls]
-    assert [json.dumps(scratch) in one for one in asked] == [True, False, False]
-    assert [c["status"] for c in snap["commands"]] == ["exited"] * 4
-
-
-def test_a_clis_delete_only_in_the_scratch_at_the_root_is_judged_as_any_line(
-    native_app,  # noqa: F811
-    wait_run,
-    project_dir,
-    monkeypatch,
-):
-    # (Q4, as at c5eac1fed, in a CLI's own shell too: Codex names its folder - the project's root
-    # - so a delete only in the scratch is no harm there, its "fine" kept for the turn)
-    from tests.test_native_agent import start as start_native
-    from tests.turn_helpers import judge_says
-
-    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
-    line = "rm -rf .koloni/tmp/w2"
-    asked = judge_says(monkeypatch, "fine")
-    client, provider, _ = native_app([{"run": line, "cwd": str(project_dir)}] * 2 + [{"say": "ok"}])
-    cid, run_id = start_native(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert asked == [line] and [c["status"] for c in snap["commands"]] == ["exited"] * 2
 
 
 FAR = "\\\\.\\C:\\koloni-far-look" if sys.platform == "win32" else "//koloni-far-look/s/x"

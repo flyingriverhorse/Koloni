@@ -1,9 +1,9 @@
-"""KOLONİ's browser keeps its profile - cookies, saved logins, `Local State`'s key - in the agents'
-scratch (`AgentRunner._scratch_folder`: `.koloni/tmp/browser/profile-<agent>`), its screenshots
-beside it in `shots/` (G36, G37: a search read it, a refusal named its `Login Data`). No tool of an
-agent's opens it (`Workspace.koloni_s`); a command naming it is asked as a secret's
-(`secret_in_project`, `commands._secret_path`), and so is a CLI's own search or listing that
-reaches it (`reached`). Imports nothing of `app.workspace`, which imports it."""
+"""KOLONİ's browser keeps its profile - cookies, saved logins, `Local State`'s key - in its own
+folder in the project (`AgentRunner._own_folder`: `.koloni/browser/profile-<agent>`), its
+screenshots beside it in `shots/` (G36, G37: a search read it, a refusal named its `Login
+Data`). No tool of an agent's opens it (`Workspace.koloni_s`); a command naming it is asked as a
+secret's (`secret_in_project`, `commands._secret_path`), and so is a CLI's own search or listing
+that reaches it (`reached`). Imports nothing of `app.workspace`, which imports it."""
 
 import fnmatch
 
@@ -20,7 +20,7 @@ def reached(folder: str, profile: str, glob: object = None) -> bool:
     """Whether a CLI's own search or listing of `folder` (the project's path, `/` between parts,
     "." its root) reads the profile at `profile` (one of `secret_files`): the profile lies below it
     past no hidden folder - the CLIs' own tools pass one by (measured on Claude Code's Grep: a
-    search of the project's root reads none of it; `.koloni/tmp` read all) - or its `glob` names
+    search of the project's root reads none of it; `.koloni/browser` read all) - or its `glob` names
     into it (`.koloni/**`, `**/Cookies`: ripgrep's glob may take a hidden file). A glob that names
     neither `.koloni` nor one of its files (`**/*.py`, `*`) is none."""
     folder, profile = folder.casefold().strip("/"), profile.casefold()
@@ -43,8 +43,14 @@ def reached(folder: str, profile: str, glob: object = None) -> bool:
 
 def browser_own(parts: list[str]) -> bool:
     """Whether a path's parts (`_name`d) lead into KOLONİ's browser profile - in a worktree's own
-    scratch too: anything of `.koloni/tmp/browser/` but its screenshots (`toolbox.browser`'s)."""
+    `.koloni/` too: anything of `.koloni/browser/` but its screenshots (`toolbox.browser`'s).
+    shortcut: and of `.koloni/tmp/browser/`, where a KOLONİ before 0.2.1 kept it - a profile left
+    by a killed KOLONİ sits in users' projects still, its cookies with it; drop it once none is
+    likely."""
     return any(
-        parts[at : at + 3] == [".koloni", "tmp", "browser"] and parts[at + 3] != "shots"
-        for at in range(len(parts) - 3)
+        part == ".koloni"
+        and parts[at + 1 : at + 1 + len(place)] == place
+        and parts[at + 1 + len(place) :][:1] not in ([], ["shots"])
+        for at, part in enumerate(parts)
+        for place in (["browser"], ["tmp", "browser"])
     )

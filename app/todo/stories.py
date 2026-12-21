@@ -30,7 +30,7 @@ from app.llm import raw
 from app.shell.commands import OutputMask, secret_values
 from app.teams.team import quoted
 from app.todo import topics
-from app.workspace import in_scratch
+from app.workspace import in_trees
 
 log = logging.getLogger(__name__)
 PRIORITIES = ("high", "normal", "low")
@@ -759,7 +759,7 @@ def turn_notes(session: Session, run: Run, task: BacklogTask, said: str) -> None
         .where(FileChange.run_id == run.id, FileChange.status == "applied")
         .order_by(FileChange.created_at)
     )
-    files = list(dict.fromkeys(path for path in paths if not in_scratch(path)))[:5]
+    files = list(dict.fromkeys(path for path in paths if not in_trees(path)))[:5]
     ours = [("result", f"“{task.title}” — {how}")] if how else []
     ours += [("file", f"“{task.title}” changed {', '.join(files)}")] if files else []
     add_notes(story, ours, "KOLONİ", pass_env)
@@ -802,7 +802,7 @@ def summary_lines(session: Session, story: Story, but: str, pass_env: str | None
     files = [
         quoted(path)
         for path in dict.fromkeys(paths)
-        if not in_scratch(path) and not injection.scan(path)
+        if not in_trees(path) and not injection.scan(path)
     ][:10]
     lines = [SUMMARY.format(tasks="; ".join(said))]
     lines += [SUMMARY_FILES.format(files=", ".join(files))] if files else []

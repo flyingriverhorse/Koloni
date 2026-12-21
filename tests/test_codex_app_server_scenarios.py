@@ -701,20 +701,20 @@ def test_a_command_is_judged_in_the_folder_it_is_said_to_run_in_even_at_full_aut
     assert answers(native_app) == [(RUN, DECLINE), (RUN, DECLINE)]
 
 
-def test_work_in_the_scratch_runs_unasked_where_the_cli_names_its_cwd_a_climb_from_it_waits(
+def test_where_the_cli_names_its_cwd_a_line_is_judged_from_there(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
 ):
-    # (Codex names where each command runs: its `cd` into the scratch, or a cwd there, is no
-    # card - and a line that then leaves it is judged from there, a card.)
-    work = project_dir / ".koloni" / "tmp" / "work"
+    # (Codex names where each command runs: a line is judged from its cwd - one that climbs out of
+    # the project from there is judged so, and refused.)
+    work = project_dir / "work"
     work.mkdir(parents=True)
     climb = "echo x > ../../rules.md"
     client, provider, _ = native_app(
         [
-            {"run": "cd .koloni/tmp/work; python x.py", "cwd": str(project_dir)},
+            {"run": "cd work; python x.py", "cwd": str(project_dir)},
             {"run": "python x.py", "cwd": str(work)},
             {"run": climb, "cwd": str(work)},
             {"say": "ok"},
@@ -726,28 +726,23 @@ def test_work_in_the_scratch_runs_unasked_where_the_cli_names_its_cwd_a_climb_fr
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, ACCEPT), (RUN, DECLINE)]
 
 
-def test_codexs_recursive_delete_in_the_scratch_is_no_harm_where_it_says_it_runs_at_the_root(
+def test_codexs_delete_in_koloni_tmp_is_not_run_whatever_its_cwd(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
 ):
-    # (live: the exemption was KOLONİ's own commands' alone. Codex names its cwd: at the root
-    # the delete is free; in a folder below it is another path, and asked.)
-    for name in (".koloni/tmp/w2", "src"):
-        (project_dir / name).mkdir(parents=True)
-    below = "rm -r .koloni/tmp/w2"
+    # (k-tmp-sil: from B-336 to 0.2.1 a delete in the agents' scratch at the root was free; now
+    # `.koloni/tmp` is `.koloni`, a code limit - the judge is not asked)
+    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
     client, provider, _ = native_app(
-        [
-            {"run": "rm -rf .koloni/tmp/w2", "cwd": str(project_dir)},
-            {"run": below, "cwd": str(project_dir / "src")},
-            {"say": "ok"},
-        ]
+        [{"run": "rm -rf .koloni/tmp/w2", "cwd": str(project_dir)}, {"say": "ok"}]
     )
-    judge_says(monkeypatch, "refuse", only=[below])
+    asked = judge_says(monkeypatch, "fine")
     cid, run_id = start(client, project_dir, provider)
     wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]
+    assert answers(native_app) == [(RUN, DECLINE)] and asked == []
+    assert (project_dir / ".koloni" / "tmp" / "w2").is_dir()
 
 
 def test_a_projects_own_path_is_not_judged_as_a_protected_folder(

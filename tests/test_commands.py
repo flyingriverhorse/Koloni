@@ -597,7 +597,7 @@ def test_a_rule_never_covers_an_option_past_it_that_runs_fetches_or_writes_outsi
     "command, offered",
     [
         ("python -m pytest -p x", ""),
-        ("python -m pytest --basetemp=.koloni/tmp/x", ""),
+        ("python -m pytest --basetemp=out/x", ""),
         ("go test ./... -exec x", ""),
         ("python -m pytest -q", "python -m pytest"),
         ("npx eslint src", "npx eslint"),
@@ -623,10 +623,9 @@ def test_no_rule_is_offered_that_would_not_cover_its_own_line(command, offered):
     ],
 )
 def test_a_basetemp_is_a_delete(command):
-    """pytest empties --basetemp's folder first - on its line, in addopts or PYTEST_ADDOPTS; but
-    the agents' scratch."""
+    """pytest empties --basetemp's folder first - on its line, in addopts or PYTEST_ADDOPTS (the
+    agents' scratch, free until 0.2.1, is no more)."""
     assert harms(command).startswith("Deletes the folder given to pytest's --basetemp")
-    assert harms("python -m pytest --basetemp=.koloni/tmp/x") == ""
 
 
 @pytest.mark.parametrize(

@@ -320,7 +320,6 @@ from app.workspace import (
     home_of,
     is_kept_code,
     judged_in,
-    koloni,
     listed_folder,
     project_map,
     project_view,
@@ -2648,18 +2647,14 @@ class AgentRunner(
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         judged = await self._limited(command, ".", root=ws.root) or await self._risk_judged(
-            ctx, command, ".", ws.root, context, exempt=False, scratch=str(ws.root)
+            ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
             raise _GateRefused(refused_by_rule(judged, command))
         args = {"command": command, "cwd": "."}
-        try:
-            status, said = await self.commands.run(
-                ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
-            )
-        finally:
-            if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
-                koloni.scratch(ctx.folder, made=True)
+        status, said = await self.commands.run(
+            ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
+        )
         with self._factory() as session:
             # The newest of its call's: the merge check runs under its agent's own call, once
             # for each check. (The command as `plan_command` records it.)
@@ -3324,7 +3319,6 @@ class AgentRunner(
                 place or ws.root,
                 context,
                 exempt=unasked or free,
-                scratch=None if owner else ctx.root,  # (a scratch delete: no harm - Q4)
             )
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
@@ -3342,24 +3336,20 @@ class AgentRunner(
             ctx, planned.command, place, planned.cwd_rel, bool(owner), found, judged
         )
         started_ns = time.time_ns()
-        try:
-            status, output = await self.commands.run(
-                run_id,
-                cid,
-                ctx.agent_id,
-                ws,
-                call_id,
-                args,
-                ask=not unasked,
-                where=in_copy if owner else None,
-                web_off=bool(web_off),
-                judgement=judged,
-                disposable=found,
-                seen=made.root if made else None,  # (the copy the judge looked at, made)
-            )
-        finally:
-            if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
-                koloni.scratch(ctx.folder, made=True)
+        status, output = await self.commands.run(
+            run_id,
+            cid,
+            ctx.agent_id,
+            ws,
+            call_id,
+            args,
+            ask=not unasked,
+            where=in_copy if owner else None,
+            web_off=bool(web_off),
+            judgement=judged,
+            disposable=found,
+            seen=made.root if made else None,  # (the copy the judge looked at, made)
+        )
         if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
             output += await self._upstream_said(self._went(ctx, call_id=call_id))
         # What it made (where it ran: its line's copy, made by this very command
@@ -3470,8 +3460,6 @@ class AgentRunner(
             status, output = await self._mcp_call(
                 ctx, call_id, request.name, *found, request.arguments, args
             )
-            if ctx.root:  # (a server may make the scratch by its full path)
-                koloni.scratch(ctx.root, made=True)
         else:
             raise ToolError(f"unknown tool: {request.name}")
         return status, output
@@ -4074,10 +4062,6 @@ class AgentRunner(
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
             self._saw(ctx, ws, planned.path)
-            if copy is None:
-                # (A write that made the scratch: git ignores it from now. The
-                # write stays on record for its card and undo; no list of the turn's shows it.)
-                koloni.scratch(ctx.folder, made=True)
             # (In a copy: beside a CLI that works in the same one, as a sub-agent may.)
             await self._seen_by_watchers(ctx, {planned.path}, copy)
         return self._write_said(ctx, planned, outcome, failure, copy, owner)
@@ -4196,11 +4180,10 @@ class AgentRunner(
         command = browser.find_browser()
         if command is None:
             raise ToolError(diagram.NO_BROWSER)
-        koloni.scratch(ctx.folder)  # (as the browser tools: made here, not as the agent opens)
         try:
             data = await diagram.draw(
                 command,
-                self._scratch_folder(ctx, "browser/diagram", "nothing is drawn there"),
+                self._own_folder(ctx, "browser/diagram", "nothing is drawn there"),
                 call_id,
                 xml,
                 format,

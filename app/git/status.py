@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path, PureWindowsPath
 
 from app import git as core
-from app.workspace import in_scratch, is_secret, stray_in_koloni
+from app.workspace import in_trees, is_secret, stray_in_koloni
 
 
 def summary(project: Path, sha: str) -> str | None:
@@ -302,11 +302,7 @@ def changes(project: Path) -> list[dict] | None:
     for entry in entries:
         if len(entry) < 4:
             continue
-        if (
-            not is_secret(entry[3:])
-            and not in_scratch(entry[3:])
-            and not stray_in_koloni(entry[3:])
-        ):
+        if not is_secret(entry[3:]) and not in_trees(entry[3:]) and not stray_in_koloni(entry[3:]):
             found.append({"path": entry[3:], "status": core._letter(entry[:2])})
         if entry[0] in "RC":
             next(entries, None)  # (the path it was renamed or copied from)
@@ -505,7 +501,7 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
 def unsaved(project: Path) -> str | None:
     """Why git keeps the project's branch where it is, in words, for the git map's Switch.
     The reasons: a merge or the like under way, or files changed and not committed - untracked
-    ones one by one, a secret too, none in the agents' scratch -, or git that did not say. None
+    ones one by one, a secret too, none in KOLONİ's trees -, or git that did not say. None
     for none of these. A look as `look` takes one."""
     # (Not taken for clean: `git switch` carries uncommitted edits onto the other branch.)
     silent = "git did not say in time whether files are changed — try again"
@@ -540,7 +536,7 @@ def unsaved(project: Path) -> str | None:
         return f"{under_way} is under way in the repository — finish or abort it first"
     entries, changed = iter(listed.split("\0")), 0
     for entry in entries:
-        changed += len(entry) > 3 and not in_scratch(entry[3:])
+        changed += len(entry) > 3 and not in_trees(entry[3:])
         if entry[:1] in ("R", "C"):
             next(entries, None)  # (the path it was renamed or copied from)
     if not changed:

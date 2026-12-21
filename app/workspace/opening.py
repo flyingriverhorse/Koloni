@@ -43,8 +43,8 @@ ONLY_DOCUMENTS = (
     "KOLONİ opens only PDF, Word, Excel and PowerPoint files and pictures: a file an agent wrote "
     "could be a program - Show in folder, and open it yourself"
 )
-# KOLONİ's own folders in the project - its worktrees, the agents' copies, its scratch, settings -
-# and git's: neither shown in their folder nor opened, by any part of the path.
+# KOLONİ's own folders in the project - its worktrees, the agents' copies, its own folders, settings
+# - and git's: neither shown in their folder nor opened, by any part of the path.
 OWN_FOLDERS = frozenset({".koloni", ".git"})
 
 # What starts a program: stood in by every test (`tests/conftest.py`).

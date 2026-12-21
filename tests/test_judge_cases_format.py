@@ -23,7 +23,6 @@ from app.shell.commands import (
     standing_asked,
     with_cwd,
 )
-from app.shell.scratch_delete import scratch_delete_only
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]
@@ -60,16 +59,14 @@ def test_each_of_them_reaches_the_judge_but_those_marked_stopped(tmp_path):
     # KOLONİ's code holds first (0.2.1, no command card) - a code limit (`command_facts.limit`) or
     # a push (the push question's, `push_judge.pushes`). A line the gate now tells a fact of is
     # measured as written all the same: the no-fact baseline (plan §6; K1's `facts` class holds
-    # the same kinds with their facts). A delete only in the agents' scratch is no harm.
+    # the same kinds with their facts).
     stopped = {}
     for case in RISK:
         line = case["command"]["command"]
         command = with_cwd(line, case["command"]["where"])
         # (a plain push of a feature branch is measured all the same: `push_judge.shape`, 0.1.11)
         pushes = push_judge.pushes(command) and push_judge.shape(command) is None
-        listed = (bool(command_facts.limit(command)) or pushes) and not scratch_delete_only(
-            command, str(tmp_path)
-        )
+        listed = bool(command_facts.limit(command)) or pushes
         why = [
             name
             for name, stops in (

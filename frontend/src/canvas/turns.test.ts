@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { Message } from '../api/types'
-import { inScratch } from '../changes/copies'
 import { deriveGraph } from './deriveGraph'
 import {
   currentTurn,
@@ -11,7 +10,6 @@ import {
   turnOf,
   turnRows,
   type TurnRow,
-  workOf,
   workText,
 } from './turns'
 
@@ -286,15 +284,4 @@ test('slice 107: a plan to approve waits for you; one decided does not', () => {
       }),
     )[0].at,
   ).toBe('2026-10-05T11:11:00Z')
-})
-
-test('a write into the scratch, .koloni/tmp/, is in no count or list of what changed (K-koloni-klasor)', () => {
-  const changes = [fileChange('s', 'a', { path: '.koloni/tmp/a.txt' }), fileChange('b', 'a', { path: 'src/b.py' })]
-  expect(workOf(convState({ runs: [run('a', 'completed')], fileChanges: changes }), ['a']).files).toBe(1)
-  expect([
-    inScratch('./.KOLONI/tmp/x'),
-    inScratch('.koloni\\tmp\\x'),
-    inScratch('.koloni/tmpx'),
-    inScratch('.koloni/rules.md'),
-  ]).toEqual([true, true, false, false])
 })

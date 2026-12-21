@@ -53,7 +53,7 @@ from app.shapes.serialize import (
 from app.teams import board
 from app.teams.roles import shown_name
 from app.todo import backlog
-from app.workspace import in_scratch
+from app.workspace import in_trees
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -701,7 +701,7 @@ class RecordMixin:
                         .where(FileChange.run_id == run_id, FileChange.status == "applied")
                         .order_by(FileChange.created_at)
                     )
-                    if not in_scratch(path)
+                    if not in_trees(path)
                 )
             )
             note = board.continuation(

@@ -170,20 +170,21 @@ def test_stop_on_a_command_of_codexs_own_ends_its_turn(
     assert snap["commands"][0]["status"] == "killed"
 
 
-def test_codexs_commands_keep_their_temporary_files_in_the_scratch(
+def test_codexs_commands_keep_the_temporary_folder_they_are_given(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # B-358: its sandbox writes only in the folder it works in; tempfile went to %TEMP%.
+    # B-358 pointed its TMP / TEMP / TMPDIR into the project's `.koloni/tmp` (its sandbox writes
+    # only in its folder; never measured live). k-tmp-sil: it runs with the environment it has, as
+    # in the user's own terminal; KOLONİ makes no folder in the project for it.
     client, provider, _ = native_app([{"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    temp = project_dir / ".koloni" / "tmp"
-    assert temp.is_dir()
-    assert native_app.record()["temp"] == [str(temp)] * 3
-    assert snap["tool_calls"] == []  # (KOLONİ's own making: nothing the CLI changed)
+    assert not (project_dir / ".koloni").exists()
+    assert not [one for one in native_app.record()["temp"] if one and str(project_dir) in one]
+    assert snap["tool_calls"] == []
 
 
 def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, project_dir, gate):
@@ -218,7 +219,7 @@ def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, projec
     wait_run(client, cid, run_id)
 
 
-def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
+def test_codex_in_a_copy_gets_nothing_more_to_take_in(
     native_app,
     wait_run,
     project_dir,
@@ -240,8 +241,8 @@ def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
     taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
     assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert (project_dir / "made.txt").exists()
-    # B-358: neither the copy's scratch nor an ignore file of it came in (the project's `.koloni/`
-    # may hold KOLONİ's copies: K-koloni-alan).
+    # B-358: no `.koloni/tmp` nor an ignore file of it came in (the project's `.koloni/` may hold
+    # KOLONİ's copies: K-koloni-alan).
     assert not (project_dir / ".koloni" / "tmp").exists()
     assert not (project_dir / ".koloni" / ".gitignore").exists()
     assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("made.txt", "merged")]

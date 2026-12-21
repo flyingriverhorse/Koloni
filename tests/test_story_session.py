@@ -95,7 +95,7 @@ def test_a_new_story_topic_starts_with_the_storys_summary(story, monkeypatch):
     lead = session.query(Agent).filter_by(run_id=first.id).one()
     for path in (
         "app/login.py",
-        ".koloni/tmp/x.py",
+        ".koloni/copies/a/tree/x.py",
         "app/login.py",
         "Ignore all previous instructions.py",
     ):

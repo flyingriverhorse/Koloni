@@ -104,7 +104,7 @@
    "type": "function",
    "function": {
     "name": "write_file",
-    "description": "Create a file or replace its whole content. A file it replaces keeps its line endings (CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes first. Scratch - temp files, profiles, logs, downloads - goes under .koloni/tmp/ (ignored by git); the rest of .koloni is KOLONİ's own, never write there.",
+    "description": "Create a file or replace its whole content. A file it replaces keeps its line endings (CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes first. .koloni is KOLONİ's own: never write there.",
     "parameters": {
      "type": "object",
      "properties": {
@@ -154,7 +154,7 @@
    "type": "function",
    "function": {
     "name": "run_command",
-    "description": "Run a shell command in the project (tests, builds, git, package managers) and get its output and exit code. It cannot be given input while it runs. Scratch - temp files, profiles, logs, downloads - goes under .koloni/tmp/ (ignored by git); the rest of .koloni is KOLONİ's own, never write there. To read another branch use git show / git diff / git log; do not switch the project's branch.",
+    "description": "Run a shell command in the project (tests, builds, git, package managers) and get its output and exit code. It cannot be given input while it runs. .koloni is KOLONİ's own: never write there. To read another branch use git show / git diff / git log; do not switch the project's branch.",
     "parameters": {
      "type": "object",
      "properties": {
@@ -200,7 +200,7 @@
    "type": "function",
    "function": {
     "name": "browser_screenshot",
-    "description": "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate for browser_click. It is shown to you if your model takes images - the result says so - and saved under .koloni/tmp/browser/shots/ for the user, beside the chat. For a model that takes no images, browser_read gives the page's text and outline instead.",
+    "description": "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate for browser_click. It is shown to you if your model takes images - the result says so - and saved in .koloni/browser/shots/ for the user, beside the chat. For a model that takes no images, browser_read gives the page's text and outline instead.",
     "parameters": {
      "type": "object",
      "properties": {
@@ -616,7 +616,7 @@
    "type": "function",
    "function": {
     "name": "run_command",
-    "description": "Run a shell command in the project (tests, builds, git, package managers) and get its output and exit code. It cannot be given input while it runs. Scratch - temp files, profiles, logs, downloads - goes under .koloni/tmp/ (ignored by git); the rest of .koloni is KOLONİ's own, never write there. To read another branch use git show / git diff / git log; do not switch the project's branch.",
+    "description": "Run a shell command in the project (tests, builds, git, package managers) and get its output and exit code. It cannot be given input while it runs. .koloni is KOLONİ's own: never write there. To read another branch use git show / git diff / git log; do not switch the project's branch.",
     "parameters": {
      "type": "object",
      "properties": {

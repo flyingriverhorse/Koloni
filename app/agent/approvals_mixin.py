@@ -60,7 +60,6 @@ from app.shell.commands import (
     switches_branch,
     with_cwd,
 )
-from app.shell.scratch_delete import scratch_delete_only
 from app.shell.web_reach import web_off_reason
 from app.teams.team import reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
@@ -261,21 +260,13 @@ class ApprovalsMixin:
             held = project_id and branch_held(session, project_id, ctx.run_id, copies=True)
         return f"switches the branch under {held[0]}'s work" if held else ""
 
-    def _harm_asks(
-        self: "AgentRunner", ctx: Ctx, plain: str, cwd: object = None, scratch_of: str | None = None
-    ) -> str:
+    def _harm_asks(self: "AgentRunner", ctx: Ctx, plain: str, cwd: object = None) -> str:
         """Why a command waits for the user at every level; "" for none: its harm (`harms`: it
         deletes or overwrites, opens a secret file, names `.koloni` or another file that steers
         later turns, or sends something off this machine) - at Full auto too, by the user's rule
-        that nothing else asks there, though there an instruction file alone is no harm; and a
-        delete only in the project's scratch folder is none (`scratch_delete_only`). `plain` runs
-        in `cwd` (run_command's), as `with_cwd` judges it. `scratch_of`: the folder the command
-        runs in, where a delete only in its scratch is no harm to ask about; None, not a copy's
-        nor a CLI's own."""
-        command = with_cwd(plain, cwd)
-        if scratch_delete_only(command, scratch_of):
-            return ""
-        return harms(command, False)
+        that nothing else asks there, though there an instruction file alone is no harm. `plain`
+        runs in `cwd` (run_command's), as `with_cwd` judges it."""
+        return harms(with_cwd(plain, cwd), False)
 
     async def _runs_as_patch(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", arguments: str
@@ -613,16 +604,6 @@ class ApprovalsMixin:
         # folder. One out of it is judged as the CLI gave it, and the judge told so.)
         at = (cwd if where is None else where) if isinstance(cwd, str) and cwd else unnamed
         at = None if far else at
-        # (Live: `rm -rf .koloni/tmp/w2` of Claude Code's Bash asked, where KOLONİ's own
-        # command did not. A delete only in the scratch is no harm where it is known to run at
-        # the project's own root - not a copy's, nor a cwd the model wrote. Nor Copilot's in a
-        # new shell: 1.0.67 has no sandbox, and a link a script makes there after the look is
-        # followed - `scratch_delete_only`.)
-        scratch_of = (
-            str(root)
-            if at in ("", ".") and copy is None and not claimed and (not new_shell)
-            else None
-        )
         if where is None:
             facts.append(context_fact("outside", CWD_ELSEWHERE, names=[str(cwd)]))
         # One that names a folder to read in only by its full path: the judge is told.
@@ -682,7 +663,6 @@ class ApprovalsMixin:
             exempt=free,
             known=at is not None and not claimed,
             cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
-            scratch=scratch_of,
         )
         call_id = self._note(ctx, transcript, "run_command", noted, None, None, parent=under)
         await self._why_on(ctx, call_id, command, None if claimed else at, seen, "", judged)
@@ -698,8 +678,8 @@ class ApprovalsMixin:
             # (`ClaudeNativeClient.cwd_from`, measured), and Copilot's in a new shell; None for
             # one whose shell may stand anywhere: its PowerShell and Monitor, Codex or agy
             # without one, and Copilot's other commands - its 1.0.91 sends no cwd
-            # (measured 24 Oct 2026). Its paths are then judged at the root all the same, and a
-            # line that begins with a `cd` into the scratch is judged so: `with_cwd`.)
+            # (measured 24 Oct 2026). Its paths are then judged at the root all the same:
+            # `with_cwd`.)
             cwd=(where if where is not None else cwd) if isinstance(cwd, str) and cwd else unnamed,
             judgement=judged,
             disposable=found,

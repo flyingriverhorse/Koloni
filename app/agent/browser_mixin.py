@@ -108,8 +108,7 @@ class BrowserMixin:
             one = None
         try:
             if one is None:
-                koloni.scratch(ctx.folder)  # (the scratch is made here, not as the agent opens)
-                folder = self._scratch_folder(ctx)
+                folder = self._own_folder(ctx)  # (made here, not as the agent opens)
                 browser.sweep(folder, keep=set(self._browsers))
                 one = browser.Browser(folder, ctx.agent_id)
                 # (In the list while it starts: another agent's sweep keeps its profile then.)
@@ -283,31 +282,33 @@ class BrowserMixin:
                 marks[rule.host] = marks.get(rule.host, False) or rule.ask_first
         return marks
 
-    def _scratch_folder(
+    def _own_folder(
         self: "AgentRunner",
         ctx: Ctx,
         sub: str = "browser",
         what: str = "the browser is not started there",
     ) -> Path:
-        """`.koloni/tmp/<sub>` of the project, looked at from the root down: a link (a
-        junction at .koloni/tmp) would put the profile and the screenshots outside it.
-        ToolError, ending with `what`, where `.koloni/tmp` is a link or leads outside the
-        project."""
+        """`.koloni/<sub>` of the project, KOLONİ's own folder (`koloni.own_folder`) made, looked at
+        from the root down: a link (a junction at .koloni/browser) would put the profile and the
+        screenshots outside it. ToolError, ending with `what`, where it is a link or leads outside
+        the project."""
+        top = sub.split("/")[0]
+        koloni.own_folder(ctx.folder, top)
         root = Path(ctx.folder).resolve()
         try:
-            folder = project_files._where(root, f"{koloni.SCRATCH}/{sub}")
+            folder = project_files._where(root, f"{koloni.FOLDER}/{sub}")
         except views.Refused:
-            raise ToolError(f"the project's .koloni/tmp is a link: {what}") from None
+            raise ToolError(f"the project's .koloni/{top} is a link: {what}") from None
         if not folder.resolve().is_relative_to(root):
-            raise ToolError(f"the project's .koloni/tmp leads outside it: {what}")
+            raise ToolError(f"the project's .koloni/{top} leads outside it: {what}")
         return folder
 
     def _view_image(self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, args: dict) -> str:
         """The view_image tool: an image of the project (or of the agent's copy), read as the
         view beside the chat reads a file (`views.read_file`: never outside, nor a secret, nor a
-        hard link) and taken for one by its bytes, never its name. A copy of it under the
-        scratch is shown to the model at its next step where it takes images (`_history`, as a
-        screenshot is) and to the user under the step. Nobody is asked: it only reads, as
+        hard link) and taken for one by its bytes, never its name. A copy of it in `.koloni/images/`
+        is shown to the model at its next step where it takes images (`_history`, as a screenshot
+        is) and to the user under the step. Nobody is asked: it only reads, as
         read_file does. The model gets the image's size and where it is shown (`IMAGE_HERE` in
         a CLI session's result, `IMAGE_SHOWN` at its next step), or why it is not: its model
         takes no images, it is over the size the model is sent, or it is not shown. ToolError
@@ -362,7 +363,7 @@ class BrowserMixin:
     def _image_copy(
         self: "AgentRunner", ctx: Ctx, call_id: str, rel: str, data: bytes, mime: str
     ) -> str:
-        """A copy of an image an agent looked at, under the scratch, put before the user under
+        """A copy of an image an agent looked at, under `.koloni/images/`, put before the user under
         its call's step (`app.api.views` serves it under the call's id). What its result says of
         that, at its end: the copy (`UNDER_STEP`), or why there is none - too big for the view
         (`views.MAX_BYTES`), or not written. It is in a folder of the call's own, by the image's
@@ -377,8 +378,7 @@ class BrowserMixin:
             name = f"image.{IMAGE_EXT[mime]}"
         folder = f"{ctx.agent_id[:8]}-{call_id[:8]}"
         try:
-            koloni.scratch(ctx.folder)
-            images = self._scratch_folder(ctx, "images", "the image is not copied there")
+            images = self._own_folder(ctx, "images", "the image is not copied there")
             # (Those over a week old go as a new one comes, as screenshots go as a browser starts -
             # off the event loop: the first sweep after an upgrade may take thousands. This call's
             # folder, made now, is never old enough to go with them.)
@@ -390,7 +390,7 @@ class BrowserMixin:
             return (
                 f" (not shown under the step: its copy could not be written: {exc.strerror or exc})"
             )
-        copy = f"{koloni.SCRATCH}/images/{folder}/{name}"
+        copy = f"{koloni.FOLDER}/images/{folder}/{name}"
         with self._factory() as session:
             session.add(
                 ShownFile(id=call_id, conversation_id=ctx.cid, agent_id=ctx.agent_id, path=copy)
@@ -458,15 +458,15 @@ class BrowserMixin:
             kind, mime = attachments.kind_of(data, rel)
             copy = self._image_copy(ctx, call_id, rel, data, mime) if kind == "image" else ""
         except (views.Refused, ToolError, OSError):
-            return  # (gone, too big, a hard link, or the scratch a link: nothing shown)
+            return  # (gone, too big, a hard link, or .koloni/images a link: nothing shown)
         if copy != "":
             self._set_call(ctx.cid, call_id, result=(said + copy).lstrip())
 
     async def _shot(
         self: "AgentRunner", ctx: Ctx, one: "browser.Browser", call_id: str, marks: bool = False
     ) -> str:
-        """A screenshot: saved under the scratch for the user, put in the view beside the
-        chat under the call's own id (`app.api.views` serves it there), and shown to the model
+        """A screenshot: saved in `.koloni/browser/shots/` for the user, put in the view beside
+        the chat under the call's own id (`app.api.views` serves it there), and shown to the model
         at its next step where it takes images (`_history`) - a CLI session's in this result
         (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first in the
         result. A model not known to see images is told where the screenshot is saved and to
@@ -474,7 +474,7 @@ class BrowserMixin:
         is sent."""
         data, listed = await one.screenshot(marks)
         name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
-        rel = f"{koloni.SCRATCH}/browser/shots/{name}"
+        rel = f"{koloni.FOLDER}/browser/shots/{name}"
         target = one.profile.parent / "shots" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
