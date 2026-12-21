@@ -696,8 +696,8 @@ export function ProviderGuide({
           <span>
             Agents may use this provider
             <span className="choice-note">
-              With its default model, as it has no list of models. An agent can then open a sub-agent on it by itself;
-              you are still asked first unless sub-agent approval is set to never ask.
+              Agents can open sub-agents on this provider’s default model without asking you first. If you pay per
+              token, that use can cost money.
             </span>
           </span>
         </label>

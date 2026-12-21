@@ -983,8 +983,8 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           agent’s model.
         </p>
         <p>
-          Not offered when the chat asks you before every sub-agent, or when Claude Code is installed as an npm .cmd and
-          the instructions hold any of % &amp; | &lt; &gt; !
+          Not offered when Claude Code is installed as an npm .cmd and the instructions hold any of % &amp; | &lt; &gt;
+          !
         </p>
       </LearnMore>
     </Card>
