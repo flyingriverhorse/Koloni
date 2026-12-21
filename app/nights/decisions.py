@@ -28,6 +28,7 @@ from typing import Literal, cast
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app import levels
 from app.agent.words import AGENT_TERMINAL
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
@@ -545,6 +546,8 @@ def _went_on(judged: dict, what: str) -> str:
         quote = said(str(judged.get("quote") or ""))
         quoted = ON_YOUR_WORD.format(quote=quote) if quote else ON_JUDGES_YES
         return quoted + (JUDGE_WHY.format(why=why) if why else "")
+    if judged["unjudged"] == levels.NOT_JUDGED:  # (a Full access chat: nothing asked of it)
+        return levels.NOT_JUDGED
     return ON_ITS_OWN.format(what=what, why=said(str(judged["unjudged"])))
 
 

@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import func, literal_column, select
 
+from app import levels
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import unshown_secrets
@@ -722,6 +723,33 @@ class RiskJudgeMixin(JudgeRoomMixin):
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
 
+    def _full_access(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether `ctx`'s turn goes at Full access (`app.levels`): its chat at that level, read
+        anew at each step (a level changed meanwhile counts), in a turn the user watches - never
+        a To-do task's (`Run.task_id`, `_todo_turns`: a night's job too) nor an unattended one's
+        (`Run.unattended`), which go at Full auto, judged; never while KOLONİ runs elevated."""
+        with self._factory() as session:
+            conversation = session.get(Conversation, ctx.cid)
+            run = session.get(Run, ctx.run_id)
+            level = conversation.permission_mode if conversation is not None else None
+            unattended = run is None or run.unattended or bool(run.task_id)
+        return (
+            level == levels.FULL_ACCESS
+            and not unattended
+            and ctx.run_id not in self._todo_turns
+            and not levels.elevated()
+        )
+
+    def _not_judged(self: "AgentRunner", ctx: Ctx) -> str:
+        """Why no judge is asked in `ctx`'s turn now, said on the step's row ("" - one is): its
+        chat at Full access (`levels.NOT_JUDGED`), or Full auto's judge switched off in Settings
+        (`JUDGE_OFF`). The one reading of both for every judge but the push question's
+        (`_push_leave` reads the level alone: its switch never held a push)."""
+        if self._full_access(ctx):
+            return levels.NOT_JUDGED
+        with self._factory() as session:
+            return "" if app_settings(session).full_auto_judge else JUDGE_OFF
+
     def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the user watches this turn: not a To-do task's - where the judge decides in
         place of a card (the list's own, a read outside the project)."""
@@ -896,8 +924,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (the secrets it sends as origin itself says what it holds - this repository's refs of it
         # are files any script may write: one it was not shown is asked again, shown it; the s3a
         # fix round, the sibling's finding (b))
-        if not asked.no and (
-            more := await asyncio.to_thread(unshown_secrets, again, asked.secrets)
+        if (
+            not asked.no
+            and asked.not_looked != levels.NOT_JUDGED  # (Full access: no question to ask again)
+            and (more := await asyncio.to_thread(unshown_secrets, again, asked.secrets))
         ):
             asked = await self._push_leave(ctx, {**again, "secrets": more})
             if asked.no:
@@ -1036,10 +1066,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             conversation = session.get_one(Conversation, ctx.cid)
             if project_of(session, conversation) is None:
                 return None
-            if not app_settings(session).full_auto_judge:
-                # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
-                off = {"kind": "risk", "verdict": "off", "why": JUDGE_OFF, "model": ""}
-                return {**off, "looked": False, **_facts_of(facts)} if must else None
+        if why := self._not_judged(ctx):  # (Settings' switch off, or the chat at Full access)
+            # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
+            off = {"kind": "risk", "verdict": "off", "why": why, "model": ""}
+            return {**off, "looked": False, **_facts_of(facts)} if must else None
         read = command_facts.read_cut(command)
         links, led, pin = await asyncio.to_thread(
             _looked, "links", unread, ("", "", ""), self._risk_links, ctx, read, cwd, root, known
