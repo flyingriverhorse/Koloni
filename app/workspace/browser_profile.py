@@ -17,12 +17,12 @@ _AT = ("local state", *(f"default/{name}" for name in PROFILE_FILES[1:]))
 
 
 def reached(folder: str, profile: str, glob: object = None) -> bool:
-    """Whether a CLI's own search or listing of `folder` (the project's path, `/` between parts,
-    "." its root) reads the profile at `profile` (one of `secret_files`): the profile lies below it
-    past no hidden folder - the CLIs' own tools pass one by (measured on Claude Code's Grep: a
-    search of the project's root reads none of it; `.koloni/browser` read all) - or its `glob` names
-    into it (`.koloni/**`, `**/Cookies`: ripgrep's glob may take a hidden file). A glob that names
-    neither `.koloni` nor one of its files (`**/*.py`, `*`) is none."""
+    """Whether a CLI's own search or listing of `folder` (the project's path, `/` between parts, "."
+    its root) reads the profile at `profile` (one of `secret_files`): the profile lies below it past
+    no hidden folder - the CLIs' own tools pass one by (measured on Claude Code's Grep: a search of
+    the project's root reads none of it; `.koloni/tmp`, where it was then, read all) - or its `glob`
+    names into it (`.koloni/**`, `**/Cookies`: ripgrep's glob may take a hidden file). A glob that
+    names neither `.koloni` nor one of its files (`**/*.py`, `*`) is none."""
     folder, profile = folder.casefold().strip("/"), profile.casefold()
     below = profile if folder in ("", ".") else profile.removeprefix(f"{folder}/")
     under = below != profile or folder in ("", ".")
