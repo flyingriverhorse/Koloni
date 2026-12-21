@@ -210,6 +210,7 @@ def test_findings_from_an_agent_that_left_suggestions_only_are_handed_on(
     )
     first = model.calls_of["Coder"][0][1]["content"]
     assert "- name it greeting | kind: code | role: Coder | suggestion" in first, first
+    assert "A line marked suggestion is an idea, not a finding: do it only where" in first
 
 
 def test_findings_for_no_agent_of_its_role_are_all_given(make_client, wait_run, project_dir):

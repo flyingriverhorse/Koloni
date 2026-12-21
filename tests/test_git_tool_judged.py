@@ -5,6 +5,7 @@ push question. What it guards: no action before the judge's word, what changed w
 looked at again, a secret is not pushed. Moved out of tests/test_git_tool.py (its size); real git, a
 remote that is a folder; the judge a scripted model on KOLONİ's own path to it."""
 
+import os
 import subprocess
 
 import pytest
@@ -495,6 +496,26 @@ def test_a_file_named_like_a_secret_is_staged_and_committed_and_named(
     ), told(model, 1)
     assert "It holds files named like secrets: .env" in told(model, 2), told(model, 2)
     assert run(repo, "show", "--name-only", "--format=", "HEAD").split() == [".env", "plain.txt"]
+
+
+def test_the_tool_s_stage_still_leaves_a_hard_link_out_and_says_so(
+    make_client, wait_run, repo, tmp_path, judge_first
+):  # noqa: F811
+    (tmp_path / "elsewhere.key").write_text("made-up key\n")
+    try:
+        os.link(tmp_path / "elsewhere.key", repo / "notes.txt")
+    except OSError:
+        pytest.skip("no hard links here")
+    (repo / "plain.txt").write_text("plain\n")
+    judge_first(LineJudge())
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stage", "paths": ["notes.txt", "plain.txt"]})
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 1).startswith(
+        "Staged 1: plain.txt\nLeft out, as each has another name elsewhere (a hard link"
+    ), told(model, 1)
+    assert [one["path"] for one in git.state(repo)["staged"]] == ["plain.txt"]
 
 
 def secret_asked(judge):

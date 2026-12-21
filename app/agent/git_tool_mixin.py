@@ -119,8 +119,8 @@ NAMED_LIKE_SECRETS = (
     "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly."
 )
 COMMITTED_SECRETS = (
-    "\nIt holds files named like secrets: {files} - if one should not be in git, take it out "
-    "and add it to .gitignore before a push."
+    "\nIt holds files named like secrets: {files} - if one should not be in git, take this commit "
+    "back (undo or amend it) before a push, then add the file to .gitignore."
 )
 
 

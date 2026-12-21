@@ -229,7 +229,9 @@ def test_an_agent_reopens_a_task_the_user_marked_done_and_it_is_logged(client, p
         task = session.get_one(BacklogTask, closed)
         assert task.status == "todo"
         assert task.po["log"][-1]["did"] == "changed", task.po
-    assert todo_rows(client, pid), client.get(f"/api/projects/{pid}/decisions").json()
+        logged = len(task.po["log"]) - 1
+    (row,) = [one for one in todo_rows(client, pid) if one["id"] == f"todo:{closed}:{logged}"]
+    assert (row["what"], row["link"]["id"]) == ("Changed status", closed), row
 
 
 def test_a_card_waiting_from_before_is_still_answered(client, project_dir):

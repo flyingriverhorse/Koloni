@@ -263,8 +263,8 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   of KOLONİ's own that no other agent app has; what they decided is now the model's, on record and in sight. Gone:
   the line "Reviewer was not opened." under an answer; the refusal of an Orchestrator's question whose options
   read like a card's buttons ("Take in", "Discard") while a card waits; the git tool's refusal to stage or commit
-  a file named like a secret (it stages and commits it and names it; a push still shows the judge such files; a
-  hard link is still left out); the count of a chat's web searches (10) and requests (30) a minute (desktop
+  a file named like a secret (it stages and commits it and names it; a push names such files to the judge
+  where one looks, and on its record and row in every case; a hard link is still left out); the count of a chat's web searches (10) and requests (30) a minute (desktop
   notifications stay at 6); the refusal of `remember` to an agent answering a message or in a discussion, and of
   `learn` to an expert answering a message; the refusal to open again a To-do task you marked done (the change is
   on its log and under Decided for you); and the refusal to hand on a reviewer's suggestions with `findings_from`
