@@ -157,12 +157,11 @@ SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
 # ...and KOLONİ's own data folder in its runtime root (`own_data.reaches`; A1 of the s3a fix round):
 # its database holds the judge's switch, the rules, the providers' keys and the whole record.
 KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
-# ...and the rest of KOLONİ's own: its code folder and its runtime root beyond the data (its skills
-# store, logs, settings) - `own_data.reaches_own`, 1 of the Full access fix round, every level.
-# (and its agents' browser profile, in a project's `.koloni`: cookies and saved logins)
+# ...and what may change KOLONİ's own code, or opens a secret file there or its agents' browser
+# profile, in a project's `.koloni` (`own_data.reaches_own`; the owner, 31 Dec 2026, every level).
 KOLONI_OWN = (
-    "it reaches KOLONİ's own code, runtime folder or browser profile, "
-    "which no agent changes or opens"
+    "it may change KOLONİ's own code, or opens a secret of it or its browser profile, "
+    "which no agent does"
 )
 # ...and KOLONİ's own port, where its page and API answer (`own_port`): a request there with the
 # page's key could raise a chat's level or change a setting (2 of the Full access fix round).
@@ -490,8 +489,8 @@ def limit(
     its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
     an interpreter is handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's
     own data folder, a read too, inline code too (`own_data.reaches`: `root`, where the line
-    works; `runtime`, this app's runtime root) - and of the rest of KOLONİ's own
-    (`own_data.reaches_own`: its code, its runtime root) and its own `port` (`own_port`)."""
+    works; `runtime`, this app's runtime root) - a change of KOLONİ's
+    own code (`own_data.reaches_own`) and a reach of its own `port` (`own_port`)."""
     if own_data.reaches(line, root, runtime):
         return KOLONI_DATA
     if own_data.reaches_own(line, root, runtime):
@@ -613,7 +612,7 @@ def limit_at(
         return ""
     if _lands_in_data(command, cwd, root, runtime):
         return KOLONI_DATA
-    if _lands_in_data(command, cwd, root, runtime, own=True):
+    if _lands_in_data(command, cwd, root, runtime, code=True):
         return KOLONI_OWN
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
 
@@ -688,11 +687,11 @@ def _parts_of(text: str) -> list[str]:
 
 
 def _lands_in_data(
-    command: str, cwd: str | None, root: Path, runtime: Path | None, own: bool = False
+    command: str, cwd: str | None, root: Path, runtime: Path | None, code: bool = False
 ) -> bool:
     """Whether a path a line names lands, through a link, in KOLONİ's own data (`own_data.held`) - a
-    read too; `own`: in the rest of KOLONİ's own (`own_data.kept`). A look that fails: not so (the
-    judge reads the line). Blocking."""
+    read too; `code`: in KOLONİ's own code, where the line may change it (`own_data.link_changes`).
+    A look that fails: not so (the judge reads the line). Blocking."""
     try:
         landed = link_reads.landings(command, root, cwd or ".", root) or []
     except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
@@ -702,7 +701,10 @@ def _lands_in_data(
         # (with what follows the link's part, up to a wildcard: `r/*/k*` - r a link to the root)
         rest = list(itertools.dropwhile(lambda part: not glob.has_magic(part), Path(piece).parts))
         landed = os.path.join(top, where, *rest)
-        if own_data.kept(landed, runtime, root) if own else own_data.held(landed, runtime):
+        if not code and own_data.held(landed, runtime):
+            return True
+        in_code = code and own_data.code_at(landed, runtime) is not None
+        if in_code and own_data.link_changes(command, piece):
             return True
     return False
 

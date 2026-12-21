@@ -1,6 +1,6 @@
-"""The Full access fix round (its security review; the owner: "tüm önerilerini yap"): (1) KOLONİ's own
-code and the rest of its runtime root are a code limit for commands at every level
-(`command_facts.KOLONI_OWN`, `own_data.reaches_own`); (2) its own port too (`KOLONI_PORT`,
+"""The Full access fix round (its security review; the owner: "tüm önerilerini yap"): (1) a change
+of KOLONİ's own code is a code limit for commands at every level (`command_facts.KOLONI_OWN`,
+`own_data.reaches_own`; a plain read is not), its skills store held as its data is; (2) its own port too (`KOLONI_PORT`,
 `own_port`) - a Full access chat's agent never reaches the page's API; (S2) a place KOLONİ keeps -
 another project's `.koloni`, its working copies in the user's data folder - stays shut to the file
 tools at Full access; (S3) a list of a folder above KOLONİ's runtime is no refusal there, its own
@@ -24,12 +24,24 @@ from tests.test_claude_native import start as start_native
 from tests.test_command_look_lands import linked, unlinked
 from tests.test_full_auto_judge import call_result, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_koloni_limits_seams import layout, limit_of  # noqa: F401  (a fixture)
 from tests.test_outside_read_full_auto import read
 from tests.test_skill_scenarios import give
 from tests.test_spawn import call, step
 
 FULL = "full_access"
 OWN_LIMIT = command_facts.KOLONI_OWN
+DATA_LIMIT = command_facts.KOLONI_DATA
+
+
+def at_repo(line: str) -> str:
+    """A case's line with KOLONİ's checkout in it: with `/`, as the platform writes it, escaped."""
+    windows = str(REPO_ROOT).replace("/", "\\")
+    return (
+        line.replace("{repow}", windows)
+        .replace("{repo2}", windows.replace("\\", "\\\\"))
+        .replace("{repo}", REPO_ROOT.as_posix())
+    )
 
 
 @pytest.fixture
@@ -48,34 +60,84 @@ def limit(line, root, runtime, cwd=".", port=None):
     return command_facts.limit_at(line, cwd, root=root, runtime=runtime, port=port)
 
 
-# --- 1: KOLONİ's own code and runtime root, by commands --------------------------------------
+# --- 1: KOLONİ's own code and skills store, by commands --------------------------------------
 
 
 @pytest.mark.parametrize(
     "line",
     [
         'echo x >> "{repo}/app/levels.py"',
+        # (inline code, each way a path is written in it: the recheck's MUST)
+        "python -c \"open(r'{repow}\\app\\levels.py','a').write('x')\"",
+        "python -c 'import shutil; shutil.rmtree(r\"{repow}\\app\")'",
+        'python - <<EOF\nopen(r"{repow}\\app\\levels.py","a")\nEOF',
+        "python -c \"open('{repo2}\\\\app\\\\levels.py','a')\"",
+        "node -e \"require('fs').writeFileSync('{repo}/app/x.py','')\"",
+        # (what KOLONİ cannot read as only a read, or that hands on what it read)
+        "cat {repo}/.e*",
+        "grep -r x {repo}",
+        "cat {repo}/.git/config",
+        "cd {repo}; npm install",
+        "cd {repo} && cat .env",
+        "cd {repo}/app; ls | xargs rm",
+        "ls {repo}/app | xargs rm",
+        "ls {repo}/app/x.py; rm $_",
+        "cat {repo}/README.md > {repo}/a",
+        "git diff --output={repo}/x",
+        "Set-Content -Path:{repo}/app/x.py y",
         'type "{repo}\\.env"',
         'cat "{repo}/.env"',
         'git -C "{repo}" reset --hard',
         "rm -rf {repo}/app",
-        'echo evil > "{rt}/skills/x/SKILL.md"',
-        'rmdir /s /q "{rt}\\skills"',
-        'type "{rt}\\top.log"',
-        "cat {rt}/logs/koloni.log",
-        "cd {rt}; cat skills/x/SKILL.md",
-        "cat $KOLONI_RUNTIME_ROOT/skills/x/SKILL.md",
-        "cat ../koloni-runtime/skills/x/SKILL.md",
         'cat ".koloni/browser/profile-a/Local State"',
         "cat ../other/.koloni/browser/profile-a/Default/Cookies",
         "grep -r token .koloni/browser",
+        "echo " + "a " * 3000 + "; rm -rf {repo}/app",
+    ],
+)
+def test_a_change_of_kolonis_own_code_is_refused_to_a_command(layout, line):  # noqa: F811
+    _kind, root, runtime = layout
+    said_ = at_repo(line)
+    assert limit(said_, root, runtime) == OWN_LIMIT, said_
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'git -C "{repo}" status',
+        "git -C {repo} log --oneline -5 | head -3",
+        'type "{repow}\\README.md"',
+        'cd "{repo}" && git log -1',
+        "cat {repo}/app/levels.py",
+        "grep -rn foo {repo}/app",
+        "dir {repo}; echo $?",
+        "cat {repo}-beside/README.md",  # (a folder beside KOLONİ's, its name sharing a start)
+    ],
+)
+def test_a_plain_read_of_kolonis_own_code_is_no_limit(layout, line):  # noqa: F811
+    _kind, root, runtime = layout
+    said_ = at_repo(line)
+    assert limit(said_, root, runtime) == "", said_
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "echo evil > {rt}/skills/x/SKILL.md",
+        "rmdir /s /q {rt}/skills",
+        "cd {rt}; cat skills/x/SKILL.md",
+        "cat $KOLONI_RUNTIME_ROOT/skills/x/SKILL.md",
+        "python -c \"open(r'{rtw}/skills/x/SKILL.md','w')\"",
         "echo " + "a " * 3000 + "; cat {rt}/skills/x/SKILL.md",
     ],
 )
-def test_kolonis_own_code_and_runtime_root_are_refused_to_a_command(places, line):
-    root, runtime = places
-    said_ = line.format(repo=REPO_ROOT, rt=runtime)
-    assert limit(said_, root, runtime) == OWN_LIMIT, said_
+def test_the_skills_store_is_held_as_kolonis_data_is(layout, line):  # noqa: F811
+    assert limit_of(line, layout) == DATA_LIMIT, line
+
+
+@pytest.mark.parametrize("line", ["cat {rt}/top.log", "ls {rt}/logs", "rm {rt}/logs/a.log"])
+def test_the_rest_of_the_runtime_root_is_no_limit(layout, line):  # noqa: F811
+    assert limit_of(line, layout) == "", line
 
 
 @pytest.mark.parametrize(
@@ -87,7 +149,6 @@ def test_kolonis_own_code_and_runtime_root_are_refused_to_a_command(places, line
         "ls ..",
         "rm -rf build",
         "cat {rt}-beside/README.md",  # (a folder beside KOLONİ's, its name sharing a start)
-        "cat {repo}-beside/README.md",
         "cat .koloni/browser/shots/a.png",
         "grep -rn koloni app",
         'git commit -m "say what runtime/ holds"',
@@ -106,7 +167,7 @@ def test_the_python_koloni_runs_on_runs_a_script_its_venv_stays_kept(places):
     assert limit(f"'{sys.executable}' check.py", root, runtime) == ""
     assert limit(f"'{sys.executable.removesuffix('.exe')}' check.py", root, runtime) == ""
     if Path(sys.executable).is_relative_to(REPO_ROOT):  # (a venv in the checkout: here, not CI's)
-        assert limit(f"cat '{Path(sys.executable).parent}/activate'", root, runtime) == OWN_LIMIT
+        assert limit(f"rm '{Path(sys.executable).parent}/activate'", root, runtime) == OWN_LIMIT
 
 
 def test_a_working_copy_in_the_runtime_root_works_in_itself(places):
@@ -114,7 +175,7 @@ def test_a_working_copy_in_the_runtime_root_works_in_itself(places):
     copy = runtime / "copies" / "c1"
     for line in ("cat src/a.py", "ls ..", f"ls {copy}/src", "pytest -q"):
         assert limit(line, copy, runtime) == "", line
-    assert limit("cat ../../skills/x/SKILL.md", copy, runtime) == OWN_LIMIT
+    assert limit("cat ../../skills/x/SKILL.md", copy, runtime) == DATA_LIMIT
 
 
 def test_a_link_into_the_skills_store_or_the_code_is_kolonis_own(places):
@@ -122,8 +183,13 @@ def test_a_link_into_the_skills_store_or_the_code_is_kolonis_own(places):
     linked(runtime / "skills", root / "s")
     linked(REPO_ROOT / "app", root / "a")
     try:
-        for line in ("cat s/x/SKILL.md", "echo x > s/x/SKILL.md", "cat a/levels.py"):
+        for line in ("cat s/x/SKILL.md", "echo x > s/x/SKILL.md"):
+            assert limit(line, root, runtime) == DATA_LIMIT, line
+        for line in ("echo x > a/levels.py", "cd a; rm levels.py", "ls a | xargs rm"):
             assert limit(line, root, runtime) == OWN_LIMIT, line
+        for line in ("cat a/levels.py", "cd a; cat levels.py"):
+            assert limit(line, root, runtime) == "", line
+        assert limit("rm levels.py", root, runtime, cwd="a") == OWN_LIMIT
     finally:
         unlinked(root / "s")
         unlinked(root / "a")
@@ -145,7 +211,7 @@ def test_a_command_reaching_the_skills_store_never_runs_at_either_level(
     client, _lead, judge, executor = judging([cmd(line, id="k1"), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, project_dir, mode=mode)
     (refused,) = wait_run(client, cid, run_id)["commands"]
-    assert refused["status"] == "refused" and refused["judged"]["why"] == OWN_LIMIT, refused
+    assert refused["status"] == "refused" and refused["judged"]["why"] == DATA_LIMIT, refused
     assert judge.calls == [] and executor.started == []
 
 
@@ -182,6 +248,7 @@ def test_kolonis_own_port_is_refused_to_a_command(places, line):
         "curl https://example.com:8790/",
         "seq 0 8790",
         "sed -n 1:8790p notes.txt",
+        "ping 127.0.0.1 -n 8790",
         "echo 8790",
     ],
 )
@@ -315,4 +382,4 @@ def test_a_skills_script_still_runs_by_its_own_tool_at_full_access(
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(executor.started) == 1, ran
     runtime = client.app.state.settings.runtime_root
-    assert limit(ran["command"], project_dir, runtime) == OWN_LIMIT
+    assert limit(ran["command"], project_dir, runtime) == DATA_LIMIT

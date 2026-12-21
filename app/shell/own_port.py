@@ -15,10 +15,10 @@ import re
 import socket
 
 # A host, then its port: after `:`, or a word or two later (`nc host port`, `-p port`,
-# `-Port port`, `Test-NetConnection host -Port port`).
+# `-Port port`, `Test-NetConnection host -Port port`; `ping host -n 5` names none).
 # (each place a host may start, overlapping: `nc 127.0.0.1 8790` is "nc 127" too)
 _PAIRED = re.compile(
-    r"(?i)(?:^|(?<=[^\w.\-\[]))(?=(\[[0-9a-f:.]+\]|[\w.\-]+)(:|\s+(?:-{1,2}\w+\s+)?)(\d{1,5})(?!\d))"
+    r"(?i)(?:^|(?<=[^\w.\-\[]))(?=(\[[0-9a-f:.]+\]|[\w.\-]+)(:|\s+(?:-{1,2}p\w*\s+)?)(\d{1,5})(?!\d))"
 )
 
 
