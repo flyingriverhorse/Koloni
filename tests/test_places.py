@@ -58,7 +58,8 @@ from tests.turn_helpers import until as until_true
 
 TRACED = {"X-Trace": "1"}  # (a request with a header: its card waits at Full auto)
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
-# (.github/: a write that waits on its card at Full auto)
+# (0.2.1's k-yol-kartsiz: a write of KOLONİ's own waits on no card - `.github/` is the judge's, and
+# with no judge model here it runs; a change waiting while the project is full is a CLI's alone)
 FILES = ("a.txt", ".github/AGENTS.md", "docs/c.md")
 # (each a search of the whole folder while it holds a secret: a card at Full auto offering a rule)
 COMMANDS = ("rg TODO", "rg FIXME", "grep -rn TODO .", "rg -n XXX", "grep -r FIXME .")
@@ -568,7 +569,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
         "runs cancelled",
         "agents rejected",
         "file_changes applied",
-        "file_changes rejected",
         "questions answered",
         "commands exited",
     ):
@@ -1018,73 +1018,6 @@ def _at_once(client, path, **body):
     said = client.post(path, **({"json": body} if body else {}))
     assert said.status_code == 200 and time.monotonic() - began < 2, said.text
     return said.json()
-
-
-def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
-    make_client, wait_run, project_dir
-):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
-    change = snap["file_changes"][0]["id"]
-    assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
-    # A second click, and a reload: decided, not to be decided again, and not made yet.
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    assert client.post(f"/api/file-changes/{change}/reject").status_code == 409
-    snap = queued(client, a)
-    assert [c["status"] for c in snap["file_changes"]] == ["approved"]
-    assert (
-        snap["runs"][0]["status"] == "running" and not (project_dir / ".github/AGENTS.md").exists()
-    )
-    held.release()
-    wait_run(client, b, run_b)
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
-    assert [t["result"] for t in snap["tool_calls"]] == ["applied: .github/AGENTS.md (+1 -0)"]
-
-
-def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
-    make_client, wait_run, project_dir
-):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
-    change = snap["file_changes"][0]["id"]
-    assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    queued(client, a)  # its lead still needs a place to go on
-    held.release()
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert (
-        snap["runs"][0]["status"] == "completed"
-        and not (project_dir / ".github/AGENTS.md").exists()
-    )
-
-
-def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
-    make_client, wait_run, project_dir
-):
-    """...nor called "rejected", which is the user's own no: it was never made, and when
-    the yes was said stays on its record."""
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
-    change = snap["file_changes"][0]["id"]
-    said = _at_once(client, f"/api/file-changes/{change}/approve")
-    assert said["status"] == "approved" and said["decided_at"]
-    queued(client, a)
-    cancel(client, run_a)
-    snap = wait_run(client, a, run_a)
-    assert snap["runs"][0]["status"] == "cancelled"
-    assert [(c["status"], c["decided_at"]) for c in snap["file_changes"]] == [
-        ("discarded", said["decided_at"])
-    ]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
-    assert not (project_dir / ".github/AGENTS.md").exists()
-    held.release()
-    wait_run(client, b, run_b)
 
 
 def test_a_restart_does_not_call_what_the_user_approved_rejected(tmp_path):

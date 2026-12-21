@@ -265,11 +265,11 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
     )
     reads = {*plan_tools, *own_reads}
     walked = registry()
-    # (A floor: every tool KOLONİ had when it was counted - 57 since 0.2.1, run_checks,
-    # try_changes_together, pick_teams, request_work, wait_for_team, read_shared and write_shared
-    # gone - so a walk that stops finding the dispatcher's names fails here; a tool removed lowers
+    # (A floor: every tool KOLONİ had when it was counted - 56 since 0.2.1, run_checks,
+    # try_changes_together, pick_teams, request_work, wait_for_team, read_shared, write_shared and
+    # ask_folder gone - so a walk that stops finding the dispatcher's names fails here; a tool removed lowers
     # it, a tool added need not raise it.)
-    assert len(walked) >= 57 and {"git", "take_in", "write_file", "run_command"} <= walked
+    assert len(walked) >= 56 and {"git", "take_in", "write_file", "run_command"} <= walked
     for ctx, allowed in ((lead, reads | set(opens)), (candidate, reads | set(web))):
         assert set(candidates_plans.allowed(runner, ctx)) == allowed, ctx.role
         for tool in walked - allowed:

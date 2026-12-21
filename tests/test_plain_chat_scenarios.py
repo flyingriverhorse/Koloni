@@ -34,7 +34,6 @@ from sqlalchemy import func, select
 
 from app.db.models import BacklogTask, Compare, Memory, Merge
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
@@ -557,18 +556,20 @@ def test_a_chat_that_changed_files_is_not_moved(make_client, wait_run, project_d
 def test_a_chat_whose_every_change_was_turned_down_moves(
     make_client, wait_run, project_dir, tmp_path
 ):
+    # (a file that steers agents in .github/: its write is Full auto's judge's - its risky turns it
+    # down, 0.2.1's k-yol-kartsiz: no card)
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _ = make_client(
-        # (a file that steers agents in .github/: its write waits on its card at Full auto)
         [step(call("write_file", {"path": ".github/AGENTS.md", "content": "x"}, "w")), text("done")]
     )
+    judge_on(client, LineJudge(default="risky"))
     here = folder(client, project_dir)
     other = tmp_path / "other"
     other.mkdir()
     there = folder(client, other)
     cid = client.post("/api/conversations", json={"project_id": here}, headers=OWN).json()["id"]
     run_id = say(client, cid)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
     done(wait_run(client, cid, run_id))
     assert not (project_dir / ".github/AGENTS.md").exists()
     moved = move(client, cid, there)
