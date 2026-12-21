@@ -5210,6 +5210,8 @@ export interface components {
             kept_in?: ("project" | "all") | null;
             /** Model Id */
             model_id: string | null;
+            /** Not Own */
+            not_own?: string | null;
             /** Provider Name */
             provider_name: string;
             /** Quote */
@@ -5333,9 +5335,8 @@ export interface components {
         };
         /**
          * BacklogPoOut
-         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
-         *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-         *     read like orders (`injection` alone).
+         * @description A Scout's follow-up kept before 0.2.0 (still the user's to add, OK or change), one add_task
+         *     proposed until k-sozler for words that read like orders, and add_task's / change_task's own.
          */
         BacklogPoOut: {
             /** Added By */
@@ -8253,6 +8254,11 @@ export interface components {
             given_unasked: boolean;
             /** Id */
             id: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;
@@ -9287,6 +9293,13 @@ export interface components {
              * @default []
              */
             unconfirmed: string[];
+            /**
+             * Unconfirmed Heard
+             * @default {}
+             */
+            unconfirmed_heard: {
+                [key: string]: string;
+            };
         };
         /** ProjectOut */
         ProjectOut: {
@@ -10605,6 +10618,11 @@ export interface components {
             at: string;
             /** By */
             by: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             /** Kind */
             kind: string;
             /** Text */

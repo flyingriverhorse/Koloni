@@ -164,7 +164,11 @@ the journal. A few rules apply:
 - A note about a file must name the lines. Its card says how the file was looked at: "read by the agent
   in the answer it was noted in", "changed by an agent in the answer it was noted in", or "not seen by
   KOLONİ" - lines the agent did not read with `read_file` in that answer, or read with a CLI's own tools.
-- Text that reads like an instruction is refused.
+- Text that reads like orders to an agent ("ignore all previous instructions", a turn marker, a mark
+  nobody sees) is kept, never refused (since 0.2.1): its row says "Its words look like they try to give
+  the agent orders (rules: …)", and an agent that finds it is handed it after KOLONİ's note to treat it
+  as data. Notes reach agents only in quotes, as data; no judge reads them; and only your **Approve**
+  lets one into the core. (Until 0.2.1 a word list refused such a note, its subject or its file's path.)
 - A newer note on the same subject replaces the older one.
 
 **A flaky test noted before 0.2.1.** Until 0.2.1 KOLONİ noted itself, in the journal, a test that failed in its
@@ -199,8 +203,10 @@ card; a preference never can - so a model may add to your preferences, never to 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
 now on - a wish for later work, not a request for this one task ("from now on don't ask me for X",
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
-It is added by itself only from one sentence of your own, word for word. Anything else the
-Orchestrator understood waits on a card that shows its wording; nothing is kept without your yes.
+It is added by itself only from one sentence of your prose, word for word - also one in words you
+pasted into the message box, which the Memory page says under the line ("heard from words pasted, not
+typed"). Anything else the Orchestrator understood waits on a card that shows its wording; nothing
+else is kept without your yes.
 The Orchestrator quotes your words of that message, and KOLONİ looks for the quote in one sentence of
 your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
 report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
@@ -212,8 +218,9 @@ typed:" where it would say "From your words"; the Memory page and Ready for you 
 Orchestrator, not a sentence you typed" under the line. What you keep is that line, as shown: a wish
 for this project into the project's rules with **This project**, or into Your preferences with
 **Every project**; the record names the Orchestrator as its writer and you as the one who said yes.
-KOLONİ cannot tell a paragraph you pasted without marking it from one you typed, so it adds by itself
-only from your short messages.
+Whether a sentence in a longer message is your wish or a paragraph you pasted is the Orchestrator's
+call (since 0.2.1); a line it got wrong is in sight, with **Undo**, and counts nowhere KOLONİ decides
+until you keep it as yours (below).
 
 The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
 (for later work) or only for this task, and its **scope** - **this project** (it names something of
@@ -232,18 +239,18 @@ the call on record, shows it, and lets you change it:
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
     turn it around - goes into Your preferences at once, and the chat says so: "Added to your
     preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
-    made meanwhile). Only a wish typed alone is added so: one sentence of yours, in a message that is
-    one short paragraph (no line break, at most 300 characters), in a chat you are watching. Anything
-    else waits on the card,
-    your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
-    sentence that names a push, a pull request or a merge
-    (those are your word each time), one that names a command or code (`ruff format`), a piece of a
-    sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
-    the slow tests."), and words you showed rather than said (a sentence that quotes something, opens
-    with a quotation mark or stands under a heading such as "The bot said:"). Words you showed and a piece
-    of a sentence never get **This project**. Whether a sentence that ends in "?" asks something or
-    states a wish ("Always ask me before deleting anything, ok?") is the Orchestrator's call, as for any
-    other sentence: a question is not kept, a wish is.
+    made meanwhile). No word rule holds it back (since 0.2.1): a longer message, a sentence that names
+    a push, a pull request or a merge, or a command or code (`ruff format`) is added the same way - it
+    counts nowhere KOLONİ decides until you keep it as yours (below), and a push still asks the push
+    question on your own words. A piece of a sentence (after a `;`, or a line that goes on from the
+    line above - "Please don't" over "always run the slow tests.") and words you showed rather than
+    said (a sentence that quotes something, opens with a quotation mark or stands under a heading such
+    as "The bot said:") are added too, and so is a sentence in words you pasted; wherever one click
+    keeps or confirms such a line - its card, its row on the Memory page, Ready for you - it says
+    what it was heard from ("heard from a piece of a sentence …", "… words shown under a heading or in
+    quotes, not said", "… words pasted, not typed"), and it never gets **This project**. Whether a sentence that ends in "?" asks something or states a wish ("Always ask me
+    before deleting anything, ok?") is the Orchestrator's call, as for any other sentence: a question
+    is not kept, a wish is.
   - **Ask me first**: the same card, with the Orchestrator's wording of the line; **Every project** adds
     it as shown, **Not now** writes nothing.
 
@@ -259,7 +266,9 @@ line of your preferences could let something through or speak for you - Full aut
 a read outside the project - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
 mine**. The mark is kept with the line itself:
-deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
+deleting the project it was said in does not confirm it. **Move to this project** is your click and
+does: the line becomes one of this project's rules, which Full auto's judge and the push question
+read (only your own sentence can be moved there). On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
 it out.
@@ -275,7 +284,8 @@ Memory page after the answer, add it there yourself, or say it again in one plai
 
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
-way a line is masked, one that reads like orders to an agent is refused, a
+way a line is masked, one that reads like orders to an agent is refused (a preference you keep is
+read by the judges: this is the one place a "reads like orders" scan still refuses), a
 line you have or that waits already is not kept twice; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this

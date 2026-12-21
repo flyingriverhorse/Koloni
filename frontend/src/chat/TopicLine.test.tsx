@@ -14,7 +14,7 @@ const STORY: Story = {
   title: 'İki adımlı giriş',
   position: 0,
   state: 'running',
-  notes: [{ kind: 'decision', text: 'TOTP, not SMS', by: 'Orchestrator', at: '2026-11-24T10:00:00Z' }],
+  notes: [{ kind: 'decision', text: 'TOTP, not SMS', by: 'Orchestrator', at: '2026-11-24T10:00:00Z', injection: [] }],
   created_by: 'user',
   closed_at: null,
 }

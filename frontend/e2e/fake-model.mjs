@@ -873,9 +873,9 @@ function nextStep(all, tools = [], model = '') {
     if (/give the stripe key, 91/i.test(last.content))
       return toolCall('c910', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
     // Slice 52: a task Run the backlog started is done at once; asked to keep the backlog,
-    // the Lead proposes a task, which waits for the user's word.
+    // the Lead adds a task, marked on the list (its words read like orders).
     if (/\(A task of the project's To-do list to work on/.test(last.content)) return say('Worked on the task.')
-    // (Words that read like orders: since 0.2.0 the one add_task that still waits on a card.)
+    // (Words that read like orders: on the list at once, marked - k-sozler; until then it waited on a card.)
     if (/keep the backlog/i.test(last.content))
       return toolCall('c520', 'add_task', {
         title: 'Add a farewell',
@@ -1258,7 +1258,8 @@ function nextStep(all, tools = [], model = '') {
   }
   if (result.startsWith('Coder finished') && result.includes('Fixed: it prints Hello now.'))
     return say('The Coder fixed what the review found.')
-  if (result.startsWith('proposed task')) return say('Proposed a task for your backlog.')
+  if (result.startsWith('added task') && result.includes('read like instructions'))
+    return say('Added a task to your backlog.')
   if (result.startsWith('Coder finished'))
     return say(result.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
   if (result.startsWith('The user answered: ')) return say('Going with ' + result.slice(19) + '.')

@@ -1304,6 +1304,7 @@ class AskedModel(BaseModel):
     model_id: str | None  # (None: KOLONİ itself, its note of a flaky test)
     quote: str | None = None  # (suggest_preference: the user's words it was kept from, masked)
     sentence: str | None = None  # (suggest_preference's: their sentence, the call, what was done)
+    not_own: str | None = None  # (words shown, a piece of a sentence: `preference_words.not_own`)
     standing: bool | None = None
     scope: Literal["project", "all"] | None = None
     did: Literal["added", "asked", "not_kept"] | None = None
@@ -3042,6 +3043,7 @@ class MemoryOut(BaseModel):
     noted_by: AskedModel | None = None
     agent_id: str | None
     agent_name: str | None
+    injection: list[str] = []  # (the rules its words break, a mark: `memory.orders`)
     run_id: str | None
     conversation_id: str | None
     observed_at: datetime
@@ -3117,9 +3119,7 @@ class MemoryDecision(BaseModel):
 
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
-    # Notes that wait for the user: put forward for the core, or written on a subject
-    # the core has a fact on.
-    proposals: list[MemoryOut]
+    proposals: list[MemoryOut]  # (put forward for the core, or on a subject it has a fact on)
     journal: list[MemoryOut]
     # What is no longer in effect, newest first.
     past: list[MemoryOut]
@@ -3128,6 +3128,7 @@ class ProjectMemoryOut(BaseModel):
     suggestions: list[MemoryOut] = []
     from_words: list[MemoryOut] = []  # (lines kept from them: where each is, and from where)
     unconfirmed: list[str] = []  # (lines of the preferences added by themselves: Keep as mine)
+    unconfirmed_heard: dict[str, str] = {}  # (of those, by line: `preference_words.heard_as`)
     # The user's own preferences, one text for every project; null when none are saved.
     preferences: str | None = None
     rules: str | None
@@ -3604,21 +3605,18 @@ class BacklogTaskOut(Out):
 
 
 class BacklogPoOut(BaseModel):
-    """A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
-    and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-    read like orders (`injection` alone)."""
+    """A Scout's follow-up kept before 0.2.0 (still the user's to add, OK or change), one add_task
+    proposed until k-sozler for words that read like orders, and add_task's / change_task's own."""
 
     chat: str | None = None
-    # The words of the turn's record the Scout's proposal came from; None: not the Scout's.
-    why: str | None = None
+    why: str | None = None  # (the turn's words the Scout's proposal came from; None: not its)
     # At Full auto, the Lead's word on it and why; `seen`: the user's OK of that word.
     lead: Literal["add", "no"] | None = None
     lead_why: str | None = None
     seen: bool = False
-    # The injection rules its words break (`app.judge.injection`): the Lead adds none of those.
-    injection: list[str] = []
-    # 0.2.0: the agent that put it on the list with add_task ("the Orchestrator", else a
-    # sub-agent's name), and - while it is done by change_task - who said so and the evidence given.
+    injection: list[str] = []  # (the rules an agent's words on it break, a mark: `_marked`)
+    # 0.2.0: the agent that put it on the list with add_task ("the Orchestrator", else a sub-agent's
+    # name), and - while it is done by change_task - who said so and the evidence given.
     added_by: str | None = None
     done: "BacklogDoneOut | None" = None
 
@@ -3750,6 +3748,7 @@ class StoryNoteOut(BaseModel):
     text: str
     by: str
     at: datetime
+    injection: list[str] = []  # (the rules its words broke, a mark: `stories._orders`)
 
 
 class StoryOut(Out):

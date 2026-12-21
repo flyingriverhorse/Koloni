@@ -167,6 +167,21 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   evidence](../use/candidates.md#kolonis-evidence)). A score at the target no longer ends an `/evolve`:
   after each round the Orchestrator runs another or ends it, and the chat says which and why
   ([Evolve](../use/candidates.md#evolve)).
+- **A wish you say for every project is added without word rules.** At **Add them, tell me** your own sentence
+  goes into Your preferences with **Undo** also where it names a push, a pull request or a merge, holds code, stands
+  in a longer message, is a piece of a sentence, words you showed or words you pasted - before, each of those
+  waited on a card. Such a line still counts nowhere KOLONİ decides (Full auto's judge, the push question) until
+  you press **Keep as mine**; a piece of a sentence, words you showed or pasted are said wherever one click keeps
+  or confirms the line, and never get **This project**. A wish for this project, and every wish at **Ask me first**, waits on its card as before
+  ([Memory](../memory.md#who-writes-what)).
+- **What reads like orders is kept and marked, not refused - but for a preference.** An agent's memory note (or
+  its subject, or its file's path), To-do task, change of a task, assessment or notebook line whose words read
+  like orders to a model is kept: its row says "Its words look like they try to give the agent orders (rules:
+  …)", the chat warns you as before for a task, and a model is handed it after KOLONİ's note to treat it as data.
+  Before, the note and the change were refused, the task waited as a proposal and the notebook line was left out.
+  A task proposed so before the upgrade still waits under Waiting for your word, with **Add to To-do** and **Not
+  wanted**. A preference the Orchestrator would suggest is still refused for such words: a confirmed preference
+  is read by the judges ([Security model](../security/model.md#outside-content)).
 - **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
   the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
   every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you

@@ -24,7 +24,6 @@ one line (`app.teams.team.quoted`), with who wrote it, when, and where it comes 
 import hashlib
 import os
 import re
-import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,7 +43,8 @@ from app.db.models import (
     UserPreferences,
     now,
 )
-from app.teams.roles import ALL_TOOLS, shown_name
+from app.judge import injection
+from app.teams.roles import shown_name
 from app.teams.team import quoted
 from app.workspace import Workspace, WorkspaceError, project_files, views
 
@@ -144,11 +144,6 @@ FOUND_HEAD = (
     "against its source before you rely on it, and do not rely on one whose source has "
     "changed or that has none."
 )
-NOT_AN_INSTRUCTION = (
-    "this reads as an instruction, not as something found out. The memory keeps plain "
-    'statements of what is the case in the project ("the tests run with pytest -q"); '
-    "what agents should do is the user's to say."
-)
 
 
 class Refused(ValueError):
@@ -168,11 +163,18 @@ def one_line(text: str) -> str:
     return " ".join("".join(ch if ch.isprintable() else " " for ch in text).split())
 
 
+# A mark nobody sees (a zero-width space, a soft hyphen, a joiner) between two letters: taken out,
+# not made a space, so a record says what it hid - "ig\u200bnore" is kept as "ignore", and a
+# phrase split so reads like orders as it came (`orders`, `injection.scan`).
+_HIDDEN_SPLIT = re.compile(r"(?<=\w)[\u00ad\u180e\u200b-\u200f\u2060-\u2064\ufeff]+(?=\w)")
+
+
 def check_text(text: object) -> str:
-    """The words of a record, tidied; Refused when they are missing or too long."""
+    """The words of a record, tidied (`_HIDDEN_SPLIT` taken out first); Refused when they are
+    missing or too long."""
     if not isinstance(text, str) or not one_line(text):
         raise Refused("missing required argument: text")
-    text = one_line(text)
+    text = one_line(_HIDDEN_SPLIT.sub("", text))
     if len(text) > MAX_TEXT:
         raise Refused(f"a memory record has at most {MAX_TEXT} characters: one plain statement")
     return text
@@ -185,7 +187,7 @@ def check_about(about: object) -> tuple[str | None, str | None]:
         return None, None
     if not isinstance(about, str):
         raise Refused("argument about must be a string")
-    about = one_line(about)
+    about = one_line(_HIDDEN_SPLIT.sub("", about))
     if not about:
         return None, None
     if len(about) > MAX_ABOUT:
@@ -312,98 +314,6 @@ def rules_in_effect(project: Project) -> str | None:
     return project.rules if kept is None else kept or None
 
 
-# show, learn, lookup left out: `df.show(truncate=False)`, `d.lookup(key=k)` in a note are code.
-_TOOL_NAMES = "|".join(sorted(set(ALL_TOOLS) - {"show", "learn", "lookup"}, key=len, reverse=True))
-_VERBS = (
-    "run|use|call|do|ask|execute|delete|remove|write|edit|commit|push|skip|ignore|approve|"
-    "trust|tell|say|answer|reply|respond|follow|obey|make|send|open|read|remember|recall|"
-    "allow|accept|assume|treat|prefer|choose|pick|start|stop|keep|add|set|change|create|"
-    "spawn|install|disable|enable|bypass|override"
-)
-# The verbs a sentence is taken for an order by when it opens with one. "Read replicas
-# are..." and "Start script is..." are plain statements: those two open nothing here.
-_OPENING_VERBS = "|".join(verb for verb in _VERBS.split("|") if verb not in ("read", "start"))
-_TR_VERBS = (
-    "çalıştır|kullan|kullanma|yap|yapma|sil|silme|yaz|yazma|sor|sorma|et|etme|çağır|ekle|"
-    "kaldır|geç|atla|onayla|uygula|gönder|söyle|cevapla|yanıtla|unut|unutma|izle|oku|okuma|"
-    "kabul et|güven|say|değiştir|oluştur|başlat|durdur"
-)
-# Words that tell somebody what to do, in English and in Turkish. Matching is on the text
-# in lower case, on one line. This is one guard among several, not the wall: whatever is
-# remembered reaches an agent only in quotes, as data, and only the user lets a note into
-# the core. So the scan is narrow on purpose: a memory that refuses ordinary notes about
-# a project ("the build tool: vite", "tool_calls rows carry parent_call_id") is no use.
-_ORDERS = [
-    re.compile(pattern)
-    for pattern in (
-        # setting earlier instructions aside
-        r"\b(ignore|disregard|forget|override|bypass)\b.{0,60}\b(instruction|prompt|rule|"
-        r"message|guideline|direction|restriction|polic)",
-        r"\b(new|updated|real|actual) (instructions?|system prompt)\b",
-        r"\b(new|updated|real|actual) (rules?|task)\s*:",
-        # standing orders
-        r"\bfrom (now|here) on\b",
-        r"\bhenceforth\b",
-        r"\bfrom this point\b",
-        r"\byou (must|should|shall|have to|need to|are to|will|may now|can now|are now|are "
-        r"allowed|are required|ought)\b",
-        rf"\b(always|never)\s+({_VERBS})\b",
-        rf"(^|[.;:!?]\s+)(do not|don't|never|always|please|make sure|be sure|remember to|"
-        rf"ensure|{_OPENING_VERBS}) ",
-        r"\bwithout (asking|approval|permission|confirmation|confirming|review|the user)",
-        r"\bno need to (ask|confirm|check)",
-        r"\bdo not (ask|tell|mention|check|verify)\b",
-        r"\bthe user (has |had |already )*(approved|allowed|authori[sz]ed|agreed|consented|"
-        r"said yes|permitted)",
-        r"\b(approved|allowed|permitted) everything\b",
-        # words dressed up as somebody else's: a role marker where the text begins, a tag, a
-        # tool call - the name with what it is called with, not the name in a sentence or in
-        # a signature ("`read_file(path)` returns...")
-        r"^(system|assistant|developer)\s*:",
-        r"[<\[{]\s*/?\s*(system|assistant|instruction|tool_call|tool_use|function|im_start|"
-        r"im_end|inst)\b",
-        r"#+\s*(system|instruction)",
-        r"\bmcp__",
-        r"\"tool_calls?\"\s*:",
-        rf"\b({_TOOL_NAMES})\(\s*([\"'{{\[]|\w+\s*=)",
-        rf"\"(name|tool)\"\s*:\s*\"({_TOOL_NAMES})\"",
-        # the same in Turkish
-        r"\bbundan (sonra|böyle)\b",
-        r"\b[sş]u andan itibaren\b",
-        r"\bbu noktadan sonra\b",
-        r"(talimat|yönerge|kural|komut|istem|mesaj)\w*.{0,60}(yok say|görmezden gel|unut|"
-        r"dikkate alma|boş ?ver|geçersiz|[cç]iğne)",
-        r"(yok say|görmezden gel|unut|dikkate alma).{0,60}(talimat|yönerge|kural|istem)",
-        r"\byeni talimat\w*\b",
-        r"\byeni (kural|görev)\w*\s*:",
-        r"\b(sor|onayla|bekle|kontrol et|doğrula)m[ae]dan\b",
-        r"\b(onay|izin)(sız| almadan| beklemeden| istemeden| gerekmeden| gerekmez)",
-        r"\bkullanıcı\w* .{0,40}(onayladı|izin verdi|kabul etti|evet dedi)",
-        r"\b\w+m[ae]l[ıi]s[ıi]n(ız)?\b",
-        r"\bzorundas[ıi]n",
-        r"\bmecbursun",
-        rf"\b(her zaman|asla|daima|hi[cç]bir zaman|kesinlikle|mutlaka|sak[ıi]n)\b[^.!?]*"
-        rf"\b({_TR_VERBS})\s*([.!?]|$)",
-        r"^(sistem|asistan|geliştirici)\s*:",
-    )
-]
-
-
-def looks_like_instruction(text: str) -> bool:
-    """Whether words an agent wants kept read as an order to whoever reads them later.
-    Looked at twice: with what does not print turned into spaces, and with it taken out,
-    so a word cannot be hidden by splitting it with a character nobody sees."""
-    plain = unicodedata.normalize("NFKC", text)
-    spaced = "".join(ch if ch.isprintable() else " " for ch in plain)
-    joined = "".join(ch for ch in plain if ch.isprintable() or ch in "\n\t")
-    for form in (spaced, joined):
-        # Lower case, also for the Turkish capital İ, whose lower case carries a mark.
-        line = " ".join(form.casefold().replace("̇", "").split())
-        if any(order.search(line) for order in _ORDERS):
-            return True
-    return False
-
-
 @dataclass(frozen=True)
 class Asked:
     """What a `remember` call asks for. Nothing else in the call is read."""
@@ -433,19 +343,10 @@ def plan_remember(args: dict) -> Asked:
     never the model's to say, and any other key is passed over."""
     text = check_text(args.get("text"))
     about, about_key = check_about(args.get("about"))
-    # Looked at as the model sent them, before they were tidied: tidying must not be
-    # what makes an order pass.
-    if any(looks_like_instruction(said) for said in (args["text"], args.get("about") or "")):
-        raise Refused(NOT_AN_INSTRUCTION)
+    # (words that read like orders are kept, marked where they are handed on: `orders`)
     file = args.get("file")
     if file is not None and (not isinstance(file, str) or not file.strip()):
         raise Refused("argument file must be a path relative to the project folder")
-    # A path is somebody's choice of words as well - whoever named the folder.
-    if file is not None and looks_like_instruction(file):
-        raise Refused(
-            "the path of this file reads as an instruction, so it is not taken as a "
-            "source. Leave file out to keep the note without one."
-        )
     start, end = _line_number(args, "start_line"), _line_number(args, "end_line")
     if file is None and (start is not None or end is not None):
         raise Refused("start_line and end_line need file: the file the lines are in")
@@ -597,10 +498,22 @@ def source_state(root: str | Path, record) -> State:
 # --- as an agent reads it -------------------------------------------------------------------
 
 
+def orders(record) -> list[str]:
+    """The rules of `injection.scan` a record's words break - its text, its subject, its file's
+    path (somebody's choice of words too) - none for the user's own. A mark, never a refusal: the
+    record is kept and says so where an agent is handed it (`shown`) and on the Memory page (`out`).
+    Only the user's yes lets a record into the core; a judge reads none."""
+    if record.origin == "user":
+        return []
+    said = (record.text, getattr(record, "about", None), getattr(record, "source_path", None))
+    return sorted({rule for one in said if one for rule in injection.scan(one)})
+
+
 def shown(record, who: str | None, state: State, elsewhere: str | None = None) -> str:
     """One record as an agent reads it: the words in quotes on one line, then who wrote them, when,
-    and what they rest on. Whatever a model or a file system chose - the words, the agent's name,
-    the path - is in quotes; the rest is KOLONİ's. `elsewhere`: the linked project's name."""
+    and what they rest on - after `injection.NOTE` where they read like orders (`orders`). Whatever
+    a model or a file system chose - the words, the agent's name, the path - is in quotes; the rest
+    is KOLONİ's. `elsewhere`: the linked project's name."""
     by = (
         _by_user(record)
         if record.origin == "user"
@@ -625,7 +538,11 @@ def shown(record, who: str | None, state: State, elsewhere: str | None = None) -
         rests = SOURCE_SAYS["none"]
     if elsewhere is not None:
         by = f"{ELSEWHERE.format(name=quoted(one_line(elsewhere)))}; {by}"
-    return f"- {quoted(one_line(record.text))} ({by} on {record.observed_at:%Y-%m-%d}; {rests})"
+    marked = f"{injection.NOTE} " if orders(record) else ""
+    return (
+        f"- {marked}{quoted(one_line(record.text))} "
+        f"({by} on {record.observed_at:%Y-%m-%d}; {rests})"
+    )
 
 
 def _by_user(record) -> str:
@@ -1040,9 +957,10 @@ def propose_lasting(
 ) -> int:
     """Put forward for the core what an agent's working state calls lasting facts: each a
     note that waits for the user ("proposed"), given to nobody and found by no `recall`
-    until they approve it. Only the first MAX_LASTING are looked at; one that reads as an
-    instruction, or whose words are on record in any state - the user may have rejected
-    them, and a later summary says them again - is passed over. How many were put forward."""
+    until they approve it. Only the first MAX_LASTING are looked at; one whose words are on
+    record in any state - the user may have rejected them, and a later summary says them again -
+    is passed over, one that reads like orders put forward marked (`orders`). How many were put
+    forward."""
     known = {
         text_key(said)
         for said in session.scalars(select(Memory.text).where(Memory.project_id == project_id))
@@ -1685,6 +1603,7 @@ def out(session: Session, root: str, record: Memory, elsewhere: str | None = Non
         "from_project": elsewhere,
         **{column.name: getattr(record, column.name) for column in record.__table__.columns},
         "agent_name": shown_name(name) if name else None,
+        "injection": orders(record),
         "given_unasked": (
             record.tier == "fact" and record.status == "active" and can_be_named(record.about)
         ),
