@@ -128,9 +128,9 @@ KOLONİ's own words, as they appear on screen.
 **Loop guard**
 : KOLONİ's count of every agent's calls and messages that repeat with nothing moving between: the same
   call failing the same way, calls in a row each repeating one, the same message again. From the third
-  repeat the agent is told with its results, the agent that opened it is told, and its box shows a chip;
-  at the fifth (the tenth call in a row) the agent is told once more. Since 0.2.1 it stops nothing and
-  asks you nothing: the opener decides, and **Stop** is yours.
+  repeat the agent is told with its results and its box shows a chip; at the fifth (the tenth call in
+  a row) the agent is told once more, and the agent that opened it once. Since 0.2.1 it stops nothing
+  and asks you nothing: the opener decides when it reads that, at its next step, and **Stop** is yours.
   See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**

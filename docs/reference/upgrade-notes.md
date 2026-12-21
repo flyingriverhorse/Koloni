@@ -278,7 +278,8 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   (now every finding is handed on, a suggestion marked so). Migration 0235 drops twelve settings' columns nothing
   read since 0.2.0 or 0.2.1 (the table below).
 - **KOLONİ stops no agent for going round in circles or moving nothing, and asks you nothing about it.** An agent
-  that repeats itself is told what it repeats, and so is the agent that opened it, which decides; a watched
+  that repeats itself is told what it repeats, and so is the agent that opened it, which decides when it reads
+  that - at its next step, or with the agent's report where it waits for it; a watched
   sub-agent quiet for 10 minutes is told so, and its opener too. No **Go on** / **Stop here** card comes for the
   Orchestrator, and no card before a role stopped twice is opened again. What holds a long or repeating agent is the
   token limit per message, the budget and **Stop** - set **Stop the work on a message over this many tokens** if you

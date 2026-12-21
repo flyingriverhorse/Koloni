@@ -86,13 +86,15 @@ is said as a fact:
 - **To the agent**, with each result from the third repeat of a call on: "[Counted by KOLONİ:
   read_file failed 3 times with the same arguments and the same error, …]". At the fifth same
   failure or message, or the tenth call in a row that brought nothing new, it is told once more, in
-  its next step (a CLI session with its next KOLONİ tool's result): "KOLONİ counted: read_file failed
-  5 times … Try another way, or write your report and end." Once in an answer; its counts go on.
-- **To the agent that opened it** (for a sub-agent), as a note of KOLONİ's it reads at its next
-  step: "KOLONİ counted of Coder's work: read_file failed 3 times …" - once as the third
-  repeat is reached, and once more with the word above. Whether to let it go on, message it, or stop
-  it (the Orchestrator's `stop_agent`) is the opener's to decide. An opener that waits for that agent
-  in its `spawn_agent` call reads it with its report. Where the opener is the Orchestrator, the note
+  its next step (a CLI session, and a CLI working with its own tools, with its next KOLONİ tool's
+  result): "KOLONİ counted of your work: read_file failed 5 times … Try another way, or write what
+  you did and end." Once in an answer; its counts go on.
+- **To the agent that opened it** (for a sub-agent), at the same moment, once in an answer, as a
+  note of KOLONİ's it reads at its next step: "KOLONİ counted of Coder's work: read_file failed 5
+  times …". Whether to let it go on, message it, or stop it (the Orchestrator's `stop_agent`) is the
+  opener's to decide - when it reads the note: an opener that waits for that agent in its
+  `spawn_agent` call reads it only with its report, and meanwhile the token limit, the budget and
+  **Stop** hold the agent. Where the opener is the Orchestrator, the note
   is in the chat under its answer, from KOLONİ, as its other notes are; an Orchestrator waiting for
   agents in the background reads it as the next of them comes back.
 - **To you**: from the third repeat the agent's box on the canvas shows a chip of what was counted -
@@ -103,11 +105,14 @@ is said as a fact:
 
 The Orchestrator has no opener: it is told like any agent, and you see its chip.
 
-A CLI working with its own tools (**Native**) is counted where its calls are on record, and told
-only where it calls one of KOLONİ's tools: between those KOLONİ cannot reach it.
+A CLI working with its own tools (**Native**) is counted where its calls are on record (KOLONİ's
+tools, and the commands it runs itself, counted apart), and told only with the result of a call of
+KOLONİ's tools: between those KOLONİ cannot reach it, and one that calls none again hears it only
+when it is run again.
 
 A sub-agent that asks the same question again, with the same words and choices, is not asked a third
-time: it is told how often it asked and that the answer stands - it goes on
+time: it is told the answer stands, the same words each time - counted as any repeated failure (a
+chip at the third, a word at the fifth); it goes on
 ([The same question again](../automation/answering-for-you.md#the-same-question-again)).
 
 #### What the Orchestrator sees at any time { #what-the-orchestrator-sees-before-that }
