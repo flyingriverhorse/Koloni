@@ -289,6 +289,15 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   asked › More › **Agents may delete what is disposable without asking** is gone, with the record of what of a
   command was disposable (migration 0236): every delete goes to Full auto's judge. An old command's row that ran
   as disposable shows no note of it. A page left open from before that saves the switch is refused (422): reload it.
+- **KOLONİ stops no agent for going round in circles or moving nothing, and asks you nothing about it.** An agent
+  that repeats itself is told what it repeats, and so is the agent that opened it, which decides when it reads
+  that - at its next step, or with the agent's report where it waits for it; a watched
+  sub-agent quiet for 10 minutes is told so, and its opener too. No **Go on** / **Stop here** card comes for the
+  Orchestrator, and no card before a role stopped twice is opened again. What holds a long or repeating agent is the
+  token limit per message, the budget and **Stop** - set **Stop the work on a message over this many tokens** if you
+  leave work running without one. An agent that works on after its answer is still stopped at **Stuck after**
+  minutes. Old chats show their old cards and "stopped going round in circles" lines as they were
+  ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
 
 #### Migrations { #021-migrations }
 

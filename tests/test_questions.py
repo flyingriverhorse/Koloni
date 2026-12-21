@@ -7,7 +7,7 @@ import time
 from alembic import command
 
 from app.agent import recover_interrupted
-from app.agent.questions_mixin import ASKED_AGAIN, ASKED_STOPPED
+from app.agent.questions_mixin import ASKED_AGAIN
 from app.db.models import Agent, Question
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from tests.test_agent_writes import wait_status
@@ -464,7 +464,7 @@ def test_the_same_question_a_third_time_is_refused_and_another_still_asked(
     answer_next(client, cid, "hey")
     answer_next(client, cid, "blue")  # (the third one is not asked: the colour is)
     snap = wait_run(client, cid, run_id)
-    assert model.calls[3][-1]["content"] == ASKED_AGAIN.format(count=3, answer='"hey"')
+    assert model.calls[3][-1]["content"] == ASKED_AGAIN.format(answer='"hey"')
     assert [t["status"] for t in snap["tool_calls"]] == [
         "succeeded",
         "succeeded",
@@ -475,15 +475,19 @@ def test_the_same_question_a_third_time_is_refused_and_another_still_asked(
     assert snap["runs"][0]["status"] == "completed"
 
 
-def test_the_same_question_a_fifth_time_stops_the_agent(make_client, wait_run, project_dir):
-    client, model = make_client([ask(id=f"q{n}") for n in range(1, 6)] + [text("never")])
+def test_the_same_question_a_fifth_time_is_told_again_and_nothing_is_stopped(
+    make_client, wait_run, project_dir
+):
+    # (18 Dec 2026: how often it asked is a fact it is told; KOLONİ no longer stops it)
+    client, model = make_client([ask(id=f"q{n}") for n in range(1, 6)] + [text("hey it is")])
     cid, run_id = begin(client, project_dir)
     answer_next(client, cid, "hey")
     answer_next(client, cid, "hey")
     snap = wait_run(client, cid, run_id)
-    assert len(model.calls) == 5  # (not called after the fifth)
-    assert model.calls[4][-1]["content"] == ASKED_AGAIN.format(count=4, answer='"hey"')
-    assert snap["tool_calls"][4]["result"] == ASKED_AGAIN.format(count=5, answer='"hey"')
+    assert len(model.calls) == 6
+    # (the same words each time: counted as any repeated failure, from the third - the 5th ask)
+    said = snap["tool_calls"][4]["result"]
+    assert said.startswith(ASKED_AGAIN.format(answer='"hey"')), said
+    assert "[Counted by KOLONİ: ask_user failed 3 times" in said, said
     (lead,) = snap["agents"]
-    assert lead["status"] == "failed"
-    assert snap["runs"][0]["error"] == ASKED_STOPPED.format(count=5, answer='"hey"')
+    assert (lead["status"], snap["runs"][0]["status"]) == ("completed", "completed"), lead

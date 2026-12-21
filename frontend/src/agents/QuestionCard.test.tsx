@@ -46,6 +46,18 @@ test('leave asked for a tool is KOLONİ’s question, and its options are all th
   expect(onAnswer).toHaveBeenCalledWith('Deny')
 })
 
+test('an old card of the loop guard (gone: KOLONİ asks nothing when an agent repeats itself) still shows as any card', () => {
+  const old = question('q', 'r', {
+    question:
+      'The Orchestrator has no step limit, and it seems to go round in circles: list_dir returned the same result 5 times. Go on lets it carry on; Stop here ends it, with what it did so far.',
+    options: ['Go on', 'Stop here'],
+    leave: true,
+  })
+  render(<QuestionCard question={old} onAnswer={vi.fn()} />)
+  expect(screen.getByText(/it seems to go round in circles/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Go on' })).toBeInTheDocument()
+})
+
 test('a question without options offers only the free answer', () => {
   render(<QuestionCard question={question('q', 'r')} onAnswer={vi.fn()} />)
   expect(screen.getAllByRole('button')).toHaveLength(1)

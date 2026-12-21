@@ -2,7 +2,6 @@
 found, each pinned where it was met - in a git project, as `test_dal_takim`'s `repo` makes one, or
 in a plain folder where the agent works in the project itself."""
 
-import contextlib
 from types import SimpleNamespace
 
 import pytest
@@ -14,10 +13,8 @@ from app.checked import ledger
 from app.config import load_settings
 from app.db.models import Agent, FileChange
 from app.main import create_app
-from app.toolbox import signs
-from tests.conftest import answer_question, scaled
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
-from tests.kept_helpers import asked
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -32,8 +29,6 @@ from tests.turn_helpers import until as until_true
 
 ORIGIN = "http://127.0.0.1:8790"
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))
-CIRCLES = f"{signs.CIRCLING}{signs.IDLE.format(count=signs.IDLE_STOP)}"
-LOOP = signs.IDLE_STOP + 1  # (the first call is new; the next IDLE_STOP repeat it)
 
 
 def begin(make_client, project_dir, scripts, executor=None, mode="full_auto", notices=False):
@@ -68,12 +63,6 @@ def calls_of(snap, name):
     ]
 
 
-def stood(client, cid, seen):
-    """The chat's snapshot now, kept in `seen` for a failure to say."""
-    seen[:] = [client.get(f"/api/conversations/{cid}").json()]
-    return seen[0]
-
-
 def said_of(snap):
     """Where a turn stood, for a failure: its runs, cards, agents, questions, KOLONİ's lines, the
     Lead's last words and what each of its list_dir calls answered."""
@@ -95,10 +84,6 @@ def said_of(snap):
             if t["name"] == "list_dir"
         ],
     }
-
-
-def circles(n, start=0):  # (the same call, with the same result, again and again)
-    return [step(call("list_dir", {}, f"c{i}")) for i in range(start, start + n)]
 
 
 # --- 1. a branch taken in is dropped in the one way in ------------------------------------------
@@ -175,56 +160,6 @@ def test_a_coder_in_the_project_that_changed_nothing_is_said_so(make_client, wai
         coder_row = session.get_one(Agent, next(a["id"] for a in snap["agents"] if a["depth"]))
         assert (coder_row.copy or {}).get("state") == "no_branch"
         assert coder_row.changed_nothing is True
-
-
-# --- 4. the circling stop counts a branch the user took in --------------------------------------
-
-
-@needs_git
-def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    """F6 (B-413's own path, on a branch): the Coder's work waits on its kept card, the user's
-    Take in merges it, then the Orchestrator goes round and the user says Stop here - the turn's
-    work is in the project: completed, with KOLONİ's line, as after a copy's Take in.
-    (The Lead goes round only once the Take in is in: a merge landing between its calls is a change
-    of the turn, which starts the circling count again - CI on Linux met that, the turn ending on
-    "never said" with no question. That is right, and no circling then.)"""
-    from tests.conftest import Gate
-
-    held = Gate()
-    coder = [step(write("notes.txt", "A")), text("A done")]
-    first, *rest = circles(LOOP)
-    lead = [SPAWN, held.step(first), *rest, *circles(LOOP, LOOP), text("never said")]
-    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="full_auto")
-    seen = []
-
-    def kept_card():
-        seen[:] = [client.get(f"/api/conversations/{cid}").json()]
-        return [m for m in seen[0]["merges"] if m["status"] == "kept"]
-
-    # (A failure says where the turn stood: its runs, cards, agents and questions.)
-    with contextlib.suppress(AssertionError):
-        until_true(kept_card, "the kept card", scaled(3 * LONG))
-    assert kept_card(), [
-        (key, [(o.get("name") or o.get("status"), o.get("status")) for o in seen[0][key]])
-        for key in ("runs", "merges", "agents", "questions")
-    ]
-    card = kept_card()[0]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200  # (Take in)
-    held.release()  # (the Lead goes round from here)
-    with contextlib.suppress(AssertionError):
-        until_true(lambda: asked(stood(client, cid, seen)), "the question", scaled(3 * LONG))
-    assert asked(seen[0]), said_of(seen[0])
-    answer_question(client, cid, "Stop here")
-    snap = wait_run(client, cid, run_id, timeout=3 * LONG)
-    assert (repo / "notes.txt").read_text(encoding="utf-8") == "A"
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
-    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert f"The Orchestrator ended after this answer's work was in the project: {CIRCLES}" in said
 
 
 # --- 5. a decided branch worktree left on disk goes at the next start ----------------------------

@@ -150,3 +150,23 @@ def test_one_whose_card_waits_for_you_is_spared_and_looked_at_a_minute_later(
         "Coder"
     ] in ("running", "waiting")
     gate.release()
+
+
+def test_a_living_agent_quiet_once_more_after_its_word_is_stopped(make_client, project_dir):
+    # (18 Dec 2026: the one idle stop that stays - nobody may watch an agent that works on after
+    # its answer; a watched one is only told: tests/test_stuck.py)
+    from app.agent.limits_mixin import AGENT_IDLE
+    from app.db.models import Agent
+
+    client, _clock, cid, coder, gate = living(make_client, project_dir, stuck_minutes=45)
+    runner = client.app.state.runner
+    runner._agent_busy = lambda *args, **kwargs: False  # (its held step is no work under way)
+    client.portal.call(lambda: runner._agent_due(runner._ctxs[coder], True))  # (told before)
+    ended = stopped(client, cid)
+    assert (ended["status"], ended["error"]) == ("failed", AGENT_IDLE.format(minutes=45)), ended
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Agent, coder).stopped_by_koloni  # (KOLONİ's stop, on record)
+    # (its opener hears it as of any agent that failed: its report wakes an answer that reads it)
+    heard = f"Coder failed: {AGENT_IDLE.format(minutes=45)}"
+    until(client, cid, lambda s: any(heard in (m["content"] or "") for m in s["messages"]))
+    gate.release()
