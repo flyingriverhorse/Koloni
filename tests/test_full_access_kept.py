@@ -129,7 +129,7 @@ def test_read_file_reads_a_key_folder_at_full_access_and_not_at_full_auto(
     [
         *LIMITS,
         ("shutdown /s /t 0", command_facts.SHUTS_DOWN),
-        ("type RUNTIME\\data\\koloni.db", command_facts.KOLONI_DATA),
+        ("cat RUNTIME", command_facts.KOLONI_DATA),
     ],
 )
 def test_a_code_limit_refuses_a_command_at_full_access(
@@ -142,7 +142,9 @@ def test_a_code_limit_refuses_a_command_at_full_access(
 ):
     from app.config import load_settings
 
-    line = line.replace("RUNTIME", str(load_settings(settings_env).runtime_root))
+    # (KOLONİ's database by its full path, quoted: this platform's own spelling of it)
+    data = load_settings(settings_env).runtime_root / "data" / "koloni.db"
+    line = line.replace("RUNTIME", f'"{data}"')
     client, _lead, judge, _ = judging([cmd(line, id="k1"), text("left")], [said("fine")], [])
     if why == "web":
         with client.app.state.session_factory() as session:
