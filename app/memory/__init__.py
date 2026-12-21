@@ -163,11 +163,18 @@ def one_line(text: str) -> str:
     return " ".join("".join(ch if ch.isprintable() else " " for ch in text).split())
 
 
+# A mark nobody sees (a zero-width space, a soft hyphen, a joiner) between two letters: taken out,
+# not made a space, so a record says what it hid - "ig\u200bnore" is kept as "ignore", and a
+# phrase split so reads like orders as it came (`orders`, `injection.scan`).
+_HIDDEN_SPLIT = re.compile(r"(?<=\w)[\u00ad\u180e\u200b-\u200f\u2060-\u2064\ufeff]+(?=\w)")
+
+
 def check_text(text: object) -> str:
-    """The words of a record, tidied; Refused when they are missing or too long."""
+    """The words of a record, tidied (`_HIDDEN_SPLIT` taken out first); Refused when they are
+    missing or too long."""
     if not isinstance(text, str) or not one_line(text):
         raise Refused("missing required argument: text")
-    text = one_line(text)
+    text = one_line(_HIDDEN_SPLIT.sub("", text))
     if len(text) > MAX_TEXT:
         raise Refused(f"a memory record has at most {MAX_TEXT} characters: one plain statement")
     return text
@@ -180,7 +187,7 @@ def check_about(about: object) -> tuple[str | None, str | None]:
         return None, None
     if not isinstance(about, str):
         raise Refused("argument about must be a string")
-    about = one_line(about)
+    about = one_line(_HIDDEN_SPLIT.sub("", about))
     if not about:
         return None, None
     if len(about) > MAX_ABOUT:
@@ -950,9 +957,10 @@ def propose_lasting(
 ) -> int:
     """Put forward for the core what an agent's working state calls lasting facts: each a
     note that waits for the user ("proposed"), given to nobody and found by no `recall`
-    until they approve it. Only the first MAX_LASTING are looked at; one that reads as an
-    instruction, or whose words are on record in any state - the user may have rejected
-    them, and a later summary says them again - is passed over. How many were put forward."""
+    until they approve it. Only the first MAX_LASTING are looked at; one whose words are on
+    record in any state - the user may have rejected them, and a later summary says them again -
+    is passed over, one that reads like orders put forward marked (`orders`). How many were put
+    forward."""
     known = {
         text_key(said)
         for said in session.scalars(select(Memory.text).where(Memory.project_id == project_id))
