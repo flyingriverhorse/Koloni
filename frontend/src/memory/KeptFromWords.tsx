@@ -65,7 +65,15 @@ function KeptLine({ record, where, unconfirmed }: { record: MemoryRecord; where:
       record={record}
       error={error}
       id={rowId(record.id)}
-      note={`for ${KEPT[where]} · from ${chat ? `the chat “${chat}”` : 'a chat'}${unconfirmed ? ` · ${ALONE}` : ''}`}
+      note={[
+        `for ${KEPT[where]}`,
+        `from ${chat ? `the chat “${chat}”` : 'a chat'}`,
+        // (heard as words you showed, or a piece of a sentence of yours: `preference_words.SHOWN` / `PIECE`)
+        record.noted_by?.not_own,
+        unconfirmed && ALONE,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       actions={
         <div className="memory-actions">
           {unconfirmed && <KeepAsMine line={record.text} busy={busy} ask={ask} />}

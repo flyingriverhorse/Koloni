@@ -3,7 +3,7 @@ Which of the user's sentences a quote comes from: their own prose only, as the c
 words (`app.judge`) reads it, never a fenced, `>`-quoted, indented or backticked line (what they
 pasted: an agent's report, a file). The Orchestrator judges whether a wish holds for later turns
 (`standing`) and for this project or every project (`scope`); KOLONİ keeps the limits
-(`decided`, `adds_alone`, `by_click`), the record and the ways back: Undo of a line that was
+(`decided`, `by_click`), the record and the ways back: Undo of a line that was
 added, Keep it anyway of one that was not, and a kept line's Remove and Move between Your
 preferences and this project's rules."""
 
@@ -142,12 +142,10 @@ def users_own(session: Session, run_id: str) -> list[str]:
 SCOPES = ("project", "all")
 QUOTE_MARKS = "\"'“”‘’«»„"
 QUOTING = '"“”«»„'  # (within a sentence too: the marks that quote, not an apostrophe)
-NAMES_GIT = "it names a push, a pull request or a merge, which is the user's word each time"
-SHOWN = "it is under a heading or in quotes: words they showed, not said"
-PIECE = "it is a piece of a sentence of theirs (after a ';', or a line going on from the one above)"
-CODE = "it names a command or code: their word on a card"
-LONGER = "their message is more than one short paragraph"
-NOT_OWN = (SHOWN, PIECE)  # (never a project's rule by a click: `by_click`)
+# Facts of a sentence kept on its record (`noted_by.not_own`), never a hold: a line so heard is
+# added all the same where `decided` says so - never a project's rule by a click (`by_click`).
+SHOWN = "words shown under a heading or in quotes, not said"
+PIECE = "a piece of a sentence (after a ';', or a line going on from the one above)"
 # A card's note where its line is the Orchestrator's wording - its quote no one sentence of the
 # user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card, the Memory
 # page and Ready for you; on a wish for this project it is a rule by the user's click (`by_click`).
@@ -156,8 +154,8 @@ WORDED = "Worded by the Orchestrator, not a sentence you typed"
 
 def not_own(message: str, sentence: str) -> str | None:
     """Why `sentence` is not the user's own whole statement of a wish - words shown (quoted, under
-    a heading), a piece of a sentence -, checked first, whatever else holds it back; None where it
-    is. (Whether it asks or wishes - a "?" at its end too - is the Orchestrator's `standing`.)"""
+    a heading), a piece of a sentence -; None where it is. A fact for the record, not a hold.
+    (Whether it asks or wishes - a "?" at its end too - is the Orchestrator's `standing`.)"""
     said = _clean(sentence)
     if (
         said.lstrip()[:1] in QUOTE_MARKS
@@ -168,35 +166,15 @@ def not_own(message: str, sentence: str) -> str | None:
     return PIECE if any(one == sentence and not whole for one, whole in _split(message)) else None
 
 
-def adds_alone(message: str, sentence: str) -> str | None:
-    """Why the user's `sentence` (of `message`) may not be added without a click; None where it may:
-    it is their own whole statement (`not_own`), it names no push, pull request or merge
-    (`judge.MENTIONS`: those are the user's word each time), and no command or code (`CODE`)."""
-    if why := not_own(message, sentence):
-        return why
-    # (shown as it reads: no hidden mark, full-width letters as their own. shortcut: a true
-    # homoglyph - a Cyrillic "р" - is not read as a push word; accepted, a card at Ask me first)
-    said = judge._plain(unicodedata.normalize("NFKC", _clean(sentence)))
-    if any(one.search(said) for one in judge.MENTIONS.values()):
-        return NAMES_GIT
-    return CODE if "`" in sentence else None
-
-
-def decided(
-    setting: str, standing: bool, scope: str, message: str, sentence: str, held: str | None = None
-) -> tuple[str, str | None]:
-    """What KOLONİ does with a suggestion the Orchestrator judged, and why it is not added alone
-    (`adds_alone`'s, else `held`: the caller's measured fact - a longer message, the user away;
-    None where none): "not_kept" for a wish of this task alone; "asked", a card - always for this
-    project's rules (a rule can let a command run at Full auto: it is never written but on the
-    user's click), at the user's "Ask me first" `setting`, and where there is a why; else
-    "added"."""
-    why = adds_alone(message, sentence) or held
+def decided(setting: str, standing: bool, scope: str) -> str:
+    """What KOLONİ does with a suggestion the Orchestrator judged: "not_kept" for a wish of this
+    task alone; "asked", a card - always for this project's rules (the judges read them, and a rule
+    can let a command run at Full auto: it is never written but on the user's click) and at the
+    user's "Ask me first" `setting`; else "added" - unconfirmed, so no judge reads it
+    (`confirmed`), with Undo in the chat."""
     if not standing:
-        return "not_kept", why
-    if scope == "project" or setting == "ask" or why:
-        return "asked", why
-    return "added", None
+        return "not_kept"
+    return "asked" if scope == "project" or setting == "ask" else "added"
 
 
 def kept_line(text: str) -> str:

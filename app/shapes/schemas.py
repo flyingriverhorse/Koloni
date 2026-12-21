@@ -1304,6 +1304,8 @@ class AskedModel(BaseModel):
     model_id: str | None  # (None: KOLONİ itself, its note of a flaky test)
     quote: str | None = None  # (suggest_preference: the user's words it was kept from, masked)
     sentence: str | None = None  # (suggest_preference's: their sentence, the call, what was done)
+    # (where their sentence is words shown or a piece of one: `preference_words.SHOWN` / `PIECE`)
+    not_own: str | None = None
     standing: bool | None = None
     scope: Literal["project", "all"] | None = None
     did: Literal["added", "asked", "not_kept"] | None = None

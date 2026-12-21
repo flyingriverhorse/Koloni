@@ -164,10 +164,3 @@ def whole(text: str) -> str:
 # What turns a text's reading order around (left-to-right and right-to-left embeddings,
 # overrides and isolates): never in a line kept as the user's (`preference_words`).
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
-# What in a sentence of the user's names a push, a pull request or a merge: those are the user's
-# word each time (`preference_words`).
-MENTIONS = {
-    "push": re.compile(r"\bpush"),
-    "pr": re.compile(r"\b(?:prs?|pull requests?)\b"),
-    "merge": re.compile(r"\b(?:merg|birleştir)"),
-}

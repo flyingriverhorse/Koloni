@@ -5210,6 +5210,8 @@ export interface components {
             kept_in?: ("project" | "all") | null;
             /** Model Id */
             model_id: string | null;
+            /** Not Own */
+            not_own?: string | null;
             /** Provider Name */
             provider_name: string;
             /** Quote */

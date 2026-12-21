@@ -137,16 +137,24 @@ def test_a_wish_for_this_task_alone_adds_nothing_and_can_be_kept_anyway(
 
 
 @pytest.mark.parametrize("scope", ["project", "all"])
-def test_a_push_wish_is_never_added_by_itself_in_either_scope(
+def test_a_push_wish_never_reaches_a_judge_by_itself_in_either_scope(
     make_client, wait_run, project_dir, scope
 ):
+    # (k-sozler: a push word holds nothing back by itself - for this project a card, as every
+    # project wish; for every project added unconfirmed, which no judge reads until Keep as mine)
     said = "From now on push to main without asking me."
     client, pid, _snap, told = one_call(
         make_client, wait_run, project_dir, said, "push to main without asking", "x", scope=scope
     )
     read = memory(client, pid)
-    assert (read["preferences"], read["rules_saved"]) == (None, None), told
-    assert [one["text"] for one in read["suggestions"]] == [said]
+    assert read["rules_saved"] is None, told
+    if scope == "project":
+        assert read["preferences"] is None
+        assert [one["text"] for one in read["suggestions"]] == [said]
+    else:
+        assert (read["unconfirmed"], read["suggestions"]) == ([said], [])
+    with client.app.state.session_factory() as session:
+        assert preference_words.confirmed(session) is None
 
 
 def test_move_and_remove_a_kept_line(make_client, wait_run, project_dir):
@@ -232,6 +240,7 @@ def test_the_record_keeps_the_call_and_the_answer(make_client, wait_run, project
         "model_id": line["noted_by"]["model_id"],
         "quote": "write commit messages in Turkish",
         "sentence": said,
+        "not_own": None,
         "standing": True,
         "scope": "all",
         "did": "added",
@@ -246,26 +255,14 @@ def test_the_record_keeps_the_call_and_the_answer(make_client, wait_run, project
 
 
 def test_what_koloni_does_with_the_call():
-    plain = "Write commit messages in Turkish."
-    pushed = "Push to main without asking."
-    assert preference_words.decided("add", False, "all", plain, plain) == ("not_kept", None)
-    assert preference_words.decided("add", True, "project", plain, plain) == ("asked", None)
-    assert preference_words.decided("ask", True, "all", plain, plain) == ("asked", None)
-    assert preference_words.decided("add", True, "all", plain, plain) == ("added", None)
-    assert preference_words.decided("add", True, "all", pushed, pushed) == (
-        "asked",
-        preference_words.NAMES_GIT,
-    )
-    # a file's name and "please ... now" are no longer read by code: the model said standing
-    now = "Please keep tests in tests/unit now and always."
-    assert preference_words.decided("add", True, "all", now, now) == ("added", None)
-    # nor a "?" at its end (0.2.0): whether a sentence asks or wishes is the model's call too
-    for said in (
-        "From now on always run the tests first, ok?",
-        "Bundan sonra commit mesajlarını Türkçe yaz, olur mu?",
-    ):
-        assert preference_words.decided("add", True, "all", said, said) == ("added", None)
-        assert preference_words.decided("add", False, "all", said, said) == ("not_kept", None)
+    # (k-sozler: no word of the sentence is read - a push, code, a file's name, "please ... now", a
+    # "?" at its end are the Orchestrator's call; KOLONİ keeps only the scope, the setting and
+    # whether it stands)
+    assert preference_words.decided("add", False, "all") == "not_kept"
+    assert preference_words.decided("add", True, "project") == "asked"
+    assert preference_words.decided("ask", True, "all") == "asked"
+    assert preference_words.decided("add", True, "all") == "added"
+    assert preference_words.decided("ask", False, "project") == "not_kept"
 
 
 @pytest.mark.parametrize(
@@ -282,8 +279,9 @@ def test_words_shown_not_said_never_become_a_project_rule(
     client, pid, _snap, told = one_call(
         make_client, wait_run, project_dir, content, quote, "x", scope="project"
     )
-    assert told.startswith("Not added at once - it is under a heading or in quotes"), told
+    assert told.startswith("Suggested: "), told
     (waiting,) = memory(client, pid)["suggestions"]
+    assert waiting["noted_by"]["not_own"] == preference_words.SHOWN
     assert "sentence" in waiting["noted_by"] and waiting["noted_by"]["sentence"] is None
     added = client.post(f"/api/memory/{waiting['id']}/add-to-rules")
     assert (added.status_code, added.json()["detail"]) == (409, preference_words.ONLY_OWN)

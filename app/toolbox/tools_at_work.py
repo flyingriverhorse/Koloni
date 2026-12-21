@@ -331,9 +331,6 @@ ADDED_TOLD = (
     "Added to the user's preferences, in their own words: {line}. The chat says so, and they can "
     "undo it."
 )
-SUGGESTED_INSTEAD = (
-    "Not added at once - {why}: their sentence {line} waits on a card in the chat for their click."
-)
 NOT_KEPT_TOLD = (
     "Not kept, for this task only: {line}. The chat says so, and the user can keep it anyway."
 )
