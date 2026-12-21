@@ -193,20 +193,29 @@ key and credential folders, the CLIs' logins, browser profiles, the system's key
 folder; a CLI's own tools raise no card. Each step is on its row, "not judged: Full access"
 ([Permission levels](../use/permissions.md#full-access)).
 
-What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own data folder (its
-database, CLI homes, skills store), code and page key are never opened; a command that stops KOLONİ or shuts the
-machine down never runs; a secret value KOLONİ knows never leaves on a push through its git tool; your switches
+What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own code and runtime
+folder (its database, CLI homes, skills store, logs) are never reached, by a file tool or - at every level since the
+Full access fix round - by a command; another project's `.koloni/` and KOLONİ's working copies stay shut to the
+file tools; a command that reaches KOLONİ's own address (its port on `127.0.0.1`, `localhost`, `[::1]`, this
+machine's name, in any spelling of the address) never runs - the page's key sits in your browser's storage, which a
+Full access agent can read, and the address limit is what keeps it from the API; a command that stops KOLONİ or shuts
+the machine down never runs; a secret value KOLONİ knows never leaves on a push through its git tool; your switches
 (web off, tools off, a role's tiles and models, limits, budget) and the web tools' own-address limits hold; secrets
-are masked in what a model is shown. **None of it is a sandbox**: at either level a command runs on this machine as
+you gave are masked in a command's output, and key-shaped values in a file read outside the project and in a
+search's lines (a secret file in the project is shown as it is). **None of it is a sandbox**: at either level a command runs on this machine as
 you; at Full auto a second model reads it first, at Full access nothing does - KOLONİ keeps its own record only by
 reading what agents run, which a deliberate agent can get past.
 
-Who can set it: only the app's own page raises a chat to it (a request from elsewhere may lower a level, never raise
-one); a chat a request from elsewhere or KOLONİ itself opens starts at Full auto, and a turn KOLONİ started by
-itself before 0.2.0 (a To-do task's own, a trigger's) goes at Full auto in a Full access chat too. A level never changes while an agent of the
+Who can set it: a request that says it comes from the app's own page raises a chat to it (one from elsewhere may
+lower a level, never raise one; an agent's command cannot reach the address at all); a chat a request from elsewhere
+or KOLONİ itself opens starts at Full auto. Full access holds for an answer you start (your message, Send again, a
+plan you approve); an answer that wakes by itself (an agent's report), an agent that outlives its answer, the rest of
+an answer once its Orchestrator went on without you, Change and redo, a To-do task's own turn work at Full auto. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
 one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot
-starts in its own sandbox as at Full auto, but where it asks to leave it KOLONİ allows that with no card.
+starts in its own sandbox as at Full auto, but where it asks to leave it KOLONİ allows that with no card. A native
+CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ. What it writes into its own settings
+(`.claude/settings.local.json`) stays for later chats in the project.
 
 ## Places agents never open
 

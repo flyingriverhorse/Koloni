@@ -47,7 +47,7 @@ judge finds a command risky** are gone - what the card asked about is now told t
 
 **Full access** is the level above Full auto, picked per chat in its level menu (the third comb cell). It is a
 Claude Code session that skips its permissions, or Codex's "Full Access": nothing looks at what that chat's agents do
-before they do it.
+before they do it. **Full access holds for an answer you start; an answer that wakes by itself works at Full auto.**
 
 - **No judge.** Every step Full auto's judge would look at - a command, a file step outside the ordinary, a read
   outside the project, a web send, an MCP call, a step on a site's page, a skill an agent adds - runs, and its row
@@ -56,27 +56,33 @@ before they do it.
 - **No push question.** A push or a pull request through KOLONİ's git tool goes without the second look at your
   words. What it sends is still read: a secret value KOLONİ knows (a key you gave on a card, this machine's tokens)
   stops it, and the push is pinned to what was looked at, as at Full auto. The agent's git tool tells it to commit and
-  push only where you ask. A push line KOLONİ cannot read is still refused (it says the forms it reads); a CLI's own
-  `git push` is still refused - it goes by KOLONİ's git tool.
+  push only where you ask. A push line KOLONİ cannot read is still refused (it says the forms it reads). A CLI run
+  Native pushes with its own `git push` as any other command of its own: no question, and no scan by KOLONİ.
 - **KOLONİ's file tools open what Full auto never opens**: key and credential folders (`~/.ssh`, `~/.aws`), the CLIs'
   logins (`~/.codex/auth.json`), browser profiles, the system's key stores, logins right in your home folder
   (`.netrc`, `.git-credentials`), the system's folders. Each such step is on its row.
-- **No card for a CLI's own tools** (a CLI run Native): a file that steers later work (its own settings, such as
-  `.claude/settings.local.json`, too - which then stand for later chats), a tool with a reason of its own, a path
-  outside the project, a secret file - allowed, each on its row. A native Codex or Copilot keeps its own sandbox
+- **No card for a CLI's own tools** (a CLI run Native): a file that steers later work, a tool with a reason of its
+  own, a path outside the project, a secret file - allowed, each on its row. What it writes into its own settings
+  (`.claude/settings.local.json`, say) stays in the project for later chats there, at Full auto too: those are
+  settings, not the level. A native Codex or Copilot keeps its own sandbox
   (the level does not change how it is started yet), but where it asks to leave it, KOLONİ says yes with no card.
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
 
-- `.koloni/` is never changed by an agent - by a command, a file tool or a CLI's own write - and KOLONİ's own data
-  (its runtime folder, database, CLI homes, skills store), code and page key are never opened; a command that stops
-  KOLONİ or shuts the machine down never runs. A model cannot be the witness of its own record.
+- `.koloni/` is never changed by an agent - by a command, a file tool or a CLI's own write - and KOLONİ's own code
+  and runtime folder (its database, CLI homes, skills store, logs) are never reached, by a file tool or a command; nor
+  a place KOLONİ keeps for another project (its `.koloni/`, its agents' browser) or its working copies in your data
+  folder, by a file tool. A command that reaches KOLONİ's own address (`127.0.0.1:<its port>`, `localhost`, this
+  machine's name) never runs, so no agent can use the page's key: that key is in your browser's storage, which a Full
+  access agent can read, and the address is what keeps it from raising a chat's level or changing a setting. A
+  command that stops KOLONİ or shuts the machine down never runs. A model cannot be the witness of its own record.
 - Your switches: web access switched off, tools off on the Tools page, a role's tiles and allowed models, token
   limits, the budget.
 - The web tools' own-address limits: private, loopback and metadata addresses, KOLONİ's and the model servers' ports.
   A network share or a device is never opened by a file tool.
-- Secrets you gave and key-shaped values are masked in what a model is shown; the planted test key still stops a
-  turn.
+- What is masked: secrets you gave (in a command's output, a push), key-shaped values in a file `read_file` opens
+  outside the project and in a search's lines. A secret file in the project (`.env`) is shown as it is, as at Full
+  auto once the judge lets it. The planted test key still stops a turn.
 
 **Nothing here is a sandbox.** At either level a command runs on this machine as you. At Full auto a second model
 reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a wall.
@@ -85,13 +91,15 @@ reads it first; at Full access nothing does. The limits above are kept by readin
 account can - change any file, use the network, push - with no second look. Only KOLONİ's own data and records are
 kept from them, and that only by reading what they run." The level button then reads **Full access** in the warning's
 colour, and the chat's row in Chats and its folder's tab say "Full access". The level cannot be changed while an agent
-of the chat works with a CLI's own tools (its session keeps the level it began at) - stop the turn first. Only the app's
-own page raises a chat's level; a request from anywhere else may only lower it.
+of the chat works with a CLI's own tools (its session keeps the level it began at) - stop the turn first. A request
+that raises a chat's level has to say it comes from the app's own page; one from anywhere else may only lower it.
+Any program on your machine can say so - what keeps an agent's command from it is the address limit above.
 
-**Where it never applies.** A chat KOLONİ or a request from elsewhere opens starts at Full auto. KOLONİ starts no
-turn of its own in a chat today; one kept from before 0.2.0 - a To-do task's own turn, a trigger's - goes at Full
-auto, judged, in a Full access chat too. An answer an agent's report wakes in a Full access chat is that chat's work,
-and goes at Full access. While KOLONİ runs as
+**Where it never applies.** A chat KOLONİ or a request from elsewhere opens starts at Full auto. In a Full access chat
+only an answer you start - your message, **Send again**, a plan you approve - goes at Full access. An answer an
+agent's report wakes, an agent that works on after its answer ended, the rest of an answer once its Orchestrator
+went on without you (Settings › **When you're away**), **Change** or a redo from Decided for you, and a To-do task's
+own turn all go at Full auto, judged and with the push question. While KOLONİ runs as
 administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
 say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
 
@@ -178,7 +186,9 @@ why:
 
 | What | The row says |
 |---|---|
-| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, or `local-server.json` (the program the Server tab starts); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: naming KOLONİ's folder itself, a `cd` into it, a word or a commit message that merely holds its name, a project that sits inside it, a `grep` that merely names `koloni.db` (each goes as any line) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, or `local-server.json` (the program the Server tab starts); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: a word or a commit message that merely holds its name, a `grep` that merely names `koloni.db` (each goes as any line) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| A line that reaches the rest of KOLONİ's own (0.2.1): its code folder (its checkout, its `.env`, its venv) or its runtime folder - the skills store, logs, attachments, settings - by a path that lands inside either (a link too, a `cd` into it, `KOLONI_RUNTIME_ROOT`), or either folder named by its full path (`git -C <KOLONİ's folder> reset --hard`). Not refused: a working copy in it (`copies/`), a project that sits inside it working in its own folder there (KOLONİ's e2e), a folder beside KOLONİ's, a word that merely holds its name | "Not run: it reaches KOLONİ's own code or runtime folder, which no agent changes or opens" |
+| A line that reaches KOLONİ's own address (0.2.1): its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0` or this machine's name, in any spelling of the address (`127.1`, `0x7f000001`) - after `:` or as a word apart (`nc 127.0.0.1 8790`). Any other port is an agent's own server | "Not run: it reaches KOLONİ's own address (…), where its page and API answer" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
 | More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands anywhere in it ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
 | Shutting the machine or your session down (`shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock; `shutdown /a`, which cancels one, is none) | "Not run: it shuts this machine or session down, KOLONİ with it" |
