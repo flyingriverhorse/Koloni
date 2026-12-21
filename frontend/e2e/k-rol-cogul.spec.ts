@@ -1,5 +1,5 @@
 import { expect, type Page, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, settled, shot, setProject, putAppBack } from './helpers'
+import { OWN, contrasts, openFreshConversation, settled, shot, putAppBack } from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -19,7 +19,6 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
     const id = await openFreshConversation(page, { leadWrites: false })
-    await setProject(page, { spawn_approval: 'never' })
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
       data: { permission_mode: 'full_auto' },

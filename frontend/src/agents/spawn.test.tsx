@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { agent } from '../test-fixtures'
-import { SpawnApproval } from './SpawnApproval'
+import { DecisionCard } from './SpawnApproval'
 import { SpawnRow } from './SpawnRow'
 
-const coder = agent('r', 'proposed', {
+const coder = agent('r', 'queued', {
   id: 'kid',
   parent_agent_id: 'r',
   role_name: 'Coder',
@@ -37,87 +37,21 @@ test('a spawn row says how the sub-agent ended', () => {
   expect(screen.getByRole('button')).toHaveTextContent('rejected')
 })
 
-test('the spawn card shows role, whole task, tools and depth, and reports the decision', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  render(<SpawnApproval agent={coder} onDecide={onDecide} />)
-  expect(screen.getByText('Open this sub-agent?')).toBeInTheDocument()
-  expect(screen.getByText('Coder')).toBeInTheDocument()
-  expect(screen.getByText(/Then run the tests\./)).toBeInTheDocument()
-  for (const tool of ['read_file', 'edit_file', 'run_command']) {
-    expect(screen.getByText(tool)).toBeInTheDocument()
-  }
-  expect(screen.getByText('depth 1')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
-  expect(onDecide).toHaveBeenCalledWith('approve')
-  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-  expect(onDecide).toHaveBeenLastCalledWith('reject')
-})
-
-test('the spawn card says where the sub-agent would run, and who picked that', () => {
-  const { rerender } = render(
-    <SpawnApproval
-      agent={{ ...coder, provider_name: 'Fast', model_id: 'deep', chosen: true }}
-      openedBy="Lead"
-      onDecide={async () => {}}
-    />,
-  )
-  expect(screen.getByText('Fast · deep')).toBeInTheDocument()
-  expect(screen.getByText('chosen by Orchestrator')).toBeInTheDocument()
-  expect(screen.getByText(/not its role's own model/)).toBeInTheDocument()
-  // its role's own model: said, but nobody chose it
-  rerender(
-    <SpawnApproval
-      agent={{ ...coder, provider_name: 'Local', model_id: null, chosen: false }}
-      openedBy="Lead"
-      onDecide={async () => {}}
-    />,
-  )
-  expect(screen.getByText('Local')).toBeInTheDocument()
-  expect(screen.queryByText(/chosen by/)).not.toBeInTheDocument()
-})
-
-test('the card of an agent that goes on from an earlier turn says when it stays where it ran before, and not where its role would run now', () => {
-  const going = { ...coder, provider_name: 'Local', model_id: 'qwen' }
-  const { rerender } = render(
-    <SpawnApproval
-      agent={going}
-      continuesTurn="10:01"
-      stays={{ on: 'Local · qwen', role: 'Fast · deep' }}
-      onDecide={async () => {}}
-    />,
-  )
-  expect(screen.getByText('continues Coder from the 10:01 message')).toBeInTheDocument()
-  expect(
-    screen.getByText('It stays on Local · qwen, where it ran before. Its role would now run on Fast · deep.'),
-  ).toBeInTheDocument()
-  // what its role would get is not known: only the first sentence
-  rerender(
-    <SpawnApproval
-      agent={going}
-      continuesTurn="10:01"
-      stays={{ on: 'Local · qwen', role: null }}
-      onDecide={async () => {}}
-    />,
-  )
-  expect(screen.getByText('It stays on Local · qwen, where it ran before.')).toBeInTheDocument()
-  expect(screen.queryByText(/Its role would now run/)).not.toBeInTheDocument()
-  // the same place, or an agent that started clean: nothing is said
-  rerender(<SpawnApproval agent={going} continuesTurn="10:01" stays={null} onDecide={async () => {}} />)
-  expect(screen.queryByText(/It stays on/)).not.toBeInTheDocument()
-  rerender(<SpawnApproval agent={going} onDecide={async () => {}} />)
-  expect(screen.queryByText(/It stays on/)).not.toBeInTheDocument()
-})
-
-test('the spawn card locks while deciding and shows why a decision failed', async () => {
+test('a two-answer card locks while deciding and shows why a decision failed', async () => {
   let fail: (err: unknown) => void = () => {}
   const onDecide = vi.fn(() => new Promise<void>((_, reject) => (fail = reject)))
-  render(<SpawnApproval agent={coder} onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
-  expect(screen.getByRole('button', { name: 'Open agent' })).toBeDisabled()
+  render(
+    <DecisionCard kicker="Take it in?" approve="Take in" onDecide={onDecide}>
+      its files
+    </DecisionCard>,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
+  expect(onDecide).toHaveBeenCalledWith('approve')
+  expect(screen.getByRole('button', { name: 'Take in' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled()
-  fail(new ApiError(409, 'this agent is no longer waiting for a decision'))
+  fail(new ApiError(409, 'this card is no longer waiting for a decision'))
   expect(await screen.findByRole('alert')).toHaveTextContent('no longer waiting')
-  expect(screen.getByRole('button', { name: 'Open agent' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
 })
 
 test('B-363: a spawn row shows the task’s own words, not the folder line it opens with, nor KOLONİ’s opening', () => {

@@ -44,16 +44,9 @@ test('the user puts a provider in the team guide, the lead picks it for a sub-ag
   await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await ask(page, 'a hard job: look at the greeting')
-  // A Reviewer changes nothing, so its own model would not be asked about: this is.
-  await expect(chat.getByText('Open this sub-agent?')).toBeVisible()
-  await expect(chat.getByText('Strong · fake-qwen')).toBeVisible()
-  await expect(chat.getByText('chosen by Orchestrator')).toBeVisible()
-  // and why, in the Lead's own words
-  await expect(chat.getByText('A hard review: the note says Strong is for those.')).toBeVisible()
-  await expect(chat.getByText('Looks fine.')).toHaveCount(0)
-
-  await chat.getByRole('button', { name: 'Open agent' }).click()
+  // (0.2.1: no card asks before it opens - its pick, and why, are on its record)
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible()
+  await expect(chat.getByText('Open this sub-agent?')).toHaveCount(0)
   await chat.getByRole('button', { name: /Reviewer.*Review hello.py/ }).click()
   // (its model and provider, and who chose them: under its window's Details)
   const own = await windowFromPanel(page)

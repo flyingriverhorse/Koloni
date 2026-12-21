@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, putAppBack, rail, repoProject, setProject } from './helpers'
+import { OWN, openFreshConversation, putAppBack, rail, repoProject } from './helpers'
 import { OUTSIDE_DIR } from './paths.mjs'
 
 // Tester's command (fake-model.mjs, `LEAVE_GATE`): a script outside the project that ends once the file beside it is
@@ -40,7 +40,6 @@ test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided
   mkdirSync(OUTSIDE_DIR, { recursive: true })
   rmSync(OPEN, { force: true })
   writeFileSync(GATE, SCRIPT)
-  await setProject(page, { spawn_approval: 'never' })
   const id = await openFreshConversation(page, { root })
   const patched = await page.request.patch(`/api/conversations/${id}`, {
     data: { permission_mode: 'full_auto' },

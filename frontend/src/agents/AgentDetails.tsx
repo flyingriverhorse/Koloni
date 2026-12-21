@@ -68,6 +68,7 @@ export function AgentDetails({ state, agent, memory, providers, open, onToggle, 
           MCP servers: <span className="mono">{agent.mcp.join(', ')}</span>
         </p>
       )}
+      <LeftOut agent={agent} />
       {agent.provider_mode === 'reads' && (
         <p role="note" className="muted provider-note">
           Reads only{letThrough(state, agent.id) && LET_THROUGH}: on this provider it works with the CLI’s own tools,
@@ -137,6 +138,18 @@ function ModelFacts({ state, agent, providers }: { state: ConvState; agent: Agen
       )}
       <Usage state={state} agent={agent} />
     </dl>
+  )
+}
+
+/** The skills of its role an agent is not given, each with why (K-skill-uyum; on its spawn card before 0.2.1). */
+export function LeftOut({ agent }: { agent: Agent }) {
+  const leftOut = Object.entries(agent.skills?.left_out ?? {})
+  return (
+    leftOut.length > 0 && (
+      <p className="muted provider-note">
+        Skills: {leftOut.map(([name, why]) => `${name} (${why})`).join(', ')} left out
+      </p>
+    )
   )
 }
 

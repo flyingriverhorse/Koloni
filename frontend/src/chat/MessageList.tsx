@@ -7,11 +7,10 @@ import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
 import { SkillApproval } from '../agents/SkillApproval'
-import { SpawnApproval, type SpawnDecision } from '../agents/SpawnApproval'
+import type { SpawnDecision } from '../agents/SpawnApproval'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
 import { isReadyCard } from '../agents/teamRun'
-import { staysOn } from '../agents/staysOn'
 import type {
   Agent,
   Attachment,
@@ -47,7 +46,6 @@ import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
-import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
 import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
@@ -83,7 +81,6 @@ interface Props {
   /** Let a web search or an HTTP request go out once, always, or not at all. */
   onDecideWeb?: (requestId: string, decision: WebDecision) => Promise<void>
   onSelectAgent?: (agentId: string) => void
-  onDecideSpawn?: (agentId: string, decision: SpawnDecision) => Promise<void>
   /** A role an agent asked to create, or a path outside the project: once, or its whole folder. */
   onDecideRole?: (
     toolCallId: string,
@@ -97,8 +94,8 @@ interface Props {
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void
   /**
-   * The roles and providers as they stand now: a card that asks before an agent goes on
-   * from an earlier turn says where its role would run today. Not known, it does not.
+   * The roles and providers as they stand now: an expert's web card says it is asked every time (B-134); a provider
+   * the Orchestrator runs on, what a notice says of it. Not known, they do not.
    */
   roles?: Role[]
   providers?: Provider[]
@@ -330,20 +327,6 @@ export function SubtreeRequests({
             />
           </Fragment>
         ))}
-      {state.agents
-        .filter(a => a.status === 'proposed' && a.id !== root.id && a.parent_agent_id && inside.has(a.parent_agent_id))
-        .map(a => (
-          <Fragment key={a.id}>
-            {asks(a.parent_agent_id ?? '')}
-            <SpawnApproval
-              agent={a}
-              openedBy={state.agents.find(parent => parent.id === a.parent_agent_id)?.name}
-              continuesTurn={continuesFrom(state, a.id)}
-              stays={staysOn(state, a, known.roles, known.providers)}
-              onDecide={decision => on.onDecideSpawn(a.id, decision)}
-            />
-          </Fragment>
-        ))}
       {state.webRequests
         .filter(w => w.status === 'proposed' && inside.has(w.agent_id))
         .map(w => (
@@ -458,7 +441,7 @@ function askedBy(row: Waiting, nameOf: (agentId: string) => string): ReactNode {
  * cards the chat draws - also what the chat could not draw where it stands (B-99, B-128). A question no longer asked is
  * shown grey, with nothing to answer.
  */
-export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
+export function WaitingList({ state, on, onDecidePlan }: WaitingProps) {
   const id = useId()
   // (What can be answered now: a question no longer asked waits for nothing - the panel counts these.)
   const rows = waitingOf(state).filter(row => row.current)
@@ -487,7 +470,7 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
                   {askedBy(row, nameOf)}
                   {/* (By its id the chat's ready line opens the list at it: K-hazir-satir.) */}
                   <div id={waitingId(row.key)} tabIndex={-1}>
-                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} known={known} />
+                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} />
                   </div>
                 </Fragment>
               ))}
@@ -502,10 +485,10 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
   )
 }
 
-type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan']; known: Known }
+type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan'] }
 
 /** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
-export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProps & { row: Waiting }): ReactNode {
+export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
@@ -524,16 +507,6 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
           request={row.item}
           call={state.toolCalls.find(call => call.id === row.item.tool_call_id)}
           onDecide={decision => on.onDecideWeb(row.item.id, decision)}
-        />
-      )
-    case 'spawn':
-      return (
-        <SpawnApproval
-          agent={row.item}
-          openedBy={nameOf(row.item.parent_agent_id)}
-          continuesTurn={continuesFrom(state, row.item.id)}
-          stays={staysOn(state, row.item, known.roles, known.providers)}
-          onDecide={decision => on.onDecideSpawn(row.item.id, decision)}
         />
       )
     case 'skill':
@@ -784,7 +757,6 @@ export function MessageList({
   onDecide,
   onDecideWeb = async () => {},
   onSelectAgent = () => {},
-  onDecideSpawn = async () => {},
   onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
@@ -805,7 +777,6 @@ export function MessageList({
     onDecide,
     onDecideWeb,
     onSelectAgent,
-    onDecideSpawn,
     onDecideRole,
     onDecideMerge,
     onAnswer,
@@ -938,15 +909,6 @@ export function MessageList({
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
         {question}
-        {child.status === 'proposed' && (
-          <SpawnApproval
-            agent={child}
-            openedBy={state.agents.find(a => a.id === child.parent_agent_id)?.name}
-            continuesTurn={continuesFrom(state, child.id)}
-            stays={staysOn(state, child, roles, providers)}
-            onDecide={decision => onDecideSpawn(child.id, decision)}
-          />
-        )}
         <SubtreeRequests root={child} state={state} on={on} known={{ roles, providers }} />
       </Fragment>
     )

@@ -533,7 +533,6 @@ function handlersOf(): RequestHandlers {
     onDecide: app.decide,
     onDecideWeb: app.decideWeb,
     onSelectAgent: agentId => useApp.getState().select(`agent:${agentId}`),
-    onDecideSpawn: app.decideSpawn,
     onDecideRole: app.decideRole,
     onDecideMerge: app.decideMerge,
     onAnswer: app.answerQuestion,

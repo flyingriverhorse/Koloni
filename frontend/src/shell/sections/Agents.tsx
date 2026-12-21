@@ -15,12 +15,6 @@ export const WHEN_AWAY: [value: AppSettings['when_away'], label: string][] = [
   ['lead', 'The Orchestrator decides what can be undone'],
 ]
 
-export const OPENING: [value: AppSettings['spawn_approval'], label: string][] = [
-  ['auto', 'Ask when it matters'],
-  ['always', 'Always ask'],
-  ['never', 'Never ask'],
-]
-
 /**
  * Settings › How agents work (0.1.11: every project's and chat's; This project's in 0.1.10, Answer in and the rest of
  * its More The app's Agents): the language agents write in, what a new chat starts with

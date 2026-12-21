@@ -4,7 +4,7 @@
 // click on its bar opens its window; the agent at work, the chat and its buttons stay clear of
 // the strip; it is kept open from visit to visit; and its text reads in both themes.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { askBeforeOpening, contrasts, openFreshConversation, repoProject, shot } from './helpers'
+import { contrasts, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -35,13 +35,13 @@ test('the timeline says who waits for you while it waits and how long afterwards
 }) => {
   test.setTimeout(90_000)
   await openFreshConversation(page, { leadWrites: false, root })
-  await askBeforeOpening(page, root)
   const chat = page.getByRole('region', { name: 'Chat' })
   await page.getByLabel('Message', { exact: true }).fill('make farewell')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
-  // The Coder is asked about before it starts: open the strip while it waits.
-  await expect(chat.getByRole('button', { name: 'Open agent' })).toBeVisible({ timeout: 20_000 })
+  // The Coder's change, committed on a branch of its own, waits for you to merge it: open the strip while it waits.
+  // (0.2.1: no card asks before the Coder opens.)
+  await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toBeVisible({ timeout: 20_000 })
   const button = page.getByRole('button', { name: 'Timeline', exact: true })
   await expect(button).toHaveAttribute('aria-expanded', 'false')
   await button.click()
@@ -52,8 +52,6 @@ test('the timeline says who waits for you while it waits and how long afterwards
   await expect(async () => await above(page.locator('.react-flow__node-agent').first(), strip)).toPass()
   await above(chat, strip)
 
-  await chat.getByRole('button', { name: 'Open agent' }).click()
-  // Its change, committed on a branch of its own, waits for you to merge it.
   // (A wait over within a second was none: it is left a second, as a person would.)
   await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
   await chat.getByRole('button', { name: 'Merge', exact: true }).click()
@@ -92,17 +90,15 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page, { leadWrites: false, root })
-    await askBeforeOpening(page, root)
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByRole('button', { name: 'Timeline', exact: true }).click()
     const strip = stripOf(page)
     await page.getByLabel('Message', { exact: true }).fill('make farewell')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    // While the Coder waits for you, and after: its wait said in the table and on its bar.
-    await expect(chat.getByRole('button', { name: 'Open agent' })).toBeVisible({ timeout: 20_000 })
+    // While the Coder's change waits for you, and after: its wait said in the table and on its bar.
+    await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toBeVisible({ timeout: 20_000 })
     await expect(rowOf(strip, 'Coder')).toContainText('waits for you')
     await check(strip, 12)
-    await chat.getByRole('button', { name: 'Open agent' }).click()
     // (A wait over within a second was none: it is left a second, as a person would.)
     await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
     await chat.getByRole('button', { name: 'Merge', exact: true }).click()

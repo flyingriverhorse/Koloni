@@ -122,7 +122,7 @@ test('an agent’s own question that starts like KOLONİ’s Ready for you card 
   })
   // (not counted as a copy to take in, nor a decision: a question)
   expect(waitingOf(state).map(row => row.kind)).toEqual(['question'])
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
+  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Ready for you: take my work in?')).toHaveClass('cmd-approval-kicker')
   expect(screen.getByText('The agent asks')).toBeInTheDocument()
   expect(screen.queryByText(/Teams' work is ready/)).not.toBeInTheDocument()
@@ -262,7 +262,7 @@ test('Ready for you in three parts: what needs your answer, what is ready to tak
   useApp.setState({
     board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 1 },
   })
-  render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
+  render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} />)
   const needs = screen.getByRole('region', { name: 'Needs your answer' })
   expect(within(needs).getByText('Which greeting?')).toBeInTheDocument()
   // (0.2.1: an old chat's command still "proposed" is no card here)

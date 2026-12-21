@@ -28,7 +28,6 @@ export const appSettings: AppSettings = {
   full_auto_judge: true,
   when_away: 'lead',
   away_minutes: 5,
-  spawn_approval: 'auto',
   longest_command: 0,
   hide_secrets: true,
   canary: true,
