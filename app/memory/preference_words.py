@@ -123,6 +123,27 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
     return None
 
 
+def pasted(session: Session, run_id: str, message: str, sentence: str) -> bool:
+    """Whether `sentence` of `message` (one of `users_own`) stands in what the page marked as
+    pasted (`Message.pasted`: offsets into `Message.typed`) - also where it is not found there
+    whole (fail closed). A message with no marks (an older page, the API) has none pasted."""
+    ranges = session.scalar(
+        select(Message.pasted)
+        .where(
+            Message.run_id == run_id,
+            Message.role == "user",
+            Message.agent_id.is_(None),
+            func.coalesce(Message.typed, Message.content) == message,
+        )
+        .limit(1)
+    )
+    if not ranges:
+        return False
+    at = message.find(sentence)
+    end = at + len(sentence)
+    return at < 0 or any(start < end and stop > at for start, stop in ranges)
+
+
 def users_own(session: Session, run_id: str) -> list[str]:
     """The user's own words of a turn, newest first - its messages of role "user" with no agent -
     but of a message the page wrote around a model's words (Fix it: `Message.typed`), only what
@@ -146,6 +167,7 @@ QUOTING = '"“”«»„'  # (within a sentence too: the marks that quote, not 
 # added all the same where `decided` says so - never a project's rule by a click (`by_click`).
 SHOWN = "words shown under a heading or in quotes, not said"
 PIECE = "a piece of a sentence (after a ';', or a line going on from the one above)"
+PASTED = "words pasted, not typed"
 # A card's note where its line is the Orchestrator's wording - its quote no one sentence of the
 # user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card, the Memory
 # page and Ready for you; on a wish for this project it is a rule by the user's click (`by_click`).

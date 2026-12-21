@@ -328,9 +328,11 @@ SUGGESTED = (
     "or for every project: nothing is kept until they click."
 )
 ADDED_TOLD = (
-    "Added to the user's preferences, in their own words: {line}. The chat says so, and they can "
-    "undo it."
+    "Added to the user's preferences, {heard}: {line} - unconfirmed until they keep it as theirs, "
+    "so no judge reads it before. The chat says so, and they can undo it."
 )
+OWN_WORDS = "in their own words"  # (else `HEARD_FROM`: `preference_words.not_own`'s fact)
+HEARD_FROM = "heard from {fact}, not a sentence they typed alone"
 NOT_KEPT_TOLD = (
     "Not kept, for this task only: {line}. The chat says so, and the user can keep it anyway."
 )

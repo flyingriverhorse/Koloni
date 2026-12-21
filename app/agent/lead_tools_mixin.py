@@ -44,6 +44,7 @@ from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,
+    HEARD_FROM,
     LINE_MOST,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
@@ -51,6 +52,7 @@ from app.toolbox.tools_at_work import (
     NOTE_DECISION_SCHEMA,
     NOTED,
     OWN_SENTENCE,
+    OWN_WORDS,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
@@ -535,7 +537,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
             self.bus.emit(ctx.cid, ctx.run_id, "message.completed", line_said)
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
         answer = {"added": ADDED_TOLD, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
-        return answer.format(line=quoted(said))
+        heard = HEARD_FROM.format(fact=not_own) if not_own else OWN_WORDS
+        return answer.format(line=quoted(said), heard=heard)
 
 
 def _heard(
@@ -543,8 +546,9 @@ def _heard(
 ) -> tuple[str | None, str, str | None, bool]:
     """What `_suggest_preference` keeps of `quote`: the user's own sentence that holds it - of what
     they typed (`preference_words.users_own`: never a model's words the page wrote around it) -,
-    what KOLONİ does (`preference_words.decided`), whether that sentence is words shown or a piece
-    of one (`preference_words.not_own`: a fact for the record) and whether the line is the model's
+    what KOLONİ does (`preference_words.decided`), whether that sentence is words shown, a piece
+    of one (`preference_words.not_own`) or words they pasted (`PASTED`) - a fact for the record,
+    never a hold - and whether the line is the model's
     wording (an "all" card at Ask me first).
     Where the quote is in no one sentence of theirs (several, another language's wording, words
     not theirs): never added by itself - the model's `line` (else its quote) waits on the card, as
@@ -559,7 +563,10 @@ def _heard(
     worded = setting == "ask" and scope == "all" and did == "asked"
     if not worded and len(sentence) > preference_words.LINE_MOST:
         raise ToolError(TOO_LONG_SAID)
-    return sentence, did, preference_words.not_own(message, sentence), worded
+    heard = preference_words.not_own(message, sentence)
+    if heard is None and preference_words.pasted(session, ctx.run_id, message, sentence):
+        heard = preference_words.PASTED
+    return sentence, did, heard, worded
 
 
 def _where_heard(record: Memory, sentence, not_own, worded) -> None:
