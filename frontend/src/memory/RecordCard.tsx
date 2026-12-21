@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { MemoryRecord } from '../api/types'
 import { checkedHow, day, foundAt, moment, sourceOf, whereOf, whoWhen } from './memoryText'
+import { ordersSaid } from '../chat/InjectionWarning'
 
 /** Lines of a file as they are, under where they are. */
 function Lines({ label, text }: { label: string; text: string }) {
@@ -108,6 +109,12 @@ export function RecordCard({ record, note, error, evidence, id, actions, mark, c
   return (
     <article className="memory-record" id={id} tabIndex={id ? -1 : undefined}>
       {note && <div className="memory-meta mono muted">{note}</div>}
+      {/* (kept, not refused: an agent is handed it after KOLONİ's note to treat it as data - `memory.orders`) */}
+      {record.injection && record.injection.length > 0 && (
+        <div role="note" className="memory-meta muted">
+          {ordersSaid(record.injection)}
+        </div>
+      )}
       <div className="memory-row-line">
         {mark}
         <div className="memory-row-body">

@@ -8255,6 +8255,11 @@ export interface components {
             given_unasked: boolean;
             /** Id */
             id: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;

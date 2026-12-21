@@ -3044,6 +3044,9 @@ class MemoryOut(BaseModel):
     noted_by: AskedModel | None = None
     agent_id: str | None
     agent_name: str | None
+    # The rules of `app.judge.injection` its words break (`memory.orders`): a mark, never a
+    # refusal - none for the user's own.
+    injection: list[str] = []
     run_id: str | None
     conversation_id: str | None
     observed_at: datetime

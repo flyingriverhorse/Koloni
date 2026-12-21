@@ -7,6 +7,10 @@ import { useApp } from '../state/store'
 /** A rule's name as words: "ignore_previous" is "ignore previous". */
 const ruleWords = (rule: string) => rule.replaceAll('_', ' ')
 
+/** The mark of a task, a note or a notebook line kept though its words read like orders (`app.judge.injection`): the rules, never the text. */
+export const ordersSaid = (rules: string[]) =>
+  `Its words look like they try to give the agent orders (rules: ${rules.map(ruleWords).join(', ')})`
+
 /**
  * Text from outside that read like orders to an agent (93-A4): which rule, from where - never the text. Only a warning:
  * nothing was kept from the agent, which was told to take it as data. "False alarm" is counted by rule.

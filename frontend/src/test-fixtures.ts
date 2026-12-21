@@ -397,6 +397,7 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     origin: 'agent',
     agent_id: over.origin === 'user' ? null : 'r',
     agent_name: over.origin === 'user' ? null : 'Lead',
+    injection: [],
     run_id: 'r',
     conversation_id: 'c',
     observed_at: '2026-10-05T10:00:00Z',
