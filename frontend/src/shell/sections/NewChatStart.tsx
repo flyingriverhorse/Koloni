@@ -1,8 +1,18 @@
 import { type ReactNode, useId } from 'react'
 import type { AppSettings, AppSettingsPatch, PermissionMode, Provider } from '../../api/types'
-import { LEVELS, PLAN_FIRST, RUNS_UNASKED } from '../../chat/levels'
+import {
+  confirmFullAccess,
+  ELEVATED_SAID,
+  FULL_ACCESS_CONFIRM,
+  fullAccessConfirmed,
+  LEVELS,
+  PLAN_FIRST,
+  RUNS_UNASKED,
+} from '../../chat/levels'
 import { nowOf, runsOn } from '../../models/ModelPicker'
+import { useSettings } from '../../state/settings'
 import { useApp } from '../../state/store'
+import { useConfirm } from '../Confirm'
 import { GUIDE } from '../guide'
 import { modelName } from '../modelName'
 import { fromOf, Marked, Row, useField } from './part'
@@ -91,9 +101,10 @@ function patchOf(settings: AppSettings, now: Start): AppSettingsPatch {
 }
 
 const MODE_WHY =
-  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Full auto. A chat that was at Auto-edit files, gone in 0.2.1, is at Full auto now.'
+  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A provider’s own level (Models page) goes first for a chat on its model. A chat KOLONİ opens itself - Plan it in a chat, a request from anywhere but this page - starts at Full auto. A chat that was at Auto-edit files, gone in 0.2.1, is at Full auto now.'
 
-/** The level; at Full auto, that commands run unasked. */
+/** The level; at Full auto and Full access, that commands run unasked - Full access the first time with its confirm, and
+ *  not offered where KOLONİ runs elevated. */
 function ModeRow({
   mode,
   saved,
@@ -103,30 +114,38 @@ function ModeRow({
   saved: PermissionMode
   onChange: (mode: PermissionMode) => void
 }) {
+  const elevated = useSettings(s => s.settings?.elevated ?? false)
+  const confirm = useConfirm()
+  const pick = (next: PermissionMode) =>
+    next === 'full_access' && !fullAccessConfirmed()
+      ? confirm.ask(
+          FULL_ACCESS_CONFIRM,
+          'Use Full access',
+          () => {
+            confirmFullAccess()
+            onChange(next)
+          },
+          'Keep Full auto',
+        )
+      : onChange(next)
   return (
     <Row
       label="Permission level"
       htmlFor="new-chat-mode"
       doc={GUIDE.newChat}
       why={MODE_WHY}
-      warn={
-        mode === 'full_auto' && <span className="choice-note level-warn">{RUNS_UNASKED} In every chat you start.</span>
-      }
+      warn={<span className="choice-note level-warn">{RUNS_UNASKED} In every chat you start.</span>}
       from={fromOf(mode, saved, USUAL.new_chat_mode)}
     >
-      <select
-        id="new-chat-mode"
-        className="input"
-        value={mode}
-        onChange={e => onChange(e.target.value as PermissionMode)}
-      >
+      <select id="new-chat-mode" className="input" value={mode} onChange={e => pick(e.target.value as PermissionMode)}>
         {(Object.keys(LEVELS) as PermissionMode[]).map(key => (
-          <option key={key} value={key}>
+          <option key={key} value={key} disabled={elevated && key === 'full_access' && key !== mode}>
             {LEVELS[key].name}
           </option>
         ))}
       </select>
-      <span className="choice-note">{LEVELS[mode].says}</span>
+      <span className="choice-note">{elevated ? `Full access: ${ELEVATED_SAID}` : LEVELS[mode].says}</span>
+      {confirm.shown()}
     </Row>
   )
 }
@@ -188,8 +207,7 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
         message box.
       </p>
       <div role="group" aria-labelledby={id} className="set-sub">
-        {/* (One level since 0.2.1: nothing to pick - the row is back where there are two.) */}
-        {Object.keys(LEVELS).length > 1 && <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />}
+        <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />
         <Marked from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}>
           <label className="choice">
             <input type="checkbox" checked={planFirst} onChange={e => setPlanFirst(e.target.checked)} />

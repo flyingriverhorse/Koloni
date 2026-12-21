@@ -304,9 +304,9 @@ export function Composer({
     if (!event.shiftKey) void send()
   }
 
-  // Full auto: commands run on this machine unasked - said on the permission level and, in the small box, which does
-  // not show the level, in a line of its own.
-  const unasked = permissionMode === 'full_auto'
+  // Full auto and Full access: commands run on this machine unasked - said on the permission level and, in the small box,
+  // which does not show the level, in a line of its own.
+  const unasked = permissionMode !== null
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes

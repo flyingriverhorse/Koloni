@@ -10,7 +10,7 @@
  */
 import { api, ApiError, errorText } from '../api/client'
 import type { Conversation, NewChat, PermissionMode } from '../api/types'
-import { levelOf, startOf } from '../chat/levels'
+import { levelOf, startLevel, startOf } from '../chat/levels'
 import { loadSettings, useSettings } from './settings'
 import { useApp } from './store'
 
@@ -65,8 +65,10 @@ function set(id: string, picked: NewChat): Promise<Conversation> {
  *  first (a page with no chat open is not told of Settings changed elsewhere); the model only where picked. */
 function make(picked: NewChat = {}): Making {
   const shown = useSettings.getState().settings
-  const level = picked.permission_mode ?? shown?.new_chat_mode ?? null
-  const { projectId } = useApp.getState()
+  const { projectId, providers } = useApp.getState()
+  // (its model's provider's own level first, as the box shows it: `startLevel`)
+  const provider = picked.provider_id !== undefined ? picked.provider_id : (shown?.new_chat_provider_id ?? null)
+  const level = picked.permission_mode ?? startLevel(shown, providers, provider)
   const body = {
     project_id: projectId,
     ...(level && { permission_mode: level }),
@@ -122,7 +124,7 @@ const NOT_HERE = 'Not sent: another chat was opened before it went. Its words ar
 export function shownLevel(to?: string): PermissionMode | null {
   const { conv, conversations } = useApp.getState()
   if (to && conv?.conversation.id !== to) return conversations.find(c => c.id === to)?.permission_mode ?? null
-  return startOf(conv?.conversation, useSettings.getState().settings).permission_mode
+  return startOf(conv?.conversation, useSettings.getState().settings, useApp.getState().providers).permission_mode
 }
 
 /** For a decision on turn `runId` (a plan approved, Fix it on held work, Send again): the open chat where that turn is

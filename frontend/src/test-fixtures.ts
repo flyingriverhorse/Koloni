@@ -48,6 +48,7 @@ export const appSettings: AppSettings = {
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
+  elevated: false,
 }
 
 export const conversation: Conversation = {

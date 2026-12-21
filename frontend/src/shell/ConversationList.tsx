@@ -222,7 +222,7 @@ function nowOf(
   }
 }
 
-/** A row's line under its name: how it stands, then its To-do task's state, its kept changes, archived. */
+/** A row's line under its name: how it stands, then its To-do task's state, its kept changes, archived, Full access. */
 function Said({ c, said, archived }: { c: ListedConversation; said: ChatSaid | null; archived: boolean }) {
   return (
     <span className="conv-row-said">
@@ -233,7 +233,9 @@ function Said({ c, said, archived }: { c: ListedConversation; said: ChatSaid | n
       {c.reports > 0 && (
         <span className="tag turn-row-waits">{c.reports === 1 ? '1 report waits' : `${c.reports} reports wait`}</span>
       )}{' '}
-      {archived && <span className="tag">archived</span>}
+      {archived && <span className="tag">archived</span>}{' '}
+      {/* (0.2.1: no judge, no card in it - the composer's mark, here too) */}
+      {c.permission_mode === 'full_access' && <span className="tag level-full-access">Full access</span>}
     </span>
   )
 }

@@ -4900,7 +4900,7 @@ export interface components {
             /** Answer */
             answer: string;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
         };
         /**
          * AnswerLanguage
@@ -4926,6 +4926,11 @@ export interface components {
             candidates_most: number;
             /** Discussion Budget */
             discussion_budget: number | null;
+            /**
+             * Elevated
+             * @description KOLONİ runs as administrator (root): Full access is not offered (`levels.elevated`).
+             */
+            readonly elevated: boolean;
             /** Evolve Rounds */
             evolve_rounds: number;
             /** Full Auto Judge */
@@ -4940,9 +4945,9 @@ export interface components {
             monthly_budget: number | null;
             /**
              * New Chat Mode
-             * @constant
+             * @enum {string}
              */
-            new_chat_mode: "full_auto";
+            new_chat_mode: "full_auto" | "full_access";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
             /** New Chat Plan First */
@@ -5003,7 +5008,7 @@ export interface components {
             /** Monthly Budget */
             monthly_budget?: number | null;
             /** New Chat Mode */
-            new_chat_mode?: "full_auto" | null;
+            new_chat_mode?: ("full_auto" | "full_access") | null;
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
@@ -5833,7 +5838,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: "full_auto" | null;
+            permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -5870,9 +5875,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @constant
+             * @enum {string}
              */
-            permission_mode: "full_auto";
+            permission_mode: "full_auto" | "full_access";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -5919,9 +5924,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @constant
+             * @enum {string}
              */
-            permission_mode: "full_auto";
+            permission_mode: "full_auto" | "full_access";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -5958,7 +5963,7 @@ export interface components {
             /** Part */
             part?: string | null;
             /** Permission Mode */
-            permission_mode?: "full_auto" | null;
+            permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -7626,7 +7631,7 @@ export interface components {
             /** Project Id */
             project_id: string;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -8415,7 +8420,7 @@ export interface components {
              */
             save_to_project: boolean;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -8628,7 +8633,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: "full_auto" | null;
+            permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Provider Id */
@@ -8838,7 +8843,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
             /** Text */
             text?: string | null;
         };
@@ -10009,7 +10014,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
         };
         /**
          * SharedPathIn
