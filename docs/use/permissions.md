@@ -1,20 +1,22 @@
 # Permission levels
 
-The permission level decides what agents may do without asking you first. Since 0.2.1 there is one:
-**Full auto** - **Auto-edit files** is gone, and a chat that was at it is at Full auto now
-([upgrade notes](../reference/upgrade-notes.md#021)). It stands in the message box's row as two comb cells and its
-name; a click opens its menu - the level, [Full auto's judge](#full-autos-judge) with its switch ("Before a command
+The permission level decides what agents may do without asking you first. Since 0.2.1 there are two, picked per
+chat: **Full auto**, the default, and **[Full access](#full-access)** above it - no judge, no card, no push question
+in that chat. **Auto-edit files** is gone, and a chat that was at it is at Full auto now
+([upgrade notes](../reference/upgrade-notes.md#021)). The level stands in the message box's row as comb cells and its
+name; a click opens its menu - the two levels, [Full auto's judge](#full-autos-judge) with its switch ("Before a command
 runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again
 in your own words to have it run") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
-Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) Every chat is at Full auto: one
-you start, one KOLONİ opens itself (**Plan it in a chat**), and one asked for by a request that does not come from
-KOLONİ's own page. KOLONİ takes a message only from its own page: one sent from anywhere else - a program on your
+Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) A chat you start begins at what
+Settings › How agents work › **A new chat starts with** says - or, on a model whose provider has its own level, at
+that ([Full access](#full-access)); one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request
+that does not come from KOLONİ's own page start at Full auto, whatever any default says. KOLONİ takes a message only from its own page: one sent from anywhere else - a program on your
 machine, an agent's command - is refused
 ([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Before
 the first chat the level shows what a new chat starts at; while Settings are not read yet it says "Not known yet",
 and a first message makes no chat until the level is shown - send it again then. A message carries the level the box
 shows as you press Send; a page left open from before 0.2.1 that still shows Auto-edit is told "Auto-edit is gone in
-0.2.1 - every chat is at Full auto now" and sends nothing - reload it. Each time its words stay in the box of the chat
+0.2.1 - a chat is at Full auto or Full access now" and sends nothing - reload it. Each time its words stay in the box of the chat
 they were for, and the box says why.
 
 The level carries a small warning mark: "Commands run on this machine without asking." is its tooltip and a line of
@@ -39,6 +41,62 @@ judge finds a command risky** are gone - what the card asked about is now told t
 | Level | In short |
 |---|---|
 | **Full auto** | Changes and commands run without asking. A command that is no read nor ordinary work goes to Full auto's judge first: what it finds risky does not run, and you [ask again in your own words](#not-done-this-turn) to have it run. A few things never run. |
+| **Full access** | No judge, no card, no push question in that chat: its agents do what your account can. KOLONİ's own data and records are still kept from them, and a few things still never run. Per chat, never for unattended work. [More](#full-access). |
+
+## Full access { #full-access }
+
+**Full access** is the level above Full auto, picked per chat in its level menu (the third comb cell). It is a
+Claude Code session that skips its permissions, or Codex's "Full Access": nothing looks at what that chat's agents do
+before they do it.
+
+- **No judge.** Every step Full auto's judge would look at - a command, a file step outside the ordinary, a read
+  outside the project, a web send, an MCP call, a step on a site's page, a skill an agent adds - runs, and its row
+  says **"not judged: Full access"**. A file step there is on [Decided for you](decisions.md) as such. Other chats at
+  Full auto are judged as ever.
+- **No push question.** A push or a pull request through KOLONİ's git tool goes without the second look at your
+  words. What it sends is still read: a secret value KOLONİ knows (a key you gave on a card, this machine's tokens)
+  stops it, and the push is pinned to what was looked at, as at Full auto. The agent's git tool tells it to commit and
+  push only where you ask. A push line KOLONİ cannot read is still refused (it says the forms it reads); a CLI's own
+  `git push` is still refused - it goes by KOLONİ's git tool.
+- **KOLONİ's file tools open what Full auto never opens**: key and credential folders (`~/.ssh`, `~/.aws`), the CLIs'
+  logins (`~/.codex/auth.json`), browser profiles, the system's key stores, logins right in your home folder
+  (`.netrc`, `.git-credentials`), the system's folders. Each such step is on its row.
+- **No card for a CLI's own tools** (a CLI run Native): a file that steers later work, a tool with a reason of its
+  own, a path outside the project, a secret file - allowed, each on its row. The CLIs' own sandboxes are not changed
+  by the level yet: a native Codex or Copilot runs as it does at Full auto.
+
+**What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
+
+- `.koloni/` is never changed by an agent - by a command, a file tool or a CLI's own write - and KOLONİ's own data
+  (its runtime folder, database, CLI homes, skills store), code and page key are never opened; a command that stops
+  KOLONİ or shuts the machine down never runs. A model cannot be the witness of its own record.
+- Your switches: web access switched off, tools off on the Tools page, a role's tiles and allowed models, token
+  limits, the budget.
+- The web tools' own-address limits: private, loopback and metadata addresses, KOLONİ's and the model servers' ports.
+  A network share or a device is never opened by a file tool.
+- Secrets you gave and key-shaped values are masked in what a model is shown; the planted test key still stops a
+  turn.
+
+**Nothing here is a sandbox.** At either level a command runs on this machine as you. At Full auto a second model
+reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a wall.
+
+**Picking it.** The first time in a browser, choosing Full access asks once: "This chat's agents can do what your
+account can - change any file, use the network, push - with no second look. Only KOLONİ's own data and records are
+kept from them, and that only by reading what they run." The level button then reads **Full access** in the warning's
+colour, and the chat's row in Chats and its folder's tab say "Full access". The level cannot be changed while an agent
+of the chat works with a CLI's own tools (its session keeps the level it began at) - stop the turn first. Only the app's
+own page raises a chat's level; a request from anywhere else may only lower it.
+
+**Where it never applies.** A To-do task's turn, a night's job and any unattended turn go at Full auto, judged, in a
+Full access chat too; a chat KOLONİ or a request from elsewhere opens starts at Full auto. While KOLONİ runs as
+administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
+say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
+
+**A provider's own level.** On the Models page each provider has **A chat on its models starts at** (Full auto, the
+default, or Full access - with the same one-time confirm). It is read once: a chat you open from the page on that
+provider's model starts at it, over Settings' **A new chat starts with**. After that the chat's own menu is the only
+switch; changing the chat's model does not change its level, and agents on other providers in that chat follow the
+chat's level.
 
 ## What happens to a command { #what-asks-at-each-level }
 
@@ -1196,9 +1254,10 @@ the answers their reports wake - is held by the same level, the same code limits
 reading and the chat says so; with the judge switched off, Full auto runs whatever does not [never
 run](#what-never-runs), you there or not.
 
-## The one level { #choosing-a-level }
+## The two levels { #choosing-a-level }
 
-- **Full auto** is the level since 0.2.1 (**Auto-edit files** is gone). Files are written at once and each change can
+- **Full access** (0.2.1) is Full auto with no judge, no card and no push question, per chat: [Full access](#full-access).
+- **Full auto** is the default level since 0.2.1 (**Auto-edit files** is gone). Files are written at once and each change can
   be reverted; in a git project each agent writes on its own branch, and its work comes in by its card or the
   Orchestrator's `take_in`. No command waits on a card: [Full auto's judge](#full-autos-judge) looks at what is no read
   nor ordinary work, told what KOLONİ found, and everything it calls fine runs; what it calls risky is refused, its row saying why; a

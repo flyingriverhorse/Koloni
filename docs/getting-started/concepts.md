@@ -92,7 +92,8 @@ how they hang together.
   its count) and in the **Ready for you** panel the chat opens. See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
-: What agents may do without asking: **Full auto**, the one level since 0.2.1.
+: What agents may do without asking, per chat: **Full auto**, the default, or **Full access** (0.2.1) - no judge,
+  no card, no push question in that chat ([Full access](../use/permissions.md#full-access)).
   A command waits on no card: Full auto's judge, a small model, looks at one that is no read nor ordinary work and
   refuses what it finds risky; a few things never run. A file change that steers agents or writes over a secret
   file still asks.

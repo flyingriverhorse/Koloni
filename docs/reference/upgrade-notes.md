@@ -144,9 +144,14 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   and the chat says so in a line you can answer in a message. The
   expert's **Add this to the guide?** card is gone: its answer says what to add, and whoever asked it decides or
   asks you ([Answering for you](../automation/answering-for-you.md)). Settings › How agents
-  work › **A new chat starts with** shows no level row while there is one level.
+  work › **A new chat starts with** has its level row again: Full auto, or Full access (below).
 - A page left open from before that sends Auto-edit (its level, a message, a plan approved) is told "Auto-edit is
-  gone in 0.2.1 - every chat is at Full auto now" and does nothing: reload it.
+  gone in 0.2.1 - a chat is at Full auto or Full access now" and does nothing: reload it.
+- **New: Full access**, a second level above Full auto, picked per chat: no judge, no card, no push question, and
+  KOLONİ's file tools open what Full auto never opens (key folders, CLIs' logins, browser profiles) - but never
+  KOLONİ's own data and records. Nothing changes until you pick it: every chat stays at Full auto. A provider may
+  start chats on its models at it (Models page). It is not offered while KOLONİ runs as administrator (root), and
+  never for unattended work ([Full access](../use/permissions.md#full-access)).
 
 **Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
 nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,

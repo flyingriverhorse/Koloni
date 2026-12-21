@@ -9,8 +9,8 @@ way, and where that ends.
 
 ## The short version
 
-- **Full auto** is the one level since 0.2.1 (**Auto-edit files**, which held every command for your card,
-  is gone). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
+- **Full auto** is the default level since 0.2.1 (**Auto-edit files**, which held every command for your card,
+  is gone); **Full access**, per chat, has no judge at all ([below](#full-access)). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
   added unless Full auto's judge lets a step outside through; since 0.2.1 (`k-yol-kartsiz`) none of them waits
   on a card - a read or a change outside, a secret file, a file that steers agents, a CLI's settings file each go
   to the judge, told so ([A file step outside the ordinary](../use/permissions.md#a-file-step-outside-the-ordinary)).
@@ -88,7 +88,7 @@ may still do only this - nothing that lets an agent do more:
 
 | It may | Where |
 | --- | --- |
-| Start a new chat (it starts at **Full auto**, the one level; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
+| Start a new chat (it starts at **Full auto** whatever Settings or a provider say - never Full access; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
 | Rename a chat, lower its level, turn **Plan first** on, turn page scripts off, take a folder to write in off it | `PATCH /api/conversations/{id}` (its other fields need the page) |
 | Rename a topic | `PATCH /api/topics/{id}` |
 | Stop an answer, end a discussion, take a file off the next message | `POST /api/runs/{id}/cancel`, `POST /api/discussions/{id}/end`, `DELETE /api/attachments/{id}` |
@@ -184,6 +184,29 @@ your own message's words, through the same question as when you are there. Where
 command runs on its agent's own reading and the chat says so. With Full auto's judge switched off, Full auto runs
 every command but a push and what never runs - a hidden program, an install into the project, an edit of an
 instruction file - you there or not: that is the accepted cost of turning it off.
+
+## Full access { #full-access }
+
+**Full access** (0.2.1) is a chat's level above Full auto: in that chat no judge looks at a command, a file step, a
+web send, an MCP call, a page step or a skill; a push goes without the push question; KOLONİ's own file tools open
+key and credential folders, the CLIs' logins, browser profiles, the system's key stores and logins in your home
+folder; a CLI's own tools raise no card. Each step is on its row, "not judged: Full access"
+([Permission levels](../use/permissions.md#full-access)).
+
+What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own data folder (its
+database, CLI homes, skills store), code and page key are never opened; a command that stops KOLONİ or shuts the
+machine down never runs; a secret value KOLONİ knows never leaves on a push through its git tool; your switches
+(web off, tools off, a role's tiles and models, limits, budget) and the web tools' own-address limits hold; secrets
+are masked in what a model is shown. **None of it is a sandbox**: at either level a command runs on this machine as
+you; at Full auto a second model reads it first, at Full access nothing does - KOLONİ keeps its own record only by
+reading what agents run, which a deliberate agent can get past.
+
+Who can set it: only the app's own page raises a chat to it (a request from elsewhere may lower a level, never raise
+one); a chat a request from elsewhere, To-do or KOLONİ itself opens starts at Full auto, and unattended turns (a
+To-do task's, a night's job) go at Full auto in a Full access chat too. A level never changes while an agent of the
+chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
+one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot runs
+caged as at Full auto.
 
 ## Places agents never open
 
@@ -430,6 +453,8 @@ What is not framed:
 
 ## Where protection ends
 
+- At [Full access](#full-access) nothing is between an agent's commands and your machine but KOLONİ's few code
+  limits, read from the command's text.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) is the only thing between most commands and your
   machine at Full auto (0.2.1: no command card). It is a model: its "fine" can be wrong, and then the command runs - a
   delete outside the project, a read of `.env` whose text reaches the model's provider, a line it could not fully read.

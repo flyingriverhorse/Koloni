@@ -329,7 +329,9 @@ class ApprovalsMixin:
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
         own, is allowed with no further question (its own sub-agent too); else the user is asked
-        in words (`_ask_leave`)."""
+        in words (`_ask_leave`). In a Full access chat no card at all (`_ask_leave`, `_ask_outside`,
+        the diff card allow, each on its row) - but what is kept in code: `.koloni`, KOLONİ's own
+        data and browser profile, the role's tiles, the canary, `_limited`."""
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:

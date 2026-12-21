@@ -178,8 +178,13 @@ KOLONİ's own words, as they appear on screen.
   `package.json`), with its language and test command.
 
 **Permission level**
-: What agents may do without asking: **Full auto**, the one level since 0.2.1.
+: What agents may do without asking, per chat: **Full auto**, the default, or **Full access** above it.
   See [Permission levels](../use/permissions.md).
+
+**Full access**
+: The level above Full auto (0.2.1), picked per chat: no judge, no card, no push question, KOLONİ's file tools open
+  everywhere but KOLONİ's own data and records. Never for unattended work; not offered while KOLONİ runs as
+  administrator (root). See [Full access](../use/permissions.md#full-access).
 
 **Plain chat**
 : A chat with no folder ("No folder · a plain chat"). It is only talk: no files and no commands.

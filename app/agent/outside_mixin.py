@@ -690,7 +690,8 @@ class OutsideMixin:
         `k-yol-kartsiz`: no card): a path outside (`_outside_judged`), a file of a CLI's settings
         for the whole computer (`CliHome`), a change in a folder to read in only
         (`_read_only_held`), a secret file in the project or one read_file would show a key in.
-        What KOLONİ never opens is refused by the tool itself, nobody asked. A command's folder is
+        What KOLONİ never opens is refused by the tool itself, nobody asked - in a Full access
+        chat only KOLONİ's own places (`never`'s `wide`, `_kolonis_record`). A command's folder is
         told to its own judge (`_noted_for`)."""
         # A change - a command too - goes unjudged only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
@@ -950,8 +951,9 @@ class OutsideMixin:
         `risk_judge.REFUSED`) - the user asks again in their own words; where it could not look
         (no model, the turn past its token limit, a failed, late or unread answer, every judge out
         of room, KOLONİ's own failure) it runs, kept as such (`UNLOOKED`); the judge switched off,
-        it runs; the user's words, or the place (`look`, called before the judge and after), not
-        what the judge was shown once it answered - not run, "run it again" (K4). What KOLONİ saw
+        or the chat at Full access (`_not_judged`: then on Decided for you as such too), it runs;
+        the user's words, or the place (`look`, called before the judge and after), not what the
+        judge was shown once it answered - not run, "run it again" (K4). What KOLONİ saw
         goes on the call's row (`ToolCall.why_asked`). A code limit is the caller's, before this.
         A To-do task's turn is judged as any (S3a). `args`: the call's whole arguments - the
         judge's answer is kept by them, never by what it was shown of them (cut), and its words
