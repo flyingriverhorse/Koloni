@@ -89,10 +89,12 @@ is said as a fact:
   its next step (a CLI session with its next KOLONİ tool's result): "KOLONİ counted: read_file failed
   5 times … Try another way, or write your report and end." Once in an answer; its counts go on.
 - **To the agent that opened it** (for a sub-agent), as a note of KOLONİ's it reads at its next
-  step: "KOLONİ counted of Coder, still at work: read_file failed 3 times …" - once as the third
+  step: "KOLONİ counted of Coder's work: read_file failed 3 times …" - once as the third
   repeat is reached, and once more with the word above. Whether to let it go on, message it, or stop
   it (the Orchestrator's `stop_agent`) is the opener's to decide. An opener that waits for that agent
-  in its `spawn_agent` call reads it with its report.
+  in its `spawn_agent` call reads it with its report. Where the opener is the Orchestrator, the note
+  is in the chat under its answer, from KOLONİ, as its other notes are; an Orchestrator waiting for
+  agents in the background reads it as the next of them comes back.
 - **To you**: from the third repeat the agent's box on the canvas shows a chip of what was counted -
   "3× same result", "3× same error" or "3× same message" -, with its sentence under the pointer ("it
   wrote the same message 3 times with nothing new between"). Click it for its panel: what it was
@@ -130,10 +132,9 @@ answer that opened it runs, it is told once:
 > KOLONİ: nothing of your work has moved for 10 minutes. Try another way, or write your report and
 > end.
 
-and the agent that opened it is told once too: "KOLONİ: nothing of Coder's work has moved for 10
-minutes; it is still at work." Nothing is stopped: its clock starts again, and it is told again only
-after its work moved and went quiet once more. No card asks you, and the chat gets no line of
-KOLONİ's.
+and the agent that opened it is told once too: "KOLONİ: nothing of Coder's work moved for 10
+minutes." Nothing is stopped: its clock starts again, and it is told again only
+after its work moved and went quiet once more. No card asks you.
 
 Once that answer is over - an agent that works on after it, which nobody may be watching - its
 clock is Settings › Limits and money › **Stuck after this many minutes with no progress**: it is told

@@ -46,7 +46,7 @@ ROLE_TOKENS = "stopped at its role's limit of {limit} tokens: it used {used}"
 # (`signs.Counts.going_round`): a fact and a way on; nothing is stopped (`_going_round`).
 AGENT_NUDGE = "KOLONİ counted: {why} Try another way, or write your report and end."
 # ...and what its opener is told, once as a sign is reached and once with that (`_tell_opener`).
-OPENER_TOLD = "KOLONİ counted of {name}, still at work: {why}"
+OPENER_TOLD = "KOLONİ counted of {name}'s work: {why}"
 # A turn nobody watches - a To-do task's - and an agent that works on after its answer end where
 # nothing real moved for STUCK_FLAG's minutes (`_progress`, `_agent_moved`), and, a last resort,
 # after CEILING_FLAG's hours, their copies kept. Settings › Limits; a ceiling of "" is none.
@@ -76,9 +76,7 @@ AGENT_IDLE_NUDGE = (
     "KOLONİ: nothing of your work has moved for {minutes} minutes. Try another way, or write "
     "your report and end."
 )
-AGENT_IDLE_TOLD = (
-    "KOLONİ: nothing of {name}'s work has moved for {minutes} minutes; it is still at work."
-)
+AGENT_IDLE_TOLD = "KOLONİ: nothing of {name}'s work moved for {minutes} minutes."
 AGENT_IDLE = "stopped: nothing of its work moved for {minutes} minutes"
 # The Orchestrator's model silent this long is said in the chat (`_slow`) - measured 20 Nov 2026:
 # Codex at its 5-hour limit answered every 7-10 min; a CLI's own silence limit

@@ -156,7 +156,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
   it, which decides. Read its last calls in the chat, then say in a new message what to do differently. See
   [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
-**"KOLONİ counted of Coder, still at work: …"** · **"KOLONİ: nothing of Coder's work has moved for 10 minutes; it is still at work."**
+**"KOLONİ counted of Coder's work: …"** · **"KOLONİ: nothing of Coder's work moved for 10 minutes."**
 : A note to the agent that opened Coder: what KOLONİ counted of it, a fact. Nothing was stopped; the opener may let it
   go on, message it or stop it, and you have **Stop** on its box. See
   [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).

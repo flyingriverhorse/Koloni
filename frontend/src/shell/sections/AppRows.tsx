@@ -71,7 +71,7 @@ const WHOLES = {
     id: 'stuck-minutes',
     label: 'Stuck after this many minutes with no progress',
     short: 'Stuck after (minutes)',
-    why: 'For every project: an agent that works on after the Orchestrator’s answer - one it opened in the background - is told, then stopped, its work kept, once nothing of its work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way is not nothing. (An agent below an answer that is still at work: 10 minutes.)',
+    why: 'For every project: an agent that works on after the Orchestrator’s answer - one it opened in the background - is told, then stopped, its work kept, once nothing of its work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way is not nothing. (An agent below an answer that is still at work is only told, at 10 minutes, and so is its opener: nothing stops it.)',
     doc: GUIDE.settingsLimits,
   },
   ceiling: {
