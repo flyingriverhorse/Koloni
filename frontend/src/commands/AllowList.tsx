@@ -1,12 +1,10 @@
 import { X } from '@phosphor-icons/react'
-import type { AllowedCommand, AllowedWeb } from '../api/types'
+import type { AllowedWeb } from '../api/types'
 import { SiteForm } from './Sites'
 
 interface Props {
-  rules: AllowedCommand[]
   /** The sites the agents' browsers open - and, from before 0.2.1, searching or GET from a host (they cover nothing now). */
   web?: AllowedWeb[]
-  onRemove: (ruleId: string) => void
   onRemoveWeb?: (ruleId: string) => void
   /** K-tarayici-disari: mark a site the agents' browsers open Ask first, or take the mark off. */
   onAskFirst?: (ruleId: string, askFirst: boolean) => void
@@ -23,29 +21,18 @@ export const webRule = (rule: AllowedWeb) =>
       : `GET ${rule.host} (covers nothing now)`
 
 /**
- * What a chat with no folder does without asking - the commands it runs, and what it sends out on the web - in the
- * window ⚙ beside the folder button opens for it (0.1.11): each removed, or a host or a site added, at once. (With none
- * and no way to add one, nothing is drawn.)
+ * What a chat with no folder sends out on the web without asking, in the window ⚙ beside the folder button opens for
+ * it (0.1.11): each removed, or a site added, at once. (With none and no way to add one, nothing is drawn.)
  */
-export function AllowList({ rules, web = [], onRemove, onRemoveWeb, onAskFirst, onAllowSite }: Props) {
-  const count = rules.length + web.length
+export function AllowList({ web = [], onRemoveWeb, onAskFirst, onAllowSite }: Props) {
+  const count = web.length
   if (count === 0 && !onAllowSite) return null
-  const all = [
-    ...rules.map(rule => ({
-      id: rule.id,
-      text: rule.prefix,
-      danger: rule.danger,
-      site: null,
-      remove: () => onRemove(rule.id),
-    })),
-    ...web.map(rule => ({
-      id: rule.id,
-      text: webRule(rule),
-      danger: '',
-      site: rule.kind === 'page' ? rule : null,
-      remove: () => onRemoveWeb?.(rule.id),
-    })),
-  ]
+  const all = web.map(rule => ({
+    id: rule.id,
+    text: webRule(rule),
+    site: rule.kind === 'page' ? rule : null,
+    remove: () => onRemoveWeb?.(rule.id),
+  }))
 
   return (
     <section className="allow-list-inline" aria-label="Runs without asking">
@@ -55,13 +42,7 @@ export function AllowList({ rules, web = [], onRemove, onRemoveWeb, onAskFirst, 
         {all.map(rule => (
           <div key={rule.id} className="allow-list-rule">
             <span className="mono">{rule.text}</span>
-            {/* (A rule kept from before slice 90 for a command that is asked every time now.) */}
-            {rule.danger && (
-              <span className="muted" title={rule.danger}>
-                covers nothing now - it deletes or names a secret
-              </span>
-            )}
-            {/* (A site holds in every chat of the project; marked, it is asked every time, at every level.) */}
+            {/* (A site holds in every chat of the project; marked, Full auto's judge looks at each opening.) */}
             {rule.site && (
               <label
                 className="muted"

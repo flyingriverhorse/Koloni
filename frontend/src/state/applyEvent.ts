@@ -1,6 +1,5 @@
 import type {
   Agent,
-  AllowedCommand,
   AllowedWeb,
   Attachment,
   BoardPost,
@@ -32,7 +31,6 @@ export interface ConvState {
   toolCalls: ToolCall[]
   fileChanges: FileChange[]
   commands: Command[]
-  allowedCommands: AllowedCommand[]
   /** The web searches and HTTP requests you were asked about, decided or not. */
   webRequests: WebRequest[]
   /** What this conversation does on the web without asking: search, or GET from a host. */
@@ -117,7 +115,6 @@ function workOf(s: Snapshot) {
     toolCalls: s.tool_calls,
     fileChanges: s.file_changes,
     commands: s.commands,
-    allowedCommands: s.allowed_commands,
     // (A server from before the web tools sends neither.)
     webRequests: s.web_requests ?? [],
     allowedWeb: s.allowed_web ?? [],
@@ -372,8 +369,6 @@ function commandEvent(state: ConvState, type: string, payload: unknown): ConvSta
 /** The chat itself: what it runs and asks the web for without asking you, its settings, its topics. */
 function chatEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
-    case 'allowed_commands.updated':
-      return { ...state, allowedCommands: (payload as { rules: AllowedCommand[] }).rules }
     case 'allowed_web.updated':
       return { ...state, allowedWeb: (payload as { rules: AllowedWeb[] }).rules }
     case 'conversation.updated':

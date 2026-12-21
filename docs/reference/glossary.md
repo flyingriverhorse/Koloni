@@ -21,9 +21,9 @@ KOLONİ's own words, as they appear on screen.
   themselves, not only you.
 
 **Always run**
-: Until 0.2.1, a button on a command's card that kept a rule for that chat. No new rule is made now; a narrow rule
-  kept from before still lets its very line by unjudged, and is removed on the Project page. See [Permission
-  levels](../use/permissions.md#what-a-rule-never-covers).
+: Until 0.2.1, a button on a command's card that kept a rule for that chat. The button and the rules are gone: a
+  command one covered is read like any other. See [Permission levels](../use/permissions.md#what-a-rule-never-covers).
+  (A page's scripts' **Always run in this chat** is another thing: see [Workspace](../use/workspace.md).)
 
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and

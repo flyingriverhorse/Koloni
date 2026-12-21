@@ -20,6 +20,23 @@ test('an empty conversation has no nodes', () => {
   expect(deriveGraph(convState())).toEqual({ nodes: [], edges: [] })
 })
 
+test('interleaved turns keep their first request and their own agents in order', () => {
+  const trigger = { ...userMessage('b', 'first'), id: 'trigger', role: 'trigger' as const }
+  const graph = deriveGraph(
+    convState({
+      runs: [run('a', 'completed'), run('b')],
+      messages: [trigger, userMessage('a', 'other'), userMessage('b', 'later')],
+      agents: [
+        agent('b'),
+        agent('a', 'completed'),
+        agent('b', 'running', { id: 'child', parent_agent_id: 'b', depth: 1 }),
+      ],
+    }),
+  )
+  expect(graph.nodes.map(node => node.id)).toEqual(['request:a', 'agent:a', 'request:b', 'agent:b', 'agent:child'])
+  expect(graph.nodes[2].refId).toBe(trigger.id)
+})
+
 test('a run without tool calls yields request and agent only', () => {
   const g = deriveGraph(
     convState({ runs: [run('r')], agents: [agent('r')], messages: [userMessage('r', 'explain main.py')] }),
@@ -563,7 +580,7 @@ test('K-shared-bagli: what each agent was given from the memory, looked up and w
   expect(memoryOf(graph, 'shared:r:agent:kid3')).toEqual(['2 facts given · 1 written'])
   // On hover, what was written - a refused note ("always use tabs") is not.
   const titles = (id: string) =>
-    (graph.nodes.find(n => n.id === id)?.data as SharedData).rows
+    (graph.nodes.find(n => n.id === id)!.data as SharedData).rows
       .filter(row => row.kind === 'memory')
       .map(row => row.title)
   expect([...titles('shared:r:agent:kid2'), ...titles('shared:r:agent:kid3')]).toEqual([

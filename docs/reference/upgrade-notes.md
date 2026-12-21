@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0239 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0240 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -105,11 +105,19 @@ with web access off, a change of `.koloni/`, a path inside KOLONİ's own data, s
 may stop KOLONİ itself. A delete of the whole folder or of git's ignored files is the judge's, told it takes `.koloni/`
 with it
 ([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none
-chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. The **Always run**
-rules you made are kept and still let their very line by; no new one is made - see and remove them on the Project
-page › **Runs without asking**. A page left open from before that still runs or rejects a command's card is told to
+chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. A page left open from before that still runs or rejects a command's card is told to
 reload. What this costs is said once, plainly, in [The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall).
 
+- **Breaking: your old Always run rules are gone.** The rules a chat kept with **Always run**, and the lines marked
+  **Don't ask about this line again here** on a judge's card, are dropped with the upgrade (migration 0240): those
+  commands are read like any other. Ordinary work still runs unasked (`npm test`, `npm run build`, `pytest`, `cargo
+  test`, `ruff check .`, a read); a line that is not - `make build`, `uv run pytest`, `python gen.py`, `npx tsc`,
+  `dotnet test` - now goes to Full auto's judge each time, where a rule let it by before. The
+  Project page's **Runs without asking** lists each chat's requests and the project's sites only. A page left open
+  from before that removes a rule is told to reload.
+- **Background commands have no count of their own.** **Agents at the same time** no longer also caps how many
+  commands an agent runs in the background: each says its id, and **Stop**, its `stop_command` or the answer's end
+  stops it.
 - **Not done and its Allow and go on are gone.** What Full auto's judge refused, and the reads outside the project
   that were not read, are no longer a "Not done: N" row under **Decided for you** with **Allow and go on** / **Leave**:
   as in a Claude Code session, the refused command's row says why, the agent's answer says what was not done, and you
@@ -159,7 +167,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
       lists it as `koloni-…`.
 
     What such a project had given its agents comes along to this machine, besides each chat's permission level:
-    each chat's **Always run** rules, the sites you allowed, and a skill's leave to run its scripts without
+    the sites you allowed, and a skill's leave to run its scripts without
     asking. Look at those in the projects you wrote down before you work in them again. KOLONİ has no wall at
     Full auto: a command reaches whatever the account KOLONİ runs as can reach. A separate OS account, a
     virtual machine or KOLONİ's own Docker image narrows that; KOLONİ does not set it up or check it
@@ -365,6 +373,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0237 | The agents' `ask_folder` tool leaves every role's tools, your own roles too (you add a folder with the folder button). Going back gives it again to the built-in Lead and Planner, after `ask_user`; a role of yours that had it does not get it back. |
 | 0238 | Settings' **Opening a sub-agent** (`app_settings.spawn_approval`) is dropped: nothing asks before a sub-agent opens. Every other setting keeps its value. Going back adds it again as **Ask when it matters** (`auto`): what it held is not kept. |
 | 0239 | An agent gets `paid`: KOLONİ's fact where it runs on a provider paid per token that its role's first model is not on ("Fast is paid per token, Local is not"), kept apart from the opener's own reason. An older agent's row has none. Going back drops it: what it held is not kept. |
+| 0240 | The old **Always run** rules (`allowed_commands`) and the lines marked **Don't ask about this line again here** (`judge_allowed`) are dropped with what they held: a command one covered is read like any other. Going back makes both tables again, empty. |
 
 ### 0.2.0
 

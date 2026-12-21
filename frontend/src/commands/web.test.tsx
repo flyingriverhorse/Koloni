@@ -35,34 +35,22 @@ const rule = (id: string, kind: AllowedWeb['kind'], host = '', ask_first = false
 })
 
 test('the allow list holds what goes out without asking beside the commands, and each can be taken back', async () => {
-  const onRemove = vi.fn()
   const onRemoveWeb = vi.fn()
-  const rules = [{ id: 'c1', conversation_id: 'c', prefix: 'pytest', danger: '', created_at: 't' }]
-  render(
-    <AllowList
-      rules={rules}
-      web={[rule('w1', 'search'), rule('w2', 'host', 'example.com')]}
-      onRemove={onRemove}
-      onRemoveWeb={onRemoveWeb}
-    />,
-  )
-  expect(screen.getByText('pytest')).toBeInTheDocument()
+  render(<AllowList web={[rule('w1', 'search'), rule('w2', 'host', 'example.com')]} onRemoveWeb={onRemoveWeb} />)
   // (0.2.1: a search or a GET needs no rule - one from before covers nothing, and can be removed)
   expect(screen.getByText('search the web (covers nothing now)')).toBeInTheDocument()
   expect(screen.getByText('GET example.com (covers nothing now)')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Remove rule GET example.com (covers nothing now)' }))
   await userEvent.click(screen.getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }))
   expect(onRemoveWeb.mock.calls.map(c => c[0])).toEqual(['w2', 'w1'])
-  expect(onRemove).not.toHaveBeenCalled()
 })
 
 test('K-tarayici-disari: a site on the list reads as one and has its Ask first mark there', async () => {
   const onAskFirst = vi.fn()
   render(
     <AllowList
-      rules={[]}
       web={[rule('w1', 'host', 'api.example.com'), rule('w2', 'page', 'example.com', true)]}
-      onRemove={vi.fn()}
+
       onRemoveWeb={vi.fn()}
       onAskFirst={onAskFirst}
     />,
@@ -77,12 +65,10 @@ test('K-tarayici-disari: a site on the list reads as one and has its Ask first m
 })
 
 test('with web rules alone the list is still there', () => {
-  const { rerender } = render(
-    <AllowList rules={[]} web={[rule('w1', 'search')]} onRemove={vi.fn()} onRemoveWeb={vi.fn()} />,
-  )
+  const { rerender } = render(<AllowList web={[rule('w1', 'search')]} onRemoveWeb={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Runs without asking' })).toHaveTextContent('search the web')
   expect(screen.queryByLabelText('Allow GET to a host')).toBeNull()
-  rerender(<AllowList rules={[]} web={[]} onRemove={vi.fn()} onRemoveWeb={vi.fn()} />)
+  rerender(<AllowList web={[]} onRemoveWeb={vi.fn()} />)
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
 })
 

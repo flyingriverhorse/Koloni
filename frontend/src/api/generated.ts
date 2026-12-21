@@ -229,26 +229,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/allowed-commands/{rule_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove Rule
-         * @description Take a rule off its conversation's allow list.
-         */
-        delete: operations["remove_rule_api_allowed_commands__rule_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/allowed-web/{rule_id}": {
         parameters: {
             query?: never;
@@ -934,29 +914,6 @@ export interface paths {
          *     change is 403 from there.
          */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
-        trace?: never;
-    };
-    "/api/conversations/{conversation_id}/allowed-commands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Rule
-         * @description Put a command on a conversation's allow list by hand, as "Always run" does when a
-         *     command is approved: the conversation's own turns then run it without asking. It says
-         *     what may run unasked, so it is taken only from the app's own page. A rule that is
-         *     already there is answered with (200), not made twice.
-         */
-        post: operations["add_rule_api_conversations__conversation_id__allowed_commands_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/conversations/{conversation_id}/allowed-web": {
@@ -2447,10 +2404,9 @@ export interface paths {
         };
         /**
          * Project Allowed
-         * @description What runs without asking in each chat of the project (the Project page): its
-         *     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
-         *     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
-         *     The sites, the project's, are `/sites`.
+         * @description What runs without asking in each chat of the project (the Project page): its web rules,
+         *     by chat, newest chat first; chats with none left out. Read as a chat's rules are, from
+         *     anywhere; changed by their own endpoints. The sites, the project's, are `/sites`.
          */
         get: operations["project_allowed_api_projects__project_id__allowed_get"];
         put?: never;
@@ -4891,22 +4847,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** AllowedCommandOut */
-        AllowedCommandOut: {
-            /** Conversation Id */
-            conversation_id: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Danger */
-            danger: string;
-            /** Id */
-            id: string;
-            /** Prefix */
-            prefix: string;
-        };
         /**
          * AllowedHostIn
          * @description GETs to a host without asking, or (`kind` "page") a site; `ask_first`: asked every time.
@@ -5733,8 +5673,6 @@ export interface components {
          * @description What runs without asking in one chat of a project (the Project page's).
          */
         ChatRulesOut: {
-            /** Commands */
-            commands: components["schemas"]["AllowedCommandOut"][];
             /** Conversation Id */
             conversation_id: string;
             /** Title */
@@ -5818,8 +5756,6 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked";
-            /** Suggested Prefix */
-            suggested_prefix: string;
             /** Timeout Seconds */
             timeout_seconds: number;
             /** Tool Call Id */
@@ -9901,14 +9837,6 @@ export interface components {
             /** Roles */
             roles: components["schemas"]["HistoryCount"][];
         };
-        /**
-         * RuleIn
-         * @description A command to put on an allow list; tidied to one space between its words.
-         */
-        RuleIn: {
-            /** Prefix */
-            prefix: string;
-        };
         /** RulesIn */
         RulesIn: {
             /** Rules */
@@ -10307,8 +10235,6 @@ export interface components {
         SnapshotOut: {
             /** Agents */
             agents: components["schemas"]["AgentOut"][];
-            /** Allowed Commands */
-            allowed_commands: components["schemas"]["AllowedCommandOut"][];
             /** Allowed Web */
             allowed_web: components["schemas"]["AllowedWebOut"][];
             /**
@@ -11305,35 +11231,6 @@ export interface operations {
                 "application/json": components["schemas"]["TellIn"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_rule_api_allowed_commands__rule_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
@@ -12483,50 +12380,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_rule_api_conversations__conversation_id__allowed_commands_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RuleIn"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllowedCommandOut"];
-                };
-            };
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllowedCommandOut"];
                 };
             };
             /** @description Validation Error */

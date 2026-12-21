@@ -359,7 +359,7 @@ messages.
   project in a POSIX shell or Git Bash (cmd and PowerShell take the `..` by the words) - (a cloned
   repository's symlink), every command there that would run unjudged - a plain read
   such as `cat out/data.txt` or `ls out`, ordinary work such as `pytest`, `ruff check .`, `git add .` or
-  `git diff`, a line a narrow **Always run** rule covers - goes to Full auto's judge, whatever its words,
+  `git diff` - goes to Full auto's judge, whatever its words,
   told those links (the first 10, then how many more) and, where KOLONİ finds it, where a path the
   command names lands. Your own test command does not. Such a line is asked once a turn (again once a
   link is re-pointed), and neither refused unasked nor let by for the turn's refusals. What still holds:
@@ -440,19 +440,9 @@ messages.
     - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
     - Each command it looks at waits for one model request and a few seconds; where only a CLI can be
       asked, from that CLI's quota, and each such command waits for the CLI to start.
-    - A narrow **Always run** rule kept from before 0.2.1 (`npm run build`, `make build`) lets its very line
-      by with no judge, at the project's root, as Claude Code's auto mode does: what that script, target or
-      tool then runs - a `package.json` script or a Makefile recipe you wrote, a script that recipe
-      calls, a tool's settings - is not looked at (a Makefile, a `package.json` or a script it is
-      handed that an agent wrote is). A broad rule (`npm`, `make`, `python`, `pytest -x`, `npm
-      install`, `docker run`, `git remote`) does not; a sub-command KOLONİ does not list as taking
-      whatever it is handed counts as narrow.
-    - A line marked **Don't ask about this line again here** on a judge's card before 0.2.1 is still let by
-      in that project while its program is unchanged (never one that harms or has a fact); such marks cannot
-      be listed or removed in the app.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
-      as the agent's: a narrow rule whose line runs it, or the user's own test command, lets it by
-      with no judge, and the judge is not shown its text.
+      as the agent's: ordinary work or the user's own test command that runs it goes by with no
+      judge, and the judge is not shown its text.
     - After 3 refusals in a row, or 20 in an answer, the rest of that answer's judge-only commands are
       refused unasked; any command of the answer that starts ends a row - an agent that runs something
       harmless between refusals is held only at 20 refusals in the answer.
@@ -636,8 +626,6 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   card); where it cannot look, or is off, they run and the row says so.
 - **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
   held at the level of the chat they are in - no stricter level holds because nobody is there.
-- **A narrow Always run rule** the chat kept from before 0.2.1 lets its very line by with no judge, at the project's root,
-  as when you are there.
 - **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: neither key of a push
   is asked for it. At Full auto it is the judge's like any line - with the judge off, or out of room,
   it runs.

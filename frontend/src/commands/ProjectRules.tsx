@@ -5,9 +5,9 @@ import type { ChatRules } from '../api/types'
 import { webRule } from './AllowList'
 
 /**
- * The Project page › Runs without asking (0.1.11; This project's When you’re asked before, tek-ev): each chat's "Always run" commands and web rules, by the chat's
- * title, each removed here as it was in the chat. The open chat is listed even with none. (No host is added here since
- * 0.2.1: a bare GET goes without asking, and anything that sends is judged.)
+ * The Project page › Runs without asking (0.1.11; This project's When you’re asked before, tek-ev): each chat's web rules, by the chat's
+ * title, each removed here as it was in the chat. (The old "Always run" commands went in 0.2.1.) The open chat is listed even with none.
+ * (No host is added here since 0.2.1: a bare GET goes without asking, and anything that sends is judged.)
  */
 export function ProjectRules({
   projectId,
@@ -37,49 +37,26 @@ export function ProjectRules({
   }
   const listed =
     chats && chat && !chats.some(c => c.conversation_id === chat.id)
-      ? [{ conversation_id: chat.id, title: chat.title, commands: [], web: [] }, ...chats]
+      ? [{ conversation_id: chat.id, title: chat.title, web: [] }, ...chats]
       : chats
   return (
-    <section aria-label="Commands and requests by chat" className="field">
-      <h4>Commands and requests, by chat</h4>
-      {listed?.length === 0 && (
-        <p className="muted">
-          None. No card makes a rule any more: these are rules from before, and can only be removed.
-        </p>
-      )}
+    <section aria-label="Requests by chat" className="field">
+      <h4>Requests, by chat</h4>
+      {listed?.length === 0 && <p className="muted">None.</p>}
       {listed?.map(rules => (
         <div key={rules.conversation_id} role="group" aria-label={rules.title} className="rules-chat">
-          {/* (Counted as the chat's own link counts them: its commands and requests, and the project's sites.) */}
+          {/* (Counted as the chat's own link counts them: its requests, and the project's sites.) */}
           <div className="kicker">
-            {rules.title} · {rules.commands.length + rules.web.length + sites} run without asking
+            {rules.title} · {rules.web.length + sites} run without asking
           </div>
-          {[
-            ...rules.commands.map(rule => ({
-              id: rule.id,
-              text: rule.prefix,
-              danger: rule.danger,
-              remove: `/allowed-commands/${rule.id}`,
-            })),
-            ...rules.web.map(rule => ({
-              id: rule.id,
-              text: webRule(rule),
-              danger: '',
-              remove: `/allowed-web/${rule.id}`,
-            })),
-          ].map(rule => (
+          {rules.web.map(rule => (
             <div key={rule.id} className="allow-list-rule">
-              <span className="mono">{rule.text}</span>
-              {/* (A rule kept from before slice 90 for a command that is asked every time now.) */}
-              {rule.danger && (
-                <span className="muted" title={rule.danger}>
-                  covers nothing now - it deletes or names a secret
-                </span>
-              )}
+              <span className="mono">{webRule(rule)}</span>
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={`Remove rule ${rule.text}`}
-                onClick={() => void act(api.delete(rule.remove))}
+                aria-label={`Remove rule ${webRule(rule)}`}
+                onClick={() => void act(api.delete(`/allowed-web/${rule.id}`))}
               >
                 <X size={12} />
               </button>

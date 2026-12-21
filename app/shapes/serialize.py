@@ -9,7 +9,6 @@ from sqlalchemy.orm import object_session
 
 from app.db.models import (
     Agent,
-    AllowedCommand,
     AllowedWeb,
     Attachment,
     ChannelMessage,
@@ -27,7 +26,6 @@ from app.db.models import (
 )
 from app.shapes.schemas import (
     AgentOut,
-    AllowedCommandOut,
     AllowedWebOut,
     AttachmentOut,
     ChannelMessageOut,
@@ -43,8 +41,8 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
-from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS, PR_SHOWN_HEAD
-from app.shell.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
+from app.shell.cards import PR_SHOWN_HEAD
+from app.shell.commands import SEARCHES_FOLDER, harms, with_cwd
 from app.workspace import unified_diff
 
 
@@ -130,19 +128,6 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "output": command.output if live_output is None else live_output,
             "output_truncated": command.output_truncated,
             "timeout_seconds": command.timeout_seconds,
-            # (none where an agent wrote its program, or a file it reads - it would not
-            # cover it, and runs once; nor on Full auto's judge's card: a rule would not let it by
-            # the judge; nor where KOLONİ's gate gave its call a reason - a copy's, a branch's, a
-            # night's, an install's: asked at every level, no rule lets it by - but "no rule
-            # covers it"'s)
-            "suggested_prefix": ""
-            if command.keep_running
-            or command.web_off
-            or command.asked_reason == "judge"
-            or asked.startswith(PLANTED_SAYS)
-            or asked == CHECK_ON_CARD
-            or (bool(asked) and command.asked_reason != "rule")
-            else _read(suggest_prefix, command.command),
             "web_off": command.web_off,
             # The card's reason, a send-off's too (else `danger` alone left a push's empty), and
             # one its call was given (a branch switch, a copy's link - `why_asked`).
@@ -185,19 +170,6 @@ def _why_asked(command: Command) -> str:
     session = object_session(command)
     call = session.get(ToolCall, command.tool_call_id) if session and command.tool_call_id else None
     return (call.why_asked or "") if call else ""
-
-
-def allowed_command_out(rule: AllowedCommand) -> dict:
-    """An "Always run" rule as the API gives it, with its prefix's `danger`; not its folder."""
-    return AllowedCommandOut.model_validate(
-        {
-            "id": rule.id,
-            "conversation_id": rule.conversation_id,
-            "prefix": rule.prefix,
-            "danger": danger(rule.prefix),
-            "created_at": rule.created_at,
-        }
-    ).model_dump(mode="json")
 
 
 def web_request_out(asked: WebRequest) -> dict:

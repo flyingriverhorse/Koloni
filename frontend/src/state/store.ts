@@ -433,7 +433,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
   decidePlan(runId: string, decision: 'approve' | 'reject', text?: string, overBudget?: boolean): Promise<void>
   /** "False alarm" on a warning of the open chat (93-A4): counted for its rule, once. Throws ApiError. */
   falseAlarm(warningId: number): Promise<void>
-  removeRule(ruleId: string): Promise<void>
   removeWebRule(ruleId: string): Promise<void>
   /** K-tarayici-disari A3: add a site the user wrote for the chat's project, maybe marked Ask first. Throws ApiError. */
   allowSite(conversationId: string, host: string, askFirst: boolean): Promise<void>
@@ -1713,10 +1712,6 @@ export const useApp = create<AppStore>()((set, get) => {
               },
             },
       )
-    },
-
-    async removeRule(ruleId) {
-      await api.delete(`/allowed-commands/${ruleId}`)
     },
 
     async removeWebRule(ruleId) {

@@ -1,7 +1,7 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { wokeBy } from './woken'
-import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
@@ -69,6 +69,8 @@ import { modelName } from '../shell/modelName'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
 import { when } from '../canvas/turns'
+
+const AnswerMarkdown = memo(Markdown)
 
 interface Props {
   state: ConvState
@@ -1114,7 +1116,7 @@ export function MessageList({
       node: (
         <>
           <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-            <Markdown written={message.status === 'complete'}>{message.content}</Markdown>
+            <AnswerMarkdown written={message.status === 'complete'}>{message.content}</AnswerMarkdown>
           </div>
           <SaidAloud message={message} />
         </>

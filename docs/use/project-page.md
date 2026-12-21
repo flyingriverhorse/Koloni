@@ -101,12 +101,11 @@ Save.
 - **Sites agents open**: the agents' own browsers open these in every chat of this project without asking. Marked
   **Ask first**, Full auto's judge looks at each opening first, in your place (no card since 0.2.1). Add one with
   **Allow site**.
-- **Commands and requests, by chat**: the rules made with **Always run** on a command's card before 0.2.1 (no new one is
-  made: the card is gone), grouped by chat. A narrow one still lets its very line by unjudged; remove one with its ✕.
-  A GET rule for a host from before 0.2.1 covers nothing now (a plain GET goes without asking, anything that sends is
-  judged): it says so, and can be removed.
+- **Requests, by chat**: the web rules each chat kept from before 0.2.1, grouped by chat; remove one with its ✕. A GET
+  or search rule covers nothing now (a plain GET goes without asking, anything that sends is judged): it says so. (The
+  **Always run** commands that stood here went in 0.2.1.)
 
-See [Permission levels](permissions.md) for what a rule can and cannot cover.
+See [Permission levels](permissions.md) for what runs without asking and what is judged.
 
 ## This folder's rules
 

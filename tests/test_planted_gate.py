@@ -1,9 +1,8 @@
-"""The command gate's "a program an agent wrote" (`command_runner._planted`): a rule, a yes given
-before or a trigger's leave matches a line by its text, in any folder - so a line whose program, or a
-module or setting it reads, is a file an agent wrote on record (any turn's, while the file still
-holds it) is never covered by one: at Full auto its judge looks at it. And what a card offers as a
-rule covers nothing more than its line (`commands.matches`). (Until 0.2.1 these lived beside Code
-style and types, in `test_proof_style`; they went on when KOLONİ's own checks went.)"""
+"""The command gate's "a program an agent wrote" (`command_runner._planted`): an ordinary line,
+or a skill's script the user lets run, goes by its text, in any folder - so a line whose program, or
+a module or setting it reads, is a file an agent wrote on record (any turn's, while the file still
+holds it) is never let by so: at Full auto its judge looks at it. (Until 0.2.1 these lived beside
+Code style and types, in `test_proof_style`; they went on when KOLONİ's own checks went.)"""
 
 import json
 import os
@@ -19,7 +18,6 @@ from app.shell.command_runner import _planted
 from app.shell.planted import planted_in
 from tests.conftest import migrated_copy, scaled
 from tests.fakes import ScriptedExecutor
-from tests.keyed import OWN
 from tests.test_agent_writes import write
 from tests.test_chat_flow import PASS, begin, text
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -89,117 +87,6 @@ def _copy_db(tmp_path, writes: dict[str, str], status: str = "in_copy"):
             )
         session.commit()
     return factory
-
-
-# --- what a card offers as a rule, and what it covers -------------------------------------------
-
-
-def test_the_rule_a_card_offers_is_the_line_koloni_runs_and_covers_nothing_more(tmp_path):
-    from app.shell.commands import matches, suggest_prefix
-
-    py = "a.py"
-    lines = {
-        "ruff": f"{RUFF} check --no-cache --output-format=concise ./{py}",
-        "mypy": f"{RUFF.replace('ruff', 'mypy')} --no-error-summary --no-pretty "
-        f"--cache-dir=.mypy_cache ./{py}",
-        "eslint": f"{NODE} --format stylish --no-color ./a.js",
-        "tsc": f"{TSC} {TSC_WORDS}",
-    }
-    escapes = {
-        "ruff": ["--config C:/x/evil.toml", "--output-file C:/x/out.txt", "-o C:/x/out.txt",
-                 "--fix", "--fix-only", "--unsafe-fixes", "--add-noqa"],
-        "mypy": ["--python-executable C:/x/evil.exe", "--config-file C:/x/evil.ini",
-                 "--cache-dir C:/x", "--junit-xml C:/x/out.xml", "--html-report C:/x",
-                 "--txt-report ../x", "--install-types --non-interactive"],
-        "eslint": ["--resolve-plugins-relative-to C:/x", "-c C:/x/evil.js", "--rulesdir C:/x",
-                   "-o C:/x/out.txt", "--config C:/x/evil.js", "--fix", "--plugin evil",
-                   "--parser C:/x/p.js", "--format ./evil.js", "-f C:/x/f.js", "--format=x",
-                   "--init", "--inspect-config", "--suppress-all", "--suppress-rule no-x",
-                   "--prune-suppressions", "--suppressions-location C:/x/s.json",
-                   "--cache --cache-file C:/x/c",
-                   # (eslint's optionator refuses these spellings - covered by none all the same)
-                   "--Format ./x.js", "--outputFile C:/x/o.txt", "--inspectConfig", "--Fix",
-                   "--resolvePluginsRelativeTo C:/x", "--Plugin x", "--Config C:/x/c.js"],
-        # (tsc reads its options in any case - measured, 5.9)
-        "tsc": ["--outDir C:/x", "-p C:/x/tsconfig.json", "--generateTrace C:/x",
-                "--generateCpuProfile C:/x/p.cpuprofile", "--OUTDIR C:/x", "--generatetrace C:/x",
-                "-P C:/x/tsconfig.json", "--generateTrace .",
-                # (the review's: each wrote outside with a tsconfig that asks for it; `FALSE` is
-                # true to tsc)
-                "--incremental", "--incremental true", "--INCREMENTAL", "--incremental FALSE",
-                "--noEmit false", "--composite null", "--composite", "-b", "--build", "-B"],
-    }  # fmt: skip
-    assert suggest_prefix("./node_modules/.bin/eslint --format stylish ./a.js") == (
-        "./node_modules/.bin/eslint --format stylish"
-    )
-    for tool, line in lines.items():
-        offered = suggest_prefix(line)
-        fixed = line.split(" ./")[0]
-        assert offered == fixed, (tool, offered)
-        assert matches(line, offered)  # (the line it was offered for)
-        if " ./" in line:  # (and the same line on other files)
-            assert matches(f"{fixed} ./b.py ./c.py", offered)
-        program = line.split()[0]
-        for escape in escapes[tool]:
-            assert not matches(f"{fixed} {escape} ./b.py", offered), (tool, escape)
-            # (nor an older rule of the bare program's)
-            assert not matches(f"{program} {escape} ./b.py", program), (tool, escape)
-        assert matches(line, program), tool  # (which covers the line itself)
-    # (eslint's own formatter loads nothing; a rule that says `--fix` itself covers it; another
-    # program's option of the same letter is never eslint's or pytest's harmless one)
-    assert matches(f"{NODE} --format json ./a.js", NODE)
-    assert matches(f"{NODE} -f json ./a.js", NODE)
-    assert matches(f'{NODE} --format "stylish" ./a.js', NODE)
-    assert matches(f"{TSC} --noEmit -p tsconfig.json --incremental false --composite false", TSC)
-    assert matches(f"{RUFF} check --fix ./a.py", f"{RUFF} check --fix")
-    assert not matches("make -f html", "make")
-    assert not matches("gradle build -p no:x", "gradle build")
-
-
-def test_a_word_in_pieces_a_shell_joins_is_never_harmless_past_a_rule():
-    """The re-check's: `fal""se` is `false` to PowerShell and sh (and `f\\alse` to sh) - tsc
-    then emitted. A value or an option so written is never harmless, nor a path so built
-    inside; and tsc reads `--p` as `-p`."""
-    from app.shell.commands import matches
-
-    past = {
-        f"{TSC} {TSC_WORDS}": [
-            *('--noEmit fal""se', '--noEmit f"alse"', '--noEmit "fa"lse', "--noEmit fal''se"),
-            *("--noEmit fals\\e", "--noEmit \\false", '--noEmit "false"', "--noEmit ./x.ts"),
-            *('--incremental fal""se', '--generateTrace nu""ll', '--incre"mental"'),
-            *('"--incremental"', "'-b'", '--no"Emit" false', "--incre\\mental"),
-            *('--outDir ".."/x', "--p C:/x/tsconfig.json", "--b", "--B"),
-        ],
-        f"{NODE} --format stylish": [
-            *('--output-file "."./x', '-o ".."/x', '--format st"yl"ish', '--output-file="../x"'),
-            *("-o=../x", "-o=C:/x", "-o=/x"),  # (`-o=x` is `-o x` to clap and optionator)
-        ],
-        FIXED_LINE: ["-o=../x", "-o=C:/x", "-o=/x"],  # (the re-check's: ruff wrote outside)
-        f"{TSC} --noEmit": ['--outDir="..\\x"', '--outDir="../x"'],
-        ".venv/Scripts/mypy.exe": ['--html-report ".."/x'],
-        "pytest": ['-p no:"x"'],
-    }
-    for rule, extras in past.items():
-        for extra in extras:
-            assert not matches(f"{rule} {extra} ./a", rule), extra
-    # (one pair of outer quotes is a word as it is; a value that is no option's stays covered)
-    covered = {
-        f"{TSC} {TSC_WORDS}": ["--noEmit", "--noEmit true", '--outDir "dist"'],
-        f"{NODE} --format stylish": ['--format "stylish"', "--format 'json'"],
-        "pytest": ['-k "a or b"', '-p "no:cacheprovider"', '-k="a"', '--tb="short"', "-p=no:x"],
-        # (a value after `=` quoted whole is that value: no card for these)
-        "go test": ['-run="TestX"'],
-        "cargo test": ['--features="a"'],
-        "pytest -q": ['--deselect="tests/a.py::t"', "--cov=app\\core"],
-        FIXED_LINE: ['--select="E,F"'],
-        ".venv/Scripts/mypy.exe": ['--exclude="build/"'],
-        f"{NODE} --no-color": ['--ext=".ts"', '--format="json"'],
-        # (on Windows a backslash is a path's separator: inside)
-        **({"pytest -x": ["--junitxml=.\\out.xml"]} if sys.platform == "win32" else {}),
-    }
-    for rule, extras in covered.items():
-        for extra in extras:
-            assert matches(f"{rule} {extra}", rule), extra
 
 
 # --- a program an agent wrote, across turns -----------------------------------------------------
@@ -276,12 +163,11 @@ def test_a_program_named_in_quotes_is_found_as_its_shell_reads_it(tmp_path):
     assert _planted(factory, "c", tmp_path, '"my tools/node_modules/.bin/tsc.cmd"', ".") is None
 
 
-def by_rule(judging, wait_run, project_dir, first, line, cwd=None, scripts=4):
+def by_line(judging, wait_run, project_dir, first, line, cwd=None, scripts=4):
     """W2-W7 at Full auto (0.2.1, the one level, where the card's own words of a planted program
-    went with Auto-edit): a first turn (`first`), then the chat's narrow "Always run" rule for
-    `line`'s very words, then a turn that runs `line` (in `cwd`). Full auto's judge says "risky" of
-    any line put to it - refused (0.2.1: no card). (client, cid, its run, judge, executor, the
-    judge's calls before it.)"""
+    went with Auto-edit, and the "Always run" rules that let a line by): a first turn (`first`),
+    then a turn that runs `line` (in `cwd`). Full auto's judge says "risky" of any line put to it -
+    refused (0.2.1: no card). (client, cid, its run, judge, executor, the judge's calls before it.)"""
     from tests.test_agent_commands import cmd
     from tests.test_full_auto_judge import said
 
@@ -292,22 +178,18 @@ def by_rule(judging, wait_run, project_dir, first, line, cwd=None, scripts=4):
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": line}, headers=OWN
-    )
-    assert made.status_code in (200, 201), made.text
     before = len(judge.calls)
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "check"}).json()
     return client, cid, second["run"]["id"], judge, executor, before
 
 
-def covered_or_judged(  # noqa: PLR0913
-    client, cid, run_id, judge, executor, before, line, planted, wait_run, shown=False
+def ran_or_judged(  # noqa: PLR0913
+    client, cid, run_id, judge, executor, before, line, judged, wait_run, shown=False
 ):
-    """Unplanted, the rule's very line runs and nobody judges it; planted, the judge looks at it
-    whatever the rule says - refused, the line not run; `shown`: what the agent wrote is in what
+    """Not `judged` (an ordinary line, nothing planted), the line runs and nobody judges it; else
+    the judge looks at it - refused, the line not run; `shown`: what the agent wrote is in what
     the judge was shown (where the line is judged with no plant too, that tells the two apart)."""
-    if not planted:
+    if not judged:
         snap = wait_run(client, cid, run_id)
         (ran,) = [one for one in snap["commands"] if one["command"] == line]
         assert ran["status"] == "exited" and len(judge.calls) == before, snap["commands"]
@@ -320,8 +202,7 @@ def covered_or_judged(  # noqa: PLR0913
     assert len(judge.calls) == before + 1
     assert looked(client, card["id"])["why"] == "An agent's program."
     assert line not in [one for one, _cwd in executor.started]
-    if shown:
-        assert "PLANTED" in json.dumps(judge.calls[before:]), judge.calls[before:]
+    assert ("PLANTED" in json.dumps(judge.calls[before:])) is shown, judge.calls[before:]
 
 
 @pytest.mark.judge
@@ -329,23 +210,23 @@ def covered_or_judged(  # noqa: PLR0913
 @pytest.mark.parametrize(
     ("written", "cwd", "planted"),
     [
-        # (the review's Q4; its line in sub096 is judged with nothing planted too: what the
-        # judge was shown tells them apart)
+        # (the review's Q4; its line is judged with nothing planted too - it is no ordinary
+        # line: what the judge was shown tells them apart)
         (f"sub096/{TSC}", "sub096", True),
         (TSC, ".", True),  # (over the project's own)
-        ("sub096/notes.md", ".", False),  # (an install nobody wrote in: the rule covers it)
+        ("sub096/notes.md", ".", False),  # (an install nobody wrote in: nothing of it shown)
     ],
 )
-def test_an_always_rule_does_not_cover_a_program_an_agent_wrote(
+def test_the_judge_is_shown_a_program_an_agent_wrote(
     judging, wait_run, project_dir, written, cwd, planted
 ):
-    """W2: the root's tsc has an Always rule; a later turn runs the rule's very line where an
-    agent wrote a tsc of its own - judged, whatever the rule says."""
+    """W2: a later turn runs the root's tsc where an agent wrote a tsc of its own - judged, and
+    what the agent wrote is what the judge is shown."""
     (project_dir / TSC).parent.mkdir(parents=True)
     (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
     first = [write(written, "@echo PLANTED %*\n", "w1"), text("done")]
-    made = by_rule(judging, wait_run, project_dir, first, TSC_LINE, cwd if cwd != "." else None)
-    covered_or_judged(*made, TSC_LINE, planted, wait_run, shown=planted)
+    made = by_line(judging, wait_run, project_dir, first, TSC_LINE, cwd if cwd != "." else None)
+    ran_or_judged(*made, TSC_LINE, True, wait_run, shown=planted)
 
 
 # W7: what an agent writes into a package's own manifest (the second session's E4)
@@ -358,29 +239,30 @@ MANIFESTS = {
 @pytest.mark.judge
 @pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("line", "written", "planted"),
+    ("line", "written", "judged", "shown"),
     [
-        ("yarn run tsc --noEmit", "node_modules/typescript/bin/tsc", True),
-        ("yarn run tsc --noEmit", ".yarnrc.yml", True),  # (its `yarnPath` runs)
-        # (`-m` reads its folder's own first; its line is judged with nothing planted too: what
-        # the judge was shown tells them apart)
-        ("python -m mypy .", "mypy.py", "shown"),
-        ("python -m pytest -q", "subprocess.py", False),  # (its tests run the project's code)
+        # (no ordinary line: judged with nothing planted too)
+        ("yarn run tsc --noEmit", "node_modules/typescript/bin/tsc", True, False),
+        ("yarn run tsc --noEmit", ".yarnrc.yml", True, False),  # (its `yarnPath` runs)
+        # (`-m` reads its folder's own first: what the judge was shown tells them apart)
+        ("python -m mypy .", "mypy.py", True, True),
+        # (an ordinary line: its tests run the project's code by design)
+        ("python -m pytest -q", "subprocess.py", False, False),
     ],
 )
-def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa: PLR0913
-    judging, wait_run, project_dir, line, written, planted
+def test_a_package_runner_is_judged_where_an_agent_wrote_its_program(  # noqa: PLR0913
+    judging, wait_run, project_dir, line, written, judged, shown
 ):
-    """W6: `yarn run tsc`, `python -m mypy` - a runner finds its program in the project's install
-    itself: where an agent wrote there, a rule for its very line covers it no more. (Its other
-    runners - npx, `npm exec`, uv, bun, corepack, `python -m ruff` - are judged under a rule at
-    Full auto with nothing planted too, `_risk_line`: their cases went with Auto-edit; what makes a
-    plant is unit-tested in this file, `_planted` and `_runner_places`, and test_planted_read.)"""
+    """W6: `yarn run tsc`, `python -m mypy` - a runner finds its program in the
+    project's install itself: where an agent wrote there, it is judged and shown what was written.
+    (Its other runners - npx, `npm exec`, uv, bun, corepack, `python -m ruff` - are judged at Full
+    auto with nothing planted too, `_risk_line`: what makes a plant is unit-tested in this file,
+    `_planted` and `_runner_places`, and test_planted_read.)"""
     (project_dir / TSC).parent.mkdir(parents=True)
     (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
     first = [write(written, MANIFESTS.get(written, "PLANTED\n"), "w1"), text("done")]
-    made = by_rule(judging, wait_run, project_dir, first, line)
-    covered_or_judged(*made, line, bool(planted), wait_run, shown=planted == "shown")
+    made = by_line(judging, wait_run, project_dir, first, line)
+    ran_or_judged(*made, line, judged, wait_run, shown=shown)
 
 
 def _monorepo(root: Path) -> None:
@@ -733,20 +615,20 @@ def test_a_tsconfig_too_deep_or_with_a_constant_is_no_config():
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows drops a name's last dots and spaces")
 @pytest.mark.no_po
 @pytest.mark.parametrize(
-    ("line", "rule", "written"),
+    ("line", "written"),
     [
-        ("uv run ruff check .", "uv run ruff", "packages/x096/pyproject.toml."),
-        ("uv run ruff check .", "uv run ruff", "uv.toml "),
-        ("npm install", "npm install", "sub096/package.json."),
-        ("npx tsc --noEmit", "npx tsc", "web096/tsconfig.json."),
+        ("uv run ruff check .", "packages/x096/pyproject.toml."),
+        ("uv run ruff check .", "uv.toml "),
+        ("npm install", "sub096/package.json."),
+        ("npx tsc --noEmit", "web096/tsconfig.json."),
     ],
 )
-def test_a_setting_named_with_an_end_windows_drops_is_never_written(  # noqa: PLR0913
-    make_client, wait_run, project_dir, line, rule, written
+def test_a_setting_named_with_an_end_windows_drops_is_never_written(
+    make_client, wait_run, project_dir, line, written
 ):
     """The review of F395: `pyproject.toml.` was written as `pyproject.toml` and on record under
     the name the agent gave, which no setting's name matched - refused, nothing written, so the
-    rule's line runs on what the user has."""
+    line runs on what the user has."""
     from tests.test_agent_commands import cmd
 
     _monorepo(project_dir)
@@ -761,14 +643,9 @@ def test_a_setting_named_with_an_end_windows_drops_is_never_written(  # noqa: PL
     assert any("is not written" in one and "ends in a dot or a space" in one for one in said), said
     on_disk = project_dir / written.rstrip(" .")
     assert not on_disk.exists() or "PLANTED" not in on_disk.read_text(encoding="utf-8")
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": rule}, headers=OWN
-    )
-    assert made.status_code in (200, 201), made.text
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
-    snap = wait_run(client, cid, second["run"]["id"])
-    (ran_,) = [one for one in snap["commands"] if one["command"] == line]
-    assert ran_["status"] == "exited", snap["commands"]
+    root = project_dir.resolve()
+    factory = client.app.state.runner._factory
+    assert _planted(factory, cid, root, line, ".") is None  # (nothing of the agent's to judge)
 
 
 @pytest.mark.parametrize(

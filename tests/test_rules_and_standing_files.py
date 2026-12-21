@@ -12,10 +12,10 @@ from app import agent as agent_module
 from app.db.models import Provider
 from app.llm.providers import HTTP_KINDS, MODES, Providers, works_with_own_tools
 from app.workspace import NOT_WRITTEN_UNATTENDED, Workspace, stands_over_later_turns
-from tests.fakes import Script, ScriptedExecutor, ScriptedModel
+from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
-from tests.turn_helpers import allow, setup
+from tests.turn_helpers import setup
 
 # --- every kind of provider, every way it runs --------------------------------------------
 
@@ -301,106 +301,3 @@ def test_a_turn_the_user_started_writes_such_files_on_the_judges_word(
     assert judge.asked == ["write_file .claude/settings.json"]
     assert (project_dir / ".claude" / "settings.json").read_text(encoding="utf-8") == "{}"
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "Be kind.\n"
-
-
-# --- a conversation's allow list ------------------------------------------------------------
-
-
-def test_a_command_is_put_on_a_conversations_allow_list_by_hand(make_client, project_dir):
-    client, model, pid, cid = setup(make_client, project_dir, {"Lead": []})
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": "  python   -m  pytest -q "}
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["prefix"] == "python -m pytest -q"  # tidied, and whole: not cut
-    # the same rule again is the rule that is there
-    again = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": "python -m pytest  -q"}
-    )
-    assert again.status_code == 200 and again.json()["id"] == made.json()["id"]
-    for bad in (
-        "",
-        "   ",
-        "python hello.py && echo x",
-        "python hello.py | more",
-        "echo $HOME",
-        "python hello.py > out.txt",
-        "python hello.py\necho x",
-        "env python hello.py",
-        "FOO=1 python hello.py",
-        "timeout 5 python hello.py",
-        "cmd /c dir",
-        "powershell -File x.ps1",
-        "bash run.sh",
-        "python " + "a" * 200,
-    ):
-        refused = client.post(f"/api/conversations/{cid}/allowed-commands", json={"prefix": bad})
-        assert refused.status_code == 422, (bad, refused.text)
-    assert (
-        client.post(
-            "/api/conversations/no-such/allowed-commands", json={"prefix": "git status"}
-        ).status_code
-        == 404
-    )
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == ["python -m pytest -q"]
-    # only from the app's own page: a request that does not say where it is from is not
-    # the user's
-    del client.headers["Origin"]
-    assert (
-        client.post(
-            f"/api/conversations/{cid}/allowed-commands", json={"prefix": "git status"}
-        ).status_code
-        == 403
-    )
-
-
-def test_with_the_user_there_a_rule_still_covers_the_command_with_more_arguments(
-    make_client, wait_run, project_dir
-):
-    """What a ticked rule means where nobody is watching changes nothing for a turn the
-    user started: there it is the prefix it always was."""
-    executor = ScriptedExecutor([Script(chunks=["hi\n"])])
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [
-                step(call("run_command", {"command": "python hello.py --more"}, "c")),
-                text("ran"),
-            ]
-        },
-        executor=executor,
-        permission_mode="full_auto",
-    )
-    allow(client, cid, "python hello.py")
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "run it"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, run_id)
-    assert [(c["command"], c["status"]) for c in snap["commands"]] == [
-        ("python hello.py --more", "exited")
-    ]
-
-
-def test_a_command_is_put_on_a_conversations_list_only_from_the_apps_own_page(
-    make_client, project_dir
-):
-    client, model, pid, cid = setup(make_client, project_dir, {"Lead": []})
-    assert allow(client, cid, "  python   hello.py ")  # tidied like "Always run" does
-    rules = client.get(f"/api/conversations/{cid}").json()["allowed_commands"]
-    assert [r["prefix"] for r in rules] == ["python hello.py"]
-    for bad in ("", "python hello.py && echo x", "x" * 300):
-        assert (
-            client.post(
-                f"/api/conversations/{cid}/allowed-commands", json={"prefix": bad}
-            ).status_code
-            == 422
-        ), bad
-    del client.headers["Origin"]
-    assert (
-        client.post(
-            f"/api/conversations/{cid}/allowed-commands", json={"prefix": "git status"}
-        ).status_code
-        == 403
-    )

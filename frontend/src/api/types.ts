@@ -26,7 +26,6 @@ export type FileChange = Schemas['FileChangeOut']
 export type Snapshot = Schemas['SnapshotOut']
 export type PermissionMode = Conversation['permission_mode']
 export type Command = Schemas['CommandOut']
-export type AllowedCommand = Schemas['AllowedCommandOut']
 /** A web search or an HTTP request the user is, or was, asked about before it went out. */
 export type WebRequest = Schemas['WebRequestOut']
 /** What a conversation's turns do on the web without asking: search, or GET from one host. */

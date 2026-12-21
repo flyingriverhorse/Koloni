@@ -26,7 +26,6 @@ from app.shell.commands import (
     _PARTS,
     KILLS_BY_NAME,
     _in_a_shell,
-    _offer,
     _program,
     _words,
     danger,
@@ -691,8 +690,8 @@ def _stays(top: str, spelt: str) -> bool:
 
 
 # Sub-commands whose task is whatever they are handed - a package to fetch and install, an image or
-# a container to run in, a remote to point at: a rule of one is broad, whatever it names past them
-# (`npm install`, `docker run`, `git remote` are offered on a card).
+# a container to run in, a remote to point at. shortcut: read by no code since the "Always run"
+# rules went (0.2.1); `tests/test_judge_cases_format.py` holds the judge cases' words to it.
 _ANY_TASK = {
     "npm": frozenset({"install", "i", "add", "ci", "update"}),
     "pnpm": frozenset({"install", "i", "add", "update"}),
@@ -704,24 +703,6 @@ _ANY_TASK = {
     "docker": frozenset({"run", "exec", "compose", "container", "create", "start"}),
     "git": frozenset({"remote"}),
 }
-
-
-def broad_rule(rule: str) -> bool:
-    """Whether an "Always run" rule names no task, so at Full auto the judge still looks at what it
-    covers (as Claude Code's auto mode drops `Bash(*)`, `Bash(python*)`): no word past its program
-    that is no option (`npm`, `make`, `gh`, `pytest -x`), a sub-command whose task is whatever it is
-    handed (`_ANY_TASK`: `npm install`, `pip install`, `python -m pip install`, `docker run`,
-    `git remote`), or no rule KOLONİ would offer for it (`commands._offer`): a shell's, a wrapped
-    line, an interpreter or a package runner with no script or package named, a runner's `run` /
-    `exec` with nothing named (`bash x.sh`, `env x`, `python -c x`, `npx`, `npm run`, `uv run`), not
-    one plain line (`*`). A narrow one names its task: `npm test`, `npm run build`, `python gen.py`,
-    `make build`, `gh pr list`."""
-    words = [word.strip("'\"") for word in _words(rule.strip())]
-    if words[:1] and _PYTHON.fullmatch(_program(words[0])) and words[1:3] == ["-m", "pip"]:
-        words = words[2:]  # (`python -m pip install x` is pip's)
-    if len(words) > 1 and words[1].lower() in _ANY_TASK.get(_program(words[0]), ()):
-        return True
-    return not _offer(rule) or all(word.startswith("-") for word in words[1:])
 
 
 # Why a line is a card unasked where only what the judge is told of links (`links`, `leads`) trips

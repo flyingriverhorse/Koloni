@@ -29,7 +29,6 @@ from app.api.providers import apply_choice
 from app.api.usage import over_budget
 from app.db.models import (
     Agent,
-    AllowedCommand,
     AllowedWeb,
     Attachment,
     BacklogTask,
@@ -74,7 +73,6 @@ from app.shapes.schemas import (
 from app.shapes.schemas_at_work import MessageIn, PostMessageOut
 from app.shapes.serialize import (
     agent_out,
-    allowed_command_out,
     allowed_web_out,
     attachment_out,
     board_post_out,
@@ -92,7 +90,7 @@ from app.shapes.serialize import (
     topic_out,
     web_request_out,
 )
-from app.shell.commands import rules_here, search_reason, web_rules_here
+from app.shell.commands import search_reason, web_rules_here
 from app.teams.roles import ALL_TOOLS, LEAD, tools_off
 from app.todo import backlog, topics
 from app.todo.topics import title_from
@@ -387,11 +385,6 @@ async def snapshot(
         .where(Command.run_id.in_(run_ids))
         .order_by(Command.created_at, literal_column("commands.rowid"))
     ).all()
-    rules = session.scalars(
-        rules_here(conversation).order_by(
-            AllowedCommand.created_at, literal_column("allowed_commands.rowid")
-        )
-    ).all()
     asked = session.scalars(
         select(WebRequest)
         .where(WebRequest.run_id.in_(run_ids))
@@ -491,7 +484,6 @@ async def snapshot(
             command_out(command, outputs.get(command.id), command.id in held)
             for command in commands
         ],
-        "allowed_commands": [allowed_command_out(rule) for rule in rules],
         "web_requests": [web_request_out(one) for one in asked],
         "allowed_web": [allowed_web_out(rule) for rule in web_rules],
         "agents": [agent_out(agent) for agent in agents],

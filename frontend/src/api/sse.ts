@@ -24,7 +24,6 @@ export const EVENT_TYPES = [
   'command.sync',
   // What an agent's CLI says of its context and plan while it works (89j): the latest, never stored.
   'agent.live',
-  'allowed_commands.updated',
   // What the conversation sends out without asking changed.
   'allowed_web.updated',
   'agent.created',

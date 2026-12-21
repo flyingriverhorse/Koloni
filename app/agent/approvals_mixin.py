@@ -1,5 +1,5 @@
 """A CLI asking leave for a tool of its own: the card that asks the user, or what answers instead -
-a refusal, the permission level, the chat's Always run rules, the check of the user's own words or
+a refusal, the permission level, the check of the user's own words or
 Full auto's judge (`_approve`) - and a question asked in words (`_ask_leave`) - `ApprovalsMixin`."""
 
 import asyncio

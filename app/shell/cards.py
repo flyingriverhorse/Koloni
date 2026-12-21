@@ -10,18 +10,11 @@ from app.shell.commands import (
     SHARED_GIT,
 )
 
-# Why a command is asked although a rule matches it - an agent wrote what it runs, or
-# a file it may read or load: a setting, manifest, lock or hook (`x.npmrc` the line does not name -
-# npm reads one it is pointed at), not its program. No rule is offered on its card: none would
-# cover it while that write stands.
-PLANTED = (
-    "an agent wrote its program ({place}): no rule covers a program an agent wrote, so none is "
-    "offered - run it once or reject it"
-)
-PLANTED_READ = (
-    "an agent wrote a file this line may read or load ({place}): no rule covers the line while "
-    "that write stands, so none is offered - run it once or reject it"
-)
+# Why an ordinary line is not let by unjudged - an agent wrote what it runs, or a file it may
+# read or load: a setting, manifest, lock or hook (`x.npmrc` the line does not name - npm reads one
+# it is pointed at), not its program. (An old record's reason goes on past the place.)
+PLANTED = "an agent wrote its program ({place})"
+PLANTED_READ = "an agent wrote a file this line may read or load ({place})"
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
 # Take in's check on a line not the user's, as old cards' reasons say it (none is made now).
 CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"

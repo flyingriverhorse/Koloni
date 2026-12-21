@@ -364,7 +364,6 @@ def _all_over(client, cids: list[str], each: int) -> dict[str, int]:
             for one in snap[kind]:
                 key = f"{kind} {one['status']}"
                 seen[key] = seen.get(key, 0) + 1
-        seen["rules"] = seen.get("rules", 0) + len(snap["allowed_commands"])
         seen["deep"] = seen.get("deep", 0) + sum(one["depth"] == 2 for one in snap["agents"])
     return seen
 

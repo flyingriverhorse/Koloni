@@ -64,7 +64,6 @@ const snapshot: Snapshot = {
   tool_calls: [],
   file_changes: [],
   commands: [],
-  allowed_commands: [],
   web_requests: [],
   allowed_web: [],
   agents: [],
@@ -221,14 +220,6 @@ test('commands are upserted and live output is appended to a running command onl
   s = applyEvent(s, null, 'command.output', { command_id: 'k', text: 'late' })
   expect(s.commands).toHaveLength(1)
   expect(s.commands[0]).toMatchObject({ status: 'exited', output: 'final' })
-})
-
-test('allowed_commands.updated replaces the rule list', () => {
-  const rule = { id: 'a', conversation_id: 'c', prefix: 'pytest', danger: '', created_at: 't' }
-  let s = applyEvent(base(), 1, 'allowed_commands.updated', { rules: [rule] })
-  expect(s.allowedCommands).toEqual([rule])
-  s = applyEvent(s, 2, 'allowed_commands.updated', { rules: [] })
-  expect(s.allowedCommands).toEqual([])
 })
 
 test('an old search or request on record is kept, and so is what is allowed without asking', () => {
@@ -566,10 +557,7 @@ test('files taken off, warnings, what was shown and who holds what', () => {
   const claimed = applyEvent(s, null, 'claims.changed', { claims: held })
   expect(claimed.claims).toBe(held)
   expect(changed(s, claimed)).toEqual(['claims'])
-  for (const [type, key] of [
-    ['allowed_commands.updated', 'allowedCommands'],
-    ['allowed_web.updated', 'allowedWeb'],
-  ] as const) {
+  for (const [type, key] of [['allowed_web.updated', 'allowedWeb']] as const) {
     const rules = [{ id: 'r1' }]
     const now = applyEvent(s, null, type, { rules })
     expect(now[key]).toBe(rules)

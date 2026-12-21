@@ -10,7 +10,7 @@ import pytest
 
 from app.executors.host import HostExecutor
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
-from app.shell.commands import is_allowed, matches, suggest_prefix
+from app.shell.commands import is_plain
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import start, start_in_mode, text
@@ -24,7 +24,7 @@ def cmd(command="pytest -q", id="k1", **extra):
     return StepResult("", [ToolCallRequest(id, "run_command", args)], 1, 1)
 
 
-# C1 / I5 — a rule covers plain commands only, and no rule is offered for "run anything"
+# C1 / I5 — shell syntax makes a command no plain one
 
 
 @pytest.mark.parametrize(
@@ -43,57 +43,16 @@ def cmd(command="pytest -q", id="k1", **extra):
         "pytest\tx",
     ],
 )
-def test_a_rule_never_covers_a_command_with_shell_syntax(command):
-    assert matches(command, "pytest") is False
-    assert suggest_prefix(command) == ""
-
-
-@pytest.mark.parametrize(
-    "command, rule",
-    [
-        ('pytest -k "a or b" tests/x.py', "pytest"),
-        ("git commit -m 'fix: thing' --no-verify", "git commit"),
-        ("python -m pytest tests\\unit -q", "python -m pytest"),
-        ("npm run build -- --mode=prod,x+y", "npm run build"),
-    ],
-)
-def test_plain_commands_with_quotes_paths_and_flags_are_covered(command, rule):
-    assert matches(command, rule) is True
-    assert is_allowed(command, [rule]) is True
-
-
-@pytest.mark.parametrize(
-    "command, prefix",
-    [
-        ("& 'C:\\x\\python.exe' -m pytest", ""),  # the call operator itself is not a rule
-        ("python test.py", "python test.py"),
-        ('python -c "print(1)"', ""),  # an interpreter with inline code: never remembered
-        ("python", ""),
-        (".venv/Scripts/python -m pytest -q", ".venv/Scripts/python -m pytest"),
-        ("C:\\Python312\\python.exe -m unittest", "C:\\Python312\\python.exe -m unittest"),
-        ("py -m pytest", "py -m pytest"),
-        ("node build.js --watch", "node build.js"),
-        ("git -c core.pager=x log", ""),  # options before the subcommand
-        ("cmd /c dir", ""),  # shells run anything
-        ("powershell -Command ls", ""),
-        ("bash -c ls", ""),
-        ("uv run pytest -q", "uv run pytest"),
-        ("uv run", ""),
-        ("npx vitest run", "npx vitest"),
-        ("npm run build", "npm run build"),
-        ("npm test", "npm test"),
-    ],
-)
-def test_suggested_rules_are_never_broader_than_one_program_and_task(command, prefix):
-    assert suggest_prefix(command) == prefix
+def test_a_command_with_shell_syntax_is_not_plain(command):
+    assert not is_plain(command)
 
 
 @pytest.mark.judge
-def test_a_delete_chain_the_judge_refuses_adds_no_rule(
+def test_a_delete_chain_the_judge_refuses_is_not_run(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (0.2.1: no command card, so no "Always run" on it - a line that deletes goes to Full auto's
-    # judge; its "risky" refuses it, and nothing is remembered of it)
+    # (0.2.1: no command card - a line that deletes goes to Full auto's judge; its "risky"
+    # refuses it)
     from tests.turn_helpers import judge_says
 
     asked = judge_says(monkeypatch, "refuse")
@@ -102,8 +61,7 @@ def test_a_delete_chain_the_judge_refuses_adds_no_rule(
     cid, run_id = start(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "refused" and executor.started == []
-    assert asked == ["rm -rf build; echo done"] and snap["allowed_commands"] == []
-    assert suggest_prefix("rm -rf build; echo done") == ""  # (none a rule could hold)
+    assert asked == ["rm -rf build; echo done"]
 
 
 # C2 — every path ends the command's record
