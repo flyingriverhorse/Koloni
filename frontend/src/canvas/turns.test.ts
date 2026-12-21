@@ -2,7 +2,16 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { Message } from '../api/types'
 import { deriveGraph } from './deriveGraph'
-import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows, type TurnRow, workText } from './turns'
+import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows, type TurnRow, when, workText } from './turns'
+
+test('timestamps show the local day only after midnight, even within one batch', () => {
+  const at = new Date(2026, 9, 5, 23, 59)
+  const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const day = at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  expect(when(at.toISOString(), at)).toBe(time)
+  expect(when(at.toISOString(), new Date(2026, 9, 6))).toBe(`${day} ${time}`)
+  expect(when('invalid')).toBe('')
+})
 
 const byTrigger = (runId: string, content: string): Message => ({
   ...userMessage(runId, content),

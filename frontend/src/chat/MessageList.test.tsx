@@ -32,6 +32,25 @@ const handlers = {
   onDecide: vi.fn(),
 }
 
+test('a streaming answer updates its Markdown while earlier answers stay visible', () => {
+  const state = (text: string) =>
+    convState({
+      runs: [run('a', 'completed'), run('b')],
+      agents: [agent('a', 'completed'), agent('b')],
+      messages: [
+        userMessage('a', 'First'),
+        assistantMessage('old', 'a', '**Earlier**'),
+        userMessage('b', 'Next'),
+        assistantMessage('new', 'b', text, 'streaming'),
+      ],
+    })
+  const { rerender } = render(<MessageList {...handlers} state={state('**Start')} />)
+  const earlier = screen.getByText('Earlier')
+  rerender(<MessageList {...handlers} state={state('**Started**')} />)
+  expect(screen.getByText('Earlier')).toBe(earlier)
+  expect(screen.getByText('Started').tagName).toBe('STRONG')
+})
+
 test('turns are shown in order even when a queued message arrived mid-turn', () => {
   // Arrival order: first request, the queued request, then the first turn's reply.
   const messages: Message[] = [
