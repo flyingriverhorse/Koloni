@@ -490,36 +490,6 @@ def test_a_note_without_a_source_can_be_kept_but_not_put_forward(
     assert (note["source"], note["source_state"]) == (None, "none")
 
 
-def test_no_memory_is_written_while_answering_or_in_a_discussion(
-    make_client, wait_run, project_dir
-):
-    scripts = {
-        "Lead": [
-            SPAWN,
-            step(call("message_agent", {"to": "Reviewer", "message": "anything?"}, "m1")),
-            step(
-                call("discuss", {"topic": "the greeting", "with": ["Reviewer"], "rounds": 1}, "d1")
-            ),
-            text("PASS"),
-            text("done"),
-        ],
-        "Reviewer": [
-            text("looked"),
-            step(remember("in-answer", about="greeting")),
-            text("answered"),
-            step(remember("in-talk", about="greeting")),
-            text("spoke"),
-        ],
-    }
-    client, model, cid, run_id, pid = start(make_client, project_dir, scripts)
-    snap = wait_run(client, cid, run_id, timeout=15)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert all(status == "failed" for status, _ in results(snap, "remember")), results(
-        snap, "remember"
-    )
-    assert memory(client, pid)["journal"] == []
-
-
 # --- one thing at a time on a subject ----------------------------------------------------
 
 

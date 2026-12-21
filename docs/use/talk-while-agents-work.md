@@ -255,7 +255,9 @@ An agent that waits for its own sub-agents is at work too: a message to it - its
 included - is handed to it at its next step, in its work, where it acts on it with all its tools and
 replies by messaging, if it does. It takes no side turn to answer (until 0.2.0 it answered there
 "read-only", which another agent once took for its own state). Only a finished agent, asked by one
-not above it, still replies in one answer of its own that changes nothing.
+not above it, still replies in one answer of its own that changes no file; it may keep a note in the
+project's memory there, as in a discussion (since 0.2.1; the note shows on the Memory page, where you can
+remove it).
 
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
 work does; while it only answers another agent's question it is not handed it - its own work is.

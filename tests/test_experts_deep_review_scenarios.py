@@ -13,11 +13,8 @@ import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
-from tests.test_chat_flow import text
 from tests.test_experts_deep_scenarios import FOLDER, PAGE, PRICE, deep, known, pages
-from tests.test_experts_scenarios import EXPERT, MD, OPEN, READS, SITE, Site, read
-from tests.test_knowledge_page import expert
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_experts_scenarios import MD, OPEN, SITE, Site, read
 
 GUIDE = "## What it offers\n- x · docs/a.md · official"
 
@@ -211,39 +208,6 @@ def test_the_maps_request_holds_its_sections_headings_within_a_slice(monkeypatch
     run(project_dir, known(), ask)
     framing = len(web.framed("", knowledge.WHAT))
     assert len(asked[-1][1]["content"]) <= knowledge.MAX_GUIDE_INPUT + framing + 200
-
-
-def test_each_request_of_a_learning_an_agent_asked_for_is_one_of_the_turns(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    real = web.Rate
-    monkeypatch.setattr(web, "Rate", lambda most, seconds=60.0: real(min(most, 3), seconds))
-    (project_dir / "docs").mkdir()
-    for n in range(3):  # (three slices: three sections and the map, past three requests)
-        (project_dir / "docs" / f"p{n}.md").write_text(
-            f"page {n} " + "w" * 59_000, encoding="utf-8"
-        )
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Pay expert", "learn", "e"), text(GUIDE), text(GUIDE), text("done")],
-            "Pay expert": [step(call("learn", {}, "l1")), text("not learned")],
-        }
-    )
-    expert(
-        client,
-        project_dir,
-        {**EXPERT, "tools": READS, "knowledge": {**EXPERT["knowledge"], "sources": ["docs"]}},
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        content="ask the Pay expert to learn",
-    )
-    snap = wait_run(client, cid, run_id)
-    learned = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "l1")
-    assert learned["status"] == "failed" and "30 requests a minute" in learned["result"]
 
 
 def test_a_model_that_answers_nothing_is_asked_three_times_not_forty(monkeypatch, project_dir):

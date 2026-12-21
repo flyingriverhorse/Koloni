@@ -697,15 +697,14 @@ def _story_for(session: Session, project_id: str, args: dict) -> Story | None:
 
 
 def _new_status(session: Session, task: BacklogTask, status: object) -> str:
-    """change_task's `status` for `task`: one of PROPOSED_STATUSES - not of a task the user marked
-    done, nor of one at "done?" (its Done? card is the user's). Refused otherwise."""
+    """change_task's `status` for `task`: one of PROPOSED_STATUSES - a task the user marked done
+    too (the change is on its log) - not of one at "done?" (its Done? card is the user's). Refused
+    otherwise."""
     if status not in PROPOSED_STATUSES:
         raise Refused(
             f"status must be one of {', '.join(PROPOSED_STATUSES)}: review is set by KOLONİ "
             "as a job of a night ends"
         )
-    if task.status == "done" and not (task.po or {}).get("done"):
-        raise Refused("the user marked this task done: ask them if it is to be opened again")
     if task.status == "review":
         raise Refused("this task waits for the user's word on its Done? card: leave it to them")
     return str(status)

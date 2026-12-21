@@ -13,7 +13,6 @@ import pytest
 from app.api.conversations import new_turn
 from app.checked.proof import PROOF_CALL
 from app.db.models import Agent, Command, Message, Run, ToolCall
-from app.db.settings_models import AppSettings
 from app.todo import topics
 from tests.conftest import OWN
 from tests.fakes import ScriptedExecutor
@@ -77,19 +76,6 @@ def test_no_turn_runs_an_end_check(make_client, wait_run, project_dir, kind):
     assert executor.started == []  # (no test ran)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 1\n"  # (as it wrote it)
     assert not [m for m in snap["messages"] if m["role"] == "checked"]  # (no Checked section)
-
-
-def test_old_settings_with_fix_rounds_load(make_client):
-    client, _model = make_client([])
-    for old in (3, None):  # (None: "until it passes", as 0.1.x saved it)
-        with client.app.state.session_factory() as session:
-            row = session.get(AppSettings, 1)
-            assert row is not None
-            row.fix_rounds = old
-            session.commit()
-        got = client.get("/api/settings")
-        assert got.status_code == 200, got.text
-        assert "fix_rounds" not in got.json()
 
 
 def row(kind, state, text, command=None, reason=None):

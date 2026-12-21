@@ -24,7 +24,6 @@ from app.agent.model_gate import carried, for_agent, listed_as, on_list
 from app.agent.summary import (
     _SLASH,
     _agent_named,
-    _blocking,
     _carried,
     _hand_on,
     _lines_written_out,
@@ -151,12 +150,12 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
     return text
 
 
-# Above the findings a new agent is handed (`findings_from`), under the task it was given.
+# Above and under the findings a new agent is handed (`findings_from`), under its task.
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
-# Under them - each is answered one of two ways, for whoever looks again.
 FINDINGS_ANSWERED = (
-    "Answer each of them in your report, a line each: `- <what> | fixed: <how>` "
-    "or `- <what> | disputed: <why it is not to be fixed>`. Leave none out."
+    "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
+    "<why it is not to be fixed>`. Leave none out. A line marked suggestion is an idea, not a "
+    "finding: do it only where your task or whoever opened you asks for it; say which you left."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
@@ -727,11 +726,6 @@ class SpawnMixin:
                     f"findings_from: {found.name} has no findings to hand on - open "
                     f"{role.name} again without findings_from, and say in its task what "
                     f"{found.name} did"
-                )
-            if not _blocking(found.findings):
-                raise ToolError(
-                    f"findings_from: {found.name} left suggestions only - they "
-                    "are the user's, not to hand on"
                 )
             handed = found.id, _carried(found.findings, role.name)
             if not handed[1]:

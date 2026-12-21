@@ -138,7 +138,7 @@ def test_three_agents_talk_in_rounds_and_each_sees_what_was_said(
         and "ask_user" not in names(t)
     ]
     assert speaking and all(
-        names(t) == ["list_dir", "read_file", "search", "recall"] for t in speaking
+        names(t) == ["list_dir", "read_file", "search", "remember", "recall"] for t in speaking
     )
 
     # the one who opened it gets the whole of it back, and goes on with its work

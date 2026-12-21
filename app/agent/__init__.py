@@ -56,7 +56,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 
-from sqlalchemy import and_, func, literal_column, or_, select, true, update
+from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
@@ -348,14 +348,6 @@ CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
 USER_WROTE = (
     "The user has written to you; read their message first - their own word: {words} "
     "(It also starts a turn of its own once this one ends.)"
-)
-# Seen live: a Lead's ask_user offered "Take in, HEAD stays as it is" - only an answer: the
-# Take in card waited on its own, and nothing was taken in.
-CARD_ACTIONS = re.compile(r"\s*(take\s+(\w+\s+)?in|discard|apply|merge)\b", re.IGNORECASE)
-CARD_DECIDES = (
-    "Take in and Discard are the user's decision on the Take in card, whether it "
-    "still waits for them or they already decided it - an answer here takes nothing "
-    "in. Ask only what that card does not ask, without those options"
 )
 # Why a sub-agent's copy is kept when it did not finish - or, finished, where it waits on no
 # branch card (`_into_project`: none in a turn that takes work in).
@@ -821,9 +813,7 @@ class AgentRunner(
         # file change id -> future resolved with "approve" or "reject"; and the id of a
         # web search or request that was asked about -> "once", "always" or "reject"
         self._decisions: dict[str, asyncio.Future[str]] = {}
-        # What goes out in a minute, for each conversation: searches, and requests.
-        self._searches, self._requests = web.Rate(10), web.Rate(30)
-        # And what is shown on the user's desktop in a minute - one at a time (`_tell_done`).
+        # What is shown on the user's desktop in a minute - one at a time (`_tell_done`).
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
@@ -1468,11 +1458,6 @@ class AgentRunner(
             self._take_say(run_id, ctx)
             if t.planning:
                 self._take_plan(run_id, ctx, bool(t.strongest))
-            else:
-                try:
-                    self._roles_not_opened(run_id, cid, ctx)
-                except Exception as exc:  # (it fails nothing of the turn)
-                    log.warning("run %s: roles named not checked: %r", run_id, exc)
         return status, error
 
     async def _lead_after(
@@ -3424,9 +3409,6 @@ class AgentRunner(
         if request.name == "ask_user" and (unread := self._unread_messages(ctx)):
             # (Denied, not failed: asked again once it has read them, it is no failure.)
             status, output = "denied", USER_WROTE.format(words="\n".join(map(quoted, unread)))
-        elif request.name == "ask_user" and not ctx.depth and self._card_decides(ctx, args):
-            # (Only the Orchestrator's own question is the user's card, not a sub-agent's.)
-            status, output = "denied", CARD_DECIDES
         elif request.name == "ask_user":
             # The Orchestrator's own question waits for the user; the Orchestrator answers only
             # its sub-agents'.
@@ -3535,16 +3517,11 @@ class AgentRunner(
             if ctx.discussion:
                 raise ToolError(
                     f"{request.name} is not available while you are in a discussion: "
-                    "you can read files and speak, nothing more"
+                    "you can read files, keep a note and speak, nothing more"
                 )
             raise ToolError(
                 f"{request.name} is not available while answering a message: you can "
-                "read files and reply, nothing more"
-            )
-        if request.name == "remember" and ctx.in_turn and not ctx.answering:
-            raise ToolError(
-                "remember is not available in a turn taken on another agent's "
-                "message: nothing is written into the memory there"
+                "read files, keep a note, learn where your role does, and reply - nothing more"
             )
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
@@ -3954,37 +3931,6 @@ class AgentRunner(
         return spellings_of(
             [*(value for given in turns for value in given.values()), *filter(None, planted)]
         )
-
-    def _card_decides(self, ctx: Ctx, args: dict) -> bool:
-        """Whether an ask_user offers a Take in card's own words (Take in, Discard, Apply,
-        Merge) while such a card waits in the chat: a merge asked or a copy kept - of any turn,
-        as an earlier turn's kept copy shows the same card - or once this turn has had one at
-        all (seen live: after the user rejected the card the Orchestrator offered Take in again).
-        shortcut: by the options' leading words, so a real "Apply ... / Merge ..." question of
-        another kind is refused while a card waits or once this turn had one; match the card's
-        own options if that is seen."""
-        options = args.get("options")
-        if not isinstance(options, list) or not any(
-            isinstance(one, str) and CARD_ACTIONS.match(one) for one in options
-        ):
-            return False
-        with self._factory() as session:
-            return (
-                session.scalar(
-                    select(Merge.id)
-                    .join(Run, Run.id == Merge.run_id)
-                    .where(
-                        Run.conversation_id == ctx.cid,
-                        or_(
-                            Merge.run_id == ctx.run_id,
-                            Merge.status == "pending",
-                            and_(Merge.status == "interrupted", Merge.kept_in.is_not(None)),
-                        ),
-                    )
-                    .limit(1)
-                )
-                is not None
-            )
 
     def _planted(self, run_id: str) -> dict[str, str]:
         """What a turn's commands get that no agent is told of: its canary, a planted test key."""

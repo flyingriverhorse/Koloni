@@ -440,12 +440,16 @@ The tool works on the project's own repository. In work done in a copy - a To-do
 task on its branch, say - it is not available: that work reaches the
 project by your **Take in**.
 
+A file named like a secret (`.env`, `credentials.py`) is staged and committed by it as asked, as in a
+Claude Code session: its answer names such files ("These are named like secrets: .env - add them to
+.gitignore, or commit them knowingly."), and a commit that holds one says so once. A commit stays on
+this machine; what leaves it is the push's question below, whose judge is shown each file named like a
+secret the push sends.
+
 What no level and no word of yours opens for the tool:
 
-- A file whose name is a secret's, or that is a hard link, is not staged by it: it is left out and the
-  Orchestrator is told you stage that yourself, here in the bar.
-- It does not commit while such a file is staged.
-- It does not push commits that bring one in.
+- A file that is a hard link is not staged by it (its other name may be a key anywhere): it is left out
+  and the Orchestrator is told you stage that yourself, here in the bar.
 - At Full auto its push and its pull request go on [one key](permissions.md#two-keys-for-a-push)
   (0.2.1, no card): a sentence of yours in this chat that asks for this very push, as the judge model
   reads your words - a push to `main`, `master` or the remote's default branch, or to another remote,

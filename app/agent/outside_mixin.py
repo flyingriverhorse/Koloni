@@ -209,7 +209,6 @@ class OutsideMixin:
                 if await self._ask_web(ctx, call_id, asked) == "reject":
                     return "denied", WEB_REJECTED.format(what="request")
 
-            self._within(self._requests, cid, "30 requests")
             if name == "read_page":
                 return "succeeded", await web.read_page(url, args["question"], None)
             return "succeeded", await web.request(verb, url, headers, args.get("body"), None)
@@ -241,14 +240,12 @@ class OutsideMixin:
         order: str,
         search_agy: bool,
     ) -> tuple[str, str]:
-        """Make `_web`'s search; at most 10 searches a minute for one conversation."""
-        cid = ctx.cid
+        """Make `_web`'s search."""
         query = args.get("query")
         if not isinstance(query, str) or not query.strip():
             raise ToolError("missing required argument: query")
         query = web.query_of(query)
         # (the expert's search costs nothing: `paid=not expert`)
-        self._within(self._searches, cid, "10 searches")
         # A search the API made is paid for in tokens: they are this agent's.
         return "succeeded", await web.search(
             query,
@@ -258,14 +255,6 @@ class OutsideMixin:
             agy=search_agy,
             paid=not expert,
         )
-
-    def _within(self: "AgentRunner", rate: web.Rate, cid: str, most: str) -> None:
-        """Refused (ToolError) where `rate` has no room this minute for the conversation; `most`
-        is what the refusal names as the limit."""
-        if not rate.take(cid):
-            raise ToolError(
-                f"at most {most} a minute go out of one conversation: wait before the next"
-            )
 
     def _web_rules(self: "AgentRunner", cid: str) -> tuple[bool, set[str]]:
         """What the conversation does on the web without asking, as it stands right

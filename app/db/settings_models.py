@@ -16,18 +16,9 @@ class AppSettings(Base):
 
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # The Scout's follow-up tasks after a turn, and from which tier: no longer read or written
-    # since 0.2.0 (the Orchestrator proposes what is left with add_task; no migration).
-    suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
-    # Check what I said first (its old choice "ask" / "judge", and its box under the judge), gone in
-    # 0.2.0: kept for old databases, never read - no migration; the fields left the API.
-    full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
-    judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # When you're asked: Full auto's judge. Its "risky" (0.2.1: kept for old databases, never read -
-    # no card; the field left the API).
+    # When you're asked: Full auto's judge. (Its "risky", "check what I said first", the Scout's
+    # tasks, the end check's rounds and the like went in 0.2.0 / 0.2.1; their columns in 0235.)
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
     # Who answers while the user is away ("lead", "waits"), after how many minutes;
     # and when opening a sub-agent asks ("auto", "always", "never").
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
@@ -41,20 +32,9 @@ class AppSettings(Base):
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # After a change ("check", "tests", "nothing"; gone in 0.2.0 - whether to run the checks is the
-    # Orchestrator's): kept for old databases, never read - no migration; the field left the API.
-    after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # Fix rounds (the end check's, gone in 0.2.0): kept for old databases, never read.
-    fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # Then a stronger model (the fix ladder, gone in 0.2.0): kept for old databases, never read -
-    # no migration; the field left the API.
-    stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
     # kept for old databases, never read - no migration; the field left the API.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Which kinds of work KOLONİ checked after a turn wrote them (Check by kind of work, gone in
-    # 0.2.1): kept for old databases, never read - no migration; the field left the API.
-    check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
     # said): never read since 0.2.0.
     finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
@@ -80,20 +60,14 @@ class AppSettings(Base):
     # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
-    # Memory and web: until 0.2.0, whether a fast model was asked after each turn what it found
-    # (automatic notes) - no longer read nor shown since 0.2.0; the user's own SearXNG,
-    # asked first by `web_search`, and what is tried after it ("cli" or "builtin": a CLI first since
-    # 0.2.0, migration 0225); whether a search may be handed to agy too
-    # (`app.llm.model_agy.AgySearch`: not held to its search tool).
-    auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Memory and web: the user's own SearXNG, asked first by `web_search`, and what is tried after
+    # it ("cli" or "builtin": a CLI first since 0.2.0, migration 0225); whether a search may be
+    # handed to agy too (`app.llm.model_agy.AgySearch`: not held to its search tool).
     search_url: Mapped[str | None] = mapped_column(Text, default=None)
     search_order: Mapped[str] = mapped_column(String(8), default="cli", server_default="cli")
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
-    # since 0.2.0 (the summary is gone; the column stays, no migration).
-    day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     # A new chat starts with (`app.db.models.new_chat`): its permission level ("full_auto", the
     # one since 0228 - only where the user opened it from the app's own page), Plan first (a plain
     # chat plans once moved into a folder), its model (None: the Models page's first; one that
@@ -106,8 +80,6 @@ class AppSettings(Base):
     )
     new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # (A new chat's "Orchestrator model: automatic": no longer read or written since 0.2.0.)
-    new_chat_lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each
     # project its own.

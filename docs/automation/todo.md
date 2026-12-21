@@ -84,8 +84,9 @@ reads like orders is not made, and the chat warns you.
 
 The Orchestrator changes a task's title, detail, what makes it done, priority, kind and status - to do,
 blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
-why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Done**
-and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
+why. A task you marked done it can open again, where it judges the work is not done (since 0.2.1; the
+change is a row of **Decided for you**, and you set it done again). The task's row shows its done -
+*Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Done** and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
 task that waits for it still says so (*Add a test waits for your Done*) until you press **Done** - it is
 your done then - or set it done yourself; **Reopen** puts it back to to do.
 Where that task's work still waits for your **Take in**, its row says "its work is not in the project
