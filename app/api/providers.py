@@ -53,6 +53,7 @@ from app.llm.providers import (
     list_providers,
     looked_down,
     mode_of,
+    start_level,
 )
 from app.shapes.schemas import (
     AvailabilityOut,
@@ -561,6 +562,8 @@ def _change_server(provider: Provider, body: ProviderPatch) -> None:
         ):
             # Not said this time: it stays as it was set.
             told = {**told, "offline": provider.options.get("offline")}
+        if told is not None and "level" not in told and (level := start_level(provider)):
+            told = {**told, "level": level}  # (not said this time: as it was set)
         provider.options = _options(provider.kind, told, provider.base_url)
 
 

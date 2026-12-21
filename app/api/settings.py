@@ -10,6 +10,7 @@ from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.providers import _model
 from app.db.models import Conversation, Provider
 from app.db.settings_models import AppSettings, app_settings
+from app.levels import refuse_elevated
 from app.shapes.schemas_settings import AppSettingsOut, AppSettingsPatch
 from app.toolbox import web
 
@@ -43,6 +44,7 @@ async def patch_settings(
     own = app_settings(session)
     was = _out(session)
     sent = body.model_dump(exclude_unset=True)
+    refuse_elevated(sent.get("new_chat_mode"))
     if "search_url" in sent:
         sent["search_url"] = _address(sent["search_url"])
     _new_chat_model(session, own, sent)

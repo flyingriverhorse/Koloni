@@ -4,8 +4,9 @@ and chat (`app.db.settings_models.AppSettings`)."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
+from app import levels
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
     Out,
@@ -75,6 +76,12 @@ class AppSettingsOut(Out):
     new_chat_plan_first: bool
     new_chat_provider_id: str | None
     new_chat_model_id: str | None
+
+    @computed_field
+    @property
+    def elevated(self) -> bool:
+        """KOLONİ runs as administrator (root): Full access is not offered (`levels.elevated`)."""
+        return levels.elevated()
 
 
 class AppSettingsPatch(BaseModel):

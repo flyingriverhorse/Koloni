@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import git
+from app import git, levels
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived
 from app.agent.living_mixin import reports_waiting
@@ -44,6 +44,7 @@ from app.db.models import (
     Merge,
     Message,
     Project,
+    Provider,
     Question,
     Role,
     Run,
@@ -56,7 +57,9 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.judge import injection, push_ask
+from app.levels import FULL_ACCESS, refuse_elevated
 from app.llm.model_native import forget_session
+from app.llm.providers import start_level
 from app.shapes.schemas import (
     ConversationIn,
     ConversationListed,
@@ -97,10 +100,16 @@ from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
 
 router = APIRouter(prefix="/api", tags=["conversations"])
-# The permission levels, from the narrowest up (one since 0.2.1: Auto-edit is gone).
-LEVELS = ("full_auto",)
+# The permission levels, from the narrowest up (0.2.1: Auto-edit is gone; Full access above).
+LEVELS = ("full_auto", "full_access")
 # Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
-LEVEL_NAMES = {"full_auto": "Full auto"}
+LEVEL_NAMES = {"full_auto": "Full auto", "full_access": "Full access"}
+# A level changed while an agent works with a CLI's own tools: that CLI's session holds the
+# level it began at (`native_mixin`), and its next tool would be answered at another.
+LEVEL_WHILE_NATIVE = (
+    "An agent is working with its own tools, and its CLI keeps the level it started at. Stop the "
+    "turn before changing the permission level."
+)
 # A chat above the level the box showed as the user acted (`refuse_above_shown`).
 ABOVE_SHOWN = (
     "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
@@ -196,6 +205,13 @@ def _made(
     conversation = new_chat(session, project, own)
     if body is not None:
         _picked(session, conversation, body, own)
+    if own and (body is None or body.permission_mode is None):
+        # (its model's provider's own default, read this once: over Settings', CLI plan §5a)
+        chosen = session.get(Provider, conversation.provider_id or "")
+        conversation.permission_mode = start_level(chosen) or conversation.permission_mode
+    # (a default never starts a chat at Full access where KOLONİ runs elevated)
+    if conversation.permission_mode == FULL_ACCESS and levels.elevated():
+        conversation.permission_mode = "full_auto"
     session.commit()
     return conversation_out(conversation)
 
@@ -207,6 +223,7 @@ def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: 
     if not own:
         return
     if body.permission_mode is not None:
+        refuse_elevated(body.permission_mode)
         conversation.permission_mode = body.permission_mode
     if "lead_effort" in body.model_fields_set:
         conversation.lead_effort = body.lead_effort
@@ -825,6 +842,10 @@ async def patch_conversation(
             # of an MCP server's tool neither: the user's to give from the app's own
             # page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
+            refuse_elevated(body.permission_mode)
+        moved = body.permission_mode != conversation.permission_mode
+        if moved and request.app.state.runner.native_active(conversation_id):
+            raise HTTPException(409, LEVEL_WHILE_NATIVE)  # (either way: its session holds one)
         conversation.permission_mode = body.permission_mode
     _change_switches(request, conversation, body)
     _change_effort(request, conversation, body)

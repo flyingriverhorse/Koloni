@@ -236,11 +236,11 @@ def _level_gone(value: object) -> object:
 
 # Auto-edit files, gone in 0.2.1: every chat is at Full auto.
 LEVEL_GONE_SAID = (
-    "Auto-edit is gone in 0.2.1 - every chat is at Full auto now (reload a page left open from "
-    "before)"
+    "Auto-edit is gone in 0.2.1 - a chat is at Full auto or Full access now (reload a page left "
+    "open from before)"
 )
-# A chat's permission level (one since 0.2.1; Full access comes later).
-PermissionMode = Annotated[Literal["full_auto"], BeforeValidator(_level_gone)]
+# A chat's permission level (0.2.1: Full auto, and Full access above it - `app.levels`).
+PermissionMode = Annotated[Literal["full_auto", "full_access"], BeforeValidator(_level_gone)]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
