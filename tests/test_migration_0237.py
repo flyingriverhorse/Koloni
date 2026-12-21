@@ -1,58 +1,43 @@
-"""Migration 0237 (0.2.1, k-ajan-kart): Opening a sub-agent goes - `app_settings.spawn_approval`
-leaves; every other value stays. Going back adds it again as 0236 had it: "auto"."""
+"""Migration 0237 (0.2.1, k-yol-kartsiz): an agent's ask_folder leaves every role's tools, the
+user's own roles too; going back, the built-in Lead and Planner get it again after ask_user, a role
+of the user's own does not."""
 
-import shutil
+import json
 import sqlite3
 
-import pytest
 from alembic import command
 
 from tests.test_migration_0002 import _config
 
-_AT_0236: dict = {}
 
-
-@pytest.fixture(autouse=True, scope="module")
-def _built(tmp_path_factory):
-    """One database at 0236 a module (per xdist worker), copied for each test."""
-    db = tmp_path_factory.mktemp("at_0236") / "old.db"
-    command.upgrade(_config(db), "0236")
-    _AT_0236["db"] = db
-
-
-def _columns(db) -> dict[str, tuple]:
-    """Each column of app_settings: its type, NOT NULL and default."""
+def _held(db) -> dict[str, list[str]]:
     with sqlite3.connect(db) as conn:
         return {
-            name: (kind, notnull, default)
-            for _cid, name, kind, notnull, default, _pk in conn.execute(
-                "PRAGMA table_info(app_settings)"
-            )
+            name: json.loads(tools) for name, tools in conn.execute("SELECT name, tools FROM roles")
         }
 
 
-def test_the_setting_goes_the_rest_stays_and_going_back_adds_it_as_auto(tmp_path):
+def test_ask_folder_leaves_every_role_and_comes_back_to_the_built_in_ones_alone(tmp_path):
     db = tmp_path / "koloni.db"
-    shutil.copyfile(_AT_0236["db"], db)
     cfg = _config(db)
-    before = _columns(db)
-    assert "spawn_approval" in before
+    command.upgrade(cfg, "0236")
     with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE app_settings SET away_minutes = 15, spawn_approval = 'always'")
-
+        conn.execute("DELETE FROM roles")
+        for at, (name, builtin) in enumerate((("Lead", 1), ("Planner", 1), ("Mine", 0))):
+            conn.execute(
+                "INSERT INTO roles (id, name, description, instructions, tools, builtin, "
+                "created_by_agent, created_at, updated_at) VALUES (?, ?, '', '', ?, ?, 0, "
+                "'2026-12-21 10:00:00', '2026-12-21 10:00:00')",
+                (
+                    str(at),
+                    name,
+                    json.dumps(["read_file", "ask_user", "ask_folder", "discuss"]),
+                    builtin,
+                ),
+            )
     command.upgrade(cfg, "0237")
-
-    assert _columns(db) == {name: one for name, one in before.items() if name != "spawn_approval"}
-    with sqlite3.connect(db) as conn:
-        assert conn.execute("SELECT away_minutes FROM app_settings").fetchone() == (15,)
-
+    assert set(map(tuple, _held(db).values())) == {("read_file", "ask_user", "discuss")}
     command.downgrade(cfg, "0236")
-    assert _columns(db) == before  # (type, NOT NULL, default; not order)
-    with sqlite3.connect(db) as conn:  # (what it held is not kept: its default)
-        assert conn.execute("SELECT away_minutes, spawn_approval FROM app_settings").fetchone() == (
-            15,
-            "auto",
-        )
-
-    command.upgrade(cfg, "0237")
-    assert "spawn_approval" not in _columns(db)
+    back = _held(db)
+    assert back["Lead"] == back["Planner"] == ["read_file", "ask_user", "ask_folder", "discuss"]
+    assert back["Mine"] == ["read_file", "ask_user", "discuss"]

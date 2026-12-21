@@ -1,6 +1,7 @@
-// Slice 86b in the browser: an agent's ask_folder card adds the folder to this chat, which the folder button counts
-// and its panel lists ("Also in this chat") and takes off with ×; in a chat with no folder, a file the user named is
-// read once, on "Allow once", and no folder is put on any list. K-buyuk-proje: the panel sets the chat to a part.
+// Slice 86b in the browser: a folder added to this chat (since 0.2.1's k-yol-kartsiz no agent asks for one) is counted
+// by the folder button and listed in its panel ("Also in this chat"), taken off with ×; in a chat with no folder, a file
+// the user named is read on Full auto's judge's word, no card, and no folder is put on any list. K-buyuk-proje: the
+// panel sets the chat to a part.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
@@ -10,9 +11,7 @@ import { OUTSIDE_DIR, PROJECT_DIR } from './paths.mjs'
 const SHELF = path.join(OUTSIDE_DIR, 'shelf86b')
 
 for (const theme of ['light', 'dark'] as const)
-  test(`“Add to this chat” puts the folder an agent asked for in the chat’s folders, where × takes it off (${theme})`, async ({
-    page,
-  }) => {
+  test(`a folder added to the chat is in the chat’s folders, where × takes it off (${theme})`, async ({ page }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     mkdirSync(SHELF, { recursive: true })
     const id = await openFreshConversation(page)
@@ -21,12 +20,9 @@ for (const theme of ['light', 'dark'] as const)
     const folder = page.getByRole('button', { name: /^Folder: / })
     await expect(folder).not.toHaveAccessibleName(/more folder/)
 
-    await page.getByLabel('Message', { exact: true }).fill('ask for the shelf, 86b')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chat.getByText(`Orchestrator asks to read in ${SHELF}`)).toBeVisible({ timeout: 20_000 })
-    await expect(chat.getByRole('button', { name: 'This time' })).toBeVisible()
-    await chat.getByRole('button', { name: 'Add to this chat' }).click()
-    await expect(chat.getByText('I may read the shelf now.')).toBeVisible({ timeout: 20_000 })
+    const added = await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { read_in: [SHELF] } })
+    expect(added.ok()).toBe(true)
+    await page.reload()
 
     // Counted on the folder button and listed in its panel, to read; taken off with ×, it is the chat's no more.
     await expect(folder).toHaveAccessibleName(/, and 1 more folder in this chat$/)
@@ -54,7 +50,7 @@ for (const theme of ['light', 'dark'] as const)
     expect((await (await page.request.get(`/api/conversations/${id}`)).json()).conversation.read_in).toEqual([])
   })
 
-test('in a chat with no folder a file the user names is read once on “Allow once”, and no folder is opened', async ({
+test('in a chat with no folder a file the user names is read with no card, and no folder is opened', async ({
   page,
 }) => {
   mkdirSync(OUTSIDE_DIR, { recursive: true })
@@ -69,11 +65,9 @@ test('in a chat with no folder a file the user names is read once on “Allow on
 
   await page.getByLabel('Message', { exact: true }).fill(`summarise the report, 86b: ${report}`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Read a file?')).toBeVisible({ timeout: 20_000 })
-  await expect(chat.getByText(`Orchestrator wants to read ${report}`)).toBeVisible()
-  await expect(chat.getByRole('button', { name: /this folder/ })).toHaveCount(0)
-  await chat.getByRole('button', { name: 'Allow once' }).click()
   await expect(chat.getByText('The report has three parts.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByText(/^KOLONİ saw: this chat has no project folder/)).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
   const { conversation } = await (await page.request.get(`/api/conversations/${id}`)).json()
   expect([...conversation.also_in, ...conversation.read_in]).toEqual([])
 })

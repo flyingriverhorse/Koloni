@@ -78,7 +78,6 @@ def test_built_in_roles_match_the_design():
         "spawn_agent",
         "create_role",
         "ask_user",
-        "ask_folder",
         "message_agent",
         "discuss",
         *NOTEBOOK,

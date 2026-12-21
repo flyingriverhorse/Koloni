@@ -93,7 +93,7 @@ def changed_since(change: FileChange, current: str | None) -> str | None:
     if current == NOT_HERE:
         return (
             f"{change.path} can't be undone here: it is a CLI's settings for this whole "
-            "computer, opened only on a card; change it back by hand"
+            "computer, which KOLONİ opens one call at a time; change it back by hand"
         )
     return (
         None

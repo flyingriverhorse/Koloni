@@ -359,7 +359,6 @@ export function SubtreeRequests({
               call={t}
               who={inside.get(t.agent_id)?.name || 'Agent'}
               onDecide={outsideWord(on.onDecideRole, t.id)}
-              plain={state.conversation.project_id === null}
             />
           </Fragment>
         ))}
@@ -522,7 +521,6 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
           call={row.item}
           who={nameOf(row.item.agent_id)}
           onDecide={outsideWord(on.onDecideRole, row.item.id)}
-          plain={state.conversation.project_id === null}
         />
       )
     default:
@@ -971,12 +969,7 @@ export function MessageList({
             <SkillApproval skill={skill} onDecide={(decision, scope) => onDecideRole(call.id, decision, scope)} />
           )}
           {asksOutside(call) && (
-            <OutsideApproval
-              call={call}
-              who={nameOf(call.agent_id)}
-              onDecide={outsideWord(onDecideRole, call.id)}
-              plain={state.conversation.project_id === null}
-            />
+            <OutsideApproval call={call} who={nameOf(call.agent_id)} onDecide={outsideWord(onDecideRole, call.id)} />
           )}
           {change && (
             <ChangeLine

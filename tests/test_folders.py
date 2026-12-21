@@ -1,5 +1,5 @@
 """Slice 75 beyond its acceptance set: how the lists add up, a command in a folder to read in
-only, ask_folder's card, and what the native CLIs are given."""
+only, and what the native CLIs are given. (The agent's ask_folder went in 0.2.1's k-yol-kartsiz.)"""
 
 import json
 import os
@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import NATIVE_FOLDER_CARD
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -16,7 +15,6 @@ from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -27,10 +25,6 @@ def shelf(tmp_path):
     (folder / "inner").mkdir(parents=True)
     (folder / "notes.md").write_text("shelf notes\n", encoding="utf-8")
     return folder
-
-
-def ask_folder(path, access, why="to read the shared notes", id="a"):
-    return step(call("ask_folder", {"path": str(path), "access": access, "why": why}, id))
 
 
 def start(client, pid, mode="full_auto"):
@@ -97,100 +91,21 @@ def test_an_agent_is_told_the_folders_to_read_in(make_client, wait_run, project_
     )
 
 
-# --- ask_folder --------------------------------------------------------------------------------
-
-
-def test_asked_for_to_read_and_approved_it_is_read_in_and_written_in_only_when_asked(
-    make_client, project_dir, shelf
-):
-    client, _model = make_client(
-        [
-            ask_folder(shelf, "read"),
-            read(shelf / "notes.md"),
-            write(str(shelf / "out.md"), "x\n", id="w"),
-            text("ok"),
-        ]
-    )
-    pid = project(client, project_dir)
-    cid, _run_id = start(client, pid)
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["tool_calls"]
-    assert asked["name"] == "ask_folder" and asked["status"] == "pending"
-    assert (
-        client.post(
-            f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN
-        ).status_code
-        == 200
-    )
-    snap = wait_status(client, cid, "waiting_approval")  # the write, at Full auto
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "succeeded", "pending"]
-    assert "shelf notes" in snap["tool_calls"][1]["result"]
-    assert conversation(client, cid)["read_in"] == [str(shelf)]
-    assert conversation(client, cid)["also_in"] == []
-    assert not (shelf / "out.md").exists()
-
-
-def test_asked_for_and_denied_nothing_is_added(make_client, wait_run, project_dir, shelf):
-    client, _model = make_client([ask_folder(shelf, "write"), text("ok")])
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    client.post(f"/api/tool-calls/{asked['id']}/reject", headers=ORIGIN)
-    snap = wait_run(client, cid, run_id)
-    assert snap["tool_calls"][0]["status"] == "denied"
-    assert conversation(client, cid)["also_in"] == conversation(client, cid)["read_in"] == []
-
-
-def test_asked_for_to_write_a_bare_yes_is_this_time_and_puts_nothing_on_a_list(
-    make_client, wait_run, project_dir, shelf
-):
-    client, _model = make_client(
-        [ask_folder(shelf, "write"), write(str(shelf / "out.md"), "x\n", id="w"), text("ok")]
-    )
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    client.post(f"/api/tool-calls/{asked['id']}/approve", headers=ORIGIN)  # a bare yes
-    snap = wait_run(client, cid, run_id)
-    assert snap["tool_calls"][1]["status"] == "succeeded"  # at Full auto, as in the project
-    assert (shelf / "out.md").read_text(encoding="utf-8") == "x\n"
-    assert conversation(client, cid)["also_in"] == conversation(client, cid)["read_in"] == []
-
-
-@pytest.mark.parametrize("path", [Path.home() / ".ssh", "\\\\server\\share", "relative/x"])
-def test_a_folder_never_opened_is_refused_without_a_card(make_client, wait_run, project_dir, path):
-    client, _model = make_client([ask_folder(path, "read"), text("ok")])
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid)
-    snap = wait_run(client, cid, run_id)
-    (tool,) = snap["tool_calls"]
-    assert tool["status"] == "failed" and tool["outside_folder"] is None
-    assert conversation(client, cid)["read_in"] == []
-
-
-def test_a_folder_already_open_is_not_asked_for(make_client, wait_run, project_dir, shelf):
-    client, _model = make_client([ask_folder(shelf / "inner", "read"), text("ok")])
-    pid = project(client, project_dir, also_in=[str(shelf)])
-    cid, run_id = start(client, pid)
-    (tool,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert tool["status"] == "succeeded" and "already" in tool["result"]
-
-
-def test_the_lead_and_the_planner_have_ask_folder(client):
+def test_no_role_asks_for_a_folder_any_more(client):
+    # (0.2.1's k-yol-kartsiz, Q6: the agent's ask_folder went with its card - each step outside is
+    # judged; the user adds folders from the folder button)
     roles = {role["name"]: role["tools"] for role in client.get("/api/roles").json()}
-    assert "ask_folder" in roles["Lead"] and "ask_folder" in roles["Planner"]
-    assert "ask_folder" not in roles["Coder"]
+    assert not [name for name, tools in roles.items() if "ask_folder" in tools]
 
 
 def test_a_conversations_folder_to_read_in_is_changed_from_the_apps_own_page_only(
     make_client, wait_run, project_dir, shelf
 ):
-    client, _model = make_client([ask_folder(shelf, "read"), text("ok")])
+    client, _model = make_client([text("ok")])
     pid = project(client, project_dir)
     cid, run_id = start(client, pid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
     wait_run(client, cid, run_id)
+    client.patch(f"/api/conversations/{cid}", json={"read_in": [str(shelf)]}, headers=ORIGIN)
     refused = client.patch(f"/api/conversations/{cid}", json={"read_in": [str(shelf), "C:\\other"]})
     assert refused.status_code == 403
     assert conversation(client, cid)["read_in"] == [str(shelf)]
@@ -345,24 +260,6 @@ def test_a_folder_named_in_the_users_message_may_hold_such_a_place(
     assert conversation(client, cid)["read_in"] == [str(desk)]
 
 
-def test_asked_for_such_a_folder_is_carded_and_the_place_in_it_refused(
-    make_client, wait_run, project_dir, desk
-):
-    client, _model = make_client(
-        [
-            ask_folder(desk / "runtime", "read", id="a1"),
-            ask_folder(desk, "read", id="a2"),
-            text("ok"),
-        ]
-    )
-    pid = project(client, project_dir)
-    cid, _run_id = start(client, pid)
-    snap = wait_status(client, cid, "waiting_approval")
-    refused, asked = snap["tool_calls"]
-    assert refused["status"] == "failed" and refused["outside_folder"] is None
-    assert asked["status"] == "pending" and asked["outside_folder"] == str(desk)
-
-
 def test_no_cli_is_given_such_a_folder_and_claude_code_may_not_read_in_it_itself(
     claude_app,
     wait_run,
@@ -384,175 +281,3 @@ def test_no_cli_is_given_such_a_folder_and_claude_code_may_not_read_in_it_itself
     assert [said["behavior"] for said in record["asked"]] == ["deny", "allow"]
     document = json.loads(record["stdin"][record["stdin"].index("\n\n{") + 2 :])
     assert f"open to KOLONİ's own tools only, not to yours: {desk}" in document["instructions"]
-
-
-# --- ask_folder for a CLI working with its own tools (K-75-kalan) ------------------------------
-
-
-def said(record):
-    """What KOLONİ's tools answered the CLI over MCP, as one text."""
-    return json.dumps(record["results"], ensure_ascii=False)
-
-
-def test_a_native_lead_asks_for_a_folder_on_the_same_card_and_reaches_it_in_that_turn(
-    claude_app,
-    wait_run,
-    project_dir,
-    shelf,  # noqa: F811
-):
-    client, provider, _ = claude_app(
-        [
-            {
-                "koloni": "ask_folder",
-                "args": {"path": str(shelf), "access": "write", "why": "notes"},
-            },
-            {"tool": "Read", "input": {"file_path": str(shelf / "notes.md")}},
-            {"say": "done"},
-        ]
-    )
-    cid, run_id = native(client, provider, project_dir, "full_auto")
-    (asked,) = [
-        t
-        for t in wait_status(client, cid, "waiting_approval")["tool_calls"]
-        if t["status"] == "pending"
-    ]
-    assert asked["name"] == "ask_folder" and asked["outside_folder"] == str(shelf)
-    # The card says its own tools work there unasked once it is the chat's.
-    assert asked["why_asked"] == NATIVE_FOLDER_CARD.format(who="Claude Code")
-    client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
-    snap = wait_run(client, cid, run_id)
-    record = claude_app.record()
-    assert "ask_folder" in record["tools"]
-    assert conversation(client, cid)["also_in"] == [str(shelf)]
-    # Not handed over at its start: granted mid-turn, its read there is let through unasked.
-    assert added(record["argv"]) == [] and [v["behavior"] for v in record["asked"]] == ["allow"]
-    assert "Claude Code is given it as a folder of its own from its next turn" in said(record)
-    assert not [t for t in snap["tool_calls"] if t["status"] == "pending"]
-
-
-@pytest.mark.parametrize("where", ["profile", "local", "keys", "cli_home"])
-def test_a_native_lead_is_refused_a_folder_never_opened_without_a_card(
-    claude_app,
-    wait_run,
-    project_dir,
-    tmp_path,
-    monkeypatch,
-    where,  # noqa: F811
-):
-    local, roaming, home = tmp_path / "Local", tmp_path / "Roaming", tmp_path / "home"
-    profile, keys = local / "Google/Chrome/User Data", roaming / "Microsoft/Protect"
-    for folder in (profile, keys, home / ".codex"):
-        folder.mkdir(parents=True)
-    monkeypatch.setenv("LOCALAPPDATA", str(local))
-    monkeypatch.setenv("APPDATA", str(roaming))
-    monkeypatch.setenv("USERPROFILE", str(home))
-    path = {"profile": profile, "local": local, "keys": keys, "cli_home": home / ".codex"}[where]
-    client, provider, _ = claude_app(
-        [
-            {"koloni": "ask_folder", "args": {"path": str(path), "access": "read", "why": "look"}},
-            {"say": "done"},
-        ]
-    )
-    cid, run_id = native(client, provider, project_dir, "full_auto")
-    (tool,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert (tool["name"], tool["status"], tool["outside_folder"]) == ("ask_folder", "failed", None)
-    assert "never" in tool["result"] or "holds" in tool["result"], tool["result"]
-    assert conversation(client, cid)["read_in"] == []
-
-
-@needs_git
-def test_a_native_agent_in_a_working_copy_is_told_no_folder_can_reach_it(
-    claude_app,
-    wait_run,
-    repo,
-    shelf,  # noqa: F811
-):
-    from tests.test_native_copies import LEAD, begin
-
-    project_dir = repo  # (a git project: its working copy is its branch's worktree, 0.2.0)
-    client, provider, _ = claude_app(
-        [
-            {
-                "koloni": "ask_folder",
-                "args": {"path": str(shelf), "access": "read", "why": "notes"},
-            },
-            {"say": "done"},
-        ],
-        default_steps=LEAD,
-    )
-    coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
-    client.patch(
-        f"/api/roles/{coder['id']}", json={"tools": [*coder["tools"], "ask_folder"]}, headers=ORIGIN
-    )
-    cid, run_id = begin(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    (tool,) = [t for t in snap["tool_calls"] if t["name"] == "ask_folder"]
-    assert tool["status"] == "failed" and "working copy" in tool["result"]
-    assert tool["outside_folder"] is None
-    assert (
-        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
-    )  # (on its branch)
-
-
-def test_a_native_lead_is_not_promised_a_folder_no_cli_is_given(
-    claude_app,
-    wait_run,
-    project_dir,
-    desk,  # noqa: F811
-):
-    client, provider, _ = claude_app(
-        [
-            {"koloni": "ask_folder", "args": {"path": str(desk), "access": "write", "why": "work"}},
-            {"say": "done"},
-        ]
-    )
-    cid, run_id = native(client, provider, project_dir, "full_auto")
-    (asked,) = [
-        t
-        for t in wait_status(client, cid, "waiting_approval")["tool_calls"]
-        if t["status"] == "pending"
-    ]
-    assert asked["why_asked"] is None  # (no CLI is given it: nothing of its own works there)
-    client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
-    wait_run(client, cid, run_id)
-    assert conversation(client, cid)["also_in"] == [str(desk)]
-    told = said(claude_app.record())
-    assert "from its next turn" not in told and "not given it as a folder of its own" in told
-
-
-@pytest.mark.parametrize("wide", ["parent", "documents", "public"])
-def test_a_folder_too_wide_to_ask_for_is_refused_without_a_card(
-    make_client, wait_run, tmp_path, monkeypatch, wide
-):
-    """What holds the project, or lies straight in the home folder or its parent (Documents,
-    C:\\Users\\Public): an agent asks for a folder inside it, or the user adds it by hand.
-    (A drive root's own folders, C:\\ProgramData, by the same rule: not made here - no test
-    looks at a real drive's root.)"""
-    home, repos = tmp_path / "users" / "me", tmp_path / "repos"
-    (home / "Documents" / "notes").mkdir(parents=True)
-    (tmp_path / "users" / "Public").mkdir()
-    (repos / "app").mkdir(parents=True)
-    (repos / "app" / "hello.py").write_text("print('hi')\n", encoding="utf-8")
-    monkeypatch.setenv("USERPROFILE", str(home))
-    monkeypatch.setenv("HOME", str(home))
-    path = {
-        "parent": repos,
-        "documents": home / "Documents",
-        "public": tmp_path / "users" / "Public",
-    }[wide]
-    client, _model = make_client(
-        [
-            ask_folder(path, "read"),
-            ask_folder(home / "Documents" / "notes", "read", id="b"),
-            text("ok"),
-        ]
-    )
-    cid, _run_id = start(client, project(client, repos / "app"))
-    snap = wait_status(client, cid, "waiting_approval")
-    refused, asked = snap["tool_calls"]
-    assert refused["status"] == "failed" and refused["outside_folder"] is None
-    assert "too wide" in refused["result"], refused["result"]
-    # (A folder inside it is asked for on the card, as before.)
-    assert asked["status"] == "pending" and asked["outside_folder"] == str(
-        home / "Documents" / "notes"
-    )

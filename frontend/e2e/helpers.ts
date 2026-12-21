@@ -602,3 +602,22 @@ export const underCards = (page: Page) =>
       },
     )
   })
+
+/** Answers the Orchestrator's own question in `scope` (its card in the chat, or Ready for you's row of it): the e2e
+ * fake's "flip the agents file" asks "Change .github/AGENTS.md?" before it writes, and its turn waits for the answer -
+ * how a spec holds a turn at work since 0.2.1's k-yol-kartsiz, where KOLONİ's own file tools wait on no card. */
+export async function answerAsk(scope: Locator, choice = 'Leave it') {
+  const card = scope.getByRole('form', { name: 'Orchestrator asks' })
+  await card.getByRole('radio', { name: choice }).check()
+  await card.getByRole('button', { name: 'Submit' }).click()
+}
+
+/** Opens Workspace at the change of the open chat's last answer, as a user does once it is over: the answer's
+ * "details ▸", then "View changes" - which opens Workspace at that file (never closes it, as its button would if it had
+ * just opened by itself). (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
+export async function viewChanges(page: Page) {
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 20_000 })
+  await chat.getByRole('button', { name: 'details ▸' }).last().click()
+  await chat.getByRole('button', { name: 'View changes' }).last().click()
+}

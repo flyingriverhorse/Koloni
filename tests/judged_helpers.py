@@ -43,7 +43,9 @@ class LineJudge(ScriptedModel):
         prompt = str(messages[0]["content"])
         line = None
         if COMMAND_HEAD in prompt:
-            line = json.loads(prompt.split(COMMAND_HEAD, 1)[1].splitlines()[0])["command"]
+            shown = json.loads(prompt.split(COMMAND_HEAD, 1)[1].splitlines()[0])
+            # (a file tool's call in the command's place - 0.2.1's k-yol-kartsiz: "<tool> <path>")
+            line = shown.get("command") or f"{shown['tool']} {shown['path']}"
             found = (
                 prompt.split(FACTS_HEAD, 1)[1].split("\n\n", 1)[0] if FACTS_HEAD in prompt else ""
             )

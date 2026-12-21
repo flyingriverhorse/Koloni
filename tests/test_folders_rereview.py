@@ -6,7 +6,7 @@ import pytest
 
 from app.workspace import Workspace, WorkspaceError, is_secret
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_folders import ORIGIN, lists, native, start
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
@@ -28,33 +28,42 @@ def work(tmp_path):
 def test_naming_the_parent_of_a_folder_to_read_in_does_not_open_it_to_changes(
     make_client, wait_run, project_dir, work
 ):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _model = make_client(
         [text("ok"), write(str(work / "ro" / "out.md"), "x\n"), text("ok")]
     )
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir, read_in=[str(work / "ro")])
     cid, run_id = start(client, pid, mode="full_auto")
     wait_run(client, cid, run_id)
-    client.post(
+    again = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": f"look at {work / 'n.txt'}"},
         headers=ORIGIN,
-    )
-    snap = wait_status(client, cid, "waiting_approval")  # at Full auto too
-    # (Named, it is one to read in since B-52: no folder is opened to changes by a name.)
+    ).json()
+    snap = wait_run(client, cid, again["run"]["id"])
+    # (Named, it is one to read in since B-52: no folder is opened to changes by a name - its
+    # change is judged, told so: 0.2.1's k-yol-kartsiz, no card)
     assert conversation(client, cid)["read_in"] == [str(work / "ro"), str(work)]
     assert conversation(client, cid)["also_in"] == []
-    assert snap["tool_calls"][-1]["status"] == "pending"
+    assert snap["tool_calls"][-1]["status"] == "denied"
+    assert any("to read in only" in one for one in judge.facts[judge.asked[-1]])
     assert not (work / "ro" / "out.md").exists()
 
 
 def test_a_folder_to_write_in_does_not_open_one_to_read_in_inside_it(
-    make_client, project_dir, work
+    make_client, wait_run, project_dir, work
 ):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _model = make_client([write(str(work / "ro" / "out.md"), "x\n"), text("ok")])
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir, also_in=[str(work)], read_in=[str(work / "ro")])
-    cid, _run_id = start(client, pid, mode="full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert asked["status"] == "pending" and asked["outside_folder"] == str(work / "ro")
+    cid, run_id = start(client, pid, mode="full_auto")
+    (asked,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert asked["status"] == "denied", asked
+    assert any("to read in only" in one for one in judge.facts[judge.asked[0]])
     assert not (work / "ro" / "out.md").exists()
 
 
@@ -175,9 +184,12 @@ def test_a_path_with_a_nul_in_a_listed_folder_is_a_tool_error(
 # --- slice 41's own way: a change's card opens its folder to changes -----------------------------
 
 
-def test_allow_changes_in_this_folder_puts_it_on_the_list_to_write_in(
+def test_each_write_outside_is_judged_on_its_own_and_puts_nothing_on_a_list(
     make_client, wait_run, project_dir, tmp_path
 ):
+    # (0.2.1's k-yol-kartsiz: "Allow changes in this folder" was a card's - gone for KOLONİ's tools)
+    from tests.judged_helpers import LineJudge, judge_on
+
     other = tmp_path / "other"
     other.mkdir()
     client, _model = make_client(
@@ -187,11 +199,10 @@ def test_allow_changes_in_this_folder_puts_it_on_the_list_to_write_in(
             text("ok"),
         ]
     )
+    judge = judge_on(client, LineJudge(default="fine"))
     pid = project(client, project_dir)
     cid, run_id = start(client, pid, mode="full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
-    snap = wait_run(client, cid, run_id)  # the second is not asked for
+    snap = wait_run(client, cid, run_id)
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "succeeded"]
-    assert conversation(client, cid)["also_in"] == [str(other)]
+    assert len(judge.asked) == 2 and conversation(client, cid)["also_in"] == []
     assert (other / "b.md").read_text(encoding="utf-8") == "b\n"

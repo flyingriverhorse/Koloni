@@ -30,6 +30,7 @@ export const WHO: Record<Decision['who'], string> = {
   orchestrator: 'Orchestrator',
   judge: "KOLONİ's judge",
   your_words: 'Your rule',
+  agent: 'Sub-agent',
 }
 
 /** Who decided a row, in words: a line of your own message is "Your words"; another rule of yours "Your rule". */

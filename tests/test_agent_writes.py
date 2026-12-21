@@ -45,67 +45,76 @@ def standing(project_dir, content=b"print('hi')\n"):
     (project_dir / STANDING).write_bytes(content)
 
 
-def test_a_standing_file_waits_then_applies_on_approval(make_client, wait_run, project_dir):
+def test_a_standing_file_is_judged_then_applied_on_its_fine(make_client, wait_run, project_dir):
+    # (0.2.1's k-yol-kartsiz: no diff card - Full auto's judge, told the file steers later work)
+    from tests.judged_helpers import LineJudge, judge_on
+
     standing(project_dir)
     client, model = make_client([edit(STANDING), text("Changed the greeting.")])
+    judge = judge_on(client, LineJudge(default="fine"))
     cid, run_id = start(client, project_dir, "say hello instead")
-    snap = wait_status(client, cid, "waiting_approval")
-    change = snap["file_changes"][0]
-    assert (change["status"], change["kind"], change["path"]) == ("proposed", "modify", STANDING)
-    assert (change["additions"], change["deletions"]) == (1, 1)
-    assert "+print('hello')" in change["diff"] and "-print('hi')" in change["diff"]
-    assert snap["tool_calls"][0]["status"] == "running"
-    assert "'hi'" in read(project_dir, STANDING)  # not written yet
-
-    approved = client.post(f"/api/file-changes/{change['id']}/approve")
-    assert approved.status_code == 200 and approved.json()["status"] == "applied"
     snap = wait_run(client, cid, run_id)
+    assert judge.asked == [f"edit_file {STANDING}"]
+    assert any("such a file steers later answers" in one for one in judge.facts[judge.asked[0]])
+    (change,) = snap["file_changes"]
+    assert (change["status"], change["kind"], change["path"]) == ("applied", "modify", STANDING)
+    assert (change["additions"], change["deletions"]) == (1, 1)
     assert "'hello'" in read(project_dir, STANDING)
     assert snap["tool_calls"][0]["status"] == "succeeded"
-    assert snap["file_changes"][0]["decided_at"]
     assert model.calls[1][-1]["content"].startswith(f"applied: {STANDING} (+1 -1)")
-    assert snap["runs"][0]["status"] == "completed"
 
 
-def test_reject_leaves_the_file_and_tells_the_model(make_client, wait_run, project_dir):
+def test_the_judges_risky_leaves_the_file_and_tells_the_model(make_client, wait_run, project_dir):
+    from app.judge import risk_judge
+    from tests.judged_helpers import LineJudge, judge_on
+
     standing(project_dir)
     client, model = make_client([edit(STANDING), text("Okay, left it.")])
+    judge_on(client, LineJudge(default="risky"))
     cid, run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    assert client.post(f"/api/file-changes/{change['id']}/reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
-    assert "'hi'" in read(project_dir, STANDING)
+    assert "'hi'" in read(project_dir, STANDING) and snap["file_changes"] == []
     assert snap["tool_calls"][0]["status"] == "denied"
-    result = model.calls[1][-1]["content"]
-    assert result.startswith(f"rejected: the user declined this change to {STANDING}")
-    # A real model took a vaguer message as a tool failure and retried with write_file.
-    assert "not a tool error" in result and "with any tool" in result
+    assert model.calls[1][-1]["content"] == risk_judge.REFUSED
     assert snap["runs"][0]["status"] == "completed"
 
 
 def test_file_changed_while_waiting_is_a_conflict_not_an_overwrite(
     make_client, wait_run, project_dir
 ):
+    """The file changed while the judge looked at its change (0.2.1: the wait the diff card was):
+    the change, planned on what it held before, is a conflict - your edit is kept."""
+    from tests.judged_helpers import LineJudge, judge_on
+
     standing(project_dir)
     client, model = make_client([edit(STANDING), text("I will re-read it.")])
+
+    def meanwhile(line):
+        if line == f"edit_file {STANDING}":
+            (project_dir / STANDING).write_bytes(b"print('edited by me')\n")
+
+    judge_on(client, LineJudge(default="fine", meanwhile=meanwhile))
     cid, run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    (project_dir / STANDING).write_bytes(b"print('edited by me')\n")
-    assert client.post(f"/api/file-changes/{change['id']}/approve").json()["status"] == "conflict"
     snap = wait_run(client, cid, run_id)
     assert read(project_dir, STANDING) == "print('edited by me')\n"
-    assert snap["tool_calls"][0]["status"] == "failed"
+    assert snap["tool_calls"][0]["status"] == "failed", snap["tool_calls"]
     assert model.calls[1][-1]["content"].startswith(f"conflict: {STANDING} changed on disk")
 
 
 def test_file_deleted_while_waiting_is_a_conflict(make_client, wait_run, project_dir):
+    from tests.judged_helpers import LineJudge, judge_on
+
     standing(project_dir)
     client, _ = make_client([edit(STANDING), text("ok")])
+
+    def meanwhile(line):
+        if line == f"edit_file {STANDING}":
+            (project_dir / STANDING).unlink()
+
+    judge_on(client, LineJudge(default="fine", meanwhile=meanwhile))
     cid, run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    (project_dir / STANDING).unlink()
-    assert client.post(f"/api/file-changes/{change['id']}/approve").json()["status"] == "conflict"
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert snap["tool_calls"][0]["status"] == "failed", snap["tool_calls"]
     assert not (project_dir / STANDING).exists()
 
 
@@ -123,24 +132,19 @@ def test_auto_mode_writes_immediately_and_can_be_reverted(make_client, wait_run,
     assert again.status_code == 409 and "only an applied change" in again.json()["detail"]
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
 @pytest.mark.parametrize("path", [".claude/settings.json", ".venv/Lib/site-packages/x.pth"])
-def test_a_file_that_stands_over_later_turns_is_asked_about_at_every_level(
-    make_client, wait_run, project_dir, mode, path
-):
+def test_a_file_that_stands_over_later_turns_is_judged(make_client, wait_run, project_dir, path):
     """`.claude/` tells later turns what they may do, and an environment's `.pth` runs at every
-    start of its Python: its write waits for the user's word at Auto-edit and Full auto alike
-    (K-claude-yazma)."""
+    start of its Python: its write goes to Full auto's judge, told so (K-claude-yazma; 0.2.1's
+    k-yol-kartsiz: no card) - its risky leaves it unwritten."""
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _ = make_client([write(path, "{}"), text("Done.")])
-    cid, run_id = start_in_mode(client, project_dir, mode)
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["conversation"]["permission_mode"] == mode
-    change = snap["file_changes"][0]
-    assert (change["status"], change["path"]) == ("proposed", path)
+    judge = judge_on(client, LineJudge(default="risky"))
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert judge.asked == [f"write_file {path}"] and snap["tool_calls"][0]["status"] == "denied"
     assert not (project_dir / path).exists()
-    assert client.post(f"/api/file-changes/{change['id']}/approve").json()["status"] == "applied"
-    wait_run(client, cid, run_id)
-    assert read(project_dir, path) == "{}"
 
 
 @pytest.mark.parametrize("mode", ["full_auto"])
@@ -193,16 +197,16 @@ def test_an_instruction_file_in_the_path_hides_no_other_standing_name(project_di
         "x/CLAUDE.md/../../.git/hooks/pre-commit",
     ],
 )
-def test_a_standing_file_behind_an_instruction_files_name_is_still_a_card_at_full_auto(
+def test_a_standing_file_behind_an_instruction_files_name_is_still_judged_at_full_auto(
     make_client, wait_run, project_dir, path
 ):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _ = make_client([write(path, "x"), text("Done.")])
+    judge = judge_on(client, LineJudge(default="risky"))
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    change = snap["file_changes"][0]
-    assert change["status"] == "proposed" and ".." not in change["path"]
-    client.post(f"/api/file-changes/{change['id']}/reject")
     wait_run(client, cid, run_id)
+    assert len(judge.asked) == 1, judge.asked
     assert not (project_dir / ".claude").exists() and not (project_dir / ".mcp.json").exists()
     assert not (project_dir / ".git/hooks/pre-commit").exists()
 
@@ -485,21 +489,6 @@ def test_identical_content_is_not_a_change(make_client, wait_run, project_dir):
     assert "already has this content" in snap["tool_calls"][0]["result"]
 
 
-def test_cancel_while_waiting_rejects_the_pending_change(make_client, wait_run, project_dir):
-    standing(project_dir)
-    client, _ = make_client([edit(STANDING)])
-    cid, run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "cancelled"
-    assert snap["file_changes"][0]["status"] == "rejected"
-    assert snap["tool_calls"][0]["status"] == "interrupted"
-    r = client.post(f"/api/file-changes/{change['id']}/approve")
-    assert r.status_code == 409 and "no longer waiting" in r.json()["detail"]
-    assert "'hi'" in read(project_dir, STANDING)
-
-
 def test_decisions_on_unknown_changes_are_404(make_client):
     client, _ = make_client([])
     for action in ("approve", "reject", "revert"):
@@ -516,29 +505,29 @@ def test_change_events_are_replayable(make_client, wait_run, project_dir):
     assert types.index("file_change.updated") < types.index("run.finished")
 
 
-def test_a_change_carries_its_hunks_and_its_whole_diff_is_read_on_asking(make_client, project_dir):
+def test_a_change_carries_its_hunks_and_its_whole_diff_is_read_on_asking(
+    make_client, wait_run, project_dir
+):
     # (slice 42a) Events and the snapshot hold three lines around each change; the Changes
     # window asks for the rest of the file when a fold is opened - up to a size.
     standing(project_dir, "".join(f"line {n}\n" for n in range(1, 41)).encode())
     client, _ = make_client([edit(STANDING, "line 20", "line twenty"), text("Done.")])
-    cid, _ = start(client, project_dir, "change line 20")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
+    cid, run_id = start(client, project_dir, "change line 20")
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
     assert "+line twenty" in change["diff"] and "\n line 1\n" not in change["diff"]
     whole = client.get(f"/api/file-changes/{change['id']}/diff")
     assert whole.status_code == 200
     assert "@@ -1,40 +1,40 @@" in whole.json()["diff"] and "\n line 1\n" in whole.json()["diff"]
     assert client.get("/api/file-changes/nope/diff").status_code == 404
-    client.post(f"/api/file-changes/{change['id']}/reject")
 
 
-def test_the_whole_diff_of_too_large_a_file_is_refused(make_client, project_dir):
+def test_the_whole_diff_of_too_large_a_file_is_refused(make_client, wait_run, project_dir):
     standing(project_dir, ("x" * 120_000 + "\nlast\n").encode())
     client, _ = make_client([edit(STANDING, "last", "LAST"), text("Done.")])
-    cid, _ = start(client, project_dir, "change the last line")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
+    cid, run_id = start(client, project_dir, "change the last line")
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
     refused = client.get(f"/api/file-changes/{change['id']}/diff")
     assert refused.status_code == 413 and "too large" in refused.json()["detail"]
-    client.post(f"/api/file-changes/{change['id']}/reject")
 
 
 def test_misses_on_one_file_are_counted_by_any_spelling_of_it():

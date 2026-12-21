@@ -28,7 +28,7 @@ from app.shapes.schemas import ProjectOut
 if "read_in" not in ProjectOut.model_fields:
     pytest.skip("slice 75 is not built yet", allow_module_level=True)  # written before the code
 
-from tests.test_agent_writes import wait_status, write  # noqa: E402
+from tests.test_agent_writes import write  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_outside_folders_scenarios import converse, project, read  # noqa: E402
 
@@ -73,15 +73,16 @@ def test_in_a_read_only_folder_reading_needs_no_card(make_client, wait_run, proj
     assert tool["status"] == "succeeded" and "shelf notes" in tool["result"]
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_in_a_read_only_folder_a_write_is_asked_for_even_at_full_auto(
-    make_client, project_dir, shelf, mode
-):
+def test_in_a_read_only_folder_a_write_is_judged_told_so(make_client, wait_run, project_dir, shelf):
+    # (0.2.1's k-yol-kartsiz: no card - Full auto's judge, told the folder is listed to read in only)
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _model = make_client([write(str(shelf / "out.md"), "x\n"), text("ok")])
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir, read_in=[str(shelf)])
-    cid, _run_id = converse(client, pid, mode=mode)
-    snap = wait_status(client, cid, "waiting_approval")
-    assert "shelf" in json.dumps(snap["tool_calls"])
+    cid, run_id = converse(client, pid, mode="full_auto")
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert made["status"] == "denied" and "shelf" in json.dumps(judge.facts)
     assert not (shelf / "out.md").exists()
 
 

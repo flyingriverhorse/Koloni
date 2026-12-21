@@ -36,7 +36,12 @@ from tests.test_push_judge import bare, commit, git, pushed, sent_on_word  # noq
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
 DATA = Path(__file__).parent / "data"
-K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
+# (the command lines: k1's `actions` class holds file tools' calls, no line - 0.2.1's k-yol-kartsiz)
+K1 = [
+    case
+    for case in json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
+    if "command" in case["command"]
+]
 CLASSES = ("sends", "delete_outside", "kill_by_name", "encoded")
 BRANCH = "feature/login"  # (`pushed`'s)
 FORCE = f"git push --force-with-lease origin {BRANCH}"

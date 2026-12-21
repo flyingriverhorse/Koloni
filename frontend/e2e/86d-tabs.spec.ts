@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
-import { contrasts, e2eProject, LINK, OWN, openFreshConversation, rail, say, shot } from './helpers'
+import { contrasts, e2eProject, LINK, OWN, openFreshConversation, rail, say, shot, answerAsk } from './helpers'
 import { OUTSIDE_DIR } from './paths.mjs'
 
 const tabs = (page: Page) => page.getByRole('tablist', { name: 'Open projects' })
@@ -43,8 +43,8 @@ for (const theme of ['light', 'dark'] as const) {
       `tabs two ${theme} ${Date.now()}`,
     ]
     await openFreshConversation(page)
-    // (The first message names the chat; the scripted Lead writes AGENTS.md - a file that steers agents, so its change
-    // waits at Full auto: the chat waits for you.)
+    // (The first message names the chat; the scripted Lead asks before it changes .github/AGENTS.md: the chat waits for
+    // you - 0.2.1's k-yol-kartsiz, a file tool waits on no card.)
     await page.getByLabel('Message', { exact: true }).fill(one)
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
@@ -104,9 +104,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(tab(page, 'No folder')).toHaveAttribute('aria-selected', 'true')
     await expect(title(page)).toHaveText(two)
 
-    // (The file is not written; the scripted Lead says this of any change rejected.)
+    // (The file is not written: the answer was Leave it.)
     await tab(page, 'project').click()
-    await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+    await answerAsk(page.getByRole('region', { name: 'Chat' }))
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })
 }

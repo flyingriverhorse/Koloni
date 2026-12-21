@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, rail, shot, answerAsk } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -158,8 +158,8 @@ test('a turn whose Lead runs on a provider past its limit asks first, and goes o
   await card.getByRole('button', { name: 'Go on anyway' }).click()
   await expect(card).toHaveCount(0)
   await expect(chat.getByText('one more past the limit')).toBeVisible()
-  // The turn goes on to change .github/AGENTS.md (0.2.0: a file that steers agents, its change waits at Full auto):
+  // The turn goes on to ask before it changes .github/AGENTS.md (0.2.1's k-yol-kartsiz: a file tool waits on no card):
   // turned down, so its hold on the file goes with it (the backend is shared, and later specs change it).
-  await chat.getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(chat)
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 })

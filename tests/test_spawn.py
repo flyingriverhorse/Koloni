@@ -302,7 +302,6 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
         "spawn_agent",
         "create_role",
         "ask_user",
-        "ask_folder",
         "message_agent",
         "discuss",
         *NOTEBOOK,
@@ -569,7 +568,12 @@ def test_stop_cancels_the_whole_tree(make_client, wait_run, project_dir, gate):
     assert {t["status"] for t in snap["tool_calls"]} == {"interrupted"}
 
 
-def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_dir):
+def test_child_file_requests_are_judged_as_the_leads(make_client, wait_run, project_dir):
+    # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
+    # .github/AGENTS.md, which steers agents, goes to Full auto's judge as the Lead's does - 0.2.1's
+    # k-yol-kartsiz, no card; on a branch it waits in its worktree for take_in)
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _ = make_client(
         [
             spawn("Coder"),
@@ -578,20 +582,15 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
             text("l"),
         ]
     )
+    judge = judge_on(client, LineJudge(default="fine"))
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    change = snap["file_changes"][0]
-    # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
-    # .github/AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
-    # on a branch it waits in its worktree for take_in: tests/test_copy_scenarios.py)
-    assert snap["agents"][1]["copy"] == {"state": "no_branch"}
-    assert change["status"] == "proposed" and change["agent_id"] == snap["agents"][1]["id"]
-    assert not (project_dir / ".github/AGENTS.md").exists() and snap["merges"] == []
-    client.headers["Origin"] = "http://127.0.0.1:8790"
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
+    assert snap["agents"][1]["copy"] == {"state": "no_branch"}
+    assert judge.asked == ["write_file .github/AGENTS.md"]
+    (change,) = snap["file_changes"]
+    assert change["status"] == "applied" and change["agent_id"] == snap["agents"][1]["id"]
     assert (project_dir / ".github/AGENTS.md").read_bytes() == b"new\n"
-    assert snap["file_changes"][0]["status"] == "applied"
+    assert snap["merges"] == []
 
 
 def test_a_bug_inside_a_child_fails_only_the_child(make_client, wait_run, project_dir):
@@ -794,15 +793,15 @@ def test_a_failed_child_still_says_how_far_it_got(make_client, wait_run, project
     assert "What it said last:\nHalfway there." in model.calls[-1][-1]["content"]
 
 
-def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):
-    # (0.2.0: no git here - the child works in the project itself and its write of .github/AGENTS.md
-    # waits on the change's own card; Stop closes that card and every call. A branch's half work
-    # kept at a Stop: tests/test_copy_scenarios.py)
+def test_stop_while_a_childs_card_waits_settles_everything(make_client, wait_run, project_dir):
+    # (0.2.0: no git here - the child works in the project itself; its card - a secret asked for by
+    # its name, since a file tool's write waits on none (0.2.1's k-yol-kartsiz) - closes at a Stop,
+    # and every call with it)
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("write_file", {"path": ".github/AGENTS.md", "content": "new\n"})),
-            text("written"),
+            step(call("ask_secret", {"name": "API_KEY", "why": "the tests"})),
+            text("given"),
         ]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
@@ -810,14 +809,12 @@ def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_ru
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
-    assert snap["file_changes"][0]["status"] == "rejected"  # (its card closed by the Stop)
-    assert snap["merges"] == []
+    assert snap["merges"] == [] and snap["file_changes"] == []
     assert [a["status"] for a in snap["agents"]] == ["cancelled", "cancelled"]
     assert {t["name"]: t["status"] for t in snap["tool_calls"]} == {
         "spawn_agent": "interrupted",
-        "write_file": "interrupted",
+        "ask_secret": "interrupted",
     }
-    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_a_folder_in_a_task_is_made_relative_only_where_it_is_that_folder_whole():

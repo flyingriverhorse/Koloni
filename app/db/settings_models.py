@@ -20,7 +20,7 @@ class AppSettings(Base):
     # tasks, the end check's rounds and the like went in 0.2.0 / 0.2.1; their columns in 0235.)
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Who answers while the user is away ("lead", "waits"), after how many minutes. (When opening
-    # a sub-agent asked, `spawn_approval`, went in 0.2.1 - its column in 0237.)
+    # a sub-agent asked, `spawn_approval`, went in 0.2.1 - its column in 0238.)
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
     away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     # The longest a command may take, 1 to 1440 minutes; 0 (the default): no limit.

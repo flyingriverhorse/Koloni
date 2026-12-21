@@ -283,9 +283,11 @@ def test_files_are_read_by_name_handed_on_and_the_receiver_reads_them(
     )
 
 
-def test_a_second_secret_file_kept_with_its_text_before_the_fix_is_not_read(
+def test_a_secret_named_file_you_attached_is_read_its_secrets_masked(
     make_client, wait_run, project_dir
 ):
+    # (0.2.1's k-yol-kartsiz, F14: you attached it - your word; what KOLONİ knows of a secret's
+    # shape in it is masked, as in any attached text)
     client, model, _pid, cid = began(
         make_client, project_dir, [step("read_attachment", {"name": ".env (2)"}), text("ok")]
     )
@@ -294,9 +296,9 @@ def test_a_second_secret_file_kept_with_its_text_before_the_fix_is_not_read(
         session.get_one(Attachment, old["id"]).name = ".env (2)"
         session.commit()
     snap = wait_run(client, cid, send(client, cid, "read it", old["id"]))
-    assert "Read it with read_attachment" not in told_of_files(model.calls[0])["content"]
+    assert "Read it with read_attachment" in told_of_files(model.calls[0])["content"]
     (call,) = snap["tool_calls"]
-    assert "secret file" in call["result"] and "abcdef1234567890" not in call["result"]
+    assert "API_KEY=" in call["result"] and "abcdef1234567890" not in call["result"], call
 
 
 def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_full_auto_and_undone_as_any(

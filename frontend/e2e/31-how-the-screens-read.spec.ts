@@ -12,6 +12,7 @@ import {
   settled,
   shot,
   turnDown,
+  answerAsk,
 } from './helpers'
 import { FAKE_CLAUDE, FAKE_MCP, MCP_PLAN, MCP_RECORD, PYTHON } from './paths.mjs'
 
@@ -126,7 +127,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('Escape')
-  await chat.getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(chat)
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
   // 3 again: the note under a provider's list of models.
@@ -362,7 +363,7 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     await openTurns(page)
     await expect(list.locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 20_000 })
     await page.keyboard.press('Escape')
-    await chat.getByRole('button', { name: 'Reject' }).click()
+    await answerAsk(chat)
     await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
     // 5. A role's row in the library (slice 63b): its name, not cut; its tier rule on its panel (slice 81b).
@@ -521,11 +522,10 @@ for (const theme of ['light', 'dark'] as const)
       await expect(chat.getByText('1 waits for you', { exact: true })).toBeVisible()
       await check(chat, 4)
       await chat.getByRole('button', { name: /^Chat/ }).click()
-      await chat.getByRole('button', { name: 'Reject' }).click()
+      await answerAsk(chat)
       await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
-      // (Workspace opened by itself on the change that waited; closed now)
+      // (0.2.1's k-yol-kartsiz: the turn waited on the Orchestrator's question, which opens no Workspace)
       const view = page.getByRole('region', { name: 'Workspace' })
-      await view.getByRole('button', { name: 'Close workspace' }).click()
       // What an agent shows opens it by itself; beside the small box, Workspace, and the window's tabs (slices 38e, 42c).
       await page.getByLabel('Message', { exact: true }).fill('show the chart')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -602,7 +602,8 @@ for (const theme of ['light', 'dark'] as const)
       await expect(record).toBeHidden()
       await page.locator('.role-record > summary').click()
       await expect(record).toBeVisible()
-      await check(page.locator('.agents-page'), 60)
+      // (56: 60 until 0.2.1 took the Add a folder tile off every role - its name and its line)
+      await check(page.locator('.agents-page'), 56)
       // In a window 1024 px wide the table scrolls in a box of its own; the page never scrolls sideways.
       await page.setViewportSize({ width: 1024, height: 900 })
       expect(await page.locator('.agents-page').evaluate(sideways)).toBe(false)

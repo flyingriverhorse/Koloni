@@ -7,10 +7,13 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, shot, viewChanges } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
+// (The page `aPageChanged` writes, a name of 42c's own, is taken away after each test, failed or not.)
+const OWN_PAGE = path.join(PROJECT_DIR, 'view42c.html')
+test.afterEach(() => rmSync(OWN_PAGE, { force: true }))
 
 const ROOT = path.basename(PROJECT_DIR)
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
@@ -55,9 +58,32 @@ async function aPageWaits(page: Page) {
   await expect(filesOf(page)).toBeVisible()
 }
 
+// 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file in .github/ no longer waits on a card (Full auto's judge
+// decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's own
+// tools (Native) - kept out of k-yol-kartsiz by its brief; e2e's Claude stand-in follows one plan for the whole run
+// (start-backend.mjs), with no change card in it: these two wait for a second plan, or go when a CLI's change is judged.
+const WAITS_GONE = 'k-yol-kartsiz: a waiting change comes only from a CLI now - no e2e stand-in raises one'
+
+/** In the chat open, a page the agent changed - at once, on the record - opened in Workspace at its change once the
+ * answer is over (`viewChanges`): its diff. */
+async function aPageChanged(page: Page) {
+  // (42c's own page before the change: a modification, whatever ran before)
+  writeFileSync(OWN_PAGE, '<!doctype html>\n<h1>A page before the agent</h1>\n')
+  await page.getByLabel('Message', { exact: true }).fill('change the 42c view page')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chatOf(page).getByText('The page is written.')).toBeVisible({ timeout: 20_000 })
+  await viewChanges(page)
+  await expect(treeOf(page).getByRole('treeitem', { name: /^view42c\.html modified/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(filesOf(page).locator('.changes-body')).toBeVisible()
+}
+
 test('a change that waits opens Workspace on its file: under the project folder’s name, once, M and a dot; its latest diff coloured, side by side or in one column - remembered, one column when narrow', async ({
   page,
 }) => {
+  test.fixme(true, WAITS_GONE)
   test.setTimeout(60_000)
   const id = await openFreshConversation(page)
   try {
@@ -109,10 +135,10 @@ test('on a 1280-1366 px screen a diff goes side by side in the window as it open
   page,
 }) => {
   test.setTimeout(60_000)
-  const id = await openFreshConversation(page)
-  try {
+  await openFreshConversation(page)
+  {
     await page.setViewportSize({ width: 1280, height: 720 })
-    await aPageWaits(page)
+    await aPageChanged(page)
     const files = filesOf(page)
     const button = files.getByRole('button', { name: 'Side by side' })
     // beside the files it is one column, and the button says how to have two
@@ -129,14 +155,13 @@ test('on a 1280-1366 px screen a diff goes side by side in the window as it open
       await expect(files.locator('.diff-split')).toBeVisible()
       if (process.env.KOLONI_SHOTS) await shot(page, `42a-side-by-side-${size.width}`)
     }
-  } finally {
-    await rejectWaiting(page, id)
   }
 })
 
 test('the Workspace button’s number is what waits for you as the Board counts it; approved, "View changes" opens Workspace at the file', async ({
   page,
 }) => {
+  test.fixme(true, WAITS_GONE)
   test.setTimeout(60_000)
   const id = await openFreshConversation(page)
   try {
@@ -246,15 +271,13 @@ for (const theme of ['light', 'dark'] as const)
   }) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    const id = await openFreshConversation(page)
-    try {
-      await aPageWaits(page)
+    await openFreshConversation(page)
+    {
+      await aPageChanged(page)
       const files = filesOf(page)
       await expect(files.locator('.hljs-tag').first()).toBeVisible()
-      await expect(workspaceButton(page)).toHaveAccessibleName(/^Workspace \d+ waiting/, { timeout: 15_000 })
-      await check(workspaceButton(page), 1)
+      await check(workspaceButton(page).first(), 1)
       await check(treeOf(page), 3)
-      await check(files.locator('.files-waiting'), 2)
       await check(files.locator('.changes-body'), 10)
       if (process.env.KOLONI_SHOTS) await shot(page, `42c-files-${theme}`)
       await files.getByRole('button', { name: 'Expand workspace' }).click()
@@ -265,7 +288,5 @@ for (const theme of ['light', 'dark'] as const)
       await check(files.locator('.view-where').first(), 3)
       await check(files.getByRole('group', { name: 'Run its script?' }), 4)
       if (process.env.KOLONI_SHOTS) await shot(files, `42c-preview-${theme}`)
-    } finally {
-      await rejectWaiting(page, id)
     }
   })

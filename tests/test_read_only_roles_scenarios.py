@@ -9,7 +9,6 @@ reading was none - and a ladder passed over a provider a step could not run on: 
 recipes.)
 """
 
-import asyncio
 import json
 import sys
 from itertools import pairwise
@@ -215,25 +214,13 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
     assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
 
 
-@pytest.mark.parametrize("slow", [False, True])
-def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_a_card(
-    clis, wait_run, project_dir, monkeypatch, slow
+def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_judged_as_koloni_s_own(
+    clis, wait_run, project_dir
 ):
-    """`slow`: the call is written down a while before it starts - a pending row with no start yet
-    is no card (the page draws one only once it started, `asksOutside`); a slow Windows runner
-    once read that row as the card, with no reason on it."""
-    from app.agent import AgentRunner
-    from app.workspace import SECRET_CARD
-    from tests.test_secret_read import next_pending
-
-    if slow:
-        run = AgentRunner._run_from_cli
-
-        async def held(self, ctx, call_id, request):
-            await asyncio.sleep(0.5)  # (written down, not started: the test looks meanwhile)
-            return await run(self, ctx, call_id, request)
-
-        monkeypatch.setattr(AgentRunner, "_run_from_cli", held)
+    """KOLONİ's own read_file, called by a CLI over its bridge, is held as any KOLONİ file tool's
+    (0.2.1's k-yol-kartsiz: no card): Full auto's judge, told the file is a secret - here no judge
+    model is set, so it could not look, and the read ran on the agent's own reading, its row says
+    so (the owner's ends: the same for every model)."""
     (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
     client, providers = clis(
         [spawn("Reviewer", "review it", "r0"), text("done")],
@@ -241,11 +228,11 @@ def test_a_codex_reviewers_read_of_a_secret_through_koloni_is_a_card(
     )
     on(client, providers, "Codex", "Reviewer")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    card = next_pending(client, cid, set())
-    assert card["name"] == "read_file" and card["why_asked"] == SECRET_CARD, card
-    assert client.post(f"/api/tool-calls/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-    assert "TOKEN=x" not in json.dumps(clis.record("Codex")["results"])
+    snap = wait_run(client, cid, run_id)
+    (read,) = [t for t in snap["tool_calls"] if t["name"] == "read_file"]
+    assert read["status"] == "succeeded", read
+    assert read["why_asked"].startswith('KOLONİ saw: it names a file named like a secret: [".env"]')
+    assert "KOLONİ's judge could not look (" in read["why_asked"]
 
 
 def test_a_codex_that_answers_read_only_with_a_writable_sandbox_is_stopped(

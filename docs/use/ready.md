@@ -125,8 +125,9 @@ What waits:
   every chat, including chats in other folders.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
-  once, a row of **Decided for you**; it waits here as a proposal only where its words read like orders
-  to an agent ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at
+  once, a row of **Decided for you** - also one whose words read like orders to an agent, marked so on
+  its row (until 0.2.1 that one waited here as a proposal;
+  [Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at
   Full auto before 0.2.0 is under **Decided for you** (**OK** / **Change → Reject**).
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the
@@ -139,13 +140,12 @@ What waits:
 
 | Card | Buttons | When |
 |---|---|---|
-| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file that asks: one that steers agents, an existing secret file. A command waits on no card since 0.2.1: Full auto's judge looks at it ([Permission levels](permissions.md#what-asks-at-each-level)). |
+| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | A CLI run **Native** wants to write a file that asks: one that steers agents, or with a reason of its own. KOLONİ's own file tools and a command wait on no card since 0.2.1: Full auto's judge looks at them ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). |
 | **Make this request?** | **Send once**, **Reject** | A web request that sends data: a body, a header of the agent's own, or a verb other than GET or HEAD. Asked every time. A web search and a plain GET run unasked. |
 | **Open this site?** | **This time**, **Allow this site**, **Reject** | An agent's browser would open a site you marked **Ask first**; any other site opens unasked. |
 | **Send this form?**, **Click this?**, **Type into this field?**, **Type into a password field?** | **Yes, this once**, **Reject** | A form, sign-in or payment step in an agent's browser. Asked every time. |
-| **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A path outside the project. At Full auto, its judge on, in a chat you watch a read comes on no such card (since 0.1.13): Full auto's judge lets it through, or it is not read and the agent is told why - [ask again](permissions.md#not-done-this-turn) naming the file's full path - but for a place asked about at every level ([which](permissions.md#a-read-outside-the-project)). |
-| **Read a secret file?** (or **Read this computer's settings?**) | **Allow once**, **Reject** | Reading a `.env` file, a key or a similar file, or a CLI's own settings folder. |
-| **Add a folder to this chat?** | **Add to this chat**, **This time**, **Reject** | An agent asks for another folder. |
+| **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A CLI run **Native** reaches a path outside the project with its own tools. KOLONİ's own file tools never ask: Full auto's judge decides ([which](permissions.md#a-read-outside-the-project)). |
+| **Read a secret file?** | **Allow once**, **Reject** | A CLI run **Native** reads a `.env` file, a key or a similar file with its own tools. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |

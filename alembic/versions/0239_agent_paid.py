@@ -6,16 +6,16 @@ from the opener's own words (`chosen_why`). An older agent's row has none.
 
 Going back drops it: what it held is not kept.
 
-Revision ID: 0238
-Revises: 0237
+Revision ID: 0239
+Revises: 0238
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0238"
+revision = "0239"
 # (Written on the k-ajan-kart branch: re-chain after main's newest at its merge.)
-down_revision = "0237"
+down_revision = "0238"
 branch_labels = None
 depends_on = None
 

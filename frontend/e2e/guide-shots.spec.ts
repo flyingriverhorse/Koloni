@@ -19,6 +19,7 @@ import {
   todo,
   putAppBack,
   repoProject,
+  answerAsk,
 } from './helpers'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
@@ -114,11 +115,11 @@ test('an approval card in Ready for you', async ({ page }) => {
       await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
     ).ok(),
   ).toBe(true)
-  // (0.2.1: a command waits on no card - a change of a file that steers agents, .github/AGENTS.md, still does)
+  // (0.2.1's k-yol-kartsiz: no file tool waits on a card - the fake Orchestrator asks before it changes .github/AGENTS.md)
   await page.getByLabel('Message', { exact: true }).fill('flip the agents file, shots')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
-  await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
   // (the line over the chat opens Ready for you: At work in this turn › Open Ready for you)
   await chat.locator('.at-work-line').click()
   // (exact: the at-work line's own - under the box, "N more wait elsewhere" opens it too where other chats wait)
@@ -133,7 +134,7 @@ test('an approval card in Ready for you', async ({ page }) => {
   await expect(page.getByPlaceholder('Write to the Orchestrator - it reads it while it answers…')).toBeVisible()
   await expect(chat.getByText('1 waits for you', { exact: true })).toBeVisible()
   await picture(page, 'ready-approval')
-  await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Reject' }).click()
+  await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Leave it' }).click()
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
 })
 
@@ -476,12 +477,14 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   expect(
     (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'full_auto' } })).ok(),
   ).toBe(true)
-  // (0.2.1: a command waits on no card - a change of .github/AGENTS.md, a file that steers agents, still does)
+  // (0.2.1's k-yol-kartsiz: no file tool waits on a card - the fake Orchestrator asks before it changes .github/AGENTS.md)
   await page.getByLabel('Message', { exact: true }).fill('flip the agents file, shots')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' })).toBeVisible({
-    timeout: 20_000,
-  })
+  await expect(page.getByRole('region', { name: 'Chat' }).getByRole('form', { name: 'Orchestrator asks' })).toBeVisible(
+    {
+      timeout: 20_000,
+    },
+  )
   await name(asks, 'Change the agents file')
   const hello = await openFreshConversation(page)
   await name(hello, 'Say hello')
@@ -500,7 +503,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await offScreen
   const list = page.locator('.conv-page')
   await expect(list.getByRole('button', { name: /^Change the agents file/ })).toContainText(
-    'Waits for your word · File change',
+    'Waits for your word · Question',
   )
   await expect(list.getByRole('button', { name: /^Review the greeting/ })).toContainText('Done')
   // (0.1.11: a turn that ends while you are here, on Chats - not looked at: "not seen", and Now says so.)
@@ -518,7 +521,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await picture(page, 'chats')
   // (Answered: what runs after finds nothing waiting.)
   await list.getByRole('button', { name: /^Change the agents file/ }).click()
-  await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(page.getByRole('region', { name: 'Chat' }))
   await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 })
 
@@ -687,14 +690,14 @@ test.describe('the guide’s videos', () => {
     ).toBe(true)
     await video(browser, 'approval', async (shown, poster) => {
       await beat(shown, 500)
-      // (0.2.1: a command waits on no card - a change of .github/AGENTS.md, a file that steers agents, still does)
+      // (0.2.1's k-yol-kartsiz: no file tool waits on a card - the fake Orchestrator asks before it changes .github/AGENTS.md)
       await shown.getByLabel('Message', { exact: true }).pressSequentially('flip the agents file', { delay: 50 })
       await shown.getByRole('button', { name: 'Send', exact: true }).click()
       const chat = shown.getByRole('tabpanel', { name: 'Chat' })
-      await expect(chat.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
+      await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
       await poster()
       await beat(shown, 1500)
-      await chat.getByRole('button', { name: 'Approve' }).click()
+      await answerAsk(chat, 'Change it')
       await expect(chat.getByText('Updated AGENTS.md.')).toBeVisible({ timeout: 15_000 })
     })
   })

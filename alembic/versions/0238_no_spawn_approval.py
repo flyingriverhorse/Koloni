@@ -3,18 +3,18 @@
 No card asks before a sub-agent opens (the owner, 22 Dec 2026): Settings' "Opening a sub-agent"
 (Auto / Always ask / Never ask) is gone, and `app_settings` loses `spawn_approval`.
 
-Going back adds it again as 0236 had it: "auto" - what it held is not kept.
+Going back adds it again as 0237 had it: "auto" - what it held is not kept.
 
-Revision ID: 0237
-Revises: 0236
+Revision ID: 0238
+Revises: 0237
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0237"
+revision = "0238"
 # (Written on the k-ajan-kart branch: re-chain after main's newest at its merge.)
-down_revision = "0236"
+down_revision = "0237"
 branch_labels = None
 depends_on = None
 

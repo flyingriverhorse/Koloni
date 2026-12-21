@@ -1,7 +1,7 @@
 import { api } from '../api/client'
 import type { MemoryRecord, ProjectMemory } from '../api/types'
 import { useApp } from '../state/store'
-import { byClick, rowId, type Scope } from './memoryText'
+import { byClick, heardFrom, rowId, type Scope } from './memoryText'
 import { RecordCard } from './RecordCard'
 import { useAsk } from './useAsk'
 
@@ -26,7 +26,7 @@ export function KeptFromWords({ memory, where }: { memory: ProjectMemory; where:
         <KeptLine key={record.id} record={record} where={where} unconfirmed={marked.includes(record.text)} />
       ))}
       {alone.map(line => (
-        <AloneLine key={line} line={line} />
+        <AloneLine key={line} line={line} heard={heardFrom(memory.unconfirmed_heard?.[line])} />
       ))}
     </div>
   )
@@ -65,7 +65,15 @@ function KeptLine({ record, where, unconfirmed }: { record: MemoryRecord; where:
       record={record}
       error={error}
       id={rowId(record.id)}
-      note={`for ${KEPT[where]} · from ${chat ? `the chat “${chat}”` : 'a chat'}${unconfirmed ? ` · ${ALONE}` : ''}`}
+      note={[
+        `for ${KEPT[where]}`,
+        `from ${chat ? `the chat “${chat}”` : 'a chat'}`,
+        // (words you showed, a piece of a sentence, words you pasted: `preference_words.not_own`)
+        heardFrom(record.noted_by?.not_own),
+        unconfirmed && ALONE,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       actions={
         <div className="memory-actions">
           {unconfirmed && <KeepAsMine line={record.text} busy={busy} ask={ask} />}
@@ -84,11 +92,11 @@ function KeptLine({ record, where, unconfirmed }: { record: MemoryRecord; where:
 }
 
 /** A line of your preferences added by itself whose suggestion is not on this page: the note and Keep as mine. */
-function AloneLine({ line }: { line: string }) {
+function AloneLine({ line, heard }: { line: string; heard: string | null }) {
   const { busy, error, ask } = useAsk()
   return (
     <article className="memory-record">
-      <div className="memory-meta mono muted">for every project · {ALONE}</div>
+      <div className="memory-meta mono muted">{['for every project', heard, ALONE].filter(Boolean).join(' · ')}</div>
       <div className="memory-row-line">
         <div className="memory-row-body">
           <div className="memory-text">{line}</div>

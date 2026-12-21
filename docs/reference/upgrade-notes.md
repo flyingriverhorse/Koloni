@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0237 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0239 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -50,21 +50,29 @@ changes a chat's or a project's teams is refused by name: reload it.
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below). What
-still asks on a card: a secret file read with a file tool, a file change that steers agents (`AGENTS.md` alone does
-not) or writes over a secret file, a
-change outside the project, a read outside it with the judge off (with the judge on, the judge decides), a web
-request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
-the agents' browser, a new skill, another folder and Plan first's plan (a sub-agent's opening and a paid model no
+still asks on a card: a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
+the agents' browser, a new skill and Plan first's plan (a sub-agent's opening and a paid model no
 longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
 plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
 (a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
-and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless you open a path on its
-card - or, for a read, the judge lets it through; a command's line is read as text
+and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless Full auto's judge lets a step
+outside through; a command's line is read as text
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
+
+**No file tool of KOLONİ's waits on a card either** (`k-yol-kartsiz`). A secret file read or written with a file
+tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
+file of a CLI's settings for the whole computer go to Full auto's judge, told what KOLONİ found - its fine runs it,
+its risky refuses it (ask again in your own words), and where it cannot look, or is switched off, it runs and its
+row says so. The 20-reads-an-answer limit is gone, the system's and installed programs' folders and a file right in
+your home folder are judged (your key folders, browser profiles, the CLIs' sign-ins - Claude Code's
+`~/.claude.json` too - and your OS's key stores stay never opened), a write into any `.koloni/` never runs, a file
+you attach with a secret's name is sent to the model (masked), and agents can no longer ask for a folder: add one
+yourself with the folder button. A CLI run **Native** still asks on its own cards. See [A file step outside the
+ordinary](../use/permissions.md#a-file-step-outside-the-ordinary).
 
 **No command waits on a card at Full auto.** The command card is gone - **Run once**, **Always run**, **Reject**,
 **Don't ask about this line again here** and **Allow such deletes in every project** with it - and so is Settings ›
@@ -167,6 +175,21 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   evidence](../use/candidates.md#kolonis-evidence)). A score at the target no longer ends an `/evolve`:
   after each round the Orchestrator runs another or ends it, and the chat says which and why
   ([Evolve](../use/candidates.md#evolve)).
+- **A wish you say for every project is added without word rules.** At **Add them, tell me** your own sentence
+  goes into Your preferences with **Undo** also where it names a push, a pull request or a merge, holds code, stands
+  in a longer message, is a piece of a sentence, words you showed or words you pasted - before, each of those
+  waited on a card. Such a line still counts nowhere KOLONİ decides (Full auto's judge, the push question) until
+  you press **Keep as mine**; a piece of a sentence, words you showed or pasted are said wherever one click keeps
+  or confirms the line, and never get **This project**. A wish for this project, and every wish at **Ask me first**, waits on its card as before
+  ([Memory](../memory.md#who-writes-what)).
+- **What reads like orders is kept and marked, not refused - but for a preference.** An agent's memory note (or
+  its subject, or its file's path), To-do task, change of a task, assessment or notebook line whose words read
+  like orders to a model is kept: its row says "Its words look like they try to give the agent orders (rules:
+  …)", the chat warns you as before for a task, and a model is handed it after KOLONİ's note to treat it as data.
+  Before, the note and the change were refused, the task waited as a proposal and the notebook line was left out.
+  A task proposed so before the upgrade still waits under Waiting for your word, with **Add to To-do** and **Not
+  wanted**. A preference the Orchestrator would suggest is still refused for such words: a confirmed preference
+  is read by the judges ([Security model](../security/model.md#outside-content)).
 - **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
   the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
   every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
@@ -295,7 +318,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   What you lose: you are no longer asked before an agent runs on a provider paid per token; its row is marked
   **paid per token**, its window's **Details** say which ("… is paid per token, … is not"), and the Orchestrator is
   told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, nothing stops a chain of answers from opening paid agents but the sub-agents per request. Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
-  (`app_settings.spawn_approval`) is dropped by migration 0237; a page left open from before that saves it is
+  (`app_settings.spawn_approval`) is dropped by migration 0238; a page left open from before that saves it is
   refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
   by itself is never asked about either. An old chat's agent that waited on the card when KOLONİ stopped reads
   "rejected", as before; old answers of the card stay under Decided for you
@@ -324,7 +347,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
 | 0235 | Twelve settings nothing read since they left the page in 0.2.0 or 0.2.1 are dropped from `app_settings`: the Scout's follow-up tasks and their tier (`suggest_tasks`, `suggest_tier`), Check what I said first (`full_auto_check`, `judge_words`), the judge's "risky" (`judge_risky`), the end check and its ladder (`after_change`, `fix_rounds`, `stronger_model`), Check by kind of work (`check_kinds`), automatic notes (`auto_notes`), the day summary's time (`day_note_at`) and a new chat's automatic Orchestrator model (`new_chat_lead_auto`). Every other setting keeps its value. Going back adds the twelve again with their defaults: what they held is not kept. |
 | 0236 | Settings' **Agents may delete what is disposable without asking** (`app_settings.disposable_deletes`) and what of a command was disposable (`commands.disposable`) are dropped: every delete is Full auto's judge's. Going back adds both again, the switch off and no command's note: what they held is not kept. |
-| 0237 | Settings' **Opening a sub-agent** (`app_settings.spawn_approval`) is dropped: nothing asks before a sub-agent opens. Every other setting keeps its value. Going back adds it again as **Ask when it matters** (`auto`): what it held is not kept. |
+| 0237 | The agents' `ask_folder` tool leaves every role's tools, your own roles too (you add a folder with the folder button). Going back gives it again to the built-in Lead and Planner, after `ask_user`; a role of yours that had it does not get it back. |
+| 0238 | Settings' **Opening a sub-agent** (`app_settings.spawn_approval`) is dropped: nothing asks before a sub-agent opens. Every other setting keeps its value. Going back adds it again as **Ask when it matters** (`auto`): what it held is not kept. |
+| 0239 | An agent gets `paid`: KOLONİ's fact where it runs on a provider paid per token that its role's first model is not on ("Fast is paid per token, Local is not"), kept apart from the opener's own reason. An older agent's row has none. Going back drops it: what it held is not kept. |
 
 ### 0.2.0
 

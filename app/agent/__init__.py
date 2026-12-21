@@ -74,7 +74,7 @@ from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
-from app.agent.cards import _handed, _links_in_copy
+from app.agent.cards import _links_in_copy
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
 from app.agent.cards import sandbox_denied as sandbox_denied
@@ -247,7 +247,7 @@ from app.executors.base import Executor
 from app.extensions import mcp_client
 from app.git import pr_words
 from app.judge import injection, push_judge
-from app.judge.outside_read import too_wide
+from app.judge.risk_judge import NOT_RUN
 from app.llm import raw
 from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
@@ -260,7 +260,15 @@ from app.shapes.serialize import (
     tool_call_out,
 )
 from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
-from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact
+from app.shell.command_facts import (
+    BRANCH,
+    IN_COPY,
+    KOLONI_WRITE,
+    SEARCHED,
+    SECRET_NAMED,
+    STEERS,
+    context_fact,
+)
 from app.shell.command_runner import CARRY_ON as CARRY_ON
 from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
 from app.shell.commands import (
@@ -316,12 +324,12 @@ from app.workspace import (
     home_of,
     is_kept_code,
     judged_in,
-    listed_folder,
     project_map,
     project_view,
     secret_named,
     sha256_text,
     standing_asks,
+    standing_names,
     stands_over_later_turns,
     unified_diff,
     views,
@@ -387,6 +395,18 @@ WEB_WHERE = {
 # every tool's answer - scanned whole (it has no frame).
 BROWSER_WHERE = dict.fromkeys(BROWSER_TOOLS, "a page in the agent's browser")
 AGENT_WHERE = {"spawn_agent": "a sub-agent's report"}  # (a reply: `_message`)
+
+
+def _koloni_s(ws: Workspace, path: str) -> bool:
+    """Whether a file tool's write lands in a `.koloni` folder, by where it really leads: KOLONİ's
+    own rules and record, which no agent changes (K2, as no command does: `command_facts.limit`) -
+    another project's too. Blocking."""
+    try:
+        real = ws.resolve(path)
+    except (WorkspaceError, OSError, ValueError):
+        return False
+    parts = real.relative_to(ws.root).parts if ws.is_own(real) else real.parts
+    return ".koloni" in standing_names(parts)
 
 
 def _kept_framed(ws: Workspace, name: str, args: dict, output: str) -> str:
@@ -455,12 +475,6 @@ NO_PLAN_ON = (
     "{provider} cannot write a plan here: it works with its own tools, which write files and "
     "run commands without asking, and cannot be started with them off. Choose another model "
     "for this conversation, give a model the strongest tier, or turn Plan first off."
-)
-# On an ask_folder card of a CLI that works with its own tools, for a folder it would be
-# handed (`_handed`): there its own Read and commands are not held as in the project.
-NATIVE_FOLDER_CARD = (
-    "With “Add to this chat”, {who} works there with its own tools from its next start: what "
-    "it reads and runs there, secret files too, is not asked about."
 )
 # A secret asked for by its variable's name: what the model is told - never its value.
 SECRET_NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,99}")
@@ -824,9 +838,6 @@ class AgentRunner(
         self._secrets_given: dict[str, dict[str, str]] = {}
         # run id -> its planted test key, where the app plants one: as a given secret is.
         self._canaries: dict[str, str] = {}
-        # agent id -> {folder: "read" or "write"} given on an ask_folder card "This time":
-        # that agent's only, never the chat's, until its turn ends.
-        self._lent: dict[str, dict[str, str]] = {}
         # question id -> future resolved with the user's answer
         self._answers: dict[str, asyncio.Future[str]] = {}
         # conversation id -> how many of its agents are working with tools of their own
@@ -3285,8 +3296,6 @@ class AgentRunner(
             status, output = await self._add_skill(ctx, call_id, args)
         elif request.name == "use_skill":
             status, output = "succeeded", self._use_skill(ctx, args)
-        elif request.name == "ask_folder":
-            status, output = await self._ask_folder(ctx, call_id, args)
         elif request.name == "ask_secret":
             status, output = await self._ask_secret(ctx, call_id, args)
         else:
@@ -3649,96 +3658,6 @@ class AgentRunner(
         except OSError:
             return False
 
-    async def _ask_folder(self, ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """An agent asks, with why, for a folder outside the project to read in or to read and write
-        in: the user decides on the card - "Add to this chat" puts it on the conversation's list
-        with that access, "This time" lends it to this agent alone; the agent itself never puts one
-        on any list. Refused, nobody asked: a why missing or too long, no existing folder KOLONİ
-        opens, one in the project, any for a CLI in a working copy, and one too wide not open
-        already (a drive's root or right under one, one holding the project, or right under the home
-        folder or its parent); one open already is said so, unasked."""
-        path, access, why = args.get("path"), args.get("access"), args.get("why")
-        if not isinstance(path, str) or not path.strip():
-            raise ToolError("path: give the folder's full path")
-        if access not in ("read", "write"):
-            raise ToolError('access: "read" or "write"')
-        if not isinstance(why, str) or not why.strip() or len(why) > MAX_WHY_CHARS:
-            raise ToolError(f"why: say in at most {MAX_WHY_CHARS} characters what it is for")
-        who = getattr(ctx.model, "label", "") if getattr(ctx.model, "native", False) else ""
-        if who and self._copy_of(ctx) is not None:
-            # Its outside reads are refused there and it is given no folder (`_approve`,
-            # `_native_work`): a yes would open nothing it can reach.
-            raise ToolError(
-                f"you work in a working copy: {who} is let nowhere outside it, "
-                "so no folder can be given to you here"
-            )
-        try:
-            folder = listed_folder(path)
-        except (WorkspaceError, OSError) as exc:
-            raise ToolError(str(exc)) from None
-        self._not_the_store(path, folder, holds=False)
-        if Workspace(ctx.folder).is_own(folder):
-            # An Orchestrator once offered to ask for the project to write work kept in a copy.
-            raise ToolError(
-                f"{path!r} is in the project: you work there already. What agents "
-                "changed in a working copy goes into the project only by the "
-                "user's Take in - never ask for the project to write it there"
-            )
-        listed = [Path(f) for f in self._also_in(ctx, write=access == "write")]
-        verb = "read in" if access == "read" else "read and write in"
-        if any(folder == f or folder.is_relative_to(f) for f in listed):
-            return "succeeded", f"you may {verb} {folder} already"
-        # One click must not open what holds many projects and their secrets: the project's
-        # own parents, the home folder's (Documents, OneDrive, source), C:\Users\Public, or
-        # what lies in a drive's root (C:\ProgramData). The user may still add one by hand.
-        if too_wide(folder, Path(ctx.folder)):
-            raise ToolError(
-                f"{folder} is too wide to ask for: it holds the project or other "
-                "folders of the user's. Ask for a folder inside it instead; the "
-                "user can add this one themselves from the folder button"
-            )
-        write, read = self._lists(ctx)
-        # (On the card: a CLI works there with its own tools once it is on the chat's list.)
-        handed = (
-            bool(who) and access == "write" and _handed(str(folder), [*write, str(folder)], read)
-        )
-        kept = (
-            await self._ask_outside(
-                ctx,
-                call_id,
-                path,
-                folder,
-                access,
-                why=NATIVE_FOLDER_CARD.format(who=who) if handed else None,
-            )
-            == "folder"
-        )
-        # A CLI is handed its folders only as it starts, and only those `_add_dirs` gives (none
-        # to read in only, none that holds a place never opened); until then what it does
-        # there reaches KOLONİ as a request (`_approve`).
-        # shortcut: not measured with the real CLIs; Claude Code's Bash may still refuse to
-        # `cd` there until its next start - say so if that is seen.
-        reach = (
-            ""
-            if not who
-            else (
-                f". {who} is given it as a folder of its own from its next turn; until then it "
-                "asks KOLONİ each time it goes there"
-                if kept and handed
-                else f". {who} is not given it as a folder of its own: it asks KOLONİ each time "
-                "it goes there"
-            )
-        )
-        if kept:
-            return "succeeded", (
-                f"approved: you may {verb} {folder} from now on, in this conversation{reach}"
-            )
-        self._lent.setdefault(ctx.agent_id, {})[str(folder)] = access
-        return "succeeded", (
-            f"approved for this agent only: you may {verb} {folder} for the "
-            f"rest of your work; any other agent asks again{reach}"
-        )
-
     async def _ask_secret(self, ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """An agent asks, with why, for a secret by its variable's name: the user types it on a
         card, kept in memory for this turn and forgotten when it ends (`_forget_turn`) - for the
@@ -3875,16 +3794,20 @@ class AgentRunner(
     async def _write(
         self, ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict
     ) -> tuple[str, str]:
-        """Record a file change, get it decided and apply it: asked where the file stands over
-        later turns, but an instruction file (`standing_asks`) - never in a working copy, asked
-        when it is taken in. Returns the
-        tool call's final status and the result text for the model."""
+        """Record a file change and apply it: a file that stands over later turns, but an
+        instruction file (`standing_asks`), on Full auto's judge's word (`_judged`, told what the
+        file does: 0.2.1's `k-yol-kartsiz`, no card) - never in a working copy, where it is the
+        user's when it is taken in; never KOLONİ's own `.koloni` (K2, a code limit). One outside
+        the project was judged where its path was (`_outside`). Returns the tool call's final
+        status and the result text for the model."""
         run_id, cid = ctx.run_id, ctx.cid
         standing = stands_over_later_turns(ws, args.get("path"))
         try:
             planned = plan_write(ws, name, args)
         except AlreadyApplied as exc:
             return "succeeded", str(exc)
+        if _koloni_s(ws, planned.path):
+            raise _NobodyToAsk(NOT_RUN.format(why=KOLONI_WRITE))
         outside = self._write_place(ctx, name, planned)
         # The file is this agent's from here until its work is over - through the
         # user's decision too, where one is asked for. Held by another agent, the call
@@ -3914,6 +3837,15 @@ class AgentRunner(
                 planned = plan_write(ws, name, args)
             except AlreadyApplied as exc:  # (by the agent it waited for, or in its copy)
                 return "succeeded", str(exc)
+        # Such a file is judged, as a secret is (in a copy: when the copy is taken in, `_apply`) -
+        # but an instruction file alone (`standing_asks`); one outside was judged as outside.
+        if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)
+            facts = [context_fact("steering", STEERS, names=[str(standing)])]
+            # (one named as a secret too: asked once, both told, its text not shown - `_outside`)
+            if secret_named(str(args.get("path")), planned.path):
+                facts.insert(0, context_fact("secret", SECRET_NAMED, names=[planned.path]))
+            shown = self._tool_shown(ctx, name, planned.path, args)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
         with self._factory() as session:
             change = FileChange(
                 run_id=run_id,
@@ -3931,24 +3863,9 @@ class AgentRunner(
             change_id, payload = change.id, file_change_out(change)
         self.bus.emit(cid, run_id, "file_change.created", payload)
 
-        decision = "approve"
-        # Such a file is asked about, as a secret is (in a copy: when the copy is taken, `_apply`)
-        # - but an instruction file alone (`standing_asks`).
-        # shortcut: its card is the plain diff card and does not say why it is asked
-        # (FileChange has no reason field), add one if users are puzzled by it.
-        if standing_asks(standing) and copy is None:
-            future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-            self._decisions[change_id] = future
-            self._update_run(run_id, cid, status="waiting_approval")
-            try:
-                decision = await self._users_word(ctx, future, self._change_heard(ctx, change_id))
-            finally:
-                self._decisions.pop(change_id, None)
-                self._update_run(run_id, cid, status="running")
-
         # No await between writing the file and recording the outcome: the change
         # is either recorded as decided or was never started.
-        outcome, failure, payload = self._write_decided(change_id, decision, ws, copy)
+        outcome, failure, payload = self._write_decided(change_id, "approve", ws, copy)
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
             self._saw(ctx, ws, planned.path)

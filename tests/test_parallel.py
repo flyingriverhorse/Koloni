@@ -229,7 +229,9 @@ def test_call_numbers_stay_unique_and_the_agent_limit_holds(make_client, wait_ru
 
 
 def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_dir):
-    write = lambda name: step(call("write_file", {"path": name, "content": "x\n"}, "w"))  # noqa: E731
+    # (0.2.1's k-yol-kartsiz: a file tool's write waits on no card - each sub-agent asks the user for
+    # a secret by its name instead, which still waits on its own card)
+    asks = lambda name: step(call("ask_secret", {"name": name, "why": "the tests"}, "k"))  # noqa: E731
     client, model = make_client(
         {
             "Lead": [
@@ -239,37 +241,34 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
                 ),
                 text("done"),
             ],
-            "Coder": [write(".github/AGENTS.md"), text("A done")],
-            "Coder 2": [write(".github/GEMINI.md"), text("B done")],
+            "Coder": [asks("A_KEY"), text("A done")],
+            "Coder 2": [asks("B_KEY"), text("B done")],
         }
     )
-    # sub-agents open without asking; their work asks (no git here: each works in the project
-    # itself, and each one's write of a file that steers agents waits on its own card - 0.2.1: a
-    # command never waits on one)
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = until(client, cid, lambda s: len(s["file_changes"]) == 2)
+
+    def pending(s):
+        return [
+            t for t in s["tool_calls"] if t["name"] == "ask_secret" and t["status"] == "pending"
+        ]
+
+    snap = until(client, cid, lambda s: len(pending(s)) == 2)
     assert snap["runs"][0]["status"] == "waiting_approval"
-    (change,) = [one for one in snap["file_changes"] if one["path"] == ".github/AGENTS.md"]
-    (asked,) = [one for one in snap["file_changes"] if one["path"] == ".github/GEMINI.md"]
-    assert (change["status"], asked["status"]) == ("proposed", "proposed")
-    assert agent_copy(snap, "Coder") == {"state": "no_branch"}
+    first, second = pending(snap)
     client.headers["Origin"] = "http://127.0.0.1:8790"  # the app's own page decides it
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
-    until(
-        client,
-        cid,
-        lambda s: (
-            [one["status"] for one in s["file_changes"] if one["id"] == change["id"]] == ["applied"]
-            and statuses(s)["Coder"] == "completed"
-        ),
+    assert (
+        client.post(f"/api/tool-calls/{first['id']}/secret", json={"value": None}).status_code
+        == 200
     )
+    until(client, cid, lambda s: len(pending(s)) == 1)
     assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
-    assert client.post(f"/api/file-changes/{asked['id']}/reject").status_code == 200
+    assert (
+        client.post(f"/api/tool-calls/{second['id']}/secret", json={"value": None}).status_code
+        == 200
+    )
     snap = wait_run(client, cid, run_id)
-    # (the Coder's .github/AGENTS.md, taken in while the other's change waited, is not its)
     assert snap["questions"] == [], snap["questions"]
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / ".github/AGENTS.md").read_text() == "x\n"
 
 
 def test_stop_ends_every_agent_at_work(make_client, wait_run, project_dir):

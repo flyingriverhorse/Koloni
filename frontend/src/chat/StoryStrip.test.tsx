@@ -30,7 +30,13 @@ const task = (over: Partial<BacklogTask>): BacklogTask => ({
 
 const CHAT = { ...convState().conversation, id: 'c1' }
 
-const note = (text: string) => ({ kind: 'decision', text, by: 'Orchestrator', at: '2026-11-24T10:00:00Z' })
+const note = (text: string) => ({
+  kind: 'decision',
+  text,
+  by: 'Orchestrator',
+  at: '2026-11-24T10:00:00Z',
+  injection: [],
+})
 
 const STORY: Story = {
   id: 's1',

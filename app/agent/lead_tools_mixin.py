@@ -44,6 +44,7 @@ from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,
+    HEARD_FROM,
     LINE_MOST,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
@@ -51,6 +52,7 @@ from app.toolbox.tools_at_work import (
     NOTE_DECISION_SCHEMA,
     NOTED,
     OWN_SENTENCE,
+    OWN_WORDS,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
@@ -60,7 +62,6 @@ from app.toolbox.tools_at_work import (
     STANDING_SCOPE,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
-    SUGGESTED_INSTEAD,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
     WAIT_FOR_CI_SCHEMA,
@@ -477,13 +478,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
         - scope "project": their sentence waits on a card (This project / Every project / Not
           now) - a project's rule is never written but on the user's click;
         - scope "all", at their setting "add" (the default): their sentence itself - never the
-          model's wording - goes into Your preferences at once, the chat's line says so, with
-          Undo; one `adds_alone` holds back (a push, words shown not said) waits on the card, and
-          the model is told why (`SUGGESTED_INSTEAD`); at "ask": `line` waits on the card.
+          model's wording - goes into Your preferences at once, unconfirmed (no judge reads it
+          until their Keep as mine), the chat's line says so, with Undo; at "ask": `line` waits
+          on the card.
         Masked, on one line, cut; one that reads like orders to an agent refused
-        (`injection.scan`); one in the preferences or waiting already refused. On the record
-        (`noted_by`): the masked quote and sentence, `standing`, `scope` and what KOLONİ did
-        (`did`); the user's answer is its decision. The record is the one
+        (`injection.scan`: a preference reaches the judges once confirmed); one in the
+        preferences or waiting already refused. On the record (`noted_by`): the masked quote and
+        sentence (words shown, a piece of a sentence: `not_own`, a fact), `standing`, `scope` and
+        what KOLONİ did (`did`); the user's answer is its decision. The record is the one
         `memory.suggest_preference` makes for the summariser, with the Orchestrator named as its
         origin."""
         quote = args.get("quote")
@@ -496,7 +498,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             if project is None or not session.get_one(Run, ctx.run_id).by_user:
                 raise ToolError(NOT_THEIRS)
-            sentence, did, instead, worded = _heard(session, ctx, quote, standing, scope)
+            sentence, did, not_own, worded = _heard(session, ctx, quote, standing, scope)
             line = args.get("line") if worded else sentence
             if sentence is None and (not isinstance(line, str) or not line.strip()):
                 line = quote.strip()  # (no line: its quote is the Orchestrator's wording shown)
@@ -524,7 +526,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
                 )
                 # (the Orchestrator's, not the summariser's: the Memory page names who it was)
                 record.origin, record.agent_id = "agent", ctx.agent_id
-                _where_heard(record, sentence, instead, worded)
+                _where_heard(record, sentence, not_own, worded)
                 told = _preference_told(session, ctx, record, did, said)
             except kept.Refused as refused:
                 raise ToolError(str(refused)) from None
@@ -534,10 +536,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
         if line_said is not None:
             self.bus.emit(ctx.cid, ctx.run_id, "message.completed", line_said)
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
-        if did == "asked" and instead and not worded:
-            return SUGGESTED_INSTEAD.format(why=instead, line=quoted(said))
         answer = {"added": ADDED_TOLD, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
-        return answer.format(line=quoted(said))
+        heard = HEARD_FROM.format(fact=not_own) if not_own else OWN_WORDS
+        return answer.format(line=quoted(said), heard=heard)
 
 
 def _heard(
@@ -545,44 +546,44 @@ def _heard(
 ) -> tuple[str | None, str, str | None, bool]:
     """What `_suggest_preference` keeps of `quote`: the user's own sentence that holds it - of what
     they typed (`preference_words.users_own`: never a model's words the page wrote around it) -,
-    what KOLONİ does (`preference_words.decided`) and why not alone, and whether the line is the
-    model's wording (an "all" card at Ask me first). Added alone only where the message is the
-    wish (one paragraph - no line break - of at most `LINE_MOST` characters: measured facts) and
-    the user watches the chat.
+    what KOLONİ does (`preference_words.decided`), whether that sentence is words shown, a piece
+    of one (`preference_words.not_own`) or words they pasted (`PASTED`) - a fact for the record,
+    never a hold - and whether the line is the model's
+    wording (an "all" card at Ask me first).
     Where the quote is in no one sentence of theirs (several, another language's wording, words
     not theirs): never added by itself - the model's `line` (else its quote) waits on the card, as
     at Ask me first, or is not kept (not standing); no sentence. ToolError where their sentence is
-    too long to keep whole."""
+    too long to keep whole (a line is their sentence word for word, never cut)."""
     found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
     if found is None:
         return None, "asked" if standing else "not_kept", None, True
     message, sentence = found
     setting = preference_words.mode(session)
-    held = (
-        preference_words.LONGER
-        if "\n" in message.strip() or len(message.strip()) > preference_words.LINE_MOST
-        else None
-    )
-    did, why = preference_words.decided(setting, standing, scope, message, sentence, held)
+    did = preference_words.decided(setting, standing, scope)
     worded = setting == "ask" and scope == "all" and did == "asked"
     if not worded and len(sentence) > preference_words.LINE_MOST:
         raise ToolError(TOO_LONG_SAID)
-    return sentence, did, why, worded
+    heard = preference_words.not_own(message, sentence)
+    if heard is None and preference_words.pasted(session, ctx.run_id, message, sentence):
+        heard = preference_words.PASTED
+    return sentence, did, heard, worded
 
 
-def _where_heard(record: Memory, sentence, instead, worded) -> None:
+def _where_heard(record: Memory, sentence, not_own, worded) -> None:
     """On a suggestion's record, where KOLONİ heard it: their sentence, as the line is kept where it
-    is the line (`own_sentence`) - words they showed, not said, kept apart: never a project's rule
-    by a click (and a sentence over the cap: what a line could show of it is cut); with no sentence
-    of theirs, the note that the line is the Orchestrator's wording (`WORDED`)."""
+    is the line (`own_sentence`) - words they showed or a piece of a sentence kept apart, with
+    which (`not_own`): never a project's rule by a click (and a sentence over the cap: what a line
+    could show of it is cut); with no sentence of theirs, the note that the line is the
+    Orchestrator's wording (`WORDED`)."""
     if sentence is None:
         record.checked_how = preference_words.WORDED
         return
     whole = len(sentence) <= preference_words.LINE_MOST
-    own = "sentence" if whole and instead not in preference_words.NOT_OWN else "shown"
+    own = "sentence" if whole and not_own is None else "shown"
     record.noted_by = {
         **(record.noted_by or {}),
         own: preference_words.kept_line(sentence) if worded else record.text,
+        **({"not_own": not_own} if not_own else {}),
     }
 
 

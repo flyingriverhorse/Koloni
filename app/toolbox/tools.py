@@ -285,7 +285,7 @@ CREATE_ROLE_SCHEMA = _fn(
             "items": {"type": "string"},
             "description": "Tool names the role may use, from: list_dir, read_file, search, "
             "write_file, edit_file, run_command, web_search, http_request, read_page, notify, "
-            "spawn_agent, create_role, add_skill, ask_user, ask_folder, message_agent, discuss, "
+            "spawn_agent, create_role, add_skill, ask_user, message_agent, discuss, "
             "read_backlog, add_task, change_task, assess_task, post_note, read_notes, remember, "
             "recall, learn, lookup.",
         },
@@ -395,25 +395,6 @@ ASK_USER_SCHEMA = _fn(
     ["question"],
 )
 
-ASK_FOLDER_SCHEMA = _fn(
-    "ask_folder",
-    "Ask the user for a folder outside the project, before you need it: to read in, or to "
-    "read and write in. They see your reason on a card and decide; a yes opens it for the "
-    "rest of this conversation. Your settings and secrets, the system's folders, a drive's "
-    "root and the home folder itself are never opened. Never for the project itself: work "
-    "kept in a working copy goes into it only by the user's Take in.",
-    {
-        "path": {"type": "string", "description": "The folder's full (absolute) path."},
-        "access": {
-            "type": "string",
-            "enum": ["read", "write"],
-            "description": "read: read, list and search only; write: change files "
-            "there too, as in the project.",
-        },
-        "why": {"type": "string", "description": "In a sentence, what you need it for."},
-    },
-    ["path", "access", "why"],
-)
 MAX_WHY_CHARS = 500
 # Offered with run_command, whatever the role - a secret is only for commands.
 ASK_SECRET_SCHEMA = _fn(
@@ -991,7 +972,6 @@ def tool_schemas_for(
             ("create_role", CREATE_ROLE_SCHEMA),
             ("add_skill", ADD_SKILL_SCHEMA),
             ("ask_user", ASK_USER_SCHEMA),
-            ("ask_folder", ASK_FOLDER_SCHEMA),
             ("run_command", ASK_SECRET_SCHEMA),
         )
         if name in agent_tools
