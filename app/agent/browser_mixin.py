@@ -229,7 +229,7 @@ class BrowserMixin:
             raise ToolError("missing required argument: key")
         key = args["key"]
         if one.away and (len(key) == 1 or key == "Enter"):
-            found = await one.what()
+            found = await one.what(press=True)
             # (Else a password goes in a key at a time, past its judge.)
             if len(key) == 1 and browser.keys_held(found):
                 raise ToolError(KEY_HELD)
@@ -248,11 +248,11 @@ class BrowserMixin:
         if marked is False:
             return False
         if marked:
-            facts = [("page", ASK_FIRST.format(host=as_json(host)))]
+            facts = [("site", ASK_FIRST.format(host=as_json(host)))]
             shown = {"tool": "browser_open", "site": host}
-            shown |= {"url": _shown_cut("page", "url", web.kept_url(url), facts), "by": _by(ctx)}
+            shown |= {"url": _shown_cut("site", "url", web.kept_url(url), facts), "by": _by(ctx)}
             await self._judged(
-                ctx, call_id, "browser_open", shown, facts, args={"url": url}, where=host
+                ctx, call_id, "browser_open", shown, facts, args={"url": url}, where=host, keep=None
             )
         return True
 
@@ -279,13 +279,16 @@ class BrowserMixin:
         name, args = asked
         facts = [context_fact("page", PAGE_ACT, said, [host or "an unknown site"])]
         words = str(act[1].get("words") or "") if isinstance(act[1], dict) else ""
-        if browser.PAY_WORDS.search(words):
+        if kind in ("form", "sign") and browser.PAY_WORDS.search(words):
             facts.append(("pays", PAYS))
         if injection.scan(said, "command"):  # (the page's words: a site's, never KOLONİ's)
             facts.append(("orders", TOOL_ORDERS))
         shown = _page_shown(name, host or None, args, kind in ("password", "field"), facts)
         shown["by"] = _by(ctx)
-        await self._judged(ctx, call_id, name, shown, facts, args=args, where=host or "?")
+        # (asked each time - what a form sends was typed before it: `keep` None)
+        await self._judged(
+            ctx, call_id, name, shown, facts, args=args, where=host or "?", keep=None
+        )
         if kind in ("form", "sign"):
             one.posting = time.monotonic() + browser.LOAD_WAIT
 

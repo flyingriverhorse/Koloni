@@ -43,7 +43,7 @@ from app.workspace.browser_profile import browser_own
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
 # shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes;
 # not before they say so.
-NOT_HERE = "only this machine's previews, and sites the user allows: browser_open asks for one"
+NOT_HERE = "only this machine's previews, and sites out on the internet: browser_open opens one"
 ENDED = (
     "the browser ended (its connection to KOLONİ dropped, or a frame of the page could "
     "not be guarded): browser_open starts a new one"
@@ -291,7 +291,7 @@ def outside(url: str, sites: frozenset[str], closed: set[int], main: bool) -> No
     if port_of(url) in closed:
         raise BrowserError(f"{url}: a closed port (KOLONİ's own or a model server's)")
     if main and host not in sites:
-        raise BrowserError(f"{host} is not a site the user allowed: browser_open asks for it")
+        raise BrowserError(f"{host} is not a site the user allowed here: browser_open opens it")
     if not main and not url.startswith("https:"):
         raise BrowserError(f"{url}: only https is loaded by a site's page")
 
@@ -550,9 +550,14 @@ def _what_js(arg: dict) -> str:
   const act = el.closest('button, a, [role=button], [role=link], input, select, textarea, '
     + 'summary, label') || el;
   out.password = act.matches('input[type=password]');
-  out.words = [act.innerText, out.password ? '' : act.value, act.getAttribute('aria-label'),
-    act.title, act.alt].map(norm).filter(Boolean).join(' / ');
   const form = act.form || null;
+  // A key pressed in a field (`press`): what it sends is the form's - its submit control's words,
+  // never what was typed into the field.
+  const field = arg.press && act.matches('input, textarea, select');
+  const says = field ? (form && form.querySelector('button:not([type]), button[type=submit], '
+    + 'input[type=submit], input[type=image]')) : act;
+  out.words = !says ? '' : [says.innerText, out.password && !field ? '' : says.value,
+    says.getAttribute('aria-label'), says.title, says.alt].map(norm).filter(Boolean).join(' / ');
   const submits = 'x' in arg
     ? act.matches('button:not([type]), button[type=submit], input[type=submit], input[type=image]')
     : act.matches('input, button:not([type]), button[type=submit]');
@@ -1107,14 +1112,17 @@ class Browser:
         return f"clicked {named} at ({at[0]:.0f}, {at[1]:.0f}); now at {await self._settled()}"
 
     async def what(
-        self, at: tuple[float, float] | None = None, selector: str | None = None
+        self,
+        at: tuple[float, float] | None = None,
+        selector: str | None = None,
+        press: bool = False,
     ) -> object:
         """What a click at `at`, or typing into `selector` (None: the field with the focus), would
-        reach (`_what_js`) - looked at in a world of KOLONİ's own, where the page's scripts cannot
-        change what it calls. None where it cannot be read."""
-        value = await self._world(
-            _what_js({"x": at[0], "y": at[1]} if at else {"selector": selector})
-        )
+        reach (`_what_js`) - or a key pressed there (`press`: a field's words are its form's submit
+        control's, never what was typed) - looked at in a world of KOLONİ's own, where the page's
+        scripts cannot change what it calls. None where it cannot be read."""
+        asked = {"x": at[0], "y": at[1]} if at else {"selector": selector, "press": press}
+        value = await self._world(_what_js(asked))
         with contextlib.suppress(ValueError, TypeError):
             return json.loads(value)
         return None

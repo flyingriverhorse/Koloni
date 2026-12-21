@@ -57,7 +57,6 @@ from app.teams.roles import find_role
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import (
-    BROWSER_TOOLS,
     MAX_LINE_CHARS,
     READ_TOOLS,
     WRITE_TOOLS,
@@ -127,6 +126,12 @@ LET_THROUGH = "KOLONİ's judge let it through: {why}"
 REFUSED_ROW = "KOLONİ's judge refused: {why}"
 # What a web request that sends is told (`_send_judged`; 0.2.1's k-ag-kartsiz).
 SEND = "it sends data off this machine: {verb} to {host}, {body}, headers {names}"
+# What of a send its judge is not shown (`_hidden_said`).
+SEND_HIDDEN = (
+    "about {length} characters of its {what} are values of fields named like secrets, not shown to "
+    "you"
+)
+SEND_UNREAD = "its {what} could not be read as fields: its {length} characters are not shown to you"
 # What a call of an MCP tool is told (`_mcp_judged`): why it is judged.
 MCP_UNTRUSTED = (
     "it calls {tool} of the user's MCP server {server}; the user has not trusted this server yet"
@@ -172,6 +177,18 @@ def _shown_cut(kind: str, what: str, text: str, facts: list[tuple[str, str]]) ->
         return hidden
     facts.append((kind, LOOK_CUT.format(what=what, length=len(hidden), most=SHOWN_CHARS)))
     return f"{hidden[:SHOWN_CHARS]} …cut"
+
+
+def _hidden_said(what: str, given: str, kept: str) -> list[tuple[str, str]]:
+    """What of a send's address or body its judge is not shown, said as a fact with its size: the
+    values under fields named like secrets (`web.kept_url`, `web.kept_body`), or all of it, where
+    it could not be read as fields - a field's name is the agent's to choose."""
+    if kept == given:
+        return []
+    if kept == "***":
+        return [("send", SEND_UNREAD.format(what=what, length=len(given)))]
+    hidden = max(1, len(given) - len(kept.replace("***", "")))
+    return [("send", SEND_HIDDEN.format(what=what, length=hidden))]
 
 
 def _by(ctx: Ctx) -> str:
@@ -400,10 +417,14 @@ class OutsideMixin:
         ]
         # (what is named like a secret in the address and the body, as its record keeps them)
         shown: dict = {"tool": "http_request", "method": verb}
-        shown["url"] = _shown_cut("send", "url", web.kept_url(url), facts)
+        kept_url = web.kept_url(url)
+        facts += _hidden_said("address", url, kept_url)
+        shown["url"] = _shown_cut("send", "url", kept_url, facts)
         shown["headers"] = sorted(headers)
         if text:
-            shown["body"] = _shown_cut("send", "body", web.kept_body(text), facts)
+            kept_body = web.kept_body(text)
+            facts += _hidden_said("body", text, kept_body)
+            shown["body"] = _shown_cut("send", "body", kept_body, facts)
         shown["by"] = _by(ctx)
         whole = {"method": verb, "url": url, "headers": headers, "body": text}
         await self._judged(
@@ -595,7 +616,12 @@ class OutsideMixin:
         shown |= {"arguments": _shown_cut("mcp", "arguments' text", given, facts), "by": _by(ctx)}
         look = (lambda: mcp_client.in_project(server.command, folders)) if files else None
         where = f"{server.name} · {tool['name']}"
-        await self._judged(ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where)
+        # (kept by what the look saw - each file's digest: a program changed again is asked again;
+        # never kept where one is too big to hash)
+        keep = None if None in files.values() else json.dumps(files, sort_keys=True)
+        await self._judged(
+            ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where, keep=keep
+        )
         # As the server stands now: the user may have changed it while its judge looked.
         now_found = self._mcp(ctx).get(name)
         if now_found is None:
@@ -884,6 +910,7 @@ class OutsideMixin:
         look: Callable[[], object] | None = None,
         args: dict | None = None,
         where: str | None = None,
+        keep: str | None = "",
     ) -> None:
         """A step of KOLONİ's own file tools that leaves the ordinary, put to Full auto's judge with
         what KOLONİ knows of it (`facts`) - no card (0.2.1's `k-yol-kartsiz`): a read outside on its
@@ -901,7 +928,9 @@ class OutsideMixin:
         A To-do task's turn is judged as any (S3a). `args`: the call's whole arguments - the
         judge's answer is kept by them, never by what it was shown of them (cut), and its words
         are looked at whole for orders. `where`: what its record names in place of a path - a
-        send's host, "<server> · <tool>" (0.2.1's k-ag-kartsiz: those are shown their own way)."""
+        send's host, "<server> · <tool>" (0.2.1's k-ag-kartsiz: those are shown their own way).
+        `keep`: what KOLONİ's own look saw that the answer is kept by too (an MCP program's files
+        with their digests, a skill's content); None - never kept: asked each time."""
         reads = "action" in shown
         args = args or {}
         if not reads and name in (*READ_TOOLS, *WRITE_TOOLS):
@@ -912,9 +941,18 @@ class OutsideMixin:
         if off:
             self._said_on_row(ctx, call_id, facts, JUDGE_OFF)
             return
+        row, total, capped = self._turn_refusals(ctx)
+        if capped:  # (the answer's limit of refusals, commands' and steps' alike: refused unasked)
+            self._judged_row(
+                ctx, call_id, name, where, shown, {"why": risk_judge.CAPPED_WHY, "model": ""}, True
+            )
+            self._said_on_row(ctx, call_id, facts, REFUSED_ROW.format(why=risk_judge.CAPPED_WHY))
+            if reads:
+                raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]))
+            raise _NobodyToAsk(risk_judge.REFUSED)
         try:
             seen = await asyncio.to_thread(_looked_at, look) if look else None
-            record, why = await self._file_asked(ctx, shown, facts, kind, args)
+            record, why = await self._file_asked(ctx, shown, facts, kind, (args, keep))
             moved = look is not None and await asyncio.to_thread(_looked_at, look) != seen
         except (asyncio.CancelledError, ToolError):
             raise
@@ -934,10 +972,14 @@ class OutsideMixin:
         self._judged_row(ctx, call_id, name, where, shown, record, risky)
         end = REFUSED_ROW if risky else LET_THROUGH
         self._said_on_row(ctx, call_id, facts, end.format(why=record["why"] or NO_REASON))
+        # (once the answer reaches its limit of refusals, its agent is told to stop trying, once)
+        reached = row + 1 >= risk_judge.MOST_REFUSED_IN_A_ROW
+        reached = reached or total + 1 >= risk_judge.MOST_REFUSED_IN_A_TURN
+        stop = f" {risk_judge.STOP_TRYING}" if reached else ""
         if risky and reads:
-            raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]))
+            raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]) + stop)
         if risky:
-            raise _NobodyToAsk(risk_judge.REFUSED)
+            raise _NobodyToAsk(risk_judge.REFUSED + stop)
 
     async def _file_asked(
         self: "AgentRunner",
@@ -945,7 +987,7 @@ class OutsideMixin:
         shown: dict,
         facts: list[tuple[str, str]],
         kind: str,
-        args: dict,
+        asked: tuple[dict, str | None],
     ) -> tuple[dict | None, str]:
         """`_judged`'s question, with what the command gate uses: the judges asked one by one
         (`_judges_now`, `_judge_chain`), the user's words as the judge reads them (`_words_read`:
@@ -954,7 +996,8 @@ class OutsideMixin:
         read like orders to a model, in the call or an earlier action, told as a fact. Its record
         ({"verdict", "why", "model"}), kept for the turn by what it was shown, the user's words and
         the agent; or None and why it could not look. The user's words changed while it looked:
-        not run ("run it again")."""
+        not run ("run it again"). `asked`: the call's whole arguments, and `_judged`'s `keep`."""
+        args, keep = asked
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             said, digest, _leave = self._words_read(session, ctx, project_of(session, conversation))
@@ -968,10 +1011,10 @@ class OutsideMixin:
         # are two questions; a read by what it is shown: its pages - `offset`, `limit` - are one)
         acts = "tool" in shown and shown["tool"] not in READ_TOOLS
         called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest() if acts else ""
-        key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id)
-        # (a step on a site's page is asked each time: what a form sends was typed before it)
-        page = shown.get("tool") in BROWSER_TOOLS
-        cache = {} if page else self._risk_cache.setdefault(ctx.run_id, {})
+        key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id, keep)
+        # (`keep` None: asked each time - a step on a site's page, whose form was typed before it;
+        # an MCP program too big to hash)
+        cache = {} if keep is None else self._risk_cache.setdefault(ctx.run_id, {})
         if isinstance(found := cache.get(key), dict):
             return found, ""
         if why:

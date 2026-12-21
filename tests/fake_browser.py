@@ -101,6 +101,14 @@ def what(arg: dict, page: str) -> str:
         tag = re.search(r'<input[^>]*id="' + re.escape(selector[1:]) + r'"[^>]*>', page)
         out["password"] = bool(tag) and 'type="password"' in tag[0]
         out["editable"] = bool(tag)
+        # (a key pressed in a field: its form's submit button's words, never what was typed)
+        held = tag and re.search(
+            r"(?is)<form([^>]*)>(?:(?!</form>).)*?" + re.escape(tag[0]) + r".*?</form>", page
+        )
+        if arg.get("press") and held:
+            button = re.search(r"(?is)<button[^>]*>\s*(.*?)\s*</button>", held[0])
+            out["words"] = button[1] if button else ""
+            out["posts"] = 'method="post"' in held[1].lower()
     return json.dumps(out)
 
 

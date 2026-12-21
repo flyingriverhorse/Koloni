@@ -10679,7 +10679,7 @@ export interface components {
              * @default once
              * @enum {string}
              */
-            scope: "once" | "folder" | "ask_scripts";
+            scope: "once" | "folder";
         };
         /**
          * ToolCallOut

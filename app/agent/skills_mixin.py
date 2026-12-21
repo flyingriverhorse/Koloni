@@ -248,7 +248,11 @@ class SkillsMixin:
             facts.append(("orders", SKILL_ORDERS))
         shown: dict = {"tool": "add_skill", "skill": found.name, "source": raw.hidden(found.source)}
         shown |= {"roles": roles, "by": _by(ctx)}
-        await self._judged(ctx, call_id, "add_skill", shown, facts, args=args, where=found.name)
+        # (kept by what was read of it - `Found.digest`: the same folder holding other files is
+        # another question)
+        await self._judged(
+            ctx, call_id, "add_skill", shown, facts, args=args, where=found.name, keep=found.digest
+        )
         try:
             found = await asyncio.to_thread(skills.whole, found)  # (from GitHub: the rest)
         except skills.SkillError as exc:

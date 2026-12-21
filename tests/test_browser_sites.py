@@ -19,6 +19,7 @@ import pytest
 
 import app.toolbox.web
 from app.agent.browser_mixin import ASK_FIRST, PAYS
+from app.agent.risk_judge_mixin import JUDGE_OFF
 from app.db.models import AllowedWeb
 from app.judge import risk_judge
 from app.toolbox import browser
@@ -423,6 +424,9 @@ def test_a_password_and_a_form_on_a_site_are_judged_at_full_auto(
     password, form = (one[0]["content"] for one in held["judge"].calls)
     assert '"type into a password field"' in password and '"text_chars": 14' in password
     assert '"send a form' in form and "Sign in" in form and risk_judge.GUIDANCE["page"] in form
+    # (the review's P3: what was typed into an ordinary field is shown to the form's judge; the
+    # password, by its length only)
+    assert "murat" in form and "text_chars" in form
     assert risk_judge.GUIDANCE["pays"] not in form  # (a sign-in pays nothing)
     # (a key at a time into the password field - focused by browser_type - is never pressed)
     assert "not pressed" in snap["tool_calls"][5]["result"]
@@ -911,3 +915,109 @@ async def test_the_real_chrome_does_not_follow_a_page_to_an_allowed_name_that_is
         assert "/away" not in asked
     finally:
         await one.close()
+
+
+def _served(page):
+    """A page of a test's own on loopback, as site.test: (server, its address)."""
+
+    class One(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(page.encode())
+
+        do_POST = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), One)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://site.test:{server.server_address[1]}/"
+
+
+@pytest.mark.parametrize(
+    "form, typed, asked, pays",
+    [
+        (
+            '<form method="post" action="/todo"><input id="f"><button>Add</button></form>',
+            "buy milk",
+            True,
+            False,
+        ),
+        (
+            '<form method="get" action="/s"><input id="f"><button>Search</button></form>',
+            "how to pay taxes",
+            False,
+            False,
+        ),
+        (
+            '<form method="post" action="/pay"><input id="f"><button>Place order</button></form>',
+            "4242",
+            True,
+            True,
+        ),
+    ],
+)
+def test_s2_enter_in_a_field_is_read_by_its_forms_submit_never_by_what_was_typed(
+    fake,
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    form,
+    typed,
+    asked,
+    pays,
+):
+    """The review's S2: "pays" was read off the focused field's own value - a to-do's "buy milk"
+    paid, a search for "how to pay taxes" was a pay button, and Enter in a checkout field paid
+    nothing. A key pressed in a field now reads its form's submit control."""
+    server, url = _served(f"<title>Form</title>{form}")
+    make, held = judged(judging, [said("fine", "Asked.")])
+    try:
+        client, _pid, cid = _setup(
+            make,
+            project_dir,
+            [
+                step(call("browser_open", {"url": url}, "b1")),
+                step(call("browser_type", {"selector": "#f", "text": typed}, "b2")),
+                step(call("browser_key", {"key": "Enter"}, "b3")),
+                text("done"),
+            ],
+            "full_auto",
+        )
+        wait_run(client, cid, _go(client, cid))
+    finally:
+        server.shutdown()
+    prompts = [one[0]["content"] for one in held["judge"].calls]
+    assert len(prompts) == int(asked), prompts
+    assert any(PAYS in one for one in prompts) is pays
+
+
+@pytest.mark.parametrize("off", [False, True])
+def test_an_ask_first_site_and_a_form_run_where_the_judge_cannot_look_or_is_off(
+    fake, make_client, wait_run, project_dir, off
+):
+    server, url = _served(LOGIN)
+    try:
+        client, _pid, cid = _setup(
+            make_client,
+            project_dir,
+            [
+                step(call("browser_open", {"url": url}, "b1")),
+                step(call("browser_click", {"text": "Sign in"}, "b2")),
+                text("done"),
+            ],
+            "full_auto",
+        )
+        _allow(client, cid, "site.test", ask_first=True)
+        if off:
+            assert client.patch("/api/settings", json={"full_auto_judge": False}).is_success
+        snap = wait_run(client, cid, _go(client, cid))
+    finally:
+        server.shutdown()
+    rows = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert [rows[one]["status"] for one in ("b1", "b2")] == ["succeeded", "succeeded"]
+    end = JUDGE_OFF if off else "could not look"
+    assert all(end in rows[one]["why_asked"] for one in ("b1", "b2")), rows

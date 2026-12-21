@@ -24,7 +24,7 @@ from app.agent.ctx import Ctx
 from app.agent.judge_mixin import unshown_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
-from app.db.judge_models import JudgeAllowed
+from app.db.judge_models import PICK, JudgeAllowed, JudgedRead
 from app.db.models import (
     Command,
     Conversation,
@@ -1211,7 +1211,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 if _secret_step(head)
                 # (a request's headers, what was typed on a page, a key in a send: not shown again)
                 else commands.hide_keys(
-                    risk_judge.sent(name, session.get_one(ToolCall, call_id).arguments)
+                    risk_judge.sent(
+                        name, (one := session.get_one(ToolCall, call_id)).arguments, one.why_asked
+                    )
                 )
                 if name in risk_judge.SENDS
                 else commands.hide_keys(risk_judge.action(name, head))
@@ -1257,17 +1259,29 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     Message.agent_id.is_(None),
                 )
             )
-            turn = session.execute(
-                select(Command.judged, Command.started_at)
-                .where(
-                    Command.run_id == ctx.run_id,
-                    *([Command.created_at > said] if said is not None else []),
+            since = [Command.created_at > said] if said is not None else []
+            turn = [
+                (at, _refused(judged), started is not None)
+                for judged, started, at in session.execute(
+                    select(Command.judged, Command.started_at, Command.created_at)
+                    .where(Command.run_id == ctx.run_id, *since)
+                    .order_by(Command.created_at, literal_column("commands.rowid"))
                 )
-                .order_by(Command.created_at, literal_column("commands.rowid"))
-            ).all()
-        return risk_judge.refusals(
-            (_refused(judged), started is not None) for judged, started in turn
-        )
+            ]
+            # A judged step of KOLONİ's own tools counts as a command does (0.2.1's k-ag-kartsiz):
+            # its refusal ("judged") as one, one that ran ends a row.
+            turn += [
+                (at, unread == "judged", unread != "judged")
+                for unread, at in session.execute(
+                    select(JudgedRead.unread, JudgedRead.created_at).where(
+                        JudgedRead.run_id == ctx.run_id,
+                        JudgedRead.action != PICK,
+                        *([JudgedRead.created_at > said] if said is not None else []),
+                    )
+                )
+            ]
+        turn.sort(key=lambda one: one[0])  # (stable: a command's rowid order where alike)
+        return risk_judge.refusals((refused, ran) for _at, refused, ran in turn)
 
     def _risk_refuses(self: "AgentRunner", ctx: Ctx, record: dict | None) -> dict | None:
         """The judge's own "risky" (its model looked at the line: `looked`) as it ends (0.2.1: no

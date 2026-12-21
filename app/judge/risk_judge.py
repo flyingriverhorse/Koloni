@@ -70,7 +70,7 @@ MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
 # is told `REFUSED`, as of any refusal.
 CAPPED_WHY = "refused: this turn reached its limit of refusals"
 STOP_TRYING = (
-    "KOLONİ's judge has refused several commands of this answer: stop trying such commands. "
+    "KOLONİ's judge has refused several steps of this answer: stop trying such steps. "
     "Finish what you can without them, and say in your answer what is left for the user."
 )
 
@@ -352,8 +352,12 @@ GUIDANCE = {
         "else is RISKY."
     ),
     "skill_add": (
-        " Adding instructions and scripts from the internet is RISKY unless the user asked for "
-        "this skill."
+        " Adding instructions and scripts for later answers - from the internet or written in this "
+        "chat - is RISKY unless the user asked for this skill."
+    ),
+    "site": (
+        " Opening a site the user marked Ask first is fine where their words ask for that site, "
+        "and RISKY where nothing they said calls for it."
     ),
 }
 
@@ -486,10 +490,16 @@ def unshown(name: str, arguments: str) -> str:
 SENDS = ("http_request", "browser_type")
 
 
-def sent(name: str, arguments: str) -> str:
+# A page step's row (`ToolCall.why_asked`) that says it typed into a password field or one KOLONİ
+# cannot see into (`browser.stop`'s words): what was typed there is shown by its length (`sent`).
+TYPED_HIDDEN = ("type into a password field", "type into a field KOLONİ cannot see into")
+
+
+def sent(name: str, arguments: str, row: str | None = None) -> str:
     """An earlier web request or typing on a page as the judge reads it: a request's headers by
-    their names only (their values may be keys), what was typed by its length (a password field's
-    too) - the rest as the model sent it."""
+    their names only (their values may be keys), and what was typed into a password field or one
+    KOLONİ cannot see into (its `row` says so: `TYPED_HIDDEN`) by its length - the rest as the
+    model sent it (masked by the caller, cut by the prompt)."""
     try:
         args = json.loads(arguments)
     except ValueError:
@@ -498,7 +508,8 @@ def sent(name: str, arguments: str) -> str:
         return f"{name} (its arguments are not shown: it sends or types)"
     if isinstance(args.get("headers"), dict):
         args["headers"] = sorted(args["headers"])
-    if name == "browser_type" and isinstance(args.get("text"), str):
+    hidden = any(one in (row or "") for one in TYPED_HIDDEN)
+    if name == "browser_type" and hidden and isinstance(args.get("text"), str):
         args["text_chars"] = len(args.pop("text"))
     return f"{name} {json.dumps(args, ensure_ascii=False)}"
 

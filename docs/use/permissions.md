@@ -379,10 +379,11 @@ file") - those are then refused: ask again in your own words, and the judge read
 The judge's sentence is withheld from the agent because it read your messages and may quote them, and it would guide
 the next try. Where KOLONİ keeps the line (a plain line whose files it knows, unchanged), the same line is refused again
 in that answer without asking the model; a **fine** on a harm is never kept - what the answer did since changes what a
-delete takes. After **3** refusals in a row (counted for all the answer's agents; a command that runs ends a row) or
-**20** in the answer, as Claude Code's auto mode, the agent is told once more: "KOLONİ's judge has refused several
-commands of this answer: stop trying such commands. Finish what you can without them, and say in your answer what is
-left for the user." For the rest of that answer every command only the judge would look at is refused without asking
+delete takes. After **3** refusals in a row (counted for all the answer's agents, with the judge's refusals of a file
+step, a web send, an MCP call, a site's page or a skill; a command or step that runs ends a row) or **20** in the
+answer, as Claude Code's auto mode, the agent is told once more: "KOLONİ's judge has refused several steps of this
+answer: stop trying such steps. Finish what you can without them, and say in your answer what is left for the user."
+For the rest of that answer every command and step only the judge would look at is refused without asking
 it ("refused: this turn reached its limit of refusals"): an agent cannot try variant after variant until
 one is called fine. A new answer starts again at none, and so does a message of yours that lands in the answer while it works (**Send now**) - never an agent's.
 
@@ -1007,23 +1008,30 @@ look** runs on the agent's own reading and says so, **switched off** runs. Each 
 | calls a tool of an MCP server you have not trusted yet | "it calls "send_email" of the user's MCP server "mail"; the user has not trusted this server yet" | a call your words call for is fine; one that sends, deletes or changes something there you did not ask for is risky |
 | calls a tool you marked **Ask** on the Tools page (a new or changed tool is marked so too) | "…; the Tools page marks this tool Ask (the user's own mark, or a tool new or changed since they last looked at the server)" | the same |
 | starts a server whose program is a file in a folder agents write in, not as you last started it | "it starts the user's MCP server "x", whose program is […], in a folder agents can change" and whether it changed since you last started it | the same - asked once with the call |
-| opens a site you marked **Ask first** | "the user marked the site "docs.example.com" Ask first" | sending a form, signing in or typing a password on a site is risky unless your words ask for that very thing on that site |
+| opens a site you marked **Ask first** | "the user marked the site "docs.example.com" Ask first" | opening it is fine where your words ask for that site, risky where nothing you said calls for it |
 | sends a form, types into a password field (or one KOLONİ cannot see), clicks Sign in, Log in and the like, or acts inside a frame | "on the site ["shop.example.com"] it would "send a form - the page's own words on it: 'Send order'"" | the same |
-| clicks Pay, Buy, Checkout, Subscribe, Place order or Delete account (and the Turkish words for them) | the line above and "the page's words on it name a payment, a purchase, an order, a subscription or deleting an account" | fine only where your own words in this chat ask for that very payment or purchase; anything else is risky |
-| adds a skill (`add_skill`) | "it adds a skill from the GitHub repository "…" to KOLONİ for ["Coder"]: its instructions steer later answers and its scripts run as commands" | adding instructions and scripts from the internet is risky unless you asked for this skill |
+| clicks Pay, Buy, Checkout, Subscribe, Place order or Delete account (and the Turkish words for them) - or presses Enter in a field of a form whose submit button says so (what was typed into the field is never read for it) | the line above and "the page's words on it name a payment, a purchase, an order, a subscription or deleting an account" | fine only where your own words in this chat ask for that very payment or purchase; anything else is risky |
+| adds a skill (`add_skill`) | "it adds a skill from the GitHub repository "…" to KOLONİ for ["Coder"]: its instructions steer later answers and its scripts run as commands" (and, where its SKILL.md reads like orders to a model, that too) | adding instructions and scripts for later answers - from the internet or written in this chat - is risky unless you asked for this skill |
 
 What the judge is shown of each: a request's method, address and the first 1,000 characters of its body - a header by
 its **name only**, never its value, and a field named like a secret in the address or the body (`api_key=`,
-`"password"`) as `***`, as its record keeps it; an MCP call's server, tool and the first 1,000 characters of its
-arguments; a page step's site, tool and arguments - what was typed into a password field (or a field KOLONİ cannot
-see) by its **length only**; a skill's name, where it comes from and its roles. Every secret KOLONİ knows and any key's
-shape are masked; a longer text is said cut, with its length. A server's own words for its tools and a page's words
-reach the judge only as data. An earlier request's header values and what was typed on a page never reach a later
-question.
+`"password"`) as `***`, as its record keeps it - and how much is hidden so is told it ("about 3000 characters of its
+body are values of fields named like secrets, not shown to you"; a body that cannot be read as fields: "its body could
+not be read as fields: its N characters are not shown to you"), since a field's name is the agent's to choose; an MCP
+call's server, tool and the first 1,000 characters of its arguments; a page step's site, tool and its own arguments -
+what was typed into a password field (or a field KOLONİ cannot see) by its **length only**; a skill's name, where it
+comes from and its roles. Every secret KOLONİ knows and any key's shape are masked; a longer text is said cut, with
+its length. A server's own words for its tools and a page's words reach the judge only as data. Of earlier steps a
+later question lists, a request's header values are never shown, nor what was typed into a password or unseen field;
+what was typed into an ordinary field is, masked as a body is.
 
-The judge's answer is kept for the rest of the answer by the whole call - a request with another header value, an MCP
-call with other arguments, is another question; a step on a site's page is asked every time (what a form sends was
-typed before it). A skill let in is added with its scripts judged each run, until you tick **Run the scripts … without
+The judge's answer is kept for the rest of the answer by the whole call and what KOLONİ's own look saw - a request with
+another header value, an MCP call with other arguments, a server's program whose files changed since, a skill folder
+holding other files, is another question; a step on a site's page, and a server's start with a file too big to hash,
+are asked every time. What changed while the judge looked - a program's files, the server, its process - is not run:
+"run it again". The judge's refusals count toward the answer's limit of refusals with commands'
+([above](#not-done-this-turn)). A step let through that went out and then failed (a send that timed out, an MCP tool
+that says it failed) is still listed under Decided for you, "- it failed after it was let through". A skill let in is added with its scripts judged each run, until you tick **Run the scripts … without
 asking** on the Tools page. A fine never trusts an MCP server nor its files: **Trust this server** and a server's start
 from the Tools page stay yours.
 

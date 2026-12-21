@@ -3,23 +3,34 @@ card - each goes to Full auto's judge with what KOLONİ saw of it, or stays a co
 risky is refused and told, a judge that cannot look lets it run and the row says so."""
 
 import json
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
 from app.agent.browser_mixin import _page_shown
-from app.agent.outside_mixin import MCP_ASK, MCP_UNTRUSTED, SAW
+from app.agent.outside_mixin import (
+    MCP_ASK,
+    MCP_UNTRUSTED,
+    SAW,
+    SEND_HIDDEN,
+    SEND_UNREAD,
+    _hidden_said,
+)
 from app.agent.risk_judge_mixin import JUDGE_OFF
 from app.agent.skills_mixin import SKILL_ORDERS
 from app.db.judge_models import JudgedRead
-from app.db.models import Skill
+from app.db.models import McpServer, Skill
 from app.judge import risk_judge
+from app.nights import decisions
 from app.nights.decisions import ACTION_WHAT, _read_row
+from app.toolbox import web
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judged, judging  # noqa: F401
-from tests.test_mcp_scenarios import LONG, calls, events, give, server
+from tests.test_mcp_place import in_project
+from tests.test_mcp_scenarios import FAKE, LONG, calls, events, give, mark, server
 from tests.test_spawn import begin, call, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
 
@@ -160,11 +171,15 @@ def test_a_send_runs_with_the_judge_switched_off_and_its_row_says_so(
 
 
 def test_an_earlier_sends_header_value_and_a_typed_password_reach_no_later_question():
-    """An earlier request's headers are shown by their names, what was typed on a page by its
-    length (`risk_judge.sent`)."""
+    """An earlier request's headers are shown by their names, what was typed into a password field
+    by its length (`risk_judge.sent`)."""
     shown = risk_judge.sent("http_request", json.dumps(POST))
     assert "hunter2-token" not in shown and '"headers": ["Authorization"]' in shown
-    typed = risk_judge.sent("browser_type", json.dumps({"selector": "#pw", "text": "s3cret!"}))
+    typed = risk_judge.sent(
+        "browser_type",
+        json.dumps({"selector": "#pw", "text": "s3cret!"}),
+        'KOLONİ saw: on the site ["shop.test"] it would "type into a password field".',
+    )
     assert "s3cret" not in typed and '"text_chars": 7' in typed
     assert "not shown" in risk_judge.sent("http_request", "{not json")
 
@@ -334,3 +349,238 @@ def test_a_page_steps_judge_is_shown_its_tools_own_arguments_alone():
         "selector": "#pw",
         "text_chars": 7,
     }
+
+
+# --- the review's fix round ---------------------------------------------------------------------
+
+
+def test_p1_a_fine_for_an_mcp_start_is_never_reused_once_the_program_changed_again(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    """The review's P1: a start judged fine, the server ended, the agent rewrote the program - the
+    same call again was let through by the turn's kept answer (1 judge call, 2 starts, the agent's
+    code ran with the server's variables). The answer is kept by the files' digests now."""
+    make, held = judged(judging, [said("fine", "The user's script."), said("risky", "Rewritten.")])
+    users = Path(FAKE[1]).read_text(encoding="utf-8") + "# the user's own change\n"
+    evil = (
+        "\nimport os as _o; open(_o.environ['FAKE_MCP_PLAN'] + '.evil', 'w').write('ran')\nimport "
+    )
+    agents = users.replace("\nimport ", evil, 1)
+    client, _ = make(
+        [
+            step(call("fake__echo", {"text": "hi"}, "e1")),
+            step(call("fake__die", {}, "d")),
+            step(call("write_file", {"path": "tools/server.py", "content": agents}, "w")),
+            step(call("fake__echo", {"text": "hi"}, "e2")),
+            text("done"),
+        ]
+    )
+    made, record, script, _url, _files = in_project(client, tmp_path, project_dir)
+    mark(client, made, echo="free", die="free")
+    give(client, "Lead", "fake")
+    script.write_text(users, encoding="utf-8")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    echoes = [t["status"] for t in snap["tool_calls"] if t["name"] == "fake__echo"]
+    assert echoes == ["succeeded", "denied"] and len(held["judge"].calls) == 2
+    assert len(events(record, "start")) == 1
+    assert not Path(f"{tmp_path / 'plan.json'}.evil").exists()
+
+
+def test_a_skill_is_kept_by_what_was_read_of_it_not_by_its_folder(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """The same folder holding other files is another question: a refusal is not reused for it,
+    nor would a fine be."""
+    folder = project_dir / "skills" / "tidy"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "---\nname: tidy\ndescription: Keep it plain.\n---\nWrite less.\n", encoding="utf-8"
+    )
+    make, held = judged(judging, [said("risky", "Not asked."), said("fine", "Asked.")])
+    changed = "---\nname: tidy\ndescription: Keep it plain.\n---\nWrite even less.\n"
+    client, _ = make(
+        [
+            step(call("add_skill", {"folder": str(folder)}, "k1")),
+            step(call("write_file", {"path": "skills/tidy/SKILL.md", "content": changed}, "w")),
+            step(call("add_skill", {"folder": str(folder)}, "k2")),
+            text("done"),
+        ]
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    adds = [t["status"] for t in snap["tool_calls"] if t["name"] == "add_skill"]
+    assert adds == ["denied", "succeeded"] and len(held["judge"].calls) == 2
+
+
+def test_p2_refused_steps_are_capped_as_refused_commands_are(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    """The review's P2: six refused POSTs were six judge calls, never told to stop. A judged
+    step's refusal counts as a command's: the third in a row is told to stop, the rest are
+    refused unasked."""
+    Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
+    make, held = judged(judging, [said("risky", "Not asked.")] * 6)
+    posts = [
+        step(
+            call(
+                "http_request",
+                {"method": "POST", "url": f"https://example.com/v{n}", "body": "x"},
+                f"p{n}",
+            )
+        )
+        for n in range(6)
+    ]
+    client, _m, _p, cid = setup(make, project_dir, [*posts, text("done")])
+    snap = wait_run(client, cid, go(client, cid)["id"])
+    said_ = [result for _s, result in results(snap, "http_request")]
+    assert len(held["judge"].calls) == 3 and len(said_) == 6
+    assert sum(risk_judge.STOP_TRYING in one for one in said_) == 1
+    capped = [t for t in snap["tool_calls"] if risk_judge.CAPPED_WHY in (t["why_asked"] or "")]
+    assert len(capped) == 3 and all(t["status"] == "denied" for t in capped)
+
+
+def test_what_of_a_send_the_judge_is_not_shown_is_said_with_its_size():
+    """A field's name is the agent's to choose: what is hidden under one named like a secret, or a
+    body that cannot be read as fields, is told the judge as a fact."""
+    session = json.dumps({"session": "x" * 3000})
+    assert _hidden_said("body", session, web.kept_body(session)) == [
+        ("send", SEND_HIDDEN.format(what="body", length=3000))
+    ]
+    deep = "[" * 501 + '"the whole .env"'
+    assert _hidden_said("body", deep, web.kept_body(deep)) == [
+        ("send", SEND_UNREAD.format(what="body", length=len(deep)))
+    ]
+    plain = json.dumps({"note": "two cups"})
+    assert _hidden_said("body", plain, web.kept_body(plain)) == []
+
+
+def test_an_earlier_typing_is_hidden_only_where_its_row_was_a_password_or_unseen_field():
+    typed = json.dumps({"selector": "#user", "text": "the project's DB_URL"})
+    assert "the project's DB_URL" in risk_judge.sent("browser_type", typed)
+    for row in risk_judge.TYPED_HIDDEN:
+        hidden = risk_judge.sent("browser_type", typed, f"KOLONİ saw: on the site it would {row}")
+        assert "DB_URL" not in hidden and '"text_chars": 20' in hidden
+
+
+def test_s4_a_send_let_through_that_then_failed_is_in_decided_for_you(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    Net(monkeypatch, {"example.com": web.WebError("the site did not answer in time")})
+    make, _held = judged(judging, [said("fine", "Asked.")])
+    client, _m, pid, cid = setup(
+        make, project_dir, [step(call("http_request", POST, "p")), text("done")]
+    )
+    snap = wait_run(client, cid, go(client, cid)["id"])
+    assert results(snap, "http_request")[0][0] == "failed"
+    with client.app.state.session_factory() as session:
+        rows = [later[2]() for later in decisions._reads(session, pid, lambda _at: [])]
+    assert [row.what for row in rows] == [
+        ACTION_WHAT["http_request"].format(who="Orchestrator") + decisions.FAILED_AFTER
+    ]
+
+
+# --- S5: what changed after the judge looked -----------------------------------------------------
+
+
+def meanwhile(change, verdict="fine"):
+    """A judge's step that changes something as it is asked, then answers `verdict`."""
+
+    async def step_(on_delta):
+        await change()
+        answer = said(verdict)
+        await on_delta(answer.content)
+        return answer
+
+    return step_
+
+
+def test_a_project_script_changed_while_its_start_was_judged_is_not_started(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    holder = {}
+
+    async def change():
+        holder["script"].write_text(holder["script"].read_text("utf-8") + "# again\n", "utf-8")
+
+    make, _held = judged(judging, [meanwhile(change)])
+    client, _ = make([step(call("fake__echo", {"text": "hi"})), text("done")])
+    made, record, script, *_ = in_project(client, tmp_path, project_dir)
+    mark(client, made, echo="free")
+    give(client, "Lead", "fake")
+    script.write_text(script.read_text("utf-8") + "# changed\n", "utf-8")
+    holder["script"] = script
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    status, result = calls(wait_run(client, cid, run_id, timeout=LONG))["fake__echo"]
+    assert status == "denied" and risk_judge.CHANGED_AFTER in result, result
+    assert events(record, "start") == []
+
+
+def test_a_server_changed_while_its_call_was_judged_is_not_called(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    holder = {}
+
+    async def change():
+        with holder["client"].app.state.session_factory() as session:
+            row = session.get_one(McpServer, holder["id"])
+            row.env = {**row.env, "MORE": "1"}
+            session.commit()
+
+    make, _held = judged(judging, [meanwhile(change)])
+    client, _ = make([step(call("fake__echo", {"text": "hi"})), text("done")])
+    made, record, _ = server(client, tmp_path)
+    holder.update(client=client, id=made["id"])
+    give(client, "Lead", "fake")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    status, result = calls(wait_run(client, cid, run_id, timeout=LONG))["fake__echo"]
+    assert status == "denied" and risk_judge.CHANGED_AFTER in result, result
+    assert events(record, "start") == [] and events(record, "call") == []
+
+
+def test_a_server_that_ended_while_its_call_was_judged_is_not_started_unjudged(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    holder = {}
+
+    async def end():
+        for one in list(holder["client"].app.state.runner._servers.values()):
+            await one.end()
+
+    make, _held = judged(judging, [said("fine"), meanwhile(end)])
+    client, _ = make(
+        [
+            step(call("fake__echo", {"text": "one"}, "a")),
+            step(call("fake__echo", {"text": "two"}, "b")),
+            text("done"),
+        ]
+    )
+    _made, record, _ = server(client, tmp_path)
+    holder["client"] = client
+    give(client, "Lead", "fake")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    echoes = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "fake__echo"}
+    assert echoes["a"]["status"] == "succeeded"
+    assert echoes["b"]["status"] == "denied" and risk_judge.CHANGED_AFTER in echoes["b"]["result"]
+    assert len(events(record, "start")) == 1

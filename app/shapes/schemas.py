@@ -640,8 +640,7 @@ class ToolCallOut(Out):
 
 class ToolCallDecision(BaseModel):
     # For a path outside the project: this call only, or its whole folder from here on.
-    # For a skill an agent asks to add: "ask_scripts" adds it without leave for its scripts.
-    scope: Literal["once", "folder", "ask_scripts"] = "once"
+    scope: Literal["once", "folder"] = "once"
 
 
 class SecretIn(BaseModel):

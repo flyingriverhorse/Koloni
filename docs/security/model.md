@@ -435,7 +435,8 @@ What is not framed:
   **Native** it sees only the command the CLI reports. KOLONİ looks at the disk on the way to what a delete names
   before the judge is asked and again before it runs, not inside a folder it deletes. Nothing undoes a delete or a
   send. A refused agent is told a general reason, never the judge's sentence, and after 3 refusals in a row or 20 in
-  an answer the rest of that answer's judge-only commands are refused without asking. Nothing runs a refused line
+  an answer (a file step's, a send's, an MCP call's, a page step's or a skill's counted with commands') the rest of
+  that answer's judge-only commands and steps are refused without asking. Nothing runs a refused line
   or read after all (the "Not done" list and its one-use Allow went in 0.2.1): you ask again in your own words, and the
   judge looks again with them in sight. What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)). A
   narrow **Always run** rule kept from before lets its very line by unjudged - not a broad one, nor a line that harms,
