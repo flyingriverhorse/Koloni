@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Run, View } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { fileName, viewsStamp } from '../views/views'
+import { AT_MOST, fileName, viewsStamp } from '../views/views'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 import type { SharedData, SharedRow } from './sharedColumn'
 
@@ -15,27 +15,45 @@ export const FOLDED = 3
 export const isOutput = (view: View) =>
   view.agent_id !== null && MADE.has(view.kind) && !view.path.startsWith('.koloni/browser/')
 
+// Across rapid Canvas remounts keep only the last request's identity and start time, never its results or errors.
+let lastRead: { cid: string; projectId: string; stamp: string; started: number } | undefined
+
+function readDelay(cid: string, projectId: string, stamp: string) {
+  if (lastRead?.cid !== cid || lastRead.projectId !== projectId || lastRead.stamp !== stamp) return 0
+  return Math.max(0, Math.ceil(lastRead.started + AT_MOST - performance.now()))
+}
+
 /**
  * The conversation's outputs, read again as the Workspace's list is (`useViews`): when a change is made or decided, or a file shown.
  * shortcut: a second reader of the same list, beside the chat's; share one if the two GETs a change are felt.
  */
 export function useOutputs(state: ConvState | null): View[] {
   const cid = state?.conversation.id ?? null
-  const folder = Boolean(state?.conversation.project_id)
+  const projectId = state?.conversation.project_id
   const stamp = state ? viewsStamp(state) : ''
-  const [read, setRead] = useState<{ cid: string; views: View[] } | null>(null)
+  const [read, setRead] = useState<{ cid: string; projectId: string; views: View[] } | null>(null)
   useEffect(() => {
-    if (!cid || !folder) return // (a chat with no folder has no file to show)
+    if (!cid || !projectId) return // (a chat with no folder has no file to show)
     let live = true
-    api
-      .get<View[]>(`/conversations/${cid}/views`)
-      .then(views => live && Array.isArray(views) && setRead({ cid, views: views.filter(isOutput) }))
-      .catch(() => {}) // (as it was; read again at the next change)
+    const load = () => {
+      if (!live) return
+      lastRead = { cid, projectId, stamp, started: performance.now() }
+      api
+        .get<View[]>(`/conversations/${cid}/views`)
+        .then(views => live && Array.isArray(views) && setRead({ cid, projectId, views: views.filter(isOutput) }))
+        .catch(() => {}) // (as it was; read again at the next change or reopening)
+    }
+    const delay = readDelay(cid, projectId, stamp)
+    // Let a same-tick unmount (including StrictMode's first pass) cancel the initial read too.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    if (delay > 0) timer = setTimeout(load, delay)
+    else queueMicrotask(load)
     return () => {
       live = false
+      clearTimeout(timer)
     }
-  }, [cid, folder, stamp])
-  return read?.cid === cid ? read.views : NONE
+  }, [cid, projectId, stamp])
+  return read?.cid === cid && read.projectId === projectId ? read.views : NONE
 }
 
 // (One empty list: a new one each time would be a new graph each time.)

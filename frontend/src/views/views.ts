@@ -96,7 +96,7 @@ export function viewsStamp(conv: ConvState): string {
 /** Where the frame, the picture or the note is loaded from: anew whenever what is there changed. */
 export const srcOf = (view: View) => `${view.url}?v=${view.sha ?? 'none'}-${view.status}`
 
-const AT_MOST = 1000
+export const AT_MOST = 1000
 const POLL = 2000
 
 /**
