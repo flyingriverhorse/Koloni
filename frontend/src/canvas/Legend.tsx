@@ -5,12 +5,7 @@ import { DASH } from './layout'
 /** The lines of the canvas, drawn as CanvasView draws them: dash, colour, width, and what each says. */
 const LINES: [dash: string | undefined, colour: string, width: number, what: string][] = [
   ['5', 'var(--accent)', 2, 'At work: its dashes move'],
-  [
-    undefined,
-    'var(--border-strong)',
-    1.5,
-    'The work: from your message to the Orchestrator; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report',
-  ],
+  [undefined, 'var(--border-strong)', 1.5, 'The work: from your message to the Orchestrator'],
   [DASH.spawn, 'var(--border-strong)', 1.5, 'Handed to a sub-agent'],
   [
     DASH.plan,
@@ -31,12 +26,7 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     'To a card: from the Orchestrator to Everyone’s card; from an agent to what it made (dotted: from an agent to what it shared, noted and remembered)',
   ],
   [DASH.handed, 'var(--accent)', 1.5, 'From a file you attached to the agent it was handed to (its dashes never move)'],
-  [
-    DASH.waits,
-    'var(--border-strong)',
-    1,
-    'Waits for a file another agent holds; or, from a night’s job that waits for your word, to the night’s report',
-  ],
+  [DASH.waits, 'var(--border-strong)', 1, 'Waits for a file another agent holds'],
   [DASH.findings, 'var(--warn)', 1.5, 'Findings handed on: from the agent that found them to the one given them'],
   [
     DASH.talkLine,

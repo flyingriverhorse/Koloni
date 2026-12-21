@@ -688,7 +688,7 @@ function Attached({
           <input type="checkbox" checked={save.on} onChange={e => save.set(e.target.checked)} />
           Save these to the project too{' '}
           <span className="att-save-where">
-            (into <span className="mono">docs/attachments/</span>, without asking; undo takes them back)
+            (into <span className="mono">docs/attachments/</span>, without asking; Revert on its row takes one back)
           </span>
         </label>
       )}
