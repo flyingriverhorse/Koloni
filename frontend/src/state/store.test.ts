@@ -1138,6 +1138,32 @@ test('the page is ready only once the newest chat is open: a message typed befor
   expect([useApp.getState().ready, useApp.getState().conv?.conversation.id]).toEqual([true, 'a'])
 })
 
+test.each(['list', 'snapshot', 'error'])('a superseded startup %s cannot finish the next load', async phase => {
+  const read = vi.mocked(fetch).getMockImplementation()!
+  const lists: ((response: Response) => void)[] = []
+  let resume = () => {}
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (url === '/api/conversations') return new Promise(resolve => lists.push(resolve))
+    if (url === '/api/conversations/a?turns=40') await new Promise<void>(go => (resume = go))
+    return read(url, init)
+  })
+  const list = (id: string) => new Response(JSON.stringify([{ ...conversation, id }]))
+  const first = useApp.getState().loadProjects()
+  if (phase === 'snapshot') {
+    lists[0](list('a'))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const second = useApp.getState().loadProjects()
+  if (phase === 'snapshot') resume()
+  else lists[0](phase === 'error' ? new Response('', { status: 500 }) : list('a'))
+  await first
+  expect(useApp.getState()).toMatchObject({ ready: false, conv: null, loadError: null })
+  expect(FakeEventSource.open()).toHaveLength(0)
+  lists[1](list('b'))
+  await second
+  expect([useApp.getState().ready, useApp.getState().conv?.conversation.id]).toEqual([true, 'b'])
+})
+
 test('what waits anywhere is read with the board, of every folder and of none: in a plain chat too, where there is no folder’s board', async () => {
   const asked: string[] = []
   const everywhere = { backlog_waiting: 2, limit: null, running: 0, conversations: [], conflicts: [] }
@@ -1409,6 +1435,7 @@ test('the first load does not overwrite the conversations list read after it ask
   held.get('/api/projects')![0]([])
   await loading
   expect(useApp.getState().conversations.map(c => c.id)).toEqual(['new'])
+  expect(useApp.getState().conv?.conversation.id).toBe('new')
 })
 
 test('a burst of agents reads both boards immediately and once more for the latest changes', async () => {

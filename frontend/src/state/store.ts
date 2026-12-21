@@ -523,6 +523,8 @@ let boardFloor = 0
 let everywhereFloor = 0
 // The reads of the conversations list, counted the same way: a slow answer does not overwrite a later one.
 let conversationsAsked = 0
+// A list refresh can replace the rows without superseding the page's startup.
+let latestStartup = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let memoryReads = 0
 let backlogReads = 0
@@ -544,6 +546,7 @@ export function resetStoreForTests(): void {
   closeEvents = null
   clearTimeout(retryTimer)
   generation += 1
+  latestStartup = ++conversationsAsked
   opening = false
   clearBoardBatch()
   boardFloor = everywhereFloor = ++boardAsked
@@ -1003,23 +1006,27 @@ export const useApp = create<AppStore>()((set, get) => {
       let projects: Project[]
       let conversations: ListedConversation[]
       const asked = ++conversationsAsked
+      latestStartup = asked
       try {
         ;[projects, conversations] = await Promise.all([
           api.get<Project[]>('/projects'),
           api.get<ListedConversation[]>('/conversations'),
         ])
       } catch (err) {
-        set({ loadError: errorText(err) })
+        if (asked === latestStartup) set({ loadError: errorText(err) })
         return
       }
+      if (asked !== latestStartup) return
       // (A read of the list asked after this one keeps its answer.)
       set(asked === conversationsAsked ? { projects, conversations, loadError: null } : { projects, loadError: null })
       const first = initialChat(get().conversations)
       // Ready (the page drawn) once that chat is open: a message box shown before would keep what is typed as a new chat's draft, gone when the chat opens.
       try {
         if (first) await get().openConversation(first.id)
+      } catch (err) {
+        if (asked === latestStartup) throw err
       } finally {
-        set({ ready: true })
+        if (asked === latestStartup) set({ ready: true })
       }
     },
 
@@ -1484,6 +1491,7 @@ export const useApp = create<AppStore>()((set, get) => {
       // Only the latest call may install a stream: an earlier one that is still
       // waiting for its snapshot would otherwise leave a second stream behind.
       const mine = ++generation
+      const startup = latestStartup
       const sameAsOpen = get().conv?.conversation.id === id
       // Keep the current stream and any scheduled retry until the snapshot succeeds,
       // including when refreshing the same chat. A failed read leaves it live.
@@ -1494,6 +1502,7 @@ export const useApp = create<AppStore>()((set, get) => {
       } finally {
         if (mine === generation) opening = false
       }
+      if (startup !== latestStartup) return
       // (Another chat opened meanwhile: this one - a new chat - is in the list all the same.)
       if (mine !== generation) return listOnce(id)
       clearTimeout(retryTimer)
