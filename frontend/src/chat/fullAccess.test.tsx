@@ -1,12 +1,14 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { api } from '../api/client'
 import type { ListedConversation, Project, Provider } from '../api/types'
 import { CommandRow } from '../commands/CommandRow'
 import { ProviderLevel } from '../models/ProviderLevel'
 import { renderApp } from '../shell/appHarness'
 import { ConversationList } from '../shell/ConversationList'
 import { OpenChats } from '../shell/OpenChats'
+import { forgetFirstChat, pick } from '../state/firstChat'
 import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings, command, convState } from '../test-fixtures'
@@ -177,4 +179,22 @@ test('a push that went in a Full access chat says it was not judged - no "could 
   render(<CommandRow command={pushed} />)
   expect(screen.getByText(NOT_JUDGED)).toHaveClass('tool-row-note')
   expect(screen.queryByText(/could not look/)).toBeNull()
+})
+
+test('a chat the box makes starts at its model’s provider’s own level, sent as the box shows it', async () => {
+  const posted: unknown[] = []
+  vi.spyOn(api, 'post').mockImplementation(async (_path: string, body?: unknown) => {
+    posted.push(body)
+    return { id: 'made' } as never
+  })
+  forgetFirstChat()
+  useApp.setState({
+    conv: null,
+    projectId: 'p',
+    providers: [provider({ id: 'first', options: { level: 'full_access' } })],
+    openConversation: vi.fn(async () => {}),
+  })
+  await pick({ plan_first: true })
+  expect(posted).toEqual([{ project_id: 'p', permission_mode: 'full_access', plan_first: true }])
+  forgetFirstChat()
 })
