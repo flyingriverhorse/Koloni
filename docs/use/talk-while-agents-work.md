@@ -227,7 +227,8 @@ tokens count to its role's token limit.
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it
 ends. Once a command has ended, `command_output` still reads what it printed, until the answer ends.
-At most as many run at once as the chat lets agents work at once. The answer's end stops them.
+There is no count of them: a command the gate reads as ordinary starts without a judge call, so several can run at
+once. The answer's end, Stop, `stop_command` and a **Longest command** you set end them.
 
 It is told to start a command it expects to run long - a whole test suite, a build - this way, and to stop one
 that prints nothing or waits for input. Since 0.1.11 it can ask to hear of a silence (`quiet_minutes`, 1 to 1440):

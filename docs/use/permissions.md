@@ -84,7 +84,7 @@ listed [below](#the-cards).
 Before the judge is asked, KOLONİ looks at the line on its own and tells the judge what it found - every fact it
 found, each in KOLONİ's own words, in a block marked as facts, not the agent's words. With each kind of fact the judge
 gets one sentence on how to weigh it. A line with a fact is judged even where it would otherwise run unjudged (a read,
-ordinary work, a rule from before).
+ordinary work, your own test command).
 
 | A command that … | KOLONİ tells the judge | The judge is told |
 |---|---|---|

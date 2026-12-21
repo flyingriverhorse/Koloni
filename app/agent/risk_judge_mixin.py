@@ -593,8 +593,8 @@ class _Seen(NamedTuple):
 
 def _pinned(digest: str, links: str) -> str:
     """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
-    Run or "don't ask again" kept for a line does not cover it once a link is re-pointed. As it
-    was where there are none: a kept key of before holds."""
+    verdict kept for a line does not cover it once a link is re-pointed. As it was where there
+    are none."""
     said = f"{digest}\0{links}".encode(errors="surrogatepass")  # (a name git read as no UTF-8)
     return hashlib.sha256(said).hexdigest() if links else digest
 
@@ -1023,8 +1023,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked: bool = False,
     ) -> dict | None:
         """`_risk_judged`'s work, which may raise (a bug of KOLONİ's: what an input breaks of its
-        look is an `unread` fact, `_looked`). A line is judged all the same - whatever its words, a
-        - where it harms (`harms`), the caller found a fact of its own
+        look is an `unread` fact, `_looked`). A line is judged whatever its words where it harms
+        (`harms`), the caller found a fact of its own
         (`asked`: a copy's, a branch's...) or a look of KOLONİ's failed; else it is let by where it
         only reads, is ordinary or the user's own test command, and where git
         tracks no link here that leads away (`_risk_links`)."""

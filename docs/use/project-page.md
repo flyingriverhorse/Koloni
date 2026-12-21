@@ -104,7 +104,7 @@ Save.
   You can also allow plain GET requests to a host for a chat. (The **Always run** commands that stood here went in
   0.2.1.)
 
-See [Permission levels](permissions.md) for what a rule can and cannot cover.
+See [Permission levels](permissions.md) for what runs without asking and what is judged.
 
 ## This folder's rules
 

@@ -1,6 +1,6 @@
 """Task 8 (0.1.11): the API Orchestrator's run_command in the background - answered at once, run
 as its own call runs it (list, judge, cards), read with command_output, stopped with stop_command
-or the turn's Stop, held to the chat's spawn_max_parallel; at its end KOLONİ's note wakes it and
+or the turn's Stop, with no count of them; at its end KOLONİ's note wakes it and
 its call's result is what it printed."""
 
 import asyncio

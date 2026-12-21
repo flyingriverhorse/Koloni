@@ -441,8 +441,8 @@ messages.
     - Each command it looks at waits for one model request and a few seconds; where only a CLI can be
       asked, from that CLI's quota, and each such command waits for the CLI to start.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
-      as the agent's: a narrow rule whose line runs it, or the user's own test command, lets it by
-      with no judge, and the judge is not shown its text.
+      as the agent's: ordinary work or the user's own test command that runs it goes by with no
+      judge, and the judge is not shown its text.
     - After 3 refusals in a row, or 20 in an answer, the rest of that answer's judge-only commands are
       refused unasked; any command of the answer that starts ends a row - an agent that runs something
       harmless between refusals is held only at 20 refusals in the answer.
