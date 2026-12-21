@@ -85,8 +85,9 @@ for (const theme of ['light', 'dark'] as const) {
     await bell.click()
     await expect(mine).toHaveCount(1)
     await page.keyboard.press('Escape')
-    // (0.2.1's k-yol-kartsiz: the turn asked you a question, so its answer is no plain one - What it did says so.)
-    await expect(chat.getByRole('region', { name: 'What it did' })).toHaveCount(1)
+    // (0.2.1's k-yol-kartsiz: the turn asked you a question - nothing changed, nobody opened -, and What it did says
+    // that alone.)
+    await expect(chat.getByRole('region', { name: 'What it did' })).toHaveText(/^1 question/)
 
     // Archived, it leaves the list for its "Archived" part; nothing of it goes, and it comes back.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()

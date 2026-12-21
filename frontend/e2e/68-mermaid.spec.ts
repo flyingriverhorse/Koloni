@@ -11,6 +11,8 @@ import { MODEL_URL, PROJECT_DIR } from './paths.mjs'
 
 // (tall enough for the open chat to show the whole answer in a shot)
 test.use({ viewport: { width: 1440, height: 1400 } })
+// (The note written below is taken away after: the project is as the next spec finds it.)
+test.afterAll(() => rmSync(path.join(PROJECT_DIR, 'diagram68.md'), { force: true }))
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme: switch to (dark|light)$/ })

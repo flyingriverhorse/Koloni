@@ -244,6 +244,37 @@ def test_a_programs_folder_that_holds_a_place_never_opened_stays_shut(
     assert ws.list_dir(str(programs / "App")) == [("app.cfg", "file", 12)]
 
 
+@pytest.fixture
+def system_folder(tmp_path, monkeypatch):
+    """A folder of the system's own, on every platform: one more `SYSTEM` place (Windows' come by
+    ProgramFiles, POSIX's are fixed paths), its children a plain file, a secret's name and a key."""
+    import app.workspace as workspace
+
+    folder = tmp_path / "sys"
+    (folder / "sub").mkdir(parents=True)
+    (folder / "app.cfg").write_bytes(b"setting = 1\n")
+    (folder / ".env").write_bytes(b"setting = TOKEN\n")
+    (folder / "sub" / "id_rsa").write_bytes(b"setting RSAKEY\n")
+    places = workspace._never_places
+    monkeypatch.setattr(workspace, "_never_places", lambda: (*places(), (folder, workspace.SYSTEM)))
+    return folder
+
+
+def test_a_judged_system_folder_is_listed_and_searched_its_secrets_left_out(
+    system_folder, project_dir
+):
+    """The review's M3 and probe_sys, by the path's form: once judged, a system folder is listed
+    and searched as any - a secret's name and a key file in it stay out."""
+    plain = Workspace(project_dir, also=[system_folder])
+    with pytest.raises(WorkspaceError, match="never opened"):
+        plain.list_dir(str(system_folder))
+    ws = Workspace(project_dir, also=[system_folder], judged=True)
+    assert ws.list_dir(str(system_folder)) == [("sub", "dir", None), ("app.cfg", "file", 12)]
+    # (in this process - its own is `test_a_search_of_a_file_right_in_the_home_runs_once_judged`'s)
+    found, _cut, _secrets, _big = ws._search_here("setting", str(system_folder))
+    assert [Path(path).name for path, _n, _line in found] == ["app.cfg"]
+
+
 def test_a_search_of_a_file_right_in_the_home_runs_once_judged(home, project_dir):
     """The search's own process is handed `judged` too (the review's probe_search_home)."""
     gitconfig = home / ".gitconfig"

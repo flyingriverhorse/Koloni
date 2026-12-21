@@ -805,6 +805,8 @@ class OutsideMixin:
         if over is not None and name == "run_command":
             self._noted_for(call_id, READ_ONLY, over)
         elif over is not None:
+            if ".koloni" in standing_names(target.parts):  # (K2, before any judge: `_write`'s too)
+                raise _NobodyToAsk(risk_judge.NOT_RUN.format(why=KOLONI_WRITE))
             facts = [context_fact("outside", WRITE_READ_ONLY, names=[str(over)])]
             shown = self._tool_shown(ctx, name, path, args, target)
             await self._judged(ctx, call_id, name, shown, facts, args=args)

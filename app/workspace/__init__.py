@@ -203,7 +203,7 @@ CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor)
 CLI_NEVER_WHY = "it is a CLI's login or a record of its past conversations"
 # Logins kept right in a home folder, and their copies (`.netrc.bak`): never opened (0.2.1).
 HOME_LOGINS = re.compile(
-    r"(\.claude\.json|\.vault-token|[._]netrc|\.git-credentials|\.npmrc|\.pypirc|\.pgpass"
+    r"(?s)(\.claude\.json|\.vault-token|[._]netrc|\.git-credentials|\.npmrc|\.pypirc|\.pgpass"
     r"|\.my\.cnf|\.xauthority|\.iceauthority|\.terraformrc|\.boto|\.s3cfg|\.dockercfg"
     r"|\.credentials(\.json)?|\.authinfo(\.gpg)?)([.~_-].*)?"
 )

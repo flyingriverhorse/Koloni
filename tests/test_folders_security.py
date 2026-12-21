@@ -369,6 +369,29 @@ def test_a_file_named_in_a_folder_to_read_in_does_not_make_it_writable(
     assert not (shelf / "out.md").exists()
 
 
+def test_a_write_in_a_read_in_folders_koloni_is_refused_before_any_judge(
+    judging, wait_run, project_dir, tmp_path
+):
+    """Another project's `.koloni` in a folder to read in only: refused in code (K2), no judge asked
+    and no "let through" row (as one anywhere else outside: `test_file_steps_judged`)."""
+    from tests.test_full_auto_judge import said
+
+    shelf = tmp_path / "shelf"
+    (shelf / ".koloni").mkdir(parents=True)
+    client, _model, judge, _ = judging(
+        [write(str(shelf / ".koloni" / "rules.md"), "x\n"), text("ok")], [said("fine", "Ok.")], []
+    )
+    pid = project(client, project_dir, read_in=[str(shelf)])
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=ORIGIN)
+    run = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "write the rules"}, headers=ORIGIN
+    ).json()
+    snap = wait_run(client, cid, run["run"]["id"])
+    assert "it changes .koloni" in snap["tool_calls"][0]["result"], snap["tool_calls"]
+    assert judge.calls == [] and not (shelf / ".koloni" / "rules.md").exists()
+
+
 def test_a_message_that_says_nothing_of_where_it_is_from_opens_nothing(
     make_client, wait_run, project_dir, tmp_path
 ):

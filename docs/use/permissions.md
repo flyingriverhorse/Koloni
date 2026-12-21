@@ -971,7 +971,8 @@ Its ends are the same for every model:
   a link re-pointed): not done, and the agent is told to run it again if it still needs it.
 
 The call's row in the chat says "KOLONİ saw: …" and how it ended. A change that ran is on the change record with its
-**Revert** - one in your home or a system folder too; a read cannot be taken back - what was read is at the model's
+**Revert** - one in your home or a system folder too (a CLI's settings for the whole computer you change back by
+hand); a read cannot be taken back - what was read is at the model's
 provider. A plain read outside the project the judge let through can be given again (`recall_output`), as any
 read; one of a secret, a key or a CLI's settings cannot.
 

@@ -11,6 +11,8 @@ import { OWN, contrasts, openFreshConversation, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
+// (The page `aPageChanged` writes is taken away after: the project is as the next spec finds it.)
+test.afterAll(() => rmSync(path.join(PROJECT_DIR, 'view39.html'), { force: true }))
 
 const ROOT = path.basename(PROJECT_DIR)
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
@@ -57,8 +59,8 @@ async function aPageWaits(page: Page) {
 
 // 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file in .github/ no longer waits on a card (Full auto's judge
 // decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's own
-// tools (Native), until the s3b plan's CLI requests (§1b) go to the judge too - the e2e fake has no CLI stand-in that
-// raises one, so these two wait for one, or go with that slice.
+// tools (Native) - kept out of k-yol-kartsiz by its brief; e2e's Claude stand-in follows one plan for the whole run
+// (start-backend.mjs), with no change card in it: these two wait for a second plan, or go when a CLI's change is judged.
 const WAITS_GONE = 'k-yol-kartsiz: a waiting change comes only from a CLI now - no e2e stand-in raises one'
 
 /** In the chat open, a page the agent changed - at once, on the record - opened in Workspace from its list: its diff. */

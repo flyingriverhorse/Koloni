@@ -10,6 +10,10 @@ import { contrasts, level, openFreshConversation, settled, shot } from './helper
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
+// (The pages written below are taken away after: the project is as the next spec finds it.)
+test.afterAll(() => {
+  for (const name of ['view39.html', 'move39.html']) rmSync(path.join(PROJECT_DIR, name), { force: true })
+})
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const panelOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
