@@ -308,15 +308,24 @@ def test_in_the_project_its_edit_is_on_the_ledger(make_client, wait_run, project
     assert change["status"] == "applied", change
 
 
-def test_in_the_project_reading_its_secret_file_waits_on_a_card(make_client, project_dir):
+def test_in_the_project_reading_its_secret_file_is_judged_not_carded(make_client, project_dir):
+    # (0.2.1's k-yol-kartsiz: Full auto's judge, told it is a secret - no judge model here: it ran
+    # on the agent's own reading, and its row says so)
     from tests.test_parallel import until
 
     (project_dir / ".env").write_text("OPENAI_API_KEY=sk-koloni-test-not-a-real-key\n")
     coder = [step(call("read_file", {"path": ".env"}, "r")), text("read it")]
     client, _pid, cid, _run_id = start(make_client, project_dir, coder, lead=LEAD)
-    snap = until(client, cid, lambda s: any(c["status"] == "pending" for c in s["tool_calls"]))
-    (pending,) = [c for c in snap["tool_calls"] if c["status"] == "pending"]
-    assert pending["name"] == "read_file" and pending["agent_id"] == coder_of(client, cid).id
+    snap = until(
+        client,
+        cid,
+        lambda s: any(
+            c["name"] == "read_file" and c["status"] == "succeeded" for c in s["tool_calls"]
+        ),
+    )
+    (read,) = [c for c in snap["tool_calls"] if c["name"] == "read_file"]
+    assert read["agent_id"] == coder_of(client, cid).id
+    assert read["why_asked"].startswith('KOLONİ saw: it names a file named like a secret: [".env"]')
 
 
 def test_a_second_stop_while_a_branch_holding_a_given_secret_is_saved_waits_and_leaves_nothing(

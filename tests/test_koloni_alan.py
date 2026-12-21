@@ -36,7 +36,7 @@ from app.workspace.project_view import ProjectView, standing
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import LineJudge, judge_first, looked  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_dal_takim import repo, runtime  # noqa: F401  (fixtures)
 from tests.test_git_view import run
@@ -280,12 +280,19 @@ def test_at_full_auto_a_read_of_the_settings_climbing_out_of_the_scratch_is_judg
         ".koloni/worktrees/abc/a1/tree/x.txt",
     ],
 )
-def test_at_full_auto_a_file_tool_write_into_a_tree_is_a_card(make_client, project_dir, path):
+def test_at_full_auto_a_file_tool_write_into_a_tree_never_runs(
+    make_client, wait_run, project_dir, path
+):
+    # (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's own - a code limit, as for a command)
+    from app.shell.command_facts import KOLONI_WRITE
+
     tree_in(project_dir, "worktrees")
     client, cid, _executor = probe(
         make_client, project_dir, "full_auto", write(path, "#!/bin/sh\n")
     )
-    wait_status(client, cid, "waiting_approval")
+    run_id = client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"]
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert made["status"] == "denied" and KOLONI_WRITE in made["result"], made
     assert not (project_dir / path).is_file() or (project_dir / path).read_text() != "#!/bin/sh\n"
 
 

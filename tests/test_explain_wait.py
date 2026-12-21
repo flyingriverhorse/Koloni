@@ -10,7 +10,7 @@ from app.toolbox import waits
 from tests.conftest import Gate
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import setup, write
+from tests.test_claim_scenarios import setup
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 
@@ -187,7 +187,9 @@ def test_unknown_where_the_records_say_nothing_and_words_stay_data(turn):
 
 
 def test_agents_at_work_says_it(make_client, wait_run, project_dir):
-    then = Gate()
+    # (0.2.1's k-yol-kartsiz: a change waits on a card only where a CLI's own tool made it - put on
+    # record here as one, while the Coder is held at its step)
+    then, held = Gate(), Gate()
     client, model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -199,19 +201,36 @@ def test_agents_at_work_says_it(make_client, wait_run, project_dir):
                 text("back"),
                 text("spare"),
             ],
-            # (a workflow: its change is a card at Full auto - 0.2.1: a command is never one)
-            "Coder": [step(write(".github/workflows/ci.yml", "on: push\n")), text("done")],
+            "Coder": [held.step(text("done"))],
         },
         permission_mode="full_auto",
     )
-    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+    snap = until(client, cid, lambda s: any(a["name"] == "Coder" for a in s["agents"]))
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    with client.app.state.session_factory() as session:
+        change = FileChange(
+            run_id=run_id,
+            agent_id=coder["id"],
+            tool_call_id=snap["tool_calls"][0]["id"],
+            path=".github/workflows/ci.yml",
+            kind="create",
+            before_content=None,
+            after_content="on: push\n",
+            after_sha="0" * 64,
+            origin="cli",
+        )
+        session.add(change)
+        session.commit()
+        change_id = change.id
     then.release()
     until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 3)
     told = tool_result(model.calls_of["Lead"][2], "w1")
     (row,) = [one for one in told.splitlines() if one.startswith("- Coder ")]
     said = '; waits for: the user\'s yes on its change to ".github/workflows/ci.yml" (a card); '
     assert said + "last said: " in row, row
-    (asked,) = snap["file_changes"]
-    client.post(f"/api/file-changes/{asked['id']}/reject")
+    with client.app.state.session_factory() as session:
+        session.get_one(FileChange, change_id).status = "rejected"
+        session.commit()
+    held.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

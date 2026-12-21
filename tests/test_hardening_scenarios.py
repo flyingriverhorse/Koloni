@@ -21,7 +21,7 @@ if "search_seconds" not in {field.name for field in dataclasses.fields(Settings)
 
 from app.shell.commands import matches, suggest_prefix  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
-from tests.test_agent_writes import edit, wait_status, write  # noqa: E402
+from tests.test_agent_writes import edit, write  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
 from tests.test_judge_scenarios import judging  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import begin, call, step  # noqa: E402
@@ -72,19 +72,26 @@ def relinked(project_dir, tmp_path, name="hello.py"):
     return outside, outside.read_bytes()
 
 
-def test_a_change_that_waited_is_not_applied_through_a_link_made_meanwhile(
-    make_client, project_dir, tmp_path
+def test_a_change_judged_is_not_applied_through_a_link_made_while_the_judge_looked(
+    make_client, wait_run, project_dir, tmp_path
 ):
-    # (a file that steers agents: its change waits on its card at Full auto - one under .github)
+    # (a file that steers agents: its change goes to Full auto's judge - one under .github; a link
+    # made while the judge looks is not written through - 0.2.1's k-yol-kartsiz, no card)
+    from tests.judged_helpers import LineJudge, judge_on
+
     (project_dir / ".github").mkdir()
     (project_dir / ".github/AGENTS.md").write_bytes(b"print('hi')\n")
+    box: dict = {}
+
+    def meanwhile(_line):
+        box["held"] = relinked(project_dir, tmp_path, ".github/AGENTS.md")
+
     client, _model = make_client([edit(".github/AGENTS.md", "hi", "hello"), text("done")])
-    cid, _run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    outside, held = relinked(project_dir, tmp_path, ".github/AGENTS.md")
-    answer = client.post(f"/api/file-changes/{change['id']}/approve")
-    assert answer.status_code >= 400 or answer.json()["status"] != "applied"
-    assert outside.read_bytes() == held == b"print('hi')\n"
+    judge_on(client, LineJudge(default="fine", meanwhile=meanwhile))
+    cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    outside, held = box["held"]
+    assert outside.read_bytes() == held == b"print('hi')\n", snap["tool_calls"]
 
 
 def test_a_change_is_not_taken_back_through_a_link_made_meanwhile(
