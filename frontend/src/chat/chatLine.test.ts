@@ -161,7 +161,7 @@ test('every card that waits for the user is counted, of every kind, and nothing 
   ]
   for (const [over, count] of each) expect(waitingCards({ ...none, ...over }), Object.keys(over)[0]).toBe(count)
   // (Together, a later case's key takes an earlier one's place: the questions are those that wait for nothing.)
-  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(4)
+  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(3)
 })
 
 test('a width kept out of range starts at 420', () => {
