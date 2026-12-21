@@ -12,7 +12,7 @@ from app.db.models import Conversation, FileChange, Project, Run
 from app.levels import FULL_ACCESS
 from app.shapes.schemas import FileChangeDiffOut, FileChangeOut
 from app.shapes.serialize import file_change_out
-from app.workspace import WorkspaceError, for_change, unified_diff
+from app.workspace import CliHome, WorkspaceError, for_change, unified_diff
 from app.workspace.changes import ChangeConflict, revert_change
 
 router = APIRouter(
@@ -88,9 +88,7 @@ def held_by_another(request: Request, root: str, change: FileChange) -> str | No
 
 
 # A change its chat may no longer write where it is (made at Full access, the chat lowered since).
-NOT_HERE_NOW = (
-    "not reverted: it is outside what this chat may write now - raise it to Full access first"
-)
+NOT_HERE_NOW = "not reverted: it is outside what this chat may write now"
 
 
 async def revert_one(request: Request, session: Session, change: FileChange) -> dict:
@@ -106,6 +104,8 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     ws = for_change(project.root_path, change.path, wide)
     try:  # (a place this chat may no longer write in: said so, not as a file that changed)
         ws.resolve(change.path)
+    except CliHome:
+        pass  # (a CLI's settings file: `revert_change` says it is changed back by hand)
     except WorkspaceError as exc:
         raise HTTPException(409, f"{NOT_HERE_NOW} ({exc})") from None
     try:

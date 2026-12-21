@@ -447,6 +447,15 @@ def _code() -> tuple[str, ...]:
     return tuple(sorted({_plain(form) for one in real for form in (one, _short(one))}))
 
 
+@functools.cache
+def _interpreters() -> frozenset[str]:
+    """The Python KOLONİ runs on, as `_plain` spells it: running it by its full path reaches no
+    more of KOLONİ than a bare `python` on a PATH that holds it does (what it then runs is read
+    as any line) - its venv's other files stay KOLONİ's own."""
+    found = {sys.executable, getattr(sys, "_base_executable", "") or sys.executable}
+    return frozenset(_plain(form) for one in found for form in (one, os.path.realpath(one)))
+
+
 def _first(landed: str, top: str) -> str | None:
     """The first part of a path below `top` ("" for `top` itself), None where it is not in it."""
     if landed == top:
@@ -464,6 +473,8 @@ def kept(
     runtime root, a copy), a path in the same folder of it as the line. By its words; a link is
     the caller's (`command_facts._lands_in_own`)."""
     landed = _plain(path)
+    if landed in _interpreters():
+        return False
     here = _plain(os.path.abspath(root)) if root is not None else None
     roots = _roots(_configured(runtime))
     for top in (*_code(), *roots):

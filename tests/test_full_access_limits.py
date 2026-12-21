@@ -7,6 +7,7 @@ tools at Full access; (S3) a list of a folder above KOLONİ's runtime is no refu
 places passed by; a CLI's question too long for a card runs where no card is shown."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -89,6 +90,15 @@ def test_a_project_beside_kolonis_folder_and_ordinary_lines_stay_free(places, li
     root, runtime = places
     said_ = line.format(repo=REPO_ROOT, rt=runtime)
     assert limit(said_, root, runtime) == "", said_
+
+
+def test_the_python_koloni_runs_on_runs_a_script_its_venv_stays_kept(places):
+    """Running KOLONİ's own interpreter by its full path reaches no more of KOLONİ than a bare
+    `python` does; its venv's other files are KOLONİ's own."""
+    root, runtime = places
+    assert limit(f"'{sys.executable}' check.py", root, runtime) == ""
+    if Path(sys.executable).is_relative_to(REPO_ROOT):  # (a venv in the checkout: here, not CI's)
+        assert limit(f"cat '{Path(sys.executable).parent}/activate'", root, runtime) == OWN_LIMIT
 
 
 def test_a_working_copy_in_the_runtime_root_works_in_itself(places):
