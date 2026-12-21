@@ -6,23 +6,22 @@ failures apart: a clock time, a duration, a process number (`_NOISE`); every oth
 does - another test, another count, another exit code is another failure. A change of the
 agent's own that went on record (not a sibling's), a command of the agent's that
 succeeded, a sub-agent opened or a message sent starts every count again: something moved, and
-trying again is a new try. What is counted is a fact, said as one; nothing here judges. An
-agent going round in circles (`going_round`) - every agent, the Orchestrator,
-which counts no steps, and each sub-agent - is told once, then stopped: the same failure
-STOP_AT times, or IDLE_STOP calls in a row that each repeat a call with the result it had since
-something last moved. For that count less moves (`moved`): a change of its own on record, an
-agent opened, a message to one it had not written to of late - not a command that succeeded,
-which is judged by what it said like any call."""
+trying again is a new try. What is counted is a fact, said as one; nothing here judges and
+nothing here stops an agent. One that goes on repeating (`going_round`) - the same failure
+AGAIN_AT times, IDLE_AT calls in a row that each repeat a call with the result it had since
+something last moved, or its same message AGAIN_AT times - is told so once more, and so is its
+opener: what to do is theirs. For the IDLE_AT count less moves (`moved`): a change of its own
+on record, an agent opened, a message to one it had not written to of late - not a command that
+succeeded, which is judged by what it said like any call."""
 
 import json
 import os
 import re
 
 SIGN_AT = 3  # the agent, the one who opened it and the user are told from here on
-STOP_AT = 5  # the same failure this often: told once, then stopped (`going_round`)
-# An agent's calls in a row that brought nothing new, which stop it -
-# twice STOP_AT: it is told of a repeat from SIGN_AT on, and has calls left to change course.
-IDLE_STOP = 10
+AGAIN_AT = 5  # the same failure or message this often: told once more (`going_round`)
+# An agent's calls in a row that brought nothing new, told once more: twice AGAIN_AT.
+IDLE_AT = 10
 # A message to one of the last this many it wrote to is no move.
 RECENT = 3
 IDLE = (
@@ -62,7 +61,7 @@ def same_error(error: str) -> str:
 
 def sign(kind: str, tool: str, count: int) -> dict:
     """The sign of a count that reached `SIGN_AT`: its kind, how often, and what is said of it -
-    "same_message" (no `tool`) as its stop says it (`going_round`)."""
+    "same_message" (no `tool`) as `going_round` says it too."""
     if kind == "same_message":
         return {"kind": kind, "count": count, "text": f"it {SAID.format(count=count)}."}
     said = (FAILED if kind == "same_failure" else SAME).format(count=count)
@@ -73,19 +72,6 @@ def sign(kind: str, tool: str, count: int) -> dict:
         "text": f"{tool} {said}, with no change of this turn on record and no command of "
         "its own succeeding in between.",
     }
-
-
-def stopped(text: str) -> str:
-    """Why the work of an agent in a turn nobody watches ended."""
-    return f"stopped: {text} Nobody watches this turn, so this agent's work ends here."
-
-
-CIRCLING = "stopped going round in circles: "
-
-
-def circling(text: str) -> str:
-    """Why the work of the Orchestrator, which counts no steps, ended."""
-    return f"{CIRCLING}{text}"
 
 
 class Counts:
@@ -175,20 +161,16 @@ class Counts:
         self._wrote_to = [*(one for one in self._wrote_to if one != name), name][-RECENT:]
 
     def going_round(self, found: dict | None) -> str | None:
-        """Why the agent goes round in circles, from the sign its call just reached (`found`) and
-        its counts: the same failure STOP_AT times, IDLE_STOP calls in a row that brought
-        nothing new since something moved, or its same message STOP_AT times (`said`); None
-        where it does not."""
-        if found is not None and found["kind"] == "same_failure" and found["count"] >= STOP_AT:
+        """What the agent goes on repeating, from the sign its call just reached (`found`) and its
+        counts: the same failure AGAIN_AT times, IDLE_AT calls in a row that brought nothing new
+        since something moved, or its same message AGAIN_AT times (`said`); None where it does
+        not. A fact: nothing is stopped for it."""
+        if found is not None and found["kind"] == "same_failure" and found["count"] >= AGAIN_AT:
             return found["text"]
-        if self.idle >= IDLE_STOP:
+        if self.idle >= IDLE_AT:
             return IDLE.format(count=self.idle)
         count = self._said[1]
-        return sign("same_message", "", count)["text"] if count >= STOP_AT else None
-
-    def same_failure(self) -> bool:
-        """Whether a call failed the same way STOP_AT times since its count last started."""
-        return any(k[0] == "same_failure" and n >= STOP_AT for k, (_s, n) in self._seen.items())
+        return sign("same_message", "", count)["text"] if count >= AGAIN_AT else None
 
     def missed_edit(self, arguments: str) -> str:
         """An edit_file that failed, counted by its file: from the third, what to do

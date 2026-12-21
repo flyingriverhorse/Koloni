@@ -152,11 +152,8 @@ class AtWorkMixin:
         self._word_spoken: dict[str, dict | None] = {}
         # By turn, the messages left (`message_modes`) no turn of their receiver's took up yet.
         self._left: dict[str, set[str]] = {}
-        # `LimitsMixin`'s: the agents KOLONİ's loop guard or idle clock stopped, with why;
-        # by turn, how many of each role it so stopped (`_koloni_stop`); and since when nothing of
-        # each agent's work moved by its own clock (`_agent_moved`).
-        self._koloni_stopped: dict[str, str] = {}
-        self._stopped_roles: dict[str, Counter[str]] = {}
+        # `LimitsMixin`'s: since when nothing of each agent's work moved by its own clock
+        # (`_agent_moved`).
         self._agent_stamps: dict[str, datetime] = {}
         # The chat -> its turn whose message asked for candidates, while it runs
         # (`ChatRowsMixin._wish_begins`).
@@ -453,10 +450,10 @@ class AtWorkMixin:
         the user's Stop and KOLONİ's at one moment), STOP_NOT_SPAWNED (with no `by`: KOLONİ's look,
         or one not opened with spawn_agent - gone on with by message: the turn's Stop stops it), or
         STOP_ASKED (no work of its own under way, `_own_work`: its card waits for the user, or it
-        works on a message). `failed` (`_agent_due`): KOLONİ's own stop - it ends failed with that
-        why, which only its opener hears (its report), not cancelled; of an idle agent (no helper at
-        work, no card: `_agent_busy`), so not halted - its report keeps the advice, as a loop
-        guard's stop does."""
+        works on a message). `failed` (`_agent_due`, an idle agent that works on after its
+        answer): KOLONİ's own stop - it ends failed with that why, which only its opener hears (its
+        report), not cancelled; of an idle agent (no helper at work, no card: `_agent_busy`), so
+        not halted."""
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
@@ -497,11 +494,10 @@ class AtWorkMixin:
         if work is None:
             return STOP_ASKED.format(name=agent.name)
         why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
-        if failed is not None:  # (on record as KOLONİ's own stop, marked and counted)
-            self._koloni_stop(cid, agent_id, failed)
-        else:  # (its end on record is no stop of KOLONİ's, if one came before: not marked)
-            self._koloni_stopped.pop(agent_id, None)
-            self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
+        if failed is not None:  # (on record as KOLONİ's own stop)
+            self._set_agent(cid, agent_id, stopped_by_koloni=True)
+        else:
+            self._halt(agent.run_id, [agent_id], why)  # (its helpers too)
             self._stop_after(agent_id, agent.name, (cid, agent.run_id), by)  # (its line)
         work.cancel()
         if by is None and failed is None:
@@ -828,7 +824,6 @@ class AtWorkMixin:
         words no step read - a Stop, a failure, a turn that never came to its loop - each go on
         in a turn of their own (`_requeue`); a word about an agent its note was not read of is
         said in the chat. Never raises: the rest of the turn's end goes on."""
-        self._stopped_roles.pop(run_id, None)  # (the turn's count of stops: whatever fails below)
         try:
             # (Shut for good: a second Stop may leave the turn before it is on record as over.)
             # shortcut: a turn's id stays in the set for KOLONİ's life - drop it once the turn is
@@ -848,7 +843,7 @@ class AtWorkMixin:
             }
             self._listening -= mine
             for agent_id in mine:
-                for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
+                for kept in (self._stopped_one, self._seen_by, self._did):
                     kept.pop(agent_id, None)
             if cid:
                 for _note, name, words in unread:
@@ -1393,12 +1388,11 @@ class AtWorkMixin:
         return "\n".join(lines)
 
     def _at_work_marks(self: "AgentRunner", session, one: Agent) -> str:
-        """agents_at_work: after an agent's line, only where true - the sign the loop guard
-        counts against it, while it stands in its counts (`signs.Counts`): from the third repeat
-        until its work changes something (a file of its own, a command that passes, a write, an
-        agent opened, a message sent) or the guard's word starts its counts again; more reads
-        alone, new ones too, do not clear it - and the minutes nothing of its work moved by its
-        own clock (`_idle_for`), which says whether it is stuck now."""
+        """agents_at_work: after an agent's line, only where true - the sign KOLONİ counts of it,
+        while it stands in its counts (`signs.Counts`): from the third repeat until its work
+        changes something (a file of its own, a command that passes, a write, an agent opened, a
+        message sent); more reads alone, new ones too, do not clear it - and the minutes nothing
+        of its work moved by its own clock (`_idle_for`), which says whether it is stuck now."""
         stand = [
             getattr(of.get(one.id), "_standing", None) for of in (self._counts, self._own_counts)
         ]

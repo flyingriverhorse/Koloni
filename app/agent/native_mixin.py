@@ -38,7 +38,7 @@ from app.db.settings_models import app_settings
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.limits import CLI_HOMES
-from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, ToolCallRequest
+from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
 from app.llm.model_native import (
     COPILOT_SESSIONS,
     PATCH_MAY_RUN,
@@ -133,9 +133,6 @@ REPORT_SCHEMA = {
         },
     },
 }
-
-# How a native Orchestrator ends where its loop guard stopped it after its work landed.
-LANDED_NATIVE = "stopped going round in circles after this answer's work was in the project"
 
 
 class NativeMixin:
@@ -792,15 +789,14 @@ class NativeMixin:
         finally:
             async with watch.looking:
                 await asyncio.to_thread(view.changes)  # taken in, not reported
-        if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
-            # (A stop of KOLONİ's own: the CLI's session ends with it.) shortcut: a native
-            # Orchestrator's guard stop after its work landed still ends failed (KOLONİ's
-            # line says so, `_circled`); end it completed too if that is seen.
-            raise OwnStop(end[1] or LANDED_NATIVE)
         # The only way anything reaches it while it works: with the result of a
         # tool it asked KOLONİ for. If it asks for none, it is handed nothing - and
         # is not told either that a fact it was given no longer stands.
-        notes = self._deliver(ctx) + self._no_longer_given(ctx)
+        notes = (
+            self._deliver(ctx)
+            + self._no_longer_given(ctx)
+            + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
+        )
         return status == "succeeded", "\n\n".join([output, *notes])
 
     def _native_work_door(

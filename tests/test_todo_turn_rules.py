@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from app.db.models import Role
 from tests.test_backlog import setup, task_turn
-from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import give, server
@@ -87,21 +86,17 @@ def test_a_try_again_is_offered_the_chats_mcp_tools(make_client, project_dir, tm
     assert any(name.startswith("fake__") for name in names[0])
 
 
-def test_a_try_again_going_round_asks_the_user_as_the_chats_turn_does(make_client, project_dir):
-    # (A night's rule ended it with why, nobody asked: K-r135. Now a card waits in the chat - and
-    # the task is not stuck meanwhile. B-413's stop where nothing moves still holds, unasked.)
-    from tests.kept_helpers import answer, asked
+def test_a_try_again_going_round_is_told_and_ends_as_the_chats_turn_does(make_client, project_dir):
+    # (A night's rule ended it with why, nobody asked: K-r135; then a card asked the user. Since
+    # 18 Dec 2026 nothing asks or stops it: the Orchestrator is told what it repeats, and goes on.)
     from tests.test_b413 import LOOP, circles
-    from tests.test_parallel import until as until_snap
 
-    client, _model = make_client([*circles(3 * LOOP), text("never said")])
+    client, _model = make_client([*circles(3 * LOOP), text("found nothing")])
     pid, (a,) = setup(client, project_dir, "a")
     cid = chat_of(client, pid, "full_auto")
     task_turn(client, cid, a)
-    card = asked(until_snap(client, cid, asked, timeout=60))
-    assert task(client, a)["status"] == "doing"
-    answer(client, card, "Stop here")
-    until(lambda: task(client, a)["status"] != "doing")
+    (run,) = ended(client, cid, 1)
+    assert (run["status"], snap(client, cid)["questions"]) == ("completed", []), run
 
 
 def test_a_try_agains_orchestrator_model_is_the_chats_own(claude_app, project_dir):  # noqa: F811

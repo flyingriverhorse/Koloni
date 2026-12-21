@@ -161,7 +161,6 @@ class _Transcript:
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
         self.opened = 0  # (the steps it took)
-        self.last_word = False  # (its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
         self._theirs: object = None
@@ -177,12 +176,8 @@ class _Transcript:
         """Open a streaming assistant message and return its id; for a session's step, first
         hold it to its limits (`SessionStop` where one is reached)."""
         runner, ctx = self._runner, self._ctx
-        # (More text after a call, in one message of the model: counted with the call. Its last
-        # word after the loop guard stopped it: not held to its role's limits - only to the
-        # turn's own, as any step: `_last_word`.)
-        if self._calls is None and self.last_word:
-            runner._hold_to_limit(ctx)
-        elif self._calls is None:
+        # (More text after a call, in one message of the model: counted with the call.)
+        if self._calls is None:
             if self._held:
                 # A session's messages are steps, each held to its role's tokens. (With its own
                 # tools they are not.)
