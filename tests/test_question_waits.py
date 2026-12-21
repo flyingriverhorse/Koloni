@@ -191,8 +191,11 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
         cid, run_id = native_start(client, project_dir, provider)
         until(client, cid, lambda s: s["questions"], timeout=30)
         go.touch()
-        snap = waits_for_the_user(client, cid, runs)
-        assert calls(snap) == [("ask_user", "running"), ("post_note", "denied")]
+        waits_for_the_user(client, cid, runs)
+        # (the refused call is put on record a moment after the turn waits: waited for, never read
+        # once - Linux 3.12 CI saw the question alone)
+        left = [("ask_user", "running"), ("post_note", "denied")]
+        snap = until(client, cid, lambda s: calls(s) == left, timeout=10)
         answer(client, snap["questions"][0], "median")
         # Started again: the run is not over under its work.
         until(client, cid, lambda s: _runs_of(runs) == ["start", "end", "start"], timeout=30)
