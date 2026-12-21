@@ -1076,3 +1076,38 @@ def test_an_answer_with_no_call_of_koloni_s_is_no_try(make_client, wait_run, pro
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["error"] == FAILED  # (told, and with no call of KOLONİ's)
     assert model.calls_of["Coder"][1][-1]["content"] == "Reviewer replied:\n\nIt looked fine."
+
+
+def test_an_agent_given_nothing_has_an_empty_list_whatever_was_there(
+    make_client, wait_run, project_dir
+):
+    from app.db.models import Agent
+    from tests.conftest import Gate
+    from tests.test_parallel import until
+
+    # (Two opened at once under one place: the one in line is given something before it starts.)
+    gate = Gate()
+    both = step(
+        call("spawn_agent", {"role": "Coder", "task": "c"}, "s1"),
+        call("spawn_agent", {"role": "Reviewer", "task": "r"}, "s2"),
+    )
+    client, _model = make_client(
+        {
+            "Lead": [both, text("l")],
+            "Coder": [gate.step(text("c"))],
+            "Reviewer": [gate.step(text("r"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=1)
+    gate.wait_partial()
+    # (the other, in line for the turn's one place, has not started)
+    snap = until(
+        client, cid, lambda s: any(a["depth"] and a["status"] == "queued" for a in s["agents"])
+    )
+    (kid,) = [a for a in snap["agents"] if a["depth"] and a["status"] == "queued"]
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, kid["id"]).facts_given = ["left-over"]
+        session.commit()
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert [a["facts_given"] for a in snap["agents"]] == [[], [], []]
