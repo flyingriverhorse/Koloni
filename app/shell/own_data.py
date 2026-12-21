@@ -30,7 +30,7 @@ import glob
 import os
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from app.config import REPO_ROOT
@@ -302,11 +302,13 @@ def _variable_held(text: str) -> bool:
 def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str, str | None]]:
     """Each word of a line's parts as the shell may open it (`_spellings`; a quoted text that holds
     words one word, `as_shell_splits`), with where it lands - joined to where its part works (`root`
-    and each `cd` wherever it stands, to where that `cd` really lands: `_really`; None: a relative
-    word where neither is known) - as (part, the word as written, as spelt, landing); and after each
-    `cd`, (part, "", "", the folder it moves to). Blocking. Where the line is read
-    whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read too - a
-    quoted path with a space: `builtin cd "<root>"; cat data/*`."""
+    and each `cd` wherever it stands; None: a relative word where neither is known) - as (part, the
+    word as written, as spelt, landing); and after each `cd`, (part, "", "", the folder it moves
+    to). After a `cd` the part works both in the folder as written and where it really is
+    (`_really`): a shell resolves a later `..` by the one or the other (Windows' by the written
+    path, `cd l1; type ..\\..\\x`), so each landing is yielded for both. Blocking. Where the line
+    is read whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read
+    too - a quoted path with a space: `builtin cd "<root>"; cat data/*`."""
     read = as_shell_splits(line, keep=True)
     readings = (
         [read] if read != line else [line, QUOTED.sub(lambda f: f[0].translate(_MARKS), line)]
@@ -315,11 +317,16 @@ def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, 
         yield from _places_of(reading, root, own)
 
 
+# The most folders a part is read in after `cd`s (`_places_of`: as written and as it really is).
+MOST_HERES = 8
+
+
 def _places_of(
     line: str, root: Path | None, own: str
 ) -> Iterator[tuple[str, str, str, str | None]]:
     """`_places` of one reading of a line."""
-    here = os.path.abspath(root) if root is not None else None
+    # (where the part works: as written, and where it really is - each `cd` adds the second)
+    heres: Sequence[str | None] = [os.path.abspath(root) if root is not None else None]
     # (sh's escaped space - `My\\ Koloni` - is a space of the word's own, as a quoted one is)
     marked = line.replace("\\ ", " ".translate(_MARKS))
     for part in _PARTS.split(marked):
@@ -328,13 +335,18 @@ def _places_of(
                 path = spelt.translate(_UNMARKS)  # (a quoted path with a space: one path)
                 if sys.platform == "win32":  # (Windows trims a name's trailing spaces: `"data "`)
                     path = re.sub(r" +(?=[\\/]|$)", "", path)
-                known = here is not None or os.path.isabs(path)
-                yield part, word, spelt, os.path.join(here or "", path) if known else None
-        if here is not None and (moved := _CD.match(part)):
-            here = _really(os.path.join(here, _spellings(moved[1], own)[0].translate(_UNMARKS)))
-            yield part, "", "", here
-        elif here is not None and _CD_HOME.match(part):
-            here = home_of("~")
+                for here in heres:
+                    known = here is not None or os.path.isabs(path)
+                    yield part, word, spelt, os.path.join(here or "", path) if known else None
+        if heres[0] is not None and (moved := _CD.match(part)):
+            to = _spellings(moved[1], own)[0].translate(_UNMARKS)
+            written = [os.path.join(here or "", to) for here in heres]
+            # shortcut: at most MOST_HERES readings - a chain of `cd`s through links is cut there
+            heres = list(dict.fromkeys([*written, *map(_really, written)]))[:MOST_HERES]
+            for here in heres:
+                yield part, "", "", here
+        elif heres[0] is not None and _CD_HOME.match(part):
+            heres = [home_of("~")]
 
 
 def reaches(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
