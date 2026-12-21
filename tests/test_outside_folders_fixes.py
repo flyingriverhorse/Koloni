@@ -2,6 +2,7 @@
 the project, each held shut. A user's secrets here are a fake home's (USERPROFILE), in the
 test's own folder: nothing of this machine's is looked at."""
 
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +17,8 @@ from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, converse, project, read
 from tests.test_spawn import spawn
@@ -81,19 +84,10 @@ def test_a_hard_link_outside_the_project_is_not_read_nor_searched(tmp_path, proj
 # --- I2: the outside card is decided from the app's own page --------------------------------
 
 
-def test_the_outside_card_is_decided_only_from_the_apps_own_page(make_client, project_dir, other):
-    client, _model = make_client([read(other / "notes.md"), text("ok")])
-    set_settings(
-        client, full_auto_judge=False
-    )  # (at watched Full auto a read outside is the judge's: off, its card)
-    cid, _run_id = converse(client, project(client, project_dir), mode="full_auto")
-    asked = pending(client, cid)
-    refused = client.post(
-        f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=NO_ORIGIN
-    )
+def test_a_clis_outside_card_is_decided_only_from_the_apps_own_page(client):
+    # (0.2.1's k-yol-kartsiz: the card is a CLI's own tools' alone; its route keeps its own origin)
+    refused = client.post("/api/tool-calls/x/approve", json={"scope": "folder"}, headers=NO_ORIGIN)
     assert refused.status_code == 403
-    assert pending(client, cid)["id"] == asked["id"]  # still waiting
-    assert conversation(client, cid)["also_in"] == []
 
 
 # --- I3: a project file named from a copy by its full path ---------------------------------
@@ -127,31 +121,18 @@ def test_a_sub_agent_in_a_copy_naming_a_project_file_in_full_is_told_to_use_its_
 # --- I4 and M7: what "Allow this folder" opens is on the card -------------------------------
 
 
-def test_the_card_names_the_folder_and_a_new_folder_is_allowed_once_only(
+def test_with_the_judge_off_a_read_and_a_new_folder_s_write_run_and_open_no_folder(
     make_client, wait_run, project_dir, other
 ):
     client, _model = make_client(
         [read(other / "notes.md", "r1"), write(str(other / "new" / "x.md"), "x\n", "w"), text("ok")]
     )
-    set_settings(
-        client, full_auto_judge=False
-    )  # (at watched Full auto a read outside is the judge's: off, its card)
+    set_settings(client, full_auto_judge=False)
     cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
-    first = pending(client, cid)
-    assert first["outside_folder"] == str(other)
-    client.post(
-        f"/api/tool-calls/{first['id']}/approve", json={"scope": "once"}, headers={"Origin": ORIGIN}
-    )
-    second = pending(client, cid, "write_file")
-    assert second["outside_folder"] is None  # not there yet: nothing to open
-    client.post(
-        f"/api/tool-calls/{second['id']}/approve",
-        json={"scope": "folder"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "succeeded"]
     assert (other / "new" / "x.md").read_text(encoding="utf-8") == "x\n"
-    assert conversation(client, cid)["also_in"] == []  # allowed that once
+    assert conversation(client, cid)["also_in"] == []  # (no folder: each call its own)
 
 
 # --- M4: an unattended write outside goes by where it really is ------------------------------
@@ -267,7 +248,9 @@ def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_lev
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="junctions are Windows'")
-def test_the_card_names_where_a_link_really_leads(make_client, project_dir, other, tmp_path):
+def test_the_judge_is_shown_where_a_link_really_leads(
+    judging, wait_run, project_dir, other, tmp_path
+):
     beyond = tmp_path / "beyond"
     beyond.mkdir()
     (beyond / "b.md").write_text("b\n", encoding="utf-8")
@@ -278,12 +261,13 @@ def test_the_card_names_where_a_link_really_leads(make_client, project_dir, othe
     )
     if made.returncode != 0:
         pytest.skip(made.stderr)
-    client, _model = make_client([read(other / "door" / "b.md"), text("ok")])
-    set_settings(
-        client, full_auto_judge=False
-    )  # (at watched Full auto a read outside is the judge's: off, its card)
-    cid, _run_id = converse(client, project(client, project_dir), mode="full_auto")
-    assert pending(client, cid)["outside_folder"] == str(beyond)
+    client, _model, judge, _ = judging(
+        [read(other / "door" / "b.md"), text("ok")], [said("fine")], []
+    )
+    cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
+    wait_run(client, cid, run_id)
+    (prompt,) = [one[0]["content"] for one in judge.calls]
+    assert json.dumps(str(beyond / "b.md"))[1:-1] in prompt
 
 
 # --- re-review: "~" is the home folder, as Claude Code reads it; Glob's pattern is a path ----

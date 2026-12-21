@@ -1,22 +1,23 @@
 """K-ev-klasoru: a file in a CLI's own folder in the home folder (~/.codex, ~/.claude, ~/.copilot,
-~/.gemini) is read and written by KOLONİ's file tools on a card, every time and at every level,
-and never where nobody watches; its logins and past conversations never, card or not. A temporary
-home folder only: no real one is looked at."""
+~/.gemini) is read and written by KOLONİ's file tools one call at a time, on Full auto's judge's
+word, told it is that CLI's settings for the whole computer (0.2.1's k-yol-kartsiz: no card); its
+logins and past conversations never, judged or not. A temporary home folder only: no real one is
+looked at."""
 
 import json
 import sys
-import time
 
 import pytest
 
 from app.shell.commands import names_standing
-from app.workspace import CLI_HOME_CARD, CliHome, Workspace, WorkspaceError
+from app.workspace import CLI_HOME_FACT, CLI_HOME_WRITE, CliHome, Workspace, WorkspaceError
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_folders import start
 from tests.test_folders_security import variants
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import (
-    ORIGIN,
     conversation,
     junction,
     project,
@@ -24,7 +25,8 @@ from tests.test_outside_folders_scenarios import (
 )
 from tests.test_plain_chat_scenarios import plain, say
 
-CARD = CLI_HOME_CARD.format(cli="Codex")
+FACT = CLI_HOME_FACT.format(cli="Codex")
+WRITE_FACT = CLI_HOME_WRITE.format(cli="Codex")  # (a write: nothing of it is shown)
 KEY = "sk-e2e1234567890abcdefghij"
 NEVER = [
     ".codex/auth.json",
@@ -48,73 +50,47 @@ def home(tmp_path, monkeypatch):
     return home
 
 
-def until(client, cid, seen):
-    for _ in range(250):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if seen(snap):
-            return snap
-        time.sleep(0.02)
-    raise AssertionError(f"never seen: {snap['tool_calls']}")
+def prompts(judge):
+    return [one[0]["content"] for one in judge.calls]
 
 
-def pending(snap):
-    return [t for t in snap["tool_calls"] if t["status"] == "pending"]
-
-
-def decide(client, call, word):
-    said = (
-        client.post(f"/api/tool-calls/{call['id']}/reject", headers={"Origin": ORIGIN})
-        if word == "reject"
-        else client.post(
-            f"/api/tool-calls/{call['id']}/approve",
-            json={"scope": word},
-            headers={"Origin": ORIGIN},
-        )
-    )
-    assert said.status_code == 200, said.text
-
-
-def test_a_read_there_is_a_card_every_time_at_full_auto_and_allow_this_folder_is_no_leave(
-    make_client, wait_run, project_dir, home
+def test_a_read_there_is_judged_told_it_is_the_clis_settings_and_opens_no_folder(
+    judging, wait_run, project_dir, home
 ):
     config = (home / ".codex" / "config.toml").resolve()
-    client, _model = make_client([read(config, "r1"), read(config, "r2"), text("ok")])
+    client, _model, judge, _ = judging(
+        [read(config, "r1"), read(config, "r2"), text("ok")], [said("fine")], []
+    )
     cid, run_id = start(client, project(client, project_dir))
-    (asked,) = pending(until(client, cid, pending))
-    assert (asked["why_asked"], asked["outside_folder"]) == (CARD, str(config))
-    decide(client, asked, "folder")  # (no folder is put on any list by this card)
-    snap = until(client, cid, lambda s: len(pending(s)) == 1 and len(s["tool_calls"]) == 2)
-    first, again = snap["tool_calls"]
-    assert first["status"] == "succeeded" and "model = 'o'" in first["result"]
-    assert again["why_asked"] == CARD
+    first, again = wait_run(client, cid, run_id)["tool_calls"]
+    assert first["status"] == again["status"] == "succeeded" and "model = 'o'" in first["result"]
+    (prompt,) = prompts(judge)  # (the same read in one answer: asked once)
+    assert f"- {FACT}\n" in prompt and first["why_asked"].startswith(f"KOLONİ saw: {FACT}")
     assert (conversation(client, cid)["read_in"], conversation(client, cid)["also_in"]) == ([], [])
-    decide(client, again, "reject")
-    assert wait_run(client, cid, run_id)["tool_calls"][1]["status"] == "denied"
 
 
-@pytest.mark.parametrize("word", ["once", "reject"])
-def test_a_write_there_is_a_card_then_its_change_even_at_full_auto(
-    make_client, wait_run, project_dir, home, word
+@pytest.mark.parametrize("verdict", ["fine", "risky"])
+def test_a_write_there_is_judged_once_told_what_it_is(
+    judging, wait_run, project_dir, home, verdict
 ):
     config = home / ".codex" / "config.toml"
-    client, _model = make_client([write(str(config), "model = 'n'\n"), text("ok")])
+    client, _model, judge, _ = judging(
+        [write(str(config), "model = 'n'\n"), text("ok")], [said(verdict)], []
+    )
     cid, run_id = start(client, project(client, project_dir))
-    (asked,) = pending(until(client, cid, pending))
-    assert asked["why_asked"] == CARD
-    decide(client, asked, word)
-    if word == "once":  # (.codex stands over later turns: its change is a card of its own)
-        (change,) = until(client, cid, lambda s: s["file_changes"])["file_changes"]
-        assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
+    (prompt,) = prompts(judge)  # (one judgement: outside, and that CLI's settings)
+    assert f"- {WRITE_FACT}\n" in prompt and "it names a path outside the project" in prompt
     held = config.read_text(encoding="utf-8")
-    assert held == ("model = 'n'\n" if word == "once" else "model = 'o'\n")
-    assert snap["tool_calls"][0]["status"] == ("succeeded" if word == "once" else "denied")
+    assert held == ("model = 'n'\n" if verdict == "fine" else "model = 'o'\n")
+    assert snap["tool_calls"][0]["status"] == ("succeeded" if verdict == "fine" else "denied")
 
 
-def test_a_key_in_such_a_file_is_hidden_from_the_model(make_client, wait_run, project_dir, home):
-    client, model = make_client([read(home / ".codex" / "keyed.toml"), text("ok")])
+def test_a_key_in_such_a_file_is_hidden_from_the_model(judging, wait_run, project_dir, home):
+    client, model, _judge, _ = judging(
+        [read(home / ".codex" / "keyed.toml"), text("ok")], [said("fine")], []
+    )
     cid, run_id = start(client, project(client, project_dir))
-    decide(client, pending(until(client, cid, pending))[0], "once")
     snap = wait_run(client, cid, run_id)
     assert "model = 'o'" in snap["tool_calls"][0]["result"]
     assert KEY not in json.dumps(snap) and KEY not in json.dumps(model.calls)
@@ -133,32 +109,26 @@ def test_a_key_in_such_a_file_is_hidden_from_the_model(make_client, wait_run, pr
     ],
 )
 def test_in_a_project_chat_a_tilde_is_the_home_folder_not_a_folder_of_the_project(
-    make_client, wait_run, project_dir, home, named
+    judging, wait_run, project_dir, home, named
 ):
-    client, _model = make_client([read(named), text("ok")])
+    client, _model, judge, _ = judging([read(named), text("ok")], [said("fine")], [])
     cid, run_id = start(client, project(client, project_dir))
-    (asked,) = pending(until(client, cid, pending))
-    assert (asked["why_asked"], asked["outside_folder"]) == (
-        CARD,
-        str((home / ".codex" / "config.toml").resolve()),
-    )
-    decide(client, asked, "once")
     assert "model = 'o'" in wait_run(client, cid, run_id)["tool_calls"][0]["result"]
+    (prompt,) = prompts(judge)
+    assert f"- {FACT}\n" in prompt
     assert not (project_dir / "~").exists()
 
 
-def test_a_write_to_gemini_s_settings_shows_its_change_at_full_auto_and_cannot_be_undone_here(
-    make_client, wait_run, project_dir, home
+def test_a_write_to_gemini_s_settings_is_on_record_and_cannot_be_undone_here(
+    judging, wait_run, project_dir, home
 ):
     settings = home / ".gemini" / "settings.json"
-    client, _model = make_client([write(str(settings), "{}\n"), text("ok")])
+    client, _model, _judge, _ = judging(
+        [write(str(settings), "{}\n"), text("ok")], [said("fine")], []
+    )
     cid, run_id = start(client, project(client, project_dir))
-    decide(client, pending(until(client, cid, pending))[0], "once")
-    (change,) = until(client, cid, lambda s: s["file_changes"])["file_changes"]
-    assert change["status"] == "proposed" and not settings.exists()  # (a diff card: Full auto too)
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
-    wait_run(client, cid, run_id)
-    assert settings.read_text(encoding="utf-8") == "{}\n"
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
+    assert change["status"] == "applied" and settings.read_text(encoding="utf-8") == "{}\n"
     undone = client.post(f"/api/file-changes/{change['id']}/revert")
     assert undone.status_code == 409 and "can't be undone here" in undone.text
     assert settings.exists()
@@ -169,15 +139,18 @@ def test_a_command_that_writes_gemini_s_or_copilot_s_settings_is_asked_at_every_
     assert names_standing(f"echo x > %USERPROFILE%\\{folder}\\settings.json") == folder
 
 
-def test_a_chat_with_no_folder_reads_it_with_a_tilde_on_the_same_card(make_client, wait_run, home):
-    client, _model = make_client([read("~/.codex/config.toml"), text("ok")])
+def test_a_chat_with_no_folder_reads_it_with_a_tilde_judged_told_both(judging, wait_run, home):
+    from app.judge.outside_read import NO_FOLDER
+
+    client, _model, judge, _ = judging(
+        [read("~/.codex/config.toml"), text("ok")], [said("fine")], []
+    )
     cid = plain(client, permission_mode="full_auto")
     run_id = say(client, cid)
-    (asked,) = pending(until(client, cid, pending))
-    assert asked["why_asked"] == CARD
-    decide(client, asked, "once")
     (tool,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert tool["status"] == "succeeded" and "model = 'o'" in tool["result"]
+    assert tool["status"] == "succeeded" and "model = 'o'" in tool["result"], tool["result"]
+    (prompt,) = prompts(judge)
+    assert f"- {FACT}\n" in prompt and f"- {NO_FOLDER}\n" in prompt
 
 
 @pytest.mark.parametrize("name", NEVER)

@@ -11,7 +11,10 @@ way, and where that ends.
 
 - **Full auto** is the one level since 0.2.1 (**Auto-edit files**, which held every command for your card,
   is gone). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
-  added unless you open a path on its card - or, for a read, the judge lets it through: that is held by code.
+  added unless Full auto's judge lets a step outside through; since 0.2.1 (`k-yol-kartsiz`) none of them waits
+  on a card - a read or a change outside, a secret file, a file that steers agents, a CLI's settings file each go
+  to the judge, told so ([A file step outside the ordinary](../use/permissions.md#a-file-step-outside-the-ordinary)).
+  What KOLONİ never opens is held by code.
 - **No command waits on a card** (since 0.2.1). A command's **line** is read as text: what KOLONİ finds there - a
   path outside the project, a secret's name, something it cannot read, a file that steers agents - it tells
   [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
@@ -30,24 +33,21 @@ way, and where that ends.
   delete or another remote does not.
   The judge is a net, not a wall: a model can call a risky command fine, and then it runs. Use Full auto
   only for work you are ready to let run.
-- Since 0.1.12, at Full auto in a chat you watch, the judge also decides an agent's read **outside the
-  project** - a file read, a folder listed or searched - in place of its card. What an agent reads goes
-  to its model's provider, and with web tools on (a GET at Full auto runs unasked) it can leave the
-  machine from there: a file the judge wrongly calls fine can be sent on. The judge sees the path, a
-  search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent
-  wants it. Secrets by name, your credential folders, KOLONİ's own runtime and code and the system's places stay never
-  opened; a change outside, a store of logins, sessions, cookies or chats in your own programs' data
-  (dot-folders in your home, `AppData`, `~/Library`, `~/.config`, …) by its name, ProgramData, another
-  user's home, another project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and
-  a To-do task's work stay cards; since 0.1.13 a read the judge does not let through, a search of your
-  programs' data, a list of such a folder or of one program's folder in it, a file holding a key and a
-  folder too wide to judge are not read, the agent told why
-  ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
-  read outside and the day's push question read an answer only where it is the JSON object alone: one an answer
-  quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
-  page, in a chat with a project folder, is your word: that file's folder is read in that chat with
-  no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
-  a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
+- The judge also decides an agent's read **outside the project** - a file read, a folder listed or searched -
+  told what kind of place it is: programs' data, a store of logins by its name, a line shaped like a key, a
+  folder of the system or of installed programs, another user's home or ProgramData, another project's
+  `.koloni/`, a folder that holds a great deal, a chat with no folder. What an agent reads goes to its model's
+  provider, and with web tools on (a GET at Full auto runs unasked) it can leave the machine from there: a file
+  the judge wrongly calls fine can be sent on, and where the judge cannot look (no model, a failure) the read
+  runs on the agent's own reading - its row says so. A read cannot be taken back. The judge sees the path, a
+  search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent wants it.
+  Secrets by name, your key and credential folders, the CLIs' sign-ins, browser profiles, your OS's key
+  stores, KOLONİ's own runtime and code, the running system (`/proc`, `/dev`, `/run`) and shares or devices stay
+  never opened ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of
+  a file step and the day's push question read an answer only where it is the JSON object alone: one an answer
+  quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own page, in a
+  chat with a project folder, is your word: that file's folder is read in that chat with no judge (never your
+  home, a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
 - `/candidates` and `/evolve`: KOLONİ measures each candidate and tells its order, read from what each
   changed on its branch, never from its own words; the Orchestrator takes in the one it judges best,
   as it takes in any agent's work ([Candidates](../use/candidates.md)). With Plan first on, a
@@ -183,17 +183,12 @@ instruction file - you there or not: that is the accepted cost of turning it off
   are kept, KOLONİ itself and the system's folders.
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
   KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent.
-- Files outside the project ask on a **Read outside the project?** card. Since 0.1.12, at **Full auto**
-  in a chat you watch, a read there (a file read, a folder listed or searched) goes to
-  [Full auto's judge](../use/permissions.md#a-read-outside-the-project) instead: its "fine" reads with
-  no card, listed under Decided for you; since 0.1.13 its "risky", or no answer, is not read - no card,
-  the agent told why. So, there, are a search of your own
-  programs' data, a file that holds a key and a folder too wide to judge (a home folder or one right in
-  it, a drive's root or one right in it, what holds the project) - cards in a To-do task's work. A change there with a file tool,
-  a store's name in your programs' data, ProgramData, another user's home, another
-  project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and a CLI's settings stay
-  cards (a command run there goes to Full auto's judge, told it names a path outside the project); the places above
-  stay never opened.
+- Files outside the project go to [Full auto's judge](../use/permissions.md#a-read-outside-the-project) when
+  KOLONİ's own file tools reach them - since 0.2.1 (`k-yol-kartsiz`) with no card: a read (told what kind of place
+  it is), a change (told it is outside the project), a file of a CLI's settings (told so). Its "fine" runs it,
+  listed under Decided for you; its "risky" does not, the agent told why; where it cannot look it runs, its row
+  says so. The system's and installed programs' folders and a file right in your home folder are judged too; the
+  places above, and Claude Code's `~/.claude.json`, stay never opened. A CLI's own tools still ask on its card.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
@@ -219,13 +214,13 @@ instruction file - you there or not: that is the accepted cost of turning it off
 
 ## Files that steer later work { #files-that-steer-later-turns }
 
-Some files change what agents, git or your editor do later, by themselves. Writing them with a file tool waits on
-a card; a command that writes one goes to [Full auto's judge](../use/permissions.md#what-the-judge-decides-in-place-of-the-list),
+Some files change what agents, git or your editor do later, by themselves. Writing them with a file tool goes to
+Full auto's judge (since 0.2.1's `k-yol-kartsiz`: no card), and a command that writes one goes to [Full auto's judge](../use/permissions.md#what-the-judge-decides-in-place-of-the-list),
 told so - risky unless your words ask for it: `.claude/`, `.codex/`, `.gemini/`, `.copilot/`, `.git/`, `.github/`, `.vscode/`, `.idea/`,
 `.devcontainer/` (and `.devcontainer.json`), `.husky/`, `.gitmodules`, `.cargo/`, `.mvn/`, Gradle's wrapper
 (`gradle-wrapper.properties`, `gradle-wrapper.jar`), `.bazelrc`, `.bazelversion`, `.mcp.json`,
 commit-hook settings (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc`), Python's `.pth` files
-in `site-packages`, and `.koloni/` (a command's change there is not run at all: [What never
+in `site-packages`, and `.koloni/` (a change there - by a command or a file tool - is not run at all: [What never
 runs](../use/permissions.md#what-never-runs)). `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` do not ask. A command that
 sets git's settings is told to the judge the same way (`git config` with a value), and since 0.1.11 a `git remote` that
 changes `origin` - `add`, `set-url`, `remove` / `rm`, `rename`, `set-head`, `set-branches` -, where a
@@ -234,8 +229,8 @@ another remote's (`git remote add upstream …`) does not. A project's own `grad
 `./gradlew test` is ordinary work. On Windows, device names (`CON`, `COM1`) and file streams
 (`a.txt:x`) are never written.
 
-What is held is the write or the command that **names** such a file, before it runs: a file tool's card, or the
-judge for a command. A command or an agent that changes one without naming it (a script, a path
+What is held is the write or the command that **names** such a file, before it runs: the judge, for a file
+tool's write and for a command. A command or an agent that changes one without naming it (a script, a path
 it builds, a pull) changes it as it changes any file: since 0.2.0 nothing is put back after a command
 and no card asks afterwards - as in a plain Claude Code session. The change shows where any change a
 command makes shows: for an agent working with its CLI's own tools, on its record and in the line under
@@ -260,7 +255,7 @@ such file stays your click.
   into a folder that is no git repository writes a new `.env`, `id_rsa` or `credentials.json` there as
   any file - as a plain Claude Code session would write it. On an agent's branch, KOLONİ's own commit
   leaves a file named as a secret out ([Branches](../use/workspace.md#branches)), and a kept card's
-  **Take in** never writes a file that holds a secret you gave. An existing secret file is never written over without its card, and a file
+  **Take in** never writes a file that holds a secret you gave. An existing secret file is written over only on Full auto's judge's word, and a file
   holding a secret value KOLONİ knows is held ([below](#a-secret-you-give-on-a-card)).
 - **Planted test key (canary)**: a made-up key in each message's commands. A command, web request,
   browser or MCP call that would send it out is refused, and the work stops.

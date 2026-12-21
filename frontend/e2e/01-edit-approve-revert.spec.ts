@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { openFreshConversation } from './helpers'
+import { openFreshConversation, answerAsk } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const hello = () => readFileSync(path.join(PROJECT_DIR, 'hello.py'), 'utf8')
@@ -75,8 +75,9 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   expect(hello()).toBe("print('hi')\n")
 })
 
-test('a message sent while the agent waits is queued, and rejecting lets it run', async ({ page }) => {
-  // (.github/AGENTS.md steers agents: its change waits on its card at Full auto, where any other file is written at once.)
+test('a message sent while the agent waits is queued, and answering lets it run', async ({ page }) => {
+  // (The Orchestrator asks before it changes .github/AGENTS.md: the turn waits for the answer - 0.2.1's k-yol-kartsiz,
+  // a file tool waits on no card; the first test shows the change a user sees now, written at once with its Revert.)
   const agents = path.join(PROJECT_DIR, '.github', 'AGENTS.md')
   const before = existsSync(agents)
   await openFreshConversation(page)
@@ -90,7 +91,7 @@ test('a message sent while the agent waits is queued, and rejecting lets it run'
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(chat.getByText('Queued', { exact: true })).toBeVisible()
 
-  await chat.getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(chat)
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   // The queued message runs next, on its own.
   await expect(chat.getByText('Hello! Ask me to read or change a file.')).toBeVisible()

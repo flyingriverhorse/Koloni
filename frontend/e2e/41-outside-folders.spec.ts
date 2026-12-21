@@ -10,23 +10,23 @@ test.afterEach(async ({ request }) => {
   if (project) await request.patch(`/api/projects/${project.id}`, { headers: OWN, data: { also_in: [], read_in: [] } })
 })
 
-test('a file outside the project is asked for, and its folder can be allowed for the conversation and taken back', async ({
+test('a file outside the project is read on Full auto’s judge’s word, no card, and a folder added to the conversation is taken back', async ({
   page,
 }) => {
   mkdirSync(OUTSIDE_DIR, { recursive: true })
   writeFileSync(path.join(OUTSIDE_DIR, 'notes.md'), 'other notes\n')
-  await openFreshConversation(page)
+  const id = await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
   await page.getByLabel('Message', { exact: true }).fill('read the outside notes')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  // Nobody named the folder: the agent's read waits for the user's word.
-  await expect(
-    chat.getByText(`Orchestrator wants to read ${path.join(OUTSIDE_DIR, 'notes.md')}, outside the project`),
-  ).toBeVisible()
-  await chat.getByRole('button', { name: `Allow reading this folder: ${OUTSIDE_DIR}` }).click()
+  // (0.2.1's k-yol-kartsiz: no card - the judge decides; where it cannot look the read runs, its row says so)
   await expect(chat.getByText('The outside notes say: other notes.')).toBeVisible()
+  await expect(chat.getByText(/^KOLONİ saw: it reads outside the project\./)).toBeVisible()
   await expect(chat.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
+  const added = await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { read_in: [OUTSIDE_DIR] } })
+  expect(added.ok()).toBe(true)
+  await page.reload()
 
   // The folder is the conversation's to read in from here on, in the folder button's panel, and taken back with × (slice 86b).
   await page.getByRole('button', { name: /^Folder: / }).click()

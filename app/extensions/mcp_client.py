@@ -356,7 +356,7 @@ def _in_emoji(line: str, at: int) -> bool:
 def agents_folders(session: Session) -> list[Path]:
     """Every folder agents write in without asking.
     That is each project, and each folder a project or a conversation also works in.
-    shortcut: not a folder lent on an ask_folder card, a path outside allowed on a card, or one a
+    shortcut: not a path outside Full auto's judge let a file tool write, or one a
     command at Full auto writes in (any folder of the user's); add those if a server is seen to
     be started from one."""
     rows = session.execute(select(Project.root_path, Project.also_in)).all()

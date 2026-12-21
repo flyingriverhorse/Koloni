@@ -3,7 +3,18 @@
 // the open chat's column (0.1.4), the nodes at work kept clear of both wherever it is. And (from
 // the user's report, 16 October) the message box and Send always inside the open chat, whatever the tab.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { appSettings, level, openFreshConversation, OWN, putAppBack, saveSettings, say, settled, shot } from './helpers'
+import {
+  appSettings,
+  level,
+  openFreshConversation,
+  OWN,
+  putAppBack,
+  saveSettings,
+  say,
+  settled,
+  shot,
+  answerAsk,
+} from './helpers'
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const viewOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
@@ -23,12 +34,12 @@ const inside = (inner: Box, outer: Box) =>
 const apart = (a: Box, b: Box) =>
   a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
 
-/** Rejects the change the turn asks about and waits for the turn to end on it. (A bare click resolves before its
- * request leaves the page: the test ended, the page closed, and under load the Reject never reached the backend -
- * the turn waited for the user on, holding its file, and every later chat here stood in line for the file.) (A change
- * of .github/AGENTS.md, which steers agents: 0.2.1, no command waits on a card.) */
+/** Answers "Leave it" to the Orchestrator's question before it changes .github/AGENTS.md and waits for the turn to end
+ * on it. (A bare click resolves before its request leaves the page: the test ended, the page closed, and under load
+ * the answer never reached the backend - the turn waited for the user on, and the next spec's badge counted it.)
+ * (0.2.1's k-yol-kartsiz: a file tool waits on no card.) */
 async function reject(chat: Locator) {
-  await chat.getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(chat)
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 15_000 })
 }
@@ -433,8 +444,8 @@ test('a long option of a question wraps inside the chat: nothing in it scrolls s
 
 // Batch-18 review: in a chat between 220px and 240px wide, while a turn ran, Queue went past the row's end. It goes on a second
 // line there, inside the row, as in the narrowest chat (340px since 0.1.4, on this window too).
-// And with something waiting in another chat: its line is one line, and the messages keep their room - Reject is
-// there to click (it once had none: the line took two lines, and the message list 0px).
+// And with something waiting in another chat: its line is one line, and the messages keep their room - the question's
+// card is there to answer (it once had none: the line took two lines, and the message list 0px).
 for (const width of [574])
   test('while a turn runs in the narrowest chat nothing of the row is past its end', async ({ page }) => {
     test.setTimeout(60_000) // (two turns)
@@ -451,7 +462,7 @@ for (const width of [574])
       // (0.1.5: what waits elsewhere is quiet words under the box, in its row's one line.)
       const elsewhere = chat.getByRole('button', { name: /^Open Ready for you: \d+ more waits? elsewhere$/ })
       await expect(elsewhere).toBeVisible()
-      await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 15_000 })
+      await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 15_000 })
       expect((await box(elsewhere)).height).toBeLessThan(30)
       expect((await box(chat.locator('.chat-pane'))).height).toBeGreaterThanOrEqual(100)
       await reject(chat)

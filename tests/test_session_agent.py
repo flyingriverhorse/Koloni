@@ -138,7 +138,6 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "create_role",
         "add_skill",
         "ask_user",
-        "ask_folder",
         "ask_secret",
         "message_agent",
         "discuss",
@@ -166,47 +165,46 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
     assert document["conversation"] == [{"role": "user", "content": "what does it print?"}]
 
 
-def test_a_change_waits_for_approval_and_the_cli_waits_with_it(session_app, wait_run, project_dir):
-    client, provider, _ = session_app(
-        [
-            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "new\n"}},
-            {"say": "Written."},
-        ]
-    )
-    # (.github/: a write that waits on its card at Full auto - AGENTS.md alone does not)
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    change = snap["file_changes"][0]
-    assert change["status"] == "proposed" and not (project_dir / ".github/AGENTS.md").exists()
-    assert snap["messages"][-1]["content"] == ""  # a call with nothing said before it
-    client.post(f"/api/file-changes/{change['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / ".github/AGENTS.md").read_bytes() == b"new\n"
-    assert session_app.record()["results"][0]["content"][0]["text"].startswith(
-        "applied: .github/AGENTS.md"
-    )
-    # (Under the answer, KOLONİ's line on where the work is: B-205.)
-    assert [m["content"] for m in snap["messages"] if m["role"] != "checked"][-2:] == [
-        "Written.",
-        "In the project: .github/AGENTS.md (+1 −0).",
-    ]
-
-
-def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
+def test_a_question_waits_for_the_user_and_the_cli_waits_with_it(
     session_app, wait_run, project_dir
 ):
+    # (0.2.1's k-yol-kartsiz: a write of KOLONİ's own tools waits on no card - the Orchestrator's
+    # question to the user still does)
+    client, provider, _ = session_app(
+        [{"call": "ask_user", "args": {"question": "Which greeting?"}}, {"say": "Asked."}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    snap = wait_status(client, cid, "waiting_approval")
+    (asked,) = snap["questions"]
+    assert asked["status"] == "pending"
+    answered = client.post(
+        f"/api/questions/{asked['id']}/answer",
+        json={"answer": "hello"},
+        headers={"Origin": "http://127.0.0.1:8790"},
+    )
+    assert answered.status_code == 200, answered.text
+    snap = wait_run(client, cid, run_id)
+    assert "hello" in session_app.record()["results"][0]["content"][0]["text"]
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def test_a_write_its_judge_refused_goes_back_to_the_cli_as_a_refusal(
+    session_app, wait_run, project_dir
+):
+    from app.judge import risk_judge
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, provider, _ = session_app(
         [
             {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
             {"say": "Understood."},
         ]
     )
+    judge_on(client, LineJudge(default="risky"))
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    client.post(f"/api/file-changes/{change['id']}/reject")
     snap = wait_run(client, cid, run_id)
     result = session_app.record()["results"][0]
-    assert result["isError"] is True and "not a tool error" in result["content"][0]["text"]
+    assert result["isError"] is True and risk_judge.REFUSED in result["content"][0]["text"]
     assert (
         snap["tool_calls"][0]["status"] == "denied"
         and not (project_dir / ".github/AGENTS.md").exists()
@@ -235,7 +233,7 @@ def test_stop_ends_the_cli_and_settles_what_was_open(session_app, wait_run, proj
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
+            {"call": "ask_user", "args": {"question": "Which greeting?"}},
             {"hang": True},
         ]
     )
@@ -245,7 +243,7 @@ def test_stop_ends_the_cli_and_settles_what_was_open(session_app, wait_run, proj
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "cancelled"
-    assert snap["file_changes"][0]["status"] == "rejected"
+    assert [q["status"] for q in snap["questions"]] != ["pending"]
     assert snap["tool_calls"][0]["status"] == "interrupted"
     assert snap["agents"][0]["status"] == "cancelled"
     assert all(m["status"] == "complete" for m in snap["messages"])
@@ -694,7 +692,7 @@ def test_migration_0006_and_back(tmp_path):
 # --- review fixes -----------------------------------------------------------------
 
 
-def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
+def test_a_cli_that_dies_while_its_question_waits_leaves_nothing_open(
     session_app, wait_run, project_dir, tmp_path
 ):
     # (it dies once its card is up - not a fixed second after its call: on a busy CI runner the
@@ -703,22 +701,20 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     client, provider, _ = session_app(
         [
             {
-                "call_then_die": "write_file",
-                "args": {"path": ".github/AGENTS.md", "content": "x"},
+                "call_then_die": "ask_user",
+                "args": {"question": "Which greeting?"},
                 "wait_for": str(die),
             }
         ]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
+    wait_status(client, cid, "waiting_approval")
     die.touch()
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "failed" and "crashed" in snap["runs"][0]["error"]
     # nothing is left asking for a decision that can no longer be given
-    assert snap["file_changes"][0]["status"] == "rejected"
+    assert [q["status"] for q in snap["questions"]] != ["pending"]
     assert snap["tool_calls"][0]["status"] == "interrupted"
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 409
-    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_a_bug_in_a_tool_fails_the_turn_with_the_bug_and_settles_the_call(
@@ -773,7 +769,7 @@ def test_a_server_shutdown_in_the_middle_of_a_session_settles_it(session_app, pr
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
+            {"call": "ask_user", "args": {"question": "Which greeting?"}},
             {"hang": True},
         ]
     )
@@ -783,7 +779,7 @@ def test_a_server_shutdown_in_the_middle_of_a_session_settles_it(session_app, pr
     client.portal.call(client.app.state.runner.shutdown)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][0]["status"] == "interrupted"
-    assert snap["file_changes"][0]["status"] == "rejected"
+    assert [q["status"] for q in snap["questions"]] != ["pending"]
     assert snap["tool_calls"][0]["status"] == "interrupted"
     assert gone(pid)
 
@@ -1041,19 +1037,19 @@ def test_the_turn_stops_waiting_when_the_agent_that_asked_is_gone(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
-def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
+def test_an_answer_that_fails_leaves_the_sessions_own_pending_question_alone(
     session_app, wait_run, project_dir, gate
 ):
     from tests.test_spawn import call, step
 
-    # The Lead, a CLI session, has asked for a sub-agent and an edit at once; the edit
-    # waits for approval. Its Coder asks it something and the answering CLI dies.
+    # The Lead, a CLI session, has asked for a sub-agent and asked the user at once; its question
+    # waits. Its Coder asks it something and the answering CLI dies.
     client, provider, default = session_app(
         [
             {
                 "parallel": [
                     {"call": "spawn_agent", "args": {"role": "Coder", "task": "Fix the greeting"}},
-                    {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x\n"}},
+                    {"call": "ask_user", "args": {"question": "Which greeting?"}},
                 ]
             },
             {"say": "All done."},
@@ -1074,16 +1070,18 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
     cid, run_id = _begin(client, project_dir, provider, "full_auto", spawn_approval="never")
     gate.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
-    change = snap["file_changes"][0]
-    assert change["status"] == "proposed"  # nobody decided it
-    write = next(t for t in snap["tool_calls"] if t["name"] == "write_file")
-    assert write["status"] == "running"
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
+    (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]  # nobody answered it
+    ask = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
+    assert ask["status"] in ("running", "pending")
+    answered = client.post(
+        f"/api/questions/{asked['id']}/answer",
+        json={"answer": "hello"},
+        headers={"Origin": "http://127.0.0.1:8790"},
+    )
+    assert answered.status_code == 200, answered.text
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert snap["file_changes"][0]["status"] == "applied"
-    assert (project_dir / ".github/AGENTS.md").read_text() == "x\n"
 
 
 # --- discussions (slice 10) ---------------------------------------------------------

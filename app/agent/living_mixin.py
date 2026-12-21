@@ -908,7 +908,6 @@ class LivingMixin:
             # agents held is let go, and whoever waited for it goes on.
             self.claims.release(agent_id)
             self._seen.pop(agent_id, None)
-            self._lent.pop(agent_id, None)
             self._held_up.pop(agent_id, None)
             with contextlib.suppress(Exception):
                 self._claims_changed(self._ctxs[agent_id].root, self._ctxs[agent_id].cid)

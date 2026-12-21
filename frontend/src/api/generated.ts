@@ -6413,7 +6413,7 @@ export interface components {
              * Who
              * @enum {string}
              */
-            who: "orchestrator" | "judge" | "your_words";
+            who: "orchestrator" | "judge" | "your_words" | "agent";
             /** Why */
             why: string | null;
         };

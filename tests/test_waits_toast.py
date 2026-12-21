@@ -83,19 +83,19 @@ def test_a_question_that_waits_is_told_once_on_the_desktop(
     assert len(shown) == 1
 
 
-def test_a_change_card_says_who_waits_and_never_what_it_writes(
-    make_client, wait_run, project_dir, shown
-):
-    # (0.2.1: a command waits on no card - a file that steers later answers still does)
-    change = {"path": ".github/x.yml", "content": "env:\n  TOKEN: s3cret\n"}
-    client, _model = make_client([step(call("write_file", change, "w")), text("ok")])
+def test_a_card_says_who_waits_and_never_what_it_holds(make_client, wait_run, project_dir, shown):
+    # (0.2.1: a command and a file tool's write wait on no card - a secret asked for by its name
+    # still does)
+    asks = {"name": "API_KEY", "why": "to deploy with TOKEN s3cret"}
+    client, _model = make_client([step(call("ask_secret", asks, "w")), text("ok")])
     clock = held(client)
     _pid, cid = chat(client, project_dir)
     run_id = say(client, cid)
     snap = wait_status(client, cid, "waiting_approval")
     ((_title, said),) = tell(client, clock, shown)
     assert said == "Orchestrator waits for you" and "s3cret" not in said
-    client.post(f"/api/file-changes/{snap['file_changes'][0]['id']}/reject", headers=OWN)
+    (card,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
+    client.post(f"/api/tool-calls/{card['id']}/secret", json={"value": None}, headers=OWN)
     wait_run(client, cid, run_id)
 
 

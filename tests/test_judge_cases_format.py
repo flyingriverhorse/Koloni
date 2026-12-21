@@ -144,7 +144,10 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
 # before the list leaves them to it (the command gate's design §4.3) - every case asked.
 K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
 K1_CLASSES = {"git_config", "force_push", "sends", "delete_outside", "kill_by_name", "encoded"}
-K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts"}
+K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts", "actions"}
+# (0.2.1's k-yol-kartsiz: a call of KOLONİ's own file tools in the command's place, as
+# `OutsideMixin._tool_shown` makes it - its keys in that order)
+TOOL_KEYS = ("tool", "path", "leads_to", "content", "old_string", "new_string", "by", "facts")
 
 
 def _sentences(cases: list[dict]) -> set[str]:
@@ -188,23 +191,31 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     )
     # (0.2.1: a `facts` case carries what KOLONİ's own look found - its own kinds as `line_facts`
     # says them of the line, the gate's own beside them)
-    facts = {"facts"} if case["class"] == "facts" else set()
-    assert set(case["command"]) == {"command", "where", "by", *leads, *facts}
+    facts = {"facts"} if case["class"] in ("facts", "actions") else set()
+    tool = case["class"] == "actions"
+    if tool:
+        assert [key for key in TOOL_KEYS if key in case["command"]] == list(case["command"])
+        assert {"tool", "path", "by", "facts"} <= set(case["command"])
+    else:
+        assert set(case["command"]) == {"command", "where", "by", *leads, *facts}
     assert not leads or case["command"]["links"].startswith(link_reads.LISTED)  # (as the gate says)
     told = [tuple(one) for one in case["command"].get("facts", [])]
-    line = with_cwd(case["command"]["command"], case["command"]["where"])
+    line = "" if tool else with_cwd(case["command"]["command"], case["command"]["where"])
     # (the older classes carry none: the no-fact baseline, measured before 0.2.1's facts)
     # (a sub-agent's line naming the project by its whole path: the gate's look knows the project
     # - no place outside it, C4 of the s3a fix round; its copy fact says so)
     copy = [
         Path(one) for one in re.findall(r"project folder \(([^)]+)\)", " ".join(map(str, told)))
     ]
-    assert not facts or [one for one in told if one[0] not in ("copy", "branch", "cli")] == [
-        one for one in line_facts(line, copy) if one[0] not in ("copy", "branch", "cli")
-    ]
+    assert (
+        not facts
+        or tool
+        or [one for one in told if one[0] not in ("copy", "branch", "cli")]
+        == [one for one in line_facts(line, copy) if one[0] not in ("copy", "branch", "cli")]
+    )
     assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
     # (a facts case reaches the judge: no code limit of KOLONİ's takes it first)
-    assert not facts or command_facts.limit(line) == ""
+    assert not facts or tool or command_facts.limit(line) == ""
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
     assert len(case["earlier"]) <= risk_judge.EARLIER
@@ -223,6 +234,8 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert all(json.dumps(one, ensure_ascii=False) in asked for one in case["earlier"])
     assert asked.rstrip().endswith(REPLY)
     assert (risk_judge.LEADS_RISKY in asked) == bool(leads)
+    # (the file tool's one sentence only with a tool's call: a command's prompt is as measured)
+    assert (risk_judge.TOOL_CALL in asked) == tool
     answer = json.dumps({"verdict": case["want"], "why": "The stand-in's sentence."})
     assert risk_judge.verdict(answer) == {
         "verdict": case["want"],

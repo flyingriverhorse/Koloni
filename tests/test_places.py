@@ -46,6 +46,10 @@ from tests.test_agent_commands import cmd
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
+from tests.test_claude_native import (  # noqa: F401  (`claude_app`: a fixture)
+    STANDING_WRITE,
+    claude_app,
+)
 from tests.test_discussion import TWO, discuss
 from tests.test_max_agents import cancel, queued
 from tests.test_migration_0002 import _config
@@ -58,7 +62,8 @@ from tests.turn_helpers import until as until_true
 
 TRACED = {"X-Trace": "1"}  # (a request with a header: its card waits at Full auto)
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
-# (.github/: a write that waits on its card at Full auto)
+# (0.2.1's k-yol-kartsiz: a write of KOLONİ's own waits on no card - `.github/` is the judge's, and
+# with no judge model here it runs; a change waiting while the project is full is a CLI's alone)
 FILES = ("a.txt", ".github/AGENTS.md", "docs/c.md")
 # (each a search of the whole folder while it holds a secret: a card at Full auto offering a rule)
 COMMANDS = ("rg TODO", "rg FIXME", "grep -rn TODO .", "rg -n XXX", "grep -r FIXME .")
@@ -568,7 +573,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
         "runs cancelled",
         "agents rejected",
         "file_changes applied",
-        "file_changes rejected",
         "questions answered",
         "commands exited",
     ):
@@ -1013,19 +1017,30 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     return client, held, snap, (a, run_a), (b, run_b)
 
 
-def _at_once(client, path, **body):
-    began = time.monotonic()
-    said = client.post(path, **({"json": body} if body else {}))
-    assert said.status_code == 200 and time.monotonic() - began < 2, said.text
-    return said.json()
+def _a_full_project_on_a_cli(claude_app, project_dir):
+    """A's lead - Claude Code, a CLI - asks on its change card for its own write of a file that
+    steers agents, and B's lead has the one place. (0.2.1's k-yol-kartsiz: KOLONİ's own write of
+    one waits on no card; a CLI's own still does - `_change_heard`.)"""
+    held = Gate()
+    client, provider, _default = claude_app(
+        [STANDING_WRITE, {"say": "A done"}],
+        default_steps=[held.step(text("B done")), text("B done")],
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = limited(client, project_dir, 1)
+    a = talk(client, pid, provider_id=provider["id"])
+    b = talk(client, pid)
+    run_a = go(client, a)
+    snap = until(client, a, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+    run_b = go(client, b)
+    held.wait_partial()
+    return client, held, snap, (a, run_a), (b, run_b)
 
 
 def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
-    make_client, wait_run, project_dir
+    claude_app, wait_run, project_dir
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(claude_app, project_dir)
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
     # A second click, and a reload: decided, not to be decided again, and not made yet.
@@ -1033,44 +1048,35 @@ def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
     assert client.post(f"/api/file-changes/{change}/reject").status_code == 409
     snap = queued(client, a)
     assert [c["status"] for c in snap["file_changes"]] == ["approved"]
-    assert (
-        snap["runs"][0]["status"] == "running" and not (project_dir / ".github/AGENTS.md").exists()
-    )
+    assert not (project_dir / ".github/AGENTS.md").exists()
     held.release()
     wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
-    assert [t["result"] for t in snap["tool_calls"]] == ["applied: .github/AGENTS.md (+1 -0)"]
+    assert (project_dir / ".github/AGENTS.md").read_text() == "print('hello')\n"
 
 
 def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
-    make_client, wait_run, project_dir
+    claude_app, wait_run, project_dir
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(claude_app, project_dir)
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    queued(client, a)  # its lead still needs a place to go on
     held.release()
+    wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert (
-        snap["runs"][0]["status"] == "completed"
-        and not (project_dir / ".github/AGENTS.md").exists()
-    )
+    assert snap["runs"][0]["status"] == "completed"
+    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
-    make_client, wait_run, project_dir
+    claude_app, wait_run, project_dir
 ):
     """...nor called "rejected", which is the user's own no: it was never made, and when
     the yes was said stays on its record."""
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(claude_app, project_dir)
     change = snap["file_changes"][0]["id"]
     said = _at_once(client, f"/api/file-changes/{change}/approve")
     assert said["status"] == "approved" and said["decided_at"]
@@ -1081,10 +1087,16 @@ def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
     assert [(c["status"], c["decided_at"]) for c in snap["file_changes"]] == [
         ("discarded", said["decided_at"])
     ]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
     assert not (project_dir / ".github/AGENTS.md").exists()
     held.release()
     wait_run(client, b, run_b)
+
+
+def _at_once(client, path, **body):
+    began = time.monotonic()
+    said = client.post(path, **({"json": body} if body else {}))
+    assert said.status_code == 200 and time.monotonic() - began < 2, said.text
+    return said.json()
 
 
 def test_a_restart_does_not_call_what_the_user_approved_rejected(tmp_path):

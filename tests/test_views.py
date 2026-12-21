@@ -15,7 +15,7 @@ from app.main import NoFrame
 from app.workspace import sha256_text, views
 from tests.conftest import Gate
 from tests.keyed import TestClient
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_claim_scenarios import git_project, setup
 from tests.test_copy_runner import began
@@ -261,8 +261,8 @@ def test_a_name_windows_would_open_otherwise_is_refused_not_failed(
 
 
 @pytest.mark.skipif(os.name != "nt", reason="names are told apart by case elsewhere")
-def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
-    make_client, project_dir
+def test_a_written_file_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
+    make_client, wait_run, project_dir
 ):
     client, _model = make_client(
         [
@@ -279,12 +279,9 @@ def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
             text("ok"),
         ]
     )
-    cid, _run_id = start(client, project_dir)
-    (page,) = wait_status(client, cid, "waiting_approval")["file_changes"]
-    client.post(f"/api/file-changes/{page['id']}/approve")
-    until(
-        client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["applied", "proposed"]
-    )
+    cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["file_changes"]] == ["applied", "applied"]
     line = next(
         v
         for v in client.get(f"/api/conversations/{cid}/views").json()
@@ -294,12 +291,11 @@ def test_a_waiting_change_is_what_a_page_gets_beside_it_by_any_case_of_its_name(
     assert beside.status_code == 200 and beside.text == "p{color:red}"
 
 
-def test_a_page_asked_for_under_the_address_of_its_kept_text_gets_that_and_not_a_newer_change(
-    make_client, project_dir
+def test_a_page_written_twice_is_listed_once_with_its_newest_text(
+    make_client, wait_run, project_dir
 ):
-    """K-e2e-titrek: the frame loaded the list's address of the kept page after a second
-    change had come, and got the second's text; turned down, the list gave the same address
-    again and the frame kept showing what nobody kept."""
+    """K-e2e-titrek's page, since 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file that steers
+    agents waits on no card - both writes are made, and the list gives the newest."""
     client, _model = make_client(
         [
             write(".github/page.html", "<p>one</p>", "w1"),
@@ -307,16 +303,10 @@ def test_a_page_asked_for_under_the_address_of_its_kept_text_gets_that_and_not_a
             text("ok"),
         ]
     )
-    cid, _run_id = start(client, project_dir)
-    (first,) = wait_status(client, cid, "waiting_approval")["file_changes"]
-    client.post(f"/api/file-changes/{first['id']}/approve")
-    until(
-        client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["applied", "proposed"]
-    )
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
     (line,) = client.get(f"/api/conversations/{cid}/views").json()
-    assert (line["status"], line["sha"]) == ("proposed", sha256_text("<p>two</p>"))
-    assert client.get(f"{line['url']}?v={sha256_text('<p>one</p>')}-applied").text == "<p>one</p>"
-    assert client.get(f"{line['url']}?v={line['sha']}-proposed").text == "<p>two</p>"
+    assert (line["status"], line["sha"]) == ("applied", sha256_text("<p>two</p>"))
     assert client.get(line["url"]).text == "<p>two</p>"
 
 

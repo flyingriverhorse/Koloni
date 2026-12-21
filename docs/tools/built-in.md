@@ -13,7 +13,7 @@ heading, once for the three tabs:
 | Cell | Meaning |
 |---|---|
 | Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **asks you first** - on a card: a server's tool, a new skill, a folder outside the project, a web request that sends data (a command never: Full auto's judge looks at it) |
+| Honey rim, lightly filled | **asks you first** - on a card: a server's tool, a new skill, a web request that sends data (a command and a file tool's step never: Full auto's judge looks at them) |
 | Empty | **off: given to no agent** |
 | Red-orange, filled | **changed: trust taken back** - a server whose new reading found new or changed tools ([Trust](mcp.md#trust)) |
 
@@ -28,10 +28,10 @@ and **Skills** how many skills agents proposed.
 "KOLONİ's own tools, grouped as a role's Tools tab has them: one "by role" is given there; one with a
 switch, switched off here, is given to no agent." Each tool has its cell: green where it runs without
 asking, a honey rim where it waits for your yes on a card ("asks you first, on a card"; [the groups
-below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. The page still gives **Write
-files**, **Edit files** and **Web requests** the honey rim: what asks of them since 0.2.1 is only a write of a file
-that steers agents or over a secret file, and a web request that sends data. **Run commands** is green: a command
-waits on no card ([Permission levels](../use/permissions.md#the-cards)). Five of them can be switched off for every agent at once:
+below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. **Web requests** has the
+honey rim: a web request that sends data asks. **Write files**, **Edit files** and **Run commands** are green: a
+file tool's step and a command wait on no card - what leaves the ordinary goes to Full auto's judge ([Permission
+levels](../use/permissions.md#a-file-step-outside-the-ordinary)). Five of them can be switched off for every agent at once:
 
 | Tool | What it does |
 |---|---|
@@ -58,7 +58,7 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 
 | Group | Tools |
 |---|---|
-| **Files** | List folders · Read files · Search · Look at images · Write files (asks: only a file that steers agents, or over a secret file) · Edit files (the same) · Show you a file · Diagram pictures · Ask for a folder (asks) |
+| **Files** | List folders · Read files · Search · Look at images · Write files · Edit files (a file that steers agents, a secret file or a file outside: judged) · Show you a file · Diagram pictures |
 | **Commands** | Run commands (no card since 0.2.1: Full auto's judge looks at the risky ones) |
 | **Web** | Search the web · Web requests (asks: only one that sends data) · Read pages |
 | **Browser** | Open a page (asks: a site marked Ask first; a form, sign-in or payment step too) · Screenshots (saved in the project too where the agent names a `.png` path) · Click · Type · Press keys · Scroll · Read the page · Console |
@@ -102,7 +102,7 @@ its own limit, not KOLONİ's), the card stays, the agent is told to wait for it,
 the agent once you give it. A web request's card goes with the call then - a late yes must not send
 anything for an answer that is over - and is marked interrupted, not rejected: nobody said no.
 
-New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
+New skills always go to a card (agents' **Ask for a folder** went in 0.2.1: each step outside is judged). Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.
 
 The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list,

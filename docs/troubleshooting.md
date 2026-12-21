@@ -273,17 +273,12 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**
-Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
-0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
-and you [ask again](use/permissions.md#not-done-this-turn) naming the file's full path, or add the folder to the chat's
-folders. That goes too for a read the judge cannot answer, past 20 in
-an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
-outside the project?** card still comes with Full auto's judge switched off
-and for a store of logins, cookies
-or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
-another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
-user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the
-project](use/permissions.md#a-read-outside-the-project).
+Since 0.2.1 (`k-yol-kartsiz`) KOLONİ's own file tools never ask on a card: Full auto's judge decides each read or
+change outside the project, told what kind of place it is - it lets it through, or it is not done and the agent is
+told why; you [ask again](use/permissions.md#not-done-this-turn) in your own words, naming the file's full path, or
+add the folder to the chat's folders. Where the judge cannot look, or is switched off, the step runs and its row
+says so. A card that still asks for a path outside comes from a CLI run **Native** with its own tools: its own Read
+or Write asks KOLONİ first. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
 
 **The tests failed and nothing fixed them: why?**
 Since 0.2.0 no answer sends failing work back by itself: the Orchestrator runs the tests itself, says what

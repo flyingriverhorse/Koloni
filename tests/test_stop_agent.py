@@ -111,20 +111,26 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
                 step(call("spawn_agent", {"role": "Coder", "task": "run the tests"}, "s1")),
                 text("it was stopped"),
             ],
-            # (a file that steers later answers: its change waits on a card at Full auto - 0.2.1:
-            # a command waits on none)
-            "Coder": [step(call("write_file", STEERING, "w1")), text("never")],
+            # (a secret asked for by its name: its card waits - 0.2.1: a command and a file tool's
+            # write wait on none)
+            "Coder": [
+                step(call("ask_secret", {"name": "API_KEY", "why": "tests"}, "w1")),
+                text("never"),
+            ],
         },
         permission_mode="full_auto",
     )
-    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+
+    def asked(s):
+        return [
+            t for t in s["tool_calls"] if t["name"] == "ask_secret" and t["status"] == "pending"
+        ]
+
+    snap = until(client, cid, asked)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (asked,) = snap["file_changes"]
-    assert asked["status"] == "rejected" and statuses(snap)["Coder"] == "cancelled", asked
-    assert not [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    assert not (project_dir / ".github" / "x.yml").exists()
+    assert statuses(snap)["Coder"] == "cancelled" and not asked(snap)
     # Its opener's call came back with it - no try-again advice for a Stop.
     told = tool_result(model.calls_of["Lead"][1], "s1")
     assert "Coder failed: stopped by the user" in told and "another model" not in told

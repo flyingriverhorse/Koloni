@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { OWN, openFreshConversation } from './helpers'
+import { OWN, openFreshConversation, answerAsk } from './helpers'
 
 // K-42d-sag: the top bar says how much of a plan's 5 hours is used. No CLI is run: the providers' commands do not
 // exist, and their last readings are answered in the page.
@@ -46,7 +46,7 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
     )
   }
   await openFreshConversation(page)
-  // (0.2.0: an ordinary file is written at once at Full auto - .github/AGENTS.md steers agents, so its change waits.)
+  // (0.2.1's k-yol-kartsiz: the fake Orchestrator asks before it changes .github/AGENTS.md; the turn waits for you.)
   await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 42d')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const bar = page.getByRole('banner')
@@ -63,7 +63,7 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
   }
 
   // (The file is left as it was.)
-  await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(page.getByRole('region', { name: 'Chat' }))
   await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 
   await use.click()

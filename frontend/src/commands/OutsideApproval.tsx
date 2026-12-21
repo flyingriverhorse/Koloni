@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { ToolCall } from '../api/types'
 
+/* 0.2.1's k-yol-kartsiz: KOLONİ's own file tools raise no card any more - each step outside the ordinary goes to Full
+ * auto's judge. These cards are a CLI's own tools' (they ask KOLONİ first), and `ask_secret`'s. */
 export type OutsideDecision = 'once' | 'folder' | 'reject'
 
 const VERB: Record<string, string> = {
@@ -13,15 +15,13 @@ const VERB: Record<string, string> = {
   edit_file: 'change',
   run_command: 'run a command that reaches',
 }
-/** What the backend's reason says of a file in a CLI's own folder in the home folder (K-ev-klasoru). */
-const CLI_HOME = 'settings for this whole computer'
 /** The calls that only look: their card opens a folder to read in, never to change files. */
 const READS = new Set(['read_file', 'list_dir', 'search'])
 /** A card's title's verb (sample A: each title a question): what the call does there. */
 const ask = (call: ToolCall) =>
   READS.has(call.name) ? 'Read' : call.name === 'run_command' ? 'Run a command' : 'Change'
 
-function argsOf(call: ToolCall): { path?: unknown; cwd?: unknown; access?: unknown; why?: unknown; name?: unknown } {
+function argsOf(call: ToolCall): { path?: unknown; cwd?: unknown; why?: unknown; name?: unknown } {
   try {
     return JSON.parse(call.arguments)
   } catch {
@@ -40,8 +40,6 @@ interface Props {
   call: ToolCall
   who: string
   onDecide: (decision: OutsideDecision) => Promise<void>
-  /** The chat has no folder (slice 86b): a file the user named is read once, and no folder is offered. */
-  plain?: boolean
 }
 
 /** The user's word on a card: busy while it is sent, and why it could not be. */
@@ -63,30 +61,21 @@ function useDecide(onDecide: Props['onDecide']) {
   return { busy, error, decide }
 }
 
-/** Asks before an agent opens a path outside the project and the folders it also works in - or for one it asks for beforehand. */
+/** Asks before a CLI's own tool opens a path outside the project and the folders it also works in, or a secret file. */
 export function OutsideApproval(props: Props) {
-  if (props.call.name === 'ask_folder') return <FolderAsked {...props} />
   if (props.call.name === 'ask_secret') return <SecretWanted {...props} />
   return props.call.why_asked ? <SecretAsked {...props} /> : <PathAsked {...props} />
 }
 
-/**
- * A secret file in the project (.env, a key) - or, in a chat with no folder, a file the user named: read only on your
- * word, this once. The card says why, in the backend's words.
- */
-function SecretAsked({ call, who, onDecide, plain }: Props) {
+/** A secret file in the project (.env, a key) a CLI's own tool would open: only on your word, this once. The card says
+ * why, in the backend's words. */
+function SecretAsked({ call, who, onDecide }: Props) {
   const { busy, error, decide } = useDecide(onDecide)
-  // A file in a CLI's own folder (~/.codex), by the backend's reason for it (CLI_HOME_CARD) - in any chat.
-  const home = !!call.why_asked?.includes(CLI_HOME)
 
   return (
     <div className="cmd-approval">
-      <div className="kicker cmd-approval-kicker">
-        {READS.has(call.name) ? 'Read' : 'Open'}{' '}
-        {home ? 'this computer’s settings' : plain ? 'a file' : 'a secret file'}?
-      </div>
+      <div className="kicker cmd-approval-kicker">{READS.has(call.name) ? 'Read' : 'Open'} a secret file?</div>
       <div className="cmd-approval-where">
-        {/* (In a plain chat: where the path really leads, a short name or `..` written out.) */}
         {who} wants to {VERB[call.name] ?? 'open'} <span className="mono">{call.outside_folder ?? pathOf(call)}</span>
       </div>
       <div className="cmd-approval-where">{call.why_asked}</div>
@@ -100,20 +89,12 @@ function SecretAsked({ call, who, onDecide, plain }: Props) {
           Reject
         </button>
       </div>
-      {home && (
-        <div className="muted cmd-approval-note">
-          Asked every time, Full auto too, and refused when nobody is watching. A key in it is a secret. One KOLONİ
-          knows by its shape is hidden from the model. This CLI’s logins and past conversations are never opened.
-        </div>
-      )}
-      {!plain && !home && (
-        <div className="muted cmd-approval-note">
-          A secret file is asked about every time, Full auto too: by KOLONİ’s file tools and by a CLI’s own tools that
-          ask KOLONİ first. A command that names one is told to Full auto’s judge as a fact. agy started to only read
-          does not ask. A script that does not name the file can still read it, unless it runs in Copilot’s sandbox with
-          secret files hidden (Settings › When you’re asked, under More).
-        </div>
-      )}
+      <div className="muted cmd-approval-note">
+        A CLI’s own tools ask you for a secret file every time, Full auto too. KOLONİ’s own file tools ask Full auto’s
+        judge instead, and a command that names one is told to it as a fact. agy started to only read does not ask. A
+        script that does not name the file can still read it, unless it runs in Copilot’s sandbox with secret files
+        hidden (Settings › When you’re asked, under More).
+      </div>
       {error && (
         <div role="alert" className="alert">
           {error}
@@ -155,54 +136,8 @@ function PathAsked({ call, who, onDecide }: Props) {
         {reads
           ? '“Allow reading this folder” lets this conversation read there from now on; a change there is still asked about.'
           : '“Allow changes in this folder” lets this conversation work there from now on, at its permission level.'}{' '}
-        A path outside the project is asked about: at Full auto, while you watch, a plain read is the judge's, and only
-        what it finds risky is asked; a change outside is always asked, and a secret file there is never opened.
-      </div>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/**
- * An agent asks beforehand for a folder outside the project (ask_folder), saying why: "Add to this chat" puts it on the
- * conversation's list, "This time" gives it to that agent alone (slice 86b).
- */
-function FolderAsked({ call, who, onDecide }: Props) {
-  const { busy, error, decide } = useDecide(onDecide)
-  const { access, why } = argsOf(call)
-
-  return (
-    <div className="cmd-approval">
-      <div className="kicker cmd-approval-kicker">Add a folder to this chat?</div>
-      <div className="cmd-approval-where">
-        {who} asks to {access === 'write' ? 'read and write in' : 'read in'}{' '}
-        <span className="mono">{call.outside_folder ?? pathOf(call)}</span>
-      </div>
-      {typeof why === 'string' && <div className="cmd-approval-where">“{why}”</div>}
-      <div className="change-actions">
-        <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('folder')}>
-          <Checks size={13} />
-          Add to this chat
-        </button>
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('once')}>
-          <Check size={13} />
-          This time
-        </button>
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>
-          <X size={13} />
-          Reject
-        </button>
-      </div>
-      <div className="muted cmd-approval-note">
-        {/* (why_asked: a CLI with tools of its own works there unheld - in the backend's words) */}
-        {access === 'write'
-          ? (call.why_asked ?? 'Read and write: as in the project, at this chat’s permission level.')
-          : 'Read only: a change there is asked about every time.'}{' '}
-        “Add to this chat”: no agent in this chat asks again. “This time”: only this agent, this once.
+        A CLI’s own tools ask you here for a path outside the project; KOLONİ’s own file tools ask Full auto’s judge
+        instead. A secret file there is never opened.
       </div>
       {error && (
         <div role="alert" className="alert">

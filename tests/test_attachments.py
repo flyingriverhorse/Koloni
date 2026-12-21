@@ -215,11 +215,12 @@ def test_a_hostile_pdf_is_read_apart_and_stops_saying_so():
     assert text.count("--- page") == 1 and summary.endswith("not read: too large")
 
 
-def test_a_secret_is_never_given_and_one_of_a_secrets_shape_is_masked(chat):
+def test_a_secret_named_file_is_given_masked_and_one_of_a_secrets_shape_is_masked(chat):
     client, cid = chat
     env = attach(client, cid, ".env", b"API_KEY=abcdef1234567890\n").json()
-    assert "secret file" in env["summary"]
-    assert client.get(f"/api/attachments/{env['id']}/text").json() == {"text": None}
+    assert "secret file" not in env["summary"]  # (0.2.1's k-yol-kartsiz: you attached it)
+    given = client.get(f"/api/attachments/{env['id']}/text").json()["text"]
+    assert given is not None and "abcdef1234567890" not in given, given
     said = attach(client, cid, "log.txt", b"Authorization: Bearer abcdefghijklmnop1234\n").json()
     text = client.get(f"/api/attachments/{said['id']}/text").json()["text"]
     assert "abcdefghijklmnop1234" not in text and "Bearer ***" in text

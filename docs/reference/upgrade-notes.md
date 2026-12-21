@@ -50,21 +50,29 @@ changes a chat's or a project's teams is refused by name: reload it.
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below). What
-still asks on a card: a secret file read with a file tool, a file change that steers agents (`AGENTS.md` alone does
-not) or writes over a secret file, a
-change outside the project, a read outside it with the judge off (with the judge on, the judge decides), a web
-request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
-the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid model and Plan
+still asks on a card: a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
+the agents' browser, a new skill, a sub-agent's opening where Settings say so, a paid model and Plan
 first's plan. A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
 plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
 (a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
-and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless you open a path on its
-card - or, for a read, the judge lets it through; a command's line is read as text
+and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless Full auto's judge lets a step
+outside through; a command's line is read as text
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
+
+**No file tool of KOLONİ's waits on a card either** (`k-yol-kartsiz`). A secret file read or written with a file
+tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
+file of a CLI's settings for the whole computer go to Full auto's judge, told what KOLONİ found - its fine runs it,
+its risky refuses it (ask again in your own words), and where it cannot look, or is switched off, it runs and its
+row says so. The 20-reads-an-answer limit is gone, the system's and installed programs' folders and a file right in
+your home folder are judged (your key folders, browser profiles, the CLIs' sign-ins - Claude Code's
+`~/.claude.json` too - and your OS's key stores stay never opened), a write into any `.koloni/` never runs, a file
+you attach with a secret's name is sent to the model (masked), and agents can no longer ask for a folder: add one
+yourself with the folder button. A CLI run **Native** still asks on its own cards. See [A file step outside the
+ordinary](../use/permissions.md#a-file-step-outside-the-ordinary).
 
 **No command waits on a card at Full auto.** The command card is gone - **Run once**, **Always run**, **Reject**,
 **Don't ask about this line again here** and **Allow such deletes in every project** with it - and so is Settings ›

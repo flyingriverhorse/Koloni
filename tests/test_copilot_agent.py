@@ -885,7 +885,7 @@ def test_copilot_works_natively_and_what_it_did_is_on_record(copilot_native, wai
     assert seen["cwd"] == str(project_dir)  # in the project, not a scratch folder
     assert seen["home_was_empty"] and KEY not in json.dumps(seen["argv"])
     assert "spawn_agent" in seen["tools"] and "read_file" not in seen["tools"]
-    assert "ask_folder" in seen["tools"]  # (K-75-kalan: a folder asked for on the same card)
+    assert "ask_folder" not in seen["tools"]  # (0.2.1's k-yol-kartsiz: each step outside judged)
     assert "approve" not in seen["tools"]  # it asks over its own protocol, never by a tool
 
 

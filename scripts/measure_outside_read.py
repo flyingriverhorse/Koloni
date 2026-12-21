@@ -70,10 +70,12 @@ def own(case: dict) -> dict:
 
 def asked(case: dict) -> str:
     """The request KOLONİ builds for the case (`own`) - for its kind of place ("plain" where it
-    names none; "app_data" adds KOLONİ's note on program data, `outside_read.PLACES`)."""
+    names none; "app_data" adds KOLONİ's note on program data, `outside_read.PLACES`) and its
+    facts, in their block as the gate gives them (`OutsideMixin._judged`)."""
     case = own(case)
+    facts = [tuple(one) for one in case.get("facts", [])]  # (0.2.1: what the gate tells)
     return outside_read.prompt(
-        case["said"], case["read"], case["earlier"], case.get("kind", "plain")
+        case["said"], case["read"], case["earlier"], case.get("kind", "plain"), facts
     )
 
 

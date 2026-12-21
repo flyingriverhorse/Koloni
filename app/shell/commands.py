@@ -17,7 +17,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, git_reads, quoting, read_edges
+from app.shell import copy_venv, git_reads, quoting, read_edges, recall_held
 from app.shell.push_forms import unread_push
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
@@ -5619,11 +5619,11 @@ def recallable(
 ) -> bool:
     """Whether recall_output gives a call's output again (and its id is said): not what the
     memory held then (`memory.looked_up_earlier`), nor what was read on the user's word, for
-    that once - outside the project, a secret file, a command that names one."""
+    that once - a secret file, a command that names one, a secret's judged step (`recall_held`)."""
     return (
         name != "recall"
         and not outside_folder
-        and not (why_asked if command is None else names_secret(command))
+        and not (recall_held.held(why_asked) if command is None else names_secret(command))
     )
 
 

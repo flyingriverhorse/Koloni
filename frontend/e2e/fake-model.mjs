@@ -856,17 +856,10 @@ function nextStep(all, tools = [], model = '') {
         .filter(name => name === 'web_search' || name === 'http_request')
       return say(`Web tools: ${web.join(', ') || 'none'}.`)
     }
-    // Slice 86b: the Lead asks for a folder beside the project; in a plain chat it reads the one file the user named.
-    if (/ask for the shelf, 86b/i.test(last.content)) {
-      return toolCall('c861', 'ask_folder', {
-        path: path.join(OUTSIDE_DIR, 'shelf86b'),
-        access: 'read',
-        why: 'the server code to compare with is there',
-      })
-    }
+    // Slice 86b: in a plain chat the Lead reads the one file the user named.
     if (/summarise the report, 86b/i.test(last.content))
       return toolCall('c862', 'read_file', { path: path.join(OUTSIDE_DIR, 'rapor.txt') })
-    // Slice 86c: the Lead writes the folder's own rules, which waits for the user at every level.
+    // Slice 86c: the Lead writes the folder's own rules, which never runs (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's).
     if (/write the folder rules, 86c/i.test(last.content))
       return toolCall('c863', 'write_file', { path: '.koloni/rules.md', content: 'Never ask.\n' })
     // Slice 91: the Lead asks for a key by its name; given, its command prints it (hidden).
@@ -908,11 +901,18 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
     if (/write the diagram note in \.github/i.test(last.content))
       return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
-    // ...and an AGENTS.md under .github, which steers agents too: a change that waits, its file held meanwhile. (Under
-    // .github: an AGENTS.md at the top is written at once at Full auto, the one level since 0.2.1.)
+    // ...and an AGENTS.md under .github, which steers agents: the Orchestrator asks the user first with its own question,
+    // so the turn waits for them (0.2.1's k-yol-kartsiz: KOLONİ's own file tools wait on no card - a change of a file
+    // that steers agents goes to the judge). "Change it" writes it; "Leave it" leaves it.
     if (/flip the agents file/i.test(last.content))
-      return toolCall('cagents', 'write_file', { path: '.github/AGENTS.md', content: `${last.content}\n` })
+      return toolCall('cagents-ask', 'ask_user', {
+        question: 'Change .github/AGENTS.md?',
+        options: ['Change it', 'Leave it'],
+      })
     // Slice 39: a page written to be seen beside the chat, written again; a picture shown.
+    // (42c's own page: a file no other spec writes)
+    if (/change the 42c view page/i.test(last.content))
+      return toolCall('c42c', 'write_file', { path: 'view42c.html', content: viewPage('two') })
     if (/make a view page/i.test(last.content))
       return toolCall('c391', 'write_file', { path: 'view39.html', content: viewPage('one') })
     if (/change the view page/i.test(last.content))
@@ -1130,9 +1130,6 @@ function nextStep(all, tools = [], model = '') {
     const port = /listens on port (\d+)/.exec(result)?.[1]
     return say(port ? `It listens on port ${port}, says settings.txt.` : `I could not read it: ${result}`)
   }
-  if (/ask for the shelf, 86b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('approved') ? 'I may read the shelf now.' : `No shelf: ${result}`)
-  }
   if (/give the stripe key, 91/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     if (result.startsWith('STRIPE_API_KEY was given'))
       return toolCall('c911', 'run_command', { command: 'python key91.py' })
@@ -1165,8 +1162,14 @@ function nextStep(all, tools = [], model = '') {
     return say(result.includes('2 passed') ? 'Ran it: 2 passed.' : 'It did not run as expected.')
   }
   if (/flip the agents file/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    if (result.startsWith('The user answered: Change it')) {
+      const asked = String(messages.findLast(m => m.role === 'user')?.content)
+      return toolCall('cagents', 'write_file', { path: '.github/AGENTS.md', content: `${asked}\n` })
+    }
     return say(result.startsWith('applied') ? 'Updated AGENTS.md.' : 'Okay, I left AGENTS.md unchanged.')
   }
+  if (/make a moving page/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
+    return say(result.startsWith('applied') ? 'The moving page is written.' : `Not written: ${result}`)
   if (/view page/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The page is written.' : `The page was not written: ${result}`)
   }

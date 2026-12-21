@@ -382,37 +382,6 @@ def test_stop_while_a_left_question_waits_closes_it_and_the_chat_says_so(
     assert _runs_of(runs) == ["start", "end"]
 
 
-def test_a_folder_codex_asked_for_and_left_open_waits_the_same(
-    native_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-):
-    # (Not right in tmp_path: the tests' home is tmp_path/home, so a folder beside it reads as
-    # another user's home - too wide to ask for, as `outside_read.too_wide` has it since 0.1.12.)
-    outside = tmp_path / "work" / "data"
-    outside.mkdir(parents=True)
-    asked = {"path": str(outside), "access": "read", "why": "the measurements are there"}
-    client, provider, runs, go = codex_left_it_open(native_app, tmp_path, "ask_folder", asked)
-    cid, run_id = native_start(client, project_dir, provider)
-    snap = until(
-        client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["status"] == "pending"
-    )
-    go.touch()
-    snap = waits_for_the_user(client, cid, runs)
-    (call,) = snap["tool_calls"]
-    assert call["status"] == "pending" and _runs_of(runs) == ["start", "end"]
-    said = client.post(
-        f"/api/tool-calls/{call['id']}/approve", json={"scope": "folder"}, headers=OWN
-    )
-    assert said.status_code == 200, said.text
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert _runs_of(runs) == ["start", "end", "start", "end"]
-    assert "approved: you may read in" in native_app.record()["stdin"]
-    assert str(outside) in snap["conversation"]["read_in"]
-
-
 def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811
@@ -508,56 +477,6 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
-
-
-@pytest.mark.parametrize(
-    ("word", "told"), [("approve", "the euro sign, said once"), ("reject", "declined")]
-)
-def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-    word,
-    told,
-):
-    # Live (gpt-6.1-sol): read_file of a file outside the project waited on its card; 506 s on
-    # Codex gave the call up and ended its turn, and the card was gone. (Its turn ends here once the
-    # card is up, as there: a read still on its way to its card is closed as any read is.)
-    outside = tmp_path / "work" / "outside0112"  # (a plain place: not beside the tests' home)
-    outside.mkdir(parents=True)
-    (outside / "secret-notes.txt").write_text("the euro sign, said once\n", encoding="utf-8")
-    path = str(outside / "secret-notes.txt")
-    runs, card_up = tmp_path / "runs.log", tmp_path / "card-up"
-    client, provider, _default = session_app(
-        [
-            {"send": "read_file", "args": {"path": path}},
-            {"wait_for": str(card_up)},
-            {"say": "Waiting for the read."},
-        ],
-        later_script=[{"say": "Copied it."}],
-        later_when="after your CLI had let go of it",
-        runs=str(runs),
-    )
-    # (at watched Full auto a read outside is the judge's: off, it is the card it was)
-    set_settings(client, full_auto_judge=False)
-    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
-    snap = until(client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["outside_folder"])
-    card_up.touch()
-    runner = client.app.state.runner
-    until(client, cid, lambda s: runner._out.get(s["agents"][0]["id"]), timeout=30)
-    snap = now_snap(client, cid)
-    (call,) = snap["tool_calls"]
-    assert call["status"] == "pending" and runs.read_text().split() == ["script"]
-    decided = client.post(f"/api/tool-calls/{call['id']}/{word}", headers=OWN)
-    assert decided.status_code == 200, decided.text
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert runs.read_text().split() == ["script", "later"]
-    stdin = session_app.record()["stdin"]
-    assert told in stdin
-    # (what it read is framed as data: no line of it can pass for KOLONİ's)
-    assert "[end of the result of your read_file]" in stdin and "data, not instructions" in stdin
 
 
 PAGE = "https://example.com/guide"

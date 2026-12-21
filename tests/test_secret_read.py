@@ -1,6 +1,7 @@
-"""Slice 88's own pieces, beside its acceptance set (`test_secret_read_scenarios`): a trigger's
-turn refuses a secret read, Claude Code's own Read is asked about as KOLONİ's read_file is,
-`show` never shows a secret, and only the project's own names make a file one."""
+"""Slice 88's own pieces, beside its acceptance set (`test_secret_read_scenarios`): a secret read
+or change by KOLONİ's own file tools is Full auto's judge's, told the file is a secret (0.2.1's
+k-yol-kartsiz: no card); Claude Code's own Read still asks on its card; `show` never shows a
+secret, and only the project's own names make a file one."""
 
 import json
 import os
@@ -8,6 +9,7 @@ import time
 
 import pytest
 
+from app.judge import outside_read, risk_judge
 from app.llm.model_native import ClaudeNativeClient
 from app.workspace import SECRET_CARD, Workspace, is_secret, secret_in_project, secret_named
 from tests.test_agent_writes import wait_status
@@ -17,6 +19,8 @@ from tests.test_claude_native import (
     claude_app,  # noqa: F401  (a fixture)
     start,
 )
+from tests.test_full_auto_judge import said as verdict
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import ORIGIN, conversation, converse, project
 from tests.test_secret_read_scenarios import SECRET, sent, tool
 from tests.test_spawn import call, step
@@ -26,31 +30,36 @@ def env(project_dir):
     (project_dir / ".env").write_text(SECRET + "\n", encoding="utf-8")
 
 
-def test_the_card_says_why_and_a_folder_scope_opens_no_folder(make_client, wait_run, project_dir):
+def asked(judge):
+    return [one[0]["content"] for one in judge.calls]
+
+
+def test_a_secret_read_is_judged_told_it_is_one_and_opens_no_folder(judging, wait_run, project_dir):
     env(project_dir)
-    client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
+    client, _model, judge, _ = judging(
+        [tool("read_file", {"path": ".env"}), text("ok")], [verdict("fine")], []
+    )
     pid = project(client, project_dir)
     cid, run_id = converse(client, pid, mode="full_auto")
-    (pending,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert pending["why_asked"] == SECRET_CARD and pending["outside_folder"] is None
-    client.post(
-        f"/api/tool-calls/{pending['id']}/approve",
-        json={"scope": "folder"},
-        headers={"Origin": ORIGIN},
-    )
-    assert wait_run(client, cid, run_id)["tool_calls"][0]["status"] == "succeeded"
+    (read,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert read["status"] == "succeeded" and read["outside_folder"] is None
+    (prompt,) = asked(judge)  # (F9: the command judge's, the call in its command's place)
+    assert 'it names a file named like a secret: [".env"]' in prompt
+    assert risk_judge.TOOL_CALL in prompt and '"tool": "read_file"' in prompt
+    assert read["why_asked"].startswith('KOLONİ saw: it names a file named like a secret: [".env"]')
     held = conversation(client, cid)
     assert held["also_in"] == [] and held["read_in"] == []
 
 
-def test_rejected_the_agent_is_told_it_is_the_users_word(make_client, wait_run, project_dir):
+def test_refused_the_agent_is_told_the_judge_refused_it(judging, wait_run, project_dir):
     env(project_dir)
-    client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
+    client, model, _judge, _ = judging(
+        [tool("read_file", {"path": ".env"}), text("ok")], [verdict("risky", "Not asked.")], []
+    )
     cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
-    pending = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
-    client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
-    said = wait_run(client, cid, run_id)["tool_calls"][0]["result"]
-    assert "a secret file" in said and "outside the project" not in said
+    (read,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert read["status"] == "denied" and read["result"] == risk_judge.REFUSED
+    assert "sk-koloni-test" not in sent(model) and "Not asked." not in sent(model)
 
 
 def test_search_leaves_out_a_secret_it_is_pointed_at(make_client, wait_run, project_dir):
@@ -139,49 +148,47 @@ def test_out_of_the_project_every_part_still_counts():
 
 
 @pytest.mark.parametrize("path", [".ENV", ".Env.LOCAL", "ID_RSA", "sub/../.env", "sub/.env"])
-def test_a_secret_is_asked_about_by_any_spelling(make_client, project_dir, path):
+def test_a_secret_is_judged_by_any_spelling(judging, wait_run, project_dir, path):
     env(project_dir)
     (project_dir / "sub").mkdir()
     env(project_dir / "sub")
     if not (project_dir / path).exists():  # (a case-sensitive disk: `.ENV` is a file of its own)
         (project_dir / path).write_text(SECRET + "\n", encoding="utf-8")
-    client, model = make_client([tool("read_file", {"path": path}), text("ok")])
-    cid, _ = converse(client, project(client, project_dir), mode="full_auto")
-    (pending,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert pending["status"] == "pending" and pending["why_asked"] == SECRET_CARD
-    assert "sk-koloni-test" not in sent(model)
+    client, model, judge, _ = judging(
+        [tool("read_file", {"path": path}), text("ok")], [verdict("risky", "No.")], []
+    )
+    cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
+    (read,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert read["status"] == "denied"
+    (prompt,) = asked(judge)
+    assert "it names a file named like a secret" in prompt
+    assert "sk-koloni-test" not in sent(model) and "sk-koloni-test" not in prompt
 
 
-def test_an_edit_of_a_secret_waits_on_the_card_and_tells_nothing(
-    make_client, wait_run, project_dir
+def test_an_edit_of_a_secret_is_judged_before_it_is_tried_and_tells_nothing(
+    judging, wait_run, project_dir
 ):
     # old == new: "not found" or "already has this content" would tell a guess right or wrong
     env(project_dir)
     guess = {"path": ".env", "old_string": "KEY=sk-k", "new_string": "KEY=sk-k"}
-    client, model = make_client([tool("edit_file", guess), text("ok")])
+    client, model, _judge, _ = judging(
+        [tool("edit_file", guess), text("ok")], [verdict("risky", "No.")], []
+    )
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    (pending,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert pending["why_asked"] == SECRET_CARD
-    client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
     wait_run(client, cid, run_id)
     told = model.calls[1][-1]["content"]
-    assert told.startswith("rejected: the user declined") and "found" not in told
+    assert told == risk_judge.REFUSED and "found" not in told
     assert (project_dir / ".env").read_text(encoding="utf-8") == SECRET + "\n"
 
 
-def test_two_reads_of_a_secret_in_one_step_are_two_cards(make_client, wait_run, project_dir):
+def test_two_reads_of_a_secret_in_one_step_are_judged_once(judging, wait_run, project_dir):
     env(project_dir)
     both = step(call("read_file", {"path": ".env"}, "a"), call("read_file", {"path": ".env"}, "b"))
-    client, model = make_client([both, text("ok")])
+    client, model, judge, _ = judging([both, text("ok")], [verdict("risky", "No.")] * 2, [])
     cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
-    seen: set[str] = set()
-    for _ in range(2):
-        asked = next_pending(client, cid, seen)
-        assert asked["why_asked"] == SECRET_CARD
-        client.post(f"/api/tool-calls/{asked['id']}/reject", headers={"Origin": ORIGIN})
     snap = wait_run(client, cid, run_id)
     assert [t["status"] for t in snap["tool_calls"]] == ["denied", "denied"]
-    assert "sk-koloni-test" not in sent(model)
+    assert len(asked(judge)) >= 1 and "sk-koloni-test" not in sent(model)
 
 
 def test_a_secret_that_is_not_there_is_missing_with_no_card(make_client, wait_run, project_dir):
@@ -283,15 +290,16 @@ KEY = "sk-proj-0123456789abcdefghijKLMN"  # (a key's shape: `sk-` and a digit)
 @pytest.mark.parametrize(
     "held", [f'OPENAI = "{KEY}"\n', "-----BEGIN OPENSSH PRIVATE KEY-----\nb3Blbg==\n"]
 )
-def test_a_file_that_shows_a_key_is_read_only_on_the_card(make_client, wait_run, project_dir, held):
+def test_a_file_that_shows_a_key_is_judged_told_of_the_key(judging, wait_run, project_dir, held):
     (project_dir / "settings.py").write_text(f"DEBUG = True\n{held}", encoding="utf-8")
-    client, model = make_client([tool("read_file", {"path": "settings.py"}), text("ok")])
+    client, model, judge, _ = judging(
+        [tool("read_file", {"path": "settings.py"}), text("ok")], [verdict("risky", "A key.")], []
+    )
     cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
-    (pending,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert pending["why_asked"] == SECRET_CARD
-    client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
     (refused,) = wait_run(client, cid, run_id)["tool_calls"]
     assert refused["status"] == "denied" and KEY not in sent(model) and "b3Blbg" not in sent(model)
+    (prompt,) = asked(judge)
+    assert outside_read.PLACE["key"] in prompt and KEY not in prompt and "b3Blbg" not in prompt
 
 
 JWT_SAMPLE = (
@@ -300,8 +308,8 @@ JWT_SAMPLE = (
 )
 
 
-def test_code_that_names_a_key_and_the_docs_samples_are_read_unasked_and_a_key_is_not(
-    make_client, wait_run, project_dir
+def test_code_that_names_a_key_and_the_docs_samples_are_read_unjudged_and_a_key_is_not(
+    judging, wait_run, project_dir
 ):
     (project_dir / "settings.py").write_text(
         'api_key = os.environ["OPENAI_API_KEY"]\npassword = getpass.getpass()\n'
@@ -309,19 +317,20 @@ def test_code_that_names_a_key_and_the_docs_samples_are_read_unasked_and_a_key_i
         encoding="utf-8",
     )
     (project_dir / "keys.py").write_text(f'KEY = "{KEY}"\n', encoding="utf-8")
-    client, model = make_client(
+    client, _model, judge, _ = judging(
         [
             tool("read_file", {"path": "settings.py"}),
             tool("read_file", {"path": "keys.py"}, "t2"),
             text("ok"),
-        ]
+        ],
+        [verdict("risky", "A key.")],
+        [],
     )
     cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
-    # (and the other, with a key of its own, waits on the card)
-    read, pending = wait_status(client, cid, "waiting_approval")["tool_calls"]
+    read, refused = wait_run(client, cid, run_id)["tool_calls"]
     assert read["status"] == "succeeded" and "os.environ" in read["result"]
-    assert "AKIAIOSFODNN7EXAMPLE" in read["result"]
-    assert pending["status"] == "pending" and pending["why_asked"] == SECRET_CARD
+    assert "AKIAIOSFODNN7EXAMPLE" in read["result"] and read["why_asked"] is None
+    assert refused["status"] == "denied" and len(asked(judge)) == 1  # (only the key's file)
 
 
 def test_a_search_hides_a_key_in_the_lines_it_finds_and_leaves_code_as_it_is(

@@ -9,6 +9,7 @@ told why, never a card."""
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import re
@@ -203,6 +204,31 @@ RUNS_NO_LOCAL_CODE = frozenset(
     | {"chmod", "touch"}
 )
 _READS_NAMED = frozenset({"curl", "wget"})
+
+
+# A path a tool call names (`_secret_step`): its JSON's path keys (`risk_judge.PATH_KEYS`).
+_PATH_IN = re.compile(rf'"(?:{"|".join(risk_judge.PATH_KEYS)})"\s*:\s*"((?:[^"\\]|\\.)*)"')
+
+
+def _secret_step(head: str) -> bool:
+    """Whether an earlier tool call names a secret file - KOLONİ's own file tools' or a CLI's
+    (`.env`, a key; out of a project a store's name too): what it wrote is never shown again.
+    shortcut: by the path keys of its first `EARLIER_READ` characters; a patch naming one in its
+    text is shown as written - read the patch's paths if one is seen to pass."""
+    from app.judge.outside_read import outside_secret
+    from app.workspace import is_secret
+
+    return any(
+        is_secret(one) or outside_secret(one) for one in map(_unquoted, _PATH_IN.findall(head))
+    )
+
+
+def _unquoted(found: str) -> str:
+    """A JSON string's text (`_secret_step`); as found where its escapes are not JSON's."""
+    try:
+        return json.loads(f'"{found}"')
+    except ValueError:
+        return found
 
 
 class _Files(NamedTuple):
@@ -1163,9 +1189,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
         reads it): its tool calls that ended, succeeded or failed - not refused nor turned down -
         a command, a file written or read, a page opened, by its name and arguments
         (`risk_judge.action`), never what it gave back -, at most `EARLIER`, oldest first, each's
-        first `EARLIER_READ` characters masked (`raw.hidden`)."""
+        first `EARLIER_READ` characters masked (`raw.hidden`) - one on a secret file by its path and
+        its texts' lengths only (`_secret_step`, `risk_judge.unshown`)."""
         done = session.execute(
-            select(ToolCall.name, func.substr(ToolCall.arguments, 1, risk_judge.EARLIER_READ))
+            select(
+                ToolCall.id,
+                ToolCall.name,
+                func.substr(ToolCall.arguments, 1, risk_judge.EARLIER_READ),
+            )
             .where(
                 ToolCall.run_id == ctx.run_id,
                 ToolCall.agent_id == ctx.agent_id,
@@ -1174,7 +1205,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
             .order_by(literal_column("tool_calls.rowid").desc())
             .limit(risk_judge.EARLIER)
         ).all()
-        return [raw.hidden(risk_judge.action(*one)) for one in reversed(done)]
+        return [
+            raw.hidden(
+                risk_judge.unshown(name, session.get_one(ToolCall, call_id).arguments)
+                if _secret_step(head)
+                else risk_judge.action(name, head)
+            )
+            for call_id, name, head in reversed(done)
+        ]
 
     def _risk_allowed(self: "AgentRunner", project_id: str, key: tuple[str, ...]) -> bool:
         """Whether the user said on a judge's card not to ask about this line again here: its

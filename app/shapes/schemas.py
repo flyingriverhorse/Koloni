@@ -83,7 +83,7 @@ class ProjectOut(Out):
     memory_links: list[str]
     # Folders outside the project its agents also work in (absolute paths).
     also_in: list[str]
-    # Folders outside it its agents may read in; a change there is asked about every time.
+    # Folders outside it its agents may read in; a change there is judged every time.
     read_in: list[str]
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None
@@ -271,7 +271,7 @@ class ConversationOut(Out):
     # Folders outside the project it also works in: its folder's at its start, from the
     # user's messages, cards and "This chat's folders".
     also_in: list[str]
-    # Folders it may read in only: the same, and from an agent's ask_folder card.
+    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too).
     read_in: list[str]
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: str | None
