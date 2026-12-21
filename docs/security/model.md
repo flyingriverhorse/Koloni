@@ -231,13 +231,21 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   listed under Decided for you; its "risky" does not, the agent told why; where it cannot look it runs, its row
   says so. The system's and installed programs' folders and a file right in your home folder are judged too; the
   places above, and Claude Code's `~/.claude.json`, stay never opened (at Full access only KOLONİ's own places do).
-  A CLI's own tools still ask on a card at Full auto; at Full access they are allowed with none.
+  The own tools of Codex, Copilot and agy run Native still ask on a card at Full auto; at Full access they are
+  allowed with none.
+- **Claude Code run Native is checked by Claude Code, not by KOLONİ.** KOLONİ's judge does not look at its own tools
+  and no card asks: at Full auto its auto mode does, a check by a model of Claude's, which is no wall; at Full access
+  nothing does. It can read your key folders and secret files, change files outside the project, change its own
+  settings and push, wherever its own check lets it; a permission rule in the project's own `.claude/settings.json` can
+  let a step past that check. KOLONİ's hook still sees each of its tools first and refuses what reaches KOLONİ's own
+  data, a stop of KOLONİ, a tool its role does not have and a file outside its working copy
+  ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
-  `list_dir` or `search` opens it, and a command that reaches it never runs, at either level. A CLI's own search or
-  listing of its folder (Claude Code's Grep of `.koloni/browser`, say) asks on a card at Full auto, as a secret file
-  does, and is refused at Full access. A command's search of the whole project (`grep -r`) is no such limit: at Full
+  `list_dir` or `search` opens it, and a command that reaches it never runs, at either level. Claude Code's own search or
+  listing of its folder (its Grep of `.koloni/browser`, say) is refused at either level; another CLI's asks on a card
+  at Full auto, as a secret file does, and is refused at Full access. A command's search of the whole project (`grep -r`) is no such limit: at Full
   auto the judge looks at it, told the folder holds secrets.
   Its screenshots beside it, in `shots/`, are no secret, but they are `.koloni`'s: a command that reads one goes
   to the judge told it reads `.koloni`, and one that copies it out is not run - an agent saves a screenshot in the
@@ -437,7 +445,7 @@ What is not framed:
   outside KOLONİ's gate. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
   reviewer, any such role - on Claude Code run **Native** with **Use my own
   Claude Code setup** is refused your own MCP servers' tools, never asked on
-  a card; any other agent uses them unasked at Full auto, as in a Claude Code session - ticking that box
+  a card; any other agent uses them on Claude Code's own check, as in a Claude Code session - ticking that box
   is your choice, and KOLONİ neither shows nor approves your own setup - each call on the agent's record
   from the moment it is let go (succeeded, failed, or interrupted where no result came).
   Nothing looks at what such a tool is handed for secrets KOLONİ knows - only the planted test key is
@@ -538,10 +546,11 @@ What is not framed:
   project's `.git`, until git prunes them.
 - When a CLI runs **Native**, its model reads its commands' raw output; KOLONİ masks keys only in what it
   records and shows.
-- At Full auto, a command of Claude Code or agy run **Native** (and Copilot where it cannot sandbox
+- At Full auto, a command of agy run **Native** (and Copilot where it cannot sandbox
   its commands) can write outside the project (the Startup folder, a PowerShell profile) on a judge's fine, or
   unjudged with the judge off. Their own file tools are asked about there, outside the folders the project also works
-  in or that you allowed.
+  in or that you allowed. Claude Code's, run Native - its commands and its file tools -, can where its own check lets
+  them.
 - Keys are stored in plain text in KOLONİ's database. Keep `runtime/` private.
 
 See [Known limits](../reference/known-limits.md) and [Data and privacy](privacy.md).

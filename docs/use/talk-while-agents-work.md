@@ -182,10 +182,10 @@ Claude Code session does:
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
   of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go
-  exactly as in an answer you typed for - at Full auto unasked, as in a Claude Code session, each on the
+  exactly as in an answer you typed for - at Full auto on its own check, as in a Claude Code session, each on the
   agent's record. Its
-  built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
-  run at Full auto. KOLONİ's own tools go as always. That holds for
+  built-in tools go so too, on [its own check](permissions.md#claude-codes-own-check): in a Full access chat a
+  woken answer is at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
   at Full auto they run, your own MCP servers' tools among them. agy does not wake yet: an agy Orchestrator

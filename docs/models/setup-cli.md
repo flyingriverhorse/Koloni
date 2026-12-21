@@ -46,11 +46,15 @@ Models page is left as it is.
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
   one such a session has on, answers that it gives none, and up to three such listings go on. Any other
   tool of Codex's own still ends the session.
-- **Native** uses the CLI's own tools in your folder; it is [experimental](#experimental-clis) since 0.1.10. Claude Code and agy ask KOLONİ before every tool
-  they use; Codex before each command and patch, but not those its own allow rules cover, which it runs
+- **Native** uses the CLI's own tools in your folder; it is [experimental](#experimental-clis) since 0.1.10.
+  **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
+  chat, no check in a Full access chat. KOLONİ records each tool before it runs and refuses only what reaches KOLONİ's
+  own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
+  ([its own check](../use/permissions.md#claude-codes-own-check)). The others ask KOLONİ first: agy before every tool
+  it uses; Codex before each command and patch, but not those its own allow rules cover, which it runs
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
-  its own without asking - see Versions below). What a Native CLI asks KOLONİ about a command goes as any
+  its own without asking - see Versions below). What such a CLI asks KOLONİ about a command goes as any
   agent's command does: no card waits - Full auto's judge looks at it, and where the CLI asks to run it outside
   its own sandbox, the judge is told so with the CLI's reason as the agent's words
   ([Permission levels](../use/permissions.md#what-the-judge-decides-in-place-of-the-list)).

@@ -57,14 +57,16 @@ before they do it. **Full access holds for an answer you start; an answer that w
   words. What it sends is still read: a secret value KOLONİ knows (a key you gave on a card, this machine's tokens)
   stops it, and the push is pinned to what was looked at, as at Full auto. The agent's git tool tells it to commit and
   push only where you ask. A push line KOLONİ cannot read is still refused (it says the forms it reads). A CLI run
-  Native pushes with its own `git push` as any other command of its own: no question, and no scan by KOLONİ.
+  Native pushes with its own `git push` as any other command of its own: no question, and no scan by KOLONİ (Claude
+  Code at Full auto too: [its own check](#claude-codes-own-check) decides).
 - **KOLONİ's file tools open what Full auto never opens**: secret files outside the project, key and credential folders (`~/.ssh`, `~/.aws`), the CLIs'
   logins (`~/.codex/auth.json`), browser profiles, the system's key stores, logins right in your home folder
   (`.netrc`, `.git-credentials`), the system's folders. Each such step is on its row.
 - **No card for a CLI's own tools** (a CLI run Native): a file that steers later work, a tool with a reason of its
   own, a path outside the project, a secret file - allowed, each on its row. What it writes into its own settings
   (`.claude/settings.local.json`, say) stays in the project for later chats there, at Full auto too: those are
-  settings, not the level. A native Codex or Copilot keeps its own sandbox
+  settings, not the level. Claude Code is started with its own check off (`bypassPermissions`). A native Codex or
+  Copilot keeps its own sandbox
   (the level does not change how it is started yet), but where it asks to leave it, KOLONİ says yes with no card.
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
@@ -236,7 +238,8 @@ MCP tool, a step on a site's page or a skill an agent adds: each that leaves the
 ([file steps](#a-file-step-outside-the-ordinary), [the rest](#a-web-send-an-mcp-call-a-sites-page-a-skill)). These
 still wait for you:
 
-- **A CLI's own tools** (Claude Code, Codex, GitHub Copilot or agy run **Native**) still ask KOLONİ first, on a card:
+- **A CLI's own tools** (Codex, GitHub Copilot or agy run **Native**; not Claude Code:
+  [its own check](#claude-codes-own-check)) still ask KOLONİ first, on a card:
   a secret file (**"Read a secret file?"**, **Allow once** / **Reject**), a path outside the project (**"Read outside
   the project?"**, **Allow once**, **Allow reading this folder** / **Allow changes in this folder**, **Reject**), and a
   change KOLONİ shows as a diff (**Approve** / **Reject**) where the CLI gives a reason or writes a file that steers
@@ -244,6 +247,40 @@ still wait for you:
   is a card: each is allowed, and its row says so - but a write into `.koloni/` or KOLONİ's own data is refused.
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
+
+## Claude Code run Native: its own check { #claude-codes-own-check }
+
+An agent on Claude Code run **Native** works with Claude Code's own tools, and since 0.2.1 **Claude Code's own check
+decides on them - KOLONİ's judge does not look at them, and no card asks you**:
+
+| Level | Claude Code is started in | Who looks |
+|---|---|---|
+| **Full auto** | its auto mode (`--permission-mode auto`) | a model check of Claude's own, on your Claude plan. It is a check by a model, not a wall |
+| **Full access** | `--permission-mode bypassPermissions` | nobody |
+
+The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
+while KOLONİ runs as administrator starts Claude Code in its auto mode. Where Full access ends while it works (its
+answer is over, you lower the chat), KOLONİ turns its own check on from its next tool; a Claude Code that does not take
+that has each further tool refused.
+
+- **What its own check refuses** does not run: Claude Code tells its model why, and the tool's row says **"Not run:
+  refused by Claude Code's own check: …"**. Ask again in your own words, naming the step - its check reads them too.
+  There is no Allow button. What it would ask a person about is refused the same way: nobody is asked.
+- **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a
+  file that steers later work, its own settings (`.claude/`) and its own `git push` or pull request. KOLONİ neither
+  refuses that push nor sends it to its git tool; the push question and the scan for secrets KOLONİ knows are for
+  pushes made with KOLONİ's git tool.
+- **What KOLONİ still does at both levels**, before each tool runs: it puts it on record (a command's row says "not
+  judged by KOLONİ: left to Claude Code's own check"), and refuses what reaches KOLONİ's own data - `.koloni/`, its
+  code, runtime folder, skills store and address -, a stop of KOLONİ or of the machine, the web where you switched it
+  off, a tool the role does not have, the planted test key, and a file outside the agent's own working copy.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
+  before it acts: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full
+  access".
+
+A Claude Code run as a session, the default, has its own tools off and uses KOLONİ's: Full auto's judge looks, as for
+any other model.
 
 ## Always run rules are gone { #what-a-rule-never-covers }
 
@@ -827,9 +864,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   one open is refused - with no judge model, so is the open branch's name over other branches' work;
   an ordinary push of the branch open or a pull request goes on the
   Orchestrator's own reading, on the record and on Decided for you;
-- a CLI's own push inside itself is refused (it would pass no judge - Claude Code's Bash: KOLONİ
-  cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
-  way;
+- the own push of Codex, Copilot or agy run Native is refused (it would pass no judge: KOLONİ cannot
+  hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the way.
+  Claude Code's, run Native, is [its own check's](#claude-codes-own-check);
 - the judge's own fields: `negated`, `taken_back`, a `condition` but none make its yes a no;
 - mechanics: a push line KOLONİ cannot read is refused with what to use instead (above; the git
   tool's push of a branch whose upstream has another name says so), the pin (below), the config
@@ -1063,8 +1100,8 @@ What is refused in code, the judge not asked (each the same with the judge on or
 - a sub-agent's file tool aimed at the project from its working copy ("… is a file of the project itself: use the
   path relative to your working copy").
 
-A CLI's own tools (Claude Code's Read and Write, Copilot's, agy's, Codex's) are not these: they still ask on their
-cards ([What still waits on a card](#the-cards)).
+A CLI's own tools are not these: Copilot's, agy's and Codex's still ask on their cards ([What still waits on a
+card](#the-cards)), Claude Code's Read and Write are [its own check's](#claude-codes-own-check).
 
 ### A web send, an MCP call, a site's page, a skill { #a-web-send-an-mcp-call-a-sites-page-a-skill }
 
