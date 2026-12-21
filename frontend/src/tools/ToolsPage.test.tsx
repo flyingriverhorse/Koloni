@@ -1027,7 +1027,7 @@ test('KOLONİ’s tools: grouped as a role’s Tools tab, each with its cell; th
   )
   expect(
     within(screen.getByRole('tabpanel', { name: /^KOLONİ’s tools/ })).getByText(
-      /While Search the web or Web requests is off, a command that reaches the internet \(curl,\s+git clone, an https address\) asks you on a card, Full auto too\./,
+      /While Search the web or Web requests is off, a command that reaches the internet \(curl,\s+git clone, an https address\) is not run, and its row says why\./,
     ),
   ).toBeInTheDocument()
   await userEvent.click(group.getByRole('switch', { name: 'Search the web' }))

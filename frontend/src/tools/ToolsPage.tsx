@@ -198,7 +198,7 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
             <Hint doc={GUIDE.builtInTools}>
               One you switch off is given to no agent, whatever its role lists. Claude Code’s and Codex’s own web tools,
               and Codex’s apps, switch off with them. While Search the web or Web requests is off, a command that
-              reaches the internet (curl, git clone, an https address) asks you on a card, Full auto too.
+              reaches the internet (curl, git clone, an https address) is not run, and its row says why.
             </Hint>
           </p>
           <BuiltIn tools={builtin} onSwitch={onSwitchTool} />
