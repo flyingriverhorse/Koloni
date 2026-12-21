@@ -41,3 +41,11 @@ def test_a_change_through_a_link_into_koloni_is_its_limit(k_to_koloni, line):
 def test_a_read_through_it_or_a_plain_delete_is_not(k_to_koloni, line):
     # (a read goes to the judge, told where it lands: `KOLONI_READ`, `leads`)
     assert command_facts.limit_at(line, ".", root=k_to_koloni) == ""
+
+
+@pytest.mark.parametrize(
+    "line", ["cd k; echo x > rules.md", "rm -rf k; echo done", "cd k&& rm rules.md", "cd k|| true"]
+)
+def test_a_link_named_with_a_separator_stuck_to_it_is_seen(k_to_koloni, line):
+    # (the fix round: `k;` was one word to the landings' look, so its link was not followed)
+    assert command_facts.limit_at(line, ".", root=k_to_koloni) == command_facts.KOLONI_REACH, line
