@@ -357,7 +357,8 @@ NEVER_OPENED = [
     "AGENTS.md/.vscode/tasks.json",
     "AGENTS.md/.env",
     "AGENTS.md/id_rsa",
-    "AGENTS.md/.koloni/rules.md",
+    # (not `AGENTS.md/.koloni/rules.md`: a write into any .koloni never runs since 0.2.1's
+    # k-yol-kartsiz - nothing reaches a branch to take in)
 ]
 
 
