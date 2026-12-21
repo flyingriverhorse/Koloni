@@ -127,10 +127,10 @@ def test_a_role_of_the_users_own_named_reviewer_is_no_built_in_reviewer(
     assert agent["id"] not in client.app.state.runner._review_commands
 
 
-def test_the_orchestrator_is_told_its_reviewer_is_asked_as_any_agent_and_is_named_the_branch():
+def test_the_orchestrator_is_told_its_reviewer_is_judged_as_any_agent_and_is_named_the_branch():
     from app.agent.words import REVIEW_YOURS
 
-    assert "asked about as any agent's" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
+    assert "judged as any agent's" in REVIEW_YOURS and "name the branch" in REVIEW_YOURS
     assert "only read" not in REVIEW_YOURS and "approved tests" not in REVIEW_YOURS
     # (its commands run on the project as it is checked out: no word on work not taken in)
     assert "not on the agent's branch" in REVIEW_YOURS and "git diff" in REVIEW_YOURS
