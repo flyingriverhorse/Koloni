@@ -1,5 +1,6 @@
-"""How an agent opens sub-agents (`SpawnMixin`): spawn_agent and its checks, the cards before one
-opens (kept work, a paid model, the opening card), a sub-agent's whole run (`_run_child`), those
+"""How an agent opens sub-agents (`SpawnMixin`): spawn_agent and its checks - no card asks first
+(the owner, 22 Dec 2026): what it runs on is on record and told -, a sub-agent's whole run
+(`_run_child`), those
 KOLONİ opens beside (leads, a group, candidates, a branch's next step), going on with an agent of
 an earlier turn, and what the opener is told of how it ended (candidates: `candidates_mixin`)."""
 
@@ -33,8 +34,8 @@ from app.agent.take_in_mixin import NO_PLACE_WHY
 from app.agent.words import (
     MAX_WHY,
     NOT_WORK,
-    PAID_NO,
     PAID_SWITCH,
+    PAID_TOLD,
     STOPPED_BY,
     TURN_ANSWERED,
 )
@@ -108,9 +109,6 @@ log = logging.getLogger("app.agent")
 SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
 
 
-SPAWN_WORDS = {"Approve": "approve", "Reject": "reject"}
-
-
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
 
 
@@ -163,10 +161,6 @@ SPAWN_STARTED = (
     "later tool's result, or after you end your turn, when you are started again to read it. "
     "Go on with other work meanwhile; do not open it again or wait for it."
 )
-SPAWN_PROPOSED = (
-    "proposed: {name} waits for the user's approval; its result - or their no - will come to "
-    "you as a message. Go on with other work meanwhile; do not open it again or wait for it."
-)
 # What its CLI opener is told of a spawn_agent that ended before its sub-agent ran: KOLONİ's own
 # word - its fixed wording only (`_comes_later`), never a text an agent wrote any of.
 SPAWN_ENDED = "KOLONİ, of your spawn_agent for {name} ({status}): {said}"
@@ -176,23 +170,12 @@ SPAWN_ENDED_SEE = (
 )
 INTERNAL = "internal error"
 
-SPAWN_REJECTED = (
-    "rejected: the user declined to open a {role} sub-agent. This is their decision, not a "
-    "tool error: do not try to open it again. Do the work yourself if you can, or stop and "
-    "ask what they would like instead."
-)
-GO_ON_REJECTED = (
-    "rejected: the user declined to go on with {name}. This is their decision, not a "
-    "tool error: do not try to open it again. Do the work yourself if you can, or stop "
-    "and ask what they would like instead."
-)
-
 # A tier, a provider or a model is the opener's choice for the job: it says why, and the user
 # reads it - given none, the agent opens all the same and its row says so (a refusal cost the
 # model a round trip).
 NO_REASON = "no reason given"
 # What the opener of a sub-agent is told last where it gave a tier and no model of it could
-# be had. Not after the user's no: no agent was opened.
+# be had.
 TIER_FOUND_NOTHING = (
     "tier {tier} changed nothing: no model of that tier may be picked for this role now, so "
     "it ran where it would without one."
@@ -629,7 +612,7 @@ class SpawnMixin:
         moved = _then((would.moved if not chosen else None) or "", took) or None
         said = kept.one_line(why) if why else ""
         said = _then(said, moved)[:MAX_WHY] if moved else said
-        child, asks = self._propose(
+        child, paid = self._propose(
             ctx,
             call_id,
             role,
@@ -673,22 +656,20 @@ class SpawnMixin:
             self._took[child.agent_id] = None
         try:
             await self._start_with_others(call_id)
-            status, result = await self._see_through(
-                ctx, child, asks, SPAWN_REJECTED.format(role=role.name)
-            )
+            status, result = await self._see_through(ctx, child)
         finally:
             takes = self._took.pop(child.agent_id, None)
         unmoved = self._said_with_result(
             child,
             role,
-            unmoved,
+            unmoved + paid,
             status=status,
             asked=asked,
             takes=takes,
             effort=effort,
             skipped=skipped,
         )
-        return status, result if status == "denied" else result + unmoved
+        return status, result + unmoved
 
     def _task_paths(self: "AgentRunner", ctx: Ctx, task: str) -> str:
         """`_spawn_one`'s task with the paths in it said from where the sub-agent works."""
@@ -770,7 +751,7 @@ class SpawnMixin:
             )
         if skipped:
             unmoved += FOLDER_SKIPPED.format(part=quoted(skipped))
-        # (Its opener is told which of the role's skills it lacked, and why - not the card)
+        # (Its opener is told which of the role's skills it lacked, and why; its window says so)
         with self._factory() as session:
             held = session.get_one(Agent, child.agent_id).skills or {}
         if held.get("left_out"):
@@ -786,11 +767,11 @@ class SpawnMixin:
         """Go on with an agent that ended in an earlier turn of the topic: open a new agent of that
         name in this turn, which starts with what the earlier one did and said, give it the message,
         and return its report. This is opening an agent, and goes the way `_spawn` goes from here
-        (`_propose`, `_see_through`): the same limits, the same card, the same gate where nobody is
-        watching. What it may do is what its role may do now, within the turn's tools (`_caps`);
-        where it runs is where the earlier one ran only if this agent could give it that model
-        today, and otherwise where its role runs now. ToolError, among them: its role is gone, or
-        shut to this turn - a stop last time is no refusal."""
+        (`_propose`, `_see_through`): the same limits, no card. What it may do is what its role may
+        do now, within the turn's tools (`_caps`); where it runs is where the earlier one ran only
+        if this agent could give it that model today, and otherwise where its role runs now.
+        ToolError, among them: its role is gone, or shut to this turn - a stop last time is no
+        refusal."""
         with self._factory() as session:
             role = find_role(session, earlier.role)
             if role is None:
@@ -830,7 +811,7 @@ class SpawnMixin:
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
-        child, asks = self._propose(
+        child, paid = self._propose(
             ctx,
             call_id,
             role,
@@ -849,18 +830,12 @@ class SpawnMixin:
             # (A spawn call too, of a reply's several: opened, it says so - else its siblings
             # would wait until this one's work is over, `_opened_with`.)
             await self._start_with_others(call_id)
-            status, result = await self._see_through(
-                ctx,
-                child,
-                asks,
-                GO_ON_REJECTED.format(name=earlier.name),
-                started=lambda: ran.append(True),  # (once it may start: after its card's yes)
-            )
+            status, result = await self._see_through(ctx, child, started=lambda: ran.append(True))
         finally:
-            if not ran:  # (turned down or stopped on its card: no copy, so no branch, for it)
+            if not ran:  # (stopped before it started: no copy, so no branch, for it)
                 for held in (self._on_branch, self._left_on):
                     held.pop(child.agent_id, None)
-        return status, result
+        return status, result + paid
 
     def _ran_on_before(
         self: "AgentRunner",
@@ -926,26 +901,23 @@ class SpawnMixin:
         effort: str | None = None,
         tiered: bool = False,
         tier: str | None = None,
-    ) -> tuple[Ctx, bool]:
+    ) -> tuple[Ctx, str]:
         """The last checks between an agent and a sub-agent it asks for, then the sub-agent on
-        record as proposed: returns it, and whether its card asks - always where the app's
-        `spawn_approval` is "always"; for a pick, or a move onto a provider paid per token
-        not answered in this turn, at every level unless that is "never". `earlier`: it goes on
-        from that agent of an earlier turn, and passes every check here like any other. `why`:
-        the opener's reason for a model of its own choosing - `NO_REASON` on record where it gave
-        none (a go-on needs none).
+        record, `queued` until it has its place - no card asks first (the owner, 22 Dec 2026).
+        Returns it, and what its opener is told with its result where it runs on a provider paid
+        per token that its role's first model is not on (`PAID_TOLD`; else ""): on its record too.
+        `earlier`: it goes on from that agent of an earlier turn, and passes every check here like
+        any other. `why`: the opener's reason for a model of its own choosing - `NO_REASON` on
+        record where it gave none (a go-on needs none).
         `tier`: the one its opener gave the job (PAID_SWITCH's first model is that tier's).
-        ToolError, among them:
-        the turn answered already, the user's no to that paid provider in this turn, a limit.
-        Nothing here waits (no await): two asked
-        for at once cannot both be the last a limit allows."""
+        ToolError, among them: the turn answered already, a limit. Nothing here waits (no await):
+        two asked for at once cannot both be the last a limit allows."""
         # (once: Reviewer 4 opened after the last answer - not by one that outlives it)
         if ctx.run_id in self._answered and not self._lives_on(ctx.agent_id):
             raise ToolError(TURN_ANSWERED)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
-            approval = app_settings(session).spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             # The turn's allowance (`_opened_this_turn`).
             opened, most, over = (
@@ -955,26 +927,18 @@ class SpawnMixin:
             )
             caps = self._caps(ctx)
             tools = effective_tools(role.tools, caps)
-            # PAID_SWITCH: KOLONİ's move of it onto a provider paid per token (not a pick). The
-            # user's word on that provider in this turn stands.
-            paid = (
-                None
-                if chosen
-                else self._paid_for(session, ctx, role, conversation, provider, tools, tier)
-            )
-            said = self._paid_word.get((ctx.run_id, provider.id)) if paid else True
-        if said is False:
-            raise ToolError(PAID_NO.format(to=shown_name(provider.name)))
+            # PAID_SWITCH: KOLONİ's move of it, or its opener's pick, onto a provider paid per
+            # token - a fact on its record and told, nobody asked.
+            paid = self._paid_for(session, ctx, role, conversation, provider, tools, tier)
         self._propose_within(ctx, role, tools, max_depth, opened, most, over, not_to_be_had)
-        # Before anyone is asked: the user is not shown an agent that could not open. (By
-        # the same rule as the table of who uses what says a pick cannot be had now.)
+        # (By the same rule as the table of who uses what says a pick cannot be had now.)
         cannot = chosen and cannot_pick(
             _unasked(model), provider.name, tools, role.name, _needs_its_tools(model, tools)
         )
         if cannot:
             raise ToolError(cannot)
         if chosen and earlier is None:
-            # Last, for a pick that could be had: the user reads the reason on the card.
+            # Last, for a pick that could be had: the user reads the reason on its row.
             why = why or NO_REASON
             if len(why) > MAX_WHY:
                 raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
@@ -987,7 +951,7 @@ class SpawnMixin:
             tools,
             task,
             ctx.depth + 1,
-            status="proposed",
+            status="queued",
             instructions=role.instructions,
             parent_role=ctx.role,
             call_id=call_id,
@@ -998,10 +962,10 @@ class SpawnMixin:
             provider_id=provider.id,
             continues=(earlier.agent_id, earlier.name) if earlier else None,
             # What was no choice has no reason, whatever was said. A tier the opener gave
-            # the job is its choice within the user's rule (`tiered`): kept, not asked about.
+            # the job is its choice within the user's rule (`tiered`): kept.
             # PAID_SWITCH's words first, so MAX_WHY never cuts them.
             chosen_why=_then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
-            if paid and said is None and approval != "never"
+            if paid
             else (why if (chosen or tiered) and earlier is None else None),
             effort=effort,
         )
@@ -1010,20 +974,12 @@ class SpawnMixin:
             # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts gets a
             # copy of its own at its first command, as any agent; keep it on the agent if met.
             self._review_commands.add(child.agent_id)
-
-        # A model other than the role's own can cost money: the agent's pick is asked
-        # about at every permission level and for every role, unless nothing ever is.
-        other = approval == "always" or (chosen and approval != "never")
-        asks = other or said is None and approval != "never"
-        if asks and said is None:
-            # (Its word is kept for the turn - a no only where nothing else asked the card.)
-            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not other)
-        return child, asks
+        return child, PAID_TOLD.format(name=child.name, said=paid) if paid else ""
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
         """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not one declined on
-        its card (it never ran), or a look KOLONİ opened itself before 0.2.0 (on record in an
-        older chain)."""
+        its card before 0.2.1 (it never ran), or a look KOLONİ opened itself before 0.2.0 (on
+        record in an older chain)."""
         looks = ledger.calls_named(PROOF_CALL)
         return (
             session.scalar(
@@ -1070,16 +1026,12 @@ class SpawnMixin:
         self: "AgentRunner",
         ctx: Ctx,
         child: Ctx,
-        asks: bool,
-        declined: str,
         started: Callable[[], None] | None = None,
     ) -> tuple[str, str]:
-        """A proposed sub-agent's way from there: the word on its card where one is asked
-        (`declined`: what its opener is told of the user's no), its work, and its
-        report as the result of the call that opened it. `started`: called once it may
-        start - after the yes where one is asked (a go-on keeps its branch only then).
-        A CLI's call over MCP (`_run_from_cli`) is answered before that - "proposed" as its
-        card waits, "started" once it may start - and its opener goes on: it keeps its place
+        """A sub-agent's way from its record: its work, and its report as the result of the call
+        that opened it. `started`: called once it may start (a go-on keeps its branch only then).
+        A CLI's call over MCP (`_run_from_cli`) is answered before that - "started" once it may
+        start - and its opener goes on: it keeps its place
         and is not `waiting`. Not where both are CLIs working with tools of their own in one
         place (`_native_place`: its copy is made now, and one that could not be made is the
         chat's): one such agent works at a time there, so its opener waits for the result - the
@@ -1094,11 +1046,6 @@ class SpawnMixin:
         told = await self._see_through_told(ctx, child)
         if told is not None:
             self._went_on.add(child.agent_id)
-        if asks:
-            denied = await self._see_through_no(ctx, child, told, declined)
-            if denied is not None:  # (a candidate declined: its round is told without it)
-                return denied[0], denied[1] + chat_candidates.after(self, child, False)
-
         if started is not None:
             started()
         await self._place_then_told(child, told)
@@ -1111,9 +1058,7 @@ class SpawnMixin:
             try:
                 status, error = await self._see_through_run(ctx, child)
                 moved = ""
-                if status == "failed" and (
-                    went := await self._moved_on(ctx, child, went_on=told is not None)
-                ):
+                if status == "failed" and (went := await self._moved_on(ctx, child)):
                     child, moved = went[0], "\n\n" + went[1]
                     status, error = await self._see_through_run(ctx, child)
                 report = self._last_text(child.agent_id, final_only=status == "completed")
@@ -1228,21 +1173,6 @@ class SpawnMixin:
                     self._one_place[call] = True
         return told
 
-    async def _see_through_no(
-        self: "AgentRunner", ctx: Ctx, child: Ctx, told: asyncio.Future | None, declined: str
-    ) -> tuple[str, str] | None:
-        """`_see_through`'s card: the word on the sub-agent - None for a yes, else what its
-        opener is told of the no."""
-        if told is not None:
-            told.set_result(SPAWN_PROPOSED.format(name=child.name))
-        decision = await self._spawn_word(ctx, child, went_on=told is not None)
-        if decision == "reject":
-            # On record at once; the opener then takes its place again to go on.
-            self._set_agent(ctx.cid, child.agent_id, ended_at=now(), status="rejected")
-            await self._settle(ctx)
-            return "denied", declined
-        return None
-
     def _see_through_finished(
         self: "AgentRunner",
         ctx: Ctx,
@@ -1286,35 +1216,6 @@ class SpawnMixin:
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
-    async def _spawn_word(self: "AgentRunner", ctx: Ctx, child: Ctx, went_on: bool) -> str:
-        """The user's word on a proposed sub-agent's card - approve or reject: theirs alone.
-        `went_on`: its opener, a CLI answered at once, goes on meanwhile and waits for nothing
-        here."""
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._spawn_decisions[child.agent_id] = future
-        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-        try:
-            # No place is taken back for a yes: the wait for the sub-agent follows
-            # at once (nothing is awaited in between), and the place is the
-            # sub-agent's to take - it is `queued` from here if there is none. (An
-            # opener answered already goes on meanwhile: it waits for nothing here - the card
-            # waits for the user all the same, and the desktop is told of it.)
-            if went_on:
-                self._tell_waits(ctx, future)
-            decision = await (future if went_on else self._users_word(ctx, future, back=False))
-            self._paid_heard(child.agent_id, decision == "approve")
-        finally:
-            self._spawn_decisions.pop(child.agent_id, None)
-            self._update_run(ctx.run_id, ctx.cid, status="running")
-        return decision
-
-    def _paid_heard(self: "AgentRunner", agent_id: str, yes: bool) -> None:
-        """The user's word on a card PAID_SWITCH asked: kept for the turn and that provider -
-        a yes always; a no only where nothing else asked the card."""
-        asked = self._paid_asked.pop(agent_id, None)
-        if asked is not None and (yes or asked[1]):
-            self._paid_word[asked[0]] = yes
-
     def _paid_for(
         self: "AgentRunner",
         session,
@@ -1325,9 +1226,9 @@ class SpawnMixin:
         tools: list[str],
         tier: str | None = None,
     ) -> str | None:
-        """PAID_SWITCH's words where an agent of `role` opened on `provider` is KOLONİ's move
-        off the role's first model: of its list where no `tier` (its opener's) is given, else of
-        the tier's ladder. None: it is no such move.
+        """PAID_SWITCH's words where an agent of `role` opened on `provider` is KOLONİ's move,
+        or its opener's pick, off the role's first model: of its list where no `tier` (its
+        opener's) is given, else its own model, else the tier's ladder. None: it is no such move.
         shortcut: not a move off the conversation's provider (a role with no list and no tier);
         add it if a paid one is seen landing so."""
         first = (
@@ -1336,7 +1237,7 @@ class SpawnMixin:
             else None
         )
         if first is None and role.provider_id and tier is None:
-            return None  # (its own model: the user's, never a move)
+            first = session.get(Provider, role.provider_id)  # (its own model: a pick off it)
         if first is None:  # (also a list whose first provider is gone: the ladder's first)
             would = would_run(session, role, conversation, tools=tools, tier=tier)
             found = would.tried(would.tier, blocked_too=True) if would.tier else []
@@ -1345,17 +1246,15 @@ class SpawnMixin:
 
     @staticmethod
     def _paid_switch(role: Role, before: Provider | None, to: Provider) -> str | None:
-        """PAID_SWITCH's words where KOLONİ's move of an agent of `role` off `before` onto `to`
-        is the user's to say: onto a provider paid per token the role does not name, from one
-        that is not. None: it is not."""
+        """PAID_SWITCH's words where a move of an agent of `role` off `before` onto `to` is on
+        record and told: onto a provider paid per token the role does not name, from one that
+        is not. None: it is not."""
         named = {role.provider_id, *(one["provider_id"] for one in role.models or [])}
         if before is None or to.id in named or not per_token(to) or per_token(before):
             return None
         return PAID_SWITCH.format(to=shown_name(to.name), from_=shown_name(before.name))
 
-    async def _moved_on(
-        self: "AgentRunner", ctx: Ctx, child: Ctx, went_on: bool
-    ) -> tuple[Ctx, str] | None:
+    async def _moved_on(self: "AgentRunner", ctx: Ctx, child: Ctx) -> tuple[Ctx, str] | None:
         """A sub-agent whose provider failed before its first word - the server down, a limit -
         opened once more on the next model in the user's order: along the role's list of models
         (`Would.preferred`), then the ladder of the tier it is given with none named - or, for a
@@ -1364,9 +1263,8 @@ class SpawnMixin:
         (`chosen_why`). Returns its context on the new model and those words; None, among them,
         where it stays as it failed (told which providers have room, `_room`): an opener's pick,
         a role with a model of its own and no list, a model outside its list and tier, nobody
-        after it, the user's no to that paid provider in this turn, a no on its card (a Stop there
-        puts its record back too, and is raised). The move may cost: its card asks as for a pick
-        unless `spawn_approval` is "never" or the user said yes to that paid provider this turn."""
+        after it. A move onto a provider paid per token is said in those words too
+        (`PAID_SWITCH`): nobody is asked."""
         if child.agent_id not in self._failed or (
             self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
         ):
@@ -1462,19 +1360,6 @@ class SpawnMixin:
             if found is None:
                 return None
             to, model_name = session.get_one(Provider, found[0].provider_id), found[1]
-            # (A paid one the user said no to in this turn is no move; a yes is not asked again.)
-            paid = self._paid_switch(role, provider, to)
-            said = self._paid_word.get((child.run_id, to.id)) if paid else None
-            if said is False:
-                return None
-            asks = app_settings(session).spawn_approval != "never" and said is None
-            was = {
-                "provider_name": agent.provider_name,
-                "model_id": agent.model_id,
-                "model_from": agent.model_from,
-                "provider_mode": agent.provider_mode,
-                "chosen_why": agent.chosen_why,
-            }
             note = MOVED_ON.format(
                 name=child.name,
                 old=shown_name(provider.name),
@@ -1486,8 +1371,8 @@ class SpawnMixin:
                 else f"the next {tier} model",
                 why=self._failed[child.agent_id][0].rstrip("."),
             )
-        if asks and paid:  # (its card is asked for any move: a no is not kept)
-            self._paid_asked[child.agent_id] = ((child.run_id, to.id), False)
+            note = _then(note, self._paid_switch(role, provider, to))
+            had = agent.chosen_why
         self._set_agent(
             # (model_from: none - not auto's pick any more.)
             ctx.cid,
@@ -1496,18 +1381,8 @@ class SpawnMixin:
             model_id=model_name,
             model_from=None,
             provider_mode=mode_of(to),
-            chosen_why=_then(was["chosen_why"] or "", note)[:MAX_WHY],
-            **({"status": "proposed"} if asks else {}),
+            chosen_why=_then(had or "", note)[:MAX_WHY],
         )
-        if asks:
-            approved = False
-            try:
-                approved = await self._spawn_word(ctx, child, went_on) == "approve"
-            finally:
-                if not approved:  # (as it failed: the user's no, or a Stop while it waited)
-                    self._set_agent(ctx.cid, child.agent_id, **was)
-            if not approved:
-                return None
         model = _in_its_chat(ctx, self.providers.client(to, model_name))
         moved = replace(
             child, model=model, provider=to.name, provider_id=to.id, model_name=model_name

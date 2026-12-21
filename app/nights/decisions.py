@@ -27,7 +27,6 @@ from typing import Literal, cast
 from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
@@ -53,8 +52,9 @@ SAID_MOST = 300  # characters of an agent's or a model's words a row shows
 # shortcut: Today's "(N not seen)" counts the rows given, not the period's all; count the unseen
 # here too if a period of more than MOST is seen to hide some.
 MOST = 500
-# (`spawn_mixin._spawn_word`'s card: the one of KOLONİ's cards with these two options)
-SPAWN = list(SPAWN_WORDS)
+# The card on opening a sub-agent, gone in 0.2.1 (no card asks before an agent opens): the one
+# of KOLONİ's cards with these two options - its old rows still show.
+SPAWN = ["Approve", "Reject"]
 When = ColumnElement[datetime] | InstrumentedAttribute[datetime]
 Window = Callable[[When], list[ColumnElement[bool]]]
 # A row as it is found: when, whether you said OK to it (None: it has no OK), and how to build it

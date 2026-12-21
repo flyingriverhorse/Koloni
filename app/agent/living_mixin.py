@@ -957,7 +957,6 @@ class LivingMixin:
         self._doors.pop(agent_id, None)
         self._heard_later.pop(agent_id, None)
         self._read_first.pop(agent_id, None)
-        self._paid_asked.pop(agent_id, None)
 
     def _forget_run(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`_forget_turn`'s part: what the turn itself held, once nothing of it is at work."""
@@ -975,8 +974,6 @@ class LivingMixin:
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
         self._noted_said.pop(run_id, None)
-        for key in [key for key in self._paid_word if key[0] == run_id]:
-            del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:
             making.cancel()  # (its thread runs on; what it finds is not kept for the turn)
         self._git_clis.pop(run_id, None)

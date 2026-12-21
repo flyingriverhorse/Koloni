@@ -12,7 +12,6 @@ from app.agent.ctx import Ctx
 from app.agent.model_gate import for_agent
 from app.agent.words import (
     ANSWER_TOOLS,
-    PAID_NO,
     TURN_ANSWERED,
 )
 from app.api.usage import past_its_limit
@@ -23,7 +22,6 @@ from app.db.models import (
     DiscussionMember,
     DiscussionPost,
     Message,
-    Provider,
     Role,
     Run,
     now,
@@ -169,10 +167,10 @@ class DiscussionsMixin:
         written down: refused where the caller invites itself, where an invited agent of the turn
         is still at work, where a name is neither an agent of the turn nor a role that may be
         opened, where a new member would be opened after the turn's last answer, and where a new
-        member would break the turn's limits, need the user's approval or word, or run on a
-        provider or model that cannot have it (`_discuss_joins`, `_discuss_role`,
-        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). The discussion
-        ends by agreement, the round
+        member would break the turn's limits or run on a provider or model that cannot have it
+        (`_discuss_joins`, `_discuss_role`, `_discuss_within`, `_discuss_on`). A new member on a
+        provider paid per token its role's first model is not on has that on its record
+        (`_paid_for`), as a spawned one has. The discussion ends by agreement, the round
         limit, the budget, too few members left, or the user (`WHY`). Another discussion of the
         turn may go on beside it: a member of both speaks in one at a time (`_speak`: its turn's
         lock)."""
@@ -180,7 +178,6 @@ class DiscussionsMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
-            approval = own.spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             budget = own.discussion_budget
             states = dict(
@@ -209,10 +206,8 @@ class DiscussionsMixin:
                 new = sum(1 for _known, spec in plans if spec is not None)
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
-                self._discuss_unasked(role, approval)
                 would = would_run(session, role, conversation, tools=tools)
                 provider, model_name = would.provider, would.model_id
-                self._discuss_paid(session, ctx, role, conversation, provider, tools, approval)
                 self._discuss_on(session, ctx, role, would)
                 # (The user's list for agents holds for a new member too: `model_gate`.)
                 model_name, off, _took = for_agent(would, role, provider, model_name)
@@ -228,6 +223,7 @@ class DiscussionsMixin:
                             self.providers.client(provider, model_name),
                             provider.id,
                             model_name,
+                            self._paid_for(session, ctx, role, conversation, provider, tools),
                         ),
                     )
                 )
@@ -371,44 +367,6 @@ class DiscussionsMixin:
                 "can be opened. Invite agents that already exist."
             )
 
-    def _discuss_unasked(self: "AgentRunner", role: Role, approval: str) -> None:
-        """`_discuss`: a new member is opened only where that needs nobody's approval: refused
-        where the app's spawn approval is "always" - open it with spawn_agent first, which asks,
-        then invite it by name."""
-        if approval == "always":
-            raise ToolError(
-                f"opening a {role.name} needs the user's approval: open it with "
-                "spawn_agent first, then invite it by its name"
-            )
-
-    def _discuss_paid(
-        self: "AgentRunner",
-        session,
-        ctx: Ctx,
-        role: Role,
-        conversation: Conversation,
-        provider: Provider,
-        tools: list[str],
-        approval: str,
-    ) -> None:
-        # PAID_SWITCH: a move onto a provider paid per token is the user's word - on
-        # spawn_agent's card, as a member needing approval is opened (above).
-        """`_discuss`: KOLONİ's move of a new member off its role's first model onto a provider
-        paid per token that the role does not name, from one that is not (`_paid_for`), is the
-        user's word, given on spawn_agent's card as a member needing approval is opened. Refused
-        where the user declined it in this turn (`PAID_NO`), and where it has not been asked -
-        unless the app's spawn approval is "never"."""
-        if paid := self._paid_for(session, ctx, role, conversation, provider, tools):
-            said = self._paid_word.get((ctx.run_id, provider.id))
-            if said is False:
-                raise ToolError(PAID_NO.format(to=shown_name(provider.name)))
-            if said is None and approval != "never":
-                raise ToolError(
-                    f"opening a {role.name} needs the user's word ({paid}): "
-                    "open it with spawn_agent first, then invite it by its "
-                    "name"
-                )
-
     def _discuss_on(
         self: "AgentRunner",
         session,
@@ -438,7 +396,7 @@ class DiscussionsMixin:
             if known is not None:
                 members.append((known, False))
                 continue
-            role, tools, provider_name, model, provider_id, model_name = spec
+            role, tools, provider_name, model, provider_id, model_name, paid = spec
             new_ctx = self._open_agent(
                 ctx.run_id,
                 ctx.cid,
@@ -455,6 +413,7 @@ class DiscussionsMixin:
                 model=model,
                 model_name=model_name,
                 provider_id=provider_id,
+                chosen_why=paid,
             )
             self._set_agent(ctx.cid, new_ctx.agent_id, started_at=now())
             members.append((new_ctx, True))

@@ -30,9 +30,7 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.judge import as_json, injection, push_judge, risk_judge
-from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
-    CLAUDE_AGENTS,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -328,8 +326,8 @@ class ApprovalsMixin:
         `_approve_read`, which refuses some and asks the user about a path outside the project or a
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
-        own, is allowed with no further question (not its own sub-agent where Opening a sub-agent is
-        Always ask); else the user is asked in words (`_ask_leave`)."""
+        own, is allowed with no further question (its own sub-agent too); else the user is asked
+        in words (`_ask_leave`)."""
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:
@@ -505,14 +503,10 @@ class ApprovalsMixin:
         # as in a Claude Code session: "Use my own Claude Code setup" is the user's choice; the
         # owner, 19 Dec 2026.)
         # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
-        # (Copilot's, to go outside its sandbox). So does a sub-agent the CLI opens by itself
-        # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
-        # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
-        # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
-        # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
-        if not given.get("reason") and not (
-            tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks()
-        ):
+        # (Copilot's, to go outside its sandbox). A sub-agent the CLI opens by itself is no card
+        # (the owner, 22 Dec 2026: none when an agent is opened).
+        # shortcut: an input over the card's size (`CARD_CHARS`) is refused, not asked.
+        if not given.get("reason"):
             if tool.startswith("mcp__") or tool in CLAUDE_MCP_RESOURCES:
                 # What goes out to a server of the user's is on record from now: one whose end
                 # never comes (it died, a Stop) is closed "interrupted" (`_settle_watch`).

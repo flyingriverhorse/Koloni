@@ -810,13 +810,6 @@ class AgentRunner(
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
-        # proposed agent id -> future resolved with "approve" or "reject"
-        self._spawn_decisions: dict[str, asyncio.Future[str]] = {}
-        # PAID_SWITCH: (turn, provider id) -> the user's word on a move onto it; and a proposed
-        # agent whose card asks it -> that pair, and whether nothing else asked the card - till
-        # its word comes (`_paid_heard`).
-        self._paid_word: dict[tuple[str, str], bool] = {}
-        self._paid_asked: dict[str, tuple[tuple[str, str], bool]] = {}
         # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
         # add_skill tool call id -> (conversation id, proposed skill, decision future)
@@ -1359,8 +1352,8 @@ class AgentRunner(
             would = would_run(session, lead, conversation, tools=t.lead_tools)
             t.provider, wanted = would.provider, would.model_id
             # Why its tier's model is not the first: said on its row from the start.
-            # shortcut: the Lead's own move onto a provider paid per token is not asked
-            # (PAID_SWITCH), only shown on the turn by this line; ask before the turn if felt.
+            # shortcut: the Lead's own move onto a provider paid per token is only shown on the
+            # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
             moved = would.moved if would.source == "tier" else None
             # A plan is written by the team guide's strongest model where there is one (one a
             # pick could open with the plan's tools), else the conversation's own.

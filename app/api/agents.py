@@ -58,17 +58,6 @@ async def _settled(session: Session, row, still_open: str) -> None:
             return
 
 
-async def _decide_spawn(agent_id: str, decision: str, request: Request, session: Session) -> dict:
-    """Pass the user's approve or reject of a proposed sub-agent on; 409 if it is not waiting."""
-    agent = session.get(Agent, agent_id)
-    if agent is None:
-        raise HTTPException(404, "agent not found")
-    if not request.app.state.runner.decide_spawn(agent_id, decision):
-        raise HTTPException(409, "this agent is no longer waiting for a decision")
-    await _settled(session, agent, "proposed")
-    return agent_out(agent)
-
-
 @router.get("/agents/{agent_id}/raw", response_model=RawOut)
 async def raw_stream(
     agent_id: str, after: int = Query(0, ge=0), session: Session = Depends(get_session)
@@ -163,24 +152,6 @@ def open_copy(agent_id: str, request: Request, session: Session = Depends(get_se
     if folder is None or not folder.is_dir():
         raise HTTPException(409, "its working copy is gone: its work is over")
     open_folder(folder)
-
-
-@router.post(
-    "/agents/{agent_id}/approve",
-    response_model=AgentOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def approve_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
-    """Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting."""
-    return await _decide_spawn(agent_id, "approve", request, session)
-
-
-@router.post(
-    "/agents/{agent_id}/reject", response_model=AgentOut, dependencies=[Depends(require_own_origin)]
-)
-async def reject_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
-    """Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting."""
-    return await _decide_spawn(agent_id, "reject", request, session)
 
 
 @router.post("/agents/{agent_id}/tell", status_code=204, dependencies=[Depends(require_own_origin)])

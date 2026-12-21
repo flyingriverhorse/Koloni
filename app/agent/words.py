@@ -75,7 +75,7 @@ WEB_REJECTED = (
 # turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 
-# A model other than the role's own is asked about, and the user reads why on the card.
+# A model other than the role's own is the opener's choice, and the user reads why on its row.
 MAX_WHY = 300
 
 UNFINISHED = "interrupted: this tool call did not finish"
@@ -163,15 +163,12 @@ FROM = {
 # How KOLONİ's words open, sent into a CLI's turn while it works (its user line).
 STEERED = "KOLONİ passes this on while you work; it comes after everything above:"
 
-# Once KOLONİ moved a Coder past Fable's full plan onto a
-# pay-per-token API key, at Full auto with no card. Such a move - of KOLONİ's own, onto a
-# provider paid per request the role did not name, from one that is not - is the user's word,
-# on the spawn card at every level but "never" (`_paid_switch`); asked once a turn a provider.
-PAID_SWITCH = "{to} is paid per token, {from_} is not: the user says whether it is used"
-PAID_NO = (
-    "not opened on {to}: the user said no to its pay-per-token use in this turn - "
-    "do this part another way, or say why it cannot be done"
-)
+# Once KOLONİ moved a Coder past Fable's full plan onto a pay-per-token API key, unseen. Such a
+# move - KOLONİ's own, or its opener's pick, onto a provider paid per token the role did not name,
+# from one that is not (`_paid_switch`) - is on the agent's record and told to its opener as a
+# fact; nobody is asked (the owner, 22 Dec 2026: no card when an agent is opened).
+PAID_SWITCH = "{to} is paid per token, {from_} is not"
+PAID_TOLD = "\n\nOn {name}'s record: {said}."
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec

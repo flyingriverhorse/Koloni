@@ -238,10 +238,8 @@ class NativeMixin:
         folder, past any diff); nor one given no model here where this agent's own model is closed
         to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
         `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
-        Copilot's is also given `asks`: whether it is asked about before it opens, judged as its
-        task comes (`_inside_asks`, `OwnAgents.gate`).
-        An empty dict where spawn_agent is not among the tools offered, where a spawn_agent of this
-        agent's would be asked about every time, or could not go a level deeper.
+        An empty dict where spawn_agent is not among the tools offered, or could not go a level
+        deeper.
         shortcut: of two roles offered by one name (`inside_name`) only the first is; the other is
         opened as an agent of KOLONİ's only.
         shortcut: its sub-agents count toward no limit of the turn's (`spawn_max_agents`, a role's
@@ -250,9 +248,7 @@ class NativeMixin:
             return {}
         given: dict[str, dict] = {}
         with self._factory() as session:
-            own = app_settings(session)
-            always = own.spawn_approval == "always"
-            if always or ctx.depth + 1 > own.spawn_max_depth:
+            if ctx.depth + 1 > app_settings(session).spawn_max_depth:
                 return {}
             named = self._named(session, ctx.run_id)
             closed_here = self._closed_here(ctx)
@@ -297,18 +293,9 @@ class NativeMixin:
                     "prompt": role.instructions or role.description or role.name,
                     "tools": tools,
                     **({"model": model} if model else {}),
-                    **({"asks": self._inside_asks} if copilot else {}),
                 }
                 watch.roles[name] = (shown_name(role.name), held)
         return given
-
-    def _inside_asks(self: "AgentRunner") -> bool:
-        """Whether a sub-agent a CLI opens by itself (a role run inside Copilot: `_inside_roles`;
-        its or Claude Code's own: `_approve`) is asked about before it opens - as spawn_agent's
-        is, where the app's `spawn_approval` is "always", read as its task comes, not as the turn
-        began."""
-        with self._factory() as session:
-            return app_settings(session).spawn_approval == "always"
 
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"

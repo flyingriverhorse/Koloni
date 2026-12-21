@@ -10,7 +10,6 @@ from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
     Out,
     PermissionMode,
-    SpawnApproval,
     WhenAway,
 )
 
@@ -38,10 +37,9 @@ class AppSettingsOut(Out):
 
     # When you're asked: Full auto's judge (0.2.1: its "risky" is refused, never a card).
     full_auto_judge: bool
-    # Who answers while the user is away, after how many minutes; when opening a sub-agent asks.
+    # Who answers while the user is away, after how many minutes.
     when_away: WhenAway
     away_minutes: int
-    spawn_approval: SpawnApproval
     # The longest a command may take, in minutes; 0: no limit.
     longest_command: int
     # Whether commands see secret files as denied or empty; whether a test key is planted.
@@ -111,7 +109,6 @@ class AppSettingsPatch(BaseModel):
     when_away: WhenAway | None = None
     # Minutes, 0 (at once) to a day: a whole number as such - not `true`, not "5".
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
-    spawn_approval: SpawnApproval | None = None
     # Minutes, 1 to a day; 0: no limit (whoever needs a limit sets one).
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
@@ -204,6 +201,14 @@ JUDGE_RISKY_GONE_SAID = (
     "gone in 0.2.1 - no command card: a command Full auto's judge calls risky is refused, and you "
     "can ask for it again in your own words (reload a page left open from before)"
 )
+# Opening a sub-agent (Auto / Always ask / Never ask), gone in 0.2.1: no card asks before an agent
+# opens (the owner, 22 Dec 2026).
+SPAWN_ASK_GONE = frozenset({"spawn_approval"})
+SPAWN_ASK_GONE_SAID = (
+    "gone in 0.2.1 - nothing asks you before a sub-agent opens: its row shows its model and who "
+    "picked it, and your budget and each role's allowed models are what bound it (reload a page "
+    "left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -213,4 +218,5 @@ GONES = (
     (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
     (TEAMS_GONE, TEAMS_GONE_SAID),
     (JUDGE_RISKY_GONE, JUDGE_RISKY_GONE_SAID),
+    (SPAWN_ASK_GONE, SPAWN_ASK_GONE_SAID),
 )

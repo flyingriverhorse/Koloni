@@ -12,6 +12,7 @@ from app.shapes.schemas_settings import (
     GONE_SAID,
     JUDGE_RISKY_GONE_SAID,
     NOT_OWN,
+    SPAWN_ASK_GONE_SAID,
     TEAMS_GONE_SAID,
     WAY_GONE_SAID,
 )
@@ -124,7 +125,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
 def test_what_a_chat_follows_is_never_its_own(client, plain, chat, pid, name):
     # (0.1.10: one PATCH moving a plain chat into a project wrote its own limit on its row - read by
     # nothing then: a silent second value. 0.1.11: no chat has these - refused, never dropped.)
-    value = {"spawn_approval": "never", "when_away": "lead"}.get(name, 3)
+    value = {"when_away": "lead"}.get(name, 3)
     for url, body in ((chat, {}), (plain, {}), (plain, {"project_id": pid})):
         assert not_own(answer(client, url, {**body, name: value}), name)
     assert client.get(plain).json()["conversation"]["project_id"] is None
@@ -282,6 +283,25 @@ def test_the_judges_risky_setting_gone_in_0_2_1_is_refused_by_name_never_dropped
     status, detail = answer(client, "/api/settings", body)
     assert status == 422 and f"judge_risky: {JUDGE_RISKY_GONE_SAID}" in str(detail), detail
     assert client.get("/api/settings").json()["full_auto_judge"] is True
+
+
+@pytest.mark.parametrize("value", ["auto", "always", "never", None])
+def test_opening_a_sub_agent_gone_in_0_2_1_is_refused_by_name_never_dropped(
+    client, chat, pid, value
+):
+    # (0.2.1: no card asks before a sub-agent opens. A page left open from before that sends the
+    # setting - to Settings, a project or a chat - is told so, and nothing else of it is saved.)
+    for url, other in (
+        ("/api/settings", {"away_minutes": 9}),
+        (f"/api/projects/{pid}", {"measure_command": "kept?"}),
+        (chat, {"title": "Kept?"}),
+    ):
+        status, detail = answer(client, url, {"spawn_approval": value, **other})
+        assert status == 422 and f"spawn_approval: {SPAWN_ASK_GONE_SAID}" in str(detail), detail
+    assert client.get("/api/settings").json()["away_minutes"] != 9
+    assert "spawn_approval" not in client.get("/api/settings").json()
+    assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
+    assert client.get(chat).json()["conversation"]["title"] != "Kept?"
 
 
 @pytest.mark.parametrize("value", ["off", "on", None])

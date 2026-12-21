@@ -56,7 +56,6 @@ WhenAway = Literal["waits", "lead"]
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
 FinishWay = Literal["merge", "pull_request"]
 MAX_AWAY_MINUTES = 1440
-SpawnApproval = Literal["auto", "always", "never"]
 
 
 def _refused(data, of: str):

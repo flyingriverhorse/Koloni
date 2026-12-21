@@ -306,7 +306,7 @@ class LoopMixin:
                     )
             provider = session.get(Provider, provider_id) if provider_id else None
             # What of its role's skills it starts with, and why not the others -
-            # on its record for its spawn card and the skills' track record.
+            # on its record for its window and the skills' track record.
             given, left_out = self._skill_split(session, role, tools, mcp, provider_id, model_name)
             agent = Agent(
                 skills={"given": [skill.name for skill in given], "left_out": left_out}
@@ -432,9 +432,7 @@ class LoopMixin:
                 if not self._lives_on(one.id)
             ]
             for agent in still_open:
-                waiting_to_start = agent.status == "proposed"
-                agent.status = "rejected" if waiting_to_start else status
-                agent.error = None if waiting_to_start else error
+                agent.status, agent.error = status, error
                 # (The Orchestrator's: only an agent's own model's failure is ever kept for it.)
                 agent.failure, agent.failure_resets_at = self._why_failed(agent.id, agent.error)
                 agent.ended_at = now()
