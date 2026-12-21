@@ -687,7 +687,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     root,
                     runtime,
                 )
-            facts = [*found, *unread, *context]
+            facts = list(dict.fromkeys([*found, *unread, *context]))
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(ctx, command, cwd, root, known, facts, bool(facts))
             return self._risk_refuses(ctx, judged)

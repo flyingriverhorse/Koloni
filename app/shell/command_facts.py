@@ -260,8 +260,11 @@ def line_facts(
     shell = as_shell_splits(line)
     if _sweeps_top(shell) or _lists_and_sweeps(shell):
         facts.append(("sweep", SWEEPS))
-    if found := own_data.holders(line, roots[0] if roots else None, runtime):
+    lost: list = []
+    if found := own_data.holders(line, roots[0] if roots else None, runtime, lost):
         facts.append(("own_data", HOLDS_DATA.format(names=_said(found))))
+    if lost:  # (its `cd`s lead to more folders than KOLONİ's look follows: `MOST_HERES`)
+        facts.append(look_cut("held"))
     if _SETTINGS.search(plain):
         facts.append(("outside", SETTINGS_CHANGED))
     return facts
@@ -587,9 +590,10 @@ def limit_at(
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
 
 
-# The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s at
-# worst): past it, or past what they can read surely (`_windows`), a line is read no further. Its
-# length is no limit (the owner, 24 Dec 2026): what is not read is the `unread` fact (`too_long`).
+# The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s, one
+# of `cd`s through links that lead past `own_data.MOST_HERES` in ~3.5 s, at worst here): past it, or
+# past what they can read surely (`_windows`), a line is read no further. Its length is no limit
+# (the owner, 24 Dec 2026): what is not read is the `unread` fact (`too_long`).
 MOST_LIMITED = 16_000
 
 
@@ -598,13 +602,16 @@ def holds_data(
 ) -> list[tuple[str, str]]:
     """The `own_data` fact (`HOLDS_DATA`) of a line longer than MOST_READ, read over the limits'
     windows (`_windows`; the facts' own look reads the first MOST_READ: the fourth pass, `"echo ok;
-    " * 450 + "tar cf x.tar .."` lost it). Blocking."""
+    " * 450 + "tar cf x.tar .."` lost it) - and where its `cd`s lead past what is followed, that
+    look's cut (`look_cut`). Blocking."""
+    lost: list = []
     found = [
         word
         for window in _windows(command)
-        for word in own_data.holders(with_cwd(window, cwd), root, runtime)
+        for word in own_data.holders(with_cwd(window, cwd), root, runtime, lost)
     ]
-    return [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
+    told = [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
+    return [*told, look_cut("held")] if lost else told
 
 
 def _cut(command: str) -> str:

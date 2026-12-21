@@ -23,6 +23,7 @@ The file tools fence the whole runtime root already (`workspace.never`, OWN_RECO
 shortcut: a name the line builds as it runs (`'kol'+'oni.db'`, `$x$y`) is not read here - the judge
 reads such a line; read it if one is seen."""
 
+import contextlib
 import ctypes
 import fnmatch
 import functools
@@ -299,7 +300,9 @@ def _variable_held(text: str) -> bool:
     return bool(named and _HELD_WORD.search(text, named.end()))
 
 
-def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, str, str | None]]:
+def _places(
+    line: str, root: Path | None, own: str, really: dict[str, str]
+) -> Iterator[tuple[str, str, str, str | None]]:
     """Each word of a line's parts as the shell may open it (`_spellings`; a quoted text that holds
     words one word, `as_shell_splits`), with where it lands - joined to where its part works (`root`
     and each `cd` wherever it stands; None: a relative word where neither is known) - as (part, the
@@ -308,21 +311,25 @@ def _places(line: str, root: Path | None, own: str) -> Iterator[tuple[str, str, 
     (`_really`): a shell resolves a later `..` by the one or the other (Windows' by the written
     path, `cd l1; type ..\\..\\x`), so each landing is yielded for both. Blocking. Where the line
     is read whole (`as_shell_splits`: quoted text that may run), its quoted texts as words are read
-    too - a quoted path with a space: `builtin cd "<root>"; cat data/*`."""
+    too - a quoted path with a space: `builtin cd "<root>"; cat data/*`. `really`: `_really`'s
+    answers for this one line (links change: never kept longer); past MOST_HERES readings one is
+    yielded as (CUT, "", "", None), and the rest is read in the first MOST_HERES alone."""
     read = as_shell_splits(line, keep=True)
     readings = (
         [read] if read != line else [line, QUOTED.sub(lambda f: f[0].translate(_MARKS), line)]
     )
     for reading in dict.fromkeys(readings):
-        yield from _places_of(reading, root, own)
+        yield from _places_of(reading, root, own, really)
 
 
-# The most folders a part is read in after `cd`s (`_places_of`: as written and as it really is).
+# The most folders a part is read in after `cd`s (`_places_of`: as written and as it really is),
+# and what `_places` yields where a line goes past them (`lost`).
 MOST_HERES = 8
+CUT = "\0cut"
 
 
 def _places_of(
-    line: str, root: Path | None, own: str
+    line: str, root: Path | None, own: str, really: dict[str, str]
 ) -> Iterator[tuple[str, str, str, str | None]]:
     """`_places` of one reading of a line."""
     # (where the part works: as written, and where it really is - each `cd` adds the second)
@@ -340,9 +347,12 @@ def _places_of(
                     yield part, word, spelt, os.path.join(here or "", path) if known else None
         if heres[0] is not None and (moved := _CD.match(part)):
             to = _spellings(moved[1], own)[0].translate(_UNMARKS)
-            written = [os.path.join(here or "", to) for here in heres]
-            # shortcut: at most MOST_HERES readings - a chain of `cd`s through links is cut there
-            heres = list(dict.fromkeys([*written, *map(_really, written)]))[:MOST_HERES]
+            # (each as a shell reads `..` in it, by its words: `src/..` is the folder itself)
+            written = [os.path.normpath(os.path.join(here or "", to)) for here in heres]
+            found = list(dict.fromkeys([*written, *(_really(one, really) for one in written)]))
+            if len(found) > MOST_HERES:
+                yield CUT, "", "", None
+            heres = found[:MOST_HERES]
             for here in heres:
                 yield part, "", "", here
         elif heres[0] is not None and _CD_HOME.match(part):
@@ -361,53 +371,60 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     code = _unread_code(line)
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
         return True
+    really: dict[str, str] = {}
     for _part, _word, spelt, landed in _places(
-        line, root, configured or str(REPO_ROOT / "runtime")
+        line, root, configured or str(REPO_ROOT / "runtime"), really
     ):
         # (a word the shell builds or widens naming the database - a quoted text of words: none)
         if spelt and _DB.search(spelt) and not (_PLAIN.fullmatch(spelt) or _MARKED.search(spelt)):
             return True
         if landed is not None and (
-            held(landed, runtime) if spelt else _really_held(landed, runtime)
+            held(landed, runtime) if spelt else held(_really(landed, really), runtime)
         ):
             return True
     return False
 
 
-def holders(line: str, root: Path | None = None, runtime: Path | None = None) -> list[str]:
+def holders(
+    line: str, root: Path | None = None, runtime: Path | None = None, lost: list | None = None
+) -> list[str]:
     """The words of a line that name a runtime root, or a folder that holds one (`_above`), where a
     part that takes folders whole (`_WHOLE`: a recursive copy, search, archive, delete, a move)
     TAKES it (`taken.taken`: a source, an archive's member, a searched or walked path, a delete's
     target - never a destination, an extract's folder, a pattern) - the judge's to weigh
-    (`command_facts.HOLDS_DATA`), as `reaches` reads them."""
+    (`command_facts.HOLDS_DATA`), as `reaches` reads them. Where the line's `cd`s lead to more
+    folders than are read (`MOST_HERES`), True goes into `lost`."""
     configured = _configured(runtime)
     roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
     taken_of: dict[str, list[str]] = {}
-    found = []
-    for part, word, spelt, landed in _places(line, root, own):
+    found, really = [], {}
+    for part, word, spelt, landed in _places(line, root, own, really):
+        if part == CUT and lost is not None:
+            lost.append(True)
         # (a lone `\` is sh's escape of a `;` - `find . -exec cat {} \;` - far more often than
         # cmd's top of the drive)
         if spelt in ("", "\\") or landed is None or not _WHOLE.search(part):
             continue
         if part not in taken_of:
             taken_of[part] = taken.taken(_WORD.findall(part))
-        if word in taken_of[part] and (_above(landed, roots) or _above(_really(landed), roots)):
+        if word in taken_of[part] and (
+            _above(landed, roots) or _above(_really(landed, really), roots)
+        ):
             found.append(spelt.translate(_UNMARKS))
     return list(dict.fromkeys(found))
 
 
-def _really(path: str) -> str:
+def _really(path: str, known: dict[str, str] | None = None) -> str:
     """Where a path really is (a link `r` to the runtime root: `cd r; cat data/koloni.db`), as
-    written where it is not there or is a share's or a device's - never looked up. Blocking."""
-    if far_or_device(path) or not os.path.exists(path):
-        return path  # (a path that is not there leads nowhere: realpath of a deep one is slow)
-    try:
-        return os.path.realpath(path)
-    except (OSError, ValueError):
-        return path
-
-
-def _really_held(folder: str, runtime: Path | None) -> bool:
-    """Whether a folder a line moves to is held where it really is (`_really`: `cd r; cd data; cat
-    *`). Blocking."""
-    return held(_really(folder), runtime)
+    written where it is not there or is a share's or a device's - never looked up; `known`: the
+    answers of this one line so far, kept in it. Blocking."""
+    if known is not None and path in known:
+        return known[path]
+    real = path
+    if not far_or_device(path) and os.path.exists(path):
+        # (a path that is not there leads nowhere: realpath of a deep one is slow)
+        with contextlib.suppress(OSError, ValueError):
+            real = os.path.realpath(path)
+    if known is not None:
+        known[path] = real
+    return real

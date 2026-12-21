@@ -6,10 +6,13 @@ stays free; (B) the root taken whole through the link carries the `own_data` fac
 does (`own_data.holders`). In the three layouts of `test_koloni_limits_seams`."""
 
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
-from app.shell import command_facts
+from app.shell import command_facts, own_data
 from app.shell.commands import with_cwd
 from tests.test_command_look_lands import linked, unlinked
 from tests.test_koloni_limits_seams import layout  # noqa: F401  (a fixture)
@@ -137,3 +140,54 @@ def test_a_working_copys_own_venv_junction_does_not_hide_the_data_climbed_to(lay
             assert why == command_facts.KOLONI_DATA, line
     finally:
         unlinked(tree / ".venv")
+
+
+def test_past_the_most_readings_the_judge_is_told_the_look_was_cut(at_r, monkeypatch):
+    # (the second fix round's A: past MOST_HERES the rest is not followed - never silently)
+    project, runtime = at_r
+    pad = "cd src; cd ..; " * 7
+    assert _seen(pad + "cd r; cat data/koloni.db", project, runtime)[0] == command_facts.KOLONI_DATA
+    monkeypatch.setattr(own_data, "MOST_HERES", 1)
+    facts = command_facts.line_facts(with_cwd("cd r; ls", "."), [project], runtime)
+    assert command_facts.look_cut("held") in facts, facts
+
+
+def test_links_at_another_depth_climbed_back_out_of_keep_the_limit(deeper):
+    project, runtime, _rel = deeper
+    linked(runtime, project / "r")
+    try:
+        line = "cd l1; cd ..; " * 3 + "cd r; ls data"
+        assert _seen(line, project, runtime)[0] == command_facts.KOLONI_DATA
+    finally:
+        unlinked(project / "r")
+
+
+def test_a_long_line_of_cds_through_links_is_read_in_little_time(at_r):
+    # (the second fix round's B, 15.9 KB of `cd r; cd ..; cd rp; cd ..; `: limit_at took 5.7 s here
+    # before the readings were normalised and `_really`'s answers kept for the line, 0.3 s after;
+    # the bound is 3 s here, 12 s on CI - the bomb rule: a child process with a time limit)
+    project, runtime = at_r
+    linked(runtime.parent, project / "rp")
+    try:
+        unit = "cd r; cd ..; cd rp; cd ..; "
+        line = (unit * (16000 // len(unit) + 1))[:15900].rsplit(";", 1)[0] + "; ls"
+        code = (
+            "import sys, time, pathlib\n"
+            "from app.shell import command_facts\n"
+            f"line, root, rt = {line!r}, pathlib.Path({str(project)!r}), pathlib.Path({str(runtime)!r})\n"
+            "began = time.perf_counter()\n"
+            "command_facts.limit_at(line, '.', root=root, runtime=rt)\n"
+            "print(round(time.perf_counter() - began, 2))\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            cwd=Path(__file__).parent.parent,
+        )
+        assert done.returncode == 0, done.stderr
+        most = 12 if os.environ.get("CI") else 3
+        assert float(done.stdout) < most, done.stdout
+    finally:
+        unlinked(project / "rp")
