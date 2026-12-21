@@ -101,6 +101,7 @@ import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { settingsTold } from './settings'
+import { boardReadBegan, clearBoardBatch, initialChat, refreshBoardOnEvent } from './chatRefresh'
 import { earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
@@ -498,19 +499,8 @@ export interface AppStore extends CategoryActions, MemoryActions {
 
 let closeEvents: (() => void) | null = null
 let generation = 0
-// A snapshot is on the way for the latest open request.
-let opening = false
-let boardTimer: ReturnType<typeof setTimeout> | undefined
-let boardDirty = false
-
-function clearBoardBatch() {
-  clearTimeout(boardTimer)
-  boardTimer = undefined
-  boardDirty = false
-}
-
-// Each board can advance independently, even when reads take longer than the event interval.
-let boardAsked = 0
+let opening = false // a snapshot is on the way for the latest open request
+let boardAsked = 0 // each board advances independently, even when reads outlast the event interval
 let boardFloor = 0
 let everywhereFloor = 0
 // The reads of the conversations list, counted the same way: a slow answer does not overwrite a later one.
@@ -560,18 +550,6 @@ const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
 /** ...as a query: "?conversation_id=…", or "" with no chat open. */
 const inChat = (state: AppStore) =>
   openChatId(state) ? `?conversation_id=${encodeURIComponent(openChatId(state) ?? '')}` : ''
-
-/** Only a reload resumes this browser history entry. A fresh visit opens the newest active chat. */
-function initialChat(conversations: ListedConversation[]) {
-  const navigation = globalThis.performance?.getEntriesByType?.('navigation')[0] as
-    PerformanceNavigationTiming | undefined
-  if (navigation?.type === 'reload') {
-    const id = history.state?.chat
-    const saved = conversations.find(c => c.id === id && !c.archived_at)
-    if (saved) return saved
-  }
-  return conversations.find(c => !c.archived_at)
-}
 
 export const useApp = create<AppStore>()((set, get) => {
   async function refreshConversations(): Promise<ListedConversation[]> {
@@ -652,19 +630,6 @@ export const useApp = create<AppStore>()((set, get) => {
     )
   }
 
-  /** Read immediately, then at most once per 100 ms while changes keep arriving. */
-  function refreshBoardOnEvent() {
-    if (boardTimer !== undefined) {
-      boardDirty = true
-      return
-    }
-    void get().loadBoard('background')
-    boardTimer = setTimeout(() => {
-      boardTimer = undefined
-      if (boardDirty) refreshBoardOnEvent()
-    }, 100)
-  }
-
   /** What an event of the open conversation says changed elsewhere: read again. */
   function readAgainOn(type: string) {
     // An agent added a role: the Agents page and the next spawn should know it.
@@ -680,7 +645,7 @@ export const useApp = create<AppStore>()((set, get) => {
     // So does its backlog: what waits there is counted on the board too.
     if (type === 'backlog.changed') {
       if (get().backlog) void get().loadBacklog()
-      refreshBoardOnEvent()
+      refreshBoardOnEvent(() => void get().loadBoard('background'))
       // The next task may have started by itself, in a conversation of its own.
       void refreshConversations().catch(() => {})
     }
@@ -699,7 +664,8 @@ export const useApp = create<AppStore>()((set, get) => {
     // (A turn's update moves the board only where its status moved: its tokens, its error, its spend do not.)
     const ran = type === 'run.updated' && get().conv?.runs.find(r => r.id === (payload as Run).id)?.status
     const runMoved = type === 'run.updated' && ran !== (payload as Run).status
-    if (moved || runMoved || ['claims.changed', 'agent.created', 'run.finished'].includes(type)) refreshBoardOnEvent()
+    if (moved || runMoved || ['claims.changed', 'agent.created', 'run.finished'].includes(type))
+      refreshBoardOnEvent(() => void get().loadBoard('background'))
   }
 
   /** The window an event of the open conversation opens: a discussion's. */
@@ -1226,7 +1192,7 @@ export const useApp = create<AppStore>()((set, get) => {
     everywhere: null,
 
     async loadBoard(source) {
-      boardDirty = false
+      boardReadBegan()
       const asked = ++boardAsked
       // An explicit read supersedes earlier requests immediately. For events and polls
       // only a newer answer supersedes an older one, so slow boards keep moving.
