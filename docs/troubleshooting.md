@@ -273,7 +273,7 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**
-Since 0.2.1 (`k-yol-kartsiz`) KOLONİ's own file tools never ask on a card: Full auto's judge decides each read or
+Since 0.2.1 KOLONİ's own file tools never ask on a card: Full auto's judge decides each read or
 change outside the project, told what kind of place it is - it lets it through, or it is not done and the agent is
 told why; you [ask again](use/permissions.md#not-done-this-turn) in your own words, naming the file's full path, or
 add the folder to the chat's folders. Where the judge cannot look, or is switched off, the step runs and its row

@@ -195,12 +195,13 @@ replaces any fact on the same subject. A fact's **⋯** menu has **Correct** and
 has **Make it a fact** in sight, which opens **Add a fact** with its words and subject, and **Remove**
 in its **⋯** menu.
 
-**Your words on a card become a fact.** When you ask for changes on a card and say why, that text
-is kept as a fact, shown as "said by you at a card, asking for changes".
+**A fact from a card of an older version.** An earlier KOLONİ kept your words on a card where you asked for changes as a
+fact; such a fact stays, shown as "said by you at a card, asking for changes".
 
 **This project's rules are yours alone.** No agent writes them: a line goes in only when you type it
-or click **This project** on a card. (A line of the rules can let Full auto run a command without its
-card; a preference never can - so a model may add to your preferences, never to the rules.)
+or click **This project** on a card. (Full auto's judge
+and the push question read the rules as your word - so a model may add to your preferences, where its line does not count
+until you confirm it, never to the rules.)
 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
 now on - a wish for later work, not a request for this one task ("from now on don't ask me for X",

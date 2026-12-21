@@ -65,13 +65,15 @@ test('the tiles show what the role may use, and the summary and each group count
   expect(screen.getByText('github')).toHaveClass('chip')
 })
 
-test('no tile asks: Full auto’s judge looks at what leaves the ordinary; the permission level is said once, behind the "?"', async () => {
+test('no tile asks: Full auto’s judge looks at what leaves the ordinary; that is said once, behind the "?"', async () => {
   // (0.2.1: a command, a write, a web send, a site's Ask first and add_skill wait on no card)
   await open({ ...coder, tools: ['read_file', 'write_file', 'run_command', 'http_request'] })
   for (const name of ['Web requests', 'Write files', 'Run commands', 'Read files'])
     expect(tile(name)).not.toHaveTextContent('asks')
-  expect(screen.getByRole('button', { name: 'About this' })).toHaveAccessibleDescription(/permission level/)
-  expect(screen.getAllByText(/permission level/)).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'About this' })).toHaveAccessibleDescription(
+    /^No tool here waits for your yes: Full auto’s judge looks first/,
+  )
+  expect(screen.getAllByText(/waits for your yes/)).toHaveLength(1)
 })
 
 test('a click saves the role’s tools at once, with the one changed, and says so', async () => {

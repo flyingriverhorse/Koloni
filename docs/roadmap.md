@@ -11,7 +11,14 @@ itself - takes their work in and runs the checks. It also took out what no longe
 its nights, To-do starting work by itself, KOLONİ's own Undo, and smaller checks and settings. See the
 [Upgrade notes](reference/upgrade-notes.md#020) for all of it.
 
-## Planned after 0.2.0
+## 0.2.1
+
+0.2.1 goes on the same way, and takes more out than it puts in: recipes, teams and team leads, Docker for agents'
+commands, KOLONİ's own test runs, the permission level Auto-edit files and nearly every approval card. What leaves the
+ordinary now goes to Full auto's judge, a second model, and a push goes on your own words. See the
+[Upgrade notes](reference/upgrade-notes.md#021).
+
+## Planned next
 
 - **Go back to any step of an answer** and run it again from there. KOLONİ keeps a hidden snapshot of each
   step.

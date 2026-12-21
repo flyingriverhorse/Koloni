@@ -212,7 +212,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
     },
     [
       /agy started to only read does not ask\. A script that does not name the file can still read it, unless/,
-      /a command you approve can still print it encoded, send it, or write it to a file/,
+      /a command can still print it encoded, send it, or write it to a file/,
     ],
   ],
   [

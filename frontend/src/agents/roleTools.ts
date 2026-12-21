@@ -109,8 +109,8 @@ export const ROLE_TOOLS: RoleTool[] = [
     name: 'browser_open',
     group: 'Browser',
     label: 'Open a page',
-    line: 'previews, sites you allow',
-    hint: 'open a preview on this machine, a page of the project, or a site you allow, in its own headless browser',
+    line: 'previews, public sites',
+    hint: 'open a preview on this machine, a page of the project, or a public site, in its own headless browser',
     // (0.2.1's k-ag-kartsiz: no card - an Ask-first site, and a form or a password on a site, are Full auto's judge's)
   },
   {

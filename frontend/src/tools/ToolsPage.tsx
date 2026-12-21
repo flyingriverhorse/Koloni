@@ -39,7 +39,7 @@ export interface Props {
 const NOTES = [
   'It is not held to the project folder, to working copies or to the permission level: it can read and write anywhere and reach the network. A sub-agent that works in its copy can change the real project through a server’s tool.',
   'It is started in an empty folder of KOLONİ’s own, never in a project or a working copy, so that no file of a project decides what is started. Its tools are given full paths: an agent that has a server is told so, and the full path of the folder it works in - the project, or its working copy once it has one.',
-  'So every tool is asked about unless you say otherwise. “Runs without asking” is your word: KOLONİ cannot check that a tool only reads.',
+  'So Full auto’s judge looks first at every tool’s call unless you say otherwise. “Runs without asking” is your word: KOLONİ cannot check that a tool only reads.',
   'What a tool changes on disk is not put on record as a change, as what a command changes is not; what it changes inside a working copy is found as a difference when the copy is taken into the project.',
   'Other programs on this machine can see the arguments of the command: put a secret in a variable.',
   'Only the servers added here are started by KOLONİ: a project’s .mcp.json is not read.',

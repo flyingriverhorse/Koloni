@@ -96,14 +96,11 @@ be undone for you, and says so in its answer. Your later word that you are back 
 
 ## What always waits for you
 
-KOLONİ's own cards, at either choice of **When you're away**: a file
-change that asks (a file that steers agents, a secret file), a secret file read with a file tool, a web request that
-sends data, an **Ask first** site and a form or sign-in in the agents' browser, a secret KOLONİ asks you for, another
-folder, a change outside the project, a new skill, Plan first's plan, and your own **Merge**,
-**Take in** and **Discard** on a card (the Orchestrator's own `take_in` is apart:
-[Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. A command waits on no card since
-0.2.1 (Full auto's judge looks at it), a push goes on [one key](../use/permissions.md#two-keys-for-a-push), and a role
-an agent proposes is made at once.
+KOLONİ's own cards, at either choice of **When you're away**: those of a CLI run **Native** for its own tools (a change to
+a file that steers agents or one the CLI gives a reason for, a path outside the project, a secret file), a secret KOLONİ
+asks you for, Plan first's plan, and your own **Merge**, **Take in** and **Discard** on a card (the Orchestrator's own
+`take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. The list is in
+[What still waits on a card](../use/permissions.md#the-cards): since 0.2.1 nothing KOLONİ's own tools do is on it.
 An answer a report wakes, with nobody there, is told to decide itself what can be taken back, note it, and ask you
 nothing it can decide ([Leaving work running](overnight.md#questions-and-approvals)).
 

@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 READ_STATUS_SCHEMA = _fn(
     "read_status",
-    "Read KOLONİ's records of this project, now: what waits for the user (cards - a push's too -, "
+    "Read KOLONİ's records of this project, now: what waits for the user (cards, "
     'To-do proposals, tasks at "done?"), work kept and not taken in, the koloni/ '
     "branches on record, the spend against its limit and the newest decisions taken for the user. "
     "Read only. Call it to know where things stand - at the start of a job, say - rather than "

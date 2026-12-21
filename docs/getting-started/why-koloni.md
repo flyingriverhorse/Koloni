@@ -15,8 +15,9 @@ use, and the models you choose, in one place on your own machine, and shows you 
   commands and the files they changed, with real diffs. Each command an agent ran has its own row with how
   it ended, and under a sub-agent's report KOLONİ says what it did from its record. A value KOLONİ does not know
   is shown as unknown.
-- **You decide.** Before anything risky, an agent asks you on a card. The permission level sets how much
-  runs without asking.
+- **Your words decide.** What leaves the ordinary is looked at first by a second model you choose, Full auto's judge:
+  what it finds risky is refused, and you ask for it again in your own words. A push goes only where you asked for it,
+  and an agent's finished work waits on a card with its diff until it is taken in.
 - **Memory with sources.** Facts rest on lines of files and are checked again each time; a fact whose
   source changed is not used until you look.
 - **Work that goes on.** Work you leave running goes on: say "do these two,

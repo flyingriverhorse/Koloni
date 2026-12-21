@@ -14,7 +14,7 @@ Everything KOLONİ keeps is under `runtime/` in its folder, or under `KOLONI_RUN
 | `attachments/`, `skills/` | Files you attached, and KOLONİ's copies of skills. |
 | `copies/` | Sub-agents' working copies. |
 | `cli-homes/<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**: its login and its settings. Claude Code run **Native** keeps its sessions there (each one's `projects/…/<session>.jsonl` and `file-history/<session>`), for a topic's next answer to go on in ([Topics](../memory.md#topics)). A session no answer will go on in is removed; the last one of each topic stays until its chat is deleted. Codex run **Native** keeps its threads there too (each one's `sessions/…/rollout-…-<thread>.jsonl`, Codex's own record of it): one no answer will go on in is removed - when an answer starts a new thread instead, when the thread grows past its bound or Codex compacted it (see [Codex](../models/setup-cli.md#codex)), when its answer failed or was stopped, when an answer to your message starts in another topic, with its chat or project, and at KOLONİ's start for one no agent goes on in. Codex's own index of its threads in that folder is not read or cleared. |
-| `cli-homes/copilot-sessions/<id>/` | The home (`COPILOT_HOME`) of a GitHub Copilot session run **Native**, one folder per session: Copilot's own record of it (`session-state/`), kept for the topic's next answer to go on in ([Topics](../memory.md#topics)). Removed when an answer starts a new session instead, when the session grows past its bound (see [Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)), when an answer to your message starts in another topic (**New topic**, or back in an older one), with its chat or project, and at KOLONİ's start for one no agent goes on in (left by an answer KOLONİ was closed in). An agent's command that names it is asked about at every level, as one naming a sign-in folder. |
+| `cli-homes/copilot-sessions/<id>/` | The home (`COPILOT_HOME`) of a GitHub Copilot session run **Native**, one folder per session: Copilot's own record of it (`session-state/`), kept for the topic's next answer to go on in ([Topics](../memory.md#topics)). Removed when an answer starts a new session instead, when the session grows past its bound (see [Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)), when an answer to your message starts in another topic (**New topic**, or back in an older one), with its chat or project, and at KOLONİ's start for one no agent goes on in (left by an answer KOLONİ was closed in). An agent's command that reaches it never runs, as one that reaches any of KOLONİ's own data ([What never runs](../use/permissions.md#what-never-runs)). |
 | `server-homes/` | Empty homes for Claude Code or Codex run on your own model server, so that none of your own sign-in or settings is used. They are not removed. |
 | `agy-home/` | agy's home for one run, removed after it and at each start. |
 
@@ -31,7 +31,8 @@ and in a discussion, where a Native Copilot speaks as a session - its home is an
 for KOLONİ's own short questions: its version, what is left of your plan), removed when its run ends. On
 GitHub's plan it signs in with the token you gave the provider, or else your own `gh` login.
 
-KOLONİ's own files in a project are under `.koloni/`: rules, settings and Knowledge.
+KOLONİ's own files in a project are under `.koloni/`: rules, Knowledge, the agents' worktrees and copies, and its
+browser's files ([which](../reference/formats.md#the-folders-koloni)).
 
 **API keys are kept in plain text** in the database and its backups. They are never sent back to the
 browser, and they are hidden in logs and in command output. Keep `runtime/` private.
@@ -46,11 +47,13 @@ Only these, and each only when you set it up or an agent is allowed to:
 2. **Web searches**: to your own SearXNG if you set one, then a CLI's search and DuckDuckGo, in the
    order you set (a CLI first unless you chose otherwise), and last the Anthropic API with a provider's
    key.
-3. **Web requests** agents make, to public addresses, after a card or a rule. A page an agent reads for a
+3. **Web requests** agents make, to public addresses: a plain GET runs unasked at Full auto, one that sends data goes to
+   Full auto's judge first, with no card ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). A page an agent reads for a
    question (**Read pages**) is such a request: its address and the question also go to the CLI that reads
    it (Claude Code's or Codex's vendor), unless the address holds what looks like a secret - then KOLONİ
    fetches the page itself.
-4. **The agents' browser**: previews on this machine, and sites you allowed.
+4. **The agents' browser**: previews on this machine, and public sites - one you marked **Ask first** goes to Full auto's
+   judge first.
 5. **Voice**: Gemini's voices send the text they read to Google, only with your key. Speech recognition
    is your browser's: in Chrome and Edge what you say is sent to Google's or Microsoft's service. A
    system voice marked online sends what it reads to its maker. KOLONİ keeps no sound and sends none.
@@ -61,12 +64,13 @@ Only these, and each only when you set it up or an agent is allowed to:
    ask.
 9. **Knowledge**: the pages a topic learns from, its research searches, and a repository cloned
    from GitHub when you press **Learn**.
-10. **Pull requests**: pushing a branch and opening a pull request, when you choose that; and
+10. **Pushes and pull requests**: on your own click, or where your words in the chat ask for it
+    ([one key](../use/permissions.md#two-keys-for-a-push)); and
     reading one's reviews and checks with your own `gh` when the Orchestrator calls its `git` tool's
     `pr_comments`.
 11. **Plan and balance checks**: when you press **Check now** or **Read now**.
-12. **What agents' commands and MCP servers reach.** MCP servers run with your own rights, outside
-    KOLONİ's cards.
+12. **What agents' commands and MCP servers reach.** Both run with your own rights: Full
+    auto's judge looks at a call, not at what the program then does.
 
 ## Deleting
 

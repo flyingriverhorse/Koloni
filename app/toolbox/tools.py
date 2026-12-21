@@ -1535,8 +1535,8 @@ def _search(ws: Workspace, args: dict, seconds: float, stop: threading.Event | N
         _str(args, "pattern"), _str(args, "path", "."), glob, seconds, stop
     )
     left_out = (
-        f"\n[{secrets} secret file(s) (keys, passwords) not searched: read_file one to "
-        "ask the user]"
+        f"\n[{secrets} secret file(s) (keys, passwords) not searched: KOLONİ's judge "
+        "looks first at a read_file of one]"
         if secrets
         else ""
     ) + (

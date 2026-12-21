@@ -45,7 +45,7 @@ same meanings - and has one line under the chat's name:
 
 | Cell | The line says |
 |---|---|
-| Honey rim, lightly filled | **Waits for your word**, and what: a question, a file change, a web request, a plan… |
+| Honey rim, lightly filled | **Waits for your word**, and what: a question, a file change, a plan… |
 | Honey, full | who is at work and how ("Orchestrator working, Coder waiting for a file"), and the branch they work on |
 | Red-orange, full | **Stuck**: its last answer failed or was interrupted, or its To-do task is blocked |
 | Green, full | **Done**, and what its last answer ran with: its agents, model and tokens |
