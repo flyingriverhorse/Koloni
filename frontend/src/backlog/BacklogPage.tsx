@@ -14,7 +14,7 @@ import type {
 } from '../api/types'
 import { count } from '../board/columns'
 import { type Range, usePastedBox } from '../chat/pastedMarks'
-import { ordersSaid } from '../chat/InjectionWarning'
+import { ordersSaid } from '../memory/memoryText'
 import { useAsk } from '../memory/useAsk'
 import { paidOf, type Paid } from '../models/cards'
 import { GUIDE } from '../shell/guide'

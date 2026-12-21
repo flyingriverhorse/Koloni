@@ -569,7 +569,7 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
         f"gives one in full. {AS_DATA}"
     ]
     titles = _story_titles(session, project_id)
-    lines += [_listed(task, titles, every) for task in tasks[start : start + LISTED]]
+    lines += [_line_of(task, titles, every) for task in tasks[start : start + LISTED]]
     if len(tasks) > start + LISTED:
         lines.append(
             f"... and {len(tasks) - start - LISTED} more: read_backlog with from "
@@ -578,7 +578,7 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
     return "\n".join(lines)
 
 
-def _listed(task: BacklogTask, titles: dict[str, str], every: list[BacklogTask]) -> str:
+def _line_of(task: BacklogTask, titles: dict[str, str], every: list[BacklogTask]) -> str:
     """One task's line of read_backlog's list - with `injection.NOTE` where an agent's words on it
     read like orders (`_marked`)."""
     line = (

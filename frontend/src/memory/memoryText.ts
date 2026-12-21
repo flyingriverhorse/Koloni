@@ -280,3 +280,8 @@ export const byClick = (record: MemoryRecord) =>
   record.origin === 'agent' &&
   ((!!record.noted_by?.sentence && record.noted_by.sentence === record.text) ||
     (!!record.checked_how && record.noted_by?.scope === 'project'))
+
+/** The mark of a task, a note or a notebook line kept though its words read like orders (`app.judge.injection`): the
+ *  rules, never the text (k-sozler: kept and marked, never refused). */
+export const ordersSaid = (rules: string[]) =>
+  `Its words look like they try to give the agent orders (rules: ${rules.map(rule => rule.replaceAll('_', ' ')).join(', ')})`

@@ -1,5 +1,5 @@
 import type { StoryNote } from '../api/types'
-import { ordersSaid } from '../chat/InjectionWarning'
+import { ordersSaid } from '../memory/memoryText'
 import { stamp } from '../ready/decisionLog'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'

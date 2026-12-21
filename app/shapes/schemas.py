@@ -1304,8 +1304,7 @@ class AskedModel(BaseModel):
     model_id: str | None  # (None: KOLONİ itself, its note of a flaky test)
     quote: str | None = None  # (suggest_preference: the user's words it was kept from, masked)
     sentence: str | None = None  # (suggest_preference's: their sentence, the call, what was done)
-    # (where their sentence is words shown or a piece of one: `preference_words.SHOWN` / `PIECE`)
-    not_own: str | None = None
+    not_own: str | None = None  # (words shown, a piece of a sentence: `preference_words.not_own`)
     standing: bool | None = None
     scope: Literal["project", "all"] | None = None
     did: Literal["added", "asked", "not_kept"] | None = None
@@ -3044,9 +3043,7 @@ class MemoryOut(BaseModel):
     noted_by: AskedModel | None = None
     agent_id: str | None
     agent_name: str | None
-    # The rules of `app.judge.injection` its words break (`memory.orders`): a mark, never a
-    # refusal - none for the user's own.
-    injection: list[str] = []
+    injection: list[str] = []  # (the rules its words break, a mark: `memory.orders`)
     run_id: str | None
     conversation_id: str | None
     observed_at: datetime
@@ -3609,22 +3606,18 @@ class BacklogTaskOut(Out):
 
 
 class BacklogPoOut(BaseModel):
-    """A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
-    and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-    read like orders (`injection` alone, until k-sozler); and an agent's add_task / change_task."""
+    """A Scout's follow-up kept before 0.2.0 (still the user's to add, OK or change), one add_task
+    proposed until k-sozler for words that read like orders, and add_task's / change_task's own."""
 
     chat: str | None = None
-    # The words of the turn's record the Scout's proposal came from; None: not the Scout's.
-    why: str | None = None
+    why: str | None = None  # (the turn's words the Scout's proposal came from; None: not its)
     # At Full auto, the Lead's word on it and why; `seen`: the user's OK of that word.
     lead: Literal["add", "no"] | None = None
     lead_why: str | None = None
     seen: bool = False
-    # The injection rules an agent's words on it break (`app.judge.injection`, `backlog._marked`):
-    # a mark - since k-sozler such a task is on the list all the same.
-    injection: list[str] = []
-    # 0.2.0: the agent that put it on the list with add_task ("the Orchestrator", else a
-    # sub-agent's name), and - while it is done by change_task - who said so and the evidence given.
+    injection: list[str] = []  # (the rules an agent's words on it break, a mark: `_marked`)
+    # 0.2.0: the agent that put it on the list with add_task ("the Orchestrator", else a sub-agent's
+    # name), and - while it is done by change_task - who said so and the evidence given.
     added_by: str | None = None
     done: "BacklogDoneOut | None" = None
 
@@ -3756,9 +3749,7 @@ class StoryNoteOut(BaseModel):
     text: str
     by: str
     at: datetime
-    # The rules of `app.judge.injection` its words broke as it was kept (`stories._orders`): a
-    # mark, never a refusal (k-sozler) - none for the user's own.
-    injection: list[str] = []
+    injection: list[str] = []  # (the rules its words broke, a mark: `stories._orders`)
 
 
 class StoryOut(Out):

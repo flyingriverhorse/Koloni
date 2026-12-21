@@ -1454,8 +1454,7 @@ class BacklogTask(Base):
     # the turn's record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
     # "lead_why", "seen": the user's OK of that word}. Still read: shown, OK'd, decided. Replaced
     # whole, as `flow` is. 0.2.0, an agent's add_task / change_task: "added_by", "done"
-    # ({"evidence", "by"}: dropped by the user's status change) and "log" (`backlog._logged`);
-    # since k-sozler "injection" too: the rules an agent's words on it broke (`backlog._marked`).
+    # ({"evidence", "by"}: dropped by the user's status change), "log" and "injection" (`_marked`).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.
