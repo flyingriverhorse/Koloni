@@ -87,6 +87,62 @@ test('opening a conversation twice in a row leaves exactly one live stream', asy
   expect(useApp.getState().conv?.messages[0].content).toBe('Hi')
 })
 
+test('a failed refresh of the current chat keeps its live messages, even after an earlier refresh returns', async () => {
+  const { openConversation } = useApp.getState()
+  await openConversation('a')
+  const source = FakeEventSource.open()[0]
+  holdResponses = true
+  const first = openConversation('a')
+  const second = openConversation('a')
+  failing = true
+  pending[1]()
+  await expect(second).rejects.toThrow('Failed to fetch')
+  failing = false
+  pending[0]()
+  await first
+  expect(FakeEventSource.open()).toEqual([source])
+  source.emit('message.delta', { message_id: 'm', text: 'still here' })
+  expect(useApp.getState().conv?.messages[0].content).toBe('still here')
+  holdResponses = false
+  await openConversation('a')
+  expect(source.closed).toBe(true)
+  expect(FakeEventSource.open()).toHaveLength(1)
+})
+
+test('a manual refresh while disconnected can fail without cancelling the retry or being overtaken by it', async () => {
+  await useApp.getState().openConversation('a')
+  FakeEventSource.open()[0].onerror?.()
+  holdResponses = true
+  const refresh = useApp.getState().openConversation('a')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(pending).toHaveLength(1)
+  failing = true
+  pending[0]()
+  await expect(refresh).rejects.toThrow('Failed to fetch')
+  holdResponses = false
+  failing = false
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(FakeEventSource.open()).toHaveLength(1)
+})
+
+test('a retry superseded by a failed switch keeps trying to reconnect the visible chat', async () => {
+  await useApp.getState().openConversation('a')
+  FakeEventSource.open()[0].onerror?.()
+  holdResponses = true
+  await vi.advanceTimersByTimeAsync(1000)
+  const gone = useApp.getState().openConversation('gone')
+  pending[0]()
+  await vi.advanceTimersByTimeAsync(0)
+  failing = true
+  pending[1]()
+  await expect(gone).rejects.toThrow('Failed to fetch')
+  holdResponses = false
+  failing = false
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(FakeEventSource.open()).toHaveLength(1)
+  expect(useApp.getState().conv?.conversation.id).toBe('a')
+})
+
 test('switching conversations mid-load shows the one asked for last', async () => {
   holdResponses = true
   const first = useApp.getState().openConversation('a')
@@ -1027,6 +1083,35 @@ test('KOLONİ opens on the newest chat not archived, of any folder or of none, a
   }
 })
 
+test.each([
+  ['reload', 'b', 'b'],
+  ['reload', 'archived', 'a'],
+  ['reload', 'deleted', 'a'],
+  ['navigate', 'b', 'a'],
+  ['back_forward', 'b', 'a'],
+])('on %s with %s in browser history the page opens %s', async (type, chat, expected) => {
+  const prior = history.state
+  const read = vi.mocked(fetch).getMockImplementation()!
+  const list = [
+    { ...conversation, id: 'a' },
+    { ...conversation, id: 'b' },
+    { ...conversation, id: 'archived', archived_at: '2026-10-17T08:00:00Z' },
+  ]
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    url === '/api/conversations' ? new Response(JSON.stringify(list)) : read(url, init),
+  )
+  vi.stubGlobal('performance', { getEntriesByType: (name: string) => (name === 'navigation' ? [{ type }] : []) })
+  history.replaceState({ chat }, '')
+  try {
+    await useApp.getState().loadProjects()
+    expect(useApp.getState().conv?.conversation.id).toBe(expected)
+    expect(history.state.chat).toBe(expected)
+  } finally {
+    history.replaceState(prior, '')
+    vi.unstubAllGlobals()
+  }
+})
+
 test('the page is ready only once the newest chat is open: a message typed before would be kept for a new chat and lost', async () => {
   let open = () => {}
   const held = new Promise<void>(go => (open = go))
@@ -1051,6 +1136,32 @@ test('the page is ready only once the newest chat is open: a message typed befor
   open()
   await loading
   expect([useApp.getState().ready, useApp.getState().conv?.conversation.id]).toEqual([true, 'a'])
+})
+
+test.each(['list', 'snapshot', 'error'])('a superseded startup %s cannot finish the next load', async phase => {
+  const read = vi.mocked(fetch).getMockImplementation()!
+  const lists: ((response: Response) => void)[] = []
+  let resume = () => {}
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (url === '/api/conversations') return new Promise(resolve => lists.push(resolve))
+    if (url === '/api/conversations/a?turns=40') await new Promise<void>(go => (resume = go))
+    return read(url, init)
+  })
+  const list = (id: string) => new Response(JSON.stringify([{ ...conversation, id }]))
+  const first = useApp.getState().loadProjects()
+  if (phase === 'snapshot') {
+    lists[0](list('a'))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const second = useApp.getState().loadProjects()
+  if (phase === 'snapshot') resume()
+  else lists[0](phase === 'error' ? new Response('', { status: 500 }) : list('a'))
+  await first
+  expect(useApp.getState()).toMatchObject({ ready: false, conv: null, loadError: null })
+  expect(FakeEventSource.open()).toHaveLength(0)
+  lists[1](list('b'))
+  await second
+  expect([useApp.getState().ready, useApp.getState().conv?.conversation.id]).toEqual([true, 'b'])
 })
 
 test('what waits anywhere is read with the board, of every folder and of none: in a plain chat too, where there is no folder’s board', async () => {
@@ -1324,6 +1435,97 @@ test('the first load does not overwrite the conversations list read after it ask
   held.get('/api/projects')![0]([])
   await loading
   expect(useApp.getState().conversations.map(c => c.id)).toEqual(['new'])
+  expect(useApp.getState().conv?.conversation.id).toBe('new')
+})
+
+test('a burst of agents reads both boards immediately and once more for the latest changes', async () => {
+  await useApp.getState().openConversation('a')
+  const source = FakeEventSource.open()[0]
+  const calls = vi.mocked(fetch).mockClear().mock.calls
+  const boards = () => calls.map(([url]) => String(url)).filter(url => url.endsWith('/board'))
+  const pair = ['/api/board', '/api/projects/p/board']
+  for (let n = 0; n < 32; n++) source.emit('agent.created', agent('r', 'running', { id: String(n) }))
+  expect(boards()).toEqual(pair)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(boards()).toEqual([...pair, ...pair])
+  // A continuous stream still gets fresh readings. A manual read is immediate.
+  for (let n = 0; n < 10; n++) {
+    source.emit('claims.changed', { claims: [] })
+    await vi.advanceTimersByTimeAsync(10)
+  }
+  expect(boards()).toHaveLength(6)
+  source.emit('backlog.changed', {})
+  await useApp.getState().loadBoard()
+  expect(boards()).toHaveLength(8)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(boards()).toHaveLength(8)
+})
+
+test('slow boards advance during continuous changes and never roll back on out-of-order answers', async () => {
+  await useApp.getState().openConversation('a')
+  await vi.advanceTimersByTimeAsync(0)
+  const source = FakeEventSource.open()[0]
+  const answers: (() => void)[] = []
+  vi.mocked(fetch).mockImplementation(url => {
+    if (!String(url).endsWith('/board')) return Promise.resolve(new Response('[]'))
+    const running = Math.floor(answers.length / 2) + 1
+    return new Promise(resolve =>
+      answers.push(() => resolve(new Response(JSON.stringify({ running, conversations: [] })))),
+    )
+  })
+  for (let i = 0; i < 7; i++) {
+    source.emit('claims.changed', { claims: [] })
+    await vi.advanceTimersByTimeAsync(32)
+  }
+  const shown = () => [useApp.getState().everywhere?.running, useApp.getState().board?.running]
+  // Three reads are in flight. Two newer requests must not hide the first answer.
+  answers[0]()
+  answers[1]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual([1, 1])
+  answers[4]()
+  answers[3]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual([3, 2])
+  answers[2]()
+  answers[5]()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(shown()).toEqual([3, 3])
+})
+
+test('a background poll that takes longer than the interval can still update both boards', async () => {
+  useApp.setState({ projectId: 'p' })
+  let running = 1
+  vi.mocked(fetch).mockImplementation(async () => {
+    const body = JSON.stringify({ running, conversations: [] })
+    await new Promise(resolve => setTimeout(resolve, 6000))
+    return new Response(body)
+  })
+  const first = useApp.getState().loadBoard('background')
+  await vi.advanceTimersByTimeAsync(5000)
+  running = 2
+  const second = useApp.getState().loadBoard('background')
+  await vi.advanceTimersByTimeAsync(1000)
+  await first
+  const shown = () => [useApp.getState().everywhere?.running, useApp.getState().board?.running]
+  expect(shown()).toEqual([1, 1])
+  await vi.advanceTimersByTimeAsync(5000)
+  await second
+  expect(shown()).toEqual([2, 2])
+})
+
+test('switching chats and resetting the store discard pending board refreshes', async () => {
+  for (const id of ['a', 'b']) {
+    await useApp.getState().openConversation(id)
+    const source = FakeEventSource.open()[0]
+    source.emit('claims.changed', { claims: [] })
+    source.emit('claims.changed', { claims: [] })
+    if (id === 'a') await useApp.getState().openConversation('c')
+    else resetStoreForTests()
+    vi.mocked(fetch).mockClear()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/board'))).toBe(false)
+  }
 })
 
 test('what an event of the open chat has the page read again, in the order it asks', async () => {
@@ -1345,7 +1547,7 @@ test('what an event of the open chat has the page read again, in the order it as
     asked.length = 0
     source.emit(type, payload)
     const at = [...asked]
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(100) // next isolated event, outside the board refresh window
     return at
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']

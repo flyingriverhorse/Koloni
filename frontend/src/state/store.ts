@@ -219,7 +219,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
 
-  /** The first load: the folders and the chats, and the newest chat not put away opened (none: the first message makes a plain one). */
+  /** Load folders and chats, reopening the current chat on reload or the newest active chat otherwise. */
   loadProjects(): Promise<void>
   /** The open chat's main folder changed (null: no folder); with no chat yet, a new one there. Throws ApiError (409: why it may not). */
   setFolder(projectId: string | null): Promise<void>
@@ -292,7 +292,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   board: Board | null
   /** Every chat's board, of every folder and of none (slice 86a): what waits for the user anywhere. Read with the board. */
   everywhere: Board | null
-  loadBoard(): Promise<void>
+  loadBoard(source?: 'background'): Promise<void>
   /** What is known of what is left of a provider's plan; `afresh` has it read now: Codex is asked, which starts it, or Claude Code runs one short turn. Throws ApiError. */
   limits(providerId: string, afresh: boolean): Promise<Limits>
   /** The status line command the user adds to their Claude Code settings to keep its reading fresh. Throws ApiError. */
@@ -498,13 +498,25 @@ export interface AppStore extends CategoryActions, MemoryActions {
 
 let closeEvents: (() => void) | null = null
 let generation = 0
-// The conversation being opened right now (its snapshot has not come yet), if any.
-let opening: string | null = null
-// The reads of the board, counted: only the answer to the last one asked is shown.
+// A snapshot is on the way for the latest open request.
+let opening = false
+let boardTimer: ReturnType<typeof setTimeout> | undefined
+let boardDirty = false
+
+function clearBoardBatch() {
+  clearTimeout(boardTimer)
+  boardTimer = undefined
+  boardDirty = false
+}
+
+// Each board can advance independently, even when reads take longer than the event interval.
 let boardAsked = 0
-let everywhereAsked = 0
+let boardFloor = 0
+let everywhereFloor = 0
 // The reads of the conversations list, counted the same way: a slow answer does not overwrite a later one.
 let conversationsAsked = 0
+// A list refresh can replace the rows without superseding the page's startup.
+let latestStartup = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let memoryReads = 0
 let backlogReads = 0
@@ -526,7 +538,10 @@ export function resetStoreForTests(): void {
   closeEvents = null
   clearTimeout(retryTimer)
   generation += 1
-  opening = null
+  latestStartup = ++conversationsAsked
+  opening = false
+  clearBoardBatch()
+  boardFloor = everywhereFloor = ++boardAsked
   forgetBroughtUp()
   readyRows.clear()
   providerSaves.clear()
@@ -545,6 +560,18 @@ const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
 /** ...as a query: "?conversation_id=…", or "" with no chat open. */
 const inChat = (state: AppStore) =>
   openChatId(state) ? `?conversation_id=${encodeURIComponent(openChatId(state) ?? '')}` : ''
+
+/** Only a reload resumes this browser history entry. A fresh visit opens the newest active chat. */
+function initialChat(conversations: ListedConversation[]) {
+  const navigation = globalThis.performance?.getEntriesByType?.('navigation')[0] as
+    PerformanceNavigationTiming | undefined
+  if (navigation?.type === 'reload') {
+    const id = history.state?.chat
+    const saved = conversations.find(c => c.id === id && !c.archived_at)
+    if (saved) return saved
+  }
+  return conversations.find(c => !c.archived_at)
+}
 
 export const useApp = create<AppStore>()((set, get) => {
   async function refreshConversations(): Promise<ListedConversation[]> {
@@ -610,15 +637,32 @@ export const useApp = create<AppStore>()((set, get) => {
     retryTimer = setTimeout(
       () => {
         if (get().conv?.conversation.id !== id) return
-        // Another conversation is being opened: that is what was clicked last, and a
-        // reconnect now would take its place. If it cannot be opened, this one is retried.
-        if (opening !== null && opening !== id) return scheduleReconnect(id, attempt)
+        // Never overtake a click, even a refresh of this chat.
+        if (opening) return scheduleReconnect(id, attempt)
+        const lost = closeEvents
         get()
           .openConversation(id)
-          .catch(() => scheduleReconnect(id, attempt + 1))
+          .catch(() => {})
+          .then(() => {
+            // A failed or superseded read leaves the same broken stream in place.
+            if (closeEvents === lost) scheduleReconnect(id, attempt + 1)
+          })
       },
       Math.min(1000 * 2 ** attempt, 10000),
     )
+  }
+
+  /** Read immediately, then at most once per 100 ms while changes keep arriving. */
+  function refreshBoardOnEvent() {
+    if (boardTimer !== undefined) {
+      boardDirty = true
+      return
+    }
+    void get().loadBoard('background')
+    boardTimer = setTimeout(() => {
+      boardTimer = undefined
+      if (boardDirty) refreshBoardOnEvent()
+    }, 100)
   }
 
   /** What an event of the open conversation says changed elsewhere: read again. */
@@ -636,7 +680,7 @@ export const useApp = create<AppStore>()((set, get) => {
     // So does its backlog: what waits there is counted on the board too.
     if (type === 'backlog.changed') {
       if (get().backlog) void get().loadBacklog()
-      void get().loadBoard()
+      refreshBoardOnEvent()
       // The next task may have started by itself, in a conversation of its own.
       void refreshConversations().catch(() => {})
     }
@@ -655,7 +699,7 @@ export const useApp = create<AppStore>()((set, get) => {
     // (A turn's update moves the board only where its status moved: its tokens, its error, its spend do not.)
     const ran = type === 'run.updated' && get().conv?.runs.find(r => r.id === (payload as Run).id)?.status
     const runMoved = type === 'run.updated' && ran !== (payload as Run).status
-    if (moved || runMoved || ['claims.changed', 'agent.created', 'run.finished'].includes(type)) void get().loadBoard()
+    if (moved || runMoved || ['claims.changed', 'agent.created', 'run.finished'].includes(type)) refreshBoardOnEvent()
   }
 
   /** The window an event of the open conversation opens: a discussion's. */
@@ -954,25 +998,27 @@ export const useApp = create<AppStore>()((set, get) => {
       let projects: Project[]
       let conversations: ListedConversation[]
       const asked = ++conversationsAsked
+      latestStartup = asked
       try {
         ;[projects, conversations] = await Promise.all([
           api.get<Project[]>('/projects'),
           api.get<ListedConversation[]>('/conversations'),
         ])
       } catch (err) {
-        set({ loadError: errorText(err) })
+        if (asked === latestStartup) set({ loadError: errorText(err) })
         return
       }
+      if (asked !== latestStartup) return
       // (A read of the list asked after this one keeps its answer.)
       set(asked === conversationsAsked ? { projects, conversations, loadError: null } : { projects, loadError: null })
-      // One put away is not where KOLONİ opens; with none, the first message makes a plain chat (slice 86a).
-      // shortcut: it opens on the newest chat, not the tab open last, so a closed tab of the newest comes back; open the last tab's if that is missed.
-      const first = conversations.find(c => !c.archived_at)
+      const first = initialChat(get().conversations)
       // Ready (the page drawn) once that chat is open: a message box shown before would keep what is typed as a new chat's draft, gone when the chat opens.
       try {
         if (first) await get().openConversation(first.id)
+      } catch (err) {
+        if (asked === latestStartup) throw err
       } finally {
-        set({ ready: true })
+        if (asked === latestStartup) set({ ready: true })
       }
     },
 
@@ -1179,12 +1225,17 @@ export const useApp = create<AppStore>()((set, get) => {
     board: null,
     everywhere: null,
 
-    async loadBoard() {
+    async loadBoard(source) {
+      boardDirty = false
+      const asked = ++boardAsked
+      // An explicit read supersedes earlier requests immediately. For events and polls
+      // only a newer answer supersedes an older one, so slow boards keep moving.
+      if (source !== 'background') boardFloor = everywhereFloor = asked
       // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
-      const all = ++everywhereAsked
       void api.get<Board>('/board').then(
         board => {
-          if (all !== everywhereAsked) return
+          if (asked < everywhereFloor) return
+          everywhereFloor = asked
           if (JSON.stringify(board) !== JSON.stringify(get().everywhere)) set({ everywhere: board })
           void get().loadReadyChats()
         },
@@ -1192,14 +1243,12 @@ export const useApp = create<AppStore>()((set, get) => {
       )
       const { projectId } = get()
       if (!projectId) return
-      // Not for a project that was left meanwhile, and not over a later read's answer:
-      // what is kept is what was asked for last. (One that failed keeps the last reading.)
-      const asked = ++boardAsked
-      const mine = () => get().projectId === projectId && asked === boardAsked
       try {
         const board = await api.get<Board>(`/projects/${projectId}/board`)
+        if (asked < boardFloor || get().projectId !== projectId) return
+        boardFloor = asked
         // The same answer keeps the board it had: what reads it is not drawn again for nothing (it is read every few seconds).
-        if (mine() && JSON.stringify(board) !== JSON.stringify(get().board)) set({ board })
+        if (JSON.stringify(board) !== JSON.stringify(get().board)) set({ board })
       } catch {
         // (read again in a few seconds)
       }
@@ -1434,26 +1483,24 @@ export const useApp = create<AppStore>()((set, get) => {
       // Only the latest call may install a stream: an earlier one that is still
       // waiting for its snapshot would otherwise leave a second stream behind.
       const mine = ++generation
+      const startup = latestStartup
       const sameAsOpen = get().conv?.conversation.id === id
-      if (sameAsOpen) {
-        clearTimeout(retryTimer)
-        closeEvents?.()
-        closeEvents = null
-      }
-      // Another conversation is let go of only when this one could be read: if it cannot
-      // (it was deleted), what is open stays open, with its events - and the caller is told.
-      opening = id
+      // Keep the current stream and any scheduled retry until the snapshot succeeds,
+      // including when refreshing the same chat. A failed read leaves it live.
+      opening = true
       let snapshot: Snapshot
       try {
         snapshot = await api.get<Snapshot>(`/conversations/${id}?turns=${turnsOf(get().conv, sameAsOpen)}`)
       } finally {
-        if (mine === generation) opening = null
+        if (mine === generation) opening = false
       }
+      if (startup !== latestStartup) return
       // (Another chat opened meanwhile: this one - a new chat - is in the list all the same.)
       if (mine !== generation) return listOnce(id)
       clearTimeout(retryTimer)
       closeEvents?.()
       closeEvents = null
+      clearBoardBatch()
       follow(snapshot.conversation.project_id)
       void get().loadBoard()
       const sameConversation = get().conv?.conversation.id === id
