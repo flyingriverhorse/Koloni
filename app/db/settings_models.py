@@ -24,9 +24,6 @@ class AppSettings(Base):
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
     away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
-    # A delete KOLONİ checked is disposable goes without a card (a watched turn). Off until the
-    # user allows it.
-    disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The longest a command may take, 1 to 1440 minutes; 0 (the default): no limit.
     longest_command: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Commands see secret files as denied or empty; a planted test key.

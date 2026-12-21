@@ -4393,28 +4393,6 @@ def _deletes_basetemp(command: str) -> bool:
 _TREE_NAMED = re.compile(r"\.koloni[\\/]" + _FREE + r"\b", re.IGNORECASE)
 
 
-def _holds_link(tops: list[str], left: int = 10_000) -> bool:
-    """Whether a line's folders hold a link or a junction anywhere below them, or more than is
-    looked at. shortcut: 10,000 entries (`left`) for the line, then it is asked; raise it, or
-    walk off the event loop, if that is met. shortcut: any link asks - a venv's own symlinks
-    (POSIX) too; tell those that stay in the folder apart if that is met."""
-    folders = list(tops)
-    while folders:
-        try:
-            with os.scandir(folders.pop()) as found:
-                for entry in found:
-                    left -= 1
-                    if left < 0 or entry.is_symlink() or entry.is_junction():
-                        return True
-                    if entry.is_dir(follow_symlinks=False):
-                        folders.append(entry.path)
-        except (FileNotFoundError, NotADirectoryError):  # (a file, or nothing: no folder)
-            continue
-        except (OSError, ValueError):  # (not read, or a path too long for Windows: not known)
-            return True
-    return False
-
-
 # Programs that read every file below the folder they are in; those that read what they are
 # handed; and those that list a folder's files, which a reader later in the line then reads.
 _SEARCHERS = frozenset({"rg", "ripgrep", "ag", "ack"})
@@ -6326,8 +6304,3 @@ def _commands_in(
             else:
                 found.append(handed)
     return found
-
-
-# The shells KOLONİ reads a line for (`disposable.disposable_targets`):
-# its own command's - PowerShell on Windows, sh elsewhere - or a CLI's.
-POWERSHELL, POSIX = "powershell", "posix"

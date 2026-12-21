@@ -6,7 +6,6 @@ Found live (25 Oct): a native Claude Code Lead at Full auto was refused `write_f
 `run_command` wrote `.github\\canli.yml` the same way.
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -786,17 +785,6 @@ BYPASSES = [
 @pytest.mark.parametrize("line", BYPASSES)
 def test_a_delete_that_may_leave_the_old_scratch_harms_with_no_rule(line):
     assert commands.harms(line) and commands.suggest_prefix(line) == ""
-
-
-def test_the_links_looked_for_under_a_recursive_delete_are_counted_for_the_line(tmp_path):
-    # (review: 10,000 entries for each path was no bound on a line of many)
-    for name in ("a", "b"):
-        (tmp_path / "out" / name).mkdir(parents=True)
-        for n in range(3):
-            (tmp_path / "out" / name / f"{n}.txt").write_text("x")
-    real = [os.path.realpath(tmp_path / "out" / name) for name in ("a", "b")]
-    assert not commands._holds_link(real) and not commands._holds_link(real, 6)
-    assert commands._holds_link(real, 5) and not commands._holds_link(real[:1], 5)
 
 
 def test_a_write_that_climbs_out_of_the_scratch_by_a_quoted_dot_names_koloni():

@@ -169,18 +169,18 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.getByLabel('Message', { exact: true }).waitFor()
   await withFastJudge(page, async () => {
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
-    // beside it, when you're away; disposable deletes under More - 0.2.1: no row of what it does with a risky command,
-    // which is refused.)
+    // beside it, when you're away; More's rows - 0.2.1: no row of what it does with a risky command, which is refused,
+    // nor of disposable deletes, which went.)
     const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
     // (0.2.0: Check what I said first's box is gone)
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toHaveCount(0)
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
-    // (More open: its first row, disposable deletes.)
+    // (More open: its first row, the longest a command may take.)
     const folded = settings.getByRole('button', { name: /^More ·/ })
     if ((await folded.getAttribute('aria-expanded')) === 'false') await folded.click()
-    await expect(settings.getByRole('checkbox', { name: /^Agents may delete what is disposable/ })).toBeVisible()
+    await expect(settings.getByLabel('Longest command (minutes)')).toBeVisible()
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })

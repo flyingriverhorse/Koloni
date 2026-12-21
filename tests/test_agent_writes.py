@@ -179,7 +179,10 @@ def test_an_instruction_file_in_the_path_hides_no_other_standing_name(project_di
     assert stands_over_later_turns(ws, ".koloni\\TMP\\x") == ".koloni"
     assert stands_over_later_turns(ws, ".koloni/settings.json") == ".koloni"
     assert stands_over_later_turns(ws, ".koloni/tmp/../settings.json") == ".koloni"
-    assert stands_over_later_turns(ws, ".koloni/tmp/.claude/settings.json") in (".koloni", ".claude")
+    assert stands_over_later_turns(ws, ".koloni/tmp/.claude/settings.json") in (
+        ".koloni",
+        ".claude",
+    )
 
 
 @pytest.mark.parametrize(

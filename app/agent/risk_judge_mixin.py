@@ -634,10 +634,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         copy's, a branch's, a CLI's reason, a folder) and judges every line that harms (`harms`) or
         has a fact of the caller's; any other is let by where it only reads, is ordinary, the
         user's own test command, a narrow "Always run" rule's, or allowed before (`_risk_judging`).
-        Not judged: `exempt` (a skill's script they allowed, a disposable delete they let go, a role
-        that runs no command), the judge's switch off (Settings: it runs, as with a checker off), a
-        chat with no project. A code limit is the caller's, before this (`_limited`).
-        A push (`push_judge.pushes`) is not the judge's (0.2.1): in a chat with a project it goes on
+        Not judged: `exempt` (a skill's script they allowed, a role that runs no command), the
+        judge's switch off (Settings: it runs, as with a checker off), a chat with no project. A
+        code limit is the caller's, before this (`_limited`). A push (`push_judge.pushes`) is not
+        the judge's (0.2.1): in a chat with a project it goes on
         one key, the push question (`_push_goes`) - run, or refused and its agent told why
         (`_push_refused`); a CLI's own push, and one from a working copy git holds no branch of,
         are refused first (`_push_held`). `tool`: the git tool's line - its push looks again as it
@@ -1339,9 +1339,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
             },
             seen.earlier,
-            (raw.hidden(program[0]), raw.hidden(program[1]), program[2])
-            if program
-            else None,
+            (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
         )
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
         if got is None and len(refused) == len(judges):

@@ -41,7 +41,6 @@ from app.llm.model_native import (
 )
 from app.llm.model_session import PREFIX
 from app.shapes.serialize import command_event, file_change_out
-from app.shell import disposable
 from app.shell.command_facts import (
     CLI_REASON,
     CWD_ELSEWHERE,
@@ -564,7 +563,7 @@ class ApprovalsMixin:
         working-copy, branch or shared-install rule, a folder out of the one it works in, or one to
         read in only named by its full path - or where the CLI gives one itself. A harm
         (`_harm_asks`: a delete, an overwrite, a send off this machine) is a card at every level
-        too, but not a delete the user lets go as disposable. Else Full auto's judge decides. Its
+        too. Else Full auto's judge decides. Its
         paths
         and addresses, where the CLI reports them, are judged too. A role that may not run commands
         is refused; one started read-only is told to read with KOLONİ's tools. A no is final for
@@ -609,22 +608,6 @@ class ApprovalsMixin:
         # One that names a folder to read in only by its full path: the judge is told.
         if (read_only := self._read_named(ctx, command)) is not None:
             facts.append(context_fact("outside", READ_ONLY, names=[str(read_only)]))
-        # What of a delete is disposable, as for KOLONİ's own commands - only where its folder is
-        # known, and not by its model's word; nor by the folder GitHub Copilot CLI reports, which
-        # may be that of a shell it keeps, moved since - only where KOLONİ's own word put it
-        # (`unnamed`). It names no shell, as Codex: so only git's own deletes (`cli_shell`).
-        cli = getattr(ctx.model, "command", "")
-        found = await self._disposable(
-            ctx,
-            command,
-            root,
-            None
-            if claimed or (cli == "copilot" and bool(cwd))
-            else (where if isinstance(cwd, str) and cwd else unnamed),
-            copy is not None,
-            disposable.cli_shell(cli, tool),
-        )
-        free = bool(found and found["allowed"])
         facts += self._command_context(
             ctx,
             command,
@@ -660,7 +643,7 @@ class ApprovalsMixin:
             at,
             seen,
             facts,
-            exempt=free,
+            exempt=False,
             known=at is not None and not claimed,
             cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
         )
@@ -682,7 +665,6 @@ class ApprovalsMixin:
             # `with_cwd`.)
             cwd=(where if where is not None else cwd) if isinstance(cwd, str) and cwd else unnamed,
             judgement=judged,
-            disposable=found,
             seen=seen,
         )
         if not allowed:

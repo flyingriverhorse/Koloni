@@ -151,7 +151,6 @@ const WHERE: [string | RegExp, string][] = [
   ['When you’re away', 'When you’re asked'],
   ['Minutes before the Orchestrator goes on', 'When you’re asked'],
   ['Opening a sub-agent', 'When you’re asked'],
-  [/^Agents may delete what is disposable/, 'When you’re asked'], // under More
   ['Longest command (minutes)', 'When you’re asked'], // under More
   [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More

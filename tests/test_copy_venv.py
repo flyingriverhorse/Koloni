@@ -367,7 +367,7 @@ def test_a_card_offers_its_rule_unless_the_gate_gave_it_a_reason(monkeypatch, fa
         id="c", run_id="r", agent_id="a", tool_call_id="t", command="pytest -q", cwd=".",
         location="host", image=None, status="proposed", exit_code=None, output="",
         output_truncated=False, timeout_seconds=60, origin="koloni", keep_running=False,
-        web_off=False, preview_url=None, judged=None, disposable=None, asked_reason=family,
+        web_off=False, preview_url=None, judged=None, asked_reason=family,
         created_at=datetime(2026, 11, 30), started_at=None, ended_at=None,
     )  # fmt: skip
     said = serialize.command_out(row)["suggested_prefix"]

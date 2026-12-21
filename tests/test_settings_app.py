@@ -16,7 +16,6 @@ ONE_EACH = {
     "when_away": "waits",
     "away_minutes": 30,
     "spawn_approval": "always",
-    "disposable_deletes": True,
     "longest_command": 45,
     "hide_secrets": False,
     "canary": False,
@@ -43,7 +42,6 @@ SLICE_2 = {
     "when_away",
     "away_minutes",
     "spawn_approval",
-    "disposable_deletes",
     "longest_command",
     "hide_secrets",
     "canary",
@@ -80,7 +78,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "when_away": "lead",
         "away_minutes": 5,
         "spawn_approval": "auto",
-        "disposable_deletes": False,
         "longest_command": 0,
         "hide_secrets": True,
         "canary": True,
@@ -267,7 +264,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
 @pytest.mark.parametrize(
     ("name", "value"),
     [("lead_work", "itself"), ("when_away", "lead"), ("spawn_approval", "never")]
-    + [("full_auto_judge", False), ("disposable_deletes", True), ("hide_secrets", False)]
+    + [("full_auto_judge", False), ("hide_secrets", False)]
     + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2]
     + [("monthly_budget", None)],
 )

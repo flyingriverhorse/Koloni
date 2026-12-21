@@ -5068,8 +5068,6 @@ export interface components {
             candidates_most: number;
             /** Discussion Budget */
             discussion_budget: number | null;
-            /** Disposable Deletes */
-            disposable_deletes: boolean;
             /** Evolve Rounds */
             evolve_rounds: number;
             /** Full Auto Judge */
@@ -5139,8 +5137,6 @@ export interface components {
             candidates_most?: number | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
-            /** Disposable Deletes */
-            disposable_deletes?: boolean | null;
             /** Evolve Rounds */
             evolve_rounds?: number | null;
             /** Full Auto Judge */
@@ -5886,7 +5882,6 @@ export interface components {
             cwd: string | null;
             /** Danger */
             danger: string;
-            disposable?: components["schemas"]["DisposableOut"] | null;
             /** Ended At */
             ended_at: string | null;
             /** Exit Code */
@@ -6554,17 +6549,6 @@ export interface components {
             passed: boolean;
             /** Round */
             round: number;
-        };
-        /**
-         * DisposableOut
-         * @description What of a command KOLONİ found disposable ("build folder dist; branch
-         *     old"), and whether it ran without a card for that (`unasked`).
-         */
-        DisposableOut: {
-            /** Unasked */
-            unasked: boolean;
-            /** What */
-            what: string;
         };
         /** DraftStory */
         DraftStory: {

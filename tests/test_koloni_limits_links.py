@@ -23,7 +23,13 @@ def k_to_koloni(project_dir):
 
 @pytest.mark.parametrize(
     "line",
-    ["rm k/rules.md", "echo x > k/rules.md", "cp a.txt k/rules.md", "rm -rf t/x", "echo x > t/a.txt"],
+    [
+        "rm k/rules.md",
+        "echo x > k/rules.md",
+        "cp a.txt k/rules.md",
+        "rm -rf t/x",
+        "echo x > t/a.txt",
+    ],
 )
 def test_a_change_through_a_link_into_koloni_is_its_limit(k_to_koloni, line):
     root = k_to_koloni

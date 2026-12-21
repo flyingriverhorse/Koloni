@@ -103,20 +103,6 @@ test('Full auto’s judge is on as a project comes, says what it costs, and only
   expect(onSave).toHaveBeenCalledWith({ full_auto_judge: false })
 })
 
-test('disposable deletes are off until you allow them, and sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  renderApp(onSave)
-  await choose(/^When you’re asked/)
-  const allow = screen.getByRole('checkbox', { name: /^Agents may delete what is disposable without asking/ })
-  expect(allow).not.toBeChecked()
-  expect(allow.closest('label')).toHaveTextContent(
-    'clean worktrees and merged branches you no longer use, build and cache folders',
-  )
-  await userEvent.click(allow)
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ disposable_deletes: true })
-})
-
 test('101: the planted test key is on by default under Commands, says what it does not catch, and is sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
@@ -170,18 +156,16 @@ test('a field changed elsewhere (the level menu, a card, another page) shows its
   renderApp(onSave)
   await choose(/^When you’re asked/)
   const judge = screen.getByRole('checkbox', { name: /^Full auto’s judge/ })
-  const allow = screen.getByRole('checkbox', { name: /^Agents may delete what is disposable without asking/ })
-  // (the level menu turns the judge off; a card allows such deletes - each saved, every chat told)
-  act(() => useSettings.setState({ settings: { ...appSettings, full_auto_judge: false, disposable_deletes: true } }))
+  // (the level menu turns the judge off - saved, every chat told)
+  act(() => useSettings.setState({ settings: { ...appSettings, full_auto_judge: false } }))
   expect(judge).not.toBeChecked()
-  expect(allow).toBeChecked()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   // A field typed in keeps what was typed, and is the one change sent.
   await userEvent.clear(screen.getByLabelText('Longest command (minutes)'))
   await userEvent.type(screen.getByLabelText('Longest command (minutes)'), '30')
   act(() =>
     useSettings.setState({
-      settings: { ...appSettings, full_auto_judge: false, disposable_deletes: true, canary: false },
+      settings: { ...appSettings, full_auto_judge: false, canary: false },
     }),
   )
   expect(screen.getByLabelText('Longest command (minutes)')).toHaveValue('30')
@@ -327,12 +311,11 @@ test('the rarely changed settings are under a section’s More - a button that s
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   const more = screen.getByRole('button', { name: /^More ·/ })
   expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(more).toHaveAccessibleName('More · 4 settings, all at their defaults')
+  expect(more).toHaveAccessibleName('More · 3 settings, all at their defaults')
   expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
   await userEvent.click(more)
   expect(more).toHaveAttribute('aria-expanded', 'true')
   for (const label of [
-    /^Agents may delete what is disposable without asking/,
     'Longest command (minutes)',
     /^Hide secret files from commands/,
     /^Planted test key/,
@@ -359,12 +342,11 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
   judgeServer()
-  renderApp(vi.fn(), { disposable_deletes: true, hide_secrets: false, canary: false })
+  renderApp(vi.fn(), { hide_secrets: false, canary: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   // (0.1.11: the secret variables commands may see are the Project page's: not said here)
-  const folded =
-    'agents delete what is disposable without asking, secret files are not hidden from commands, no planted test key'
-  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 4 settings, 3 yours: ${folded}`)
+  const folded = 'secret files are not hidden from commands, no planted test key'
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 3 settings, 2 yours: ${folded}`)
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
   // (0.2.1: a "risky" is refused, never a card - no choice of it under More)
   expect(said()).toContain('one it finds risky is refused')
@@ -376,7 +358,7 @@ test('with Full auto’s judge off no judge looks at commands', async () => {
   renderApp(vi.fn(), { full_auto_judge: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 4 settings, all at their defaults',
+    'More · 3 settings, all at their defaults',
   )
   expect(said()).toMatch(/^At Full auto no judge looks at commands/)
   expect(said()).not.toContain('on a card')

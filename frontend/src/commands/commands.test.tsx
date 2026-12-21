@@ -284,58 +284,10 @@ test('an old chat’s command that ran on your Allow on Not done (before 0.2.1) 
   expect(screen.queryByText(/KOLONİ's judge refused/)).toBeNull()
 })
 
-test('a delete that ran with no card as disposable says so on its row', () => {
-  const { unmount } = render(
-    <CommandRow
-      command={command('k', 'r', {
-        command: 'rm -rf build',
-        disposable: { what: 'build folder build', unasked: true },
-      })}
-    />,
-  )
-  expect(screen.getByText('Ran without asking · disposable: build folder build')).toBeInTheDocument()
-  unmount()
-  render(
-    <CommandRow
-      command={command('k', 'r', {
-        command: 'rm -rf build',
-        disposable: { what: 'build folder build', unasked: false },
-      })}
-    />,
-  )
+test('a delete is a row as any - an old one that ran as disposable (before 0.2.1) carries no note of it', () => {
+  render(<CommandRow command={command('k', 'r', { command: 'rm -rf build' })} />)
+  expect(screen.getByText('rm -rf build')).toBeInTheDocument()
   expect(screen.queryByText(/Ran without asking/)).not.toBeInTheDocument()
-})
-
-test('a delete that ran with no card as disposable and failed says it failed, not that it deleted', () => {
-  const free = { what: 'build folder build', unasked: true }
-  const { unmount } = render(
-    <CommandRow command={command('k', 'r', { command: 'rm -rf build', disposable: free, exit_code: 1 })} />,
-  )
-  expect(
-    screen.getByText('Ran without asking as disposable (build folder build) and failed: exit 1'),
-  ).toBeInTheDocument()
-  unmount()
-  const view = render(
-    <CommandRow
-      command={command('k', 'r', {
-        command: 'rm -rf build',
-        disposable: free,
-        status: 'failed_to_start',
-        exit_code: null,
-      })}
-    />,
-  )
-  expect(
-    screen.getByText('Ran without asking as disposable (build folder build) and did not start'),
-  ).toBeInTheDocument()
-  view.unmount()
-  // (a CLI's that did not report its exit code: not said to have failed)
-  render(
-    <CommandRow
-      command={command('k', 'r', { command: 'rm -rf build', disposable: free, origin: 'cli', exit_code: null })}
-    />,
-  )
-  expect(screen.getByText('Ran without asking · disposable: build folder build')).toBeInTheDocument()
 })
 
 test('a time limit is said as the Inspector says it: seconds, none (0.1.11), or a CLI’s own', () => {

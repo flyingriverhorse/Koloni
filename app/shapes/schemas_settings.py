@@ -42,8 +42,6 @@ class AppSettingsOut(Out):
     when_away: WhenAway
     away_minutes: int
     spawn_approval: SpawnApproval
-    # Whether a delete KOLONİ checked is disposable goes without a card.
-    disposable_deletes: bool
     # The longest a command may take, in minutes; 0: no limit.
     longest_command: int
     # Whether commands see secret files as denied or empty; whether a test key is planted.
@@ -114,7 +112,6 @@ class AppSettingsPatch(BaseModel):
     # Minutes, 0 (at once) to a day: a whole number as such - not `true`, not "5".
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
     spawn_approval: SpawnApproval | None = None
-    disposable_deletes: bool | None = None
     # Minutes, 1 to a day; 0: no limit (whoever needs a limit sets one).
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
