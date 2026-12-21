@@ -367,3 +367,87 @@ def test_the_git_tools_words_at_full_access_say_nothing_looks_at_a_push():
     full = GIT_FULL_ACCESS_SCHEMA["function"]["description"]
     assert asked.endswith(GIT_ASKED) and full == asked.replace(GIT_ASKED, GIT_FULL_ACCESS)
     assert GIT_FULL_ACCESS_SCHEMA["function"]["parameters"] == GIT_SCHEMA["function"]["parameters"]
+
+
+@needs_git
+@pytest.mark.judge
+def test_a_to_do_tasks_own_turn_in_a_full_access_chat_is_asked_the_push_question(
+    judging,  # noqa: F811
+    pushed,  # noqa: F811
+):
+    """Gate 4 at work, on a To-do task's own turn as KOLONİ started one until 0.2.0 (nothing starts
+    one today: such a turn kept from before): at Full auto in a Full access chat - asked."""
+    from app.judge import push_ask
+    from tests.test_push_leave import day
+    from tests.test_todo_chat import do_in_chat, ended
+
+    client, _lead, judge, executor = judging([cmd("git push"), text("done")], [day("no")], [])
+    pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert level(client, cid, FULL).is_success
+    task_id = client.post(
+        f"/api/projects/{pid}/backlog", json={"title": "ship the login"}, headers=OWN
+    ).json()["id"]
+    client.headers.update(OWN)
+    do_in_chat(client, pid, [task_id], cid)
+    ended(client, cid, 1)
+    (ran,) = client.get(f"/api/conversations/{cid}").json()["commands"]
+    assert ran["status"] == "refused" and executor.started == [], ran
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    assert push_ask.STARTED_FACT.format(what="a To-do task's work") in asked
+
+
+@needs_git
+@pytest.mark.judge
+def test_a_force_push_goes_with_no_question_in_a_full_access_chat(judging, wait_run, pushed):  # noqa: F811
+    """No question means no kind held for want of one (a force push, at Full auto with no judge
+    model, is refused); the lease and the pin stay."""
+    from tests.test_push_judge import BRANCH
+
+    line = f"git push --force-with-lease origin {BRANCH}"
+    client, _lead, judge, _executor = judging([cmd(line), text("pushed")], [], [Script([])])
+    _, cid, run_id = go(client, pushed, "tidy the login page", mode=FULL)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and judge.calls == [], ran
+    assert ran["judged"]["unjudged"] == NOT_JUDGED
+    assert origin_has(pushed)
+
+
+def test_a_plan_approved_or_a_message_sent_again_from_a_box_that_showed_full_auto_is_refused(
+    make_client, wait_run, project_dir, tmp_path
+):
+    """Gate 3 through its other carriers: a plan's approval and Send again (`shown_level`)."""
+    from app.main import create_app
+    from tests.fakes import ScriptedModel
+    from tests.keyed import TestClient
+    from tests.test_message_origin import PLAN, over
+    from tests.test_recovery import queued_then_restarted
+
+    client, model = make_client([text(PLAN)])
+    _pid, made = chat(client, project_dir, permission_mode=FULL)
+    cid = made["id"]
+    assert client.patch(
+        f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN
+    ).is_success
+    body = {"content": "run the tests", "shown_level": FULL}
+    planned = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
+    planned = planned.json()["run"]["id"]
+    wait_run(client, cid, planned)
+    over(client, planned)
+    approved = client.post(
+        f"/api/runs/{planned}/plan/approve", json={"shown_level": "full_auto"}, headers=OWN
+    )
+    assert approved.status_code == 409 and "Full access" in approved.text, approved.text
+    assert len(model.calls) == 1
+
+    settings, factory = queued_then_restarted(tmp_path)
+    with factory() as session:
+        session.get_one(Conversation, "c").permission_mode = FULL
+        session.commit()
+    with TestClient(
+        create_app(settings, model=ScriptedModel([])), base_url="http://127.0.0.1:8790"
+    ) as again_client:
+        again = again_client.post(
+            "/api/runs/r2/send", json={"shown_level": "full_auto"}, headers=OWN
+        )
+        assert again.status_code == 409 and "Full access" in again.text, again.text

@@ -202,8 +202,8 @@ you; at Full auto a second model reads it first, at Full access nothing does - K
 reading what agents run, which a deliberate agent can get past.
 
 Who can set it: only the app's own page raises a chat to it (a request from elsewhere may lower a level, never raise
-one); a chat a request from elsewhere, To-do or KOLONİ itself opens starts at Full auto, and unattended turns (a
-To-do task's, a night's job) go at Full auto in a Full access chat too. A level never changes while an agent of the
+one); a chat a request from elsewhere or KOLONİ itself opens starts at Full auto, and a turn KOLONİ started by
+itself before 0.2.0 (a To-do task's own, a trigger's) goes at Full auto in a Full access chat too. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
 one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot runs
 caged as at Full auto.

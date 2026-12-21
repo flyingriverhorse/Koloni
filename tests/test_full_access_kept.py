@@ -405,3 +405,25 @@ def test_a_cli_session_is_started_anew_when_the_level_changes():
         for level in ("full_auto", FULL)
     ]
     assert under[0] != under[1]
+
+
+@pytest.mark.judge
+def test_a_write_full_access_made_in_a_key_folder_is_reverted_at_full_access(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    home,
+):
+    """Its row's Revert reaches where the chat's file tools wrote - by the chat's level as it is
+    when Revert is pressed: lowered to Full auto, that folder is never opened again."""
+    config = home / ".ssh" / "config"
+    config.parent.mkdir(parents=True)
+    config.write_text("Host old\n", encoding="utf-8")
+    edit = step(call("edit_file", {"path": str(config), "old_string": "old", "new_string": "new"}))
+    client, _lead, _judge, _ = judging([edit, text("done")], [], [])
+    _, cid, run_id = go(client, project_dir, "point my ssh config at the new host", mode=FULL)
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
+    assert config.read_text(encoding="utf-8") == "Host new\n"
+    reverted = client.post(f"/api/file-changes/{change['id']}/revert", headers=OWN)
+    assert reverted.status_code == 200, reverted.text
+    assert config.read_text(encoding="utf-8") == "Host old\n"

@@ -183,7 +183,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Full access**
 : The level above Full auto (0.2.1), picked per chat: no judge, no card, no push question, KOLONİ's file tools open
-  everywhere but KOLONİ's own data and records. Never for unattended work; not offered while KOLONİ runs as
+  everywhere but KOLONİ's own data and records. Only for a chat you start; not offered while KOLONİ runs as
   administrator (root). See [Full access](../use/permissions.md#full-access).
 
 **Plain chat**

@@ -151,7 +151,7 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   KOLONİ's file tools open what Full auto never opens (key folders, CLIs' logins, browser profiles) - but never
   KOLONİ's own data and records. Nothing changes until you pick it: every chat stays at Full auto. A provider may
   start chats on its models at it (Models page). It is not offered while KOLONİ runs as administrator (root), and
-  never for unattended work ([Full access](../use/permissions.md#full-access)).
+  a chat KOLONİ or a request from elsewhere opens starts at Full auto ([Full access](../use/permissions.md#full-access)).
 
 **Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
 nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,

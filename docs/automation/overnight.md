@@ -24,7 +24,8 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - No command waits on a card (since 0.2.1), nor a web request, an MCP tool, a site's page or a skill an agent adds:
   each goes to Full auto's judge. A card that does wait - a CLI's file change that asks - holds that agent alone; the
   other agents go on, and their reports still wake the Orchestrator.
-- **At Full auto** (the level unattended work always goes at - a [Full access](../use/permissions.md#full-access) chat's too) a command that is no read nor ordinary work goes to the judge, which sees your
+- **At Full auto** (a [Full access](../use/permissions.md#full-access) chat has no judge: what is said here of
+  the judge is Full auto's) a command that is no read nor ordinary work goes to the judge, which sees your
   words and what KOLONİ found; its "fine" runs it, its "risky" refuses it - its row says why, and you ask
   again in your own words when you are back. Where it cannot look - no model, an error, a timeout, every judge's provider out of room - the command runs
   on its agent's own reading, and the chat says so once an answer.

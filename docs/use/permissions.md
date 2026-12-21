@@ -41,7 +41,7 @@ judge finds a command risky** are gone - what the card asked about is now told t
 | Level | In short |
 |---|---|
 | **Full auto** | Changes and commands run without asking. A command that is no read nor ordinary work goes to Full auto's judge first: what it finds risky does not run, and you [ask again in your own words](#not-done-this-turn) to have it run. A few things never run. |
-| **Full access** | No judge, no card, no push question in that chat: its agents do what your account can. KOLONİ's own data and records are still kept from them, and a few things still never run. Per chat, never for unattended work. [More](#full-access). |
+| **Full access** | No judge, no card, no push question in that chat: its agents do what your account can. KOLONİ's own data and records are still kept from them, and a few things still never run. Per chat you start; never a chat KOLONİ opens itself. [More](#full-access). |
 
 ## Full access { #full-access }
 
@@ -87,8 +87,10 @@ colour, and the chat's row in Chats and its folder's tab say "Full access". The 
 of the chat works with a CLI's own tools (its session keeps the level it began at) - stop the turn first. Only the app's
 own page raises a chat's level; a request from anywhere else may only lower it.
 
-**Where it never applies.** A To-do task's turn, a night's job and any unattended turn go at Full auto, judged, in a
-Full access chat too; a chat KOLONİ or a request from elsewhere opens starts at Full auto. While KOLONİ runs as
+**Where it never applies.** A chat KOLONİ or a request from elsewhere opens starts at Full auto. KOLONİ starts no
+turn of its own in a chat today; one kept from before 0.2.0 - a To-do task's own turn, a trigger's - goes at Full
+auto, judged, in a Full access chat too. An answer an agent's report wakes in a Full access chat is that chat's work,
+and goes at Full access. While KOLONİ runs as
 administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
 say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
 

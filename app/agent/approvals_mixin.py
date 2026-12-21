@@ -7,7 +7,7 @@ import json
 import os
 import re
 from collections.abc import Callable, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -79,6 +79,7 @@ from app.workspace import (
     secret_named,
     sha256_text,
     standing_asks,
+    standing_names,
     stands_over_later_turns,
 )
 from app.workspace.browser_profile import browser_own
@@ -786,7 +787,8 @@ class ApprovalsMixin:
         # (outside the project: wherever in that folder's path).
         standing = stands_over_later_turns(Workspace(root), relative)
         full = self._full_access(ctx)  # (no card there - but `.koloni` stays KOLONİ's: refused)
-        if full and standing == ".koloni":
+        # (by its path where the CLI works - a copy's own tree may stand in a `.koloni` of its own)
+        if full and ".koloni" in (standing, *standing_names(PurePath(relative).parts)):
             why = risk_judge.NOT_RUN.format(why=KOLONI_WRITE)
             self._note(
                 ctx, transcript, "edit_file", {"path": relative}, "denied", why, parent=under
