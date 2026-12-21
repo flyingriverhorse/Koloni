@@ -19,7 +19,8 @@ const COUNTED: Record<Sign['kind'], [string, string]> = {
 /**
  * What was counted of an agent's own tool calls or messages, as a chip: the count in a word, the sentence
  * under the pointer and in the panel it opens. A fact, not a judgement.
- * `stopped`: KOLONİ's loop guard ended its work for it (in a turn watched or not); otherwise nothing was.
+ * `stopped`: KOLONİ's loop guard ended its work for it - only an old record says so: since 0.2.x KOLONİ stops no
+ * agent for repeating itself, it tells the agent and its opener.
  */
 export function SignChip({ sign, stopped = false }: { sign: Sign; stopped?: boolean }) {
   const [word, from] = COUNTED[sign.kind]
