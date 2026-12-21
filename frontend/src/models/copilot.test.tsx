@@ -273,20 +273,21 @@ test('a real run of a CLI that did not name its model says so instead of a made-
 test('each CLI says what running natively gives and takes', async () => {
   render(<ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />)
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-  expect(screen.getByText(/It asks KOLONİ before every tool\s+of its own, its reads too/)).toBeInTheDocument()
+  expect(screen.getByText(/Claude Code’s own check decides on its own tools/)).toBeInTheDocument()
+  expect(screen.getByText(/KOLONİ’s judge does not look at them and no card\s+asks you/)).toBeInTheDocument()
   expect(screen.queryByText(/only runs when the permission level is Full\s+auto/)).not.toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
-  expect(screen.queryByText(/It asks KOLONİ before/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/own check decides/)).not.toBeInTheDocument()
 })
 
-test('the "How it runs" line itself says what each native CLI asks before', async () => {
-  const asks = 'Native: its own tools, in the project; asks before every tool it uses'
+test('the "How it runs" line itself says who checks each native CLI, or what it asks before', async () => {
+  const checked = 'Native: its own tools, in the project; checked by Claude Code’s own check, not KOLONİ’s judge'
   const { unmount } = render(
     <ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />,
   )
   const options = () => Array.from(screen.getByLabelText<HTMLSelectElement>('How it runs').options).map(o => o.text)
-  expect(options().at(-1)).toBe(asks)
-  expect(screen.getByLabelText('How it runs')).toHaveDisplayValue(asks)
+  expect(options().at(-1)).toBe(checked)
+  expect(screen.getByLabelText('How it runs')).toHaveDisplayValue(checked)
   unmount()
   // Since 89a/89c Codex and Copilot ask too (B-43), each before what it asks about
   const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
