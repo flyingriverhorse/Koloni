@@ -123,8 +123,8 @@ Three hands are on a command:
   Switched off, it looks at nothing, and a command that harms or that KOLONİ found a fact about says on its row "not
   judged: Full auto's judge is off".
 - **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): what
-  reaches the internet while web access is off, a change of `.koloni/` (KOLONİ's rules and record in the folder;
-  `.koloni/tmp` is free scratch), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
+  reaches the internet while web access is off, a change of `.koloni/` (KOLONİ's rules and record in the folder,
+  all of it), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
   servers' homes it keeps, restore folders, its git hooks folder, the Server tab's program; a read too - naming
   KOLONİ's folder itself, or a `cd` into it, is not), shutting the machine or the session down, a stop that may stop
   KOLONİ itself, a harm whose named files changed after the judge looked or that is too big to hold to what it saw
@@ -153,27 +153,7 @@ KOLONİ guesses none, and since 0.2.1 runs none of its own. Be clear about what 
 have written that code - a `conftest.py`, a test file, a script the line calls. The judge reads the line and what the
 agent did, not every file the run loads; it is a model, not a wall.
 
-[Disposable deletes](../use/permissions.md#disposable-deletes), off until you allow them, are no rule:
-KOLONİ checks each one as it is asked, and fails closed - git that does not answer, a link, a folder
-it cannot read makes it an ordinary delete, which Full auto's judge looks at. Never disposable: a forced `git worktree remove`, KOLONİ's `koloni/…`
-branches and its copies' worktrees, a locked worktree, the default branch, `main` and `master`, a
-branch any worktree stands on; a build folder spelt in another case than it is on disk, holding a
-file git tracks or does not ignore (in any case of its letters), a link or a repository of its own,
-inside `node_modules`, `.venv`, `venv`, a dot-folder, KOLONİ's own folders or any folder git ignores
-(a venv by another name, `data/`), or inside another repository, a submodule or a worktree in the
-project; a worktree named through a link, with a `..` after a name or by an end of its path another
-worktree shares, on no branch (detached) or with its last commit on no branch, tag or remote, holding
-a new or changed file (git's `status.showUntrackedFiles` aside), a file marked skip-worktree or
-assume-unchanged, a secret file, anything else git ignores but whole build and cache folders, or a
-repository inside one of those; a branch or worktree delete run in another repository, a submodule
-or a worktree in the project, or in a folder reached through a link; `.git`, `.koloni`, a path above the
-folder the command runs in (a registered worktree aside); any command of GitHub Copilot CLI's own;
-a folder's delete in a form its shell does not read as one (`rm -rf` in PowerShell, which deletes
-nothing), or by a CLI that does not say its shell (Codex, agy);
-or any line that is not one plain delete. What is checked is the folder
-as it is then - KOLONİ's own command a second time just before it runs: one swapped for a link
-after that look is not seen. Windows PowerShell 5.1.26100, PowerShell 7 and Git Bash delete through
-no junction; older Windows 10 builds of PowerShell 5.1 do.
+Every delete is the judge's (0.2.1: Settings' disposable deletes, which let some go unjudged, are gone).
 
 ### Work you leave running
 
@@ -215,12 +195,13 @@ instruction file - you there or not: that is the accepted cost of turning it off
   cards (a command run there goes to Full auto's judge, told it names a path outside the project); the places above
   stay never opened.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
-  cookies and saved logins - in the project's `.koloni/tmp/browser/` (a branch's worktree has its
-  own). No agent's `read_file`, `list_dir` or `search` opens it, a command naming it - and a CLI's
-  own search or listing of the scratch folder (Claude Code's Grep of `.koloni/tmp`, say) - goes to
+  cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
+  own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
+  `list_dir` or `search` opens it, a command naming it - and a CLI's own search or listing of its
+  folder (Claude Code's Grep of `.koloni/browser`, say) - goes to
   Full auto's judge told it names a secret, as a secret file does, and a search of the whole folder counts it as one secret folder.
   Its screenshots beside it, in `shots/`, stay free. A command that reaches it without spelling its
-  path in one piece - a wildcard (`.koloni/tmp/b*/p*/Cookies`), a folder entered first, a short name -
+  path in one piece - a wildcard (`.koloni/b*/p*/Cookies`), a folder entered first, a short name -
   is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its
   `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
   one naming its `Cookies`, `Login Data`, `Local State` and the like is.

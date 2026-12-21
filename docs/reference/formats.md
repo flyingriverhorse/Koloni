@@ -38,7 +38,9 @@ Instructions for the agent.
 | `recipes/` | Recipes kept in this folder before 0.2.1: read no more, left as they are. |
 | `knowledge/` | Knowledge topics: each one's guide; the pages read are kept out of git. |
 | `shared/` | Files the teams of an older KOLONİ shared (before 0.2.1); written and read no more, kept out of git. |
-| `tmp/` | The agents' scratch space; kept out of git. The copies of images an agent looked at (`tmp/images/`) and the browser's screenshots go after a week, as new ones come. The browser's own profile there (`tmp/browser/profile-…`: its cookies) is never read by an agent's tools ([why](../security/model.md#places-agents-never-open)). |
+| `browser/` | KOLONİ's own browser: its profiles (`browser/profile-…`: their cookies, never read by an agent's tools - [why](../security/model.md#places-agents-never-open)) and its screenshots (`browser/shots/`, gone after a week, as new ones come); kept out of git. |
+| `images/` | Copies of the images an agent looked at, a folder each look's, shown under its step; gone after a week, as new ones come; kept out of git. |
+| `tmp/` | Before 0.2.1, the agents' scratch and where KOLONİ kept the two above: written no more, and yours to delete. Its `browser/profile-…` held sites' cookies. |
 | `worktrees/` | KOLONİ's git worktrees for the agents on a branch of their own (a ☾ Away job's too, before 0.2.0), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
 | `copies/` | Plain copies of the project that KOLONİ makes where it has no git (an older KOLONİ's too); likewise. |
 
