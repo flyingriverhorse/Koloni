@@ -315,15 +315,17 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
 
 
-def test_editing_a_role_does_not_change_an_agent_already_opened(make_client, wait_run, project_dir):
-    client, model = make_client([spawn("Reviewer"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
+def test_editing_a_role_does_not_change_an_agent_already_opened(
+    make_client, wait_run, project_dir, gate
+):
+    client, model = make_client([spawn("Reviewer"), gate.step(text("r")), text("l")])
+    cid, run_id = begin(client, project_dir)
+    gate.wait_partial()  # (the Reviewer is open, at its first step)
     edited = client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*READ, "ask_user"]}
     )
     assert edited.status_code == 200, edited.text
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
+    gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["tools"] == REVIEWER
     assert names(model.tool_args[1]) == OFFERED_REVIEWER
@@ -492,56 +494,20 @@ def test_a_role_with_no_usable_tools_cannot_be_spawned(make_client, wait_run, pr
 # --- approval -----------------------------------------------------------------
 
 
-def test_auto_asks_only_when_it_matters(make_client, wait_run, project_dir):
-    """Ask when it matters asks for a model other than the role's own
-    (test_model_choice_scenarios: the reason for a pick is on its card) and for a move onto a
-    provider paid per token not said yes to in the turn (test_provider_limits_picks,
-    test_tier_order_scenarios); an agent on its role's own model opens unasked, one that can
-    change things too (0.2.0). The card itself, here where every opening is asked (Always ask)."""
-    client, model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    snap = wait_status(client, cid, "waiting_approval")
-    kid = snap["agents"][1]
-    assert kid["status"] == "proposed" and kid["started_at"] is None
-    assert snap["channel_messages"][0]["kind"] == "task"
-    assert len(model.calls) == 1  # the child has not been given to the model
-    approved = client.post(f"/api/agents/{kid['id']}/approve")
-    assert approved.status_code == 200 and approved.json()["status"] != "proposed"
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 409
-    assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
-
+def test_no_card_asks_before_a_sub_agent_opens(make_client, wait_run, project_dir):
+    """The owner, 22 Dec 2026: no card when an agent is opened - on its role's own model or not
+    (test_model_choice_scenarios: a pick's reason is on its record), one that can change things
+    too. A page from before that still answers a card is told so (410)."""
     for role in ("Reviewer", "Coder"):
-        client, _ = make_client([spawn(role), text("r"), text("l")])
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-        kid = wait_run(client, cid, run_id)["agents"][1]
+        client, model = make_client([spawn(role), text("r"), text("l")])
+        cid, run_id = begin(client, project_dir, mode="full_auto")
+        snap = wait_run(client, cid, run_id)
+        kid = snap["agents"][1]
         assert (kid["status"], kid["chosen"]) == ("completed", False), kid
-
-
-def test_always_and_never(make_client, wait_run, project_dir):
-    client, _ = make_client([spawn("Reviewer"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/agents/{kid['id']}/approve")
-    assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
-
-    client, _ = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
-
-
-def test_reject_returns_the_users_decision(make_client, wait_run, project_dir):
-    client, model = make_client([spawn("Coder"), text("understood")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    rejected = client.post(f"/api/agents/{kid['id']}/reject")
-    assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
-    snap = wait_run(client, cid, run_id)
-    assert snap["agents"][1]["status"] == "rejected" and snap["agents"][1]["ended_at"]
-    assert snap["tool_calls"][0]["status"] == "denied"
-    assert "not a tool error" in snap["tool_calls"][0]["result"]
-    assert len(model.calls) == 2  # lead, lead: nothing was run for the child
-    assert [m["kind"] for m in snap["channel_messages"]] == ["task"]
-    assert client.post("/api/agents/nope/approve").status_code == 404
+        assert snap["questions"] == [] and len(model.calls) == 3
+    for word in ("approve", "reject"):
+        gone = client.post(f"/api/agents/{kid['id']}/{word}")
+        assert gone.status_code == 410 and "no card asks" in gone.text, gone.text
 
 
 # --- failure, waiting, stopping ----------------------------------------------
@@ -601,16 +567,6 @@ def test_stop_cancels_the_whole_tree(make_client, wait_run, project_dir, gate):
     assert [a["status"] for a in snap["agents"]] == ["cancelled"] * 3
     assert snap["runs"][0]["status"] == "cancelled"
     assert {t["status"] for t in snap["tool_calls"]} == {"interrupted"}
-
-
-def test_stop_while_a_spawn_waits_for_approval(make_client, wait_run, project_dir):
-    client, _ = make_client([spawn("Coder")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["cancelled", "rejected"]
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 409
 
 
 def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_dir):
@@ -836,21 +792,6 @@ def test_a_failed_child_still_says_how_far_it_got(make_client, wait_run, project
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["report"] == "Halfway there."
     assert "What it said last:\nHalfway there." in model.calls[-1][-1]["content"]
-
-
-def test_a_rejected_sub_agent_does_not_use_up_the_limit(make_client, wait_run, project_dir):
-    client, _ = make_client([spawn("Reviewer"), spawn("Reviewer", id="s2"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, spawn_approval="always", spawn_max_agents=1)
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/agents/{kid['id']}/reject")
-    for _ in range(250):
-        agents = client.get(f"/api/conversations/{cid}").json()["agents"]
-        if len(agents) == 3 and agents[2]["status"] == "proposed":
-            break
-        time.sleep(0.02)
-    client.post(f"/api/agents/{agents[2]['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["completed", "rejected", "completed"]
 
 
 def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):

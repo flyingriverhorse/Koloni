@@ -25,7 +25,7 @@ from tests.keyed import TestClient
 from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
 from tests.test_live import _stuck
-from tests.test_parallel import statuses, until
+from tests.test_parallel import until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, spawn, step
 from tests.turn_helpers import HeldClock, fire
@@ -85,11 +85,9 @@ def test_a_turn_waiting_for_the_user_says_for_what(make_client, wait_run, projec
             "Coder": [text("A done")],
         }
     )
-    # (Always ask: the Coder waits to be opened while the Orchestrator asks its question.)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    snap = until(client, cid, lambda s: s["questions"] and statuses(s).get("Coder") == "proposed")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = until(client, cid, lambda s: s["questions"])
     waiting = _stuck(snap).split("Waiting on:\n")[1].splitlines()
-    assert "- your approval to open Coder" in waiting
     assert [one for one in waiting if "Strict or lenient?" in one and "your answer" in one], waiting
     assert "the run did not finish in time. Turn: waiting_approval." in _stuck(snap)
     client.post(
@@ -97,8 +95,6 @@ def test_a_turn_waiting_for_the_user_says_for_what(make_client, wait_run, projec
         json={"answer": "strict"},
         headers=OWN,
     )
-    coder = next(x for x in snap["agents"] if x["name"] == "Coder")
-    client.post(f"/api/agents/{coder['id']}/approve")
     wait_run(client, cid, run_id)
 
 

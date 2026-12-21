@@ -260,13 +260,12 @@ def test_bad_invitations_are_tool_errors(make_client, wait_run, project_dir):
                     call("discuss", {"topic": " ", "with": ["Reviewer"]}, "c"),
                     call("discuss", {"topic": "x", "with": ["Lead"]}, "d"),
                     call("discuss", {"topic": "x", "with": ["Reviewer"], "rounds": 21}, "e"),
-                    call("discuss", {"topic": "x", "with": ["Coder"]}, "f"),
                 ),
                 text("done"),
             ],
         }
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="always")  # (a Coder needs approval)
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     results = [t["result"] for t in snap["tool_calls"]]
     assert "Nobody is neither an agent of this turn nor a role" in results[0]
@@ -274,7 +273,6 @@ def test_bad_invitations_are_tool_errors(make_client, wait_run, project_dir):
     assert "missing required argument: topic" in results[2]
     assert "you take part yourself" in results[3]
     assert "1 to 20 rounds" in results[4]
-    assert "open it with spawn_agent first" in results[5]
     assert snap["discussions"] == [] and len(snap["agents"]) == 1
 
 

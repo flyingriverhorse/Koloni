@@ -1,11 +1,11 @@
 """K-gitsiz (15 Dec 2026): an Orchestrator that waits for a sub-agent it opened holds no place among
-the agents at work - not while its card waits for the user, not while the agent works - in the
+the agents at work - not while the agent works (no card asks before one opens since 0.2.1) - in the
 order production runs (take_in on). A spawn that goes on by default (`_goes_on`) is waited for after
 all where its agent may not outlive the answer (`_outlives`: one that works in the project itself,
 git holding no branch for it); that wait gave up no place, so a second chat of the project sat
-"queued" while the first waited for the user's yes, and under a limit of one the turn's own agents
-stood in line behind their Orchestrator for ever. In a git project the agent outlives the answer:
-the Orchestrator goes on, its answer ends, and the place is free while the cards wait."""
+"queued" while the first waited, and under a limit of one the turn's own agents stood in line
+behind their Orchestrator for ever. In a git project the agent outlives the answer: the
+Orchestrator goes on and its answer ends while its agents work."""
 
 import pytest
 
@@ -14,7 +14,7 @@ from app.agent import lead_tools_mixin
 from tests.conftest import TERMINAL, scaled
 from tests.test_board_scenarios import board, talk
 from tests.test_parallel import until
-from tests.test_places import limited, nobody_holds_anything, proposed, say, told  # noqa: F401
+from tests.test_places import limited, nobody_holds_anything, say, told  # noqa: F401
 from tests.test_take_in_scenarios import LONG, needs_git, repository
 from tests.turn_helpers import until as until_true
 
@@ -39,30 +39,23 @@ def names(snap):
     return {one["name"]: one["status"] for one in snap["agents"]}
 
 
-def test_a_second_chat_works_while_the_first_waits_for_your_yes(told, wait_run, project_dir):  # noqa: F811
+def test_a_second_chat_waits_its_turn_while_the_first_waits_for_its_agents(
+    told, wait_run, project_dir
+):  # noqa: F811
     client, model = told()
     places = watched(client)
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
+    a = talk(client, pid, spawn_max_parallel=3)
     b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 2 leaf]]")
-    first, second = proposed(until(client, a, lambda s: len(proposed(s)) == 2))
-    # Its Orchestrator waits for the user: no place of the project's one is its.
-    snap = until(client, a, lambda s: names(s)["Lead"] == "waiting")
-    assert snap["runs"][0]["status"] == "waiting_approval"
-    run_b = say(client, b, "[[hold b]]")
-    # B's lead has the one place (its step comes after its turn's start: seconds at load)
-    until_true(model.gate("b")._partial_seen.is_set, "B's lead at its step", scaled(LONG))
-    for agent_id in (first, second):
-        said = client.post(f"/api/agents/{agent_id}/approve")
-        assert (said.status_code, said.json()["status"]) == (200, "queued")
-    assert names(client.get(f"/api/conversations/{a}").json()) == {
-        "Lead": "waiting",
-        "Coder": "queued",
-        "Coder 2": "queued",
-    }
+    run_a = say(client, a, "[[spawn 2 hold c]]")
+    model.gate("c").wait_partial()  # one Coder of A has the one place
+    # Its Orchestrator waits for them: no place of the project's one is its.
+    snap = until(client, a, lambda s: sorted(names(s).values()) == ["queued", "running", "waiting"])
+    assert names(snap)["Lead"] == "waiting" and snap["runs"][0]["status"] == "running"
+    run_b = say(client, b, "[[leaf]]")
+    until(client, b, lambda s: names(s).get("Lead") == "queued")
     assert board(client, pid)["running"] == 1
-    model.gate("b").release()
+    model.gate("c").release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     snap = wait_run(client, a, run_a)
     assert snap["runs"][0]["status"] == "completed"
@@ -100,8 +93,7 @@ def test_in_a_git_project_the_orchestrator_goes_on_and_its_answer_frees_the_plac
     monkeypatch,
 ):
     """Each agent has a branch of its own there and outlives the answer: the Orchestrator is not
-    waiting at all - it answers, its answer ends with the cards still waiting, and the project's
-    place is another chat's."""
+    waiting at all - it answers, and its answer ends while its agents still work."""
     (project_dir / "a.txt").write_text("a\n")
     repository(project_dir)
     # (The turn's first look at git gives up after LOOK_SECONDS: at 100% load here it took 5.03 s
@@ -109,24 +101,17 @@ def test_in_a_git_project_the_orchestrator_goes_on_and_its_answer_frees_the_plac
     monkeypatch.setattr(git, "LOOK_SECONDS", scaled(60))
     client, model = told()
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
-    b = talk(client, pid)
-    say(client, a, "[[spawn 2 leaf]]")
+    a = talk(client, pid, spawn_max_parallel=3)
+    say(client, a, "[[spawn 2 hold c]]")
+    until_true(model.gate("c")._partial_seen.is_set, "a Coder at its step", scaled(3 * LONG))
     # (Its turn reads the project's git at its start and end: seconds on a busy Windows machine.
     # A failure says where each agent stood.)
     snap = until(client, a, lambda s: s["runs"][0]["status"] in TERMINAL, timeout=3 * LONG)
     assert snap["runs"][0]["status"] == "completed"
-    assert names(snap) == {"Lead": "completed", "Coder": "proposed", "Coder 2": "proposed"}
-    run_b = say(client, b, "[[hold b]]")
-    # (B's turn reads the project's git before its first step: git's pace on a busy machine.)
-    gate = model.gate("b")
-    until_true(gate._partial_seen.is_set, "B's lead at its step", scaled(3 * LONG))
-    for agent_id in proposed(snap):
-        # ("proposed" still while its worktree is made, then "queued": git's pace, not ours.)
-        assert client.post(f"/api/agents/{agent_id}/approve").status_code == 200
-    assert board(client, pid)["running"] == 1  # B's lead: A's Coders wait for the place
-    model.gate("b").release()
-    assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
+    # (its answer is over; its Coders work on - one in the one place, the other in line)
+    assert names(snap)["Lead"] == "completed"
+    assert sorted(names(snap).values())[1:] in (["queued", "running"], ["running", "running"])
+    model.gate("c").release()
     # (Their ends wake an answer of A's: every turn of it over, and nothing held.)
     until(
         client,
@@ -166,22 +151,22 @@ def test_a_turn_whose_first_look_at_git_gives_up_looks_once_more(
     project_dir,
     monkeypatch,
 ):
-    """Read as git all the same: its Orchestrator goes on and its answer ends with the cards still
-    waiting. (Read as none, it waited for them as in a folder git cannot branch.)"""
+    """Read as git all the same: its Orchestrator goes on and its answer ends while its agent still
+    works. (Read as none, it waited for it as in a folder git cannot branch.)"""
     (project_dir / "a.txt").write_text("a\n")
     repository(project_dir)
     looking = GivesUpOnce()
     monkeypatch.setattr(lead_tools_mixin, "git", looking)
-    client, _model = told()
+    client, model = told()
     pid = limited(client, project_dir, None)
-    a = talk(client, pid, spawn_approval="always")
-    say(client, a, "[[spawn 1 leaf]]")
+    a = talk(client, pid)
+    say(client, a, "[[spawn 1 hold c]]")
+    model.gate("c").wait_partial()  # (its Coder at work, at its first step)
     snap = until(client, a, lambda s: s["runs"][0]["status"] in TERMINAL, timeout=3 * LONG)
     assert snap["runs"][0]["status"] == "completed"
-    assert names(snap) == {"Lead": "completed", "Coder": "proposed"}
+    assert names(snap) == {"Lead": "completed", "Coder": "running"}
     assert looking.looks == 2
-    (coder,) = proposed(snap)
-    assert client.post(f"/api/agents/{coder}/reject").status_code == 200
+    model.gate("c").release()
 
 
 def test_under_one_agent_at_once_a_word_first_ends_the_wait_not_the_answer(

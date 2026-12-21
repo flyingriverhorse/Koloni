@@ -154,6 +154,27 @@ def open_copy(agent_id: str, request: Request, session: Session = Depends(get_se
     open_folder(folder)
 
 
+# What a page from before 0.2.1 hears when it still opens or declines a sub-agent on its card.
+NO_SPAWN_CARD = (
+    "no card asks before a sub-agent opens (0.2.1): it opened at once - its row shows its model "
+    "and who picked it; reload the page"
+)
+
+
+@router.post(
+    "/agents/{agent_id}/approve",
+    dependencies=[Depends(require_own_origin)],
+    include_in_schema=False,
+)
+@router.post(
+    "/agents/{agent_id}/reject", dependencies=[Depends(require_own_origin)], include_in_schema=False
+)
+async def spawn_card_gone(agent_id: str):
+    """An old page's Open agent / Reject of a sub-agent's card: 410, saying why."""
+    del agent_id
+    raise HTTPException(410, NO_SPAWN_CARD)
+
+
 @router.post("/agents/{agent_id}/tell", status_code=204, dependencies=[Depends(require_own_origin)])
 async def tell_agent(
     agent_id: str, body: TellIn, request: Request, session: Session = Depends(get_session)

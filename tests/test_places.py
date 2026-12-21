@@ -1,7 +1,7 @@
 """Slice 26's fix round: an agent holds a place among the agents at work only while it
 itself takes a model step or runs a tool - never while it waits for the user, for a
 sub-agent, for another agent or for a file - whatever order its calls and the user's
-decisions come in. Shown on the scenario the review found, on every order of approvals,
+decisions come in. Shown on the scenario the review found, on sub-agents opened at once,
 and on a few hundred small turns with random decisions and Stops, under a limit of one
 and of two: at the end nothing runs, nothing waits and nobody holds a place.
 
@@ -197,10 +197,6 @@ def say(client, cid, content):
     ]["id"]
 
 
-def proposed(snap):
-    return [one["id"] for one in snap["agents"] if one["status"] == "proposed"]
-
-
 def nobody_holds_anything(client, pid):
     """Nothing of a turn is left in the runner: no place, no line, no wait, no agent."""
     runner = client.app.state.runner
@@ -210,54 +206,30 @@ def nobody_holds_anything(client, pid):
     assert not any((runner._asks, runner._out, runner._held_up))
 
 
-def see_through(client, cid, run_id, seconds=15.0):
-    """Say yes to every sub-agent that is proposed until the turn is over."""
-    deadline = time.monotonic() + seconds
-    while True:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if next(r for r in snap["runs"] if r["id"] == run_id)["status"] in TERMINAL:
-            return snap
-        assert time.monotonic() < deadline, "the turn never ended: " + str(
-            [(a["name"], a["status"]) for a in snap["agents"]]
-        )
-        for agent_id in proposed(snap):
-            assert client.post(f"/api/agents/{agent_id}/approve").status_code in (200, 409)
-        time.sleep(0.02)
-
-
 # --- the place is never kept over a wait -----------------------------------------------
 
 
-def test_two_sub_agents_approved_while_another_conversation_has_the_only_place(
+def test_two_sub_agents_in_line_under_a_limit_of_one_their_lead_holds_no_place(
     told, wait_run, project_dir
 ):
-    """What the review found: the lead of A asks for two sub-agents in one step, both
-    wait for the user, B's lead takes the one place, both are approved, B ends. The lead
-    of A must not be found holding the place its own sub-agents stand in line for."""
+    """What the review found: the lead of A must not be found holding the place its own
+    sub-agents stand in line for - here two opened at once (no card asks: 0.2.1), the first at
+    work, the second in line, B's lead in line behind them."""
     client, model = told()
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
+    a = talk(client, pid, spawn_max_parallel=3)
     b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 2 leaf]]")
-    first, second = proposed(until(client, a, lambda s: len(proposed(s)) == 2))
-    run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()  # B's lead has the one place
-    for agent_id in (first, second):
-        began = time.monotonic()
-        said = client.post(f"/api/agents/{agent_id}/approve")
-        # Answered at once, and with what is true: it is approved and waits for a place.
-        assert said.status_code == 200 and said.json()["status"] == "queued"
-        assert time.monotonic() - began < 2
-        assert client.post(f"/api/agents/{agent_id}/approve").status_code == 409
-    snap = client.get(f"/api/conversations/{a}").json()
-    assert {x["name"]: x["status"] for x in snap["agents"]} == {
-        "Lead": "waiting",
-        "Coder": "queued",
-        "Coder 2": "queued",
-    }
+    run_a = say(client, a, "[[spawn 2 hold c]]")
+    model.gate("c").wait_partial()  # one Coder of A has the one place
+    snap = until(
+        client, a, lambda s: sorted(x["status"] for x in s["agents"])[1:] == ["running", "waiting"]
+    )
+    assert sorted(x["status"] for x in snap["agents"]) == ["queued", "running", "waiting"]
     assert snap["runs"][0]["status"] == "running"  # nothing is asked of the user
+    run_b = say(client, b, "[[leaf]]")
+    queued(client, b)  # B's lead stands in line too
     assert board(client, pid)["running"] == 1
-    model.gate("b").release()
+    model.gate("c").release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     snap = wait_run(client, a, run_a)
     assert snap["runs"][0]["status"] == "completed"
@@ -270,81 +242,27 @@ def test_two_sub_agents_approved_while_another_conversation_has_the_only_place(
 
 
 @pytest.mark.parametrize("task", ["leaf", "nest"])
-@pytest.mark.parametrize(
-    "order", [order for n in (2, 3) for order in itertools.permutations(range(n))]
-)
-def test_sub_agents_opened_in_one_step_are_approved_in_any_order_under_a_limit_of_one(
-    told, wait_run, project_dir, order, task
+@pytest.mark.parametrize("count", [2, 3])
+def test_sub_agents_opened_in_one_step_all_get_a_place_under_a_limit_of_one(
+    told, wait_run, project_dir, count, task
 ):
-    """...and each of them may open one of its own ([[nest]]), which is asked about too."""
+    """...and each of them may open one of its own ([[nest]]), while another conversation's lead
+    held the one place as they were opened."""
     client, model = told()
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3, spawn_max_depth=2)
+    a = talk(client, pid, spawn_max_parallel=3, spawn_max_depth=2)
     b = talk(client, pid)
-    run_a = say(client, a, f"[[spawn {len(order)} {task}]]")
-    asked = proposed(until(client, a, lambda s: len(proposed(s)) == len(order)))
     run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()
-    for at in order:
-        said = client.post(f"/api/agents/{asked[at]}/approve")
-        assert (said.status_code, said.json()["status"]) == (200, "queued")
+    model.gate("b").wait_partial()  # B's lead has the one place
+    run_a = say(client, a, f"[[spawn {count} {task}]]")
+    queued(client, a)
     assert board(client, pid)["running"] == 1  # B's lead, and nobody of A
     model.gate("b").release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
-    snap = see_through(client, a, run_a)
-    assert snap["runs"][0]["status"] == "completed"
-    assert {x["status"] for x in snap["agents"]} == {"completed"}
-    assert len(snap["agents"]) == 1 + len(order) * (2 if task == "nest" else 1)
-    nobody_holds_anything(client, pid)
-
-
-@pytest.mark.parametrize("no", [0, 1, 2])
-def test_a_no_among_the_decisions_needs_no_place_and_the_lead_goes_on_when_it_has_one(
-    told, wait_run, project_dir, no
-):
-    client, model = told()
-    pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
-    b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 3 leaf]]")
-    asked = proposed(until(client, a, lambda s: len(proposed(s)) == 3))
-    run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()
-    said = client.post(f"/api/agents/{asked[no]}/reject")
-    assert (said.status_code, said.json()["status"]) == (200, "rejected")  # at once
-    for at in set(range(3)) - {no}:
-        assert client.post(f"/api/agents/{asked[at]}/approve").json()["status"] == "queued"
-    assert board(client, pid)["running"] == 1
-    model.gate("b").release()
-    wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert snap["runs"][0]["status"] == "completed"
-    assert sorted(x["status"] for x in snap["agents"]) == [
-        "completed",
-        "completed",
-        "completed",
-        "rejected",
-    ]
-    nobody_holds_anything(client, pid)
-
-
-def test_every_sub_agent_turned_down_while_the_project_is_full(told, wait_run, project_dir):
-    """The lead has nobody to wait for: it stands in line itself, and says so."""
-    client, model = told()
-    pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
-    b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 2 leaf]]")
-    asked = proposed(until(client, a, lambda s: len(proposed(s)) == 2))
-    run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()
-    for agent_id in asked:
-        assert client.post(f"/api/agents/{agent_id}/reject").json()["status"] == "rejected"
-    snap = queued(client, a)
-    assert snap["runs"][0]["status"] == "running" and board(client, pid)["running"] == 1
-    model.gate("b").release()
-    wait_run(client, b, run_b)
-    assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
+    assert {x["status"] for x in snap["agents"]} == {"completed"}
+    assert len(snap["agents"]) == 1 + count * (2 if task == "nest" else 1)
     nobody_holds_anything(client, pid)
 
 
@@ -376,9 +294,8 @@ def _decide(client, runner, dice, first: dict[str, list], picks, met: list):
         return answer
 
     yes = lambda: "approve" if dice.random() < 0.7 else "reject"  # noqa: E731
-    # (0.2.1: no command waits on the user - a command runs or is refused as it is met)
-    sent = [told("agents", one, yes) for one in some(runner._spawn_decisions)]
-    sent += [told("file-changes", one, yes) for one in some(runner._decisions)]
+    # (0.2.1: no command and no sub-agent waits on the user - each runs or is refused as it is met)
+    sent = [told("file-changes", one, yes) for one in some(runner._decisions)]
     sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
 
     for one in some(runner._answers):
@@ -477,18 +394,9 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     moved = 0
     runner = client.app.state.runner
     cids = [
-        talk(
-            client,
-            pid,
-            permission_mode="full_auto",
-            spawn_approval="always",
-            spawn_max_parallel=3,
-            spawn_max_depth=2,
-        ),
+        talk(client, pid, permission_mode="full_auto", spawn_max_parallel=3, spawn_max_depth=2),
         talk(client, pid, spawn_max_parallel=2, spawn_max_depth=2),
-        talk(
-            client, pid, permission_mode="full_auto", spawn_approval="always", spawn_max_parallel=1
-        ),
+        talk(client, pid, permission_mode="full_auto", spawn_max_parallel=1),
     ]
     if narrow:
         other = client.post(
@@ -514,7 +422,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     stop_in = dict.fromkeys(cids, 0)  # (0: not stopped)
     picks, met = random.Random(seed + 7 * limit), []  # (a card's option, by dice of its own)
     first: dict[str, list] = {
-        "agents": ["reject"],
         "file-changes": ["approve", "reject"],
         "merges": [],
     }
@@ -566,7 +473,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     for happened in (
         "runs completed",
         "runs cancelled",
-        "agents rejected",
         "file_changes applied",
         "file_changes rejected",
         "questions answered",

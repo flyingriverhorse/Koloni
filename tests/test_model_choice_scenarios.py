@@ -14,7 +14,6 @@ from app.db.models import Role
 if not hasattr(Role, "pick_from"):  # written before the code: skipped until it exists
     pytest.skip("slice 25c is not built yet", allow_module_level=True)
 
-from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import begin, call, role_id, step  # noqa: E402
 from tests.test_team import results, team  # noqa: E402, F401  (a fixture)
@@ -35,15 +34,13 @@ def pick(role, provider=None, model=None, why=None, task="do the thing", id="s1"
 # --- the reason for a pick -----------------------------------------------------------------
 
 
-def test_the_reason_for_a_pick_is_on_the_card_and_on_the_agent(team, wait_run, project_dir):  # noqa: F811
+def test_the_reason_for_a_pick_is_on_the_agent(team, wait_run, project_dir):  # noqa: F811
     client, default, fast = team(
         [step(pick("Reviewer", "Fast", "deep", WHY)), text("done")], [text("looked")]
     )
-    cid, run_id = begin(client, project_dir)  # sub-agents are asked about
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert (kid["status"], kid["chosen"], kid["chosen_why"]) == ("proposed", True, WHY)
-    client.post(f"/api/agents/{kid['id']}/approve")
+    cid, run_id = begin(client, project_dir)  # (no card asks first - 0.2.1)
     snap = wait_run(client, cid, run_id)
+    assert snap["agents"][1]["chosen"] is True
     assert snap["agents"][1]["chosen_why"] == WHY and len(fast.calls) == 1
     assert snap["agents"][0]["chosen_why"] is None
 

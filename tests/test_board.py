@@ -189,42 +189,6 @@ def test_an_agent_writes_a_note_and_goes_on(make_client, wait_run, project_dir):
     wait_run(client, cid, run_id)
 
 
-def test_an_agent_waiting_for_approval_is_not_counted_as_at_work(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [
-                step(
-                    call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1"),
-                    call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s2"),
-                ),
-                text("done"),
-            ],
-            "Coder": [text("A done")],
-            "Reviewer": [post("hello.py is fine"), text("looked")],
-        }
-    )
-    # (Both asked about before they open - Always ask -; the Reviewer let open first.)
-    cid, run_id = begin(client, project_dir, spawn_approval="always")
-    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "proposed")
-    assert client.post(f"/api/agents/{ids(snap)['Reviewer']}/approve").status_code == 200
-    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed")
-    # the Coder is still a question to the user: nothing says it will ever take a step
-    assert statuses(snap)["Coder"] == "proposed"
-    (wrote,) = calls_named(snap, "post_note")
-    assert wrote["result"] == (
-        "noted: 1 other agent at work sees this at its next step, if it takes one. "
-        "Nobody replies to a note; go on with your own work."
-    )
-    assert snap["board_posts"][0]["read_by"] == []
-    # approved, it is at work like any other, and is handed the note before its first step
-    assert client.post(f"/api/agents/{ids(snap)['Coder']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert shown(model.calls_of["Coder"][0], "hello.py is fine") == 1
-    assert ids(snap)["Coder"] in snap["board_posts"][0]["read_by"]
-
-
 def test_a_note_has_a_length_and_a_turn_no_count_of_them(make_client, wait_run, project_dir):
     # (G51, live: one answer of 29.7 minutes - two teams - ran out of 40 notes; the count goes
     # as the message limit did - a turn is bounded by its notebook's room, `board.room`)

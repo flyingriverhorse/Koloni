@@ -53,16 +53,6 @@ def db(client):
     return client.app.state.session_factory()
 
 
-def waiting_card(client, cid, run_id):
-    for _ in range(400):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        waiting = [a for a in agents_of(snap, run_id) if a["status"] == "proposed"]
-        if waiting:
-            return waiting[0]
-        time.sleep(0.02)
-    raise AssertionError("no agent waits for a decision")
-
-
 @pytest.fixture
 def with_fast(settings_env, project_dir):
     """An app with a second provider, Fast, that agents may choose (it is in the team
@@ -333,23 +323,14 @@ def test_only_the_newest_link_of_a_chain_is_offered(make_client, wait_run, proje
     assert OLD_TASK not in told
 
 
-def test_a_declined_link_took_nothing_up_and_one_cut_short_ends_the_chain(
-    make_client, wait_run, project_dir
-):
+def test_a_link_cut_short_ends_the_chain(make_client, wait_run, project_dir):
     client, model, pid, cid, first, old = two_turns_then(
-        make_client, wait_run, project_dir, [GO_ON, text("declined"), GO_ON, text("done")]
+        make_client, wait_run, project_dir, [GO_ON, text("done")]
     )
-    client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"})
-    run = say(client, cid, SECOND)
-    card = waiting_card(client, cid, run["id"])
-    assert client.post(f"/api/agents/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run["id"])
-    client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "never"})
-    # the user said no in the second turn: the third still goes on from the first one's
-    snap, third = turn(client, wait_run, cid, THIRD)
-    newest = next(a for a in agents_of(snap, third["id"]) if a["name"] == "Coder")
+    snap, second = turn(client, wait_run, cid, SECOND)
+    newest = next(a for a in agents_of(snap, second["id"]) if a["name"] == "Coder")
     assert (newest["continues_id"], newest["status"]) == (old["id"], "completed")
-    # had that third one been stopped half way, nothing of the chain could be gone on with
+    # had that one been stopped half way, nothing of the chain could be gone on with
     later = a_later_run(client, cid, first["topic_id"])
     with db(client) as session:
         assert [e.agent_id for e in topics.continuable(session, later)] == [newest["id"]]
@@ -541,30 +522,22 @@ def fast_first_turn(with_fast, wait_run):
     return client, made, cid, old
 
 
-def test_going_on_where_the_lead_once_chose_a_model_shows_the_chosen_model_card(
-    with_fast, wait_run
-):
+def test_going_on_where_the_lead_once_chose_a_model_goes_on_on_that_model(with_fast, wait_run):
     client, made, cid, old = fast_first_turn(with_fast, wait_run)
-    # at this level opening a sub-agent asks nothing - but a model that is not the
-    # role's own is asked about, also when it is gone on with
-    client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "auto"})
-    run = say(client, cid, SECOND)
-    card = waiting_card(client, cid, run["id"])
-    assert (card["name"], card["continues_id"], card["provider_name"], card["chosen"]) == (
-        "Coder",
+    # (a model that is not the role's own, also when it is gone on with: no card - 0.2.1)
+    snap, run = turn(client, wait_run, cid, SECOND)
+    coder = next(a for a in agents_of(snap, run["id"]) if a["name"] == "Coder")
+    assert (coder["continues_id"], coder["provider_name"], coder["chosen"]) == (
         old["id"],
         "Fast",
         True,
     )
-    assert client.post(f"/api/agents/{card['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run["id"])
     ((status, said),) = calls_of(snap, run["id"], "message_agent")
     assert status == "succeeded" and "ON-FAST went on" in said
 
 
 def test_a_model_the_lead_could_not_choose_today_is_not_gone_on_with(with_fast, wait_run):
     client, made, cid, old = fast_first_turn(with_fast, wait_run)
-    client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "auto"})
     # the user takes Fast off the team guide: agents may not pick it any more
     assert (
         client.patch(f"/api/providers/{made['Fast']['id']}", json={"for_agents": False}).status_code

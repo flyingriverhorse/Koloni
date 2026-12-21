@@ -297,28 +297,6 @@ def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run,
     ), coder
 
 
-def test_after_the_users_no_nothing_is_said_of_a_tier_that_changed_nothing(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from tests.test_agent_writes import wait_status
-
-    client, _default, _fast = team([step(spawn("Coder", "fast", WHY)), text("done")])
-    local, _fast_id = tiered(team, client)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Coder')}", json={"pick_from": [local["id"]]}
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/agents/{kid['id']}/reject")
-    ((status, said),) = results(wait_run(client, cid, run_id))
-    assert status == "denied" and "changed nothing" not in said  # no agent was opened
-
-
 # --- a tier that cannot be had where the agent would really run decides nothing ---------------
 
 

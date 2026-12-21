@@ -1371,7 +1371,8 @@ class SpawnMixin:
                 else f"the next {tier} model",
                 why=self._failed[child.agent_id][0].rstrip("."),
             )
-            note = _then(note, self._paid_switch(role, provider, to))
+            if paid := self._paid_switch(role, provider, to):
+                note = f"{note} {paid}."
             had = agent.chosen_why
         self._set_agent(
             # (model_from: none - not auto's pick any more.)

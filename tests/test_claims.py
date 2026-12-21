@@ -515,35 +515,28 @@ def test_a_file_is_free_as_soon_as_the_sub_agent_that_held_it_is_done(
     wait_run(client, first, run_id)
 
 
-def test_a_lead_holds_its_files_until_its_turn_is_over_and_a_declined_sub_agent_changes_nothing(
-    make_client, wait_run, project_dir
-):
+def test_a_lead_holds_its_files_until_its_turn_is_over(make_client, wait_run, project_dir):
     gate = Gate()
     client, model, first, second = two_conversations(
         make_client,
         project_dir,
         {
+            # (the first lead writes and is held; the second opens a Writer that wants that file)
             "Lead": [
                 step(write("shared.txt", "lead")),
-                spawn("Coder"),
-                spawn("Writer"),
                 gate.step(text("done")),
+                spawn("Writer"),
                 text("done"),
             ],
             "Writer": [step(write("shared.txt", "two")), text("B done")],
         },
     )
-    one = start(client, first, spawn_approval="always")
-    proposed = until(client, first, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
+    one = start(client, first)
+    gate.wait_partial()  # the lead wrote, and is at its next step
     other = start(client, second)
     snap = until(client, second, lambda s: waits(s, "Writer") is not None)
     assert waits(snap, "Writer") == ("Lead", "shared.txt")
-    declined = next(a for a in proposed["agents"] if a["status"] == "proposed")
-    assert client.post(f"/api/agents/{declined['id']}/reject").status_code == 200
-    gate.wait_partial()  # the lead went on
-    snap = snapshot(client, first)
-    assert agent(snap, "Coder")["status"] == "rejected"
-    assert [c["path"] for c in snap["claims"]] == ["shared.txt"]  # still the lead's
+    assert [c["path"] for c in snapshot(client, first)["claims"]] == ["shared.txt"]  # the lead's
     gate.release()
     snap = wait_run(client, first, one)
     assert own_claims(snap) == []
@@ -1398,6 +1391,7 @@ def test_with_one_place_the_agent_that_waits_for_a_file_lets_its_holders_work_go
     run_id = start(client, cid, spawn_max_parallel=1)
     try:
         # the Writer is next for the place, before the Coder opens a sub-agent of its own
+        begun.wait_partial()  # (the Coder has the one place: "queued" is how each opens - 0.2.1)
         until(
             client,
             cid,
