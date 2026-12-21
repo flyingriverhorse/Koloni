@@ -221,7 +221,7 @@ export function Rules({
         warn={
           <span className="choice-note">
             {rules !== null && `${rules} rule${rules === 1 ? '' : 's'}: `}The project’s sites, for every chat, and each
-            chat’s own “Always run” commands and requests: each is removed there at once.
+            chat’s own requests: each is removed there at once.
           </span>
         }
       >
@@ -248,7 +248,7 @@ export function Rules({
 }
 
 /**
- * How many rules run without asking here - the project's sites and each chat's commands and requests - read without
+ * How many rules run without asking here - the project's sites and each chat's requests - read without
  * opening them, and again each time they are shown or hidden (a rule removed there). null until read.
  */
 function useRuleCount(projectId: string, open: boolean) {
@@ -263,7 +263,7 @@ function useRuleCount(projectId: string, open: boolean) {
         live &&
         Array.isArray(sites) &&
         Array.isArray(chats) &&
-        setCount(sites.length + chats.reduce((sum, one) => sum + one.commands.length + one.web.length, 0)),
+        setCount(sites.length + chats.reduce((sum, one) => sum + one.web.length, 0)),
       () => undefined,
     )
     return () => {

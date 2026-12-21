@@ -147,24 +147,13 @@ test('a decision the server refuses is said on the card', async () => {
 })
 
 test('the allow list holds what goes out without asking beside the commands, and each can be taken back', async () => {
-  const onRemove = vi.fn()
   const onRemoveWeb = vi.fn()
-  const rules = [{ id: 'c1', conversation_id: 'c', prefix: 'pytest', danger: '', created_at: 't' }]
-  render(
-    <AllowList
-      rules={rules}
-      web={[rule('w1', 'search'), rule('w2', 'host', 'example.com')]}
-      onRemove={onRemove}
-      onRemoveWeb={onRemoveWeb}
-    />,
-  )
-  expect(screen.getByText('pytest')).toBeInTheDocument()
+  render(<AllowList web={[rule('w1', 'search'), rule('w2', 'host', 'example.com')]} onRemoveWeb={onRemoveWeb} />)
   expect(screen.getByText('search the web')).toBeInTheDocument()
   expect(screen.getByText('GET example.com')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Remove rule GET example.com' }))
   await userEvent.click(screen.getByRole('button', { name: 'Remove rule search the web' }))
   expect(onRemoveWeb.mock.calls.map(c => c[0])).toEqual(['w2', 'w1'])
-  expect(onRemove).not.toHaveBeenCalled()
 })
 
 test('K-tarayici-disari: a site the agent would open is asked about with This time, Allow this site and Reject', async () => {
@@ -253,9 +242,8 @@ test('K-tarayici-disari: a site on the list reads as one and has its Ask first m
   const onAskFirst = vi.fn()
   render(
     <AllowList
-      rules={[]}
       web={[rule('w1', 'host', 'api.example.com'), rule('w2', 'page', 'example.com', true)]}
-      onRemove={vi.fn()}
+
       onRemoveWeb={vi.fn()}
       onAskFirst={onAskFirst}
     />,
@@ -270,11 +258,9 @@ test('K-tarayici-disari: a site on the list reads as one and has its Ask first m
 })
 
 test('with web rules alone the list is still there', () => {
-  const { rerender } = render(
-    <AllowList rules={[]} web={[rule('w1', 'search')]} onRemove={vi.fn()} onRemoveWeb={vi.fn()} />,
-  )
+  const { rerender } = render(<AllowList web={[rule('w1', 'search')]} onRemoveWeb={vi.fn()} />)
   expect(screen.getByRole('region', { name: 'Runs without asking' })).toHaveTextContent('search the web')
-  rerender(<AllowList rules={[]} web={[]} onRemove={vi.fn()} onRemoveWeb={vi.fn()} />)
+  rerender(<AllowList web={[]} onRemoveWeb={vi.fn()} />)
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
 })
 
@@ -283,7 +269,7 @@ test('a host is allowed by hand from the list, which is there for that while it 
     .fn()
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce({ detail: 'not reachable from here: localhost is on this machine' })
-  render(<AllowList rules={[]} web={[]} onRemove={vi.fn()} onAllowHost={onAllowHost} />)
+  render(<AllowList web={[]} onAllowHost={onAllowHost} />)
   const host = screen.getByLabelText('Allow GET to a host')
   expect(host).toHaveAttribute('placeholder', 'Allow GET to a host…')
   expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled()

@@ -640,7 +640,6 @@ test('no agent’s window opens by itself, on any provider - a Lead or a sub-age
             channel_messages: [],
             questions: [],
             commands: [],
-            allowed_commands: [],
           }),
           { status: 200 },
         ),
