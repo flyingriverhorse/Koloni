@@ -88,7 +88,9 @@ before they do it. **Full access holds for an answer you start; an answer that w
   work on its card, what only your click takes in included ([Sub-agents](#sub-agents)).
 
 **Nothing here is a sandbox.** At either level a command runs on this machine as you. At Full auto a second model
-reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a wall.
+reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a
+wall: a command that takes a folder around KOLONİ's whole (`cp -r ~ backup`) takes its data with it, and at Full access
+nothing stops it ([known limits](../reference/known-limits.md#commands)).
 
 **Picking it.** The first time in a browser, choosing Full access asks once: "This chat's agents can do what your
 account can - change any file, use the network, push - with no second look. Only KOLONİ's own data and records are

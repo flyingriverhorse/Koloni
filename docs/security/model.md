@@ -204,7 +204,8 @@ the machine down never runs; a secret value KOLONİ knows never leaves on a push
 you gave are masked in a command's output, and key-shaped values in a file read outside the project and in a
 search's lines (a secret file in the project is shown as it is). **None of it is a sandbox**: at either level a command runs on this machine as
 you; at Full auto a second model reads it first, at Full access nothing does - KOLONİ keeps its own record only by
-reading what agents run, which a deliberate agent can get past.
+reading what agents run, which a deliberate agent can get past - and a command that takes a folder around KOLONİ's
+whole (`cp -r ~ backup`) takes its data with it, which at Full auto the judge is told and at Full access nothing stops.
 
 Who can set it: a request that says it comes from the app's own page raises a chat to it (one from elsewhere may
 lower a level, never raise one; an agent's command cannot reach the address at all); a chat a request from elsewhere
