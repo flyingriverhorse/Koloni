@@ -31,7 +31,6 @@ from app.agent.words import (
     COMMAND_LATER,
     COMMAND_QUIET,
     COMMAND_STOPPED,
-    COMMANDS_FULL,
     NOT_HEARD,
     STEERED,
     STILL_AT_WORK,
@@ -59,7 +58,6 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
@@ -209,9 +207,8 @@ class AtWorkMixin:
         """Start a background command as its own call would run it - the same list, judge,
         cards, places kept out and copy (`_run_call` with it, in a task) - and answer at once
         (COMMAND_LATER); its record's result is what it printed once it ends, when a note of
-        KOLONİ's wakes the Orchestrator (`answers_out.woken`). Held to the app's
-        spawn_max_parallel at once in the turn: past it, ToolError COMMANDS_FULL, naming the
-        others. Stopped with stop_command, the turn's Stop, and the turn's end. With
+        KOLONİ's wakes the Orchestrator (`answers_out.woken`). No count of them: each says its
+        id, and stop_command, the turn's Stop and the turn's end stop it. With
         `quiet_minutes` (1 to QUIET_MOST; else ToolError), its silences are watched too
         (`_quiet_arm`)."""
         quiet = args.get(QUIET)
@@ -219,11 +216,6 @@ class AtWorkMixin:
             isinstance(quiet, bool) or not isinstance(quiet, int) or not 1 <= quiet <= QUIET_MOST
         ):
             raise ToolError(f"{QUIET} must be a whole number of minutes, 1 to {QUIET_MOST}")
-        mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
-        with self._factory() as session:
-            most = app_settings(session).spawn_max_parallel
-        if len(mine) >= most:
-            raise ToolError(COMMANDS_FULL.format(n=len(mine), ids=", ".join(mine)))
         alone = {key: value for key, value in args.items() if key not in ("background", QUIET)}
         later = replace(request, arguments=json.dumps(alone))
         task = asyncio.ensure_future(self._command_comes(ctx, call_id, later))

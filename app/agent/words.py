@@ -294,8 +294,7 @@ STILL_AT_WORK = (
     "reports - you are woken again when it is back."
 )
 
-# run_command in the background - its answer at once, the note at its end, and
-# what is refused over the chat's ceiling (its spawn_max_parallel).
+# run_command in the background - its answer at once and the note at its end.
 COMMAND_LATER = (
     "Command {id} started in the background (KOLONİ's gate may refuse it first). Read it with "
     'command_output(id="{id}"); you are told when it ends.'
@@ -308,10 +307,6 @@ COMMAND_QUIET = (
     "KOLONİ: your background command {id} has printed nothing for {minutes} minute{s} and still "
     'runs. Read it with command_output(id="{id}"), stop it with stop_command if it hangs or waits '
     "for input, or let it run: you are told again only after it prints more."
-)
-COMMANDS_FULL = (
-    "{n} of your commands run in the background already ({ids}), as many as this chat lets "
-    "work at once: wait for one to end, or stop one with stop_command"
 )
 # Its call's result where stop_command stopped it (the turn's Stop's is `UNFINISHED`).
 COMMAND_STOPPED = "Stopped with stop_command."
