@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.ctx import Ctx
 from app.judge import injection
 from app.toolbox import browser
-from app.workspace import Workspace
+from app.workspace import Workspace, copies
 from tests.conftest import scaled
 from tests.test_attachment_agents import seeing
 from tests.test_chat_flow import start_in_mode, text
@@ -1007,3 +1008,69 @@ async def test_close_gives_up_on_a_profile_held_for_good_and_leaves_it_to_the_sw
     monkeypatch.undo()
     browser.sweep(tmp_path / "scratch", set())
     assert not one.profile.exists()
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\nshot"
+
+
+def _saver(make_client, project_dir):
+    """The runner, and a chat of the project for an agent's context."""
+    client, _model = make_client([])
+    client.headers["Origin"] = "http://127.0.0.1:8790"
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    runner = client.app.state.runner
+    # (shown beside the chat as a drawn diagram is - `_show`, tested with it: its row needs an agent)
+    runner._show = lambda ctx, ws, args: shown.append(args["path"])
+    return runner, cid
+
+
+shown: list[str] = []
+
+
+def test_a_screenshots_path_is_new_its_folders_made_and_never_over_a_file(make_client, project_dir):
+    # (the second fix round's C1 / C4: a file already there - the user's bytes - is never written
+    # over; a folder not there yet is made, inside the same checks)
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    ws = Workspace(project_dir)
+    (project_dir / "docs").mkdir()
+    (project_dir / "docs" / "logo.png").write_bytes(b"USER")
+    said = asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, "docs/logo.png"))
+    assert said == "not saved at docs/logo.png: a file is already there - name another; "
+    assert (project_dir / "docs" / "logo.png").read_bytes() == b"USER"
+    said = asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, "docs/new/deep/x.png"))
+    assert said == "also saved at docs/new/deep/x.png; "
+    assert (project_dir / "docs" / "new" / "deep" / "x.png").read_bytes() == PNG_BYTES
+
+
+def test_a_role_that_cannot_write_files_gets_no_saved_screenshot(make_client, project_dir):
+    # (C2: the picture is still taken and kept in `.koloni/browser/shots/` - by `_shot`)
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "rev", "Reviewer", ("read_file",), 0, name="Reviewer")
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "not saved at page.png: this role cannot write files; "
+    assert not (project_dir / "page.png").exists()
+
+
+def test_a_sub_agents_screenshot_is_saved_where_its_write_file_would_write(
+    make_client, project_dir, tmp_path, monkeypatch
+):
+    # (C3: its line's working copy, made by the save as by its first write - never the project)
+    runner, cid = _saver(make_client, project_dir)
+    copy = copies.make(project_dir, tmp_path / "copies", "a1")
+    made = []
+
+    async def working_copy(ctx, owner):
+        made.append(owner)
+        return copy
+
+    monkeypatch.setattr(runner, "_works_in", lambda ctx: "a1")
+    monkeypatch.setattr(runner, "_working_copy", working_copy)
+    ctx = Ctx("run", cid, str(project_dir), "a1", "Coder", ("write_file",), 1, name="Coder")
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "also saved at page.png; " and made == ["a1"]
+    assert (copy.root / "page.png").read_bytes() == PNG_BYTES
+    assert not (project_dir / "page.png").exists()
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "dist/p.png"))
+    assert said.startswith("not saved at dist/p.png: that folder is not taken in")

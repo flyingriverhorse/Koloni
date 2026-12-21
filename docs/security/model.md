@@ -202,7 +202,8 @@ instruction file - you there or not: that is the accepted cost of turning it off
   Full auto's judge told it names a secret, as a secret file does, and a search of the whole folder counts it as one secret folder.
   Its screenshots beside it, in `shots/`, are no secret, but they are `.koloni`'s: a command that reads one goes
   to the judge told it reads `.koloni`, and one that copies it out is not run - an agent saves a screenshot in the
-  project by `browser_screenshot`'s `path` instead (KOLONİ writes it there, never into `.koloni` or a steering or
+  project by `browser_screenshot`'s `path` instead (KOLONİ writes it there as a new file, where the agent's
+  `write_file` would write, for a role that writes files - never over a file, into `.koloni` or a steering or
   secret-named file). A command that reaches the profile without spelling its
   path in one piece - a wildcard (`.koloni/b*/p*/Cookies`), a folder entered first, a short name -
   is not seen at Full auto, as `.env` named by a wildcard is not. A search kept to a glob of its

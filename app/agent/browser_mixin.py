@@ -28,6 +28,7 @@ from app.workspace import (
     Workspace,
     WorkspaceError,
     attachments,
+    copies,
     is_secret,
     koloni,
     project_files,
@@ -463,16 +464,27 @@ class BrowserMixin:
         if copy != "":
             self._set_call(ctx.cid, call_id, result=(said + copy).lstrip())
 
-    def _shot_saved(self: "AgentRunner", ctx: Ctx, ws: Workspace, data: bytes, path: object) -> str:
-        """A screenshot also saved where the agent asked (`path`, a .png of the project or its
-        copy - never `.koloni`, a secret's or a steering name, nor through a link: `write_into`),
-        put before the user as a drawn diagram is; what the result says of it ("" for no path)."""
+    async def _shot_saved(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, data: bytes, path: object
+    ) -> str:
+        """A screenshot also saved where the agent asked (`path`, a new .png - where its
+        `write_file` would write: its line's working copy, made now if need be; never `.koloni`, a
+        secret's or a steering name, nor through a link: `write_into`), put before the user as a
+        drawn diagram is; what the result says of it ("" for no path). Only for a role that
+        writes files."""
         if path is None:
             return ""
         if not isinstance(path, str) or not path.casefold().endswith(".png"):
             return "not saved at path: give a .png of the project; "
+        if "write_file" not in ctx.tools:
+            return f"not saved at {path}: this role cannot write files; "
+        rel = path.replace("\\", "/").removeprefix("./")
+        if (owner := self._works_in(ctx)) and (copy := await self._working_copy(ctx, owner)):
+            ws = copy.workspace()  # (as `_copy_ws`: never where a copy does not reach the project)
+            if copies.under(rel.split("/"), copies.NOT_COPIED | copies.LINKED):
+                return f"not saved at {path}: that folder is not taken in from a working copy; "
         try:
-            out = diagram.write_into(ws, path.replace("\\", "/").removeprefix("./"), data)
+            out = diagram.write_into(ws, rel, data, new=True)
         except WorkspaceError as exc:
             return f"not saved at {path}: {exc}; "
         with contextlib.suppress(ToolError):
@@ -518,7 +530,7 @@ class BrowserMixin:
             f"marks (for browser_click's mark): {listed}\n" if marks else ""
         ) + f"screenshot saved: {rel} (the user sees it beside the chat); "
         if asked is not None:
-            said += self._shot_saved(ctx, asked[0], data, asked[1].get("path"))
+            said += await self._shot_saved(ctx, asked[0], data, asked[1].get("path"))
         if "image" not in takes:
             return said + (
                 "your model is not known to see images, so it is not shown to you: "
