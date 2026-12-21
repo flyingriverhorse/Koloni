@@ -1074,3 +1074,35 @@ def test_a_sub_agents_screenshot_is_saved_where_its_write_file_would_write(
     assert not (project_dir / "page.png").exists()
     said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "dist/p.png"))
     assert said.startswith("not saved at dist/p.png: that folder is not taken in")
+
+
+def test_with_write_file_switched_off_on_the_tools_page_no_screenshot_is_saved(
+    make_client, project_dir, monkeypatch
+):
+    # (the last check: a tool switched off stays in a role's tiles - `_off()` is read as a call is)
+    runner, cid = _saver(make_client, project_dir)
+    monkeypatch.setattr(runner, "_off", lambda: frozenset({"write_file"}))
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "not saved at page.png: write_file is switched off on the Tools page; "
+    assert not (project_dir / "page.png").exists()
+
+
+def test_a_file_put_at_the_path_meanwhile_is_not_written_over(
+    make_client, project_dir, monkeypatch
+):
+    # (the last check: the new file is created exclusively - one put there after the looks stays)
+    from app.toolbox import diagram
+
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    made = Path.mkdir
+
+    def mkdir_then_race(self, *args, **more):
+        made(self, *args, **more)
+        (project_dir / "page.png").write_bytes(b"THEIRS")
+
+    monkeypatch.setattr(diagram.Path, "mkdir", mkdir_then_race)
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "not saved at page.png: a file is already there - name another; "
+    assert (project_dir / "page.png").read_bytes() == b"THEIRS"

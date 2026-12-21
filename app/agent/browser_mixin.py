@@ -478,6 +478,8 @@ class BrowserMixin:
             return "not saved at path: give a .png of the project; "
         if "write_file" not in ctx.tools:
             return f"not saved at {path}: this role cannot write files; "
+        if "write_file" in self._off():
+            return f"not saved at {path}: write_file is switched off on the Tools page; "
         rel = path.replace("\\", "/").removeprefix("./")
         if (owner := self._works_in(ctx)) and (copy := await self._working_copy(ctx, owner)):
             ws = copy.workspace()  # (as `_copy_ws`: never where a copy does not reach the project)

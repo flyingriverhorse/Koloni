@@ -191,3 +191,29 @@ def test_a_long_line_of_cds_through_links_is_read_in_little_time(at_r):
         assert float(done.stdout) < most, done.stdout
     finally:
         unlinked(project / "rp")
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="POSIX's `cd -P`: Windows reads `r/..` by its words"
+)
+def test_a_link_and_a_climb_in_one_cd_are_read_where_the_link_leads_too(at_r):
+    # (the last check: the readings were normalised before `_really`, so `r/..` was only the
+    # written parent - the shell lands in the link target's parent)
+    project, runtime = at_r
+    line = f"cd -P r/..; cat {_q(f'{runtime.name}/data/koloni.db')}"
+    assert _seen(line, project, runtime)[0] == command_facts.KOLONI_DATA, line
+
+
+def test_a_link_and_a_climb_in_one_cd_are_followed_to_the_real_folder(at_r, monkeypatch):
+    # (the same, on every platform: the un-normalised join is what `_really` is asked of)
+    project, runtime = at_r
+    asked = []
+    real = own_data._really
+
+    def really(path, known=None):
+        asked.append(path)
+        return real(path, known)
+
+    monkeypatch.setattr(own_data, "_really", really)
+    own_data.reaches(with_cwd("cd r/..; ls", "."), project, runtime)
+    assert os.path.join(str(project), "r/..") in asked, asked

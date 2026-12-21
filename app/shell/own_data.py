@@ -347,9 +347,11 @@ def _places_of(
                     yield part, word, spelt, os.path.join(here or "", path) if known else None
         if heres[0] is not None and (moved := _CD.match(part)):
             to = _spellings(moved[1], own)[0].translate(_UNMARKS)
-            # (each as a shell reads `..` in it, by its words: `src/..` is the folder itself)
-            written = [os.path.normpath(os.path.join(here or "", to)) for here in heres]
-            found = list(dict.fromkeys([*written, *(_really(one, really) for one in written)]))
+            # (each as a shell reads `..` in it: by its words - `src/..` is the folder itself -, and
+            # where it really lands, the link first - POSIX's `cd -P r/..` is the target's parent)
+            joined = [os.path.join(here or "", to) for here in heres]
+            written = [os.path.normpath(one) for one in joined]
+            found = list(dict.fromkeys([*written, *(_really(one, really) for one in joined)]))
             if len(found) > MOST_HERES:
                 yield CUT, "", "", None
             heres = found[:MOST_HERES]

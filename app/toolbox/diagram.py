@@ -7,7 +7,6 @@ Drawn by the draw.io viewer (Apache-2.0, vendored in `frontend/public/drawio/` w
 
 import base64
 import json
-import os
 from pathlib import Path, PurePosixPath
 
 from app.toolbox import browser
@@ -86,11 +85,15 @@ def write_into(ws: Workspace, out: str, data: bytes, new: bool = False) -> str:
         raise WorkspaceError(
             f"{out} is not written: a link, a secret or a place KOLONİ never opens is on its way"
         )
-    if new and os.path.lexists(target):
-        raise WorkspaceError("a file is already there - name another")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        write_bytes(target, data)
+        if new:  # (created, or not at all: a file or link put there meanwhile is no new file)
+            with open(target, "xb") as file:
+                file.write(data)
+        else:
+            write_bytes(target, data)
+    except FileExistsError:
+        raise WorkspaceError("a file is already there - name another") from None
     except OSError as exc:
         raise WorkspaceError(f"could not write {out}: {exc.strerror or exc}") from None
     return out
