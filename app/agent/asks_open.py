@@ -1,4 +1,4 @@
-"""A question an agent put to the user from its CLI - `ask_user`, `ask_folder`, `ask_secret` over
+"""A question an agent put to the user from its CLI - `ask_user`, `ask_secret` over
 its MCP bridge - stays the user's when the CLI lets go of the call: its turn over (live, Codex as
 the Orchestrator ended its turn 179 s after asking, KOLONİ closed the question, and its end check
 went on with the work the user had been asked about), or the call given up
@@ -64,7 +64,7 @@ RESTARTED = (
     "A question was closed unanswered as KOLONİ restarted - nothing was decided by it: {what}"
 )
 RESTARTED_UNREAD = "A question was answered, but KOLONİ restarted before its agent read it: {what}"
-_ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name", "read_file": "path"}
+_ASKS = {"ask_user": "question", "ask_secret": "name", "read_file": "path"}
 _ASKS |= {"list_dir": "path", "read_page": "url", "web_search": "query"}
 # shortcut: the note rides on the next result of a call of the agent's - one that runs beside the
 # question without the tool server's turn (a spawn_agent its opener waits for) and ends after the

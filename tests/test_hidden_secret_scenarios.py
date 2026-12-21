@@ -147,22 +147,17 @@ def test_a_restart_drops_it(make_client, wait_run, project_dir):
 
 
 def test_only_the_apps_own_page_gives_it_and_only_on_a_secrets_card(
-    make_client, wait_run, project_dir, tmp_path
+    make_client, wait_run, project_dir
 ):
-    shelf = tmp_path / "shelf"
-    shelf.mkdir()
-    client, _ = make_client(
-        [
-            step(call("ask_folder", {"path": str(shelf), "access": "read", "why": "notes"}, "f")),
-            ask(),
-            text("ok"),
-        ]
-    )
+    client, _ = make_client([step(call("read_file", {"path": "hello.py"}, "f")), ask(), text("ok")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    folder = asked(client, cid)
-    assert give(client, folder["id"]).status_code == 409  # not a secret's card
-    client.post(f"/api/tool-calls/{folder['id']}/reject", headers=ORIGIN)
     card = asked(client, cid)
+    (read,) = [
+        t
+        for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+        if t["name"] == "read_file"
+    ]
+    assert give(client, read["id"]).status_code == 409  # not a secret's card
     assert give(client, card["id"], headers={}).status_code == 403
     short = give(client, card["id"], "abc1234")  # too short to be hidden in what is printed
     assert short.status_code == 422 and "abc1234" not in short.text

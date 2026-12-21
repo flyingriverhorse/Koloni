@@ -271,7 +271,7 @@ class ConversationOut(Out):
     # Folders outside the project it also works in: its folder's at its start, from the
     # user's messages, cards and "This chat's folders".
     also_in: list[str]
-    # Folders it may read in only: the same, and from an agent's ask_folder card.
+    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too).
     read_in: list[str]
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: str | None

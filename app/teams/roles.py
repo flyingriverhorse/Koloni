@@ -38,9 +38,8 @@ DIAGRAM = ("diagram_image",)
 # shortcut: `show` is offered to every agent at its own work whatever its role, so
 # a role's `show` only says what the role is for; make it a real grant when a role must be
 # kept from showing files.
-# add_skill only proposes: a skill is added on the user's card; so does ask_folder
-# a folder outside the project. add_task and change_task do not since 0.2.0: a task is added or
-# changed at once, on the record, for the user to remove or reopen.
+# add_skill only proposes: a skill is added on the user's card. add_task and change_task do not
+# since 0.2.0: a task is added or changed at once, on the record, for the user to remove or reopen.
 # The Lead holds every tool by default; its tiles say only what it is offered itself - a sub-agent
 # is bounded by its own role's (`effective_tools`, `AgentRunner._caps`).
 # Tiles that work only where the role uses a knowledge here (`knows`): offered only then
@@ -61,7 +60,6 @@ ALL_TOOLS = (
     "create_role",
     "add_skill",
     "ask_user",
-    "ask_folder",
     "message_agent",
     "discuss",
     "read_backlog",
@@ -192,7 +190,6 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             "spawn_agent",
             "create_role",
             "ask_user",
-            "ask_folder",
             "message_agent",
             "discuss",
             *NOTEBOOK,

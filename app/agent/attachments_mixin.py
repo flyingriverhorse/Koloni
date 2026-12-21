@@ -201,8 +201,7 @@ class AttachmentsMixin:
         message; then also, for each picture or video, what became of it for this agent's model,
         in words for its card. `off`: the tools not offered to the agent (a line says to read the
         file with read_attachment only where that is not in it). A program is told of by its name
-        and size only - it is never read or run - and a secret file (by its name) is not pointed
-        to read_attachment.
+        and size only - it is never read or run.
         shortcut: an earlier turn's images are told of, not sent again at every step; send them
         again if an Orchestrator is seen to need an old one."""
         takes, without, most = self._takes(session, ctx)
@@ -279,7 +278,6 @@ class AttachmentsMixin:
                 shown = (
                     "Read it with read_attachment."
                     if "read_attachment" not in off
-                    and not (attachments.secret_name(one.name))
                     and (
                         attachments.folder(self.settings.runtime_root, one.conversation_id)
                         / f"{one.id}.txt"
@@ -389,11 +387,11 @@ class AttachmentsMixin:
 
     def _read_attachment(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """Read an attached file for an agent: its text from line `start`, a page at a time
-        (`attachments.page`). A program or script, a secret file (by its name: keys, passwords),
-        an image or a video gives a sentence saying why no text is given; so does a file with no
-        text kept. A framed file (a GitHub issue's) keeps its frame's first line, and the note
-        before it, on every page. ToolError for a missing name or a file the agent has not been
-        given."""
+        (`attachments.page`). A program or script, an image or a video gives a sentence saying why
+        no text is given (a secret file's is the user's own to give: they attached it); so does a
+        file with no text kept. A framed file (a GitHub issue's) keeps its frame's first line, and
+        the note before it, on every page. ToolError for a missing name or a file the agent has not
+        been given."""
         name, start = args.get("name"), args.get("start", 1)
         if not isinstance(name, str) or not name.strip():
             raise ToolError("missing required argument: name")
@@ -401,8 +399,6 @@ class AttachmentsMixin:
         start = start if isinstance(start, int) and not isinstance(start, bool) else 1
         if one.kind == "executable":
             return f"{one.name} is a program or script: only its name and size are known."
-        if attachments.secret_name(one.name):  # (a ".env (2)" kept its text before it was seen)
-            return f"{one.name} is a secret file (keys, passwords): what it holds is not given."
         if one.kind in ("image", "video"):
             return (
                 f"{one.name} is {'an image' if one.kind == 'image' else 'a video'} and has no "

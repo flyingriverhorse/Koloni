@@ -382,37 +382,6 @@ def test_stop_while_a_left_question_waits_closes_it_and_the_chat_says_so(
     assert _runs_of(runs) == ["start", "end"]
 
 
-def test_a_folder_codex_asked_for_and_left_open_waits_the_same(
-    native_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-):
-    # (Not right in tmp_path: the tests' home is tmp_path/home, so a folder beside it reads as
-    # another user's home - too wide to ask for, as `outside_read.too_wide` has it since 0.1.12.)
-    outside = tmp_path / "work" / "data"
-    outside.mkdir(parents=True)
-    asked = {"path": str(outside), "access": "read", "why": "the measurements are there"}
-    client, provider, runs, go = codex_left_it_open(native_app, tmp_path, "ask_folder", asked)
-    cid, run_id = native_start(client, project_dir, provider)
-    snap = until(
-        client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["status"] == "pending"
-    )
-    go.touch()
-    snap = waits_for_the_user(client, cid, runs)
-    (call,) = snap["tool_calls"]
-    assert call["status"] == "pending" and _runs_of(runs) == ["start", "end"]
-    said = client.post(
-        f"/api/tool-calls/{call['id']}/approve", json={"scope": "folder"}, headers=OWN
-    )
-    assert said.status_code == 200, said.text
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert _runs_of(runs) == ["start", "end", "start", "end"]
-    assert "approved: you may read in" in native_app.record()["stdin"]
-    assert str(outside) in snap["conversation"]["read_in"]
-
-
 def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811

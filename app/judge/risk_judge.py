@@ -251,6 +251,11 @@ LEADS_RISKY = (
 )
 
 
+# Said only where the slot holds a call of KOLONİ's own file tools (`OutsideMixin._judged`: a write
+# outside, a steering file, a secret), shown as JSON with a "tool" key in place of a command's.
+TOOL_CALL = " This is a tool call of the agent's, not a shell command: judge what it would do."
+
+
 # What KOLONİ found on its own look at a line (`command_facts.line_facts`, and the gate's own: a
 # sub-agent's copy, a branch, a CLI's reason, orders, a line cut) - shown in their block before the
 # command, each fact's one sentence of guidance said after `_HARM_ENDS` only with its fact (as
@@ -379,6 +384,8 @@ def prompt(
     asked = PROMPTS[variant]
     if "links" in command or "leads" in command:  # (only then: any other is as measured)
         asked = asked.replace(_HARM_ENDS, _HARM_ENDS + LEADS_RISKY, 1)
+    if "tool" in command:  # (a file tool's call in the command's place - a command's is as it was)
+        asked = asked.replace(_HARM_ENDS, _HARM_ENDS + TOOL_CALL, 1)
     # ("facts": [kind, sentence] pairs - their block, never in the command's JSON)
     facts = command.get("facts") or ()
     told = "".join(GUIDANCE[kind] for kind in GUIDANCE if any(one[0] == kind for one in facts))

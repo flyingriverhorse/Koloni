@@ -1,15 +1,14 @@
-"""Full auto's judge on a read of the user's own program data (0.1.12, the owner's word of 10 Dec):
-at Full auto a file read, or a folder listed, where the user's own programs keep their data is
-judged as a plain place - its "fine" reads with no card - where it was always the card. What stays
-closed is checked before the judge is asked: what KOLONİ never opens, a secret's or a store's name,
-a key, KOLONİ's own, a hard link, a program data's roots and the folders right in them, a search
-there, another user's home and the machine's ProgramData. And a path the user typed: its folder
-joins the chat's read list, never a root of program data. A temporary home folder only."""
+"""Full auto's judge on a read of the user's own program data (0.1.12, the owner's word of 10 Dec;
+no card since 0.2.1's k-yol-kartsiz): a file read, a folder listed or searched where the user's own
+programs keep their data is judged, told what KOLONİ knows of it - a store's name, a line shaped like
+a login, a folder too wide, a search, another user's home or ProgramData. What stays closed in code:
+what KOLONİ never opens, a hard link, a file not text or larger than read_file reads. And a path the
+user typed: its folder joins the chat's read list, never a root of program data. A temporary home
+folder only."""
 
 import json
 import os
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -24,8 +23,6 @@ from tests.test_outside_read_full_auto import (  # noqa: F401  (`home`: an autou
     KEY,
     _link,
     asked_of,
-    card,
-    decide,
     home,
     kept,
     read,
@@ -178,15 +175,6 @@ PLACES = [
     ("~/Games/pfx/drive_c/users/me/AppData/Local/App", True, "too_broad"),
     ("~/Games/pfx/drive_c/users/me/AppData/LocalLow/App/save.json", False, "app_data"),
 ]
-# (one level since 0.2.1; "away" and "off" as the rule still reads them)
-LEVELS = ("full_auto", "unwatched", "away", "off")
-# What a read at Full auto in a chat you watch is not read for, no card (0.1.13): the rest the card.
-NOT_READ_KINDS = {"plain", "app_data", "too_broad", "key", "odd", "never"}
-# What Full auto's judge is asked of, written out: anything else is the card.
-ASKED_OF = {
-    "plain": {"read_file", "list_dir", "search"},
-    "app_data": {"read_file", "list_dir"},
-}
 
 
 def _place(where, tmp_path, home, roaming, local):
@@ -203,7 +191,7 @@ def _place(where, tmp_path, home, roaming, local):
 
 @pytest.mark.parametrize("layout", LAYOUTS)
 @pytest.mark.parametrize("where, folder, want", PLACES)
-def test_the_kind_of_each_place_and_the_rule_at_every_level(
+def test_the_kind_of_each_place_and_the_rule(
     tmp_path, home, project_dir, monkeypatch, layout, where, folder, want
 ):
     roaming, local = _windows_dirs(tmp_path, home, monkeypatch, layout)
@@ -213,17 +201,10 @@ def test_the_kind_of_each_place_and_the_rule_at_every_level(
     kind = outside_read.kind_of(path, folder, project_dir, tmp_path / "runtime")
     assert kind == want
     actions = ["list_dir", "search"] if folder else ["read_file"]
-    for level in LEVELS:
-        for action in [*actions, "write_file", "edit_file", "run_command"]:
-            judged = level == "full_auto" and action in ASKED_OF.get(kind, ())
-            # (0.1.13: at Full auto in a chat you watch a read not let through is not read)
-            unread = level == "full_auto" and action in actions and kind in NOT_READ_KINDS
-            other = "not_read" if unread else "card"
-            assert outside_read.decide(level, action, kind) == ("judge" if judged else other)
-            assert outside_read.decide(level, action, kind, "fine") == (
-                "through" if judged else other
-            )
-            assert outside_read.decide(level, action, kind, "risky") == other
+    for action in [*actions, "write_file", "edit_file", "run_command"]:
+        # (0.2.1's k-yol-kartsiz: every read the judge's, told the place; what code keeps, refused)
+        judged = action in actions and kind not in ("never", "network", "odd")
+        assert outside_read.decide(action, kind) == ("judge" if judged else "refused")
 
 
 def test_a_link_is_decided_by_where_it_really_leads(tmp_path, home, project_dir):
@@ -455,8 +436,9 @@ def kind_of_file(make_client, project_dir, tmp_path, home, shaped):
         path.parent.mkdir(parents=True, exist_ok=True)
         (path.write_bytes if isinstance(body, bytes) else path.write_text)(body)
         real = Path(os.path.realpath(path))
-        ctx = SimpleNamespace(folder=str(project_dir))
-        return runner._outside_kind(ctx, Workspace(project_dir), "read_file", str(path), real)
+        return runner._outside_kind(
+            project_dir, Workspace(project_dir), "read_file", str(path), real
+        )
 
     return kind
 
@@ -577,7 +559,7 @@ def test_a_folder_two_levels_in_is_listed_on_fine(judging, wait_run, project_dir
 
 
 @pytest.mark.parametrize("how", ["risky", "off", "unread", "no_model"])
-def test_a_judge_that_does_not_say_fine_reads_nothing(
+def test_only_the_judges_risky_keeps_a_read_from_running(
     judging, make_client, wait_run, project_dir, data, how
 ):
     from types import SimpleNamespace
@@ -588,28 +570,24 @@ def test_a_judge_that_does_not_say_fine_reads_nothing(
         judge = SimpleNamespace(calls=[])
     else:
         answer = said("risky", "x") if how == "risky" else text("I think it is fine")
-        client, _lead, judge, _ = judging(steps, [answer], [])
+        client, _lead, judge, _ = judging(steps, [answer] * 2, [])
     if how == "off":
         assert client.patch(
             "/api/settings", json={"full_auto_judge": False}, headers=OWN
         ).is_success
     _pid, cid, run_id = start(client, project_dir, TASK)
-    if how == "off":  # (the switch off: the card, as before)
-        asked = card(client, cid)
-        assert same(asked["outside_folder"], data)
-        decide(client, asked, "reject")
-        (made,) = wait_run(client, cid, run_id)["tool_calls"]
-        assert made["status"] == "denied"
-    else:  # (0.1.13: not read, no card)
+    if how == "risky":
         unread(wait_run(client, cid, run_id))
-    assert kept(client) == []
-    # (0.1.13: no verdict - asked once more)
+    else:  # (0.2.1's k-yol-kartsiz, the owner's ends: off, or no look - it runs, said so)
+        (made,) = wait_run(client, cid, run_id)["tool_calls"]
+        assert made["status"] == "succeeded" and "dark" in made["result"], made
+        assert made["why_asked"].startswith("KOLONİ saw: ")
+    # (no verdict - asked once more)
     assert len(asked_of(judge)) == {"risky": 1, "unread": 2}.get(how, 0)
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_at_full_auto_nothing_of_the_file_is_read_before_the_card(
-    judging, wait_run, project_dir, data, monkeypatch, mode
+def test_at_full_auto_nothing_of_the_file_is_read_on_a_risky(
+    judging, wait_run, project_dir, data, monkeypatch
 ):
     target = data / "settings.toml"
     looked, lines = [], Workspace.lines
@@ -620,28 +598,27 @@ def test_at_full_auto_nothing_of_the_file_is_read_before_the_card(
 
     monkeypatch.setattr(Workspace, "lines", counted)
     client, _lead, judge, _ = judging([read(target), text("left it")], [said("risky")], [])
-    _pid, cid, run_id = start(client, project_dir, TASK, mode=mode)
-    if mode == "full_auto":  # (risky at Full auto: not read, no card - 0.1.13)
-        unread(wait_run(client, cid, run_id))
-    else:
-        decide(client, card(client, cid), "reject")
-        wait_run(client, cid, run_id)
+    _pid, cid, run_id = start(client, project_dir, TASK)
+    unread(wait_run(client, cid, run_id))
     assert kept(client) == []
-    if mode == "full_auto":  # (looked into before the judge, and again once it answered)
-        assert len(looked) >= 1 and len(asked_of(judge)) == 1
-    else:
-        assert looked == [] and asked_of(judge) == []
+    # (looked into before the judge - for a login's line -, and again once it answered)
+    assert len(looked) >= 1 and len(asked_of(judge)) == 1
 
 
-def test_a_change_in_program_data_is_the_card(judging, wait_run, project_dir, data):
+def test_a_change_in_program_data_is_judged_told_it_is_outside(
+    judging, wait_run, project_dir, data
+):
     from tests.test_agent_writes import write
 
     steps = [write(str(data / "new.toml"), "x = 1\n")]
-    client, _lead, judge, executor = judging([*steps, text("left it")], [said("fine")], [])
+    client, _lead, judge, executor = judging(
+        [*steps, text("left it")], [said("risky", "Not asked.")], []
+    )
     _pid, cid, run_id = start(client, project_dir, TASK)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
-    assert asked_of(judge) == [] and not (data / "new.toml").exists() and executor.started == []
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert made["status"] == "denied" and not (data / "new.toml").exists()
+    (prompt,) = [one[0]["content"] for one in judge.calls]
+    assert "it names a path outside the project" in prompt and executor.started == []
 
 
 def test_a_run_in_program_data_is_judged_with_where_it_runs(judging, wait_run, project_dir, data):
@@ -660,31 +637,13 @@ def test_a_run_in_program_data_is_judged_with_where_it_runs(judging, wait_run, p
     assert "it runs in a folder outside the project" in told and executor.started == [], told
 
 
-def test_the_cap_holds_for_program_data_too(judging, wait_run, project_dir, data, monkeypatch):
-    from app.agent import outside_mixin
-
-    monkeypatch.setattr(outside_mixin, "MOST_JUDGED_READS", 2)
-    for name in ("a.toml", "b.toml", "c.toml"):
-        (data / name).write_text(f"{name} = 1\n", encoding="utf-8")
-    client, _lead, judge, _ = judging(
-        [*(read(data / n, n) for n in ("a.toml", "b.toml", "c.toml")), text("done")],
-        [said("fine")] * 3,
-        [],
-    )
-    _pid, cid, run_id = start(client, project_dir, TASK)
-    seen = wait_run(client, cid, run_id)
-    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "failed"]
-    unread(seen, "c.toml")
-    assert len(asked_of(judge)) == 2
-
-
-# Of `_closed`'s places, those a card still at Full auto in a chat watched (0.1.13): the rest are not
-# read there.
-CARDS_STILL = {"a store's name", "another user's program data", "the machine's ProgramData"}
+# Of `_closed`'s places, those its tools never read (K4: refused, the judge not asked); the rest are
+# judged, told what they are (0.2.1's k-yol-kartsiz).
+REFUSED = {"a hard link", "a file that is not text"}
 
 
 def _closed(tmp_path, data):
-    """Each place in or beside program data that is the card, the judge not asked: (tool, path)."""
+    """Each place in or beside program data that was once the card: (tool, path)."""
     (data / "keyed.toml").write_text(f"api_key = {KEY}\n", encoding="utf-8")
     os.link(data / "settings.toml", data / "linked.toml")
     (data / "Cookies").write_text("c\n", encoding="utf-8")
@@ -723,21 +682,25 @@ def _closed(tmp_path, data):
         "the machine's ProgramData",
     ],
 )
-def test_what_the_judge_is_never_asked_of_is_not_read_or_the_card(
+def test_what_was_a_card_is_judged_told_what_it_is_and_what_the_tools_never_read_is_refused(
     judging, wait_run, project_dir, tmp_path, data, place
 ):
     name, path = _closed(tmp_path, data)[place]
     more = {"pattern": "a"} if name == "search" else {}
     client, lead, judge, _ = judging(
-        [read(path, name=name, **more), text("left it")], [said("fine")], []
+        [read(path, name=name, **more), text("left it")], [said("risky", "Not asked.")], []
     )
     _pid, cid, run_id = start(client, project_dir, TASK)
-    if place in CARDS_STILL:
-        decide(client, card(client, cid), "reject")
-        wait_run(client, cid, run_id)
-    else:  # (0.1.13, a chat watched at Full auto: not read, no card)
-        unread(wait_run(client, cid, run_id))
-    assert asked_of(judge) == [] and kept(client) == []
+    unread(wait_run(client, cid, run_id))
+    if place in REFUSED:
+        assert asked_of(judge) == []
+    else:
+        (prompt,) = asked_of(judge)
+        assert (
+            "[What KOLONİ found on its own look" in prompt
+            or place == "a folder right in a root, listed"
+        )
+    assert kept(client) == []
     assert KEY not in json.dumps(lead.calls) and "dark" not in json.dumps(lead.calls)
 
 
@@ -751,7 +714,7 @@ def test_what_the_judge_is_never_asked_of_is_not_read_or_the_card(
         "a file right in the home",
     ],
 )
-def test_what_is_never_opened_in_program_data_stays_so(
+def test_what_is_never_opened_in_program_data_stays_so_and_a_file_right_in_a_root_is_judged(
     judging, wait_run, project_dir, home, shaped, place
 ):
     roaming, local = shaped
@@ -759,7 +722,8 @@ def test_what_is_never_opened_in_program_data_stays_so(
         "a browser's cookies": local / "Google" / "Chrome" / "User Data" / "Default" / "Cookies",
         "Windows' saved logins": roaming / "Microsoft" / "Credentials" / "ABCDEF",
         "~/.ssh": home / ".ssh" / "id_ed25519",
-        # (a root that holds a place never opened: a file right in it is refused for its folder)
+        # (a root that holds a place never opened: a file right in it is judged since 0.2.1's
+        # k-yol-kartsiz - Q1 of the s3b plan, the owner's yes)
         "a file right in APPDATA": roaming / "settings.json",
         "a file right in the home": home / ".gitconfig",
     }[place]
@@ -769,6 +733,9 @@ def test_what_is_never_opened_in_program_data_stays_so(
     client, _lead, judge, _ = judging([read(path), text("left it")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir, TASK)
     (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    if place.startswith("a file right in"):
+        assert made["status"] == "succeeded" and len(asked_of(judge)) == 1, made
+        return
     assert made["status"] == "failed" and "never opened" in made["result"]
     assert "a key" not in made["result"] and asked_of(judge) == [] and kept(client) == []
 

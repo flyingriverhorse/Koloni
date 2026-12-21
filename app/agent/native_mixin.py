@@ -77,7 +77,6 @@ COLLABORATION_TOOLS = (
     "spawn_agent",
     "create_role",
     "ask_user",
-    "ask_folder",
     "message_agent",
     "discuss",
     "read_backlog",

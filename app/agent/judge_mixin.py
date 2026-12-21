@@ -210,13 +210,13 @@ class JudgeMixin:
         return None if fast is None else self._on(session, ctx, *fast)
 
     def _words_read(
-        self: "AgentRunner", session, ctx: Ctx, project: Project
+        self: "AgentRunner", session, ctx: Ctx, project: Project | None
     ) -> tuple[dict[str, list[str]], str, list[str]]:
         """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
-        preferences, the project's rules as saved and their messages), their digest, and the
-        messages a run may rest on. The digest covers which turns give leave too, so a turn that
-        ended differently since changes it."""
-        texts, leave = self._users_said(session, ctx.cid, project.rules)
+        preferences, the project's rules as saved - none in a chat with no project - and their
+        messages), their digest, and the messages a run may rest on. The digest covers which
+        turns give leave too, so a turn that ended differently since changes it."""
+        texts, leave = self._users_said(session, ctx.cid, project.rules if project else None)
         digest = hashlib.sha256(json.dumps([texts, leave], sort_keys=True).encode()).hexdigest()
         return texts, digest, leave
 
@@ -224,12 +224,11 @@ class JudgeMixin:
         """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
         project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
         the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
-        `risk_judge.API_SECONDS`, `CLI_SECONDS`). False where they cannot be gathered (no
-        project)."""
+        `risk_judge.API_SECONDS`, `CLI_SECONDS`) - a chat with no project's too (a file tool's
+        read there, `OutsideMixin._file_asked`)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            read = self._words_read(session, ctx, project) if project else None
-            return read is not None and read[1] == digest
+            return self._words_read(session, ctx, project)[1] == digest
 
     @staticmethod
     def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:

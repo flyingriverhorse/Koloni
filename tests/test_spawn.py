@@ -302,7 +302,6 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
         "spawn_agent",
         "create_role",
         "ask_user",
-        "ask_folder",
         "message_agent",
         "discuss",
         *NOTEBOOK,

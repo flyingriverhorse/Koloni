@@ -138,7 +138,6 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "create_role",
         "add_skill",
         "ask_user",
-        "ask_folder",
         "ask_secret",
         "message_agent",
         "discuss",

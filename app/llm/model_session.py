@@ -228,7 +228,7 @@ def copilot_counts(usage: dict | None) -> SessionResult:
 TOGETHER = frozenset({"spawn_agent"})
 # What a turn does not wait for: a question, whose answer its CLI would never read once its turn
 # is over - it stays the user's, its agent started again with the answer (`app.agent.asks_open`).
-QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
+QUESTIONS = frozenset({"ask_user", "ask_secret"})
 # ...nor a read, which may wait on the user's card for a place outside - nor a web read, whose card
 # may wait too (live: Codex gave up on a read_page 300 s into its card, which then read "rejected").
 # Their calls run apart from the CLI's (`_apart`): let go of, KOLONİ decides what of them goes on.

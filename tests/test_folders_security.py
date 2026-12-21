@@ -26,13 +26,13 @@ from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_
 from tests.conftest import set_settings
 from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
 from tests.test_claude_native import start as claude_start
 from tests.test_copilot_agent import copilot_native  # noqa: F401 - a fixture
 from tests.test_copilot_agent import start as copilot_start
-from tests.test_folders import ORIGIN, ask_folder, lists, start
+from tests.test_folders import ORIGIN, lists, start
 from tests.test_full_auto_judge import said, settled
 from tests.test_judge_scenarios import begin, judging  # noqa: F401 - a fixture
 from tests.test_migration_0002 import _config
@@ -339,12 +339,16 @@ def test_claude_code_s_own_write_to_a_device_or_a_stream_is_refused(
 
 
 def test_a_file_named_in_a_folder_to_read_in_does_not_make_it_writable(
-    make_client, wait_run, project_dir, tmp_path
+    judging, wait_run, project_dir, tmp_path
 ):
+    from tests.test_full_auto_judge import said
+
     shelf = tmp_path / "shelf"
     shelf.mkdir()
     (shelf / "notes.md").write_text("n\n", encoding="utf-8")
-    client, _model = make_client([write(str(shelf / "out.md"), "x\n"), text("ok")])
+    client, _model, judge, _ = judging(
+        [write(str(shelf / "out.md"), "x\n"), text("ok")], [said("risky", "Read only.")], []
+    )
     pid = project(client, project_dir, read_in=[str(shelf)])
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
@@ -352,14 +356,16 @@ def test_a_file_named_in_a_folder_to_read_in_does_not_make_it_writable(
         json={"permission_mode": "full_auto"},
         headers=ORIGIN,
     )
-    client.post(
+    run = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": f"look at {shelf / 'notes.md'}"},
         headers=ORIGIN,
-    )
-    snap = wait_status(client, cid, "waiting_approval")
+    ).json()
+    snap = wait_run(client, cid, run["run"]["id"])
     assert conversation(client, cid)["also_in"] == []
-    assert snap["tool_calls"][0]["status"] == "pending"
+    assert snap["tool_calls"][0]["status"] == "denied"
+    (prompt,) = [one[0]["content"] for one in judge.calls]
+    assert "a folder the user listed to read in only" in prompt  # (F8: told so)
     assert not (shelf / "out.md").exists()
 
 
@@ -441,7 +447,11 @@ def test_a_claude_code_command_that_names_a_folder_to_read_in_is_judged_at_full_
     read_only_told(judge, bash["input"]["command"], shelf)
 
 
-def test_a_reads_card_opens_the_folder_to_read_only(make_client, project_dir, tmp_path):
+def test_with_the_judge_off_a_read_and_a_write_outside_run_and_open_no_folder(
+    make_client, wait_run, project_dir, tmp_path
+):
+    # (0.2.1's k-yol-kartsiz, the owner's ends: no card - the judge switched off, each runs; its
+    # row says it was not judged, and nothing is put on a list)
     other = tmp_path / "other"
     other.mkdir()
     (other / "notes.md").write_text("n\n", encoding="utf-8")
@@ -449,18 +459,15 @@ def test_a_reads_card_opens_the_folder_to_read_only(make_client, project_dir, tm
         [read(other / "notes.md"), write(str(other / "out.md"), "x\n", id="w"), text("ok")]
     )
     pid = project(client, project_dir)
-    # (at Full auto in a chat watched a read outside is the judge's since 0.1.13: off, a card)
-    set_settings(
-        client, full_auto_judge=False
-    )  # (at watched Full auto a read outside is the judge's: off, its card)
-    cid, _run_id = start(client, pid, mode="full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
-    snap = wait_status(client, cid, "waiting_approval")  # the write is asked about still
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "pending"]
-    assert conversation(client, cid)["read_in"] == [str(other)]
-    assert conversation(client, cid)["also_in"] == []
-    assert not (other / "out.md").exists()
+    set_settings(client, full_auto_judge=False)
+    cid, run_id = start(client, pid, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "succeeded"]
+    assert all(
+        t["why_asked"].endswith("not judged: Full auto's judge is off") for t in snap["tool_calls"]
+    )
+    assert conversation(client, cid)["read_in"] == conversation(client, cid)["also_in"] == []
+    assert (other / "out.md").read_text(encoding="utf-8") == "x\n"
 
 
 # --- minor -------------------------------------------------------------------------------------
@@ -477,14 +484,6 @@ def test_a_path_that_is_no_path_is_refused_not_a_server_error(client, project_di
     cid = client.post("/api/conversations", headers=ORIGIN).json()["id"]
     refused = client.patch(f"/api/conversations/{cid}", headers=ORIGIN, json={"also_in": [bad]})
     assert refused.status_code == 422
-
-
-def test_ask_folder_with_a_path_that_is_no_path_is_a_tool_error(make_client, wait_run, project_dir):
-    client, _model = make_client([ask_folder("C:\\x\x00y", "read"), text("ok")])
-    pid = project(client, project_dir)
-    cid, run_id = full_auto(client, pid)
-    (tool,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert tool["status"] == "failed"
 
 
 @pytest.mark.parametrize(

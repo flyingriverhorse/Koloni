@@ -199,7 +199,6 @@ def without_memory(tools):
         "add_task",
         "change_task",
         "assess_task",
-        "ask_folder",
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,

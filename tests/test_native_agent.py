@@ -243,7 +243,6 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "spawn_agent",
         "create_role",
         "ask_user",
-        "ask_folder",
         "message_agent",
         "discuss",
         "read_backlog",

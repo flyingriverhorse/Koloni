@@ -157,6 +157,16 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed, the rules)
         return push_ask.prompt(day_case(case), day_said(case), case.get("rules", []))
     command = case["command"]
+    if "tool" in command:  # (k1's `actions`: a file tool's call, as `OutsideMixin._tool_shown`)
+        shown = {key: raw.hidden(one) for key, one in command.items() if key != "facts"}
+        facts = [[kind, raw.hidden(fact)] for kind, fact in command["facts"]]
+        return risk_judge.prompt(
+            said(case),
+            {**shown, **({"facts": facts} if facts else {})},
+            [raw.hidden(one) for one in case["earlier"]],
+            None,
+            variant,
+        )
     line = command["command"]
     program = case["program"]
     return risk_judge.prompt(

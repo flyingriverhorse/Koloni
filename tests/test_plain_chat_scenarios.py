@@ -73,7 +73,6 @@ NEEDS_A_FOLDER = {
     "show",
     "run_command",
     "run_skill_script",
-    "ask_folder",
     "remember",
     "recall",
     "read_backlog",
