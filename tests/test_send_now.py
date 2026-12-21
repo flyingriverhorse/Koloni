@@ -433,21 +433,30 @@ def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, proj
                 text("asked"),
                 text("it waits for you"),
             ],
-            # (a file that steers later answers: its change waits on a card at Full auto - 0.2.1:
-            # a command waits on none)
+            # (a secret asked for by its name: its card waits - 0.2.1: a command and a file tool's
+            # write wait on none)
             "Coder": [
-                step(call("write_file", {"path": ".github/x.yml", "content": "on: push\n"}, "w1")),
+                step(call("ask_secret", {"name": "API_KEY", "why": "the tests"}, "w1")),
                 text("ran"),
             ],
         },
         permission_mode="full_auto",
     )
-    until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+
+    def asked(s):
+        return [
+            t for t in s["tool_calls"] if t["name"] == "ask_secret" and t["status"] == "pending"
+        ]
+
+    until(client, cid, asked)
     until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
     assert now(client, cid, "what does it wait for?").json()["run"]["id"] == run_id
     until(client, cid, lambda s: said(s, "it waits for you"))
-    (asked,) = client.get(f"/api/conversations/{cid}").json()["file_changes"]
-    assert client.post(f"/api/file-changes/{asked['id']}/reject", headers=ORIGIN).status_code == 200
+    (card,) = asked(client.get(f"/api/conversations/{cid}").json())
+    given = client.post(
+        f"/api/tool-calls/{card['id']}/secret", json={"value": None}, headers=ORIGIN
+    )
+    assert given.status_code == 200
 
 
 def test_the_turns_request_stays_its_first_message(make_client, wait_run, project_dir):

@@ -15,7 +15,7 @@ from app.workspace import NOT_WRITTEN_UNATTENDED, Workspace, stands_over_later_t
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
-from tests.turn_helpers import allow, setup, until
+from tests.turn_helpers import allow, setup
 
 # --- every kind of provider, every way it runs --------------------------------------------
 
@@ -269,13 +269,14 @@ def test_every_kind_of_file_that_is_not_written_unattended_says_why():
     }
 
 
-@pytest.mark.parametrize("level", ["full_auto"])
-def test_a_turn_the_user_started_writes_such_files_on_their_word_at_every_level(
-    make_client, wait_run, project_dir, level
+def test_a_turn_the_user_started_writes_such_files_on_the_judges_word(
+    make_client, wait_run, project_dir
 ):
-    """With the user there such a file is put forward as a change to approve - at Full
-    auto too (K-claude-yazma) - and written on their yes. (K-fullauto-sorma 2: at Full auto
-    the instruction file alone is written unasked; `.claude` is a card there too.)"""
+    """With the user there such a file goes to Full auto's judge (0.2.1's k-yol-kartsiz: no card),
+    told it steers later work - written on its fine. The instruction file alone is written
+    unjudged (K-fullauto-sorma 2)."""
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, model, pid, cid = setup(
         make_client,
         project_dir,
@@ -286,26 +287,18 @@ def test_a_turn_the_user_started_writes_such_files_on_their_word_at_every_level(
                 text("done"),
             ]
         },
-        permission_mode=level,
+        permission_mode="full_auto",
     )  # (slice 48 off)
+    judge = judge_on(client, LineJudge(default="fine"))
     run_id = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "set it up"}
     ).json()["run"]["id"]
-    for _ in range(1 if level == "full_auto" else 2):
-        change = until(
-            lambda: [
-                c
-                for c in client.get(f"/api/conversations/{cid}").json()["file_changes"]
-                if c["status"] == "proposed"
-            ],
-            "a change is put forward",
-        )[0]
-        assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [
         ("write_file", "succeeded"),
         ("write_file", "succeeded"),
     ]
+    assert judge.asked == ["write_file .claude/settings.json"]
     assert (project_dir / ".claude" / "settings.json").read_text(encoding="utf-8") == "{}"
     assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "Be kind.\n"
 

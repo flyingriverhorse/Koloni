@@ -94,7 +94,6 @@ def test_a_write_the_disk_refuses_fails_the_change_and_tells_the_model(
     monkeypatch.setattr(Workspace, "_write_bytes", refuse)
     client, model = make_client(
         [
-            # (a file that steers agents in .github/: its write waits on its card at Full auto)
             StepResult(
                 "", [call("write_file", {"path": ".github/AGENTS.md", "content": "x"})], 1, 1
             ),
@@ -102,16 +101,8 @@ def test_a_write_the_disk_refuses_fails_the_change_and_tells_the_model(
         ]
     )
     cid, run_id = start(client, project_dir)
-    change = None
-    for _ in range(200):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if snap["file_changes"]:
-            change = snap["file_changes"][0]
-            break
-    assert change is not None
-    decided = client.post(f"/api/file-changes/{change['id']}/approve").json()
-    assert decided["status"] == "failed"
     snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["file_changes"]] == ["failed"]
     assert snap["runs"][0]["status"] == "completed"
     assert snap["tool_calls"][0]["status"] == "failed"
     assert model.calls[1][-1]["content"].startswith("error: could not write .github/AGENTS.md")
