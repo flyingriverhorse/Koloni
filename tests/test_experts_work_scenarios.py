@@ -90,7 +90,7 @@ def test_an_expert_answers_from_its_guide_and_its_parts_and_changes_nothing(
     assert "learn" not in names(model.tool_args[0])
 
 
-def test_an_expert_learns_when_its_task_asks_and_not_while_it_answers(
+def test_an_expert_learns_when_its_task_asks_and_while_it_answers_too(
     make_client, wait_run, project_dir
 ):
     docs(project_dir)
@@ -138,8 +138,8 @@ def test_an_expert_learns_when_its_task_asks_and_not_while_it_answers(
     assert (project_dir / ".koloni" / "knowledge" / "pay" / "guide.md").read_text(
         encoding="utf-8"
     ).strip() == GUIDE
-    # Answering another agent it reads only: it says its guide is old, it does not learn.
-    assert by_id["l2"]["status"] == "failed" and "while answering" in by_id["l2"]["result"]
+    # Answering another agent it may learn again too (refused there until 0.2.1).
+    assert by_id["l2"]["status"] == "succeeded", by_id["l2"]["result"]
     assert "Use pay(amount)" in by_id["m1"]["result"]
     # K-bilgi 7: nobody clicked - its guide is not measured (the one request is the guide's).
     assert "unknown" not in (

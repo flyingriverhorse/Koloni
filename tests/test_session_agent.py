@@ -1119,7 +1119,7 @@ def test_a_session_agent_speaks_in_a_discussion_with_reading_tools_only(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = session_app.record()
-    assert seen["tools"] == ["list_dir", "read_file", "search", "recall"]
+    assert seen["tools"] == ["list_dir", "read_file", "search", "remember", "recall"]
     assert "You are in a discussion with Lead" in seen["stdin"]
     assert seen["results"][0]["isError"] is True  # the write was refused
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
