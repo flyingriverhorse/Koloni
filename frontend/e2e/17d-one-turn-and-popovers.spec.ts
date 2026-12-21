@@ -9,6 +9,7 @@ import {
   rail,
   shot,
   windowFromPanel,
+  answerAsk,
 } from './helpers'
 
 const FACT = 'The service listens on port 8123.'
@@ -239,7 +240,7 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   await expect(work).toContainText('1 agent')
   expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   // A turn in which something waits: its row says so.
-  // (0.2.0: .github/AGENTS.md steers agents, so its change waits at Full auto.)
+  // (0.2.1's k-yol-kartsiz: the fake Orchestrator asks before it changes .github/AGENTS.md; the turn waits for you.)
   await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const list = page.getByRole('complementary', { name: 'Recent' })
@@ -280,7 +281,7 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   // Left as it was found: the change that waits is turned down.
   await openTurns(page)
   await list.locator('.turn-row').filter({ hasText: 'edit the greeting' }).click()
-  await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+  await answerAsk(page.getByRole('region', { name: 'Chat' }))
   await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({
     timeout: 15_000,
   })

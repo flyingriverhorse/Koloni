@@ -608,3 +608,12 @@ export const underCards = (page: Page) =>
       },
     )
   })
+
+/** Answers the Orchestrator's own question in `scope` (its card in the chat, or Ready for you's row of it): the e2e
+ * fake's "flip the agents file" asks "Change .github/AGENTS.md?" before it writes, and its turn waits for the answer -
+ * how a spec holds a turn at work since 0.2.1's k-yol-kartsiz, where KOLONİ's own file tools wait on no card. */
+export async function answerAsk(scope: Locator, choice = 'Leave it') {
+  const card = scope.getByRole('form', { name: 'Orchestrator asks' })
+  await card.getByRole('radio', { name: choice }).check()
+  await card.getByRole('button', { name: 'Submit' }).click()
+}

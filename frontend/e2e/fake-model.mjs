@@ -901,10 +901,14 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
     if (/write the diagram note in \.github/i.test(last.content))
       return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
-    // ...and an AGENTS.md under .github, which steers agents too: a change that waits, its file held meanwhile. (Under
-    // .github: an AGENTS.md at the top is written at once at Full auto, the one level since 0.2.1.)
+    // ...and an AGENTS.md under .github, which steers agents: the Orchestrator asks the user first with its own question,
+    // so the turn waits for them (0.2.1's k-yol-kartsiz: KOLONİ's own file tools wait on no card - a change of a file
+    // that steers agents goes to the judge). "Change it" writes it; "Leave it" leaves it.
     if (/flip the agents file/i.test(last.content))
-      return toolCall('cagents', 'write_file', { path: '.github/AGENTS.md', content: `${last.content}\n` })
+      return toolCall('cagents-ask', 'ask_user', {
+        question: 'Change .github/AGENTS.md?',
+        options: ['Change it', 'Leave it'],
+      })
     // Slice 39: a page written to be seen beside the chat, written again; a picture shown.
     if (/make a view page/i.test(last.content))
       return toolCall('c391', 'write_file', { path: 'view39.html', content: viewPage('one') })
@@ -1155,6 +1159,10 @@ function nextStep(all, tools = [], model = '') {
     return say(result.includes('2 passed') ? 'Ran it: 2 passed.' : 'It did not run as expected.')
   }
   if (/flip the agents file/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    if (result.startsWith('The user answered: Change it')) {
+      const asked = String(messages.findLast(m => m.role === 'user')?.content)
+      return toolCall('cagents', 'write_file', { path: '.github/AGENTS.md', content: `${asked}\n` })
+    }
     return say(result.startsWith('applied') ? 'Updated AGENTS.md.' : 'Okay, I left AGENTS.md unchanged.')
   }
   if (/view page/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {

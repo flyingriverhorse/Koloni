@@ -56,9 +56,24 @@ async function aPageWaits(page: Page) {
 }
 
 // 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file in .github/ no longer waits on a card (Full auto's judge
-// decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's
-// own tools: these tests need a CLI stand-in's write to wait again.
-const WAITS_GONE = 'k-yol-kartsiz: a waiting change now needs a CLI stand-in'
+// decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's own
+// tools (Native), until the s3b plan's CLI requests (§1b) go to the judge too - the e2e fake has no CLI stand-in that
+// raises one, so these two wait for one, or go with that slice.
+const WAITS_GONE = 'k-yol-kartsiz: a waiting change comes only from a CLI now - no e2e stand-in raises one'
+
+/** In the chat open, a page the agent changed - at once, on the record - opened in Workspace from its list: its diff. */
+async function aPageChanged(page: Page) {
+  // (a page of its own before the change: a modification whichever spec ran before)
+  writeFileSync(path.join(PROJECT_DIR, 'view39.html'), '<!doctype html>\n<h1>A page before the agent</h1>\n')
+  await page.getByLabel('Message', { exact: true }).fill('change the view page')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chatOf(page).getByText('The page is written.')).toBeVisible({ timeout: 20_000 })
+  if (!(await filesOf(page).isVisible())) await workspaceButton(page).first().click()
+  await treeOf(page)
+    .getByRole('treeitem', { name: /^view39\.html modified/ })
+    .click()
+  await expect(filesOf(page).locator('.changes-body')).toBeVisible()
+}
 
 test('a change that waits opens Workspace on its file: under the project folder’s name, once, M and a dot; its latest diff coloured, side by side or in one column - remembered, one column when narrow', async ({
   page,
@@ -114,12 +129,11 @@ test('a change that waits opens Workspace on its file: under the project folder�
 test('on a 1280-1366 px screen a diff goes side by side in the window as it opens, once the files are hidden (K-42a)', async ({
   page,
 }) => {
-  test.fixme(true, WAITS_GONE)
   test.setTimeout(60_000)
-  const id = await openFreshConversation(page)
-  try {
+  await openFreshConversation(page)
+  {
     await page.setViewportSize({ width: 1280, height: 720 })
-    await aPageWaits(page)
+    await aPageChanged(page)
     const files = filesOf(page)
     const button = files.getByRole('button', { name: 'Side by side' })
     // beside the files it is one column, and the button says how to have two
@@ -136,8 +150,6 @@ test('on a 1280-1366 px screen a diff goes side by side in the window as it open
       await expect(files.locator('.diff-split')).toBeVisible()
       if (process.env.KOLONI_SHOTS) await shot(page, `42a-side-by-side-${size.width}`)
     }
-  } finally {
-    await rejectWaiting(page, id)
   }
 })
 
@@ -252,18 +264,15 @@ for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme every text of the Workspace window, its tree, the coloured diff and its button stands out from what it is on (contrast 4.5 or more)`, async ({
     page,
   }) => {
-    test.fixme(true, WAITS_GONE)
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    const id = await openFreshConversation(page)
-    try {
-      await aPageWaits(page)
+    await openFreshConversation(page)
+    {
+      await aPageChanged(page)
       const files = filesOf(page)
       await expect(files.locator('.hljs-tag').first()).toBeVisible()
-      await expect(workspaceButton(page)).toHaveAccessibleName(/^Workspace \d+ waiting/, { timeout: 15_000 })
-      await check(workspaceButton(page), 1)
+      await check(workspaceButton(page).first(), 1)
       await check(treeOf(page), 3)
-      await check(files.locator('.files-waiting'), 2)
       await check(files.locator('.changes-body'), 10)
       if (process.env.KOLONI_SHOTS) await shot(page, `42c-files-${theme}`)
       await files.getByRole('button', { name: 'Expand workspace' }).click()
@@ -274,7 +283,5 @@ for (const theme of ['light', 'dark'] as const)
       await check(files.locator('.view-where').first(), 3)
       await check(files.getByRole('group', { name: 'Run its script?' }), 4)
       if (process.env.KOLONI_SHOTS) await shot(files, `42c-preview-${theme}`)
-    } finally {
-      await rejectWaiting(page, id)
     }
   })

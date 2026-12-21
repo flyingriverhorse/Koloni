@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
 
-    // The Coder's tiles: what it may use solid, what it may not dashed; the writes ask you.
+    // The Coder's tiles: what it may use solid, what it may not dashed.
     await page
       .getByRole('complementary', { name: 'Roles' })
       .getByRole('region', { name: 'Build' })
@@ -41,11 +41,12 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('tab', { name: 'Tools' }).click()
     const coder = await one(request, 'Coder')
     await expect(panel.getByText(/^May use/)).toContainText(
-      // (36 until 0.1.10 took propose_trigger and open_room away)
-      /^May use \d+ of 37 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
+      // (36 until 0.1.10 took propose_trigger and open_room away; 37 until 0.2.1 took ask_folder away)
+      /^May use \d+ of 36 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
     )
     await expect(panel.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(panel.getByRole('button', { name: 'Write files' })).toContainText('asks')
+    // (0.2.1's k-yol-kartsiz: a write waits on no card - a step out of the ordinary goes to the judge)
+    await expect(panel.getByRole('button', { name: 'Write files' })).not.toContainText('asks')
     // (0.2.1: a command waits on no card - its tile says who looks at it instead)
     const commands = panel.getByRole('button', { name: 'Run commands' })
     await expect(commands).not.toContainText('asks')

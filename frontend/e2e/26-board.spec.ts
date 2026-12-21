@@ -24,8 +24,9 @@ async function ask(page: Page, message: string) {
 
 // 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file in .github/ no longer waits on a card (Full auto's judge
 // decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's
-// own tools: these tests need a CLI stand-in's write to wait again.
-const WAITS_GONE = 'k-yol-kartsiz: a waiting change now needs a CLI stand-in'
+// own tools (Native), until the s3b plan's CLI requests (§1b) go to the judge too - the e2e fake has no CLI stand-in
+// that raises one, so this waits for one, or goes with that slice. (A file held while its change waits is its subject.)
+const WAITS_GONE = 'k-yol-kartsiz: a waiting change comes only from a CLI now - no e2e stand-in raises one'
 
 test('two conversations of one project: the limit, and the file both want', async ({ page }) => {
   test.fixme(true, WAITS_GONE)

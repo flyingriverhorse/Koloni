@@ -3,9 +3,11 @@
 // away - in both themes, drawn anew when the theme changes; one mermaid cannot draw stays code with
 // mermaid's first error line under it; a diagram's own settings change nothing the app set, and no
 // picture it names (in a label, a shape or its CSS) is drawn or fetched.
+import { rmSync } from 'node:fs'
+import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot } from './helpers'
-import { MODEL_URL } from './paths.mjs'
+import { contrasts, openFreshConversation, shot } from './helpers'
+import { MODEL_URL, PROJECT_DIR } from './paths.mjs'
 
 // (tall enough for the open chat to show the whole answer in a shot)
 test.use({ viewport: { width: 1440, height: 1400 } })
@@ -65,11 +67,6 @@ async function readable(root: Locator, drawing: Locator) {
 
 const themeIs = (page: Page, dark: boolean) =>
   expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(dark)
-
-// 0.2.1's k-yol-kartsiz: KOLONİ's own write of a file in .github/ no longer waits on a card (Full auto's judge
-// decides it, and with no judge model in e2e it runs at once). A change that waits now comes only from a CLI's
-// own tools: these tests need a CLI stand-in's write to wait again.
-const WAITS_GONE = 'k-yol-kartsiz: a waiting change now needs a CLI stand-in'
 
 test('a diagram in an answer is drawn, a broken one stays code with its error, nothing it names is fetched, in both themes', async ({
   page,
@@ -138,35 +135,31 @@ test('a diagram in an answer is drawn, a broken one stays code with its error, n
 })
 
 test('a .md file with a diagram is drawn in the Workspace preview, in both themes', async ({ page }) => {
-  test.fixme(true, WAITS_GONE)
   await page.addInitScript(() => localStorage.setItem('koloni-theme', 'dark'))
-  const id = await openFreshConversation(page)
-  try {
-    await page.getByLabel('Message', { exact: true }).fill('write the diagram note in .github')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chatOf(page).getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
-    const panel = page.getByRole('region', { name: 'Workspace' })
-    await expect(panel.getByRole('tab', { name: 'diagram68.md' })).toHaveAttribute('aria-selected', 'true')
-    await panel.getByRole('button', { name: 'Preview' }).click()
+  // (A note not there yet: the write is a change whatever ran before. 0.2.1's k-yol-kartsiz: it is written at once,
+  // on the record - its file opened from Workspace's list.)
+  rmSync(path.join(PROJECT_DIR, 'diagram68.md'), { force: true })
+  await openFreshConversation(page)
+  await page.getByLabel('Message', { exact: true }).fill('write the diagram note')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chatOf(page).getByText('The note is written.')).toBeVisible({ timeout: 20_000 })
+  const panel = page.getByRole('region', { name: 'Workspace' })
+  if (!(await panel.isVisible())) await page.getByRole('button', { name: /^Workspace/ }).click()
+  await panel.getByRole('treeitem', { name: /^diagram68\.md/ }).click()
+  await expect(panel.getByRole('tab', { name: 'diagram68.md' })).toHaveAttribute('aria-selected', 'true')
+  await panel.getByRole('button', { name: 'Preview' }).click()
 
-    // Named by its own title (accTitle).
-    const drawing = panel.getByRole('img', { name: 'Sign-in steps' })
-    await expect(drawing).toBeVisible({ timeout: 15_000 })
-    await expect(panel.getByRole('heading', { name: 'Signing in' })).toBeVisible()
-    const body = panel.locator('.view-md')
-    await readable(body, drawing)
-    if (process.env.KOLONI_SHOTS) await shot(panel, '68-preview-dark')
+  // Named by its own title (accTitle).
+  const drawing = panel.getByRole('img', { name: 'Sign-in steps' })
+  await expect(drawing).toBeVisible({ timeout: 15_000 })
+  await expect(panel.getByRole('heading', { name: 'Signing in' })).toBeVisible()
+  const body = panel.locator('.view-md')
+  await readable(body, drawing)
+  if (process.env.KOLONI_SHOTS) await shot(panel, '68-preview-dark')
 
-    await themeButton(page).click()
-    await themeIs(page, false)
-    await expect(drawing).toBeVisible()
-    await readable(body, drawing)
-    if (process.env.KOLONI_SHOTS) await shot(panel, '68-preview-light')
-  } finally {
-    // Left as it was found: the note still waiting is turned down.
-    const conv = await (await page.request.get(`/api/conversations/${id}`)).json()
-    for (const change of conv.file_changes ?? [])
-      if (change.status === 'proposed')
-        await page.request.post(`/api/file-changes/${change.id}/reject`, { headers: OWN })
-  }
+  await themeButton(page).click()
+  await themeIs(page, false)
+  await expect(drawing).toBeVisible()
+  await readable(body, drawing)
+  if (process.env.KOLONI_SHOTS) await shot(panel, '68-preview-light')
 })
