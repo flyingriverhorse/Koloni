@@ -67,12 +67,12 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await echo.getByText('Its inputs, as an agent is given them').click()
   await expect(echo.locator('pre')).toContainText('"required"')
   await expect(page.getByText(/8 tools on: about [\d,]+ characters added to every model step/)).toBeVisible()
-  // Slice 92: a server added is watched - every call asks, at every level - until it is trusted: its cell honey, its
-  // trust on its card's head (0.1.10).
-  await expect(page.getByRole('img', { name: 'watching: every call asks you' })).toBeVisible()
+  // Slice 92: a server added is watched - Full auto's judge looks at every call (0.2.1's k-ag-kartsiz: no card) - until
+  // it is trusted: its cell honey, its trust on its card's head (0.1.10).
+  await expect(page.getByRole('img', { name: "watching: Full auto's judge looks at every call" })).toBeVisible()
   await expect(page.getByRole('button', { name: /^fake/ })).toContainText('watching')
   await expect(page.getByRole('button', { name: /^fake/ })).toContainText(
-    '8 tools · every call asks until you trust it',
+    '8 tools · every call judged until you trust it',
   )
   await expect(page.getByRole('tab', { name: 'Servers 1 watching' })).toBeVisible()
   // Switched off it is given to no agent, and says so; on again, as it was.
@@ -98,32 +98,19 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await expect(page.getByRole('button', { name: 'fake, on the Tools page' })).toBeVisible()
   await expect(page.getByText(/^May use/)).toContainText('· 1 MCP server ·')
 
-  // The Lead calls the tool: the user is asked first, with the server, the tool and what it would be given.
+  // The Lead calls the tool: no card (0.2.1's k-ag-kartsiz) - Full auto's judge looks first, told the server is not
+  // trusted yet (the stand-in judge finds it fine); its row says what KOLONİ saw.
   await rail(page, 'Canvas').click()
   await page.getByLabel('Message', { exact: true }).fill('echo through the server')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  // the question is KOLONİ's own, under a title of its own with its words whole, and Allow and Reject are all there is to say to it
+  await expect(chat.getByText('The server echoed it.')).toBeVisible()
+  await expect(chat.getByText('Allow this?', { exact: true })).toHaveCount(0)
   await expect(
     chat.getByText(
-      /May the tool "echo" of the MCP server "fake" run\? It would be given: \{"text": "hi from the page"\}/,
+      /^KOLONİ saw: it calls "echo" of the user's MCP server "fake"; the user has not trusted this server/,
     ),
   ).toBeVisible()
-  await expect(chat.getByText('KOLONİ asks')).toBeVisible()
-  await expect(chat.getByText('Allow this?', { exact: true })).toBeVisible()
-  // watched: the card says so, with the server's tools and its own words for this one
-  await expect(chat.getByText(/This server is watched: every call of it asks you, at every level/)).toBeVisible()
-  await expect(chat.getByText(/Its tools: echo, where, boom/)).toBeVisible()
-  await expect(
-    chat.getByText(/What the server says of echo \(its words, not KOLONİ's\): "Says back what it is given\."/),
-  ).toBeVisible()
-  await expect(chat.getByLabel('Your answer')).toHaveCount(0)
-  // the call is named by its server and its tool, and it waits: it does not run
-  await expect(chat.getByText('fake · echo: waits for your answer')).toBeVisible()
-  // nothing ran before the yes: the server was started once, to read its tools, and never called
-  expect(recorded().map(e => e.event)).toEqual(['start'])
-  await shot(page, '28b-asked')
-  await chat.getByRole('button', { name: 'Allow', exact: true }).click()
-  await expect(chat.getByText('The server echoed it.')).toBeVisible()
+  await shot(page, '28b-judged')
   await expect(page.getByText('DONE', { exact: true })).toBeVisible()
   await expect(chat.getByRole('button', { name: /^fake · echo\s*done$/ })).toBeVisible()
   // it ran in an empty folder of KOLONİ's own - not in the project - and got what the user was shown
