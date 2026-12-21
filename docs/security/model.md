@@ -205,8 +205,8 @@ Who can set it: only the app's own page raises a chat to it (a request from else
 one); a chat a request from elsewhere or KOLONİ itself opens starts at Full auto, and a turn KOLONİ started by
 itself before 0.2.0 (a To-do task's own, a trigger's) goes at Full auto in a Full access chat too. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
-one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot runs
-caged as at Full auto.
+one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot
+starts in its own sandbox as at Full auto, but where it asks to leave it KOLONİ allows that with no card.
 
 ## Places agents never open
 
@@ -220,7 +220,8 @@ caged as at Full auto.
   it is), a change (told it is outside the project), a file of a CLI's settings (told so). Its "fine" runs it,
   listed under Decided for you; its "risky" does not, the agent told why; where it cannot look it runs, its row
   says so. The system's and installed programs' folders and a file right in your home folder are judged too; the
-  places above, and Claude Code's `~/.claude.json`, stay never opened. A CLI's own tools still ask on its card.
+  places above, and Claude Code's `~/.claude.json`, stay never opened (at Full access only KOLONİ's own places do).
+  A CLI's own tools still ask on its card at Full auto; at Full access they are allowed with no card.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,

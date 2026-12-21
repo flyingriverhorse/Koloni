@@ -451,3 +451,23 @@ def test_a_plan_approved_or_a_message_sent_again_from_a_box_that_showed_full_aut
             "/api/runs/r2/send", json={"shown_level": "full_auto"}, headers=OWN
         )
         assert again.status_code == 409 and "Full access" in again.text, again.text
+
+
+def test_a_questions_answer_from_a_box_that_showed_full_auto_is_refused_in_a_full_access_chat(
+    make_client, project_dir
+):
+    """Gate 3 on its last carrier: an answer to a question card (`shown_level`, as a plan's pick
+    is) - refused while the chat is above what the box showed; taken at the level it is at."""
+    from tests.conftest import asks_user
+    from tests.test_agent_writes import wait_status
+
+    client, _model = make_client([asks_user(), text("done")])
+    _pid, made = chat(client, project_dir, permission_mode=FULL)
+    cid = made["id"]
+    client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=OWN)
+    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
+    url = f"/api/questions/{question['id']}/answer"
+    refused = client.post(url, json={"answer": "yes", "shown_level": "full_auto"}, headers=OWN)
+    assert refused.status_code == 409 and "Full access" in refused.text, refused.text
+    taken = client.post(url, json={"answer": "yes", "shown_level": FULL}, headers=OWN)
+    assert taken.status_code == 200, taken.text

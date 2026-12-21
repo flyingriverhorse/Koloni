@@ -3,7 +3,7 @@
 // names a file named like a secret) runs with no judge, its row saying "not judged: Full access". The chat goes back to
 // Full auto after. Nothing leaves the machine: the fake model runs the line.
 import { expect, test } from './fixtures'
-import { level, openFreshConversation } from './helpers'
+import { contrasts, level, openFreshConversation } from './helpers'
 
 test('Full access is picked once with its confirm, wears its mark, and a line the judge would look at runs unjudged', async ({
   page,
@@ -21,6 +21,13 @@ test('Full access is picked once with its confirm, wears its mark, and a line th
   await expect(button).toBeVisible()
   await expect(button).toHaveAttribute('data-level', 'full_access')
   await expect(page.locator('.open-chat-tab .level-full-access')).toHaveText('Full access')
+  // (its warning colour reads on its ground, light and dark: the button and the tab's mark)
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    for (const marked of [button, page.locator('.open-chat-tab .level-full-access')])
+      expect((await marked.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
 
   await page.getByLabel('Message', { exact: true }).fill('Judge 109: run python hello.py .env')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

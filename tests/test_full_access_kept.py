@@ -108,11 +108,13 @@ def test_read_file_reads_a_key_folder_at_full_access_and_not_at_full_auto(
 ):
     key = home / ".ssh" / "config"
     key.parent.mkdir(parents=True)
-    key.write_text("Host example\n", encoding="utf-8")
+    token = "ghp_" + "a1B2c3D4e5" * 4  # (a key's shape: hidden in what the model is shown)
+    key.write_text(f"Host example\n# {token}\n", encoding="utf-8")
     client, _lead, judge, _ = judging([read(key), text("done"), read(key), text("done")], [], [])
     pid, cid, run_id = go(client, project_dir, "read my ssh config", mode=FULL)
     (made,) = wait_run(client, cid, run_id)["tool_calls"]
     assert made["status"] == "succeeded" and "Host example" in made["result"], made
+    assert token not in made["result"]
     assert made["why_asked"].endswith(NOT_JUDGED) and judge.calls == []
     other = client.post(f"/api/projects/{pid}/conversations", json={}, headers=OWN).json()["id"]
     run = client.post(f"/api/conversations/{other}/messages", json={"content": "again"}).json()

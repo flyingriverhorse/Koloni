@@ -3747,7 +3747,9 @@ class AgentRunner(
             # shortcut: a CLI's own Read and Grep (Claude Code's, Copilot's) are held by the
             # file's name only, and Codex's own reads not at all; gate them by what a file
             # holds if a key is seen to pass there.
-            if ws.granted is not None:
+            # (Full access: so too a read outside the project - `never`'s `wide` opens them)
+            outside = ws.wide and not ws.is_own(ws.resolve(str(args.get("path") or ".")))
+            if ws.granted is not None or outside and name == "read_file":
                 shown = OutputMask(()).hide(shown)
             elif name == "search":
                 shown = hide_keys(shown)

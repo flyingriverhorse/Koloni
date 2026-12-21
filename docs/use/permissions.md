@@ -61,9 +61,10 @@ before they do it.
 - **KOLONİ's file tools open what Full auto never opens**: key and credential folders (`~/.ssh`, `~/.aws`), the CLIs'
   logins (`~/.codex/auth.json`), browser profiles, the system's key stores, logins right in your home folder
   (`.netrc`, `.git-credentials`), the system's folders. Each such step is on its row.
-- **No card for a CLI's own tools** (a CLI run Native): a file that steers later work, a tool with a reason of its
-  own, a path outside the project, a secret file - allowed, each on its row. The CLIs' own sandboxes are not changed
-  by the level yet: a native Codex or Copilot runs as it does at Full auto.
+- **No card for a CLI's own tools** (a CLI run Native): a file that steers later work (its own settings, such as
+  `.claude/settings.local.json`, too - which then stand for later chats), a tool with a reason of its own, a path
+  outside the project, a secret file - allowed, each on its row. A native Codex or Copilot keeps its own sandbox
+  (the level does not change how it is started yet), but where it asks to leave it, KOLONİ says yes with no card.
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
 
@@ -224,7 +225,8 @@ still wait for you:
   a secret file (**"Read a secret file?"**, **Allow once** / **Reject**), a path outside the project (**"Read outside
   the project?"**, **Allow once**, **Allow reading this folder** / **Allow changes in this folder**, **Reject**), and a
   change KOLONİ shows as a diff (**Approve** / **Reject**) where the CLI gives a reason or writes a file that steers
-  agents. After a change is written you can still **Revert** it.
+  agents. After a change is written you can still **Revert** it. In a [Full access](#full-access) chat none of these
+  is a card: each is allowed, and its row says so - but a write into `.koloni/` or KOLONİ's own data is refused.
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
