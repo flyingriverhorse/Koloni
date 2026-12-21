@@ -23,9 +23,6 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
-   * outside the project. */
-  asks?: true
 }
 
 /**

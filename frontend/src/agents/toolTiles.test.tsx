@@ -67,7 +67,6 @@ test('the tiles show what the role may use, and the summary and each group count
 
 test('no tile asks: Full auto’s judge looks at what leaves the ordinary; the permission level is said once, behind the "?"', async () => {
   // (0.2.1: a command, a write, a web send, a site's Ask first and add_skill wait on no card)
-  expect(ROLE_TOOLS.filter(tool => tool.asks).map(tool => tool.name)).toEqual([])
   await open({ ...coder, tools: ['read_file', 'write_file', 'run_command', 'http_request'] })
   for (const name of ['Web requests', 'Write files', 'Run commands', 'Read files'])
     expect(tile(name)).not.toHaveTextContent('asks')

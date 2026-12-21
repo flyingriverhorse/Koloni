@@ -343,10 +343,7 @@ function RoleTools({
             />
             <span>
               <b>{title}</b>
-              <span className="choice-note">
-                {line}
-                {ROLE_TOOLS.some(tool => tool.asks && tools.includes(tool.name)) && ' · asks'}
-              </span>
+              <span className="choice-note">{line}</span>
             </span>
           </label>
         ))}
@@ -452,9 +449,6 @@ function RoleSummary({
   providers: Provider[]
   maxTokens: number | null | undefined
 }) {
-  const asks = ROLE_TOOLS.filter(tool => tool.asks && values.tools.includes(tool.name)).map(tool =>
-    tool.label.toLowerCase(),
-  )
   const where = runsOn(values, uses, providers)
   return (
     <div className="role-summary" aria-live="polite">
@@ -467,11 +461,7 @@ function RoleSummary({
       <p>
         {values.tools.length ? `${mayDo(values.tools)}; nothing else` : 'do nothing yet: give it at least one tool'}
       </p>
-      <p>
-        {asks.length
-          ? `ask you first before it may ${asks.join(', ')}, as the chat’s permission level says`
-          : 'never wait for your yes'}
-      </p>
+      <p>use its tools with no card: Full auto’s judge looks at what leaves the ordinary</p>
       {maxTokens && <p>stop one agent at {maxTokens.toLocaleString('en-US')} tokens</p>}
     </div>
   )

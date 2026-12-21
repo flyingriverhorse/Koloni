@@ -291,11 +291,7 @@ export function RolePanel({
                     </span>
                     <span id={`tool-${tool.name}-line`} className="tool-tile-line">
                       {tool.line}
-                      {off.includes(tool.name) ? (
-                        <span className="tool-tile-asks">off on the Tools page</span>
-                      ) : (
-                        on && tool.asks && <span className="tool-tile-asks">asks</span>
-                      )}
+                      {off.includes(tool.name) && <span className="tool-tile-asks">off on the Tools page</span>}
                     </span>
                   </button>
                 )

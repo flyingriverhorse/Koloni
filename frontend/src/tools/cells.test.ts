@@ -67,7 +67,6 @@ test('a server by the most its tools may do without you; a reading that took its
 })
 
 test('one of KOLONİ’s own tools: off where switched off, else as its role tile says', () => {
-  expect(builtinRuns(true, true)[0]).toBe('ask')
-  expect(builtinRuns(false, true)[0]).toBe('free')
-  expect(builtinRuns(true, false)[0]).toBe('off')
+  expect(builtinRuns(true)[0]).toBe('free')
+  expect(builtinRuns(false)[0]).toBe('off')
 })

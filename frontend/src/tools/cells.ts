@@ -26,9 +26,9 @@ export const RUNS_WORD: Record<Runs, string> = {
 /** A `Cell`'s props for how something runs and its label. */
 export const runsCell = ([runs, label]: [Runs, string]) => ({ ...RUNS_CELL[runs], label })
 
-/** One of KOLONİ's own tools: off where it is switched off, else as its role's tile says (`RoleTool.asks`). */
-export const builtinRuns = (asks: boolean, on: boolean): [Runs, string] =>
-  !on ? ['off', RUNS_WORD.off] : asks ? ['ask', 'asks you first, on a card'] : ['free', RUNS_WORD.free]
+/** One of KOLONİ's own tools: off where it is switched off, else it runs with no card (0.2.1: what leaves the ordinary
+ *  goes to Full auto's judge). */
+export const builtinRuns = (on: boolean): [Runs, string] => (on ? ['free', RUNS_WORD.free] : ['off', RUNS_WORD.off])
 
 /**
  * One tool of a server, as an agent's call of it goes (app/agent/outside_mixin.py): its server off, the tool not
