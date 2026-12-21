@@ -910,6 +910,9 @@ function nextStep(all, tools = [], model = '') {
         options: ['Change it', 'Leave it'],
       })
     // Slice 39: a page written to be seen beside the chat, written again; a picture shown.
+    // (42c's own page: a file no other spec writes)
+    if (/change the 42c view page/i.test(last.content))
+      return toolCall('c42c', 'write_file', { path: 'view42c.html', content: viewPage('two') })
     if (/make a view page/i.test(last.content))
       return toolCall('c391', 'write_file', { path: 'view39.html', content: viewPage('one') })
     if (/change the view page/i.test(last.content))
@@ -1165,6 +1168,8 @@ function nextStep(all, tools = [], model = '') {
     }
     return say(result.startsWith('applied') ? 'Updated AGENTS.md.' : 'Okay, I left AGENTS.md unchanged.')
   }
+  if (/make a moving page/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
+    return say(result.startsWith('applied') ? 'The moving page is written.' : `Not written: ${result}`)
   if (/view page/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The page is written.' : `The page was not written: ${result}`)
   }

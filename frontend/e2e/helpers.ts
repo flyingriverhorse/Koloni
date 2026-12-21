@@ -617,3 +617,13 @@ export async function answerAsk(scope: Locator, choice = 'Leave it') {
   await card.getByRole('radio', { name: choice }).check()
   await card.getByRole('button', { name: 'Submit' }).click()
 }
+
+/** Opens Workspace at the change of the open chat's last answer, as a user does once it is over: the answer's
+ * "details ▸", then "View changes" - which opens Workspace at that file (never closes it, as its button would if it had
+ * just opened by itself). (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
+export async function viewChanges(page: Page) {
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 20_000 })
+  await chat.getByRole('button', { name: 'details ▸' }).last().click()
+  await chat.getByRole('button', { name: 'View changes' }).last().click()
+}

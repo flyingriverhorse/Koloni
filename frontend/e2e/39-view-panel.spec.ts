@@ -6,12 +6,12 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, level, openFreshConversation, settled, shot } from './helpers'
+import { contrasts, level, openFreshConversation, settled, shot, viewChanges } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
-// (The pages written below are taken away after: the project is as the next spec finds it.)
-test.afterAll(() => {
+// (The pages a test writes are taken away after it, failed or not: the project is as the next test finds it.)
+test.afterEach(() => {
   for (const name of ['view39.html', 'move39.html']) rmSync(path.join(PROJECT_DIR, name), { force: true })
 })
 
@@ -28,13 +28,11 @@ async function check(root: Locator, least: number) {
   expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
 }
 
-/** A file an agent wrote, opened from Workspace's list (0.2.1's k-yol-kartsiz: KOLONİ's own write waits on no card -
- * it runs at once, on the change record). */
+/** A file an agent wrote, opened at its change once the answer is over (`viewChanges`: 0.2.1's k-yol-kartsiz, KOLONİ's
+ * own write waits on no card - it runs at once, on the change record). */
 async function openWritten(page: Page, name: string) {
-  const panel = panelOf(page)
-  if (!(await panel.isVisible())) await filesOf(page).first().click()
-  await panel.getByRole('treeitem', { name: new RegExp(`^${name.replace('.', '\\.')}`) }).click({ timeout: 20_000 })
-  await expect(panel.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  await viewChanges(page)
+  await expect(panelOf(page).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
 }
 
 test('a page an agent writes is drawn beside the chat, runs its script once asked to, reaches nothing, and is drawn anew when written again', async ({
@@ -209,6 +207,7 @@ test('a page that goes elsewhere by itself once its script runs is taken off the
   await openFreshConversation(page)
   await page.getByLabel('Message', { exact: true }).fill('make a moving page')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chatOf(page).getByText('The moving page is written.')).toBeVisible({ timeout: 20_000 })
   await openWritten(page, 'move39.html')
   const panel = panelOf(page)
   await panel.getByRole('button', { name: 'Preview' }).click()
