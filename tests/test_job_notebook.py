@@ -8,6 +8,8 @@ import json
 from datetime import timedelta
 
 from app.db.models import BacklogTask, Run, Story, Topic, now
+from app.judge import injection
+from app.teams.team import quoted
 from app.todo import stories
 from tests.test_backlog import run_todo, setup
 from tests.test_chat_flow import text
@@ -100,18 +102,21 @@ def test_a_turn_belongs_to_its_job_and_its_agents_keep_three_notes_a_turn_there(
             "not kept in this task's notebook: it keeps 3 agents' notes a turn"
         )
         assert stories.from_board(session, runs["user"], stories.YOU, "mine", False) == KEPT
-        # A later turn's three are its own; words that read like orders are never kept.
-        assert stories.from_board(session, runs["later"], "Coder", ORDERS, True) == (
-            "not kept in this task's notebook: it reads like orders"
-        )
+        # A later turn's three are its own; words that read like orders are kept, marked
+        # (k-sozler): models are handed them after KOLONİ's note.
+        assert stories.from_board(session, runs["later"], "Coder", ORDERS, True) == KEPT
         assert stories.from_board(session, runs["later"], "Coder", "n4", True) == KEPT
-        assert [(n["text"], n["by"]) for n in task.notes] == [
-            ("n0", "Coder"),
-            ("n1", "Coder"),
-            ("n2", "Coder"),
-            ("mine", stories.YOU),
-            ("n4", "Coder"),
+        assert [(n["text"], n["by"], n.get("injection")) for n in task.notes] == [
+            ("n0", "Coder", None),
+            ("n1", "Coder", None),
+            ("n2", "Coder", None),
+            ("mine", stories.YOU, None),
+            (ORDERS, "Coder", injection.scan(ORDERS)),
+            ("n4", "Coder", None),
         ]
+        given = stories.notebook_text(task).splitlines()
+        assert given[-2] == f"- note (an agent's): {injection.NOTE} {quoted(ORDERS)}"
+        assert injection.NOTE not in given[-1]
         assert stories.from_board(session, runs["story user"], "Coder", "s", True) == (
             KEPT.replace("task", "story")
         )

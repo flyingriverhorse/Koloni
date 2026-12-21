@@ -62,11 +62,7 @@ def test_a_plain_turn_has_one_lead_agent_that_owns_its_records(make_client, wait
     assert snap["file_changes"][0]["agent_id"] == agent["id"]
     assert snap["channel_messages"] == []
     own = client.get("/api/settings").json()
-    assert (own["spawn_approval"], own["spawn_max_depth"], own["spawn_max_agents"]) == (
-        "auto",
-        2,
-        6,
-    )
+    assert (own["spawn_max_depth"], own["spawn_max_agents"]) == (2, 6)
 
 
 def test_agent_events_tell_its_life(make_client, wait_run, project_dir):

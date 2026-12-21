@@ -526,7 +526,7 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
     onDecide: vi.fn(),
     onDecideMerge,
   }
-  render(<WaitingList state={state} on={on as never} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
+  render(<WaitingList state={state} on={on as never} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Merge koloni/second-task into main? · 1 file')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   expect(onDecideMerge).toHaveBeenCalledWith('g1', 'approve', {})

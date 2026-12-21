@@ -149,7 +149,7 @@ def test_a_turn_on_a_message_keeps_the_name_the_cli_reported(
         f"/api/roles/{role_id(client, 'Reviewer')}",
         json={"provider_id": provider["id"], "model_id": "haiku"},
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
 
     def reviewer():
@@ -509,7 +509,7 @@ def test_an_agent_is_not_carried_on_with_once_its_model_is_off_the_list(
         f"/api/roles/{role_id(client, 'Reviewer')}",
         json={"provider_id": provider["id"], "model_id": "opus"},
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     # The Reviewer has run once, on opus; now the user allows only haiku and sonnet.
     first_run = cli_app.pid()
@@ -586,7 +586,7 @@ def test_a_turn_on_a_message_brings_a_name_nobody_reported_up_to_date(
             pass
 
     model.__class__ = Served
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     reviewer = next(a for a in snap["agents"] if a["name"] == "Reviewer")

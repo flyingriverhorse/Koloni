@@ -55,7 +55,7 @@ def agent(snap, role="Lead"):
 def watched(make_client, wait_run, project_dir, steps, **more):
     """One turn somebody is watching, with nothing asked on the way: (model, snapshot)."""
     client, model = make_client(steps, **more)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     return model, wait_run(client, cid, run_id)
 
 
@@ -227,7 +227,7 @@ def worked(make_client, wait_run, project_dir):
             "Coder 3": [ModelUnavailable("the model server is down")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return client, model, cid, snap

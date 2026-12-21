@@ -88,7 +88,6 @@ const APP = new Set([
   'full_auto_judge',
   'when_away',
   'away_minutes',
-  'spawn_approval',
   'longest_command',
   'hide_secrets',
   'canary',
@@ -141,7 +140,6 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
 const APP_DEFAULTS = {
   longest_command: 0,
   canary: true,
-  spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
@@ -284,10 +282,6 @@ export async function say(page: Page, message: string, answer: string | RegExp) 
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Chat' }).getByText(answer).last()).toBeVisible({ timeout: 20_000 })
 }
-
-/** Each sub-agent asked about before it opens (Settings › When you're asked › Opening a sub-agent: Always ask), as
- *  the specs that wait on an agent's card rely on; the next `openFreshConversation` puts it back. */
-export const askBeforeOpening = (page: Page, root = PROJECT_DIR) => setProject(page, { spawn_approval: 'always' }, root)
 
 /** The chat's permission level, chosen in its menu by the comb's button under the message box (0.1.5). */
 export async function level(page: Page, mode: 'full_auto') {
@@ -616,4 +610,14 @@ export async function answerAsk(scope: Locator, choice = 'Leave it') {
   const card = scope.getByRole('form', { name: 'Orchestrator asks' })
   await card.getByRole('radio', { name: choice }).check()
   await card.getByRole('button', { name: 'Submit' }).click()
+}
+
+/** Opens Workspace at the change of the open chat's last answer, as a user does once it is over: the answer's
+ * "details ▸", then "View changes" - which opens Workspace at that file (never closes it, as its button would if it had
+ * just opened by itself). (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
+export async function viewChanges(page: Page) {
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 20_000 })
+  await chat.getByRole('button', { name: 'details ▸' }).last().click()
+  await chat.getByRole('button', { name: 'View changes' }).last().click()
 }

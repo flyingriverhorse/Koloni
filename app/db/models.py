@@ -537,11 +537,11 @@ class Agent(Base):
     # How its provider ran when the agent was opened, copied then (a CLI's mode: "reads"
     # is a CLI that only reads with its own tools). None for an API, or if not on record.
     provider_mode: Mapped[str | None] = mapped_column(String(8), default=None)
-    # The agent that opened it picked this model from the team guide, not its role.
+    # Its opener picked its model (team guide); why, or the tier it gave, in its own words (None:
+    # no pick, or a go-on); KOLONİ's `PAID_SWITCH` fact where it runs on one paid per token.
     chosen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Why it picked that model, or the tier it gave, in the opener's own words:
-    # one sentence. None when nothing was picked (or the agent goes on where it ran before).
     chosen_why: Mapped[str | None] = mapped_column(String(300), default=None)
+    paid: Mapped[str | None] = mapped_column(String(200), default=None)
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)
@@ -1431,11 +1431,11 @@ class BacklogTask(Base):
     # (`backlog.set_flow`): a JSON field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Proposed by the Scout at a turn's end (before 0.2.0; add_task's words that read like orders
-    # write {"chat", "injection"}): {"chat": the conversation, "why": the words of the turn's
-    # record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
+    # wrote {"chat", "injection"} until k-sozler): {"chat": the conversation, "why": the words of
+    # the turn's record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
     # "lead_why", "seen": the user's OK of that word}. Still read: shown, OK'd, decided. Replaced
     # whole, as `flow` is. 0.2.0, an agent's add_task / change_task: "added_by", "done"
-    # ({"evidence", "by"}: dropped by the user's status change) and "log" (`backlog._logged`).
+    # ({"evidence", "by"}: dropped by the user's status change), "log" and "injection" (`_marked`).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.

@@ -22,7 +22,6 @@ import pytest
 
 import app.api
 from tests.test_chat_flow import text
-from tests.test_parallel import until
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, role_tier, tiered
@@ -327,33 +326,29 @@ def _down(client, monkeypatch, *down):
         assert client.get(f"/api/providers/{one}/availability").status_code == 200
 
 
-def test_koloni_moving_an_agent_onto_a_pay_per_token_provider_asks_at_full_auto_once(
+def test_koloni_moving_an_agent_onto_a_pay_per_token_provider_is_told_not_asked(
     team, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
-    # B-373 / R173 (the user's call): past Fable's full plan KOLONİ opened the Coder on a paid
-    # API key, at Full auto and spawn approval "auto", with no card.
-    client, _default, fast = team(
-        [spawn("Reviewer", id="s1"), spawn("Reviewer", id="s2"), text("done")], []
+    # B-373 / R173: past Fable's full plan KOLONİ opened the Coder on a paid API key, at Full
+    # auto, unseen. Since 0.2.1 no card asks (the owner, 22 Dec 2026): the move is on the agent's
+    # record and told to its opener, every time.
+    client, default, fast = team(
+        [spawn("Reviewer", id="s1"), spawn("Reviewer", id="s2"), text("done")],
+        [text("looked"), text("looked")],
     )
     local, _fast = both_strongest(team, client)
     role_tier(client, "Reviewer", "strongest")
     _down(client, monkeypatch, local)  # (Local, on this machine, first; Fast is an API key)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-    snap = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
-    reviewer = next(a for a in snap["agents"] if a["status"] == "proposed")
-    assert reviewer["provider_name"] == "Fast"
-    assert (
-        "Fast is paid per token, Local is not: the user says whether it is used"
-        in reviewer["chosen_why"]
-    )
-    assert client.post(f"/api/agents/{reviewer['id']}/reject").status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    first, again = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert first["status"] == "denied"
-    # Its word stands for the turn: not asked again, and nothing ran on the paid key.
-    assert again["status"] == "failed", again
-    assert "the user said no to its pay-per-token use in this turn" in again["result"]
-    assert [a["status"] for a in snap["agents"][1:]] == ["rejected"] and not fast.calls
+    paid = "Fast is paid per token, Local is not"
+    reviewers = snap["agents"][1:]
+    assert [(a["provider_name"], a["status"]) for a in reviewers] == [("Fast", "completed")] * 2
+    assert all(a["paid"] == paid for a in reviewers), reviewers
+    spawned = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert [t["status"] for t in spawned] == ["succeeded"] * 2
+    assert all(t["result"].endswith(f"record: {paid}.") for t in spawned), spawned
+    assert snap["questions"] == [] and len(fast.calls) == 2
 
 
 def test_no_card_where_the_roles_own_model_is_paid_per_token_already(
@@ -378,48 +373,31 @@ def test_no_card_where_the_roles_own_model_is_paid_per_token_already(
     role_tier(client, "Reviewer", "strongest")
     assert picked(client, "Reviewer") == ("Fast", "deep", "tier")
     _down(client, monkeypatch, fast)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     reviewer = snap["agents"][1]
     assert reviewer["provider_name"] == "Paid Api" and reviewer["status"] != "rejected"
-    assert snap["questions"] == [] and "paid per token" not in (reviewer["chosen_why"] or "")
+    assert snap["questions"] == [] and reviewer["paid"] is None
 
 
-def test_a_discussion_member_on_a_paid_move_is_sent_to_spawn_agent(
+def test_a_discussion_member_on_a_paid_move_has_it_on_its_record(
     team, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
-    # Review M2: a discussion's members are opened on the same rule as a sub-agent.
+    # Review M2: a discussion's members are opened on the same rule as a sub-agent - since 0.2.1
+    # nobody is asked: the move is on the member's record.
     talk = step(call("discuss", {"topic": "agree", "with": ["Reviewer"], "rounds": 1}, "d"))
-    client, _default, fast = team([talk, text("done")], [])
+    client, _default, fast = team([talk, text("agreed"), text("done")], [text("agreed")])
     local, _fast = both_strongest(team, client)
     role_tier(client, "Reviewer", "strongest")
     _down(client, monkeypatch, local)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     said = {t["name"]: t for t in snap["tool_calls"]}
-    assert said["discuss"]["status"] == "failed"
-    assert "open it with spawn_agent first" in said["discuss"]["result"]
-    assert "Fast is paid per token" in said["discuss"]["result"]
-    assert not [a for a in snap["agents"] if a["depth"]]  # (nobody was opened on Fast)
-
-
-def test_a_no_on_a_card_asked_for_more_than_money_does_not_bar_the_provider(
-    team, wait_run, project_dir, monkeypatch
-):  # noqa: F811
-    # Review L3: spawn approval "always" asks this card anyway - its no is about this agent.
-    client, _default, _fast = team(
-        [spawn("Reviewer", id="s1"), spawn("Reviewer", id="s2"), text("done")], []
+    assert said["discuss"]["status"] == "succeeded", said["discuss"]
+    (member,) = [a for a in snap["agents"] if a["depth"]]
+    assert member["provider_name"] == "Fast"
+    assert member["paid"] == "Fast is paid per token, Local is not"
+    # (its opener is told it with what was said: 0.2.1, as of a sub-agent)
+    assert said["discuss"]["result"].endswith(
+        "On Reviewer's record: Fast is paid per token, Local is not."
     )
-    local, _fast = both_strongest(team, client)
-    role_tier(client, "Reviewer", "strongest")
-    _down(client, monkeypatch, local)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    for _ in range(2):  # (asked twice: the first no barred nothing)
-        snap = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
-        kid = next(a for a in snap["agents"] if a["status"] == "proposed")
-        assert client.post(f"/api/agents/{kid['id']}/reject").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert [t["status"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"] == [
-        "denied",
-        "denied",
-    ]

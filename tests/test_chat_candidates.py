@@ -56,7 +56,7 @@ def chat(client, project_dir, measure=MEASURE, check=None, mode="full_auto"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     done = client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "spawn_approval": "never"},
+        json={"permission_mode": mode},
         headers=OWN,
     )
     assert done.status_code == 200, done.text

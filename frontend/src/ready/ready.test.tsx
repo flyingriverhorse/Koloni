@@ -384,7 +384,7 @@ test('a chat answered here that asks again with the same Board row is read again
   expect(ready).toHaveAccessibleDescription('1 waiting')
 })
 
-test('opening with 6 waiting chats asks no 40 turns of any but the one whose agent waits to be opened; the badge counts each card', async () => {
+test('opening with 6 waiting chats asks no 40 turns of any (0.2.1: no agent waits to be opened); the badge counts each card', async () => {
   const asked: string[] = []
   // (Each chat's newest turn alone: its older turn that still waits comes with it, as the server sends it.)
   const page = (id: string) => ({
@@ -398,7 +398,7 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
     file_changes: [],
     commands: [],
     web_requests: [webRequest(`cmd-${id}`, `old-${id}`)],
-    agents: id === 'w5' ? [agent(`sp-${id}`, 'proposed', { run_id: `new-${id}` })] : [],
+    agents: [],
     channel_messages: [],
     questions: [],
     discussions: [],
@@ -417,10 +417,10 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
   const row = (id: string) => ({
     conversation_id: id,
     title: `chat ${id}`,
-    merges_pending: id === 'w5' ? 0 : 1,
+    merges_pending: 1,
     turn: null,
     project_id: 'p',
-    agents: id === 'w5' ? [{ id: `sp-${id}`, status: 'proposed', changes_to_approve: 0, questions: 0 }] : [],
+    agents: [],
   })
   const ids = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5']
   useApp.setState({
@@ -431,16 +431,16 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
     everywhere: { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: ids.map(row) } as never,
   })
   await act(() => useApp.getState().loadReadyChats())
-  expect(asked.filter(url => url.includes('?turns=40'))).toEqual(['/api/conversations/w5?turns=40'])
+  expect(asked.filter(url => url.includes('?turns=40'))).toEqual([])
   expect(asked.filter(url => url.includes('?turns=1')).sort()).toEqual(
-    ids.slice(0, 5).map(id => `/api/conversations/${id}?turns=1`),
+    ids.map(id => `/api/conversations/${id}?turns=1`),
   )
   function Badge() {
     return <span data-testid="count">{useReady().length}</span>
   }
   render(<Badge />)
-  // (each chat's web request to answer, and w5's agent to open: what the 40 turns drew before)
-  expect(screen.getByTestId('count')).toHaveTextContent('7')
+  // (each chat's web request to answer)
+  expect(screen.getByTestId('count')).toHaveTextContent('6')
 })
 
 test('Work, the panel and the rail show the open project’s; All projects picked on Chats, or no project open, every one’s', () => {

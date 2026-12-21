@@ -252,11 +252,7 @@ function OpenWindow({ id, name }: { id: string; name: string }) {
  */
 /** As an agent's state is drawn: at work, waiting for you, or neither. */
 const toneOf = (status: AgentData['status']): Tone =>
-  status === 'running' || status === 'waiting'
-    ? 'running'
-    : status === 'waiting_approval' || status === 'proposed'
-      ? 'approval'
-      : 'idle'
+  status === 'running' || status === 'waiting' ? 'running' : status === 'waiting_approval' ? 'approval' : 'idle'
 
 /** An agent's state line, in its state's colour; what was counted of its calls first, so that its state is what gets cut off. */
 function StateLine({ data, said }: { data: AgentData; said: string }) {

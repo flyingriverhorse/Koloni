@@ -61,13 +61,15 @@ def test_a_reason_is_kept_as_one_line_and_one_too_long_or_not_in_words_is_refuse
         ],
         [text("looked")],
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (long, said_long), (not_words, said_not), (taken, _) = results(snap)
     assert (long, not_words, taken) == ("failed", "failed", "succeeded")
     assert "at most 300 characters" in said_long and "why must be a string" in said_not
     (reviewer,) = snap["agents"][1:]
     assert reviewer["chosen_why"] == "The bug is subtle."
+    # (Fast is an API key, Local is not: KOLONİ's fact, apart from its words - 0.2.1, no card)
+    assert reviewer["paid"] == "Fast is paid per token, Local is not"
 
 
 def test_a_pick_that_cannot_be_had_is_told_what_stands_in_its_way(team, wait_run, project_dir):  # noqa: F811
@@ -78,7 +80,7 @@ def test_a_pick_that_cannot_be_had_is_told_what_stands_in_its_way(team, wait_run
             text("did it myself"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     said = [told for _status, told in results(wait_run(client, cid, run_id))]
     # each is told what stands in its way
     assert "no provider named Paid Api" in said[0] and "no model named nope" in said[1]
@@ -98,7 +100,7 @@ def test_a_pick_with_no_reason_or_spaces_alone_opens_and_says_so(team, wait_run,
         ],
         [text("looked"), text("looked"), text("looked")],
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert [status for status, _said in results(snap)] == ["succeeded"] * 3
     # not that a string is no string: spaces alone are no reason, as none is
@@ -121,7 +123,7 @@ def test_naming_what_the_role_gets_anyway_passes_whatever_may_be_picked_for_it(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     # no choice was made: nothing to be had from the role's list, and no reason to give
     assert results(snap)[0][0] == "succeeded", results(snap)
@@ -149,7 +151,7 @@ def test_the_roles_own_provider_and_model_can_be_named_though_no_agent_may_pick_
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (same, _), (other, said) = results(snap)
     # the role's provider on the model it would get: named or not, that is where it runs
@@ -179,7 +181,7 @@ def test_b193_naming_the_roles_own_cli_with_no_model_is_no_pick_where_koloni_nam
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     # where it runs anyway (on gpt-a, B-193's stand-in): no pick, so none refused for an empty list
     # (and opened there - where a Reviewer cannot work, its CLI's own tools being what they are)
@@ -225,7 +227,7 @@ def test_the_team_guide_is_the_most_a_roles_list_can_give(team, wait_run, projec
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     # in the role's list, but not ticked in the guide: not to be picked, and not named
@@ -294,7 +296,7 @@ def test_the_table_says_a_role_would_not_run_in_the_words_its_opener_is_told(
         json={"provider_id": fast_id, "model_id": "deep"},
     )
     only_quick(client, fast_id)
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     ((status, said),) = results(wait_run(client, cid, run_id))
     rows = table(client, cid)
     row = rows["Reviewer"]
@@ -366,7 +368,7 @@ def test_the_table_says_which_pick_could_not_be_opened_now_as_its_picker_is_told
     team.stubs["Codex"].looks_by_running = True
     team.stubs["Codex"].starts_read_only = True
     team.stubs["Codex"].read_only_commands = True  # (its commands in a read-only sandbox, as real)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     rows = table(client, cid)
     # listed, and to be had for a role that may write and run, and for a Reviewer too
@@ -444,7 +446,7 @@ def test_a_stop_at_the_roles_limit_brings_no_advice_about_other_providers(
     )
     client.headers["Origin"] = ORIGIN
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 5})
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     # (and KOLONİ's record line, K-kanit - as under a report)
@@ -470,7 +472,7 @@ def test_a_model_that_reports_no_tokens_is_not_held_by_the_token_limit(
     )
     client.headers["Origin"] = ORIGIN
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 1})
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["status"] == "completed" and len(model.calls_of["Coder"]) == 2
 
@@ -516,7 +518,7 @@ def coder_on_a_session(settings_env, wait_run, project_dir, limits, lead_steps, 
             ).status_code
             == 200
         )
-        cid, run_id = begin(client, project_dir, mode=mode, spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode=mode)
         return cli, wait_run(client, cid, run_id)
 
 

@@ -57,7 +57,7 @@ def test_a_finished_report_carries_kolonis_record_apart_and_its_text_as_before(
             "Coder": [text(f"All done.\n\n{FORGED}")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     did = did_of(client, snap, "Coder")
     assert did and did != FORGED
@@ -84,7 +84,7 @@ def test_a_failed_report_carries_kolonis_record_apart(make_client, wait_run, pro
     client.headers["Origin"] = ORIGIN["Origin"]
     patched = client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 5})
     assert patched.status_code == 200, patched.text
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert next(a for a in snap["agents"] if a["name"] == "Coder")["status"] == "failed"
     did = did_of(client, snap, "Coder")

@@ -150,7 +150,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Judge model', 'When you’re asked'], // # The app › Agents
   ['When you’re away', 'When you’re asked'],
   ['Minutes before the Orchestrator goes on', 'When you’re asked'],
-  ['Opening a sub-agent', 'When you’re asked'],
   ['Longest command (minutes)', 'When you’re asked'], // under More
   [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More

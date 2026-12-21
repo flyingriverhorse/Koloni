@@ -236,8 +236,7 @@ function asks(agent: Agent, state: ConvState): boolean {
     // A site, a search or a request it asked for (G40: the chat said "Waiting for a sub-agent").
     state.webRequests.some(w => w.agent_id === agent.id && w.status === 'proposed') ||
     state.pendingSkills.some(r => r.agent_id === agent.id) ||
-    wonders(agent, state) ||
-    state.agents.some(a => a.parent_agent_id === agent.id && a.status === 'proposed')
+    wonders(agent, state)
   )
 }
 
@@ -276,7 +275,7 @@ function toolNow(agent: Agent, state: ConvState): string | null {
 export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const status = statusOf(agent, run, state)
   if (status === 'waiting_approval' && wonders(agent, state)) return 'Waits for your answer'
-  if (status === 'waiting_approval' || status === 'proposed') return 'Waits for your approval'
+  if (status === 'waiting_approval') return 'Waits for your approval'
   // Its provider has as many at work as it lets work at once (the lead too): which, and how full.
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`

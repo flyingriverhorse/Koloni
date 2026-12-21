@@ -4812,7 +4812,7 @@ class CopilotNativeClient(CodexNativeClient):
         permits: set[int] = set()  # the ids of KOLONİ's answers to its permission requests
         numbers = iter(range(1, 10**9))
         asked: set[str] = set()  # the tool calls it asked about
-        own = OwnAgents(asked, call_tool)  # (its own sub-agents, KOLONİ's roles)
+        own = OwnAgents(asked)  # (its own sub-agents, KOLONİ's roles)
         answered: set[tuple[str, str]] = set()  # (tool call, kind) already answered
         heredocs = _ShellPatches()  # (its commands that were patches)
         translate = own.translator(self._translator(asked, heredocs), heredocs.ours)

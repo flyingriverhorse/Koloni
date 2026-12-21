@@ -92,7 +92,7 @@ AT_WORK_LINE = (
     "last said: {said}"
 )
 # How a status is said where it is not its own word.
-AT_WORK_SAID = {"proposed": "waits for the user's yes", "queued": "waits for a place"}
+AT_WORK_SAID = {"queued": "waits for a place"}
 SAID_MOST = 300  # characters of an agent's last words
 
 # The API Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
@@ -328,12 +328,11 @@ SUGGESTED = (
     "or for every project: nothing is kept until they click."
 )
 ADDED_TOLD = (
-    "Added to the user's preferences, in their own words: {line}. The chat says so, and they can "
-    "undo it."
+    "Added to the user's preferences, {heard}: {line} - unconfirmed until they keep it as theirs, "
+    "so no judge reads it before. The chat says so, and they can undo it."
 )
-SUGGESTED_INSTEAD = (
-    "Not added at once - {why}: their sentence {line} waits on a card in the chat for their click."
-)
+OWN_WORDS = "in their own words"  # (else `HEARD_FROM`: `preference_words.not_own`'s fact)
+HEARD_FROM = "heard from {fact}, not a sentence they typed alone"
 NOT_KEPT_TOLD = (
     "Not kept, for this task only: {line}. The chat says so, and the user can keep it anyway."
 )

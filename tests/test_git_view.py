@@ -781,7 +781,7 @@ def test_a_cli_sub_agent_on_its_branch_is_told_kolonis_commit_there(make_client,
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).is_success
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
     wait_run(client, cid, sent.json()["run"]["id"])
@@ -798,7 +798,7 @@ def cli_chat(make_client, repo, scripts, **settings):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    body = {"permission_mode": "full_auto", "spawn_approval": "never", **settings}
+    body = {"permission_mode": "full_auto", **settings}
     assert client.patch(f"/api/conversations/{cid}", json=body).is_success
     return client, model, cid
 

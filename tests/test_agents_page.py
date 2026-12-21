@@ -45,7 +45,7 @@ def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa:
     )
     tiered(team, client)
     assert client.get("/api/roles/activity").json() == {"last": {}, "running": {}}
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     seen = client.get("/api/roles/activity").json()
     assert seen["last"]["Coder"]["tier"] == "balanced" and seen["running"] == {}
@@ -87,7 +87,7 @@ def test_a_role_the_lead_makes_is_opened_that_turn(
     client, _default, _fast = team(
         [new_role("Forager", ["read_file"]), step(spawn("Forager")), text("scouted"), text("done")]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Forager"]
 
@@ -121,7 +121,7 @@ def test_a_message_not_sent_from_the_own_page_names_no_role(make_client, wait_ru
         client.patch(
             f"/api/conversations/{cid}",
             headers=OWN,
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
+            json={"permission_mode": "full_auto"},
         ).status_code
         == 200
     )
@@ -179,7 +179,7 @@ def test_a_discussion_invites_no_role_that_is_off_nor_lists_one(make_client, wai
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "discuss"]
     assert "Translator role is off" in said and "Translator," not in said.split("Roles:")[1]
@@ -208,7 +208,7 @@ def test_a_model_named_is_held_to_the_roles_tier_rule(team, wait_run, project_di
     )
     tiered(team, client)
     assert patch_role(client, "Coder", tier="fast").status_code == 200
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert (
@@ -239,7 +239,7 @@ def test_a_role_can_run_on_the_conversations_model_as_before(team, wait_run, pro
     )
     tiered(team, client)
     assert patch_role(client, "Coder", tier="conversation").status_code == 200
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (first, _), (second, said) = results(snap)
     assert first == "succeeded" and snap["agents"][1]["provider_name"] == "Local"
@@ -278,7 +278,7 @@ def test_an_off_role_opens_where_the_users_answer_to_its_question_names_it(
         }
     )
     _translator_off(client)
-    cid, run_id = begin(client, project_dir, spawn_approval="never", content="make it French")
+    cid, run_id = begin(client, project_dir, content="make it French")
     until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
     answer_question(client, cid, "Use the Translator")
     snap = wait_run(client, cid, run_id)
@@ -371,14 +371,12 @@ def test_the_planner_switched_off_is_not_offered_and_opens_where_the_user_names_
         }
     )
     assert patch_role(client, "Planner", enabled=False).status_code == 200
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "failed" and "Planner role is off" in said, said
     assert "- Planner —" not in spawn_tool(model)["description"]
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Planner"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Planner")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "succeeded" and "1. read 2. change" in said, said

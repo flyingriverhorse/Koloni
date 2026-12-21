@@ -101,7 +101,7 @@ import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { settingsTold } from './settings'
-import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
+import { earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
 
@@ -442,8 +442,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
   allowSite(conversationId: string, host: string, askFirst: boolean): Promise<void>
   /** K-tarayici-disari: mark a site the agents' browsers open Ask first, or take the mark off. */
   setAskFirst(ruleId: string, askFirst: boolean): Promise<void>
-  /** Open or decline a sub-agent that waits for a decision. Throws ApiError. */
-  decideSpawn(agentId: string, decision: 'approve' | 'reject'): Promise<void>
   /**
    * Take an agent's changes into the project - a branch's Merge or pull request (`said`), or a kept copy's Take in,
    * with what its card showed of each file (nothing is taken where one moved since: a 409) - or discard them. Throws
@@ -786,11 +784,9 @@ export const useApp = create<AppStore>()((set, get) => {
             const mark = fresh.has(id) ? `read ${++readyReads}` : row
             readyRows.set(id, mark)
             // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
-            // cards are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40:
-            // that card names the earlier turn its agent goes on from (`continuesFrom`).
-            const page = of.get(id)?.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1
+            // cards are drawn from - 40 turns were megabytes a chat.
             try {
-              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${page}`))
+              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`))
               // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
               if (!shown(id)) readyRows.delete(id)
               set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
@@ -1748,10 +1744,6 @@ export const useApp = create<AppStore>()((set, get) => {
     async setAskFirst(ruleId, askFirst) {
       // (The list hears of it as an event, like any change to it.)
       await api.patch(`/allowed-web/${ruleId}`, { ask_first: askFirst })
-    },
-
-    async decideSpawn(agentId, decision) {
-      await api.post(`/agents/${agentId}/${decision}`)
     },
 
     async decideMerge(mergeId, decision, shown, said) {

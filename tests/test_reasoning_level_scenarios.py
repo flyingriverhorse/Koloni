@@ -84,9 +84,7 @@ def set_role(client, name, **levels):
 
 
 def ran(client, wait_run, project_dir, **conversation):
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", **conversation
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", **conversation)
     wait_run(client, cid, run_id)
     return cid
 

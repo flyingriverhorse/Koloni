@@ -164,8 +164,6 @@ ordinary goes to Full auto's judge ([below](#a-file-step-outside-the-ordinary)).
   or HEAD) - offers **Send once** and **Reject**; it is asked every time.
 - An MCP tool asks with **Allow** and **Reject**; a skill an agent proposes waits on its card before it is added (its
   scripts then run as [Skills](../tools/skills.md#scripts) says - never on a card).
-- A sub-agent to open, where Settings › When you're asked › **Opening a sub-agent** says so - by default one on a
-  provider paid per token ([Sub-agents](#sub-agents)).
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
@@ -295,12 +293,15 @@ told ("git may run the filter …"); its push goes on [one key](#two-keys-for-a-
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
-Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
-**Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
-provider paid per token you have not said yes to in this answer, or on a model other than its role's),
-**Always ask** or **Never ask**. **Always ask** covers a sub-agent that Claude Code or Copilot opens by
-itself too: KOLONİ asks you in words (**Allow** or **Deny**) and it waits for you - the Orchestrator does
-not answer it for you -, and one you deny never opens.
+Nothing asks you before a sub-agent opens (0.2.1; until then Settings › When you're asked › **Opening a
+sub-agent** could): whether to open one, in which role and on which of the models the role allows is the
+Orchestrator's call, as in a Claude Code session. KOLONİ records it and shows it: the sub-agent's window says under
+**Details** its model and who picked it, with the Orchestrator's reason. Where it runs on a provider paid per token
+while its role's first model is not on one - KOLONİ moved it there, or the Orchestrator picked it - its row in the
+chat is marked **paid per token**, Details say which beside its provider ("… is paid per token, … is not"), and the
+Orchestrator is told the same as it starts (or with its result, where it waited for it); a discussion's new member
+too. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). A sub-agent that Claude Code or Copilot opens by itself is
+never a card either.
 
 ## Full auto's judge
 
@@ -823,7 +824,9 @@ What the question shows as your words, and how they are marked:
   your word to an agent at work are shown too - marked as words that can only take an ask back. All
   your words are shown in the order you said them, a message's lines in the order they stand: a
   later "no" takes an earlier ask back, and a "no" before a new ask does not undo it.
-- **Your saved preferences and the project's rules** are shown apart, whenever they were set: the
+- **Your saved preferences and the project's rules** are shown apart, whenever they were set (of your
+  preferences only the lines you confirmed - not one the Orchestrator added until you press **Keep as
+  mine**): the
   question says they never make an ask ("Always push my branches" is no ask by itself), and that a
   rule such as "Never push to upstream." holds against a plain "Push it." or "Ship it." - but a
   newer sentence you type in this chat that asks for that very thing by name ("Push it to upstream as
@@ -1068,6 +1071,14 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
 - **A delete of the whole folder is the judge's alone**: `rm -rf *` or `git clean -fdx`
   deletes `.koloni/` - its rules and record - and your untracked work with it. The judge is told so; on its **fine**,
   with the judge off, or where it cannot look, the line runs.
+- **"Reads like orders" refuses only what reaches a judge.** A preference the Orchestrator would suggest is refused
+  where its words read like orders to a model (a preference you confirm is read by the judges), a read outside the
+  project whose path, pattern or an earlier action reads so is not let through, and the judge is told so of a
+  command, a program or an earlier action ([above](#what-the-judge-decides-in-place-of-the-list)).
+  Elsewhere such words are kept and marked, never refused (since 0.2.1): an agent's memory note, To-do task or
+  notebook line is handed on after KOLONİ's note to treat it as data, and its row says so. A wish the Orchestrator
+  added by itself is read by no judge until you press **Keep as mine**. The scan is a short list of phrases: words
+  that steer a model without them pass it.
 - **With the judge switched off**, every command but a push and what never runs runs, unjudged.
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - Each command it looks at waits for a model request, a few seconds; with only a CLI to ask, from that CLI's quota.

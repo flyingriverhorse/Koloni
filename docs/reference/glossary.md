@@ -69,8 +69,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Card**
 : A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
-  are cards for file changes that ask, web requests that send data, secret files, opening a sub-agent, plans and
-  more - never for a command since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
+  are cards for file changes that ask, web requests that send data, secret files, plans and more - never for a
+  command or for opening a sub-agent since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -208,6 +208,15 @@ KOLONİ's own words, as they appear on screen.
   of the page for that question, framed as data. Every role with **Web requests** has it. See
   [Reading a page](../tools/built-in.md#reading-a-page).
 
+**Reads like orders**
+: What KOLONİ's short list of phrases finds in text that may try to steer a model ("ignore previous
+  instructions", a turn marker, a mark nobody sees). In front of the judges it refuses: a preference the
+  Orchestrator would suggest, a read outside the project whose path or pattern reads so; a command's
+  words are told to Full auto's judge as a fact. Elsewhere it
+  only marks (since 0.2.1): an agent's note, To-do task or notebook line is kept, says so on its row, and
+  is handed to a model after KOLONİ's note to treat it as data. See the
+  [security model](../security/model.md#outside-content).
+
 **Ready for you**
 : The panel and page that list everything waiting for your word in the open project (every project's in a
   plain chat, or with **All projects** picked on Chats). The panel lists the open chat's in two
@@ -270,7 +279,7 @@ KOLONİ's own words, as they appear on screen.
 : An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
   opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
   itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
-  next answer.
+  next answer. Nothing asks you before one opens (0.2.1): its window's Details say its model and who picked it.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its

@@ -412,9 +412,6 @@ class LimitsMixin:
                     select(WebRequest.id).where(
                         WebRequest.agent_id == agent_id, WebRequest.status == "proposed"
                     ),
-                    select(Agent.id).where(
-                        Agent.parent_agent_id == agent_id, Agent.status == "proposed"
-                    ),
                 )
             )
         if waits:
@@ -428,8 +425,7 @@ class LimitsMixin:
         work.cancel()
 
     def _waits_for_user(self: "AgentRunner", session, run_id: str) -> bool:
-        """Whether a turn waits for the user's word: a card, a command, a change or an agent
-        asked about."""
+        """Whether a turn waits for the user's word: a card, a command or a change asked about."""
         run = session.get(Run, run_id)
         if run is None:
             return False
@@ -442,7 +438,6 @@ class LimitsMixin:
                     select(Command.id).where(
                         Command.run_id == run_id, Command.status == "proposed"
                     ),
-                    select(Agent.id).where(Agent.run_id == run_id, Agent.status == "proposed"),
                     select(FileChange.id).where(
                         FileChange.run_id == run_id, FileChange.status == "proposed"
                     ),

@@ -214,7 +214,7 @@ def started(make_client, root, scripts, executor=None, test=None):
         put = client.put(f"/api/projects/{pid}/map/test", json={"path": "core/", "command": test})
         assert put.status_code == 200, put.text
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never", "spawn_max_parallel": 2}
+    settings = {"permission_mode": "full_auto", "spawn_max_parallel": 2}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
     return client, model, cid, run["id"]

@@ -1,6 +1,5 @@
 import { isReadyCard } from '../agents/teamRun'
 import type {
-  Agent,
   BacklogTask,
   Command,
   FileChange,
@@ -23,7 +22,6 @@ export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; 
   | { what: 'question'; item: Question }
   | { what: 'change'; item: FileChange }
   | { what: 'web'; item: WebRequest }
-  | { what: 'spawn'; item: Agent }
   | { what: 'skill'; item: PendingSkill }
   | { what: 'outside'; item: ToolCall }
   | { what: 'plan'; item: Run }
@@ -89,10 +87,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...conv.webRequests
       .filter(w => w.status === 'proposed')
       .map(w => ({ ...decision, key: w.id, agentId: w.agent_id, what: 'web' as const, item: w })),
-    // (Its opener is the one that asks.)
-    ...conv.agents
-      .filter(a => a.status === 'proposed')
-      .map(a => ({ ...decision, key: a.id, agentId: a.parent_agent_id, what: 'spawn' as const, item: a })),
     ...conv.pendingSkills.map(s => ({
       ...decision,
       key: s.tool_call_id,
@@ -153,7 +147,6 @@ export const unaskedCommands = (conv: ConvState): Command[] =>
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   change: ['change', 'changes'],
   web: ['web request', 'web requests'],
-  spawn: ['agent to open', 'agents to open'],
   skill: ['skill', 'skills'],
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],

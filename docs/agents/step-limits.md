@@ -47,8 +47,9 @@ Like every agent, it counts no steps. What stops it:
   at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
   such an answer waits for. They hold only an agent that works on after the answer
   ([below](#when-an-agent-moves-nothing));
-- money and tokens, where you set them: the token limit for a message, the Lead role's **At most this
-  many tokens**, KOLONİ's monthly budget;
+- tokens, where you set them: the token limit for a message, the Lead role's **At most this many
+  tokens** (KOLONİ's monthly budget is checked before a new message and before a woken answer, not
+  in the middle of one);
 - **Stop**.
 
 An answer has no clock that ends it, and no card asks you whether it should go on: **Stop** ends it.

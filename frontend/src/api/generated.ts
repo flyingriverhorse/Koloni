@@ -52,26 +52,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agent_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve Agent
-         * @description Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
-         */
-        post: operations["approve_agent_api_agents__agent_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/agents/{agent_id}/compact": {
         parameters: {
             query?: never;
@@ -175,26 +155,6 @@ export interface paths {
         get: operations["raw_stream_api_agents__agent_id__raw_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agents/{agent_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject Agent
-         * @description Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
-         */
-        post: operations["reject_agent_api_agents__agent_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4869,6 +4829,8 @@ export interface components {
             nano_aiu: number | null;
             /** Output Tokens */
             output_tokens: number | null;
+            /** Paid */
+            paid: string | null;
             /** Parent Agent Id */
             parent_agent_id: string | null;
             /** Premium Requests */
@@ -5042,11 +5004,6 @@ export interface components {
             search_order: "builtin" | "cli";
             /** Search Url */
             search_url: string | null;
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
             /** Spawn Max Agents */
             spawn_max_agents: number;
             /** Spawn Max Depth */
@@ -5105,8 +5062,6 @@ export interface components {
             search_order?: ("builtin" | "cli") | null;
             /** Search Url */
             search_url?: string | null;
-            /** Spawn Approval */
-            spawn_approval?: ("auto" | "always" | "never") | null;
             /** Spawn Max Agents */
             spawn_max_agents?: number | null;
             /** Spawn Max Depth */
@@ -5150,6 +5105,8 @@ export interface components {
             kept_in?: ("project" | "all") | null;
             /** Model Id */
             model_id: string | null;
+            /** Not Own */
+            not_own?: string | null;
             /** Provider Name */
             provider_name: string;
             /** Quote */
@@ -5273,9 +5230,8 @@ export interface components {
         };
         /**
          * BacklogPoOut
-         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
-         *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-         *     read like orders (`injection` alone).
+         * @description A Scout's follow-up kept before 0.2.0 (still the user's to add, OK or change), one add_task
+         *     proposed until k-sozler for words that read like orders, and add_task's / change_task's own.
          */
         BacklogPoOut: {
             /** Added By */
@@ -8189,6 +8145,11 @@ export interface components {
             given_unasked: boolean;
             /** Id */
             id: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;
@@ -9223,6 +9184,13 @@ export interface components {
              * @default []
              */
             unconfirmed: string[];
+            /**
+             * Unconfirmed Heard
+             * @default {}
+             */
+            unconfirmed_heard: {
+                [key: string]: string;
+            };
         };
         /** ProjectOut */
         ProjectOut: {
@@ -10531,6 +10499,11 @@ export interface components {
             at: string;
             /** By */
             by: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             /** Kind */
             kind: string;
             /** Text */
@@ -11152,37 +11125,6 @@ export interface operations {
             };
         };
     };
-    approve_agent_api_agents__agent_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     compact_agent_api_agents__agent_id__compact_post: {
         parameters: {
             query?: never;
@@ -11325,37 +11267,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RawOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_agent_api_agents__agent_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentOut"];
                 };
             };
             /** @description Validation Error */

@@ -245,7 +245,7 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
             "Coder 2": [asks("B_KEY"), text("B done")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
 
     def pending(s):
         return [

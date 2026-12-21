@@ -8,7 +8,6 @@ from alembic import command
 
 from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.llm.model_client import ModelUnavailable
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
@@ -341,32 +340,28 @@ def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_di
     client, model = make_client(
         [
             spawn("Reviewer"),
+            text("r"),
             step(
                 call("message_agent", {"to": "Nobody", "message": "hi"}, "a"),
                 call("message_agent", {"to": " lead ", "message": "hi"}, "b"),
                 call("message_agent", {"to": "Reviewer", "message": "  "}, "c"),
                 call("message_agent", {"to": "Reviewer", "message": "x" * 8001}, "d"),
-                call("message_agent", {"to": "Reviewer", "message": "hi"}, "e"),
                 # (G81: the name given as `name` - the error says where it goes; no alias)
                 call("message_agent", {"name": "Reviewer", "message": "hi"}, "f"),
             ),
             text("done"),
         ]
     )
-    cid, _ = begin(client, project_dir, spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert client.post(f"/api/agents/{kid['id']}/reject").status_code == 200
+    cid, _ = begin(client, project_dir)
     snap = wait_terminal(client, cid)
     results = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert "no agent named Nobody" in results[0] and "nobody can be reached" in results[0]
+    assert "no agent named Nobody" in results[0] and "You can reach: Reviewer" in results[0]
     assert "cannot message yourself" in results[1]
     assert "missing required argument: message" in results[2]
     assert "at most 8000 characters" in results[3]
-    assert "Reviewer cannot be messaged by you" in results[4]
-    assert "never ran" in results[4]  # it was declined
     named = "missing required argument: to - the agent's name goes in to, not in name"
     assert [one for one in results if one.endswith(named)], results
-    assert [c["kind"] for c in snap["channel_messages"]] == ["task"]
+    assert [c["kind"] for c in snap["channel_messages"]] == ["task", "report"]
     assert not [m for m in snap["messages"] if m["role"] == "agent"]
 
 

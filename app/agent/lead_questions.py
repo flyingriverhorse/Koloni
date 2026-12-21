@@ -684,15 +684,10 @@ def waits(runner: AgentRunner, agent_id: str) -> str | None:
     return WAITS.format(question=_data(asked.text)) if asked else None
 
 
-def told_now(runner: AgentRunner, ctx: Ctx, child_id: str, name: str, told: str) -> str:
+def told_now(runner: AgentRunner, ctx: Ctx, child_id: str, told: str) -> str:
     """`_cli_call`'s answer where its wait for `child_id` ended: what it was told as it began, and
-    who asks (`asks_below`) - "started", not "proposed", where its card was approved since."""
-    from app.agent.spawn_mixin import SPAWN_PROPOSED, SPAWN_STARTED  # (it imports this)
-
-    asks = asks_below(runner, ctx, child_id)
-    if asks and told == SPAWN_PROPOSED.format(name=name):
-        told = SPAWN_STARTED.format(name=name)
-    return told + asks
+    who asks (`asks_below`)."""
+    return told + asks_below(runner, ctx, child_id)
 
 
 def asks_below(runner: AgentRunner, ctx: Ctx, child_id: str) -> str:

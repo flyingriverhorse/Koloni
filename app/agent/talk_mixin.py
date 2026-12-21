@@ -67,15 +67,17 @@ from app.workspace import Workspace, WorkspaceError, copies, project_map, views
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# A message of the agent it works for, into a CLI's turn (a user line): not the user's.
-# add_task's and change_task's words scanned for orders (`injection.scan`), and where the warning
-# says they were.
+# add_task's, change_task's and assess_task's words scanned for orders (`injection.scan`): the task
+# is added or changed all the same, marked (`backlog`), and the warning says where they were.
 PROPOSAL_WORDS = ("title", "detail", "criteria", "story", "evidence")
-WHERE = "a task proposed for the To-do list"
-CHANGED = "a change to a task of the To-do list"
-ASSESSED = "an assessment of a task of the To-do list"
+WHERE = {
+    "add_task": "a task added to the To-do list",
+    "change_task": "a change to a task of the To-do list",
+    "assess_task": "an assessment of a task of the To-do list",
+}
 
 
+# A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
 SENT_WHILE_IT_WORKS = (
@@ -586,11 +588,7 @@ class TalkMixin:
 
     def _message_why_not(self: "AgentRunner", known: Ctx) -> str:
         """Why an agent of this turn cannot be messaged now, as its sender is told."""
-        with self._factory() as session:
-            state = session.get_one(Agent, known.agent_id).status
-        if state in ("proposed", "rejected"):
-            why = "it never ran"
-        elif known.agent_id in self._halted:
+        if known.agent_id in self._halted:
             why = "it was stopped, and it takes no next step"
         elif not getattr(known.model, "collaborates", True):
             # A CLI with none of KOLONİ's tools: nothing reaches it while it works.
@@ -986,21 +984,15 @@ class TalkMixin:
     def _backlog(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """read_backlog, add_task, change_task or assess_task on the backlog of the
         conversation's project (`app.todo.backlog`, whose functions bear the tools' names)."""
-        # A task whose words read like orders is proposed on a card marked so, a change of such
-        # words not made - and the user warned either way.
-        # (an assessment too: later agents read it with the task)
+        # Words that read like orders: the task is added or changed all the same, marked on it
+        # (`orders`: the page and read_backlog show it) - and the user warned. (An assessment too:
+        # later agents read it with the task.)
         words = ("text",) if name == "assess_task" else PROPOSAL_WORDS
         orders = (
             injection.scan("\n".join(str(args.get(key) or "") for key in words))
             if name != "read_backlog"
             else []
         )
-        if orders and name != "add_task":
-            where = ASSESSED if name == "assess_task" else CHANGED
-            injection.warn(
-                self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", where
-            )
-            raise ToolError(backlog.NOT_CHANGED)
         by = backlog.ORCHESTRATOR if not ctx.depth else _named(ctx.name or ctx.role)
         with self._factory() as session:
             try:
@@ -1008,16 +1000,25 @@ class TalkMixin:
                 said = (
                     backlog.add_task(session, project_id, args, ctx.cid, orders, by)
                     if name == "add_task"
-                    else backlog.change_task(session, project_id, args, by, ctx.cid)
+                    else backlog.change_task(session, project_id, args, by, ctx.cid, orders)
                     if name == "change_task"
-                    else getattr(backlog, name)(session, project_id, args)
+                    else backlog.assess_task(session, project_id, args, orders)
+                    if name == "assess_task"
+                    else backlog.read_backlog(session, project_id, args)
                 )
             except backlog.Refused as exc:
                 raise ToolError(str(exc)) from None
             session.commit()
         if orders:
             injection.warn(
-                self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", WHERE
+                self._factory,
+                self.bus,
+                ctx.cid,
+                ctx.run_id,
+                ctx.agent_id,
+                orders,
+                "agent",
+                WHERE[name],
             )
         if name != "read_backlog":
             announce(self._factory, self.bus, project_id, "backlog.changed")

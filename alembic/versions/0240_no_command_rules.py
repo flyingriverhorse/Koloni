@@ -5,10 +5,10 @@ No card has made a rule since 0.2.1, yet the rows kept let a command by without 
 judge's card not to ask about again). Both are dropped with what they held: a command one covered
 is read like any other.
 
-Going back makes both tables again as 0237 had them, empty.
+Going back makes both tables again as 0239 had them, empty.
 
 Revision ID: 0240
-Revises: 0237
+Revises: 0239
 """
 
 import sqlalchemy as sa
@@ -16,7 +16,7 @@ from alembic import op
 
 revision = "0240"
 # (Written on the k-eski-kural branch: re-chain after main's newest at its merge.)
-down_revision = "0237"
+down_revision = "0239"
 branch_labels = None
 depends_on = None
 

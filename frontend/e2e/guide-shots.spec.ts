@@ -797,7 +797,6 @@ test.describe('Candidates from the chat (0.1.12)', () => {
   test("two candidates on their branches, and KOLONİ's order of them", async ({ page }) => {
     // (0.2.0: ordinary agents, each on a git branch of its own - in a project that is a repository)
     const root = repoProject('shots-54')
-    await setProject(page, { spawn_approval: 'never' }, root)
     const cid = await openFreshConversation(page, { leadWrites: false, root })
     const patched = await page.request.patch(`/api/conversations/${cid}`, {
       data: { permission_mode: 'full_auto' },
@@ -817,7 +816,6 @@ test.describe('Candidates from the chat (0.1.12)', () => {
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
   // (0.2.0, as 92: the Coder goes on after the answer on a git branch of its own - in a project that is a repository)
   const root = repoProject('shots-92')
-  await setProject(page, { spawn_approval: 'never' }, root)
   const id = await openFreshConversation(page, { root })
   await page.request.patch(`/api/conversations/${id}`, { data: { permission_mode: 'full_auto' }, headers: OWN })
   // (exact: At work in this chat is a region too)

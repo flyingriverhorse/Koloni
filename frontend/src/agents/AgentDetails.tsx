@@ -11,7 +11,7 @@ import { AgentSteps, stepsOf } from './AgentSteps'
 import { Fold, many } from './agentParts'
 import { CopyRaw } from './CopyRaw'
 import { LET_THROUGH, letThrough } from './ownWork'
-import { ToolChips } from './SpawnApproval'
+import { ToolChips } from './DecisionCard'
 
 /** What a reason on record is said as: a sub-agent's tier, else its model's. */
 const whyLabel = (depth: number) => (depth > 0 ? 'why this tier' : 'why this model')
@@ -68,6 +68,7 @@ export function AgentDetails({ state, agent, memory, providers, open, onToggle, 
           MCP servers: <span className="mono">{agent.mcp.join(', ')}</span>
         </p>
       )}
+      <LeftOut agent={agent} />
       {agent.provider_mode === 'reads' && (
         <p role="note" className="muted provider-note">
           Reads only{letThrough(state, agent.id) && LET_THROUGH}: on this provider it works with the CLI’s own tools,
@@ -119,7 +120,10 @@ function ModelFacts({ state, agent, providers }: { state: ConvState; agent: Agen
         <ChosenBy state={state} agent={agent} />
       </dd>
       <dt>Provider</dt>
-      <dd className="mono">{agent.provider_name ?? 'unknown'}</dd>
+      <dd className="mono">
+        {agent.provider_name ?? 'unknown'}
+        {paidLine(agent)}
+      </dd>
       <dt>Id</dt>
       <dd className="mono">{agent.id}</dd>
       <dt>Depth</dt>
@@ -139,6 +143,21 @@ function ModelFacts({ state, agent, providers }: { state: ConvState; agent: Agen
     </dl>
   )
 }
+
+/** The skills of its role an agent is not given, each with why (K-skill-uyum; on its spawn card before 0.2.1). */
+export function LeftOut({ agent }: { agent: Agent }) {
+  const leftOut = Object.entries(agent.skills?.left_out ?? {})
+  return (
+    leftOut.length > 0 && (
+      <p className="muted provider-note">
+        Skills: {leftOut.map(([name, why]) => `${name} (${why})`).join(', ')} left out
+      </p>
+    )
+  )
+}
+
+/** KOLONİ's fact of a provider paid per token, beside the provider: not the opener's words, apart from its reason. */
+const paidLine = (agent: Agent) => (agent.paid ? ` · ${agent.paid}` : '')
 
 /** Who chose its model, and why. */
 function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {

@@ -348,23 +348,16 @@ test('Memory and web › More: what knowledge from a repository or a folder read
   expect(put).not.toHaveBeenCalledWith('/knowledge-limits', { max_files: expect.anything() })
 })
 
-test('When you’re asked and Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
+test('Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
   server()
   act(() => useSettings.setState({ settings: { ...appSettings, discussion_budget: 200000 } }))
   const patch = vi
     .spyOn(api, 'patch')
     .mockImplementation(async (_path, body) => ({ ...useSettings.getState().settings, ...(body as object) }) as never)
   render(<Settings {...base} project={project} />)
+  // (0.2.1: no card asks before a sub-agent opens - When you're asked has no row for it)
   await userEvent.click(levels().getByRole('button', { name: /^When you’re asked/ }))
-  expect(screen.getByLabelText('Opening a sub-agent')).toHaveValue('auto')
-  // Never asking is said in sight: it holds in every chat (0.1.11: the app's).
-  const own = 'Sub-agents open on their own, in every chat.'
-  expect(screen.queryByText(own)).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Never ask')
-  expect(screen.getByText(own).closest('.hint')).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Always ask')
-  await userEvent.click(save())
-  expect(patch).toHaveBeenLastCalledWith('/settings', { spawn_approval: 'always' })
+  expect(screen.queryByLabelText('Opening a sub-agent')).toBeNull()
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await openMore()
   const depth = screen.getByLabelText('Sub-agent levels')

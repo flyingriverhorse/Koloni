@@ -941,7 +941,7 @@ def test_an_agent_with_a_server_is_told_once_that_its_tools_need_full_paths(
     server(client, tmp_path, free=True)
     give(client, "Lead", "fake")
     give(client, "Reviewer", "fake")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     reviewer = next(a for a in snap["agents"] if a["name"] == "Reviewer")
     # on its record; and its call was no reason for a working copy
@@ -1219,7 +1219,7 @@ def test_a_turn_taken_to_answer_has_no_servers_tool(make_client, wait_run, proje
     _made, record, _ = server(client, tmp_path, free=True)
     give(client, "Lead", "fake")  # (a sub-agent's are within its lead's)
     give(client, "Coder", "fake")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     asks.wait_partial()  # (the Tester asks once the Coder has finished)
     until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=LONG)
     asks.release()

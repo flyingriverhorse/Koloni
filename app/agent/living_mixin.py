@@ -292,8 +292,8 @@ class LivingMixin:
 
     def _in_project(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
         """Whether an agent the Orchestrator opened on a branch works in the project itself: as
-        its copy is - made before its opener hears it began (`_see_through`) -, or, its card still
-        waiting for the user's yes, as the turn began (`_git_holds`): one whose branch then cannot
+        its copy is - made before its opener hears it began (`_see_through`) -, or, its copy not
+        made yet, as the turn began (`_git_holds`): one whose branch then cannot
         be made after its answer is over is stopped before its first write (`_no_copy_lives`)."""
         if child.agent_id not in self._branch_only:
             return False
@@ -923,6 +923,7 @@ class LivingMixin:
         self._placed.discard(agent_id)
         self._slot_lent.discard(agent_id)
         self._went_on.discard(agent_id)
+        self._heard_started.discard(agent_id)
         self._asks.pop(agent_id, None)
         self._out.pop(agent_id, None)
         self._away.discard(agent_id)
@@ -956,7 +957,6 @@ class LivingMixin:
         self._doors.pop(agent_id, None)
         self._heard_later.pop(agent_id, None)
         self._read_first.pop(agent_id, None)
-        self._paid_asked.pop(agent_id, None)
 
     def _forget_run(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`_forget_turn`'s part: what the turn itself held, once nothing of it is at work."""
@@ -974,8 +974,6 @@ class LivingMixin:
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
         self._noted_said.pop(run_id, None)
-        for key in [key for key in self._paid_word if key[0] == run_id]:
-            del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:
             making.cancel()  # (its thread runs on; what it finds is not kept for the turn)
         self._git_clis.pop(run_id, None)

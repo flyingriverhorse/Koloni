@@ -41,7 +41,7 @@ def begin(make_client, project_dir, scripts, executor=None, mode="full_auto", no
             client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).status_code == 200
         )
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": mode, "spawn_approval": "never"}
+    settings = {"permission_mode": mode}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
     return client, cid, run["id"]
@@ -178,7 +178,7 @@ def kept_at_close(settings_env, project_dir):
         client.headers["Origin"] = ORIGIN
         pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        settings = {"permission_mode": "full_auto"}
         assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
         until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], 3 * LONG)
@@ -439,7 +439,7 @@ def test_a_worktree_a_stop_left_with_no_card_goes_at_the_next_start(
         client.headers["Origin"] = ORIGIN
         pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        settings = {"permission_mode": "full_auto"}
         assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
         until_true(held._partial_seen.is_set, "the Coder at its step", scaled(3 * LONG))

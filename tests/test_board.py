@@ -189,40 +189,33 @@ def test_an_agent_writes_a_note_and_goes_on(make_client, wait_run, project_dir):
     wait_run(client, cid, run_id)
 
 
-def test_an_agent_waiting_for_approval_is_not_counted_as_at_work(
+def test_an_agent_in_line_for_a_place_is_handed_a_note_before_its_first_step(
     make_client, wait_run, project_dir
 ):
+    """(Before 0.2.1 shown with an agent held on its opening card.) Two opened at once under the
+    turn's one place: the first at work notes something; the one in line for the place is
+    counted at work, and handed the note before its first step."""
+    gate = Gate()
     client, model = make_client(
         {
-            "Lead": [
-                step(
-                    call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1"),
-                    call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s2"),
-                ),
-                text("done"),
-            ],
-            "Coder": [text("A done")],
-            "Reviewer": [post("hello.py is fine"), text("looked")],
+            "Lead": [SPAWN_BOTH, text("both done")],
+            "Coder": [gate.step(post("from the coder")), text("A done")],
+            "Tester": [gate.step(post("from the tester")), text("B done")],
         }
     )
-    # (Both asked about before they open - Always ask -; the Reviewer let open first.)
-    cid, run_id = begin(client, project_dir, spawn_approval="always")
-    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "proposed")
-    assert client.post(f"/api/agents/{ids(snap)['Reviewer']}/approve").status_code == 200
-    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed")
-    # the Coder is still a question to the user: nothing says it will ever take a step
-    assert statuses(snap)["Coder"] == "proposed"
-    (wrote,) = calls_named(snap, "post_note")
-    assert wrote["result"] == (
-        "noted: 1 other agent at work sees this at its next step, if it takes one. "
-        "Nobody replies to a note; go on with your own work."
-    )
-    assert snap["board_posts"][0]["read_by"] == []
-    # approved, it is at work like any other, and is handed the note before its first step
-    assert client.post(f"/api/agents/{ids(snap)['Coder']}/approve").status_code == 200
+    cid, run_id = begin(client, project_dir, spawn_max_parallel=1)
+    gate.wait_partial()  # (one has the place; the other waits in line for it)
+    until(client, cid, lambda s: sorted(statuses(s).values()) == ["queued", "running", "waiting"])
+    gate.release()
     snap = wait_run(client, cid, run_id)
-    assert shown(model.calls_of["Coder"][0], "hello.py is fine") == 1
-    assert ids(snap)["Coder"] in snap["board_posts"][0]["read_by"]
+    assert set(statuses(snap).values()) == {"completed"}
+    first, second = sorted(
+        ("Coder", "Tester"), key=lambda role: shown(model.calls_of[role][0], "from the")
+    )
+    note = {"Coder": "from the coder", "Tester": "from the tester"}[first]
+    assert shown(model.calls_of[second][0], note) == 1  # (handed before its first step)
+    (said,) = [c for c in snap["tool_calls"] if c["arguments"] == json.dumps({"text": note})]
+    assert "other agent" in said["result"] and "at work" in said["result"], said["result"]
 
 
 def test_a_note_has_a_length_and_a_turn_no_count_of_them(make_client, wait_run, project_dir):

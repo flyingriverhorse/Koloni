@@ -198,25 +198,6 @@ test('an agent’s window lists its sub-agents and selecting one reports it', as
   expect(onSelect).toHaveBeenCalledWith('kid')
 })
 
-test('a proposed sub-agent can be decided from the inspector', () => {
-  const state = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [
-      agent('r', 'running', { id: 'lead' }),
-      agent('r', 'proposed', { id: 'kid', parent_agent_id: 'lead', role_name: 'Coder', task: 't', depth: 1 }),
-    ],
-  })
-  render(
-    <Inspector
-      state={state}
-      selectedId="agent:kid"
-      onClose={() => {}}
-      renderSpawnApproval={a => <div>decide {a.role_name}</div>}
-    />,
-  )
-  expect(screen.getByText('decide Coder')).toBeInTheDocument()
-})
-
 test('requests name their agent', () => {
   const state = convState({
     ...family,
@@ -425,36 +406,6 @@ test("an agent on Alibaba's plan key whose quota is used up says when it comes b
     'href',
     ALIBABA_CONSOLE,
   )
-})
-
-test('a decided sub-agent’s card goes once it starts, also from a renderer that keys it by the agent (no key twice in one list)', () => {
-  const at = (status: 'proposed' | 'running') =>
-    convState({
-      runs: [run('r', 'running')],
-      agents: [
-        agent('r', 'running', { id: 'lead' }),
-        agent('r', status, { id: 'kid', parent_agent_id: 'lead', role_name: 'Coder', task: 't', depth: 1 }),
-      ],
-    })
-  const renderSpawnApproval = (a: { id: string; role_name: string }) => <div key={a.id}>decide {a.role_name}</div>
-  const { rerender } = render(
-    <Inspector
-      state={at('proposed')}
-      selectedId="agent:kid"
-      onClose={() => {}}
-      renderSpawnApproval={renderSpawnApproval}
-    />,
-  )
-  expect(screen.getByText('decide Coder')).toBeInTheDocument()
-  rerender(
-    <Inspector
-      state={at('running')}
-      selectedId="agent:kid"
-      onClose={() => {}}
-      renderSpawnApproval={renderSpawnApproval}
-    />,
-  )
-  expect(screen.queryByText('decide Coder')).not.toBeInTheDocument()
 })
 
 test('R160: while its own window is open the inspector does not show the agent a second time, and does again once it is closed', async () => {

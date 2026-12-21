@@ -4,7 +4,6 @@ comes from its tasks; it is done only by the user's word.
 (Never imports `app.todo.backlog`, which imports this.)"""
 
 import itertools
-import logging
 import os
 import re
 import unicodedata
@@ -32,7 +31,6 @@ from app.teams.team import quoted
 from app.todo import topics
 from app.workspace import in_trees
 
-log = logging.getLogger(__name__)
 PRIORITIES = ("high", "normal", "low")
 # A job's notebook (a kept session is no memory) - a story's, or
 # a task's of no story (a To-do task's chat, a night's job; `notebook_of`): short lines given at
@@ -467,15 +465,16 @@ def masked(text: str, pass_env: str | None) -> str:
 
 def _said(text: object, pass_env: str | None) -> str | None:
     """A note's words as the notebook keeps and gives them: on one line, masked, then cut to
-    NOTE_MOST (a secret cut first would no longer be seen); None for none, or for words that
-    read like orders (`injection.scan`, every rule: they go to models at every turn) - as they
-    came, before `one_line` makes a zero-width or soft hyphen a space that splits a phrase, and
-    as cut, where the cut ends a phrase. Cut to NOTE_MOST * 20 first (`_first_cut`)."""
-    came = str(text or "")
-    line = _masked_line(came, pass_env)[:NOTE_MOST]
-    if not line or injection.scan(came[:FIRST_CUT]) or injection.scan(line):
-        return None
-    return line
+    NOTE_MOST (a secret cut first would no longer be seen); None for none. Cut to NOTE_MOST * 20
+    first (`_first_cut`)."""
+    return _masked_line(str(text or ""), pass_env)[:NOTE_MOST] or None
+
+
+def _orders(came: object, line: str) -> list[str]:
+    """The rules of `injection.scan` (every rule: they go to models at every turn) a note's words
+    break - as they came, before `one_line` makes a zero-width or soft hyphen a space that splits a
+    phrase, and as kept, where the cut ends a phrase. A mark, never a refusal (k-sozler)."""
+    return sorted({*injection.scan(str(came or "")[:FIRST_CUT]), *injection.scan(line)})
 
 
 def _unseen(ch: str) -> bool:
@@ -524,8 +523,8 @@ def _masked_line(text: str, pass_env: str | None) -> str:
 
 def cut_note(text: object) -> str | None:
     """A note of the Hive keeper's draft as the page shows it: masked, then cut to NOTE_MOST (a
-    secret cut first would no longer be seen); None for none. It is read for orders as it is
-    added (`add_notes`): the user may change it before then."""
+    secret cut first would no longer be seen); None for none. It is marked where it reads like
+    orders as it is added (`add_notes`): the user may change it before then."""
     if not isinstance(text, str):
         return None
     return _masked_line(text, None).strip()[:NOTE_MOST] or None
@@ -540,20 +539,33 @@ def _notes(story: Book) -> list:
 
 
 def add_notes(
-    story: Book, notes: Sequence[tuple[str, str]], by: str, pass_env: str | None = None
+    story: Book,
+    notes: Sequence[tuple[str, str]],
+    by: str,
+    pass_env: str | None = None,
+    users: bool = False,
 ) -> int:
     """`notes` ((kind, text)) put in a job's notebook (a story's or a task's) by `by` - KOLONİ, an
     Orchestrator, the Hive keeper, an agent or the user (`from_board`): an unknown kind is a
-    result; each as `_said` keeps it, one that reads like orders left out (in the log); the
+    result; each as `_said` keeps it, an empty one left out, one not the user's own (`users`) that
+    reads like orders kept with the rules it breaks (`injection`: `_orders`, shown with it); the
     newest NOTEBOOK_MOST kept. How many went in."""
     at = now().isoformat()
     added = []
     for kind, text in notes:
         if (said := _said(text, pass_env)) is None:
-            log.info("notebook %s: a note by %s left out: empty, or read as orders", story.id, by)
             continue
         kind = kind if kind in NOTE_KINDS else "result"
-        added.append({"kind": kind, "text": said, "by": by, "at": at})
+        orders = [] if users else _orders(text, said)
+        added.append(
+            {
+                "kind": kind,
+                "text": said,
+                "by": by,
+                "at": at,
+                **({"injection": orders} if orders else {}),
+            }
+        )
     if added:
         story.notes = [*_notes(story), *added][-NOTEBOOK_MOST:]  # (replaced whole)
     return len(added)
@@ -660,19 +672,27 @@ def _given(note: object, before: datetime | None) -> bool:
 
 
 def notebook_text(story: Book, pass_env: str | None = None, before: datetime | None = None) -> str:
-    """The notebook (a story's or a task's) as a model is given it, each note quoted as data; ""
-    while it has none.
+    """The notebook (a story's or a task's) as a model is given it, each note quoted as data -
+    after `injection.NOTE` where it reads like orders (`_marked`); "" while it has none.
     Its rows are masked, read for orders and cut again here: one stored before they were is
     not trusted. `before`: only what was written before then - a turn's start, so that its
     Orchestrator is told the same at every step of it."""
     lines = [
         f"- {note['kind'] if note.get('kind') in NOTE_KINDS else 'result'} ({_whose(note)}): "
-        + quoted(said)
+        + _marked(note, said)
         for note in _notes(story)[-NOTEBOOK_MOST:]
         if _given(note, before) and (said := _said(note.get("text"), pass_env))
     ]
     head = NOTEBOOK if isinstance(story, Story) else TASK_NOTEBOOK
     return "\n".join([head, *lines]) if lines else ""
+
+
+def _marked(note: dict, said: str) -> str:
+    """A note's words quoted, after `injection.NOTE` where they read like orders - as kept
+    (`injection`), or as stored and as given now (`_orders`: one stored before it was marked) - but
+    for the user's own."""
+    orders = note.get("injection") or (note.get("by") != YOU and _orders(note.get("text"), said))
+    return f"{injection.NOTE} {quoted(said)}" if orders else quoted(said)
 
 
 def _whose(note: dict) -> str:
@@ -721,7 +741,8 @@ def notebook_of_run(session: Session, run: Run) -> Book | None:
 def from_board(session: Session, run: Run, by: str, text: str, agent: bool) -> str | None:
     """A note for the whole turn on its shared notebook (`AgentRunner._write_note`), in a job's turn
     (`notebook_of_run`): put in the job's notebook too, a "note" by `by`; an agent's (`agent`) at
-    most NOTES_PER_TURN a turn, the user's with no count; one that reads like orders is left out.
+    most NOTES_PER_TURN a turn, the user's with no count; one that reads like orders is kept,
+    marked (`add_notes`).
     Returns what its writer is told of it (not committed); None: a plain chat's turn, whose notebook
     is the turn's alone."""
     book = notebook_of_run(session, run)
@@ -739,9 +760,9 @@ def from_board(session: Session, run: Run, by: str, text: str, agent: bool) -> s
     if agent and len(this_turns) >= NOTES_PER_TURN:
         return f"not kept in this {what}'s notebook: it keeps {NOTES_PER_TURN} agents' notes a turn"
     if not add_notes(
-        book, [("note", text)], by, session.get_one(Project, book.project_id).pass_env
+        book, [("note", text)], by, session.get_one(Project, book.project_id).pass_env, not agent
     ):
-        return f"not kept in this {what}'s notebook: it reads like orders"
+        return f"not kept in this {what}'s notebook: it has no words"
     return f"kept in this {what}'s notebook too: its next turns are given it"
 
 
