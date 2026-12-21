@@ -219,7 +219,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
 
-  /** The first load: the folders and the chats, and the newest chat not put away opened (none: the first message makes a plain one). */
+  /** Load folders and chats, reopening the current chat on reload or the newest active chat otherwise. */
   loadProjects(): Promise<void>
   /** The open chat's main folder changed (null: no folder); with no chat yet, a new one there. Throws ApiError (409: why it may not). */
   setFolder(projectId: string | null): Promise<void>
@@ -292,7 +292,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   board: Board | null
   /** Every chat's board, of every folder and of none (slice 86a): what waits for the user anywhere. Read with the board. */
   everywhere: Board | null
-  loadBoard(source?: 'event'): Promise<void>
+  loadBoard(source?: 'background'): Promise<void>
   /** What is known of what is left of a provider's plan; `afresh` has it read now: Codex is asked, which starts it, or Claude Code runs one short turn. Throws ApiError. */
   limits(providerId: string, afresh: boolean): Promise<Limits>
   /** The status line command the user adds to their Claude Code settings to keep its reading fresh. Throws ApiError. */
@@ -566,6 +566,18 @@ const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
 const inChat = (state: AppStore) =>
   openChatId(state) ? `?conversation_id=${encodeURIComponent(openChatId(state) ?? '')}` : ''
 
+/** Only a reload resumes this browser history entry. A fresh visit opens the newest active chat. */
+function initialChat(conversations: ListedConversation[]) {
+  const navigation = globalThis.performance?.getEntriesByType?.('navigation')[0] as
+    PerformanceNavigationTiming | undefined
+  if (navigation?.type === 'reload') {
+    const id = history.state?.chat
+    const saved = conversations.find(c => c.id === id && !c.archived_at)
+    if (saved) return saved
+  }
+  return conversations.find(c => !c.archived_at)
+}
+
 export const useApp = create<AppStore>()((set, get) => {
   async function refreshConversations(): Promise<ListedConversation[]> {
     const asked = ++conversationsAsked
@@ -651,7 +663,7 @@ export const useApp = create<AppStore>()((set, get) => {
       boardDirty = true
       return
     }
-    void get().loadBoard('event')
+    void get().loadBoard('background')
     boardTimer = setTimeout(() => {
       boardTimer = undefined
       if (boardDirty) refreshBoardOnEvent()
@@ -1002,9 +1014,7 @@ export const useApp = create<AppStore>()((set, get) => {
       }
       // (A read of the list asked after this one keeps its answer.)
       set(asked === conversationsAsked ? { projects, conversations, loadError: null } : { projects, loadError: null })
-      // One put away is not where KOLONİ opens; with none, the first message makes a plain chat (slice 86a).
-      // shortcut: it opens on the newest chat, not the tab open last, so a closed tab of the newest comes back; open the last tab's if that is missed.
-      const first = conversations.find(c => !c.archived_at)
+      const first = initialChat(get().conversations)
       // Ready (the page drawn) once that chat is open: a message box shown before would keep what is typed as a new chat's draft, gone when the chat opens.
       try {
         if (first) await get().openConversation(first.id)
@@ -1219,9 +1229,9 @@ export const useApp = create<AppStore>()((set, get) => {
     async loadBoard(source) {
       boardDirty = false
       const asked = ++boardAsked
-      // An explicit read or poll supersedes all earlier requests immediately. During a stream
-      // of events only a newer answer supersedes an older one, so slow boards keep moving.
-      if (source !== 'event') boardFloor = everywhereFloor = asked
+      // An explicit read supersedes earlier requests immediately. For events and polls
+      // only a newer answer supersedes an older one, so slow boards keep moving.
+      if (source !== 'background') boardFloor = everywhereFloor = asked
       // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
       void api.get<Board>('/board').then(
         board => {

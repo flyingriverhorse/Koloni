@@ -322,7 +322,7 @@ export function App() {
   // What waits for you in every conversation of every folder (the rail's badge, the bell): read again.
   useEffect(() => {
     // (Not while the tab is out of sight: the first read after it comes back says what changed.)
-    const timer = setInterval(() => document.hidden || void useApp.getState().loadBoard(), BOARD_POLL_MS)
+    const timer = setInterval(() => document.hidden || void useApp.getState().loadBoard('background'), BOARD_POLL_MS)
     return () => clearInterval(timer)
   }, [])
 

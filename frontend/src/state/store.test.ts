@@ -1083,6 +1083,35 @@ test('KOLONİ opens on the newest chat not archived, of any folder or of none, a
   }
 })
 
+test.each([
+  ['reload', 'b', 'b'],
+  ['reload', 'archived', 'a'],
+  ['reload', 'deleted', 'a'],
+  ['navigate', 'b', 'a'],
+  ['back_forward', 'b', 'a'],
+])('on %s with %s in browser history the page opens %s', async (type, chat, expected) => {
+  const prior = history.state
+  const read = vi.mocked(fetch).getMockImplementation()!
+  const list = [
+    { ...conversation, id: 'a' },
+    { ...conversation, id: 'b' },
+    { ...conversation, id: 'archived', archived_at: '2026-10-17T08:00:00Z' },
+  ]
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    url === '/api/conversations' ? new Response(JSON.stringify(list)) : read(url, init),
+  )
+  vi.stubGlobal('performance', { getEntriesByType: (name: string) => (name === 'navigation' ? [{ type }] : []) })
+  history.replaceState({ chat }, '')
+  try {
+    await useApp.getState().loadProjects()
+    expect(useApp.getState().conv?.conversation.id).toBe(expected)
+    expect(history.state.chat).toBe(expected)
+  } finally {
+    history.replaceState(prior, '')
+    vi.unstubAllGlobals()
+  }
+})
+
 test('the page is ready only once the newest chat is open: a message typed before would be kept for a new chat and lost', async () => {
   let open = () => {}
   const held = new Promise<void>(go => (open = go))
@@ -1435,6 +1464,27 @@ test('slow boards advance during continuous changes and never roll back on out-o
   answers[5]()
   await vi.advanceTimersByTimeAsync(0)
   expect(shown()).toEqual([3, 3])
+})
+
+test('a background poll that takes longer than the interval can still update both boards', async () => {
+  useApp.setState({ projectId: 'p' })
+  let running = 1
+  vi.mocked(fetch).mockImplementation(async () => {
+    const body = JSON.stringify({ running, conversations: [] })
+    await new Promise(resolve => setTimeout(resolve, 6000))
+    return new Response(body)
+  })
+  const first = useApp.getState().loadBoard('background')
+  await vi.advanceTimersByTimeAsync(5000)
+  running = 2
+  const second = useApp.getState().loadBoard('background')
+  await vi.advanceTimersByTimeAsync(1000)
+  await first
+  const shown = () => [useApp.getState().everywhere?.running, useApp.getState().board?.running]
+  expect(shown()).toEqual([1, 1])
+  await vi.advanceTimersByTimeAsync(5000)
+  await second
+  expect(shown()).toEqual([2, 2])
 })
 
 test('switching chats and resetting the store discard pending board refreshes', async () => {
