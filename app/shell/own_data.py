@@ -38,6 +38,7 @@ from app.config import REPO_ROOT
 from app.shell import taken
 from app.shell.commands import _ENCODED, _PARTS, runs_another
 from app.workspace import far_or_device, home_of
+from app.workspace.browser_profile import browser_own
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
 # and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
@@ -453,7 +454,8 @@ def _interpreters() -> frozenset[str]:
     more of KOLONİ than a bare `python` on a PATH that holds it does (what it then runs is read
     as any line) - its venv's other files stay KOLONİ's own."""
     found = {sys.executable, getattr(sys, "_base_executable", "") or sys.executable}
-    return frozenset(_plain(form) for one in found for form in (one, os.path.realpath(one)))
+    plain = {_plain(form) for one in found for form in (one, os.path.realpath(one))}
+    return frozenset({*plain, *(one.removesuffix(".exe") for one in plain)})  # (as typed, too)
 
 
 def _first(landed: str, top: str) -> str | None:
@@ -468,13 +470,16 @@ def kept(
 ) -> bool:
     """Whether an absolute path is KOLONİ's own beyond its data (`held`): in its code folder or
     one of its runtime roots - the folder itself only where `itself` (named by its full path:
-    `git -C <checkout>`, never a word that is its name). Not a working copy there (`_WORKS_IN`),
-    nor, where the line works in such a folder itself (`root`: KOLONİ's e2e project in its
-    runtime root, a copy), a path in the same folder of it as the line. By its words; a link is
-    the caller's (`command_facts._lands_in_own`)."""
+    `git -C <checkout>`, never a word that is its name) - or in its agents' browser profile, in any
+    project's `.koloni` (`browser_own`: cookies and saved logins). Not a working copy there
+    (`_WORKS_IN`), nor, where the line works in such a folder (`root`: KOLONİ's e2e project in
+    its runtime root, a copy), a path in the same folder of it as the line. By its words; a link is
+    the caller's (`command_facts._lands_in_data`)."""
     landed = _plain(path)
     if landed in _interpreters():
         return False
+    if browser_own(landed.split("/")):
+        return True
     here = _plain(os.path.abspath(root)) if root is not None else None
     roots = _roots(_configured(runtime))
     for top in (*_code(), *roots):
@@ -497,12 +502,14 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     data folder, by the same machinery."""
     configured = _configured(runtime)
     really: dict[str, str] = {}
-    for _part, _word, spelt, landed in _places(
+    for part, _word, spelt, landed in _places(
         line, root, configured or str(REPO_ROOT / "runtime"), really
     ):
         if landed is None or spelt == "\\":  # (sh's escape of a `;`, never cmd's drive top)
             continue
         whole = bool(spelt) and os.path.isabs(spelt.translate(_UNMARKS))
+        if _plain(landed).endswith("/.koloni/browser") and _WHOLE.search(part):
+            return True  # (the profiles' own folder taken whole: `grep -r x .koloni/browser`)
         if kept(landed if spelt else _really(landed, really), runtime, root, whole):
             return True
     return False

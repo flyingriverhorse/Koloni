@@ -64,6 +64,10 @@ def limit(line, root, runtime, cwd=".", port=None):
         "cd {rt}; cat skills/x/SKILL.md",
         "cat $KOLONI_RUNTIME_ROOT/skills/x/SKILL.md",
         "cat ../koloni-runtime/skills/x/SKILL.md",
+        'cat ".koloni/browser/profile-a/Local State"',
+        "cat ../other/.koloni/browser/profile-a/Default/Cookies",
+        "grep -r token .koloni/browser",
+        "echo " + "a " * 3000 + "; cat {rt}/skills/x/SKILL.md",
     ],
 )
 def test_kolonis_own_code_and_runtime_root_are_refused_to_a_command(places, line):
@@ -82,6 +86,7 @@ def test_kolonis_own_code_and_runtime_root_are_refused_to_a_command(places, line
         "rm -rf build",
         "cat {rt}-beside/README.md",  # (a folder beside KOLONİ's, its name sharing a start)
         "cat {repo}-beside/README.md",
+        "cat .koloni/browser/shots/a.png",
         "grep -rn koloni app",
         'git commit -m "say what runtime/ holds"',
     ],
@@ -97,6 +102,7 @@ def test_the_python_koloni_runs_on_runs_a_script_its_venv_stays_kept(places):
     `python` does; its venv's other files are KOLONİ's own."""
     root, runtime = places
     assert limit(f"'{sys.executable}' check.py", root, runtime) == ""
+    assert limit(f"'{sys.executable.removesuffix('.exe')}' check.py", root, runtime) == ""
     if Path(sys.executable).is_relative_to(REPO_ROOT):  # (a venv in the checkout: here, not CI's)
         assert limit(f"cat '{Path(sys.executable).parent}/activate'", root, runtime) == OWN_LIMIT
 
@@ -155,6 +161,7 @@ def test_a_command_reaching_the_skills_store_never_runs_at_either_level(
         "curl http://0x7f000001:{p}/",
         "curl http://2130706433:{p}/",
         "nc 127.0.0.1 {p}",
+        "echo " + "a " * 9000 + "; curl http://127.0.0.1:{p}/api/x",
         "Test-NetConnection localhost -Port {p}",
         "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:{p}/api/x')\"",
     ],

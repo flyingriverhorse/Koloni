@@ -159,7 +159,11 @@ SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
 KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
 # ...and the rest of KOLONİ's own: its code folder and its runtime root beyond the data (its skills
 # store, logs, settings) - `own_data.reaches_own`, 1 of the Full access fix round, every level.
-KOLONI_OWN = "it reaches KOLONİ's own code or runtime folder, which no agent changes or opens"
+# (and its agents' browser profile, in a project's `.koloni`: cookies and saved logins)
+KOLONI_OWN = (
+    "it reaches KOLONİ's own code, runtime folder or browser profile, "
+    "which no agent changes or opens"
+)
 # ...and KOLONİ's own port, where its page and API answer (`own_port`): a request there with the
 # page's key could raise a chat's level or change a setting (2 of the Full access fix round).
 KOLONI_PORT = "it reaches KOLONİ's own address ({port}), where its page and API answer"
@@ -492,7 +496,7 @@ def limit(
         return KOLONI_DATA
     if own_data.reaches_own(line, root, runtime):
         return KOLONI_OWN
-    if own_port.reaches_port(line, port):
+    if own_port.reaches_port(" ".join([line, *urls]), port):
         return KOLONI_PORT.format(port=port)
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
@@ -598,6 +602,10 @@ def limit_at(
     long = len(command) > MOST_READ
     if long and own_data.reaches(with_cwd(_cut(command), cwd), root, runtime):
         return KOLONI_DATA  # (the data folder's look is no parser's: the line as far as it goes)
+    if long and own_data.reaches_own(with_cwd(_cut(command), cwd), root, runtime):
+        return KOLONI_OWN
+    if long and own_port.reaches_port(command, port):
+        return KOLONI_PORT.format(port=port)
     for window in _windows(command):
         if why := limit(with_cwd(window, cwd), off, urls, root, runtime, port):
             return why
