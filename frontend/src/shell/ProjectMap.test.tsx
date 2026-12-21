@@ -59,8 +59,8 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
     'none: the Orchestrator finds one',
   )
   expect(screen.getByText('Not copied (git ignores, the project is big): data/, mlruns/')).toBeInTheDocument()
-  // (what a command written here means: it runs without a card, any other does not)
-  expect(screen.getByText(/A command you write here runs in its part without a card/)).toBeInTheDocument()
+  // (what a command written here means: it runs with no judge, any other does not)
+  expect(screen.getByText(/A command you write here runs in its part with no judge/)).toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith('/projects/p/map')
 })
 

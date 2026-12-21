@@ -469,7 +469,7 @@ test('reading its tools says what that reading found', async () => {
   // (not a package of npm's or PyPI's: osv.dev is not asked)
   expect(h.onRead).toHaveBeenCalledWith('s1', false)
   expect(await screen.findByRole('status')).toHaveTextContent(
-    '4 tools read. New: scan. Changed: patch - one that ran without asking is asked about again. Gone: old.',
+    '4 tools read. New: scan. Changed: patch - one that ran without asking is judged first again. Gone: old.',
   )
 })
 
@@ -506,7 +506,7 @@ test('the start card names a few files and says when it is asked every time', as
   expect(card).toHaveTextContent(
     'runs C:\\p\\a, C:\\p\\b, C:\\p\\c and 2 more (a folder of it holds more than 2000 files',
   )
-  expect(card).toHaveTextContent('you are asked every time it starts')
+  expect(card).toHaveTextContent('you are asked each time you start it here')
 })
 
 test('a server that could not be read says why, and one never read says no agent is offered any', () => {
@@ -581,7 +581,7 @@ test('a reading that takes a trusted server’s trust back: its cell red-orange,
   await userEvent.click(see)
   expect(see).toHaveAttribute('aria-expanded', 'true')
   expect(found).toBeVisible()
-  expect(found).toHaveTextContent('New: scan. Changed: patch - one that ran without asking is asked about again.')
+  expect(found).toHaveTextContent('New: scan. Changed: patch - one that ran without asking is judged first again.')
   // closed and opened again, the card still knows: the reading is kept by the page
   await userEvent.click(screen.getByRole('button', { name: /^rea/ }))
   await userEvent.click(screen.getByRole('button', { name: /^rea/ }))
@@ -660,7 +660,7 @@ test('trust taken back stays said through a later clean reading, which adds what
   expect(screen.getByRole('img', { name: /^trust taken back/ })).toHaveClass('cell-warn')
   await userEvent.click(see)
   expect(document.getElementById(see.getAttribute('aria-controls')!)).toHaveTextContent(
-    'New: x1, y2. Changed: patch - one that ran without asking is asked about again. Gone: old.',
+    'New: x1, y2. Changed: patch - one that ran without asking is judged first again. Gone: old.',
   )
 })
 

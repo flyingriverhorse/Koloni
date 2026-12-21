@@ -75,7 +75,7 @@ WOKEN = (
     "first or that it should not go in yet (take_in), send an agent on with new instructions "
     "(message_agent), open the next agent, run the checks. A push or a pull request the user's "
     "message asked for: ask for it in the normal way - it goes where KOLONİ finds their own words "
-    "asking for it, else it waits for them. A command KOLONİ's gate refuses is not run: say in "
+    "asking for it, else it is refused. A command KOLONİ's gate refuses is not run: say in "
     "your answer what was not done and why - the user can ask for it again. Decide "
     "yourself what can be taken back, and note each "
     "such decision with note_decision; ask the user nothing you can decide, and do not do another "

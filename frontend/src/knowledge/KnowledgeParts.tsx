@@ -484,7 +484,7 @@ export function Sources({
         <input id={`${id}-searches`} type="checkbox" checked={searches} onChange={e => setSearches(e.target.checked)} />
         <span>
           Agents may search the web when it has no answer
-          <span className="choice-note">Each search costs, and is asked for unless the chat is at Full auto.</span>
+          <span className="choice-note">Each search costs, and runs without asking.</span>
         </span>
       </label>
       <div className="field">
