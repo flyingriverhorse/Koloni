@@ -105,7 +105,7 @@ test('secret files are hidden from commands until the box is cleared, and cleare
   await appSettings(page, 'When you’re asked')
   // (Yours now: More says so before it is opened.)
   await expect(settings.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 4 settings, 1 yours: secret files are not hidden from commands',
+    'More · 3 settings, 1 yours: secret files are not hidden from commands',
   )
   await settings.getByRole('button', { name: /^More ·/ }).click()
   await expect(hide).not.toBeChecked()
