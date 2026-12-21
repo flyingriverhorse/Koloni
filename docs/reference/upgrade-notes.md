@@ -169,10 +169,10 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   ([Evolve](../use/candidates.md#evolve)).
 - **A wish you say for every project is added without word rules.** At **Add them, tell me** your own sentence
   goes into Your preferences with **Undo** also where it names a push, a pull request or a merge, holds code, stands
-  in a longer message, is a piece of a sentence or words you showed - before, each of those waited on a card. Such
-  a line still counts nowhere KOLONİ decides (Full auto's judge, the push question) until you press **Keep as
-  mine**, and a piece of a sentence or words you showed are said under the line on the Memory page and never get
-  **This project**. A wish for this project, and every wish at **Ask me first**, waits on its card as before
+  in a longer message, is a piece of a sentence, words you showed or words you pasted - before, each of those
+  waited on a card. Such a line still counts nowhere KOLONİ decides (Full auto's judge, the push question) until
+  you press **Keep as mine**; a piece of a sentence, words you showed or pasted are said wherever one click keeps
+  or confirms the line, and never get **This project**. A wish for this project, and every wish at **Ask me first**, waits on its card as before
   ([Memory](../memory.md#who-writes-what)).
 - **What reads like orders is kept and marked, not refused - but for a preference.** An agent's memory note (or
   its subject, or its file's path), To-do task, change of a task, assessment or notebook line whose words read

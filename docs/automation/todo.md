@@ -58,7 +58,7 @@ else that waits:
 
 | What waits | Buttons |
 |---|---|
-| A task proposed before 0.2.0, or one whose words read like orders proposed before 0.2.1's k-sozler | **Add to To-do** / **Edit** / **Not wanted** |
+| A task proposed before 0.2.0, or one whose words read like orders proposed before 0.2.1 | **Add to To-do** / **Edit** / **Not wanted** |
 | A task an agent thinks is done ("done?") | **Done** / **Not yet** |
 | A change an agent proposed before 0.2.0 | **Change** / **Reject** |
 

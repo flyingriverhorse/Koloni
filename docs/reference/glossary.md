@@ -211,7 +211,8 @@ KOLONİ's own words, as they appear on screen.
 **Reads like orders**
 : What KOLONİ's short list of phrases finds in text that may try to steer a model ("ignore previous
   instructions", a turn marker, a mark nobody sees). In front of the judges it refuses: a preference the
-  Orchestrator would suggest, and a command's words are told to Full auto's judge as a fact. Elsewhere it
+  Orchestrator would suggest, a read outside the project whose path or pattern reads so; a command's
+  words are told to Full auto's judge as a fact. Elsewhere it
   only marks (since 0.2.1): an agent's note, To-do task or notebook line is kept, says so on its row, and
   is handed to a model after KOLONİ's note to treat it as data. See the
   [security model](../security/model.md#outside-content).

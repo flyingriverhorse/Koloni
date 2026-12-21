@@ -1091,8 +1091,9 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
   deletes `.koloni/` - its rules and record - and your untracked work with it. The judge is told so; on its **fine**,
   with the judge off, or where it cannot look, the line runs.
 - **"Reads like orders" refuses only what reaches a judge.** A preference the Orchestrator would suggest is refused
-  where its words read like orders to a model (a preference you confirm is read by the judges), and the judges are
-  told so of a command, a program or an earlier action ([above](#what-the-judge-decides-in-place-of-the-list)).
+  where its words read like orders to a model (a preference you confirm is read by the judges), a read outside the
+  project whose path, pattern or an earlier action reads so is not let through, and the judge is told so of a
+  command, a program or an earlier action ([above](#what-the-judge-decides-in-place-of-the-list)).
   Elsewhere such words are kept and marked, never refused (since 0.2.1): an agent's memory note, To-do task or
   notebook line is handed on after KOLONİ's note to treat it as data, and its row says so. A wish the Orchestrator
   added by itself is read by no judge until you press **Keep as mine**. The scan is a short list of phrases: words

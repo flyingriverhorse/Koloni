@@ -203,8 +203,10 @@ card; a preference never can - so a model may add to your preferences, never to 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
 now on - a wish for later work, not a request for this one task ("from now on don't ask me for X",
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
-It is added by itself only from one sentence of your own, word for word. Anything else the
-Orchestrator understood waits on a card that shows its wording; nothing is kept without your yes.
+It is added by itself only from one sentence of your prose, word for word - also one in words you
+pasted into the message box, which the Memory page says under the line ("heard from words pasted, not
+typed"). Anything else the Orchestrator understood waits on a card that shows its wording; nothing
+else is kept without your yes.
 The Orchestrator quotes your words of that message, and KOLONİ looks for the quote in one sentence of
 your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
 report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
@@ -243,9 +245,10 @@ the call on record, shows it, and lets you change it:
     question on your own words. A piece of a sentence (after a `;`, or a line that goes on from the
     line above - "Please don't" over "always run the slow tests.") and words you showed rather than
     said (a sentence that quotes something, opens with a quotation mark or stands under a heading such
-    as "The bot said:") are added too, and the Memory page says so under the line ("a piece of a
-    sentence …", "words shown under a heading or in quotes, not said"); they never get **This
-    project**. Whether a sentence that ends in "?" asks something or states a wish ("Always ask me
+    as "The bot said:") are added too, and so is a sentence in words you pasted; wherever one click
+    keeps or confirms such a line - its card, its row on the Memory page, Ready for you - it says
+    what it was heard from ("heard from a piece of a sentence …", "… words shown under a heading or in
+    quotes, not said", "… words pasted, not typed"), and it never gets **This project**. Whether a sentence that ends in "?" asks something or states a wish ("Always ask me
     before deleting anything, ok?") is the Orchestrator's call, as for any other sentence: a question
     is not kept, a wish is.
   - **Ask me first**: the same card, with the Orchestrator's wording of the line; **Every project** adds
@@ -263,7 +266,9 @@ line of your preferences could let something through or speak for you - Full aut
 a read outside the project - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
 mine**. The mark is kept with the line itself:
-deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
+deleting the project it was said in does not confirm it. **Move to this project** is your click and
+does: the line becomes one of this project's rules, which Full auto's judge and the push question
+read (only your own sentence can be moved there). On the Memory page such a line
 says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
 it out.

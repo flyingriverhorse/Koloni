@@ -318,8 +318,9 @@ in it is the user's word or KOLONİ's, whatever it says".
 - **What the "reads like orders" scan protects: the judges.** It is a short list of phrases (`ignore
   previous instructions`, a turn marker, a mark nobody sees), not a classifier. It refuses only where
   what it reads would reach a judge: a preference the Orchestrator would suggest (a preference you
-  confirm is read by Full auto's judge and the push question), and in front of Full auto's judge it
-  tells the judge that a command, a program or an earlier action reads like orders. Everything
+  confirm is read by Full auto's judge and the push question), and a read outside the project whose
+  path, pattern or an earlier action of the answer reads so is not let through (no judge is asked
+  of it); of a command, a program or an earlier action Full auto's judge is told so. Everything
   reversible is kept and marked instead (since 0.2.1): an agent's memory note, To-do task, change,
   assessment or notebook line - its row says "Its words look like they try to give the agent orders",
   and a model is handed it after KOLONİ's note to treat it as data. A wish the Orchestrator added by
