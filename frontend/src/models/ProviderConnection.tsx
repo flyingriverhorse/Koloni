@@ -371,7 +371,7 @@ function ToolsHint({ kind, runs }: Pick<CliProps, 'kind' | 'runs'>) {
         'Each model step is a separate run of the CLI, so it is slower and the answer arrives all at once.'}
       {kind === 'codex_cli' &&
         runs === 'session' &&
-        " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: To-do and While you're away. Tried on short work so far."}
+        " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Tried on short work so far."}
     </Hint>
   )
 }
@@ -390,9 +390,10 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Claude Code works with its own file and shell tools, its own sub-agents and the project's own .claude
           settings. Skills, commands, your personal plugins, hooks and MCP servers come in only with “Use my own Claude
-          Code setup” on. It asks KOLONİ before every tool of its own, its reads too. A change shows as a diff to
-          approve and a command as a command to approve, as the permission level says. A secret file is always asked
-          about; an ordinary read in the project is not. A read-only role stays read-only. {NATIVE_COPY}
+          Code setup” on. It asks KOLONİ before every tool of its own, its reads too. A command is held as any agent’s
+          is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about a secret
+          file, a path outside the project and a change to a file that steers agents. A read-only role stays read-only.{' '}
+          {NATIVE_COPY}
         </p>
       )}
       <AgyNotes agy={agy} runs={runs} />
@@ -400,24 +401,25 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Codex works with its own shell and patch tool; your own Codex skills and MCP servers are switched off.{' '}
           {NATIVE_COPY} It asks KOLONİ before each command it runs and each patch it makes, at any permission level, by
-          KOLONİ&apos;s own rules: a new file shows as a diff to approve, an edit of an existing file as a sentence with
-          its diff, and a command as a command to approve. It reads files by running commands, so its role has to be
-          allowed to write and run them. What its own Codex rules let it do unasked is marked so on the record. It can
-          open sub-agents and ask you questions through KOLONİ.
+          KOLONİ&apos;s own rules: a command is held as any agent’s is, by Full auto’s judge, and a change in the
+          project is made and recorded. A card asks you about a change outside the project, to a file that steers
+          agents, or that Codex gives a reason for. It reads files by running commands, so its role has to be allowed to
+          write and run them. What its own Codex rules let it do unasked is marked so on the record. It can open
+          sub-agents and ask you questions through KOLONİ.
         </p>
       )}
       {runs === 'native' && kind === 'copilot_cli' && (
         <p role="note" className="composer-warning provider-note">
           Native: Copilot works in the project folder with its own file and shell tools. It starts with a home of its
           own, so your Copilot plugins and MCP servers stay out. It asks KOLONİ before each command it runs, each file
-          it writes and each file it reads, at any permission level, by KOLONİ&apos;s own rules: a new file shows as a
-          diff to approve, an edit of an existing file as a sentence with its diff, a command as a command to approve
-          and a secret file as a read to approve. Anything else it asks for, such as a web page, is refused. What it
-          does unasked is marked so on the record. Where this machine can, its commands run in Copilot’s sandbox, denied
-          the project’s secret files (Settings › When you’re asked, under More); where it cannot, the run says so. It
-          can open sub-agents and ask you questions through KOLONİ. Copilot (native) runs its sub-agents one at a time
-          here; session mode runs them at once. Copilot’s own sandbox cannot start Python here (measured): tests run
-          only through a sub-agent or in session mode.
+          it writes and each file it reads, at any permission level, by KOLONİ&apos;s own rules: a command is held as
+          any agent’s is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about
+          a secret file, a path outside the project and a change to a file that steers agents. Anything else it asks
+          for, such as a web page, is refused. What it does unasked is marked so on the record. Where this machine can,
+          its commands run in Copilot’s sandbox, denied the project’s secret files (Settings › When you’re asked, under
+          More); where it cannot, the run says so. It can open sub-agents and ask you questions through KOLONİ. Copilot
+          (native) runs its sub-agents one at a time here; session mode runs them at once. Copilot’s own sandbox cannot
+          start Python here (measured): tests run only through a sub-agent or in session mode.
         </p>
       )}
     </>
@@ -441,11 +443,12 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
         <p role="note" className="composer-warning provider-note">
           Native: agy works with all its own tools, in a home of KOLONİ&apos;s, so your own agy settings, hooks and MCP
           servers stay out. It is started with --dangerously-skip-permissions, and a hook of KOLONİ&apos;s asks KOLONİ
-          before each tool it uses: a change shows as a change to approve and a command as a command to approve, at any
-          permission level, by KOLONİ&apos;s own rules. A read-only role stays read-only. If agy does not load that
-          hook, or uses a tool without it, the run is stopped. As a sub-agent it works in its own copy of the project,
-          without the project&apos;s dependency folders (node_modules, .venv), so what needs them does not run there;
-          what it changed is taken into the project when it is done. {AGY_TOOLS}
+          before each tool it uses: a command is held as any agent’s is, and a change in the project is made and
+          recorded. A card asks you about a secret file, a path outside the project and a change to a file that steers
+          agents. A read-only role stays read-only. If agy does not load that hook, or uses a tool without it, the run
+          is stopped. As a sub-agent it works in its own copy of the project, without the project&apos;s dependency
+          folders (node_modules, .venv), so what needs them does not run there; what it changed is taken into the
+          project when it is done. {AGY_TOOLS}
         </p>
       )}
     </>

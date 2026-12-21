@@ -1,7 +1,7 @@
 # Adding an MCP server safely
 
-An MCP server runs with your rights on this machine. These steps add one while keeping its tools behind
-your cards.
+An MCP server runs with your rights on this machine. These steps add one while Full auto's judge
+looks at each call of its tools.
 
 1. **Add it.** Tools → **Add** → **A server, ready-made** (or **from its page**, pasting its setup
    text). Check the command and its arguments. Put any token in a variable, not in the arguments: "Other

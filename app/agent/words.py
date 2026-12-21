@@ -204,7 +204,7 @@ REVIEW_TESTS_WHERE = (
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
-    "call it done. It is told not to change files, and its commands are asked about as any "
+    "call it done. It is told not to change files, and its commands are judged as any "
     "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never

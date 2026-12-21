@@ -218,7 +218,9 @@ test('a chosen Judge model that cannot be asked now stays chosen and says so; wi
   render(<Settings {...base} project={null} picked={ASKING} />)
   await waitFor(() => expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('Fast tier’s first (now: none)'))
   expect(
-    screen.getByText(/^No model can be asked: each command Full auto’s judge would look at waits for you on a card/),
+    screen.getByText(
+      /^No model can be asked: each command Full auto’s judge would look at runs on its agent’s own reading/,
+    ),
   ).toBeVisible()
   // (and the section's sentence says so, from the same read)
   expect(document.querySelector('.set-said')).toHaveTextContent(/^At Full auto no model can be asked for the judge now/)

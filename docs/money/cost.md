@@ -6,7 +6,7 @@ Some settings make one more model request each time. Each says so where you swit
 
 | What | When it spends |
 |---|---|
-| **Full auto's judge** (Settings › When you're asked; on by default) | One request of your Judge model (Settings › When you're asked; the Fast tier's first unless you choose one - on a CLI, of your plan) for each command at Full auto the list does not stop that is not a read or ordinary work. |
+| **Full auto's judge** (Settings › When you're asked; on by default) | One request of your Judge model (Settings › When you're asked; the Fast tier's first unless you choose one - on a CLI, of your plan) for each command at Full auto that is no read nor ordinary work, and for each file step, web send, MCP call, site's-page step or added skill that leaves the ordinary; one more for each push asked for ([what it looks at](../use/permissions.md#full-autos-judge)). |
 | **Try a real run** (Models page, a CLI) | One short run, on your plan. |
 | **Read now** for Claude Code (a provider's card) | One short request. |
 | Learning a knowledge topic (Memory › Sources to look things up in) | Model requests, up to the limit you set. |

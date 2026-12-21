@@ -243,8 +243,8 @@ export function RolePanel({
           {skills.length > 0 ? `${givenSkills.length} of ${skills.length} skills` : plural(role.skills.length, 'skill')}
         </span>{' '}
         <Hint doc={GUIDE.rolePanel}>
-          “asks”: it waits for your yes on a card first, as the conversation’s permission level says - a new skill and a
-          folder outside the project always.
+          No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. Only the
+          Orchestrator’s own questions come to you on a card.
         </Hint>
       </p>
       {TOOL_GROUPS.map(group => {

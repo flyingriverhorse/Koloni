@@ -194,8 +194,7 @@ while one of KOLONİ's tools it called was still at work (a 120-second command, 
 answer then waits for that call to end by its own limit - a command's time limit (a command has none unless you
 set a **Longest command**; **Stop** ends the wait), a sub-agent's run - and
 Codex's answer ends with a line saying so: what the call comes to is on its record, not in the answer.
-**Stop** ends the wait, and the call with it, at once. A question to you that is still open (ask_user,
-a folder or a secret asked for) is not waited for: nobody would read its card once the answer is over, so it
+**Stop** ends the wait, and the call with it, at once. A question to you that is still open (`ask_user`, or a secret asked for) is not waited for: nobody would read its card once the answer is over, so it
 closes with the answer, as before. Why Codex answered early is not known yet. With **Sign-in: Its own for KOLONİ**,
 the next answer does not go on in the thread of such an answer - it never saw that call's end -, but in a new one sent
 the whole chat.
@@ -240,15 +239,15 @@ the whole chat.
   say its version, or a protocol KOLONİ does not know runs as **One session per agent**, and the provider's
   card on the Models page says why.
 - **Changes on models other than Claude**: Copilot gives such models (gpt-6-luna, mai-code-2-flash) its
-  `apply_patch` tool instead of `create` and `edit`. Run **Native**, each file of a patch is asked about on
-  its own card, as a write is; refusing one refuses the whole patch.
+  `apply_patch` tool instead of `create` and `edit`. Run **Native**, each file of a patch is held as a write of its own - a card only where it steers agents or Copilot
+  gives a reason ([the cards](../use/permissions.md#the-cards)); refusing one refuses the whole patch.
 - **Usage**: Copilot's tokens and AI credits (or premium requests) are counted from its usage checkpoint,
   run as a session as in **Native**. As a session that was measured with `copilot -p` (CLI 1.0.103), not yet
   seen in a live session. See [Usage and budgets](../money/usage.md#the-usage-page).
 - **Web**: Copilot has no web search of its own (measured 13 Dec 2026), so it never searches for KOLONİ. It
   reads a page for **Read pages** - after Claude Code and Codex, as each read is one premium request
   ([Reading a page](../tools/built-in.md#reading-a-page)). Run **Native**, it is given KOLONİ's **Search the
-  web**, **Web requests** and **Read pages** where its role has them and they are on, asked about as for any
+  web**, **Web requests** and **Read pages** where its role has them and they are on, judged as for any
   agent; its own `web_fetch` is not given yet.
 - Copilot can also use a model server of your own, with **Server type**, **Most prompt tokens** and
   **Most output tokens**. **Never connect to GitHub** then means no sign-in, telemetry or update check,

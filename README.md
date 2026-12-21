@@ -26,7 +26,7 @@ any OpenAI-compatible API, side by side in one chat with a canvas. The Orchestra
 roles; each sub-agent works on a git branch of its own (in a folder that is no repository, in the
 project itself); what it changed comes back on a card with the diff and the agent's report; the
 Orchestrator takes it in with `take_in`, or you **Merge** or **Discard** it. Stop never loses half-done work.
-Secrets go only into the command that needs them.
+Secrets go only into the commands that need them.
 
 It runs on your machine, listens on `127.0.0.1` only, and sends no telemetry. Each CLI still sends
 your code to its own service, as it always did. KOLONİ is an alpha: expect rough edges and read
@@ -55,7 +55,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 1. **Add a provider** on the Models page: a CLI you are signed in to, your llama.cpp server, or an
    API key. Each role can run on a different one; a role on Copilot can take `fusion`.
-2. **Open a folder** and write what you want. Agents work at **Full auto** (since 0.2.1 the one level):
+2. **Open a folder** and write what you want. Agents work at **Full auto**;
    **Plan first** adds a plan to approve before anything moves.
 3. **The Orchestrator works or delegates.** 31 built-in roles (Coder, Reviewer, Tester, Researcher,
    UI designer, Security reviewer, …) and your own, in one list: it opens the ones it judges the work
@@ -110,9 +110,11 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
   said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
   word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
-  told why. Cards stay for such things as file changes that steer agents, web requests that send data, MCP tools and secret files; in
-  a chat you watch the judge also decides a plain read outside the project; a key an agent needs comes through
-  `ask_secret` on a hidden card and reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
+  told why. KOLONİ's other tools go the same way where a step leaves the ordinary - a file step outside the project, on a secret
+  file or on one that steers agents, a web request that sends data, an MCP tool you have not let run, a form or a payment
+  on a site's page, a skill an agent adds: the judge, no card. What still asks you: the Orchestrator's own question, Plan
+  first's plan, a CLI run **Native** for some of its own tools, and a key an agent needs (`ask_secret`), on a hidden card:
+  it reaches only the commands of that work. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
   your linked `node_modules` or `.venv`, or stops programs by name goes to Full auto's judge, told so.
   [Branches and Take in](docs/use/workspace.md#working-copies)
@@ -146,7 +148,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **The web**: a search asks a CLI first (after your own SearXNG, where you set one), then KOLONİ's own
   search; **Read pages** has a CLI read one page for a question and hands back what it made of it, as data.
   [Settings › Memory and web](docs/settings.md#memory-and-web) · [Reading a page](docs/tools/built-in.md#reading-a-page)
-- **More tools**: MCP servers (each asks before it runs unless you say otherwise) and skills from a
+- **More tools**: MCP servers (Full auto's judge looks at each call until you trust the server and let the tool run) and skills from a
   folder or a GitHub repository. [MCP servers](docs/tools/mcp.md) · [Skills](docs/tools/skills.md)
 
 ## Models and CLIs
@@ -214,10 +216,11 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
   small model, what it found - a secret's name, a path out of the project, a line it cannot read; the judge's
   risky is refused, and where it cannot look the command runs. A model can be wrong and nothing undoes a delete or
   a send: it is no wall against a command written to hide ([The judge is not a
-  wall](docs/use/permissions.md#the-judge-is-not-a-wall)). A file tool's write of a file that steers agents
-  (`.claude/`, `.git/`, `.mcp.json`, …) still waits for your card; a push goes only on a sentence you typed asking
-  for it.
-- A secret given on a card goes only into that command's environment, never into the chat, the
+  wall](docs/use/permissions.md#the-judge-is-not-a-wall)). A file tool's step outside the project, on a secret file or on
+  one that steers agents (`.claude/`, `.git/`, `.mcp.json`, …), a web request that sends data and an MCP call go to the same
+  judge, with no card; a push goes only on a sentence you typed asking for it, as the judge model reads it (where it cannot
+  look, an ordinary push goes on the Orchestrator's own reading, said on its row).
+- A secret given on a card goes only into the environment of that work's commands, never into the chat, the
   record or the model. A branch holding a secret given for that work is deleted, not merged.
 - An agent's git on its branch runs none of your repository's hooks, and a pull request never pushes
   commits of yours that origin does not have.

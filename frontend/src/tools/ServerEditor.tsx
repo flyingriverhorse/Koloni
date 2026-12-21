@@ -51,7 +51,7 @@ function runsShown(files: Record<string, string | null>) {
   const paths = Object.keys(files)
   const more = paths.length > 3 ? ` and ${paths.length - 3} more` : ''
   const always = Object.values(files).includes(null)
-    ? ' (a folder of it holds more than 2000 files or 50 MB, or what could not be read: you are asked every time it starts)'
+    ? ' (a folder of it holds more than 2000 files or 50 MB, or what could not be read: you are asked each time you start it here, and Full auto’s judge each time an agent’s call does)'
     : ''
   return paths.slice(0, 3).map(visible).join(', ') + more + always
 }
@@ -411,7 +411,8 @@ export function ServerEditor({
       <div className="kicker cmd-approval-kicker">Start it anyway?</div>
       <p className="cmd-approval-note">
         This server runs {runsShown(inProject)} from your project, which agents can change. It runs on this machine with
-        your rights, outside every agent’s card. You are asked again if its code changes.
+        your rights, outside every agent’s card. If its code changes you are asked again here, and Full auto’s judge
+        when an agent’s call starts it.
       </p>
       <div className="change-actions">
         <button type="button" className="btn btn-small btn-primary" autoFocus onClick={() => answerProject(true)}>

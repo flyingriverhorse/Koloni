@@ -48,7 +48,7 @@ def joined(content: str, text: str) -> str:
 
 NO_FOLDER = (
     "this chat has no folder: nothing in it changes files or runs commands, and a file is "
-    "read only by its full path, on the user's word. The user can pick a folder with the "
+    "read only by its full path, KOLONİ's judge looking first. The user can pick a folder with the "
     "folder button at the top of the chat."
 )
 

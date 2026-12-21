@@ -100,8 +100,8 @@ the answer need not wait for it.
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
 (a detached HEAD), is a subfolder of a repository, has a merge or rebase under way, or is too big - the
 agent works in the project itself, as a Claude Code session does in such a folder: its changes are in
-your folder as it writes them, asked about at your level as the Orchestrator's own are, nothing waits on
-a card, the Orchestrator is told why, and the agent is waited for rather than left at work after the
+your folder as it writes them, held as the Orchestrator's own are
+([which are judged](permissions.md#a-file-step-outside-the-ordinary)), nothing waits on a card, the Orchestrator is told why, and the agent is waited for rather than left at work after the
 answer; its box says "no git branch here — works in the project". A project path too long for a git
 worktree (git for Windows, about 160 characters) is such a place too: "the path is too long for a git
 worktree". Where an agent works is decided before the Orchestrator hears it began. An agent told to go
@@ -130,7 +130,7 @@ branch, and but for two exceptions: at Full auto, a command of Claude Code or Gi
 **Native** with no sandbox that reaches your project by a path it does not spell out changes it directly;
 and what a command writes in the linked `node_modules`, `.venv` or `venv` is your project's own and stays
 ([Known limits](../reference/known-limits.md#clis)). In a folder with no git (or none git can branch,
-above), every agent writes in the project itself, asked at your level as the Orchestrator's own writes are.
+above), every agent writes in the project itself, held as the Orchestrator's own writes are.
 
 Plain copies an older KOLONİ made for agents stay where they were on disk (the table below): they are
 not deleted and get no card.
@@ -322,8 +322,7 @@ waits for your click - but an instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMIN
 `.github/`, which it takes in on its own judgement as any file, its facts naming it. A lockfile at the project root
 goes in as any file (0.2.1): `take_in`'s answer says an install in the agent's working copy may have emptied your
 linked `node_modules` or `.venv`. Ask it in words to open a pull request instead, or to drop the work: its
-`pull_request` way does what **Open pull request** does, its push and pull request asked about as the git tool's are
-(a card for each today); its `discard` way leaves the branch in git with all its commits and removes only the worktree
+`pull_request` way does what **Open pull request** does, its push and pull request go on [one key](permissions.md#two-keys-for-a-push), as the git tool's do (no card); its `discard` way leaves the branch in git with all its commits and removes only the worktree
 folder - a worktree holding files git does not have keeps its folder on disk, and the answer says where
 ([take_in](../tools/built-in.md#take-in)). The words it goes in with - the merge commit's message, the pull request's
 title and description - are the Orchestrator's: ask for your own ("merge it with the message: …") and it uses them,
@@ -335,13 +334,11 @@ puts the files that clash together, and its next card merges. Told to go on, an 
 nothing in it touched - its card is withdrawn until it is done.
 
 Where origin is on GitHub the branch waits on the same card, with **Open pull request** beside **Merge**.
-A pull request leaves your machine: your click opens one - or the Orchestrator's `take_in`, past the cards its push asks (below) - with every question 0.1.13's card asks first
+A pull request leaves your machine: your click opens one - or the Orchestrator's `take_in`, where your own words ask for it ([one key](permissions.md#two-keys-for-a-push)) - with every question 0.1.13's card asks first
 (your commits origin lacks, git's config changed while the agents worked) said on the card once, and opened on your next
 click. `take_in` merges here by default - on a GitHub project too; it opens a pull request only by its
-`pull_request` way, past the same questions, each said at every call (a model's next call is not your yes). Where a
-project had chosen pull requests before 0.2.0, the Orchestrator is told so in a sentence each answer: that is its
-`pull_request` way, unless your message says otherwise (no switch turns that sentence
-off - [upgrade notes](../reference/upgrade-notes.md#020)).
+`pull_request` way, past the same questions, each said at every call (a model's next call is not your yes). A project that had chosen
+pull requests before 0.2.0 is told nothing of it since 0.2.1: say "open a pull request" in your message.
 KOLONİ's commit on an agent's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work; a word on either
@@ -391,8 +388,7 @@ no issue, a token by its shape (`ghp_…`, a password in an address) masked: a z
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's
 body puts what an agent wrote - the task, the files' names, its notes - in code. A pull request the Orchestrator opens
 with words of its own (`take_in`'s `message`) goes with those as its title and description, under KOLONİ's facts, every
-secret KOLONİ knows and a token by its shape masked; gh's card shows the title and the whole description it sends,
-quoted apart from KOLONİ's line.
+secret KOLONİ knows and a token by its shape masked; gh's row in the chat shows the title and the whole description as they are sent.
 Where git checks your files
 out with CRLF (`core.autocrlf=true`, Windows' default) and they are LF, a file whose line ends alone
 differ is no change of yours, and Take in keeps your file's own line ends. Where a commit of yours not pushed is in another worktree, the

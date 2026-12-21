@@ -5,7 +5,7 @@ import { GUIDE } from '../guide'
 import { Row } from './part'
 
 const JUDGE_WHY =
-  'For every project: the model Full auto’s judge asks whether a command looks risky - and, for a push at Full auto, whether your words ask for it (where it was measured for that). It is sent your words and the command, with the secrets KOLONİ knows masked, and answers with no tools - one request for each such command, on your plan or your bill; Usage shows it under that model.'
+  'For every project: the model Full auto’s judge asks whether a command looks risky - and, for a push at Full auto, whether your words ask for it. It is sent your words and the command, with the secrets KOLONİ knows masked, and answers with no tools - one request for each such command, on your plan or your bill; Usage shows it under that model.'
 
 /** A choice's value in the list: its provider and its model. */
 const keyOf = (provider: string, model: string) => `${provider}\n${model}`
@@ -22,8 +22,8 @@ function JudgeNotes({ judge, stale }: { judge: JudgeOut; stale: boolean }) {
       )}
       {judge.now === null && (
         <span className="choice-note">
-          No model can be asked: each command Full auto’s judge would look at waits for you on a card, and the chat says
-          why. Give a model a tier on the Models page.
+          No model can be asked: each command Full auto’s judge would look at runs on its agent’s own reading, and its
+          row says so. Give a model a tier on the Models page.
         </span>
       )}
       {judge.now?.cli && <span className="choice-note">On a CLI each such command waits for it to start.</span>}

@@ -98,7 +98,7 @@ export function foundIn(read: McpRead): string {
   const parts = [
     read.new.length > 0 && `New: ${read.new.join(', ')}.`,
     read.changed.length > 0 &&
-      `Changed: ${read.changed.join(', ')} - one that ran without asking is asked about again.`,
+      `Changed: ${read.changed.join(', ')} - one that ran without asking is judged first again.`,
     read.gone.length > 0 && `Gone: ${read.gone.join(', ')}.`,
   ].filter(Boolean)
   return parts.length > 0 ? parts.join(' ') : 'Nothing is new, changed or gone since the reading before.'

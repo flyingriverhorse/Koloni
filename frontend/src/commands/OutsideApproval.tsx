@@ -202,8 +202,8 @@ function SecretWanted({ call, who }: Props) {
       </div>
       <div className="muted cmd-approval-note">
         Only the commands KOLONİ runs for this message get it, in their environment. If a command prints it as it is, it
-        is hidden; a command you approve can still print it encoded, send it, or write it to a file. KOLONİ does not
-        tell it to the model or keep it, and it is gone when the work on this message ends.
+        is hidden; a command can still print it encoded, send it, or write it to a file. KOLONİ does not tell it to the
+        model or keep it, and it is gone when the work on this message ends.
       </div>
       {error && (
         <div role="alert" className="alert">

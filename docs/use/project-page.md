@@ -1,6 +1,6 @@
 # The Project page
 
-The **Project page** holds what truly belongs to one project: where its commands run and the secrets they may see,
+The **Project page** holds what truly belongs to one project: the secrets its commands may see,
 its project map, tests and git, what a new chat in it starts with, whose memory recall also looks in, what runs
 without asking, its folder's rules, and **Delete project**. Everything else is in [Settings](../settings.md).
 
@@ -66,7 +66,7 @@ the same on your click ([Source Control](source-control.md)).
 
 | Setting | What it does |
 |---|---|
-| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
+| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder with no judge (but where it runs a program an agent wrote, or KOLONİ finds a fact about it); saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
 | **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. KOLONİ scores each of `/candidates`' and `/evolve`'s candidates with it and tells the Orchestrator their order ([Candidates](candidates.md)). Empty: an Evolve runs one round ([Evolve](candidates.md#evolve)). |
 
 Your test commands here are what the Orchestrator is told to run the project's tests with - from the first step of
