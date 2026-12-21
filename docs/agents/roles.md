@@ -173,9 +173,8 @@ Click a role to open its panel. It has four tabs:
   says so): none of KOLONİ's tools, which are its agent's, and no sub-agent of its own. In Copilot it
   runs on the agent's own model; Copilot is given only these roles, none of its built-in sub-agents, and
   opens one only while it waits for it - one it asks to open in the background, by another name, or
-  with a model, level or anything else of its own choosing, is refused. Where Settings › How agents
-  work › **Opening a sub-agent** is **Always ask**, Copilot is given none of these roles: each opens as an
-  agent of KOLONİ's, on its card.
+  with a model, level or anything else of its own choosing, is refused. Nothing asks you before one opens
+  (0.2.1), as for a sub-agent KOLONİ opens.
 - **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web** (search, requests, read
   pages), or
   **Pick tools one by one**.

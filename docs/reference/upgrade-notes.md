@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0236 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0237 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -54,8 +54,8 @@ still asks on a card: a secret file read with a file tool, a file change that st
 not) or writes over a secret file, a
 change outside the project, a read outside it with the judge off (with the judge on, the judge decides), a web
 request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
-the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid model and Plan
-first's plan. A sub-agent's question
+the agents' browser, a new skill, another folder and Plan first's plan (a sub-agent's opening and a paid model no
+longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
@@ -289,6 +289,18 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   asked › More › **Agents may delete what is disposable without asking** is gone, with the record of what of a
   command was disposable (migration 0236): every delete goes to Full auto's judge. An old command's row that ran
   as disposable shows no note of it. A page left open from before that saves the switch is refused (422): reload it.
+- **Nothing asks you before a sub-agent opens, and Settings' Opening a sub-agent is gone.** No **Open this
+  sub-agent?** card: not at **Always ask**, not for a model the Orchestrator picked, and not for one on a provider
+  paid per token - KOLONİ's move of an agent there (its first model had no room) or the Orchestrator's pick of one.
+  What you lose: you are no longer asked before an agent runs on a provider paid per token. Your [monthly
+  budget](../money/usage.md), each provider's limits and each role's allowed models and tiers are what bound it -
+  set them if you rely on the card; the agent's row says "… is paid per token, … is not" before the reason, and the
+  Orchestrator is told the same with the agent's result. Settings › When you're asked › **Opening a sub-agent**
+  (`app_settings.spawn_approval`) is dropped by migration 0237; a page left open from before that saves it is
+  refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
+  by itself is never asked about either. An old chat's agent that waited on the card when KOLONİ stopped reads
+  "rejected", as before; old answers of the card stay under Decided for you
+  ([Sub-agents](../use/permissions.md#sub-agents)).
 - **KOLONİ stops no agent for going round in circles or moving nothing, and asks you nothing about it.** An agent
   that repeats itself is told what it repeats, and so is the agent that opened it, which decides when it reads
   that - at its next step, or with the agent's report where it waits for it; a watched
@@ -313,6 +325,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
 | 0235 | Twelve settings nothing read since they left the page in 0.2.0 or 0.2.1 are dropped from `app_settings`: the Scout's follow-up tasks and their tier (`suggest_tasks`, `suggest_tier`), Check what I said first (`full_auto_check`, `judge_words`), the judge's "risky" (`judge_risky`), the end check and its ladder (`after_change`, `fix_rounds`, `stronger_model`), Check by kind of work (`check_kinds`), automatic notes (`auto_notes`), the day summary's time (`day_note_at`) and a new chat's automatic Orchestrator model (`new_chat_lead_auto`). Every other setting keeps its value. Going back adds the twelve again with their defaults: what they held is not kept. |
 | 0236 | Settings' **Agents may delete what is disposable without asking** (`app_settings.disposable_deletes`) and what of a command was disposable (`commands.disposable`) are dropped: every delete is Full auto's judge's. Going back adds both again, the switch off and no command's note: what they held is not kept. |
+| 0237 | Settings' **Opening a sub-agent** (`app_settings.spawn_approval`) is dropped: nothing asks before a sub-agent opens. Every other setting keeps its value. Going back adds it again as **Ask when it matters** (`auto`): what it held is not kept. |
 
 ### 0.2.0
 

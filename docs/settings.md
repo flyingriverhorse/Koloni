@@ -31,7 +31,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | Section | What it holds |
 |---|---|
 | **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
-| **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, how long a command may take, secret files and the planted test key. |
+| **When you're asked** | Full auto's judge and its Judge model, when you're away; under **More**, what the judge does with a command it finds risky, how long a command may take, secret files and the planted test key. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
@@ -177,8 +177,7 @@ everywhere. **Add command** saves a new one; **Edit** and **Delete** change the 
 
 ## When you're asked
 
-Its sentence says what Full auto's judge does now and whom it asks, who answers a card that waits, and when a
-sub-agent asks - and, "Under More: …", what is set under its **More**. Its parts are **Commands**, **While you're
+Its sentence says what Full auto's judge does now and whom it asks and who answers a card that waits - and, "Under More: …", what is set under its **More**. Its parts are **Commands**, **While you're
 away** and **More**. What runs without asking is on the [Project page](use/project-page.md#runs-without-asking).
 
 ### Commands { #asking-and-away }
@@ -186,7 +185,8 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 ![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (the Orchestrator answers what it safely can, after 5 min) and Opening a sub-agent (Ask when it matters); then More, open, with Longest command (minutes)](images/settings-project.png)
 
 *Settings at **When you're asked** (the picture is from before 0.2.1: its head now reads "A chat keeps only its own Plan
-first and model.", and it still shows a choice under **More** for a risky command, which is always refused now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+first and model.", it still shows **Opening a sub-agent**, gone in 0.2.1 - nothing asks before a sub-agent opens -, and a
+choice under **More** for a risky command, which is always refused now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
@@ -197,8 +197,7 @@ first and model.", and it still shows a choice under **More** for a risky comman
 
 | Setting | What it does |
 |---|---|
-| **When you're away** | What the Orchestrator's own question to you does when you do not answer it: **The Orchestrator decides what can be undone**, after a number of minutes (0 to 1440; a new KOLONİ: after 5 minutes) - it goes on without your answer, decides what can be undone itself, records it under "Decided for you", leaves what goes out or cannot be undone (a push, a send, a delete, spending) for you, and its answer says which; or **Its question waits for you**, as long as it takes. Its agents' questions go to the Orchestrator at either choice: it answers them or asks you, and only its own question to you is your card. KOLONİ's own cards - a sub-agent to open, a file change that asks - wait for you at either choice (a command never waits on a card) ([Answering for you](automation/answering-for-you.md#when-you-are-not-at-the-screen)). |
-| **Opening a sub-agent** | **Ask when it matters** (a card before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role's), **Always ask** or **Never ask**. With Never ask, sub-agents open on their own in every chat. |
+| **When you're away** | What the Orchestrator's own question to you does when you do not answer it: **The Orchestrator decides what can be undone**, after a number of minutes (0 to 1440; a new KOLONİ: after 5 minutes) - it goes on without your answer, decides what can be undone itself, records it under "Decided for you", leaves what goes out or cannot be undone (a push, a send, a delete, spending) for you, and its answer says which; or **Its question waits for you**, as long as it takes. Its agents' questions go to the Orchestrator at either choice: it answers them or asks you, and only its own question to you is your card. KOLONİ's own cards - a file change that asks, say - wait for you at either choice (a command never waits on a card) ([Answering for you](automation/answering-for-you.md#when-you-are-not-at-the-screen)). |
 
 ### More { #commands-and-secrets }
 

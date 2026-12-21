@@ -32,9 +32,10 @@ or **Cancel**.
 
 ## When an agent would move to a paid provider
 
-If KOLONİ would open a sub-agent on a provider that is paid per token, while the chat runs on one that
-is not, it asks on the **Open this sub-agent?** card. The card's reason says that the new provider is
-paid per token and the other is not. Press **Open agent** or **Reject**. Your choice counts for that
-provider for the rest of the Orchestrator's answer.
+Nothing asks you first (0.2.1). Where a sub-agent opens on a provider that is paid per token while
+its role's first model is on one that is not - KOLONİ moved it there (the first had no room), or the
+Orchestrator picked it - its row says so ("… is paid per token, … is not", before the Orchestrator's
+reason), and the Orchestrator is told the same with the sub-agent's result. What bounds the spend is
+yours: the monthly budget, each provider's limit and each role's allowed models.
 
 See also [Usage and budgets](../money/usage.md).

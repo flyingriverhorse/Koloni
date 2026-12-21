@@ -45,7 +45,7 @@ how they hang together.
 : An agent that the Orchestrator, or another agent, opens for one part of the work. One the
   Orchestrator opens changes files on a git branch of its own (`koloni/coder-3f2a91`), not in your folder;
   where git can hold no branch it works in the project itself, and the Orchestrator waits for it. The Orchestrator's answer can end while
-  the agent works: you go on writing, and the agent's report wakes the Orchestrator's next answer. Opening one can ask you first (Settings › When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
+  the agent works: you go on writing, and the agent's report wakes the Orchestrator's next answer. Nothing asks you before one opens: its row says its role, model and who picked it. See [Permission levels](../use/permissions.md#sub-agents).
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own

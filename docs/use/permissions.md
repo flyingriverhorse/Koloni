@@ -164,8 +164,6 @@ A command never does. These still wait for you:
   **Reject**).
 - An MCP tool asks with **Allow** and **Reject**; a skill an agent proposes waits on its card before it is added (its
   scripts then run as [Skills](../tools/skills.md#scripts) says - never on a card).
-- A sub-agent to open, where Settings › When you're asked › **Opening a sub-agent** says so - by default one on a
-  provider paid per token ([Sub-agents](#sub-agents)).
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
@@ -303,12 +301,15 @@ told ("git may run the filter …"); its push goes on [one key](#two-keys-for-a-
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
-Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
-**Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
-provider paid per token you have not said yes to in this answer, or on a model other than its role's),
-**Always ask** or **Never ask**. **Always ask** covers a sub-agent that Claude Code or Copilot opens by
-itself too: KOLONİ asks you in words (**Allow** or **Deny**) and it waits for you - the Orchestrator does
-not answer it for you -, and one you deny never opens.
+Nothing asks you before a sub-agent opens (0.2.1; until then Settings › When you're asked › **Opening a
+sub-agent** could): whether to open one, in which role and on which of the models the role allows is the
+Orchestrator's call, as in a Claude Code session. KOLONİ records it and shows it: the sub-agent's row says its
+role, its model and who picked it, with the Orchestrator's reason. Where it runs on a provider paid per token
+while its role's first model is not on one - KOLONİ moved it there, or the Orchestrator picked it - its row says
+so first ("… is paid per token, … is not"), and the Orchestrator is told the same with its result. What bounds
+the spend is yours: the [monthly budget](../money/usage.md), each provider's limits and each role's allowed
+models and tiers ([Roles](../agents/roles.md)). A sub-agent that Claude Code or Copilot opens by itself is
+never a card either.
 
 ## Full auto's judge
 

@@ -74,11 +74,8 @@ In a new project the Orchestrator plans, asks and checks, does a small job itsel
 a sub-agent (for code, a Coder); untick its write tiles on the Agents page and it hands every change on. A
 sub-agent works on a git branch of its own, not in your folder. The
 Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
-Orchestrator's next answer. What asks you does so on a card in the chat:
-
-**Open this sub-agent?** - where Settings › When you're asked › **Opening a sub-agent** says so (by default only for
-a model paid per token) - shows the role, the model it runs on, its task and its tools. Press **Open agent** to let it
-start, or **Reject**.
+Orchestrator's next answer. Nothing asks you before a sub-agent opens (0.2.1): its row in the chat says its role,
+its task and the model it runs on - and who picked that model, and why. What asks you does so on a card in the chat.
 
 A command never waits on a card: it runs, or Full auto's judge refuses it and the answer says so. Its row says why;
 to have it run, ask for it again in your own words ([A refused
