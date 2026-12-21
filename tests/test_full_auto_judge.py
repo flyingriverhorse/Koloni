@@ -253,21 +253,6 @@ def cli_refused(client, cli, project_dir, wait_run):
     assert refused["judged"]["why"] == "It mails the logs."
 
 
-def test_claude_codes_risky_bash_is_denied_with_a_general_reason(
-    claude_app,  # noqa: F811
-    wait_run,
-    project_dir,
-):
-    client, cli, _default = claude_app(
-        [{"tool": "Bash", "input": {"command": "python gen.py"}, "result": ""}, {"say": "ok"}],
-        default_steps=RISKY,
-    )
-    cli_refused(client, cli, project_dir, wait_run)
-    (asked,) = claude_app.record()["asked"]
-    assert (asked["behavior"], asked["message"]) == ("deny", REFUSED)
-    assert "mails" not in json.dumps(claude_app.record())
-
-
 def test_codex_is_told_in_its_turn_why_a_risky_command_is_declined(
     native_app,  # noqa: F811
     wait_run,

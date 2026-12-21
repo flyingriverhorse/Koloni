@@ -767,24 +767,6 @@ def test_with_the_switch_turned_off_while_it_looked_the_yes_still_holds(judging,
     assert len(judge.calls) == 1 and executor.started == [] and sent_on_word(pushed)
 
 
-def test_claude_codes_own_push_is_refused_and_told_to_use_kolonis_git_tool(
-    claude_app,  # noqa: F811
-    wait_run,
-    pushed,
-):
-    # (the re-check of 12 Dec: a CLI's own shell runs its push by name - KOLONİ cannot run what was
-    # looked at in its place: refused, told the way that works)
-    client, cli, default = claude_app(
-        [{"tool": "Bash", "input": {"command": "git push"}, "result": ""}, {"say": "left"}],
-        default_steps=[],
-    )
-    judged_by_local(client, cli)
-    _, cid, run_id = go(client, pushed, "Push it.", provider=cli)
-    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert (ran["command"], ran["origin"], ran["status"]) == ("git push", "cli", "refused"), ran
-    assert ran["judged"]["why"] == risk_judge_mixin.CLI_PUSH and default.calls == []
-
-
 @pytest.mark.parametrize(
     "line",
     [

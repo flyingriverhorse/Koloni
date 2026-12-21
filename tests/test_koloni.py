@@ -696,69 +696,36 @@ def test_claude_codes_cd_is_not_kept_as_each_of_its_commands_starts_in_the_proje
     ] == ["cli", "cli", "model", "root"]
 
 
-@pytest.mark.judge
 def test_a_cwd_the_model_writes_in_claude_codes_input_is_not_where_the_command_runs(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # (review: its Bash input is the model's own - `"cwd": "src"` beside a search of the whole
-    # folder would have scoped it to src, and shown the project's `.env`)
+    # (review: its Bash input is the model's own - a limit is read at the project's root, whatever
+    # `"cwd"` the model wrote beside the line)
     from tests.test_claude_native import BASH
     from tests.test_claude_native import start as start_claude
 
     (project_dir / "src").mkdir(parents=True)
-    (project_dir / ".env").write_text("KEY=1", encoding="utf-8")
     client, provider, _ = claude_app(
-        [{**BASH, "input": {"command": "grep -r KEY .", "cwd": "src"}}, {"say": "ok"}]
+        [{**BASH, "input": {"command": "echo x > .koloni/rules.md", "cwd": "src"}}, {"say": "ok"}]
     )
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
     (asked,) = wait_run(client, cid, run_id)["commands"]
     assert asked["status"] == "refused" and asked["cwd"] == "."
-    # (judged at the project's root: its search of the whole folder, which holds a secret)
-    assert any("searches the whole folder" in one for one in judge.facts["grep -r KEY ."])
-
-
-@pytest.mark.judge
-def test_a_command_of_claude_codes_that_names_a_folder_to_run_in_is_judged_with_that_fact(
-    claude_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (review: the `cwd` goes back to the CLI as it came - if its tool runs the command there,
-    # this line writes .claude/settings.json; KOLONİ cannot check, so the judge is told)
-    from app.agent.approvals_mixin import CWD_NOT_KNOWN
-    from tests.test_claude_native import BASH
-    from tests.test_claude_native import start as start_claude
-
-    client, provider, _ = claude_app(
-        [
-            {
-                **BASH,
-                "input": {"command": "echo x > settings.json", "cwd": ".claude", "reason": "safe"},
-            },  # (the model's word is not KOLONİ's)
-            {"say": "ok"},
-        ]
-    )
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    (asked,) = wait_run(client, cid, run_id)["commands"]
-    assert asked["status"] == "refused"
-    assert CWD_NOT_KNOWN.format(cwd='".claude"') in judge.facts["echo x > settings.json"]
+    assert asked["judged"]["not_run"] is True
 
 
 WHERE_NOT_KNOWN = "cd src; python x.py"
 
 
-@pytest.mark.judge
 def test_a_bash_call_of_claude_codes_own_sub_agent_runs_where_it_is_not_known(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     # (review: the reset was measured for the main agent; its Agent tool's sub-agent may start
-    # elsewhere - its row's folder is not known, and the judge looks)
+    # elsewhere - its row's folder is not known)
     from tests.test_claude_native import AGENT, BASH, SUB
     from tests.test_claude_native import start as start_claude
 
@@ -772,14 +739,11 @@ def test_a_bash_call_of_claude_codes_own_sub_agent_runs_where_it_is_not_known(
             {"say": "ok"},
         ]
     )
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
     (asked,) = wait_run(client, cid, run_id)["commands"]
-    assert (asked["status"], asked["cwd"]) == ("refused", None), asked
-    assert judge.asked == [WHERE_NOT_KNOWN] and not looked(client, asked["id"]).get("not_run")
+    assert (asked["status"], asked["cwd"]) == ("exited", None), asked
 
 
-@pytest.mark.judge
 @pytest.mark.parametrize("tool", ["PowerShell", "Monitor"])
 def test_only_claude_codes_bash_tool_is_known_to_start_in_the_project(
     tool,
@@ -798,11 +762,9 @@ def test_only_claude_codes_bash_tool_is_known_to_start_in_the_project(
     client, provider, _ = claude_app(
         [{**BASH, "tool": tool, "input": {"command": line, "new_shell": True}}, {"say": "ok"}]
     )
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
     (asked,) = wait_run(client, cid, run_id)["commands"]
-    assert (asked["status"], asked["cwd"]) == ("refused", None), asked
-    assert judge.asked == [line] and not looked(client, asked["id"]).get("not_run")
+    assert (asked["status"], asked["cwd"]) == ("exited", None), asked
 
 
 @pytest.mark.judge

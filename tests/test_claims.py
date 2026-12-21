@@ -17,6 +17,7 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
 from app.workspace.claims import Claims, place
 from tests.conftest import Gate
+from tests.test_agy_hook_scenarios import decisions, hooked_app, write_file  # noqa: F401
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, two, waits, write
 from tests.test_claude_native import (  # noqa: F401  (a fixture)
@@ -25,7 +26,6 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
     hello,
     standing,
 )
-from tests.test_claude_native import WRITE as CLAUDE_WRITE
 from tests.test_claude_native import start as start_on
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -921,14 +921,14 @@ def _other_conversation(client, project_dir, provider):
     return cid, run["id"]
 
 
-def test_claude_codes_write_waits_for_the_agent_that_holds_the_file_and_is_then_allowed(
-    claude_app,
+def test_a_native_clis_write_waits_for_the_agent_that_holds_the_file_and_is_then_allowed(
+    hooked_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     gate = Gate()
-    client, provider, default = claude_app(
-        [{"say": "I will fix it."}, CLAUDE_WRITE, {"say": "Fixed."}],
+    client, provider = hooked_app(
+        [{"say": "I will fix it."}, write_file("hello.py", "print('hello')\n"), {"say": "Fixed."}],
         default_steps=[edit("'hi'", "'one'"), gate.step(text("done"))],
     )
     client.headers["Origin"] = ORIGIN
@@ -947,8 +947,8 @@ def test_claude_codes_write_waits_for_the_agent_that_holds_the_file_and_is_then_
     wait_run(client, first, one)
     snap = wait_run(client, second, other, timeout=15)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # the file was as it was when Claude Code asked: allowed, and written by itself
-    assert claude_app.record()["asked"][0]["behavior"] == "allow"
+    # the file was as it was when agy asked: allowed, and written by itself
+    assert decisions(hooked_app) == ["allow"]
     assert hello(project_dir) == "print('hello')\n"
     assert [(t["status"], t["result"]) for t in snap["tool_calls"]][0] == (
         "succeeded",
@@ -957,14 +957,14 @@ def test_claude_codes_write_waits_for_the_agent_that_holds_the_file_and_is_then_
     assert snap["claims"] == [] and waits(snap, "Lead") is None
 
 
-def test_claude_codes_write_is_refused_after_the_wait_when_the_file_changed_meanwhile(
-    claude_app,
+def test_a_native_clis_write_is_refused_after_the_wait_when_the_file_changed_meanwhile(
+    hooked_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     gate = Gate()
-    client, provider, default = claude_app(
-        [{"say": "I will fix it."}, CLAUDE_WRITE, {"say": "It changed."}],
+    client, provider = hooked_app(
+        [write_file("hello.py", "print('hello')\n"), {"say": "It changed."}],
         default_steps=[
             edit("'hi'", "'one'"),
             held(gate, edit("'one'", "'two'", "e2")),
@@ -979,9 +979,7 @@ def test_claude_codes_write_is_refused_after_the_wait_when_the_file_changed_mean
     gate.release()
     wait_run(client, first, one)
     snap = wait_run(client, second, other, timeout=15)
-    answer = claude_app.record()["asked"][0]
-    assert answer["behavior"] == "deny"
-    assert "Lead" in answer["message"] and "read it again" in answer["message"]
+    assert decisions(hooked_app) == ["deny"]
     assert hello(project_dir) == "print('two')\n"  # not written over
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("edit_file", "failed")]
     assert "read it again" in snap["tool_calls"][0]["result"]

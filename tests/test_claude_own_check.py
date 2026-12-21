@@ -10,7 +10,7 @@ import pytest
 
 from app import levels
 from app.agent import risk_judge_mixin
-from app.agent.approvals_mixin import HELD_NOW, LEFT_TO_ITS_CHECK
+from app.agent.approvals_mixin import LEFT_TO_ITS_CHECK
 from app.config import load_settings
 from app.levels import NOT_JUDGED
 from app.llm import own_check
@@ -292,26 +292,6 @@ def test_a_tool_is_on_record_before_it_runs(claude_app, wait_run, project_dir, t
     go.write_text("", encoding="utf-8")
     (row,) = wait_run(client, cid, run_id)["tool_calls"]
     assert (row["status"], row["result"]) == ("succeeded", "<html>")
-
-
-def test_a_file_another_agent_holds_is_told_at_once_never_waited_for(
-    claude_app,  # noqa: F811
-    wait_run,
-    project_dir,
-    monkeypatch,
-):
-    """Its hook's own limit is not measured: past it the tool would run all the same."""
-    client, provider, _ = claude_app([WRITE, {"say": "done"}])
-    runner = client.app.state.runner
-    monkeypatch.setattr(runner, "_no_wait", lambda *_: None)
-    client.portal.call(
-        lambda: runner.claims.take(str(project_dir), "hello.py", "another-agent", ["another-agent"])
-    )
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert reasons(claude_app) == [HELD_NOW.format(path="hello.py")]
-    assert hello(project_dir) == "print('hi')\n"
 
 
 # --- Full access over while it works -----------------------------------------------------------

@@ -3432,6 +3432,8 @@ class ClaudeNativeClient(CodexNativeClient):
             return {}  # (no word: its own check decides)
         if request.get("subtype") == "can_use_tool":  # (what its check would ask a person)
             use_id, tool = request.get("tool_use_id"), request.get("tool_name")
+            if tool in ours and not roles_of.get(str(use_id), "").startswith(INSIDE):
+                return {"behavior": "allow", "updatedInput": request.get("input")}
             why = request.get("decision_reason") or "it asks a person first"
             await on_item("completed", own_check.refused(use_id, tool, request.get("input"), why))
             return {"behavior": "deny", "message": own_check.ASKED_NOBODY}

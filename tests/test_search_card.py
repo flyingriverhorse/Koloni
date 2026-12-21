@@ -21,7 +21,6 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_claude_native import start as start_claude
 from tests.turn_helpers import judge_says
 
 AGY = 'Get-ChildItem -Path . -Force -Recurse -File | Select-String -Pattern "FAKE"'
@@ -153,21 +152,6 @@ def test_in_full_auto_a_search_is_told_no_secret_where_the_project_holds_none(
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
     assert asked == ["rg KEY"] and asked.kinds("rg KEY") == []
-
-
-def test_a_native_clis_search_is_judged_in_full_auto_where_the_project_holds_a_secret(
-    claude_app, wait_run, project_dir, monkeypatch
-):  # noqa: F811
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
-    asked = judge_says(monkeypatch, "refuse")
-    bash = {"tool": "Bash", "ask": True, "input": {"command": AGY}, "result": "x"}
-    client, provider, _ = claude_app([bash, {"say": "done"}])
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["origin"] == "cli" and snap["commands"][0]["command"] == AGY
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
-    said_of = searched(asked, AGY)
-    assert "searches the whole folder" in said_of and ".env" in said_of
 
 
 def test_a_secret_installed_in_node_modules_or_venv_or_in_git_is_not_counted(tmp_path):

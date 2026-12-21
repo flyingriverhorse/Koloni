@@ -6,7 +6,6 @@ another project's `.koloni`, its working copies in the user's data folder - stay
 tools at Full access; (S3) a list of a folder above KOLONİ's runtime is no refusal there, its own
 places passed by; a CLI's question too long for a card runs where no card is shown."""
 
-import json
 import sys
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from app.shell import command_facts, own_port
 from app.workspace import _places
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
+from tests.test_agy_hook_scenarios import decisions, hooked_app  # noqa: F401
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_native
@@ -271,21 +271,16 @@ def test_a_list_of_a_folder_above_kolonis_runtime_is_no_refusal_at_full_access(
 
 
 def test_a_clis_question_too_long_for_a_card_runs_at_full_access(
-    claude_app,  # noqa: F811
+    hooked_app,  # noqa: F811
     wait_run,
     project_dir,
 ):
     """No card at Full access - so none too long to show whole: it runs, on its row."""
-    long = {
-        "tool": "mcp__fetch__fetch",
-        "input": {"url": "https://example.com/", "reason": "x" * 21_000},
-        "result": "<html>",
-    }
-    client, provider, _ = claude_app([long, {"say": "done"}])
+    long = {"tool": "move", "parameters": {"SourcePath": "hello.py", "Note": "x" * 21_000}}
+    client, provider = hooked_app([long, {"say": "done"}])
     cid, run_id = start_native(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
-    asked = [one["behavior"] for one in claude_app.record()["asked"]]
-    assert asked == ["allow"] and snap["questions"] == [], json.dumps(claude_app.record())[:300]
+    assert decisions(hooked_app) == ["allow"] and snap["questions"] == []
 
 
 @pytest.mark.judge

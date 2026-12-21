@@ -2,7 +2,13 @@
 
 from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
-from tests.test_claude_native import BASH, WRITE, claude_app, hello  # noqa: F401  (a fixture)
+from tests.test_claude_native import (  # noqa: F401  (a fixture)
+    BASH,
+    WRITE,
+    claude_app,
+    hello,
+    hooked,
+)
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN
@@ -139,7 +145,7 @@ def test_claude_code_plans_with_its_writing_and_running_tools_disallowed_and_no_
     assert snap["runs"][0]["plan"]["text"] == PLAN, snap["runs"][0]["error"]
     argv = claude_app.record()["argv"]
     assert {"Write", "Edit", "Bash"} <= set(argv[argv.index("--disallowedTools") + 1].split(","))
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny", "deny"]
+    assert hooked(claude_app) == ["deny", "deny"]
     assert hello(project_dir) == "print('hi')\n" and snap["agents"][0]["mcp"] == []
 
 

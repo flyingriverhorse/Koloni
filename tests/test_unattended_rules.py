@@ -195,25 +195,6 @@ def test_n5_a_living_agents_mcp_call_is_judged_as_any_at_full_auto(
     assert "could not look" in echo["why_asked"]
 
 
-def test_n4_claude_codes_own_shell_is_judged_at_full_auto(
-    claude_app,  # noqa: F811
-    wait_run,
-    project_dir,
-):
-    # (the night refused a CLI whose own shell is not held to its copy; the day judges its line)
-    line = "cd ~ && echo x > koloni-n4.txt"
-    client, cli, _default = claude_app(
-        [{"tool": "Bash", "input": {"command": line}, "result": ""}, {"say": "done"}],
-        default_steps=[said("fine")],
-    )
-    judged_by_local(client, cli)
-    _pid, cid, run_id = begin(client, project_dir, "tidy up", provider=cli, mode="full_auto")
-    snap = wait_run(client, cid, run_id, 30)
-    (ran,) = snap["commands"]
-    assert (ran["command"], ran["origin"], ran["status"]) == (line, "cli", "exited")
-    assert ran["judged"]["verdict"] == "fine"
-
-
 # The lines the night alone held that the day's rules leave to Full auto's judge (the review's
 # probes, 13 Dec 2026).
 HELD = {

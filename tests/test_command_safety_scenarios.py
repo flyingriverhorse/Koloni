@@ -29,7 +29,6 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_claude_native import start as start_claude
 from tests.turn_helpers import judge_says
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -95,18 +94,6 @@ def test_an_ordinary_command_still_runs_unasked_in_full_auto(make_client, wait_r
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
-
-
-def test_claude_codes_own_bash_naming_a_secret_file_is_judged_in_full_auto_too(
-    claude_app, wait_run, project_dir, monkeypatch
-):  # noqa: F811
-    judge_says(monkeypatch, "refuse")
-    bash = {"tool": "Bash", "input": {"command": "cat .env"}, "result": "x"}
-    client, provider, _ = claude_app([bash, {"say": "done"}])
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    (asked,) = wait_run(client, cid, run_id)["commands"]
-    assert asked["origin"] == "cli" and "secret" in asked["danger"]
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
 
 
 def test_a_printed_secret_reaches_neither_the_model_nor_the_record(

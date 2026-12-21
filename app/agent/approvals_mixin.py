@@ -30,7 +30,7 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
-from app.judge import as_json, injection, push_judge, risk_judge
+from app.judge import injection, push_judge, risk_judge
 from app.llm.model_native import (
     CLAUDE_READS,
     CLAUDE_RUNS,
@@ -97,16 +97,9 @@ READ_ONLY_WRITE = (
 # What a CLI's own tool is refused with (`AgentRunner._approve`), and KOLONİ's edit a user
 # declined: each a no to that action, not to the task.
 NO_COMMANDS = "do not run it another way. " + CARRY_ON
-# What the judge is told of a command of a CLI that reports no cwd but names one (`_approve`,
-# `cwd_from`).
-CWD_NOT_KNOWN = (
-    "it names a folder to run in ({cwd}), which this CLI does not report and KOLONİ cannot check"
-)
 NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
 # Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
 CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_page": "WebFetch"}
-# Its tools that read an MCP server's resources: with the user's own setup, the user's servers.
-CLAUDE_MCP_RESOURCES = ("ReadMcpResourceTool", "ListMcpResourcesTool")
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
@@ -203,7 +196,7 @@ def _cli_facts(
     given: dict, root: Path, inside: Callable[[str], tuple[Path, str | None]]
 ) -> list[tuple[str, str]]:
     """What the judge is told of a CLI's own command beside its line (`_approve_command`): its
-    reason, a cwd it names that it does not report, the paths it says it touches."""
+    reason, the paths it says it touches."""
     # Why it asks (Codex: to leave its sandbox, say) and where it says the command runs are
     # told to the judge (its reason as its agent's words, never read for anything else).
     asked = given.get("reason")
@@ -212,8 +205,6 @@ def _cli_facts(
         facts.append(context_fact("cli", CLI_REASON, asked[:REASON_CHARS]))
         if injection.scan(asked, "command"):  # (the only model text inside a fact)
             facts.append(("orders", risk_judge.ORDERS["reason"]))
-    if isinstance(given.get("koloni_cwd"), str):
-        facts.append(("outside", CWD_NOT_KNOWN.format(cwd=as_json(given["koloni_cwd"]))))
     # What it says the command touches (Copilot: possiblePaths): each path judged as a read or
     # a write of it would be, each a fact.
     for one in [p for p in given.get("paths") or [] if isinstance(p, str) and p]:
@@ -356,18 +347,13 @@ class ApprovalsMixin:
         allow = {"behavior": "allow", "updatedInput": given}
         who = getattr(ctx.model, "label", "Claude Code")  # (Codex asks here too)
         # (Claude Code's input is the model's own - a `cwd` it writes there
-        # is no report of where the command runs, and is not read as one: `cwd_from`. But it
-        # goes back to the CLI as it came, which may run the command there: the judge is told
-        # (`koloni_cwd`), with the folder named - never a "reason" the model wrote beside it.)
+        # is no report of where the command runs, and is not read as one: `cwd_from`.)
         if (
             tool in CLAUDE_RUNS
             and "cwd" in given
             and getattr(ctx.model, "cwd_from", "none") in ("root", "none")
         ):
-            given = {
-                **{key: value for key, value in given.items() if key != "cwd"},
-                "koloni_cwd": str(given["cwd"])[:80],
-            }
+            given = {key: value for key, value in given.items() if key != "cwd"}
 
         def deny(why: str, fixed: bool = False) -> dict:
             if use_id:
@@ -522,7 +508,7 @@ class ApprovalsMixin:
         # (the owner, 22 Dec 2026: none when an agent is opened).
         # shortcut: an input over the card's size (`CARD_CHARS`) is refused, not asked.
         if ctx.own_check or not given.get("reason"):
-            if ctx.own_check or tool.startswith("mcp__") or tool in CLAUDE_MCP_RESOURCES:
+            if ctx.own_check or tool.startswith("mcp__"):
                 # What goes out to a server of the user's is on record from now: one whose end
                 # never comes (it died, a Stop) is closed "interrupted" (`_settle_watch`).
                 watch.asked_other[use_id] = self._note(
@@ -816,7 +802,6 @@ class ApprovalsMixin:
             return deny(why, fixed=True)
         if standing in (".claude", ".mcp.json", ".claude.json") and not ctx.own_check:
             # What it is allowed to do next time is decided there: never without asking.
-            whose = "its own" if who == "Claude Code" else "Claude Code's"
             return await self._ask_leave(
                 ctx,
                 transcript,
@@ -826,7 +811,7 @@ class ApprovalsMixin:
                 given,
                 allow,
                 deny,
-                f"{who} wants to change {whose} settings ({relative}), which decide "
+                f"{who} wants to change Claude Code's settings ({relative}), which decide "
                 f"what it may do without asking: {json.dumps(given, ensure_ascii=False)}",
             )
         # Why it asks (Codex: for more than its sandbox gives, say): shown with it, and
