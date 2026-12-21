@@ -21,6 +21,9 @@ wrote or showed, and what waits for you". Its number is what waits for you in th
 - **Previews**: dev servers agents started.
 - **Working copies**: each sub-agent's copy ("*name*'s copy").
 
+Workspace and the canvas share this chat’s file list. While Workspace is open it checks for updates every
+two seconds, so new outputs can appear on the canvas without reopening it.
+
 Git's own lists - what is staged and what is not - with stage, commit and discard are in
 [Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, wide, on a tab
 of its own: "calc.py (Staged)" or "calc.py (Changes)".
