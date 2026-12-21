@@ -1094,6 +1094,12 @@ test("an agent's task says who added it, its done says the evidence and holds wh
   const po = { chat: null, why: null, lead: null, lead_why: null, seen: false, injection: [] }
   const backlog = [
     task({ title: 'added', created_by: 'agent', po: { ...po, added_by: 'the Orchestrator' } }),
+    // (k-sozler: words that read like orders are added all the same, marked on the row)
+    task({
+      title: 'sneaky',
+      created_by: 'agent',
+      po: { ...po, added_by: 'the Orchestrator', injection: ['ignore_previous'] },
+    }),
     task({
       title: 'finished',
       status: 'done',
@@ -1111,6 +1117,11 @@ test("an agent's task says who added it, its done says the evidence and holds wh
   render(<BacklogPage {...props} backlog={backlog} />)
   await loose()
   expect(screen.getByText('Added by the Orchestrator')).toBeTruthy()
+  expect(
+    screen.getByText(
+      'Added by the Orchestrator · Its words look like they try to give the agent orders (rules: ignore previous)',
+    ),
+  ).toBeTruthy()
   // An agent's done is a record: what waits for it waits for your Done.
   expect(
     screen.getByText('Done by the Orchestrator: all 42 tests pass at ab12c3 · next waits for your Done'),

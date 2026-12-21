@@ -5337,7 +5337,7 @@ export interface components {
          * BacklogPoOut
          * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
          *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-         *     read like orders (`injection` alone).
+         *     read like orders (`injection` alone, until k-sozler); and an agent's add_task / change_task.
          */
         BacklogPoOut: {
             /** Added By */

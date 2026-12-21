@@ -3611,7 +3611,7 @@ class BacklogTaskOut(Out):
 class BacklogPoOut(BaseModel):
     """A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-    read like orders (`injection` alone)."""
+    read like orders (`injection` alone, until k-sozler); and an agent's add_task / change_task."""
 
     chat: str | None = None
     # The words of the turn's record the Scout's proposal came from; None: not the Scout's.
@@ -3620,7 +3620,8 @@ class BacklogPoOut(BaseModel):
     lead: Literal["add", "no"] | None = None
     lead_why: str | None = None
     seen: bool = False
-    # The injection rules its words break (`app.judge.injection`): the Lead adds none of those.
+    # The injection rules an agent's words on it break (`app.judge.injection`, `backlog._marked`):
+    # a mark - since k-sozler such a task is on the list all the same.
     injection: list[str] = []
     # 0.2.0: the agent that put it on the list with add_task ("the Orchestrator", else a
     # sub-agent's name), and - while it is done by change_task - who said so and the evidence given.
