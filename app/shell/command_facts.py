@@ -270,7 +270,11 @@ def line_facts(
     return facts
 
 
-_GIT_TOLD = re.compile(r"(?i)\bgit(?:\.exe)?(?:\s+-[^c\s]\S*(?:\s+\S+)?)*\s+-c\s|--config-env")
+# (an option's argument starts with no `-` but `-c`'s: `-a -b` is then read one way, not two -
+# `git` + ` -a` x 28 took 0.1 s, growing x7 per 4 more)
+_GIT_TOLD = re.compile(
+    r"(?i)\bgit(?:\.exe)?(?:\s+-[^c\s]\S*(?:\s+(?:[^-\s]|-c)\S*)?)*\s+-c\s|--config-env"
+)
 
 
 def _steering(plain: str) -> list[tuple[str, str]]:
