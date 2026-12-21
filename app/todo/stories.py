@@ -539,20 +539,24 @@ def _notes(story: Book) -> list:
 
 
 def add_notes(
-    story: Book, notes: Sequence[tuple[str, str]], by: str, pass_env: str | None = None
+    story: Book,
+    notes: Sequence[tuple[str, str]],
+    by: str,
+    pass_env: str | None = None,
+    users: bool = False,
 ) -> int:
     """`notes` ((kind, text)) put in a job's notebook (a story's or a task's) by `by` - KOLONİ, an
     Orchestrator, the Hive keeper, an agent or the user (`from_board`): an unknown kind is a
-    result; each as `_said` keeps it, an empty one left out, one not the user's that reads like
-    orders kept with the rules it breaks (`injection`: `_orders`, shown with it); the newest
-    NOTEBOOK_MOST kept. How many went in."""
+    result; each as `_said` keeps it, an empty one left out, one not the user's own (`users`) that
+    reads like orders kept with the rules it breaks (`injection`: `_orders`, shown with it); the
+    newest NOTEBOOK_MOST kept. How many went in."""
     at = now().isoformat()
     added = []
     for kind, text in notes:
         if (said := _said(text, pass_env)) is None:
             continue
         kind = kind if kind in NOTE_KINDS else "result"
-        orders = [] if by == YOU else _orders(text, said)
+        orders = [] if users else _orders(text, said)
         added.append(
             {
                 "kind": kind,
@@ -687,7 +691,7 @@ def _marked(note: dict, said: str) -> str:
     """A note's words quoted, after `injection.NOTE` where they read like orders - as kept
     (`injection`), or as stored and as given now (`_orders`: one stored before it was marked) - but
     for the user's own."""
-    orders = note.get("by") != YOU and (note.get("injection") or _orders(note.get("text"), said))
+    orders = note.get("injection") or (note.get("by") != YOU and _orders(note.get("text"), said))
     return f"{injection.NOTE} {quoted(said)}" if orders else quoted(said)
 
 
@@ -756,7 +760,7 @@ def from_board(session: Session, run: Run, by: str, text: str, agent: bool) -> s
     if agent and len(this_turns) >= NOTES_PER_TURN:
         return f"not kept in this {what}'s notebook: it keeps {NOTES_PER_TURN} agents' notes a turn"
     if not add_notes(
-        book, [("note", text)], by, session.get_one(Project, book.project_id).pass_env
+        book, [("note", text)], by, session.get_one(Project, book.project_id).pass_env, not agent
     ):
         return f"not kept in this {what}'s notebook: it has no words"
     return f"kept in this {what}'s notebook too: its next turns are given it"

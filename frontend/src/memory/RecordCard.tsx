@@ -74,6 +74,12 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
           last recorded change to {record.source.path} by an agent: {change.agent_name} · {day(change.at)}
         </div>
       )}
+      {/* (kept, not refused - on its row and where it waits for Approve: `memory.orders`) */}
+      {!!record.injection?.length && (
+        <div role="note" className="memory-meta muted">
+          {ordersSaid(record.injection)}
+        </div>
+      )}
     </>
   )
   if (!evidence || !where) return about
@@ -108,12 +114,6 @@ export function RecordCard({ record, note, error, evidence, id, actions, mark, c
   return (
     <article className="memory-record" id={id} tabIndex={id ? -1 : undefined}>
       {note && <div className="memory-meta mono muted">{note}</div>}
-      {/* (kept, not refused: an agent is handed it after KOLONİ's note to treat it as data - `memory.orders`) */}
-      {record.injection && record.injection.length > 0 && (
-        <div role="note" className="memory-meta muted">
-          {ordersSaid(record.injection)}
-        </div>
-      )}
       <div className="memory-row-line">
         {mark}
         <div className="memory-row-body">

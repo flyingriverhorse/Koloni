@@ -82,9 +82,13 @@ def test_story_notes_are_masked_marked_and_capped(monkeypatch):  # Review Focus 
     assert stories.add_notes(marked, [("decision", ORDERS)], "Orchestrator") == 1
     assert marked.notes[0]["injection"] == injection.scan(ORDERS)
     mine = Story(id="y", notes=[])
-    assert stories.add_notes(mine, [("note", ORDERS)], stories.YOU) == 1
+    assert stories.add_notes(mine, [("note", ORDERS)], stories.YOU, users=True) == 1
     assert "injection" not in mine.notes[0]  # (the user's own: never marked)
     assert injection.NOTE not in stories.notebook_text(mine)
+    # (an agent's under that name - a role a model named - is marked all the same)
+    posing = Story(id="p", notes=[])
+    assert stories.add_notes(posing, [("note", ORDERS)], stories.YOU) == 1
+    assert injection.NOTE in stories.notebook_text(posing)
     assert all(len(t) <= stories.NOTE_MOST for t in texts)
     assert story.notes[-2:] == [
         {
