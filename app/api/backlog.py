@@ -232,6 +232,7 @@ async def change_task(
         task.po = {key: value for key, value in (task.po or {}).items() if key != "done"} or None
     for field, value in changes.items():
         setattr(task, field, value)
+    backlog.rewritten(task, set(changes))  # (an agent's mark goes with the words it was of)
     if position is not None:
         backlog.renumber(session, task.project_id, task, position)
     if left != task.story_id:  # (an agent's story it was the last proposal of, now empty, goes)

@@ -48,10 +48,7 @@ ORCHESTRATOR = "the Orchestrator"
 # must keep more.
 LOGGED = 20
 # Said back where an agent's words read like orders (`injection.scan`): kept all the same, marked.
-MARKED = (
-    "; its words read like instructions to an agent: the user is warned in the chat, and the task "
-    "is marked so on the To-do list"
-)
+MARKED = "; its words read like instructions to an agent: the task is marked so on the To-do list"
 Refused = stories.Refused  # (what is wrong with an agent's call, said back to it)
 
 # Stop everything (`app.api.hold`): what starts by itself waits until Resume - a report
@@ -776,6 +773,19 @@ def _marked(task: BacklogTask, orders: list[str] | None) -> None:
     if orders:
         found = sorted({*(task.po or {}).get("injection", []), *orders})
         task.po = {**(task.po or {}), "injection": found}
+
+
+def rewritten(task: BacklogTask, fields: set[str]) -> None:
+    """The user's own edit of `task`'s words (`fields`): their typing is never scanned - the mark
+    of an agent's words (`_marked`) is read again of the words they left as they were (with its
+    assessment and an agent's evidence), and goes where none of those reads like orders."""
+    if not fields & set(SIZES) or not (task.po or {}).get("injection"):
+        return
+    done = (task.po or {}).get("done") or {}
+    left = [getattr(task, one) for one in SIZES if one not in fields]
+    orders = injection.scan("\n".join(filter(None, [*left, task.assessment, done.get("evidence")])))
+    po = {key: value for key, value in (task.po or {}).items() if key != "injection"}
+    task.po = ({**po, "injection": orders} if orders else po) or None
 
 
 def _was(change: dict, title: str) -> dict:

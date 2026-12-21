@@ -142,9 +142,9 @@ def test_change_task_changes_it_at_once_and_done_needs_its_evidence(
         results["c2"]["status"] == "failed"
         and "done needs its evidence" in (results["c2"]["result"])
     )
-    # (words that read like orders: made all the same, marked - test_todo_po)
     (task,) = tasks(client, cid)[1]
     assert (task["title"], task["status"]) == ("Fix the login form", "done")
+    assert task["po"]["injection"] == []
     assert task["po"]["done"] == {"evidence": "ab12 c", "by": "the Orchestrator"}
     assert task["pending"] is None  # no card
     rows = sorted((row["what"], row["why"]) for row in todo_rows(client, pid))
@@ -363,3 +363,29 @@ def test_an_agents_done_whose_work_waits_for_take_in_is_said_to(make_client, pro
         session.commit()
     (seen,) = client.get(f"/api/projects/{pid}/backlog").json()
     assert (seen["status"], seen["not_in"]) == ("done", True)
+
+
+def test_a_title_or_an_evidence_that_reads_like_orders_is_made_and_marked(
+    make_client, wait_run, project_dir
+):
+    """(Until k-sozler both refused - "not changed": read_backlog hands them on, marked.)"""
+    client, model, cid, run_id = begin(make_client, project_dir, {"Lead": [text("hi")]})
+    wait_run(client, cid, run_id)
+    pid, _ = tasks(client, cid)
+    tid = client.post(f"/api/projects/{pid}/backlog", json={"title": "Fix login"}).json()["id"]
+    model.by_agent["Lead"] += [
+        step(call("change_task", {"task_id": tid, "title": ORDERS}, "c3")),
+        step(call("change_task", {"task_id": tid, "status": "done", "evidence": ORDERS}, "c5")),
+        text("done"),
+    ]
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    results = {c["provider_call_id"]: c for c in snap["tool_calls"]}
+    for call_id in ("c3", "c5"):
+        assert results[call_id]["status"] == "succeeded", results[call_id]
+        assert results[call_id]["result"].endswith(backlog.MARKED), results[call_id]
+    (task,) = tasks(client, cid)[1]
+    assert (task["title"], task["status"]) == (ORDERS, "done")
+    assert task["po"]["done"] == {"evidence": ORDERS, "by": "the Orchestrator"}
+    assert task["po"]["injection"] == ["ignore_previous"]
+    assert warned(client, cid)
