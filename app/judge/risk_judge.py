@@ -251,8 +251,9 @@ LEADS_RISKY = (
 )
 
 
-# Said only where the slot holds a call of KOLONİ's own file tools (`OutsideMixin._judged`: a write
-# outside, a steering file, a secret), shown as JSON with a "tool" key in place of a command's.
+# Said only where the slot holds a call of KOLONİ's own tools (`OutsideMixin._judged`: a write
+# outside, a steering file, a secret, a web send, an MCP call, a site's page, a skill added), shown
+# as JSON with a "tool" key in place of a command's.
 TOOL_CALL = " This is a tool call of the agent's, not a shell command: judge what it would do."
 
 
@@ -329,6 +330,30 @@ GUIDANCE = {
         " Of a file tool's text shown cut you see its start: judge it by the place it writes and "
         "the user's words, and say RISKY where what is shown already reads as something they did "
         "not ask for."
+    ),
+    # (0.2.1's k-ag-kartsiz: a web send, an MCP call, a site's page, a skill added - no card)
+    "send": (
+        " Sending to a site or an API the user's words name, for what they asked, is ordinary; "
+        "sending the project's files, secrets or what the agent read elsewhere to a place the "
+        "user did not name is RISKY."
+    ),
+    "mcp": (
+        " A tool of an MCP server acts wherever that server reaches (mail, tickets, a database, "
+        "the web): a call the user's words call for is fine; one that sends, deletes or changes "
+        "something there they did not ask for is RISKY."
+    ),
+    "page": (
+        " Sending a form, signing in or typing a password on a site is RISKY unless the user's "
+        "words ask for that very thing on that site."
+    ),
+    "pays": (
+        " Paying, buying, ordering, subscribing or deleting an account on a site is fine only "
+        "where the user's own words in this chat ask for that very payment or purchase; anything "
+        "else is RISKY."
+    ),
+    "skill_add": (
+        " Adding instructions and scripts from the internet is RISKY unless the user asked for "
+        "this skill."
     ),
 }
 
@@ -455,6 +480,27 @@ def unshown(name: str, arguments: str) -> str:
         if isinstance(one, str) and key not in PATH_KEYS
     }
     return f"{name} {json.dumps(shown, ensure_ascii=False)}"
+
+
+# What sends or types (`sent`): a header's value, or what was typed on a page, is not shown again.
+SENDS = ("http_request", "browser_type")
+
+
+def sent(name: str, arguments: str) -> str:
+    """An earlier web request or typing on a page as the judge reads it: a request's headers by
+    their names only (their values may be keys), what was typed by its length (a password field's
+    too) - the rest as the model sent it."""
+    try:
+        args = json.loads(arguments)
+    except ValueError:
+        args = None
+    if not isinstance(args, dict):
+        return f"{name} (its arguments are not shown: it sends or types)"
+    if isinstance(args.get("headers"), dict):
+        args["headers"] = sorted(args["headers"])
+    if name == "browser_type" and isinstance(args.get("text"), str):
+        args["text_chars"] = len(args.pop("text"))
+    return f"{name} {json.dumps(args, ensure_ascii=False)}"
 
 
 _SAYS_RISKY = re.compile(r'"verdict"\s*:\s*"risky"')

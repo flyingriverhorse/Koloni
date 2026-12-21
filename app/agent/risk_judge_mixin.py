@@ -1209,6 +1209,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
             raw.hidden(
                 risk_judge.unshown(name, session.get_one(ToolCall, call_id).arguments)
                 if _secret_step(head)
+                # (a request's headers, what was typed on a page, a key in a send: not shown again)
+                else commands.hide_keys(
+                    risk_judge.sent(name, session.get_one(ToolCall, call_id).arguments)
+                )
+                if name in risk_judge.SENDS
+                else commands.hide_keys(risk_judge.action(name, head))
+                if "__" in name
                 else risk_judge.action(name, head)
             )
             for call_id, name, head in reversed(done)

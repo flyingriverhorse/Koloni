@@ -496,19 +496,24 @@ _WIDE_JS = _tag("wide") + (
     "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
 )
 
-# On a site, what waits for the user's yes at every level - a form sent,
-# a password typed, a click on words like these (case aside).
+# On a site, what goes to Full auto's judge first (0.2.1's k-ag-kartsiz: no card) - a form sent,
+# a password typed, a click on words like these (case aside); those that pay, buy or delete an
+# account (`PAY_WORDS`) are told so to the judge too (`BrowserMixin._page_stop`).
 # shortcut: English and Turkish words only; a button in another language is not stopped (its
 # form still is, if it posts).
+PAY_WORDS = re.compile(
+    r"\b(pay|checkout|check out|buy|subscribe|place order|purchase|delete account|öde|satın al|"
+    r"abone ol|sipariş ver|hesabı sil)\b",
+    re.IGNORECASE,
+)
 SIGN_WORDS = re.compile(
-    r"\b(sign ?in|sign ?up|log ?in|log ?on|pay|checkout|check out|buy|subscribe|place order|"
-    r"purchase|delete account|giriş yap|oturum aç|öde|satın al|abone ol|sipariş ver|hesabı sil)"
-    r"\b",
+    r"\b(sign ?in|sign ?up|log ?in|log ?on|giriş yap|oturum aç)\b|" + PAY_WORDS.pattern,
     re.IGNORECASE,
 )
 FORM_HELD = (
-    "{url}: the page tried to send a form; it was not sent - a form goes only after the user's "
-    "yes: browser_click its submit button, or browser_key Enter in its field, and they are asked"
+    "{url}: the page tried to send a form; it was not sent - a form goes only through "
+    "browser_click on its submit button, or browser_key Enter in its field, which KOLONİ's judge "
+    "looks at first"
 )
 
 
@@ -561,8 +566,8 @@ def _what_js(arg: dict) -> str:
 
 
 def stop(found: object, action: str) -> tuple[str, str, str] | None:
-    """Whether an action on a site's page waits for the user's yes - and as what: the
-    card's kind, what it says, and the host. `action` is "click", "type" or "press" (Enter
+    """Whether an action on a site's page goes to Full auto's judge first - and as what: its
+    kind, what it does, and the host. `action` is "click", "type" or "press" (Enter
     or Space on the field or button with the focus, which may send or click it); `found`
     what `_what_js` gave. Fails closed: what cannot be read, or a frame, waits too.
     shortcut: a field a page masks itself (no type=password) is not seen as one; the page can
@@ -622,8 +627,8 @@ class Browser:
         # for a preview: the two never share a browser. `sites` is kept fresh as `closed` is.
         self.away = False
         self.sites: frozenset[str] = frozenset()
-        self.once: set[str] = set()  # (sites the user said yes to on a card, for this browser)
-        # Till when the page's own POST may go - a yes on a card for the action that sends it.
+        self.once: set[str] = set()  # (sites marked Ask first let through, for this browser)
+        # Till when the page's own POST may go - the action that sends it let through.
         self.posting = 0.0
         # The last marked screenshot's - where the page was (`_HERE`), and each mark's centre.
         self.marked: tuple[str, list[tuple[float, float]]] = ("", [])
@@ -882,7 +887,7 @@ class Browser:
                 if main:  # (what it is out there; a frame and a load are judged by name)
                     await looked_up(url)
                 # A form a page or a frame of it sends (a navigation that is not a GET)
-                # goes once, right after the user's yes for the action that sends it. A
+                # goes once, right after the action that sends it was let through. A
                 # page's own fetch/XHR POST is not asked.
                 # shortcut: a sign-in by fetch (most single-page sites) is not stopped here;
                 # its password field and its button are (`stop`).

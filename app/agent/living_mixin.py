@@ -1000,8 +1000,6 @@ class LivingMixin:
         # However it ended, the places its agents had are the next ones' in line.
         self.let_in()
         self._asking.pop(run_id, None)
-        self._mcp_asking.pop(run_id, None)
-        self._mcp_said.pop(run_id, None)
         for message_id in [m for m, of in self._notes.items() if of == run_id]:
             del self._notes[message_id]
         self._over.pop(run_id, None)

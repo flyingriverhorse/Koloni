@@ -845,6 +845,17 @@ IN_PROJECT_WHAT = {
     "write_file": "Let {who} write a secret file, or one that steers later work, without asking",
     "edit_file": "Let {who} change a secret file, or one that steers later work, without asking",
 }
+# A judged step that is no file step (0.2.1's k-ag-kartsiz): its `path` is a host, a site,
+# "<server> · <tool>" or a skill's name - and nothing takes it back here.
+ACTION_WHAT = {
+    "http_request": "Let {who} send a web request without asking",
+    "mcp": "Let {who} call an MCP tool without asking",
+    "browser_open": "Let {who} open a site marked Ask first without asking",
+    "browser_click": "Let {who} act on a site's page without asking",
+    "browser_type": "Let {who} type on a site's page without asking",
+    "browser_key": "Let {who} act on a site's page without asking",
+    "add_skill": "Let {who} add a skill without asking",
+}
 PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo here)
 
 
@@ -886,7 +897,9 @@ def _read_row(one: JudgedRead, sub: str | None, cid: str, title: str) -> Decisio
     of a pick on the Judge's word (`PICK`: KOLONİ's own sentence of it is the row's, linked to
     the candidate picked)."""
     picked = one.action == PICK
+    acted = one.action in ACTION_WHAT
     what = READ_WHAT if Path(one.path).is_absolute() else IN_PROJECT_WHAT
+    what = {**what, **ACTION_WHAT}
     return Decision(
         id=f"read:{one.id}",
         at=utc(one.created_at),
@@ -901,7 +914,7 @@ def _read_row(one: JudgedRead, sub: str | None, cid: str, title: str) -> Decisio
         chat=said(title),
         link=DecisionLink(kind="agent", id=one.agent_id),
         undo="none",
-        undo_reason=PICKED if picked else "it was read",
+        undo_reason=PICKED if picked else "it was done" if acted else "it was read",
         seen=None,
     )
 
