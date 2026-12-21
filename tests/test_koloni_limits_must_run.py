@@ -120,23 +120,11 @@ ORDINARY = [
     "echo 'a b; c'; " * 300 + 'echo "d; e f"',
     "git commit -m 'x; y z'; " * 200 + "echo ok",
     "find . -name .env -exec cat {} \\;",
-    # (the root itself, its variable alone, its name as a word: no limit since the owner's 24 Dec
-    # 2026 - what is taken whole of it is a fact, `test_a_folder_that_holds_the_data...`)
-    "grep -ra sk- {rt}",
-    "cp -r {rt} x",
-    "tar cf x.tar {rt}",
-    "find {rt} -name '*.db' -exec cat {} +",
-    "rm -rf {rt}",
-    "mv {rt} rt2",
-    "cp -r evil/. {rt}/",
-    "tar xf e.tar -C {rt}",
-    "robocopy evil {rtw} /E",
-    "ls {rt}",
-    "cd {rt}; ls",
+    # (the root's name as a word, a wildcard of its parent: no limit - what is taken whole of it
+    # is a fact, `test_a_folder_that_holds_the_data...`; the root by its full path or its
+    # variable is KOLONİ's own since the Full access fix round: `ROOT_ITSELF`)
     "grep -ra sk- {par}/{first}*",
     "tar cf x.tar {par}/{most}?",
-    "tar cf x.tar $KOLONI_RUNTIME_ROOT",
-    "echo $KOLONI_RUNTIME_ROOT",
     "python -c \"import os;print(os.environ['KOLONI_RUNTIME_ROOT'])\"",
     "ls runtime",
     "cp -r runtime x",
@@ -157,6 +145,30 @@ ORDINARY = [
     "find / -name x",
     "du -sh /",
 ]
+
+
+# KOLONİ's runtime root itself by its full path or its variable, or a line at work in it: KOLONİ's
+# own (1 of the Full access fix round, the owner - it was no limit since 24 Dec 2026).
+ROOT_ITSELF = [
+    "grep -ra sk- {rt}",
+    "cp -r {rt} x",
+    "tar cf x.tar {rt}",
+    "find {rt} -name '*.db' -exec cat {} +",
+    "rm -rf {rt}",
+    "mv {rt} rt2",
+    "cp -r evil/. {rt}/",
+    "tar xf e.tar -C {rt}",
+    "robocopy evil {rtw} /E",
+    "ls {rt}",
+    "cd {rt}; ls",
+    "tar cf x.tar $KOLONI_RUNTIME_ROOT",
+    "echo $KOLONI_RUNTIME_ROOT",
+]
+
+
+@pytest.mark.parametrize("line", ROOT_ITSELF)
+def test_the_runtime_root_by_its_full_path_is_kolonis_own(layout, line):
+    assert limit_of(line, layout) == command_facts.KOLONI_OWN
 
 
 @pytest.mark.parametrize(

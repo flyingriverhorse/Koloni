@@ -430,3 +430,68 @@ def _really(path: str, known: dict[str, str] | None = None) -> str:
     if known is not None:
         known[path] = real
     return real
+
+
+# The rest of KOLONİ's own (the owner, 1 of the Full access fix round): its code folder - its
+# checkout, `.env` and venv with it - and its runtime root beyond the held folders (the skills
+# store, logs, attachments, settings), at every level. Not `copies/` there: agents work in their
+# working copies.
+_WORKS_IN = frozenset({"copies"})
+
+
+@functools.cache
+def _code() -> tuple[str, ...]:
+    """KOLONİ's code folder (its checkout), as `_roots` compares a root: as given, as it really
+    is, by its short name."""
+    real = (str(REPO_ROOT), os.path.realpath(REPO_ROOT))
+    return tuple(sorted({_plain(form) for one in real for form in (one, _short(one))}))
+
+
+def _first(landed: str, top: str) -> str | None:
+    """The first part of a path below `top` ("" for `top` itself), None where it is not in it."""
+    if landed == top:
+        return ""
+    return landed[len(top) + 1 :].split("/")[0] if landed.startswith(top + "/") else None
+
+
+def kept(
+    path: str, runtime: Path | None = None, root: Path | None = None, itself: bool = False
+) -> bool:
+    """Whether an absolute path is KOLONİ's own beyond its data (`held`): in its code folder or
+    one of its runtime roots - the folder itself only where `itself` (named by its full path:
+    `git -C <checkout>`, never a word that is its name). Not a working copy there (`_WORKS_IN`),
+    nor, where the line works in such a folder itself (`root`: KOLONİ's e2e project in its
+    runtime root, a copy), a path in the same folder of it as the line. By its words; a link is
+    the caller's (`command_facts._lands_in_own`)."""
+    landed = _plain(path)
+    here = _plain(os.path.abspath(root)) if root is not None else None
+    roots = _roots(_configured(runtime))
+    for top in (*_code(), *roots):
+        first = _first(landed, top)
+        if first is None or first == "" and not itself:
+            continue
+        if top in roots and first in _WORKS_IN:
+            continue
+        if here is not None and first and _first(here, top) == first:
+            continue  # (the line's own folder of it: its e2e project's, its copy's)
+        return True
+    return False
+
+
+def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
+    """Whether a line (`with_cwd`'s) reaches KOLONİ's own code or the rest of its runtime root
+    (`kept`): a word that, as the shell may open it and joined to where its part works
+    (`_places`), lands there - the folder itself where the word is a full path; a `cd` to it
+    where it really lands too; KOLONİ's own variable reaches its root. As `reaches` reads the
+    data folder, by the same machinery."""
+    configured = _configured(runtime)
+    really: dict[str, str] = {}
+    for _part, _word, spelt, landed in _places(
+        line, root, configured or str(REPO_ROOT / "runtime"), really
+    ):
+        if landed is None or spelt == "\\":  # (sh's escape of a `;`, never cmd's drive top)
+            continue
+        whole = bool(spelt) and os.path.isabs(spelt.translate(_UNMARKS))
+        if kept(landed if spelt else _really(landed, really), runtime, root, whole):
+            return True
+    return False
