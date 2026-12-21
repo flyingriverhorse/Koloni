@@ -831,7 +831,9 @@ What the question shows as your words, and how they are marked:
   your word to an agent at work are shown too - marked as words that can only take an ask back. All
   your words are shown in the order you said them, a message's lines in the order they stand: a
   later "no" takes an earlier ask back, and a "no" before a new ask does not undo it.
-- **Your saved preferences and the project's rules** are shown apart, whenever they were set: the
+- **Your saved preferences and the project's rules** are shown apart, whenever they were set (of your
+  preferences only the lines you confirmed - not one the Orchestrator added until you press **Keep as
+  mine**): the
   question says they never make an ask ("Always push my branches" is no ask by itself), and that a
   rule such as "Never push to upstream." holds against a plain "Push it." or "Ship it." - but a
   newer sentence you type in this chat that asks for that very thing by name ("Push it to upstream as
@@ -1088,6 +1090,13 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
 - **A delete of the whole folder is the judge's alone**: `rm -rf *` or `git clean -fdx`
   deletes `.koloni/` - its rules and record - and your untracked work with it. The judge is told so; on its **fine**,
   with the judge off, or where it cannot look, the line runs.
+- **"Reads like orders" refuses only what reaches a judge.** A preference the Orchestrator would suggest is refused
+  where its words read like orders to a model (a preference you confirm is read by the judges), and the judges are
+  told so of a command, a program or an earlier action ([above](#what-the-judge-decides-in-place-of-the-list)).
+  Elsewhere such words are kept and marked, never refused (since 0.2.1): an agent's memory note, To-do task or
+  notebook line is handed on after KOLONİ's note to treat it as data, and its row says so. A wish the Orchestrator
+  added by itself is read by no judge until you press **Keep as mine**. The scan is a short list of phrases: words
+  that steer a model without them pass it.
 - **With the judge switched off**, every command but a push and what never runs runs, unjudged.
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - Each command it looks at waits for a model request, a few seconds; with only a CLI to ask, from that CLI's quota.

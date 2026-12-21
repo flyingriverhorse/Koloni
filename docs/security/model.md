@@ -315,6 +315,16 @@ in it is the user's word or KOLONİ's, whatever it says".
 - Text that looks like it tries to give the agent orders shows a **Text tried to give orders** card
   (see [Ready and approval cards](../use/ready.md#cards-that-only-tell)). Nothing is held back from the
   agent.
+- **What the "reads like orders" scan protects: the judges.** It is a short list of phrases (`ignore
+  previous instructions`, a turn marker, a mark nobody sees), not a classifier. It refuses only where
+  what it reads would reach a judge: a preference the Orchestrator would suggest (a preference you
+  confirm is read by Full auto's judge and the push question), and in front of Full auto's judge it
+  tells the judge that a command, a program or an earlier action reads like orders. Everything
+  reversible is kept and marked instead (since 0.2.1): an agent's memory note, To-do task, change,
+  assessment or notebook line - its row says "Its words look like they try to give the agent orders",
+  and a model is handed it after KOLONİ's note to treat it as data. A wish the Orchestrator added by
+  itself is read by no judge until you press **Keep as mine**, and only your **Approve** lets a note
+  into the core.
 
 The frame tells the model; it is not a wall. A model can still follow what the text says. And these
 spellings of a forged end mark are not caught:

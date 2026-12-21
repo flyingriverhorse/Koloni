@@ -58,7 +58,7 @@ else that waits:
 
 | What waits | Buttons |
 |---|---|
-| A new task whose words read like orders to an agent, or one proposed before 0.2.0 | **Add to To-do** / **Edit** / **Not wanted** |
+| A task proposed before 0.2.0, or one whose words read like orders proposed before 0.2.1's k-sozler | **Add to To-do** / **Edit** / **Not wanted** |
 | A task an agent thinks is done ("done?") | **Done** / **Not yet** |
 | A change an agent proposed before 0.2.0 | **Change** / **Reject** |
 
@@ -77,10 +77,13 @@ made after an answer. Each task added, and each change, is a row of **Decided fo
 A task you deleted is not remembered: the Orchestrator can add the same work again, and it adds as many
 tasks in one answer as it judges there are. One that looks like a task still open is added all the
 same, and the Orchestrator is told which task it looks like - it is never refused for that. One whose
-words - title, detail, "done when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
-that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
-you, as for the Scout's proposals before. A change whose new title, detail, "done when" or evidence
-reads like orders is not made, and the chat warns you.
+words - title, detail, "done when" or its story's name - read like orders to an agent is put on the list
+all the same, like any other (a task is yours to delete with one click): its row says so ("Its words
+look like they try to give the agent orders (rules: …)"), the chat warns you, and an agent that reads
+the list is handed it after KOLONİ's note to treat it as data. A change whose new title, detail, "done
+when" or evidence reads like orders is made and marked the same way. Tasks never reach Full auto's judge
+or the push question: those read only your own words. (Until 0.2.1 such a task waited as a proposal and
+such a change was refused.)
 
 The Orchestrator changes a task's title, detail, what makes it done, priority, kind and status - to do,
 blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
@@ -98,7 +101,7 @@ It cannot change the status of a task you marked
 done, or move one at done? (its **Done?** card is yours); **doing** starts nothing. A task you wrote whose
 words an agent changed since is no longer handed on as "written by you": `read_backlog` says an agent
 changed them. An agent's assessment that reads like orders
-is not kept, and the chat warns you. Reading the list, it
+is kept and marked the same way, and the chat warns you. Reading the list, it
 can ask for the open tasks only, one status, or one story.
 
 Until 0.2.0 KOLONİ also asked a fast model, in the **Scout**'s name, after each answer that did something,
@@ -204,9 +207,10 @@ KOLONİ knows, and the variables the project passes to its commands, are masked,
 character nobody sees - a zero-width space, a joiner, a braille blank - is hidden whole (`***`), so a
 secret split by one is not kept in parts (an emoji family, an emoji with a hidden variant mark such as
 ⚠️, or a Persian word joined by one shows as `***` too, and so does a word another mask already cut
-into); a line that reads like orders is left out (in `runtime/logs/koloni.log`) - and so is a line
-with a zero-width character between two plain letters (a-z, A-Z), whole: it reads like orders
-hidden from the eye; each note is one line of at most 200 characters, and the newest 20 are kept. Notes kept before these rules are checked again as they are
+into); a line that reads like orders - also one with a zero-width character between two plain
+letters, which reads like orders hidden from the eye - is kept, marked in the notebook ("Its words
+look like they try to give the agent orders") and handed to models after KOLONİ's note to treat it as
+data (until 0.2.1 it was left out); your own notes are never marked; each note is one line of at most 200 characters, and the newest 20 are kept. Notes kept before these rules are checked again as they are
 given. Masking knows a secret by its own characters: one split by a space or a line's end, or written
 with look-alike letters, is not found.
 

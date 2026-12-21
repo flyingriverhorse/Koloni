@@ -208,6 +208,14 @@ KOLONİ's own words, as they appear on screen.
   of the page for that question, framed as data. Every role with **Web requests** has it. See
   [Reading a page](../tools/built-in.md#reading-a-page).
 
+**Reads like orders**
+: What KOLONİ's short list of phrases finds in text that may try to steer a model ("ignore previous
+  instructions", a turn marker, a mark nobody sees). In front of the judges it refuses: a preference the
+  Orchestrator would suggest, and a command's words are told to Full auto's judge as a fact. Elsewhere it
+  only marks (since 0.2.1): an agent's note, To-do task or notebook line is kept, says so on its row, and
+  is handed to a model after KOLONİ's note to treat it as data. See the
+  [security model](../security/model.md#outside-content).
+
 **Ready for you**
 : The panel and page that list everything waiting for your word in the open project (every project's in a
   plain chat, or with **All projects** picked on Chats). The panel lists the open chat's in two
