@@ -192,7 +192,8 @@ lines: "queue.Queue[dict | None]" = queue.Queue()
 
 
 steered = threading.Event()
-mode = plan.get("permission_mode") or argv[argv.index("--permission-mode") + 1]
+started = argv[argv.index("--permission-mode") + 1] if "--permission-mode" in argv else "default"
+mode = plan.get("permission_mode") or started
 unechoed: list[dict] = []  # (C2: the steered lines it has not echoed yet)
 REPLAY = "--replay-user-messages" in argv
 
