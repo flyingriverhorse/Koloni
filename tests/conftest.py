@@ -1,8 +1,6 @@
 import asyncio
-import contextlib
 import os
 import shutil
-import sqlite3
 import sys
 import tempfile
 import threading
@@ -46,9 +44,6 @@ def scaled(seconds: float) -> float:
 # migrations); one migrated once per run is copied instead. A database that is already
 # there (a test of an older one) is still upgraded for real.
 _migrated: list[Path] = []
-# The app's settings a fixture gives each new database (`app_settings_of_the_test`): SQL run on it
-# once it is made - never on one that is there (an app started again keeps what the test set).
-_settled: list[str] = []
 
 
 def _upgrade_or_copy(db_path: Path) -> None:
@@ -61,11 +56,6 @@ def _upgrade_or_copy(db_path: Path) -> None:
         _migrated.append(once)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(_migrated[0], db_path)
-    if _settled:
-        with contextlib.closing(sqlite3.connect(db_path)) as conn:
-            for sql in _settled:
-                conn.execute(sql)
-            conn.commit()
 
 
 def set_settings(client, pid: str | None = None, **values) -> None:
@@ -82,15 +72,6 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert pid is not None, f"no project for {rest}"
         done = client.patch(f"/api/projects/{pid}", json=rest, headers=OWN)
         assert done.status_code == 200, done.text
-
-
-@contextlib.contextmanager
-def _settled_with(sql: str):
-    _settled.append(sql)
-    try:
-        yield
-    finally:
-        _settled.remove(sql)
 
 
 app.main.upgrade_db = _upgrade_or_copy
@@ -170,22 +151,24 @@ def no_file_manager_or_program_is_started(monkeypatch):
 
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
 # would ask the judge's model - in a test, a scripted one's steps, or its line that none is there. It
-# stands aside (gives back what was found before it) but where a test is marked `judge`.
+# stands aside (0.2.1: nothing decided, the command runs - KOLONİ's code limits still hold, they
+# come before it: `_limited`) but where a test is marked `judge`.
 @pytest.fixture(autouse=True)
 def judge_only_where_marked(request, monkeypatch):
     if request.node.get_closest_marker("judge") is not None:
         return
     from app.agent.risk_judge_mixin import RiskJudgeMixin
 
-    async def not_judged(_self, _ctx, _command, _cwd, _root, found, **_more):
-        return found
+    async def not_judged(_self, _ctx, _command, _cwd, _root, _context=(), **_more):
+        return None
 
+    # (kept for `turn_helpers.judge_says`, which puts the real gate back before a stand-in model)
+    monkeypatch.setattr(
+        RiskJudgeMixin, "real_risk_judged", RiskJudgeMixin._risk_judged, raising=False
+    )
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", not_judged)
 
 
-# In NOTHING_AFTER a project starts on Nothing (its fake executor has no run for a test command a
-# part's test files may have). (0.2.0: no answer runs an end check; 0.2.1: KOLONİ runs no test of its own.)
-NOTHING_AFTER = {"test_copy_part"}
 # 0.2.0: a project added that is in no git repository is made one, with its first commit. Off but
 # in its own tests: every other test's project folder stays as it made it (and no test's git
 # reads the machine's own settings for it).
@@ -215,17 +198,11 @@ def no_real_server(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def end_check_where_it_fits(request, monkeypatch):
+def switches_where_they_fit(request, monkeypatch):
     module = request.module.__name__.rpartition(".")[2]
     for on, off in SWITCHES:
         if module not in on:
             off(monkeypatch)
-    if module not in NOTHING_AFTER:
-        yield
-        return
-    # (the app's since slice 3: Nothing in each new database the test's app makes)
-    with _settled_with("UPDATE app_settings SET after_change = 'nothing'"):
-        yield
 
 
 @pytest.fixture(autouse=True)

@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
-from app.agent.not_done_mixin import NotDoneMixin
 from app.db.models import Command, Message
 from app.judge import no_room
 from app.shapes.serialize import message_out
@@ -21,13 +20,14 @@ from app.shapes.serialize import message_out
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# Where every judge of the chain was refused by its provider for want of room, the line is done as
-# with the judge's switch off (the owner's word, 10 Dec 2026) - on its record, as its "why", and in
-# the turn's one line in the chat (`_as_off`). Nothing of it is said to the agent.
-UNASKED = "Judge could not be asked ({names}: no room) - done as with Full auto's judge off"
+# Where every judge of the chain was refused by its provider for want of room, the line runs as
+# where the judge could not look for any reason (the owner's word, 10 Dec 2026; 0.2.1) - on its
+# record, as its "why", and in the answer's one line in the chat (`_as_off`). Nothing of it is said
+# to the agent.
+UNASKED = no_room.UNLOOKED.format(why=no_room.NO_ROOM_WHY)
 
 
-class JudgeRoomMixin(NotDoneMixin):
+class JudgeRoomMixin:
     """The part of `AgentRunner` that picks Full auto's judges and asks them one by one."""
 
     @property
@@ -81,32 +81,29 @@ class JudgeRoomMixin(NotDoneMixin):
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
         return got, why, room
 
-    def _as_off(
-        self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict, takes: bool
-    ) -> tuple[str, dict | None]:
-        """A line done as with Full auto's judge off, every judge refused for want of room
-        (`refused`: their providers): as `_risk_judging` does with the switch off - the list's own
-        card the judge would take (`takes`) stays the list's -, its record's verdict "unasked"
-        (not the judge's "fine": never kept for the turn nor for a Run on a card) with the
-        providers that refused, and the turn's one line in the chat said anew (`_unasked_said`).
-        Its agent is told nothing of it."""
-        if takes:
-            return "", None
+    def _as_off(self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict) -> dict:
+        """A line run where the judge could not look, every judge refused for want of room
+        (`refused`: their providers): its record's verdict "unasked" (not the judge's "fine": never
+        kept for the turn) with the providers that refused, and the answer's one line in the chat
+        said anew (`_unasked_said`). Its agent is told nothing of it."""
         names = list(dict.fromkeys(refused))
-        self._unasked_said(ctx.cid, ctx.run_id, names)
+        unjudged = no_room.NO_ROOM_WHY.format(names=", ".join(names))
+        self._unasked_said(ctx.cid, ctx.run_id, unjudged)
         why = UNASKED.format(names=", ".join(names))
-        return "", {**record, "verdict": "unasked", "why": why, "names": names}
+        record = {**record, "verdict": "unasked", "why": why, "unjudged": unjudged}
+        return {**record, "names": names, "looked": False}
 
     def _unasked_said(
-        self: "AgentRunner", cid: str, run_id: str, names: list[str], coming: bool = True
+        self: "AgentRunner", cid: str, run_id: str, why: str, coming: bool = True
     ) -> None:
-        """The turn's one line in the chat of its commands done as with the judge off - made at
-        the first, said anew at each later one, and once more as the turn ends (`coming` False:
-        `_say_landed`, from the records alone - none made where none was said): one record a turn
-        (a "koloni" message, which no agent is given; its fields in `blocks["unasked"]`), from the
-        turn's own records of such commands that were not refused, and this one (`coming`: its
-        record is made as it starts - counted before, so it may say one more till the next or the
-        turn's end, never fewer)."""
+        """The answer's one line in the chat of its commands run where the judge could not look
+        (each said by its record's own why, `no_room.unlooked_why`; `why`: the coming one's) -
+        made at the first refused for room, said anew at each later one, and once more as the
+        answer ends (`coming` False: `_say_landed`, from the records alone - none made where none
+        was said): one record a turn (a "koloni" message, which no agent is given; its fields in
+        `blocks["unasked"]`), from the turn's own records of such commands that were not refused,
+        and this one (`coming`: its record is made as it starts - counted before, so it may say
+        one more till the next or the answer's end, never fewer)."""
         now = datetime.now(UTC)
         with self._factory() as session:
             found = session.execute(
@@ -116,8 +113,8 @@ class JudgeRoomMixin(NotDoneMixin):
             ).all()
             ran = [(one, at) for one, at in found if (one or {}).get("verdict") == "unasked"]
             times = [at.replace(tzinfo=UTC) for _one, at in ran] + ([now] if coming else [])
-            said = [name for one, _at in ran for name in one.get("names") or []]
-            names = list(dict.fromkeys(said + names))
+            names = list(dict.fromkeys(name for one, _at in ran for name in one.get("names") or []))
+            whys = [no_room.unlooked_why(one) for one, _at in ran] + ([why] if coming else [])
             lines = session.scalars(
                 select(Message).where(Message.run_id == run_id, Message.role == "koloni")
             )
@@ -127,10 +124,11 @@ class JudgeRoomMixin(NotDoneMixin):
             note = note or Message(conversation_id=cid, run_id=run_id, role="koloni")
             count = len(times)
             span = {"from": min(times).isoformat(), "to": max(times).isoformat()}
-            if (note.blocks or {}).get("unasked") == {"count": count, "names": names, **span}:
+            said = {"count": count, "names": names, "whys": list(dict.fromkeys(whys)), **span}
+            if (note.blocks or {}).get("unasked") == said:
                 return
-            note.blocks = {"unasked": {"count": count, "names": names, **span}}
-            note.content = no_room.unasked_said(times, names, count)
+            note.blocks = {"unasked": said}
+            note.content = no_room.unasked_said(times, whys, count)
             session.add(note)
             session.commit()
             payload = message_out(note)

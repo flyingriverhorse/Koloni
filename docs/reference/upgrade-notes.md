@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0234 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0236 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -36,22 +36,28 @@ your roles, one flat list, each with its on / off switch - the Orchestrator open
 needs them (an off one only where your message names it), each agent on a branch and card of its own; `/candidates`
 and `/evolve` in a chat; one shared notebook a turn. To have work done in an order - a spec first, then the build,
 then a review - say so in your message, or keep it as a preference or in the project's AGENTS.md. Gone with them:
-the chat's **Teams for this chat** picker, a recipe's Candidates / Evolve step and its Judge, the shared
-`contracts/` folder and work requests between teams, **Finish now** and a team's **Stop**, and History's teams and
-recipes boxes. An old chat shows its agents without team frames or a step strip. A page left open from before that
+the Agents page's **Recipes** tab and recipe editor (its ready recipes, **More ready recipes**, **Or write it**, a
+folder's recipes), the ready teams (Web app, Docs, Quality) and the Agents page's team board, the chat's **Teams for this
+chat** picker and a project's teams for its new chats (Settings' team rows too), a recipe's Candidates / Evolve step
+and its Judge, the shared `contracts/` folder and work requests between teams, **Finish now** and a team's **Stop**,
+History's teams and recipes boxes, and on the Canvas the team frames, the recipe strip, the Judge node and the Evolve
+frame. The agents' tools `pick_teams`, `request_work`, `wait_for_team`, `read_shared` and `write_shared` are gone; for
+the API, `/api/recipes`, `/api/projects/{id}/recipes`, `/api/teams`, a team's `/stop` and `/finish`,
+`/api/projects/{id}/shared` and the `teams` / `teams_mode` fields (the CHANGELOG lists each). An old chat shows its agents without team frames or a step strip. A page left open from before that
 changes a chat's or a project's teams is refused by name: reload it.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
-judge looks at the rest ([Permission levels](../use/permissions.md)). What still asks is what Full auto asked
-before: a secret file or a command that names one, a file that steers agents (`AGENTS.md` alone does not), `.koloni/`,
-a send off the machine, a delete out of the project, a change outside the project, a read
-outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
-payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
-model and Plan first's plan. A sub-agent's question
-goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **A sub-agent
-to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
+judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below). What
+still asks on a card: a secret file read with a file tool, a file change that steers agents (`AGENTS.md` alone does
+not) or writes over a secret file, a
+change outside the project, a read outside it with the judge off (with the judge on, the judge decides), a web
+request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or payment in
+the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid model and Plan
+first's plan. A sub-agent's question
+goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
+waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
 plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
 (a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
@@ -60,6 +66,34 @@ card - or, for a read, the judge lets it through; a command's line is read as te
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
 
+**No command waits on a card at Full auto.** The command card is gone - **Run once**, **Always run**, **Reject**,
+**Don't ask about this line again here** and **Allow such deletes in every project** with it - and so is Settings ›
+When you're asked › More › **When the judge finds a command risky** (**Refuse and go on** / **Ask me**): a "risky" is
+always refused now. What the card used to ask about - a path outside the project, a file named like a secret, a line
+KOLONİ cannot read, a sub-agent reaching outside its copy, a branch another agent works on, a steering file, git's
+config or a patch written by a command, a program stopped by name, a send off the machine, a CLI asking to leave its
+sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it - its
+row says why, and you ask for it again in your own words; where it **cannot look**
+(no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
+and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
+judge is off". A skill's script without your leave (its skill changed since it was added, or you unticked its box) no
+longer waits on a card either: the judge looks at it, told why. A few things never run, whatever is said, and their row says "Not run: …": the internet
+with web access off, a change of `.koloni/`, a path inside KOLONİ's own data, shutting the machine down, a stop that
+may stop KOLONİ itself. A delete of the whole folder or of git's ignored files is the judge's, told it takes `.koloni/`
+with it
+([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none
+chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. The **Always run**
+rules you made are kept and still let their very line by; no new one is made - see and remove them on the Project
+page › **Runs without asking**. A page left open from before that still runs or rejects a command's card is told to
+reload. What this costs is said once, plainly, in [The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall).
+
+- **Not done and its Allow and go on are gone.** What Full auto's judge refused, and the reads outside the project
+  that were not read, are no longer a "Not done: N" row under **Decided for you** with **Allow and go on** / **Leave**:
+  as in a Claude Code session, the refused command's row says why, the agent's answer says what was not done, and you
+  ask for it again in your own words - the judge reads your new message when it looks again; a read outside the
+  project, naming the file's full path, which opens its folder to read ([A refused command](../use/permissions.md#not-done-this-turn)). An older chat's refused commands no longer wait for
+  an **OK**; one that ran on your Allow before still says so on its record. A page left open from before that says
+  Allow or Leave is told to reload.
 - **Settings › When you're asked › When you're away** stays, with a new meaning: when you do not answer the
   Orchestrator's own question in its minutes (a new KOLONİ: 5), its question comes back to it - it decides what can
   be undone itself, notes it under **Decided for you**, leaves what goes out or cannot be undone (a push, a send, a
@@ -114,8 +148,8 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **A Reviewer's commands are its Run commands tile.** The built-in Reviewer and Security reviewer come with
   **Run commands** ticked, and the upgrade ticks it on yours (unless you gave the role a tool that writes a
   file); untick it on the role's Tools tab to keep it from running commands. Its commands are no longer held
-  to a list of reads: each is asked about as any agent's where it works, so a Reviewer's `git stash` in
-  another agent's working copy waits on a card, and one Full auto's judge finds harmful too; its git reads
+  to a list of reads: each is judged as any agent's where it works, so a Reviewer's `git stash` in
+  another agent's working copy goes to Full auto's judge, told it reaches outside its copy; its git reads
   are any agent's, where git tracks a secret too. What its command writes in another agent's working copy
   stays on that agent's branch, on its card - nothing puts it back. On Claude Code it has its Bash; Write
   and Edit stay withheld; on Codex its shell in the read-only sandbox, where a read that Codex's own
@@ -185,6 +219,31 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   tests went away. Your saved preferences and the project's rules are shown to the question as words that can only
   take an ask back. Full auto's judge's switch does not touch a push: off, the push question is asked all the same
   ([One key for a push](../use/permissions.md#two-keys-for-a-push)).
+- **More pushes are asked, fewer refused in code.** A force push of `main` and a push of another branch than the one
+  open in the project now go on the same question where your words name them ("force push main to origin"); a push of
+  more than 50 commits is asked too, the judge told how many it sends. What stays refused: an agent's push from its
+  working copy of any branch but its own, origin's default branch sent to another remote, and - where the judge
+  cannot look - a force push, `main`, another branch, a tag, a delete or another remote. An answer you give on the
+  Orchestrator's own question card counts as your words for a push; when a push was refused and nothing sent it after,
+  the answer ends "Not pushed: …" ([A push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch)).
+- **A file named like a secret on an agent's branch no longer waits for you alone.** A sample `.env` an agent
+  committed goes on its branch as any file; the Orchestrator is told its name once and may then take the work in. A
+  file holding a secret KOLONİ knows is still held back. A lockfile at the project root no longer holds a branch
+  either ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
+- **A used-up plan with credits now spends them on KOLONİ's own asks too**: the advisor, the push question's judge,
+  the providers tried for an agent whose model failed, and the answer a report wakes. Before, they stopped at the full
+  window ([Plan meters](../models/providers.md#plan-meters)).
+- **Fewer of KOLONİ's own counts stop an answer.** A tenth decision noted for you, a tenth task added to To-do, a
+  third preference suggested, a second discussion at once, a sub-agent on another provider with no reason given, a
+  note about lines not read with `read_file`: each goes through now and shows where it always did. The advisor is
+  counted only where it is paid per token: Settings › How agents work › More › **Advisor asks in one answer, where it
+  is paid per token** (3) ([What stops an agent](../agents/step-limits.md)).
+- **Every role's tiles are yours.** The Coder, Tester, Reviewer, Debugger and Security reviewer have no greyed tiles
+  and can be switched off (the Orchestrator and the Planner stay on); the roles API no longer serves `locked_tools`.
+  A role you switched off opens only where words you typed name it - its name in text you pasted no longer opens it
+  ([Roles](../agents/roles.md#a-roles-panel)).
+- **The Chats page lists the open project's chats**, with **Now this project** over them; **Projects** › **All
+  projects** shows every folder as before ([Chats](../use/chats.md)).
 - **A project that chose pull requests before 0.2.0 is told nothing of it.** The Orchestrator was told that choice
   each answer; no screen showed it, so it is read no more: say "open a pull request" in your message.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
@@ -193,15 +252,52 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **KOLONİ runs no tests of its own any more, and an answer has no Checked section.** The Orchestrator runs the
   project's tests itself where they are worth running - your test command on the Project page where you set one,
   else as the project's own files run them - and says what ran; each command's row shows how it ended. Gone with
-  it: `run_checks`, `try_changes_together`, **Check by kind of work**, KOLONİ's test runs at once, the command the
-  Orchestrator named for a project (and its **Use it?** card), **Run these**, **Stop this check** and **Put back** -
+  it: `run_checks`, `try_changes_together`, **Check by kind of work**, **KOLONİ's test runs at once** and **Test
+  processes per run**, the Canvas's **Checks** box and the Inspector's Checks panel, the command the Orchestrator
+  named for a project (the Project page's **Named by the Orchestrator** and its **Use it?** card), **Run these**,
+  **Stop this check** and **Put back** -
   and what KOLONİ's own runs measured: the coverage of the changed lines, the reruns that told a flaky or
   already-failing test from a new failure, the count of tests held against the last passing run, and the rows for
-  new and removed tests. For the API, the `project.changed` event goes too.
+  new and removed tests. For the API: `POST /api/runs/{id}/ci/approve`, `/check/stop`, `/check/put-back`, `/api/test-load`, a project's
+  `tests_found`, `test_runs` and `forget_tests_found`, the settings' `check_kinds`, a message's `checked` and `passes`, a
+  command's `use_it` and the `project.changed` event go too - the settings' `check_kinds` column with migration
+  0235, the others with no migration: their columns stay, read by nothing.
   A command the Orchestrator named before is no longer read: set it on the Project page if you want it told. If
   your machine cannot take two whole test suites at once, say so in the project's AGENTS.md. Old chats open as they
   were, their Checked rows kept on record but not shown. A page left open from before that saves **Check by kind
   of work** is refused: reload it.
+- **Fewer of KOLONİ's own rules stand between the Orchestrator and its judgement.** Each was a refusal or a line
+  of KOLONİ's own that no other agent app has; what they decided is now the model's, on record and in sight. Gone:
+  the line "Reviewer was not opened." under an answer; the refusal of an Orchestrator's question whose options
+  read like a card's buttons ("Take in", "Discard") while a card waits; the git tool's refusal to stage or commit
+  a file named like a secret (it stages and commits it and names it; a push names such files to the judge
+  where one looks, and on its record and row in every case; a hard link is still left out); the count of a chat's web searches (10) and requests (30) a minute (desktop
+  notifications stay at 6); the refusal of `remember` to an agent answering a message or in a discussion, and of
+  `learn` to an expert answering a message; the refusal to open again a To-do task you marked done (the change is
+  on its log and under Decided for you); and the refusal to hand on a reviewer's suggestions with `findings_from`
+  (now every finding is handed on, a suggestion marked so). Migration 0235 drops twelve settings' columns nothing
+  read since 0.2.0 or 0.2.1 (the table below).
+- **Agents have no scratch folder of KOLONİ's, and Settings' disposable deletes are gone.** `.koloni/tmp/` is
+  `.koloni` as the rest of it: an agent's write, delete or run there is not run, and agents are told nothing about
+  temporary files - they put them where they see fit, in the project too: such files now show in git status and on
+  an agent's branch card, and an agent's `git add -A` takes them. Add a `.gitignore` line if you want them out. Codex
+  runs with the temporary folder it has in your own terminal (KOLONİ no longer points its `TMP` / `TEMP` / `TMPDIR`
+  into the project). KOLONİ's own browser profiles and screenshots are in `.koloni/browser/` now, the copies of
+  images an agent looked at in `.koloni/images/`; screenshots and images shown under an older answer's steps are not
+  shown again. **Your existing `.koloni/tmp/` may be deleted**: KOLONİ writes there no more; its `browser/profile-*`
+  held sites' cookies and logins (it stays fenced from agents' tools until you delete it). Settings › When you're
+  asked › More › **Agents may delete what is disposable without asking** is gone, with the record of what of a
+  command was disposable (migration 0236): every delete goes to Full auto's judge. An old command's row that ran
+  as disposable shows no note of it. A page left open from before that saves the switch is refused (422): reload it.
+- **KOLONİ stops no agent for going round in circles or moving nothing, and asks you nothing about it.** An agent
+  that repeats itself is told what it repeats, and so is the agent that opened it, which decides when it reads
+  that - at its next step, or with the agent's report where it waits for it; a watched
+  sub-agent quiet for 10 minutes is told so, and its opener too. No **Go on** / **Stop here** card comes for the
+  Orchestrator, and no card before a role stopped twice is opened again. What holds a long or repeating agent is the
+  token limit per message, the budget and **Stop** - set **Stop the work on a message over this many tokens** if you
+  leave work running without one. An agent that works on after its answer is still stopped at **Stuck after**
+  minutes. Old chats show their old cards and "stopped going round in circles" lines as they were
+  ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
 
 #### Migrations { #021-migrations }
 
@@ -213,8 +309,10 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
 | 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Where it lacks **Search the web** or **Web requests**, that tool is switched off on the Tools page too (**Read pages** goes off with **Web requests**), so an expert's own web reads, which are no tiles, stay off as well. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, ticks nothing again and switches nothing on again. |
 | 0232 | A decision the Orchestrator noted for you can say which earlier one it replaces (`noted_decisions.replaced_by`); every row there is now stands. Going back drops it: which rows were replaced is not kept. |
-| 0233 | Recipes, teams and team leads go. The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
+| 0233 | Recipes, teams and team leads go (KOLONİ copies the database to `runtime/data/backups/` first, as before every migration; saved recipes and teams are not kept). The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
 | 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
+| 0235 | Twelve settings nothing read since they left the page in 0.2.0 or 0.2.1 are dropped from `app_settings`: the Scout's follow-up tasks and their tier (`suggest_tasks`, `suggest_tier`), Check what I said first (`full_auto_check`, `judge_words`), the judge's "risky" (`judge_risky`), the end check and its ladder (`after_change`, `fix_rounds`, `stronger_model`), Check by kind of work (`check_kinds`), automatic notes (`auto_notes`), the day summary's time (`day_note_at`) and a new chat's automatic Orchestrator model (`new_chat_lead_auto`). Every other setting keeps its value. Going back adds the twelve again with their defaults: what they held is not kept. |
+| 0236 | Settings' **Agents may delete what is disposable without asking** (`app_settings.disposable_deletes`) and what of a command was disposable (`commands.disposable`) are dropped: every delete is Full auto's judge's. Going back adds both again, the switch off and no command's note: what they held is not kept. |
 
 ### 0.2.0
 

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.checked.finish_tests import did_not_start
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
 from app.shell.commands import RECALL_HINT, OutputMask, plain, recallable, secret_values
-from app.workspace import in_scratch, unified_diff
+from app.workspace import in_trees, stray_in_koloni, unified_diff
 
 HEAD = (
     "KOLONİ's record of the turn above: names, commands and output quoted as they were "
@@ -137,7 +137,7 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
         .where(FileChange.run_id == run_id, FileChange.status.in_(KEPT), mine(FileChange.agent_id))
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ):
-        if in_scratch(change.path):
+        if in_trees(change.path):
             continue
         _, added, removed = unified_diff(
             change.before_content, change.after_content or "", change.path, context=0
@@ -1027,7 +1027,7 @@ def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, s
         )
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ).all()
-    changed = list(dict.fromkeys(path for path, _ in written if not in_scratch(path)))
+    changed = list(dict.fromkeys(path for path, _ in written if not in_trees(path)))
     stands = {path for path, kept in written if kept}
     kept = sum(path in stands for path in changed)
     commands = session.scalars(
@@ -1127,8 +1127,8 @@ def changed_nothing(session: Session, agent_id: str) -> bool:
     None of: a change row that reached a file, a write call that succeeded, a file a command made
     that is shown (`_record_made`), one kept for Take in, a call of an MCP server's tool (no look
     follows it), or a command of KOLONİ's that may have changed files off the record
-    (`proof.may_write`: `sed -i`, a script; a CLI's own are looked after, `_observe_command`). Its
-    scratch's are none, as in `did`.
+    (`proof.may_write`: `sed -i`, a script; a CLI's own are looked after, `_observe_command`). What
+    is in KOLONİ's trees is none, as in `did`.
     shortcut: a CLI's write the record misses is not seen here (a hook missed, `model_agy`'s
     "unhooked" stops the run); count its copy's files too if one is seen said as no change."""
     at = session.get(Agent, agent_id)
@@ -1166,7 +1166,7 @@ def _changed(session: Session, run_id: str, ids: Collection[str]) -> bool:
         )
     )
     return (
-        any(not in_scratch(path) for path in paths)
+        any(not in_trees(path) for path in paths)
         or any(held)
         or any(may_write(line) for line in lines)
     )
@@ -1184,10 +1184,14 @@ def _called(session: Session, run_id: str, ids: Collection[str]) -> bool:
     shown = {_plain_path(argument(one, "path")) for name, one, _ in calls if name == "show"}
     made = session.scalars(select(ShownFile.path).where(ShownFile.agent_id.in_(ids)))
     return any(
-        (name in WRITTEN and not in_scratch(argument(one, "path") or ""))
+        (name in WRITTEN and not in_trees(argument(one, "path") or ""))
         or (origin == "koloni" and "__" in name)
         for name, one, origin in calls
-    ) or any(not in_scratch(path) and _plain_path(path) not in shown for path in made)
+    ) or any(
+        # (a screenshot or an image copy is KOLONİ's own, in `.koloni/`: `stray_in_koloni`)
+        not (in_trees(path) or stray_in_koloni(path)) and _plain_path(path) not in shown
+        for path in made
+    )
 
 
 def _plain_path(path: str | None) -> str:

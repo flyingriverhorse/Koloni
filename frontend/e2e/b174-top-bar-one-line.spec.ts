@@ -49,8 +49,9 @@ for (const [width, held] of [
         await route.fulfill({ json: { ...real, conversations: [...real.conversations, elsewhere] } })
       })
       await openFreshConversation(page)
-      // (Ends in "slowly": the scripted Lead asks to run a command, and its turn waits for the answer.)
-      const title = `A turn at work in a bar ${width} px wide, run it slowly`
+      // (The scripted Lead changes .github/AGENTS.md, a file that steers agents: its turn waits for the answer - 0.2.1:
+      // a command waits on no card.)
+      const title = `Turn at work, bar ${width} px, flip the agents file slowly`
       await page.getByLabel('Message', { exact: true }).fill(title)
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       const bar = page.locator('.topbar')
@@ -75,8 +76,9 @@ for (const [width, held] of [
       await expect(shown).toHaveText(title)
       expect(await shown.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(60)
 
-      // (The command is not run.)
+      // (The file is left as it was - and let go before the next spec: 38e's `reject`.)
       await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+      if (!held) await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
     } finally {
       // (A Board read still being answered as the test ends is let go, not a failure.)
       await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -132,7 +134,9 @@ test('at 1283 px, with two plans read and a turn that waits, the plans are in th
   await e2eProject(page)
   try {
     await openFreshConversation(page)
-    await page.getByLabel('Message', { exact: true }).fill('A turn at work in a bar 1283 px wide, run it slowly')
+    await page
+      .getByLabel('Message', { exact: true })
+      .fill('A turn at work in a bar 1283 px wide, flip the agents file slowly')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const bar = page.locator('.topbar')
     await expect(bar.locator('[data-run="waiting_approval"]')).toBeVisible({ timeout: 15_000 })
@@ -150,6 +154,7 @@ test('at 1283 px, with two plans read and a turn that waits, the plans are in th
     // (the strip: under the line)
     expect((await bar.locator('.plan-use').boundingBox())!.y).toBeGreaterThan(help.y + help.height)
     await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   }

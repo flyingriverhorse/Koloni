@@ -56,7 +56,6 @@ function handlersOf(
   return {
     onOpenChange: changeId => void openChat(id).then(() => useApp.getState().openChange(changeId)),
     onDecide: then(s.decide),
-    onDecideCommand: then(s.decideCommand),
     onDecideWeb: then(s.decideWeb),
     onSelectAgent: agentId => s.select(`agent:${agentId}`),
     onDecideSpawn: then(s.decideSpawn),
@@ -85,7 +84,6 @@ function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | 
 /** What a card asks, in a word or two, by what it is of. */
 const CARD_WORD: Record<WaitingRow['what'], string> = {
   question: 'Question',
-  command: 'Command',
   change: 'File change',
   web: 'Web request',
   spawn: 'New agent',

@@ -26,3 +26,20 @@ test('in the chat a command is closed on success, open on failure or while outpu
   render(<CommandRow command={command('c', 'r', { exit_code: 1, output: 'boom' })} />)
   expect(head()).toHaveAttribute('aria-expanded', 'false')
 })
+
+// (R2 of the s3a fix round: one run with Full auto's judge switched off says nothing was judged, and what KOLONİ saw)
+test('a command run with the judge off says it was not judged, and what KOLONİ saw', () => {
+  const judged = {
+    kind: 'risk' as const,
+    verdict: 'off' as const,
+    why: "not judged: Full auto's judge is off",
+    model: '',
+    quote: '',
+    source: '' as const,
+    seen: false,
+    facts: ['it names a file named like a secret: [".env"]'],
+  }
+  render(<CommandRow command={command('d', 'r', { judged })} live />)
+  expect(screen.getByText("not judged: Full auto's judge is off")).toBeInTheDocument()
+  expect(screen.getByText('KOLONİ saw: it names a file named like a secret: [".env"]')).toBeInTheDocument()
+})

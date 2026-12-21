@@ -4,7 +4,6 @@ import { api, errorText, keyHeader } from '../api/client'
 import type { Agent, FileChange, FileHistory, GitChange, ProjectEntry, ProjectFile, View } from '../api/types'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { inScratch } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
 import { useWorkingCopy } from '../changes/WorkingCopy'
 import { AT_WORK } from '../agents/agentStatus'
@@ -94,8 +93,7 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
     path: place,
     title: [path, ...said, `by ${by}`, at(change.created_at)].join(' · '),
     meta: [words, ...said].join(', '),
-    // (A scratch write stays in the tree, where its card opens it; the Changes tab leaves it out.)
-    changed: live && !inScratch(change.path),
+    changed: live,
     mark: gone ? (
       'Gone'
     ) : live ? (

@@ -1,9 +1,8 @@
 """Slice 4-D (0.1.11), the day: in a turn you watch at Full auto, a sub-agent whose commands KOLONİ
 runs in its working copy gets what the Orchestrator gets in the project (K3) - a plain delete inside
-its copy runs on Full auto's judge's own "fine", its "risky" is the judge's card (or its refusal).
-A recursive delete in a copy with linked dependency folders is never put to the judge; a link made
-while the judge looked is a card. (Its copy is its branch's worktree since 0.2.0, made before its
-first step: no first command comes before it.)"""
+its copy runs on Full auto's judge's own "fine", its "risky" is refused (0.2.1: no card). A
+recursive delete in a copy with linked dependency folders is put to the judge told so; a link made
+while the judge looked is not run. (Its copy is its branch's worktree since 0.2.0.)"""
 
 import asyncio
 import os
@@ -11,18 +10,17 @@ import threading
 
 import pytest
 
-from app.shell.commands import DELETES_THROUGH_LINKS
+from app.judge import risk_judge
 from tests.conftest import scaled
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import edit
 from tests.test_chat_flow import text
-from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said, settled
+from tests.test_full_auto_judge import JUDGE_ASKED, go, said, settled
 from tests.test_full_auto_judge_list import link, unlink
 from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_spawn import call, spawn, step
-from tests.test_take_in_scenarios import git as run_git
 from tests.test_take_in_scenarios import needs_git, repository
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po, needs_git]
@@ -85,49 +83,42 @@ def test_a_sub_agents_plain_delete_in_its_copy_runs_on_the_judges_fine(judging, 
     assert len(asked_of(judge)) == 1
 
 
-@pytest.mark.parametrize("risky", ["ask", "refuse"])
-def test_a_sub_agents_risky_delete_is_the_judges_card_or_its_refusal(
-    judging, wait_run, own_git, risky
-):
+def test_a_sub_agents_risky_delete_is_refused(judging, wait_run, own_git):
     project_dir = own_git
     client, judge, executor, cid, run_id = coder(
         judging,
         project_dir,
         [edit(), cmd("rm src/app.py", id="k2")],
         [said("risky", RISKY)] * 4,
-        risky=risky,
     )
-    if risky == "ask":  # (the user is there: a card, never parked)
-        asked = card(client, cid)
-        assert asked["status"] == "proposed" and asked["command"] == "rm src/app.py"
-        assert (asked["judged"]["verdict"], asked["judged"]["why"]) == ("risky", RISKY)
     snap = settled(client, cid, run_id)
     (one,) = [c for c in snap["commands"] if c["command"] == "rm src/app.py"]
-    assert one["status"] == ("rejected" if risky == "ask" else "refused"), one
+    assert one["status"] == "refused" and one["judged"]["why"] == RISKY, one
     assert executor.started == [] and len(asked_of(judge)) == 1
 
 
-def test_a_recursive_delete_in_a_copy_with_linked_folders_is_its_card_unjudged(
+def test_a_recursive_delete_in_a_copy_with_linked_folders_is_judged_told_so(
     judging, wait_run, own_git
 ):
     project_dir = own_git
-    # (a dependency folder git ignores: its branch's worktree links it, as a copy did)
+    # (a dependency folder git ignores: its branch's worktree links it, as a copy did - 0.2.1:
+    # the judge is told, a "copy" fact, and its "risky" refuses it)
     (project_dir / ".gitignore").write_text("node_modules/\n")
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("// the project's own\n")
     client, judge, executor, cid, run_id = coder(
-        judging, project_dir, [edit(), cmd("rm -rf src", id="k2")], [said("fine")] * 4
+        judging, project_dir, [edit(), cmd("rm -rf src", id="k2")], [said("risky", RISKY)] * 4
     )
-    asked = card(client, cid)
-    assert asked["command"] == "rm -rf src"
     snap = settled(client, cid, run_id)
-    (call,) = [c for c in snap["tool_calls"] if c["provider_call_id"] == "k2"]
-    assert call["why_asked"] == DELETES_THROUGH_LINKS
-    assert asked_of(judge) == [] and executor.started == []
+    (one,) = [c for c in snap["commands"] if c["command"] == "rm -rf src"]
+    assert one["status"] == "refused" and executor.started == []
+    (prompt,) = asked_of(judge)
+    assert "links to the project" in " ".join(one["judged"]["facts"]), prompt[-3000:]
+    assert risk_judge.GUIDANCE["copy"] in prompt
     assert (project_dir / "node_modules" / "pkg" / "index.js").exists()
 
 
-def test_a_link_made_in_the_copy_while_the_judge_looked_is_its_card(
+def test_a_link_made_in_the_copy_while_the_judge_looked_is_not_run(
     judging, wait_run, own_git, tmp_path
 ):
     project_dir = own_git
@@ -150,9 +141,9 @@ def test_a_link_made_in_the_copy_while_the_judge_looked_is_its_card(
         made = copy.root / "build"
         link(made, outside)
         release.set()
-        asked = card(client, cid)
-        assert asked["command"] == "rm -rf build"
-        settled(client, cid, run_id)
+        snap = settled(client, cid, run_id)
+        (one,) = [c for c in snap["commands"] if c["command"] == "rm -rf build"]
+        assert one["status"] == "refused" and one["judged"]["why"] == risk_judge.CHANGED_AFTER
         assert executor.started == [] and (outside / "keep").exists()
     finally:
         release.set()
@@ -160,30 +151,87 @@ def test_a_link_made_in_the_copy_while_the_judge_looked_is_its_card(
             unlink(made)
 
 
-def test_a_first_command_before_its_lines_branch_is_made_keeps_the_lists_card(
+def test_a_first_command_before_its_lines_branch_is_made_runs_in_its_copy_on_a_fine(
     judging, wait_run, own_git
 ):
-    """Moved from the parked old-order tests (K3b-1): an Architect's line has no branch
-    until its Coder's first write or command - that command, judged before any tree is made, keeps
-    the list's card (the judge's "fine" opens nothing), and refused, it makes no branch at all."""
+    """Moved from the parked old-order tests (K3b-1): an Architect's line has no branch until its
+    Coder's first write or command. 0.2.1: the judge looks at the project's tree; on its "fine" the
+    copy is made and the delete runs there, what it names being as the judge saw it (K3)."""
     project_dir = own_git
     (project_dir / "src").mkdir(exist_ok=True)
     (project_dir / "src" / "app.py").write_text("print('app')\n")
     if not (project_dir / ".git").exists():
         repository(project_dir)
     architect = {"role": "Architect", "task": "tidy src", "background": False}
-    client, _lead, _judge, executor = judging(
+    client, _lead, judge, executor = judging(
         {
             "Lead": [step(call("spawn_agent", architect, "a")), text("done")],
             "Architect": [spawn("Coder", "tidy src"), text("designed")],
             "Coder": [cmd("rm src/app.py", id="k2"), text("tidied")],
         },
         [said("fine", "Asked for.")] * 4,
-        [],
+        [Script([])],
     )
     _pid, cid, run_id = go(client, project_dir, "tidy src")
-    asked = card(client, cid, seconds=30)
-    assert asked["command"] == "rm src/app.py" and asked["danger"] == "Deletes files or disks."
-    settled(client, cid, run_id)
-    assert executor.started == []
-    assert run_git(project_dir, "branch", "--list", "koloni/*") == ""  # (refused: no branch)
+    snap = settled(client, cid, run_id)
+    (one,) = [c for c in snap["commands"] if c["command"] == "rm src/app.py"]
+    assert one["status"] == "exited" and one["judged"]["verdict"] == "fine", one
+    assert in_a_copy(executor, project_dir) and (project_dir / "src" / "app.py").exists()
+
+
+@pytest.mark.usefixtures("this_python_first")  # (its python, judged fine, runs)
+def test_a_judged_first_command_makes_the_architects_branch_only_once_it_may_run(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """0.2.1 (the pytest sibling's finding): a first command the judge looks at makes nothing -
+    refused, nothing is left behind; let run, it makes the Architect's branch there, and the work
+    waits on the Architect's card."""
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from tests.test_copy_runner import commands, run
+    from tests.test_k3b_routes import ARCHITECT, LONG, agent_named, branches, cards, turn
+    from tests.test_take_in_scenarios import ready
+    from tests.turn_helpers import judge_says
+
+    ready(project_dir)
+    made, secret = "open('notes.txt','w').write('m')", ".env"
+    first, second = f'python -c "print(1)" {secret}', f'python -c "{made}" {secret}'
+    asked = judge_says(monkeypatch, "refuse", only=[first])
+    answer, seen = RiskJudgeMixin._judge_once, []
+
+    async def looking(*args, **more):
+        seen.append(branches(project_dir))  # (what git holds as the judge looks: nothing made)
+        return await answer(*args, **more)
+
+    monkeypatch.setattr(RiskJudgeMixin, "_judge_once", looking)
+    script = {
+        "Lead": [step(call("spawn_agent", ARCHITECT, "a")), text("led")],
+        "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
+        "Coder": [step(run(first, "c1")), step(run(second, "c2")), text("A done")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert asked == [first, second] and seen == ["", ""], (asked, seen)
+    assert [st for _c, st in commands(snap)] == ["refused", "exited"]
+    branch = (agent_named(client, "Architect").copy or {}).get("on_branch") or ""
+    assert branch.startswith("koloni/architect-"), agent_named(client, "Architect").copy
+    (card,) = cards(client)
+    assert card.branch["name"] == branch and card.taken.get("waits"), (card.branch, card.taken)
+    assert not (project_dir / "notes.txt").exists()
+
+
+def test_a_first_command_naming_the_project_is_judged_told_so_before_its_copy_is_made(
+    judging, wait_run, own_git
+):
+    # (its copy not made yet: what it names of the project is the judge's `copy` fact all the
+    # same - `copy_reason` with no tree - and refused, it touches neither the project nor a copy)
+    project_dir = own_git
+    line = f"rm -rf {(project_dir / 'src').as_posix()}"
+    client, judge, executor, cid, run_id = coder(
+        judging, project_dir, [cmd(line, id="k2")], [said("risky", RISKY)] * 4
+    )
+    snap = settled(client, cid, run_id)
+    (one,) = [c for c in snap["commands"] if c["command"] == line]
+    assert one["status"] == "refused" and executor.started == []
+    (prompt,) = asked_of(judge)
+    assert risk_judge.GUIDANCE["copy"] in prompt, one["judged"]
+    assert (project_dir / "src" / "app.py").exists()

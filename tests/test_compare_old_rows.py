@@ -345,15 +345,10 @@ def beta_notes(settings_env):
 
 def test_the_chosen_side_of_an_old_comparison_asks_no_model_at_the_choice(beta_notes, project_dir):
     """Until 0.2.0 the chosen side's findings were noted at the choice, by the fast model, where
-    automatic notes were on (the setting a database may still hold): now nothing is asked."""
-    from sqlalchemy import text as sql
-
+    automatic notes were on (the setting's column is gone since 0235): now nothing is asked."""
     client, beta = beta_notes
     compare_id, _cid, (_alpha, chosen) = seeded(client, project_dir)
     pid = client.get("/api/projects").json()[0]["id"]
-    with client.app.state.session_factory() as session:
-        session.execute(sql("UPDATE app_settings SET auto_notes = 1"))
-        session.commit()
     picked = client.post(f"/api/compares/{compare_id}/choose", json={"run_id": chosen})
     assert picked.status_code == 200, picked.text
     time.sleep(scaled(0.5))  # (0.1.13 asked Beta by then)

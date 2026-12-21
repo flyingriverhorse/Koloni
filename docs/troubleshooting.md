@@ -148,21 +148,24 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 **`step_limit`** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
 : An agent of a chat from before 0.2.0 stopped at a step limit - none stops so since: the step limit is gone, and
   its cards may show in another way, or not at all, and cannot be answered. Send a message to go on with it. What holds an agent now is the
-  tokens and money you set, its loop guard and its clocks: see [What stops an agent](agents/step-limits.md).
+  tokens and money you set, the clocks of work nobody watches, and **Stop**: see [What stops an agent](agents/step-limits.md).
 
 **"stopped going round in circles: …"**
-: An agent repeated a call with the same result 10 times in a row, the same call failed the same
-  way 5 times, or it wrote the same message 5 times, with nothing moving in between - after it was told once to try
-  another way. A sub-agent
-  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in an answer to your own
-  message, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
-  in a new message what to do differently. See
+: An agent of a chat from before 0.2.1 stopped by KOLONİ's loop guard (or asked about on a "Go on / Stop here" card).
+  KOLONİ stops none so since: an agent that repeats itself is told what it repeats, and so is the agent that opened
+  it, which decides. Read its last calls in the chat, then say in a new message what to do differently. See
   [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
-**"stopped: nothing of its work moved for 10 minutes"**
-: A sub-agent changed no file, passed no failing command, opened no agent and got nothing new from a call for 10
-  minutes (for an agent that works on after its answer, Settings' **Stuck after this many minutes with no progress**), twice - it
-  was told once in between. It fails, and its Orchestrator is told and goes on; no card asks you. See
+**"KOLONİ counted of Coder's work: …"** · **"KOLONİ: nothing of Coder's work moved for 10 minutes."**
+: A note to the agent that opened Coder: what KOLONİ counted of it, a fact. Nothing was stopped; the opener may let it
+  go on, message it or stop it, and you have **Stop** on its box. See
+  [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
+
+**"stopped: nothing of its work moved for {minutes} minutes"**
+: An agent that worked on after its answer changed no file, passed no failing command, opened no agent and got nothing
+  new from a call for Settings' **Stuck after this many minutes with no progress**, twice - it was told once in
+  between. It fails; no card asks you. (A chat from before 0.2.1 may show it for a sub-agent of an answer at work,
+  after 10 minutes: KOLONİ only tells those now.) See
   [What stops an agent](agents/step-limits.md#when-an-agent-moves-nothing).
 
 **"could not work: Codex kept trying its own tools, which are off when it runs one step at a time (in a discussion, or on a Codex version not measured with KOLONİ)."**
@@ -184,16 +187,21 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 ## Commands
 
-**You rejected a command, and the same change comes back as a file change**
-: You rejected a command that writes a file or applies a patch. The agent is told "If the change is
-  still needed, make it with edit_file / write_file", so it makes the same change as a file change:
+**My agent's command did not run**
+: No command waits on a card since 0.2.1. Its row says which of three it was:
 
-    - in the chat's own folder, it is written at once, and **Revert** takes it back (a file that steers
-      agents waits on a file-change card with its diff);
-    - from a sub-agent, it comes back with its branch's card (**Merge** or **Discard**).
+    - **"KOLONİ's judge refused: …"** - Full auto's judge found it risky. Its agent went on without it and its answer
+      says what was not done. To have it run, ask for it again in your own words, naming it ("yes, delete `build/`
+      now"): the judge reads your new message when it looks again ([A refused command](use/permissions.md#not-done-this-turn);
+      a push goes on its own question: say "push it").
+    - **"Not run: …"** - one of the few things KOLONİ never runs, whatever anyone says: the internet while web access
+      is off on the Tools page, a change of `.koloni/`, a path inside KOLONİ's own data folder, shutting the machine
+      or session down, a stop of KOLONİ itself. Nothing lifts it; do it yourself if you mean it.
+    - **"Not run: what it names changed after KOLONİ's judge looked"** (or "the user wrote while KOLONİ's judge was
+      reading") - the agent was told to run it again if it still needs it; "it names more than 256 paths, or is
+      longer than 16,000 characters: …" - told to split it into shorter commands.
 
-  If you do not want the change at all, tell the agent so. See
-  [Permission levels](use/permissions.md#the-cards).
+  See [Permission levels](use/permissions.md#what-asks-at-each-level).
 
 ## Taking work in
 
@@ -258,7 +266,8 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 
 **Why can an agent still read `.env` at Full auto?**
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
-names it, or searches the whole folder, is asked about at every level, but when it runs **Native**, Codex
+names it, or searches the whole folder, goes to Full auto's judge, told it names a secret - and the judge's fine runs
+it, where your words ask for that file. When it runs **Native**, Codex
 runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks before a plain read of
 `.env`), and agy reading with its own tools reads it without asking at any level. Only Copilot's sandbox hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
@@ -266,11 +275,11 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 **At Full auto, why did a read outside the project still ask me?**
 Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
 0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
-and the read is a line of the answer's [Not done](use/permissions.md#not-done-this-turn), where
-**Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
+and you [ask again](use/permissions.md#not-done-this-turn) naming the file's full path, or add the folder to the chat's
+folders. That goes too for a read the judge cannot answer, past 20 in
 an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
 outside the project?** card still comes with Full auto's judge switched off
-and, at every level, for a store of logins, cookies
+and for a store of logins, cookies
 or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
 another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
 user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the

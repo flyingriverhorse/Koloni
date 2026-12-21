@@ -13,7 +13,7 @@ from tests.test_migration_0204 import _default, _risky
 
 def test_a_new_install_refuses(tmp_path):
     db = tmp_path / "new.db"
-    command.upgrade(_config(db), "head")
+    command.upgrade(_config(db), "0234")  # (the column's last: 0235 drops it)
     assert (_risky(db), _default(db)) == ("refuse", "'refuse'")
 
 

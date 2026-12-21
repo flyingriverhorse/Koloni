@@ -21,8 +21,9 @@ KOLONİ's own words, as they appear on screen.
   themselves, not only you.
 
 **Always run**
-: A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
-  without a card next time. See [Permission levels](../use/permissions.md).
+: Until 0.2.1, a button on a command's card that kept a rule for that chat. No new rule is made now; a narrow rule
+  kept from before still lets its very line by unjudged, and is removed on the Project page. See [Permission
+  levels](../use/permissions.md#what-a-rule-never-covers).
 
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
@@ -67,9 +68,9 @@ KOLONİ's own words, as they appear on screen.
   chat](../use/candidates.md).
 
 **Card**
-: A box in the chat that waits for your answer, for example "Run this command?" with
-  **Run once**, **Always run …** and **Reject**. There are cards for file changes, commands, web
-  searches, secret files, opening a sub-agent, plans and more.
+: A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
+  are cards for file changes that ask, web requests that send data, secret files, opening a sub-agent, plans and
+  more - never for a command since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -81,10 +82,8 @@ KOLONİ's own words, as they appear on screen.
 **Decided for you**
 : Where you see what was decided for you - the decisions the Orchestrator took without asking and noted, "Decided: …" (when you
   did not answer its question in Settings' minutes too: **When you're away**; their
-  **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
-  commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
-  with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
-  judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
+  **Change** takes your own words); an answer's commands that ran where the judge could not look
+  ("KOLONİ's judge could not look …"); the reads outside the project it let
   through at Full auto; the Orchestrator's take-ins
   (`take_in`); an earlier version's cards it answered for you; the tasks it added to or changed on
   To-do; and a push that went on your word. The project's whole list is on Work's Ready
@@ -127,11 +126,11 @@ KOLONİ's own words, as they appear on screen.
   [Sources](../knowledge.md).
 
 **Loop guard**
-: KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
-  call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
-  with nothing moving between. The first time, the agent is told; the second time a sub-agent is
-  stopped and its Orchestrator told, and in an answer to your own message, a card asks you about the
-  Orchestrator.
+: KOLONİ's count of every agent's calls and messages that repeat with nothing moving between: the same
+  call failing the same way, calls in a row each repeating one, the same message again. From the third
+  repeat the agent is told with its results and its box shows a chip; at the fifth (the tenth call in
+  a row) the agent is told once more, and the agent that opened it once. Since 0.2.1 it stops nothing
+  and asks you nothing: the opener decides when it reads that, at its next step, and **Stop** is yours.
   See [What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**

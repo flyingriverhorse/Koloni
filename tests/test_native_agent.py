@@ -1536,14 +1536,14 @@ def test_codexs_own_command_failing_the_same_way_is_counted_as_koloni_s_are(
     assert sign["text"].startswith("run_command failed 3 times")
 
     # Counted apart from KOLONİ's own calls: four of its own and one of KOLONİ's, the same
-    # failure, are no five that stop it.
+    # failure, are no five it is told of.
     runner = client.app.state.runner
     lead = SimpleNamespace(agent_id=snap["agents"][0]["id"], run_id=run_id, cid=cid, depth=0)
     same = ToolCallRequest("x", "run_command", json.dumps({"command": "pytest"}))
     for _ in range(4):
         runner._counted(lead, "x", same, "failed", "exit code 1", own=True)
     said = runner._counted(lead, "x", same, "failed", "exit code 1")
-    assert "Counted by KOLONİ" not in said and lead.agent_id not in runner._stuck
+    assert "Counted by KOLONİ" not in said and lead.agent_id not in runner._circling_told
 
 
 def test_a_codex_that_crashes_while_its_command_runs_fails_the_turn_at_once(

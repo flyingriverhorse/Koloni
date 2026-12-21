@@ -15,7 +15,7 @@ import {
 } from '../test-fixtures'
 import { MessageList } from './MessageList'
 
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 const STARTED = { message_id: 'm', started_at: '2026-10-05T10:00:02Z' }
 
 test('a secret is typed on a hidden card and sent once: its value is nowhere on the page, before or after', async () => {

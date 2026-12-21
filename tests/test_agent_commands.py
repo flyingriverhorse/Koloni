@@ -1,11 +1,9 @@
 """run_command through the agent loop, with a scripted executor."""
 
-import asyncio
 import json
 import os
 import re
 import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -22,12 +20,15 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.judge import risk_judge
 from app.llm.model_client import StepResult, ToolCallRequest
-from app.shell.command_runner import PATCH_REJECTED, WRITE_REJECTED, CommandRunner
+from app.shell.command_facts import line_facts
+from app.shell.command_runner import AS_PATCH, AS_WRITE, refused_by_rule
+from app.shell.commands import with_cwd
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
+from tests.turn_helpers import judge_says
 
 
 def cmd(command="pytest -q", id="k1", **extra):
@@ -35,28 +36,20 @@ def cmd(command="pytest -q", id="k1", **extra):
     return StepResult("", [ToolCallRequest(id, "run_command", args)], 1, 1)
 
 
-def approve(client, command_id, remember=False):
-    return client.post(f"/api/commands/{command_id}/approve", json={"remember": remember})
-
-
-# A line that is a card at Full auto: it deletes (`harms`).
+# A line that was a card at Full auto before 0.2.1: it deletes (`harms`) - the judge's now.
 HARMS = "rm -rf build"
 
 
-def test_a_card_waits_then_runs_once(make_client, wait_run, project_dir):
+def test_a_harm_the_judge_lets_by_runs_with_no_card(make_client, wait_run, project_dir):
+    # (0.2.1: no command waits on a card - with the judge standing aside, it runs)
     executor = ScriptedExecutor([Script(["2 passed\n"], exit_code=0)])
     client, model = make_client([cmd(HARMS), text("They pass.")], executor=executor)
     cid, run_id = start(client, project_dir, "run the tests")
-    snap = wait_status(client, cid, "waiting_approval")
-    command = snap["commands"][0]
-    assert (command["status"], command["command"], command["cwd"]) == ("proposed", HARMS, ".")
-    # (a delete's card offers no rule)
-    assert (command["location"], command["suggested_prefix"]) == ("host", "")
-    # (0.1.11: no limit unless the user set one or the call asks for one - 0 on its record)
-    assert command["timeout_seconds"] == 0 and executor.started == []
-
-    assert approve(client, command["id"]).json()["status"] in ("running", "exited")
     snap = wait_run(client, cid, run_id)
+    command = snap["commands"][0]
+    assert (command["command"], command["cwd"], command["location"]) == (HARMS, ".", "host")
+    # (a delete offers no rule; 0.1.11: no limit unless the user set one - 0 on its record)
+    assert command["suggested_prefix"] == "" and command["timeout_seconds"] == 0
     done = snap["commands"][0]
     assert (done["status"], done["exit_code"], done["output"]) == ("exited", 0, "2 passed\n")
     assert done["started_at"] and done["ended_at"]
@@ -68,19 +61,24 @@ def test_a_card_waits_then_runs_once(make_client, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "completed"
 
 
-def test_reject_tells_the_model_it_was_the_users_decision(make_client, wait_run, project_dir):
+def test_a_judges_refusal_tells_the_model_to_carry_on(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     client, model = make_client([cmd("rm -rf build"), text("Understood.")], executor=executor)
     cid, run_id = start(client, project_dir)
-    command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert client.post(f"/api/commands/{command['id']}/reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "rejected"
+    assert snap["commands"][0]["status"] == "refused"
     assert snap["tool_calls"][0]["status"] == "denied"
     said = model.calls[1][-1]["content"]
-    assert "not a tool error" in said
+    assert (
+        said == risk_judge.REFUSED
+        and "the user can ask for it again in their own words, naming it" in said
+    )
+    assert "Not done" not in said
     # B-321: a no to this command, not to the task - Codex gave the whole task up at "stop"
-    assert "carry on with the rest of the task" in said.lower() and "stop" not in said.lower()
+    assert "carry on" in said.lower() and "stop" not in said.lower()
     assert executor.started == []
 
 
@@ -93,17 +91,12 @@ def test_a_patch_command_refused_says_to_change_the_file_with_the_file_tools(
     judging, wait_run, project_dir, patch
 ):
     # B-389 (R187, live): refused, the agent gave its change up instead of using edit_file.
-    # (Its card at Full auto: the judge's "risky", where the user said Ask me.)
     verdict = text(json.dumps({"verdict": "risky", "why": "It changes files."}), i=30, o=10)
     client, model, _judge, _executor = judging([cmd(patch), text("Understood.")], [verdict], [])
-    _pid, cid, run_id = begin(client, project_dir, "fix it", risky="ask")
-    command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    client.post(f"/api/commands/{command['id']}/reject")
+    _pid, cid, run_id = begin(client, project_dir, "fix it")
     wait_run(client, cid, run_id)
     said = model.calls[1][-1]["content"]
-    assert said == PATCH_REJECTED and "make it with edit_file / write_file" in said
-    # (Not "theirs to refuse": at Full auto a file change is not asked.)
-    assert "refuse" not in said
+    assert AS_PATCH in said and "make it with edit_file / write_file" in said
 
 
 @pytest.mark.parametrize(
@@ -119,9 +112,7 @@ def test_a_patch_command_refused_says_to_change_the_file_with_the_file_tools(
     ],
 )
 def test_only_a_command_that_applies_a_patch_is_told_of_the_file_tools(command, patch):
-    from app.shell.command_runner import REJECTED, rejected
-
-    assert rejected(command) == (PATCH_REJECTED if patch else REJECTED)
+    assert (AS_PATCH in refused_by_rule({}, command)) is patch
 
 
 @pytest.mark.parametrize(
@@ -148,20 +139,16 @@ def test_only_a_command_that_applies_a_patch_is_told_of_the_file_tools(command, 
 def test_a_refused_command_that_writes_a_file_is_told_of_the_file_tools(command, writes):
     # B-393 (R188, live): refused a patch, Copilot's Coder wrote the file with PowerShell, refused
     # again - and again; only the wording changes, not whether it is asked.
-    from app.shell.command_runner import REJECTED, WRITE_REJECTED, rejected
-
-    assert rejected(command) == (WRITE_REJECTED if writes else REJECTED)
-    assert ("make it with edit_file / write_file" in rejected(command)) is writes
+    assert (AS_WRITE in refused_by_rule({}, command)) is writes
+    assert ("make it with edit_file / write_file" in refused_by_rule({}, command)) is writes
 
 
 def test_a_long_line_of_new_item_without_a_value_is_judged_at_once():
     # (review: one pattern over it took seconds, on the event loop)
     import time
 
-    from app.shell.command_runner import REJECTED, rejected
-
     began = time.perf_counter()
-    assert rejected("new-item " * 22_000) == REJECTED  # ~200 KB, no -Value
+    assert refused_by_rule({}, "new-item " * 22_000) == risk_judge.REFUSED  # ~200 KB, no -Value
     # (1.5 s on CI: a shared runner measuring coverage took 0.66 s; the bug took seconds)
     assert time.perf_counter() - began < (1.5 if os.environ.get("CI") else 0.5)
 
@@ -169,7 +156,6 @@ def test_a_long_line_of_new_item_without_a_value_is_judged_at_once():
 @pytest.mark.parametrize(
     "refusal",
     [
-        agent.REJECTED,
         agent.OUTSIDE_REJECTED,
         agent.WEB_REJECTED,
         agent.NO_COMMANDS,
@@ -178,8 +164,6 @@ def test_a_long_line_of_new_item_without_a_value_is_judged_at_once():
         agent.CHANGE_REJECTED,
         agent.LEAVE_REJECTED,
         agent.READ_ONLY_WRITE,
-        PATCH_REJECTED,
-        WRITE_REJECTED,
     ],
 )
 def test_a_refusal_forbids_that_action_only_and_says_to_carry_on(refusal):
@@ -343,25 +327,13 @@ def test_snapshot_and_sync_carry_live_output(make_client, project_dir, gate):
     }
 
 
-def test_approving_twice_or_after_the_run_ended_is_409(make_client, wait_run, project_dir):
+def test_an_old_pages_run_or_reject_of_a_card_is_a_clear_410(make_client, wait_run, project_dir):
     client, _ = make_client([cmd(HARMS), text("done")], executor=ScriptedExecutor([Script(["ok"])]))
     cid, run_id = start(client, project_dir)
-    command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert approve(client, command["id"]).status_code == 200
-    wait_run(client, cid, run_id)
-    again = approve(client, command["id"])
-    assert again.status_code == 409 and "no longer waiting" in again.json()["detail"]
-    assert client.post("/api/commands/nope/reject").status_code == 404
-
-
-def test_cancel_while_a_command_waits_rejects_it(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([])
-    client, _ = make_client([cmd(HARMS)], executor=executor)
-    cid, run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "rejected" and executor.started == []
+    command = wait_run(client, cid, run_id)["commands"][0]
+    for word in ("approve", "reject"):
+        said = client.post(f"/api/commands/{command['id']}/{word}", json={})
+        assert said.status_code == 410 and "no longer wait on a card" in said.json()["detail"]
 
 
 def test_the_model_is_told_where_and_in_which_shell_commands_run(
@@ -429,50 +401,12 @@ def test_recovery_settles_commands(tmp_path):
         assert s.get(Command, "k2").ended_at is not None
 
 
-def test_a_clis_command_is_judged_in_the_folder_it_says_it_runs_in(tmp_path):
-    # denetim-010 #18: `ask_for` judges a CLI's line with its cwd, as `run` does - `> settings.json`
-    # in `.claude` writes Claude Code's settings: a card at Full auto, though the line names none.
-    db = tmp_path / "r.db"
-    upgrade_db(db)
-    factory = make_session_factory(make_engine(db))
-    with factory() as s:
-        s.add(Project(id="p", name="p", root_path=str(tmp_path)))
-        s.flush()
-        s.add(Conversation(id="c", project_id="p", permission_mode="full_auto"))
-        s.flush()
-        s.add(Run(id="r", conversation_id="c", status="running"))
-        s.flush()
-        s.add(Agent(id="a", run_id="r", role_name="Lead", tools=[]))
-        s.flush()
-        s.add(Message(id="m", conversation_id="c", run_id="r", role="assistant"))
-        s.flush()
-        for n in (1, 2):
-            s.add(
-                ToolCall(
-                    id=f"t{n}",
-                    run_id="r",
-                    agent_id="a",
-                    message_id="m",
-                    seq=n,
-                    provider_call_id=f"k{n}",
-                    name="run_command",
-                    arguments="{}",
-                    status="running",
-                )
-            )
-        s.commit()
-    runner = CommandRunner(factory, SimpleNamespace(emit=lambda *_: None), None, lambda **_: None)
-    asked = []
-
-    async def no(run_id, cid, agent_id, command_id, rule):
-        asked.append(command_id)
-        return "reject"
-
-    runner._wait_for_decision = no
+def test_a_clis_command_is_judged_in_the_folder_it_says_it_runs_in():
+    # denetim-010 #18: a CLI's line is judged with its cwd, as `run`'s is - `> settings.json` in
+    # `.claude` writes Claude Code's settings: the judge is told, though the line names none.
     line = "echo x > settings.json"
-    assert asyncio.run(runner.ask_for("r", "c", "a", "t1", line, cwd="."))[0]
-    assert not asyncio.run(runner.ask_for("r", "c", "a", "t2", line, cwd=".claude"))[0]
-    assert len(asked) == 1
+    assert line_facts(with_cwd(line, ".")) == []
+    assert [kind for kind, _ in line_facts(with_cwd(line, ".claude"))] == ["steering"]
 
 
 def test_a_real_command_runs_on_this_machine_through_the_agent(make_client, wait_run, project_dir):

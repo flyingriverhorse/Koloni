@@ -14,9 +14,10 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.ctx import Ctx
 from app.judge import injection
 from app.toolbox import browser
-from app.workspace import Workspace
+from app.workspace import Workspace, copies
 from tests.conftest import scaled
 from tests.test_attachment_agents import seeing
 from tests.test_chat_flow import start_in_mode, text
@@ -95,7 +96,7 @@ def test_the_tools_end_to_end_on_the_stand_in_and_the_screenshot_reaches_user_an
     }
     assert made["browser_open"]["result"] == f"opened {served} - Tiny"
     shot = made["browser_screenshot"]["result"]
-    assert shot.startswith("screenshot saved: .koloni/tmp/browser/shots/")
+    assert shot.startswith("screenshot saved: .koloni/browser/shots/")
     assert "shown to you with your next step" in shot
     rel = browser.SHOT.search(shot)[0]
     assert (project_dir / rel).read_bytes().startswith(b"\x89PNG")
@@ -126,6 +127,44 @@ def test_the_tools_end_to_end_on_the_stand_in_and_the_screenshot_reaches_user_an
     assert next(r for r in snap["runs"] if r["id"] == run_id)["status"] == "completed"
 
 
+def test_a_screenshot_is_also_saved_in_the_project_where_asked_and_never_in_koloni(
+    fake, served, make_client, wait_run, project_dir
+):
+    # (the fix round's SHOULD 2: `.koloni/browser/shots/` is no agent's to copy out of - KOLONİ
+    # saves the picture where it is asked, through the door a drawn diagram goes)
+    asked = ["docs/page.png", ".koloni/rules.png", "../out.png", ".github/x.png", "docs/page.txt"]
+    client, _model = make_client(
+        [
+            step(call("browser_open", {"url": served}, "b1")),
+            *(
+                step(call("browser_screenshot", {"path": path}, f"s{n}"))
+                for n, path in enumerate(asked)
+            ),
+            step(call("browser_screenshot", {}, "s9")),
+            text("done"),
+        ]
+    )
+    (project_dir / "docs").mkdir()
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id, timeout=15)
+    shots = [
+        t["result"]
+        for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+        if t["name"] == "browser_screenshot"
+    ]
+    said = dict(zip(["s0", "s1", "s2", "s3", "s4", "s9"], shots, strict=True))
+    assert all(one.startswith("screenshot saved: .koloni/browser/shots/") for one in said.values())
+    assert "also saved at docs/page.png; " in said["s0"]
+    assert (project_dir / "docs" / "page.png").read_bytes().startswith(b"\x89PNG")
+    for one in ("s1", "s2", "s3", "s4"):
+        assert "not saved at" in said[one] and "also saved" not in said[one], said[one]
+    assert not (project_dir / ".koloni" / "rules.png").exists()
+    assert not (project_dir.parent / "out.png").exists()
+    assert "saved at" not in said["s9"].split("; ", 1)[1]  # (no path: as before)
+    shown = [v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()]
+    assert "docs/page.png" in shown
+
+
 def test_a_mark_is_clicked_from_the_last_marked_screenshot_and_a_stale_one_is_refused(
     fake, served, make_client, wait_run, project_dir
 ):
@@ -153,7 +192,7 @@ def test_a_mark_is_clicked_from_the_last_marked_screenshot_and_a_stale_one_is_re
     assert stale in done[1][2] and done[1][1] == "failed"
     assert done[2][2].startswith(
         "marks (for browser_click's mark): 1: button 'Start' (100,100)\n"
-        "screenshot saved: .koloni/tmp/browser/shots/"
+        "screenshot saved: .koloni/browser/shots/"
     )
     assert stale in done[3][2] and done[3][1] == "failed"  # (one mark only)
     assert done[4][1:] == ("succeeded", f"clicked mark 1 at (100, 100); now at {served} - Tiny")
@@ -205,13 +244,13 @@ def test_what_is_not_this_machines_preview_is_refused(tmp_path):
         "http://localhost:abc/": "no port that can be read",
         # (re-review: the browser's own profile is no page; its screenshots are)
         # (G37: refused where every tool of an agent's is - `Workspace.koloni_s`)
-        ".koloni/tmp/browser/profile-a/Default/Cookies": "KOLONİ's browser profile",
+        ".koloni/browser/profile-a/Default/Cookies": "KOLONİ's browser profile",
     }
-    (tmp_path / ".koloni/tmp/browser/profile-a/Default").mkdir(parents=True)
-    (tmp_path / ".koloni/tmp/browser/profile-a/Default/Cookies").write_text("x")
-    (tmp_path / ".koloni/tmp/browser/shots").mkdir()
-    (tmp_path / ".koloni/tmp/browser/shots/a.png").write_text("x")
-    assert browser.allowed(".koloni/tmp/browser/shots/a.png", ws, closed).endswith("/shots/a.png")
+    (tmp_path / ".koloni/browser/profile-a/Default").mkdir(parents=True)
+    (tmp_path / ".koloni/browser/profile-a/Default/Cookies").write_text("x")
+    (tmp_path / ".koloni/browser/shots").mkdir()
+    (tmp_path / ".koloni/browser/shots/a.png").write_text("x")
+    assert browser.allowed(".koloni/browser/shots/a.png", ws, closed).endswith("/shots/a.png")
     for url, why in refused.items():
         with pytest.raises(browser.BrowserError, match=why):
             browser.allowed(url, ws, closed)
@@ -286,10 +325,10 @@ def test_a_browser_that_is_starting_keeps_its_profile_from_another_agents_sweep(
     not hasattr(__import__("_winapi"), "CreateJunction") if os.name == "nt" else False,
     reason="no junctions",
 )
-def test_a_scratch_that_is_a_link_starts_no_browser(
+def test_a_browser_folder_that_is_a_link_starts_no_browser(
     fake, make_client, wait_run, project_dir, tmp_path
 ):
-    """Security review 9: a junction at .koloni/tmp would put the profile and the shots
+    """Security review 9: a junction at .koloni/browser would put the profile and the shots
     outside the project."""
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
@@ -297,17 +336,17 @@ def test_a_scratch_that_is_a_link_starts_no_browser(
     if os.name == "nt":
         import _winapi
 
-        _winapi.CreateJunction(str(elsewhere), str(project_dir / ".koloni" / "tmp"))
+        _winapi.CreateJunction(str(elsewhere), str(project_dir / ".koloni" / "browser"))
     else:
-        (project_dir / ".koloni" / "tmp").symlink_to(elsewhere)
+        (project_dir / ".koloni" / "browser").symlink_to(elsewhere)
     client, _model = make_client([step(call("browser_read", {}, "b1")), text("done")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id, timeout=15)
     assert _calls(client, cid)["browser_read"]["result"] == (
-        "error: the project's .koloni/tmp is a link: the browser is not started there"
+        "error: the project's .koloni/browser is a link: the browser is not started there"
     )
     assert list(elsewhere.iterdir()) == []
-    os.rmdir(project_dir / ".koloni" / "tmp") if os.name == "nt" else None
+    os.rmdir(project_dir / ".koloni" / "browser") if os.name == "nt" else None
 
 
 def test_a_page_that_reads_like_orders_is_said_to_be_data(fake, make_client, wait_run, project_dir):
@@ -337,9 +376,9 @@ def test_the_browser_ends_with_its_agent_and_its_profile_goes(
     wait_run(client, cid, run_id, timeout=15)
     runner = client.app.state.runner
     until(client, cid, lambda _snap: not runner._browsers and not runner._browser_closing)
-    profiles = list((project_dir / ".koloni" / "tmp" / "browser").glob("profile-*"))
+    profiles = list((project_dir / ".koloni" / "browser").glob("profile-*"))
     assert profiles == []
-    assert (project_dir / ".koloni" / "tmp" / "browser").is_dir()
+    assert (project_dir / ".koloni" / "browser").is_dir()
 
 
 @pytest.fixture
@@ -969,3 +1008,101 @@ async def test_close_gives_up_on_a_profile_held_for_good_and_leaves_it_to_the_sw
     monkeypatch.undo()
     browser.sweep(tmp_path / "scratch", set())
     assert not one.profile.exists()
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\nshot"
+
+
+def _saver(make_client, project_dir):
+    """The runner, and a chat of the project for an agent's context."""
+    client, _model = make_client([])
+    client.headers["Origin"] = "http://127.0.0.1:8790"
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    runner = client.app.state.runner
+    # (shown beside the chat as a drawn diagram is - `_show`, tested with it: its row needs an agent)
+    runner._show = lambda ctx, ws, args: shown.append(args["path"])
+    return runner, cid
+
+
+shown: list[str] = []
+
+
+def test_a_screenshots_path_is_new_its_folders_made_and_never_over_a_file(make_client, project_dir):
+    # (the second fix round's C1 / C4: a file already there - the user's bytes - is never written
+    # over; a folder not there yet is made, inside the same checks)
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    ws = Workspace(project_dir)
+    (project_dir / "docs").mkdir()
+    (project_dir / "docs" / "logo.png").write_bytes(b"USER")
+    said = asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, "docs/logo.png"))
+    assert said == "not saved at docs/logo.png: a file is already there - name another; "
+    assert (project_dir / "docs" / "logo.png").read_bytes() == b"USER"
+    said = asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, "docs/new/deep/x.png"))
+    assert said == "also saved at docs/new/deep/x.png; "
+    assert (project_dir / "docs" / "new" / "deep" / "x.png").read_bytes() == PNG_BYTES
+
+
+def test_a_role_that_cannot_write_files_gets_no_saved_screenshot(make_client, project_dir):
+    # (C2: the picture is still taken and kept in `.koloni/browser/shots/` - by `_shot`)
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "rev", "Reviewer", ("read_file",), 0, name="Reviewer")
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "not saved at page.png: this role cannot write files; "
+    assert not (project_dir / "page.png").exists()
+
+
+def test_a_sub_agents_screenshot_is_saved_where_its_write_file_would_write(
+    make_client, project_dir, tmp_path, monkeypatch
+):
+    # (C3: its line's working copy, made by the save as by its first write - never the project)
+    runner, cid = _saver(make_client, project_dir)
+    copy = copies.make(project_dir, tmp_path / "copies", "a1")
+    made = []
+
+    async def working_copy(ctx, owner):
+        made.append(owner)
+        return copy
+
+    monkeypatch.setattr(runner, "_works_in", lambda ctx: "a1")
+    monkeypatch.setattr(runner, "_working_copy", working_copy)
+    ctx = Ctx("run", cid, str(project_dir), "a1", "Coder", ("write_file",), 1, name="Coder")
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "also saved at page.png; " and made == ["a1"]
+    assert (copy.root / "page.png").read_bytes() == PNG_BYTES
+    assert not (project_dir / "page.png").exists()
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "dist/p.png"))
+    assert said.startswith("not saved at dist/p.png: that folder is not taken in")
+
+
+def test_with_write_file_switched_off_on_the_tools_page_no_screenshot_is_saved(
+    make_client, project_dir, monkeypatch
+):
+    # (the last check: a tool switched off stays in a role's tiles - `_off()` is read as a call is)
+    runner, cid = _saver(make_client, project_dir)
+    monkeypatch.setattr(runner, "_off", lambda: frozenset({"write_file"}))
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "not saved at page.png: write_file is switched off on the Tools page; "
+    assert not (project_dir / "page.png").exists()
+
+
+def test_a_file_put_at_the_path_meanwhile_is_not_written_over(
+    make_client, project_dir, monkeypatch
+):
+    # (the last check: the new file is created exclusively - one put there after the looks stays)
+    from app.toolbox import diagram
+
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    made = Path.mkdir
+
+    def mkdir_then_race(self, *args, **more):
+        made(self, *args, **more)
+        (project_dir / "page.png").write_bytes(b"THEIRS")
+
+    monkeypatch.setattr(diagram.Path, "mkdir", mkdir_then_race)
+    said = asyncio.run(runner._shot_saved(ctx, Workspace(project_dir), PNG_BYTES, "page.png"))
+    assert said == "not saved at page.png: a file is already there - name another; "
+    assert (project_dir / "page.png").read_bytes() == b"THEIRS"

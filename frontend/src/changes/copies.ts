@@ -96,10 +96,6 @@ export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): M
   return state.merges.filter(m => m.agent_id === agentId && hasCard(m))
 }
 
-/** The agents' scratch, `.koloni/tmp/` (K-koloni-klasor): its changes stay on record for their card and undo, but no list of what changed shows them. */
-export const inScratch = (path: string) =>
-  path.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase().startsWith('.koloni/tmp/')
-
 /** The changes that are in the project, or were: what "Changes" counts. One still in a copy is not. */
 export function inProject(changes: FileChange[]): FileChange[] {
   return changes.filter(c => c.status !== 'in_copy')
@@ -113,8 +109,6 @@ export function copyFiles(state: Pick<ConvState, 'agents' | 'fileChanges'>, agen
     return !!by && copyOwner(state, by)?.id === agent.id
   }
   return (
-    new Set(
-      state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id) && !inScratch(f.path)).map(f => f.path),
-    ).size || null
+    new Set(state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id)).map(f => f.path)).size || null
   )
 }

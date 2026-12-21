@@ -22,6 +22,7 @@ import json
 import pytest
 
 from app.shapes.schemas import RoleOut
+from app.shell.command_facts import SKILL_ASKED
 
 if "skills" not in RoleOut.model_fields:
     pytest.skip("slice 45 is not built yet", allow_module_level=True)  # written before the code
@@ -136,8 +137,13 @@ def test_a_skill_s_own_script_runs_without_asking_once_given_leave_and_nothing_e
     assert refused["status"] in ("failed", "denied")
 
 
-@pytest.mark.judge  # (at Full auto such a script is the judge's: none to ask, its card)
-def test_without_that_leave_a_skill_s_script_is_asked_for(make_client, project_dir, skill_dir):
+@pytest.mark.judge  # (0.2.1: such a script is a command like any - the judge's, no card)
+def test_without_that_leave_a_skill_s_script_is_judged(
+    make_client, wait_run, project_dir, skill_dir, monkeypatch
+):
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _model = make_client(
         [
@@ -152,9 +158,13 @@ def test_without_that_leave_a_skill_s_script_is_asked_for(make_client, project_d
     )
     assert changed.status_code == 200, changed.text
     give(client, "Lead", "tidy")
-    cid, _run_id = begin(client, project_dir, mode="full_auto")
-    wait_status(client, cid, "waiting_approval")
-    assert executor.started == []
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["status"] == "refused" and executor.started == []
+    assert len(asked) == 1 and "check.py" in asked[0], asked
+    # (S7: the user keeps this skill's scripts looked at - told so; it did not change)
+    assert asked.kinds(asked[0]).count("skill") == 1, asked.facts
+    assert ("skill", SKILL_ASKED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
 
 
 def test_the_lead_adds_a_skill_only_through_a_card_the_user_approves(

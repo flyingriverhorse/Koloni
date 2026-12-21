@@ -26,7 +26,7 @@ from app.workspace import (
     DEVICES,
     _name,
     has_other_names,
-    in_scratch,
+    in_trees,
     is_secret,
     stray_in_koloni,
     write_bytes,
@@ -114,8 +114,8 @@ def _rel(rel: str) -> str:
 
 
 def _hidden(rel: str) -> bool:
-    """What no list of the project's changes shows: the agents' scratch and `.koloni/`'s own."""
-    return in_scratch(rel) or stray_in_koloni(rel)
+    """What no list of the project's changes shows: KOLONİ's trees and `.koloni/`'s own."""
+    return in_trees(rel) or stray_in_koloni(rel)
 
 
 def _under_way(folder: Path) -> str | None:
@@ -344,17 +344,17 @@ def _hookless(no_hooks: Path | None) -> Generator[tuple[str, ...], None, None]:
 
 
 def sorted_to_stage(
-    project: Path, paths: list[str], secrets_too: bool = False
+    project: Path, paths: list[str], secrets_too: bool = False, names_too: bool = False
 ) -> tuple[list[str], list[str]]:
     """Of these paths, the ones `stage` would take and the ones it would leave out (a secret by
-    its name, a hard link) - nothing done. Refused as `stage` refuses: what the repository does
-    not list there, a path through a link."""
+    its name unless `names_too`, a hard link) - nothing done. Refused as `stage` refuses: what the
+    repository does not list there, a path through a link."""
     paths, secret = core._listed_in(project, paths, "changed", "untracked", "conflicted")
     places = {path: core._inside(project, path, last_too=False) for path in paths}
     left = [
         path
         for path in paths
-        if not secrets_too and (path in secret or has_other_names(places[path]))
+        if not secrets_too and ((path in secret and not names_too) or has_other_names(places[path]))
     ]
     return [path for path in paths if path not in left], left
 
@@ -411,18 +411,20 @@ def stage(
     secrets_too: bool = False,
     no_hooks: Path | None = None,
     filters: list[str] | None = None,
+    names_too: bool = False,
 ) -> list[str]:
     """Stage these files as they are in the folder (a deleted one as deleted; one in conflict is
     resolved by it). Each is a file `state` lists as changed, untracked or in conflict, reached
     through no link. A secret by its name, and a file that has another name elsewhere (a hard
     link: the other may be a key anywhere), is left out unless `secrets_too` says the user was
-    asked: the paths left out. `no_hooks`: without the repository's hooks (`_hookless`: a
-    `post-index-change` hook runs at every add) - for a stage nobody was asked about.
+    asked: the paths left out. `names_too`: a secret by its name is taken, a hard link is not.
+    `no_hooks`: without the repository's hooks (`_hookless`: a `post-index-change` hook runs at
+    every add) - for a stage nobody was asked about.
     `filters`: the filter drivers that may run (the ones the user was asked about), every other
     one turned off - git reads again each racily clean file of the index at an add, whatever is
     added. A file whose attributes name another driver went in as its raw bytes: it is taken out
     again and the stage Refused. None: the user's own click, with all their filters."""
-    take, left = core.sorted_to_stage(project, paths, secrets_too)
+    take, left = core.sorted_to_stage(project, paths, secrets_too, names_too)
     if not take:
         return left
     git, _folder = core.repository(project)

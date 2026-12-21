@@ -8,7 +8,7 @@ A canvas beside the chat draws each answer from what really happened. Before any
 
 KOLONİ listens only on `127.0.0.1`, on your own machine. It sends no telemetry.
 
-[![Concept map: project, chat, answer, Orchestrator, sub-agent, role, discussion, memory, knowledge, To-do (story, task or bug) and card](diagrams/concept-map.svg)](diagrams/concept-map.svg)
+[![Concept map: project, chat, Plan first, answer, card, Orchestrator, Decided for you, Full auto's judge, sub-agent, branch card, role, discussion, memory, knowledge and To-do (story, task or bug)](diagrams/concept-map.svg)](diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together. Each is explained in the [Glossary](reference/glossary.md).*
 

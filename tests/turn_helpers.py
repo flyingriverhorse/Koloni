@@ -279,3 +279,72 @@ def started(settings_env):
     start.stop = stop
     yield start
     stop()
+
+
+class Asked(list):
+    """The lines a stand-in judge was asked of, as they came - and, by line, the facts it was told
+    (`line_facts` of the line in its folder, then the caller's own), and its folder."""
+
+    def __init__(self):
+        super().__init__()
+        self.facts: dict[str, list[tuple[str, str]]] = {}
+        self.cwd: dict[str, str | None] = {}
+
+    def kinds(self, line: str) -> list[str]:
+        return [kind for kind, _sentence in self.facts.get(line, [])]
+
+
+def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
+    """Full auto's judge MODEL stood in (0.2.1: no command card): one judge, "Fast · quick", whose
+    every request (`_judge_once`) is answered - "refuse": `{"verdict": "risky"}` (refused, its
+    agent told `risk_judge.REFUSED`, the user can ask for it again), "fine", or "unasked"
+    (its request fails: it could not look, the command runs). `only`: the lines it says so of; of
+    any other it is asked of it says "fine". All else is KOLONİ's own: which lines reach the judge,
+    the code limits before it, the facts, the turn's cache, the record. The lines it was asked of,
+    as they came, with the facts and folder its prompt told it (`Asked`)."""
+    from dataclasses import replace
+
+    from app.agent.risk_judge_mixin import FAILED, RiskJudgeMixin
+    from app.judge import risk_judge
+
+    asked = Asked()
+    lines: dict[str, str] = {}  # (a prompt sent -> the line it asks of)
+    prompt = risk_judge.prompt
+
+    def told(said, command, *rest, **more):
+        text = prompt(said, command, *rest, **more)
+        line = command["command"]
+        facts = [(kind, sentence) for kind, sentence in command.get("facts") or ()]
+        assert all(sentence in text for _kind, sentence in facts), text  # (in its block)
+        asked.append(line)
+        asked.facts[line] = facts
+        asked.cwd[line] = None if command["where"] == "not known" else command["where"]
+        lines[text] = line
+        return text
+
+    real_judges = RiskJudgeMixin._judges_now
+
+    def judges(self, session, ctx, conversation):
+        # (only the command's judge: the read-outside judge's is as the test's app has it)
+        if sys._getframe(1).f_code.co_name != "_risk_asked":
+            return real_judges(self, session, ctx, conversation)
+        return [(replace(ctx, provider="Fast", model_name="quick"), None, "stand-in")], ""
+
+    real_once = RiskJudgeMixin._judge_once
+
+    async def answers(self, ctx, asking, mode, text, room=None):
+        if text not in lines:  # (no command's prompt - the read-outside judge's: the app's own)
+            return await real_once(self, ctx, asking, mode, text, room)
+        says = verdict if only is None or lines[text] in only else "fine"
+        if says == "unasked":
+            return None, FAILED
+        word = "risky" if says == "refuse" else says
+        return json.dumps({"verdict": word, "why": why}), ""
+
+    # (the real gate, where conftest stood it aside: `judge_only_where_marked`)
+    real = getattr(RiskJudgeMixin, "real_risk_judged", RiskJudgeMixin._risk_judged)
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", real)
+    monkeypatch.setattr(risk_judge, "prompt", told)
+    monkeypatch.setattr(RiskJudgeMixin, "_judges_now", judges)
+    monkeypatch.setattr(RiskJudgeMixin, "_judge_once", answers)
+    return asked

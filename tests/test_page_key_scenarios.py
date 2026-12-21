@@ -73,11 +73,13 @@ def test_the_key_opens_the_api(bare):
     app, client = bare
     key = {HEADER: app.state.page_key}
     assert client.get("/api/projects", headers=key).status_code == 200
-    # Past the key, the endpoint answers for itself.
+    # Past the key, the endpoint answers for itself (0.2.1: a command's card is gone - 410).
     assert (
-        client.post("/api/commands/nope/approve", headers={**key, **ORIGIN}, json={}).status_code
+        client.post("/api/agents/nope/approve", headers={**key, **ORIGIN}, json={}).status_code
         == 404
     )
+    gone = client.post("/api/commands/nope/approve", headers={**key, **ORIGIN}, json={})
+    assert gone.status_code == 410, gone.text
 
 
 @pytest.mark.parametrize(

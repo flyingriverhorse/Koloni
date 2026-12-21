@@ -233,7 +233,6 @@ test('KOLONİ’s line on a turn’s git is said in the chat, with Show git', as
       onRemoveQueued={() => {}}
       onOpenChange={() => {}}
       onDecide={async () => {}}
-      onDecideCommand={async () => {}}
       onShowGit={onShowGit}
     />,
   )

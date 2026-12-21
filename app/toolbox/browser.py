@@ -1,12 +1,11 @@
 """The agent tries a page itself, in a headless browser of its own.
-Chrome or Edge already on this machine runs headless, in an empty profile of its own under the
-project's scratch, driven over the DevTools protocol on a websocket (`websockets`); nothing is
-downloaded, the user's own profile is never touched. Only this machine's previews are opened
-(`allowed`): a loopback address on a port that is neither KOLONİ's own nor a model server's, or a
-file of the project - and, in a browser of its own (`Browser.away`), the sites the user allowed
+Chrome or Edge already on this machine runs headless, in an empty profile of its own in the
+project's `.koloni/browser/`, driven over the DevTools protocol on a websocket (`websockets`);
+nothing is downloaded, the user's own profile is never touched. Only this machine's previews are
+opened (`allowed`): a loopback address on a port that is neither KOLONİ's own nor a model server's,
+or a file of the project - and, in a browser of its own (`Browser.away`), the sites the user allowed
 (`outside`). Every other port on this machine is open to the page - that is the design (a preview
-and the servers it calls); what the page loads by itself is judged the same way
-(`Browser._judge`).
+and the servers it calls); what the page loads by itself is judged the same way (`Browser._judge`).
 
 Measured 3 Nov 2026 on this machine, Chrome 156.0.8078.73 and Edge 156.0.4314.58, both headless:
 `DevToolsActivePort` (port, then the browser's websocket path) is in the profile within ~0.5 s;
@@ -38,8 +37,8 @@ import websockets
 from app.executors.host import SUSPENDED, ProcessCommand, _job_for, command_env
 from app.shell.command_runner import port_of
 from app.toolbox import web
-from app.workspace import Workspace, WorkspaceError, is_secret
-from app.workspace.koloni import SCRATCH
+from app.workspace import Workspace, WorkspaceError, _name, is_secret
+from app.workspace.browser_profile import browser_own
 
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
 # shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes;
@@ -219,8 +218,7 @@ def _allowed_file(url: str, parts: SplitResult, ws: Workspace) -> str:
     if not ws.is_own(target) or not target.is_file():
         raise BrowserError(f"{url} is not a file of the project; {NOT_HERE}")
     # The browser's own profile (its cookies, its cache) is no page; its screenshots are.
-    held = ws.rel(target).casefold()
-    if held.startswith(f"{SCRATCH}/browser/") and not held.startswith(f"{SCRATCH}/browser/shots/"):
+    if browser_own([_name(part) for part in ws.rel(target).split("/")]):
         raise BrowserError(f"{url} is the browser's own profile: it is never opened")
     if is_secret(ws.rel(target)):  # (as `app.workspace.views`: a secret is never put on a page)
         raise BrowserError(f"{url} is a secret file (keys, passwords): it is never opened")
@@ -602,8 +600,8 @@ class Browser:
     agent (`close`). Its process is in KOLONİ's job (Windows) or process group, as a command's
     is, so that a crash of KOLONİ's leaves no browser behind."""
 
-    def __init__(self, scratch: Path, agent_id: str):
-        self.profile = scratch / f"profile-{agent_id}"
+    def __init__(self, folder: Path, agent_id: str):
+        self.profile = folder / f"profile-{agent_id}"
         self.version: str | None = None
         self._process: ProcessCommand | None = None
         self._ws: Any = None
@@ -1276,4 +1274,4 @@ def _console_line(message: dict) -> str | None:
     return None
 
 
-SHOT = re.compile(r"\.koloni/tmp/browser/shots/[\w.-]+\.png")
+SHOT = re.compile(r"\.koloni/browser/shots/[\w.-]+\.png")

@@ -43,7 +43,6 @@ export function CommandRow({
       <OnYourWords command={command} />
       <JudgedRisky command={command} />
       <PrSent command={command} />
-      <RanDisposable command={command} />
       {open && <CommandOutput command={command} />}
     </div>
   )
@@ -96,24 +95,46 @@ function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
   )
 }
 
-/** Full auto's judge (0.1.9): once its card is answered, the sentence it was asked on stays under the row, as the card
- *  said it - not while the card is open, nor for a "fine", which ran as Full auto runs any; one it refused (Refuse and go
- *  on), with its sentence. */
+/** What a row says of a command that ran unjudged - with the judge's switch off, or where it could not look (R2 of
+ *  the s3a fix round) - or, in an old chat, on your Allow on "Not done" (gone in 0.2.1); null for any other. */
+function ranSaid(judged: NonNullable<Command['judged']>): string | null {
+  if (judged.verdict === 'unasked' || judged.verdict === 'off') return judged.why ?? ''
+  return judged.verdict === 'allowed' ? 'Ran on your Allow (Not done, before 0.2.1)' : null
+}
+
+/** Full auto's judge (0.1.9; 0.2.1: no command card) under a command's row: one it refused, with its sentence; one a
+ *  code limit kept from running (`not_run`), why; one it could not look at, that it ran on its agent's own reading; one
+ *  run with the judge switched off, that it was not judged; and,
+ *  under each it was told of, what KOLONİ found on its own look ("KOLONİ saw"). Not a "fine", which ran as Full auto
+ *  runs any. An old chat's card ("risky", or one still "proposed") reads as its row, with the sentence it was asked on. */
 function JudgedRisky({ command }: { command: Command }) {
   const judged = command.judged
-  if (judged?.kind !== 'risk' || command.status === 'proposed') return null
-  if (judged.verdict !== 'risky' && judged.verdict !== 'refuse') return null
-  // (a push refused - the push question's no, or KOLONİ's own hold: KOLONİ's words, 0.2.1)
-  if (judged.not_pushed)
+  if (judged?.kind !== 'risk') return null
+  const saw = judged.facts?.length ? (
+    <div className="tool-row-note muted">{`KOLONİ saw: ${judged.facts.join('; ')}`}</div>
+  ) : null
+  const ran = ranSaid(judged)
+  if (ran !== null)
     return (
-      <div className="tool-row-note muted" title={judged.model || undefined}>
-        {`Not pushed: ${judged.why}`}
-      </div>
+      <>
+        <div className="tool-row-note muted">{ran}</div>
+        {saw}
+      </>
     )
+  if (judged.verdict !== 'risky' && judged.verdict !== 'refuse') return saw
+  // (a push refused - the push question's no, or KOLONİ's own hold: KOLONİ's words, 0.2.1)
+  const said = judged.not_pushed
+    ? `Not pushed: ${judged.why}`
+    : judged.not_run
+      ? `Not run: ${judged.why}`
+      : `KOLONİ's judge${judged.verdict === 'refuse' ? ' refused' : ''}: ${judged.why || 'it gave no reason'}`
   return (
-    <div className="tool-row-note muted" title={judged.model || undefined}>
-      {`KOLONİ's judge${judged.verdict === 'refuse' ? ' refused' : ''}: ${judged.why || 'it gave no reason'}`}
-    </div>
+    <>
+      <div className="tool-row-note muted" title={judged.model || undefined}>
+        {said}
+      </div>
+      {saw}
+    </>
   )
 }
 
@@ -134,25 +155,6 @@ export function PrSentBlock({ said }: { said: string }) {
 function PrSent({ command }: { command: Command }) {
   if (command.status === 'proposed' || !command.danger.startsWith(PR_SAYS)) return null
   return <PrSentBlock said={command.danger} />
-}
-
-/** Coordination §4: a delete that ran with no card, as KOLONİ found it disposable where the app's settings allow such deletes - and, where it then failed, that it did (nothing may have gone: PowerShell's error for `rm -rf`, B). */
-function RanDisposable({ command }: { command: Command }) {
-  const disposable = command.disposable
-  if (!disposable?.unasked) return null
-  const failed =
-    command.status === 'failed_to_start'
-      ? 'did not start'
-      : command.exit_code !== null && command.exit_code !== 0
-        ? `failed: exit ${command.exit_code}`
-        : null
-  return (
-    <div className="tool-row-note muted">
-      {failed
-        ? `Ran without asking as disposable (${disposable.what}) and ${failed}`
-        : `Ran without asking · disposable: ${disposable.what}`}
-    </div>
-  )
 }
 
 /** Its output: the first and last lines, and all of it on "Show all". */

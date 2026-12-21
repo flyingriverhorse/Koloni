@@ -376,18 +376,9 @@ def _decide(client, runner, dice, first: dict[str, list], picks, met: list):
         return answer
 
     yes = lambda: "approve" if dice.random() < 0.7 else "reject"  # noqa: E731
-    # A command: no, once, or "Always run" - after which that command is not asked about.
-    command = lambda: (  # noqa: E731
-        "reject"
-        if dice.random() < 0.3
-        else (
-            "approve",
-            {"remember": dice.random() < 0.3},
-        )
-    )
+    # (0.2.1: no command waits on the user - a command runs or is refused as it is met)
     sent = [told("agents", one, yes) for one in some(runner._spawn_decisions)]
     sent += [told("file-changes", one, yes) for one in some(runner._decisions)]
-    sent += [told("commands", one, command) for one in some(runner.commands._decisions)]
     sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
 
     for one in some(runner._answers):
@@ -464,8 +455,8 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
 ):
     """Three conversations of one project, `each` turns in each: every turn's agents do
     what the dice say (sub-agents at once, sub-agents of those, files that two of them
-    want, questions, commands that are asked about until "Always run" is said), and the
-    user's decisions, refusals and Stops come by the dice too.
+    want, questions, commands - none asked about since 0.2.1), and the user's decisions,
+    refusals and Stops come by the dice too.
 
     Under a limit of one and of two - and, the third time, under limits that move while
     the turns run: the project's (1 to 3) and its provider's (1, 2 or none), by the dice.
@@ -475,7 +466,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     client, model = told(random.Random(seed + limit), Endless())
     dice = random.Random(seed - limit)
     pid = limited(client, project_dir, 3 if narrow else limit)
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")  # (its rg asks: COMMANDS)
     provider = client.get("/api/providers").json()[0]["id"]
     if moving or narrow:
         assert (
@@ -526,7 +516,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     first: dict[str, list] = {
         "agents": ["reject"],
         "file-changes": ["approve", "reject"],
-        "commands": [("approve", {"remember": True}), "reject"],
         "merges": [],
     }
     # Stuck, not slow: a busy machine takes longer for all of them (55-65 s alone, past a
@@ -582,8 +571,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
         "file_changes rejected",
         "questions answered",
         "commands exited",
-        "commands rejected",
-        "rules",
     ):
         assert seen.get(happened, 0) > 0, (happened, seen)
     assert seen["runs completed"] > 2 * each
@@ -1010,12 +997,6 @@ def test_a_place_another_call_of_the_agent_gave_up_is_not_given_back_a_second_ti
 # --- the user's word is on record at once ---------------------------------------------------
 
 
-def _searches(project_dir):
-    """A command asked about at Full auto whose card offers "Always run" (the rule `rg`)."""
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
-    return cmd("rg TODO")
-
-
 def _a_full_project(make_client, project_dir, first_step, executor=None):
     """A's lead asks for something in ask mode, and B's lead has the one place."""
     held = Gate()
@@ -1106,70 +1087,6 @@ def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
     wait_run(client, b, run_b)
 
 
-def test_a_command_approved_while_the_project_is_full_says_so_and_runs_once(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([Script(["2 passed\n"])])
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, _searches(project_dir), executor=executor
-    )
-    command_id = snap["commands"][0]["id"]
-    said = _at_once(client, f"/api/commands/{command_id}/approve", remember=False)
-    assert said["status"] == "approved"
-    assert (
-        client.post(f"/api/commands/{command_id}/approve", json={"remember": False}).status_code
-        == 409
-    )
-    snap = queued(client, a)
-    assert [c["status"] for c in snap["commands"]] == ["approved"] and executor.started == []
-    held.release()
-    wait_run(client, b, run_b)
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["commands"]] == ["exited"]
-    assert len(executor.started) == 1
-
-
-def test_a_command_rejected_or_stopped_while_the_project_is_full(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([])
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, _searches(project_dir), executor=executor
-    )
-    command_id = snap["commands"][0]["id"]
-    assert _at_once(client, f"/api/commands/{command_id}/reject")["status"] == "rejected"
-    held.release()
-    snap = wait_run(client, a, run_a)
-    assert [c["status"] for c in snap["commands"]] == ["rejected"] and executor.started == []
-
-
-@pytest.mark.parametrize("remember", [False, True])
-def test_an_approved_command_whose_turn_is_stopped_in_line_never_runs(
-    make_client, wait_run, project_dir, remember
-):
-    """It is not "rejected" - the user said yes: it is interrupted, as its tool call is,
-    and never started. And "Always run" is the user's word about later commands: the
-    rule is there from the moment it is said, though this command never got its place."""
-    executor = ScriptedExecutor([])
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, _searches(project_dir), executor=executor
-    )
-    command_id = snap["commands"][0]["id"]
-    said = _at_once(client, f"/api/commands/{command_id}/approve", remember=remember)
-    assert said["status"] == "approved"
-    rules = ["rg"] if remember else []
-    snap = queued(client, a)
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == rules
-    cancel(client, run_a)
-    snap = wait_run(client, a, run_a)
-    assert [(c["status"], c["started_at"]) for c in snap["commands"]] == [("interrupted", None)]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == rules
-    assert executor.started == []
-    held.release()
-    wait_run(client, b, run_b)
-
-
 def test_a_restart_does_not_call_what_the_user_approved_rejected(tmp_path):
     """The process died with a change and a command approved and their agent in line."""
     db = tmp_path / "r.db"
@@ -1228,43 +1145,6 @@ class NeverStarts(ScriptedExecutor):
         await asyncio.Event().wait()
 
 
-def _asked_in_ask_mode(make_client, project_dir, first_step, executor=None):
-    """A lead that asks for something in ask mode, with nothing to stand in line for."""
-    client, _model = make_client({"Lead": [first_step, text("done")]}, executor=executor)
-    client.headers["Origin"] = ORIGIN
-    pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="full_auto")
-    run_id = go(client, cid)
-    snap = until(client, cid, lambda s: s["runs"][0]["status"] == "waiting_approval")
-    return client, pid, cid, run_id, snap
-
-
-@pytest.mark.parametrize("remember", [False, True])
-def test_an_approved_command_whose_start_never_comes_back_is_approved_and_never_rejected(
-    make_client, wait_run, project_dir, remember
-):
-    """What the third review found: no place to wait for, so the yes was not written
-    down; the start hung, the approve call answered "proposed" after five seconds, and
-    Stop left the command "rejected" - with the rule "Always run" had written."""
-    executor = NeverStarts()
-    client, pid, cid, run_id, snap = _asked_in_ask_mode(
-        make_client, project_dir, _searches(project_dir), executor
-    )
-    command_id = snap["commands"][0]["id"]
-    said = _at_once(client, f"/api/commands/{command_id}/approve", remember=remember)
-    assert said["status"] == "approved" and executor.asked.wait(5)
-    assert (
-        client.post(f"/api/commands/{command_id}/approve", json={"remember": False}).status_code
-        == 409
-    )
-    cancel(client, run_id)
-    snap = wait_run(client, cid, run_id)
-    assert [(c["status"], c["started_at"]) for c in snap["commands"]] == [("interrupted", None)]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == (["rg"] if remember else [])
-    nobody_holds_anything(client, pid)
-
-
 def test_a_command_nobody_is_asked_about_is_not_shown_as_waiting_nor_left_rejected(
     make_client, wait_run, project_dir
 ):
@@ -1283,37 +1163,6 @@ def test_a_command_nobody_is_asked_about_is_not_shown_as_waiting_nor_left_reject
     cancel(client, run_id)
     snap = wait_run(client, cid, run_id)
     assert [(c["status"], c["started_at"]) for c in snap["commands"]] == [("interrupted", None)]
-    nobody_holds_anything(client, pid)
-
-
-def test_a_decision_given_while_the_limits_cannot_be_read_is_not_lost(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """Whether the agent has to stand in line is read from the limits; if that read
-    fails, the user's word - "Always run" too - is on record all the same, and the agent
-    stands in line until the limits can be read."""
-    monkeypatch.setattr(slots_mixin, "LOOK_AGAIN", 0.05)
-    executor = ScriptedExecutor([Script(["2 passed\n"])])
-    client, pid, cid, run_id, snap = _asked_in_ask_mode(
-        make_client, project_dir, _searches(project_dir), executor
-    )
-    runner = client.app.state.runner
-    read, failed = runner._limits, []
-
-    def broken(ctxs):
-        if len(failed) < 2:
-            failed.append(1)
-            raise RuntimeError("database is locked")
-        return read(ctxs)
-
-    runner._limits = broken
-    said = _at_once(client, f"/api/commands/{snap['commands'][0]['id']}/approve", remember=True)
-    assert said["status"] == "approved"
-    snap = wait_run(client, cid, run_id)
-    assert len(failed) == 2  # asked whether it waits, and the line
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
-    assert [c["status"] for c in snap["commands"]] == ["exited"]
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == ["rg"]
     nobody_holds_anything(client, pid)
 
 

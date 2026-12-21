@@ -153,25 +153,6 @@ def test_stop_ends_background_children_and_no_lead_step_follows(make_client, wai
     assert slots is None or slots._value == 2
 
 
-def test_a_background_childs_card_reaches_the_user(make_client, wait_run, project_dir):
-    client, model = make_client(
-        {
-            "Lead": [step(bg("Coder", "run the tests", "s1")), text("asked"), text("read")],
-            "Coder": [cmd("rm -rf build"), text("ran them")],  # (a delete: its card)
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
-    # The Lead went on and waits; the Coder's command waits on the user's card meanwhile.
-    snap = until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
-    assert statuses(snap)["Coder"] == "waiting"
-    (asked,) = snap["commands"]
-    assert client.post(f"/api/commands/{asked['id']}/reject", headers=ORIGIN).status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert said_in(model.calls_of["Lead"][-1], "ran them") == 1
-
-
 @pytest.mark.judge
 @pytest.mark.no_po
 def test_a_background_childs_command_reaches_the_judge(judging, wait_run, project_dir):

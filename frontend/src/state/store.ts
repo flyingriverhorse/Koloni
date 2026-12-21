@@ -100,7 +100,7 @@ import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEven
 import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
-import { loadSettings, settingsTold } from './settings'
+import { settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
@@ -433,9 +433,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
   decidePlan(runId: string, decision: 'approve' | 'reject', text?: string, overBudget?: boolean): Promise<void>
   /** "False alarm" on a warning of the open chat (93-A4): counted for its rule, once. Throws ApiError. */
   falseAlarm(warningId: number): Promise<void>
-  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in every project (a disposable one),
-   *  run once and not ask about the line again here (Full auto's judge's card) or reject a waiting command. */
-  decideCommand(commandId: string, decision: 'once' | 'always' | 'disposable' | 'line' | 'reject'): Promise<void>
   removeRule(ruleId: string): Promise<void>
   /** Let a waiting web search or HTTP request go out once, always (keeps a rule), or not. */
   decideWeb(requestId: string, decision: 'once' | 'always' | 'reject'): Promise<void>
@@ -1728,18 +1725,6 @@ export const useApp = create<AppStore>()((set, get) => {
               },
             },
       )
-    },
-
-    async decideCommand(commandId, decision) {
-      if (decision === 'reject') await api.post(`/commands/${commandId}/reject`)
-      else
-        await api.post(`/commands/${commandId}/approve`, {
-          remember: decision === 'always',
-          disposable: decision === 'disposable',
-          ...(decision === 'line' && { remember_line: true }),
-        })
-      // (The app allows such deletes now, in every project: no later card offers it again.)
-      if (decision === 'disposable') void loadSettings().catch(() => {})
     },
 
     async removeRule(ruleId) {

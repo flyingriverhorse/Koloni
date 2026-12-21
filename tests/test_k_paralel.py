@@ -10,7 +10,7 @@ from datetime import datetime
 import httpx2
 from alembic import command
 
-from app.db.models import FileChange, Provider
+from app.db.models import Provider
 from app.llm import model_client, providers
 from app.llm.model_client import OpenAICompatClient
 from app.llm.providers import most_at_once
@@ -822,71 +822,6 @@ def test_a_cli_lead_whose_cli_fails_stops_its_sub_agents_before_the_turn_ends(
     assert coder["status"] == "cancelled" and coder["error"] is None, coder
 
 
-def test_a_sub_agent_stopped_by_its_cli_leads_end_leaves_no_command_card_waiting(
-    session_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-):
-    # B-313 (live): the cancelled Tester 2's "Run this command?" stayed in Ready for you.
-    from tests.test_spawn import call, step
-
-    go = tmp_path / "go"
-    client, provider, _default = session_app(
-        [
-            {"call": "spawn_agent", "args": {"role": "Coder", "task": "do A"}},
-            {"call": "spawn_agent", "args": {"role": "Coder", "task": "do B"}},
-            {"wait_for": str(go)},
-            {"exit": 3, "stderr": "boom"},
-        ],
-        default_steps={
-            # (a delete: its card waits at Full auto)
-            "Coder": [step(call("run_command", {"command": "rm -rf build"}, "r"))],
-            "Coder 2": [
-                step(call("write_file", {"path": "t.txt", "content": "t\n"}, "w")),
-                text("written"),
-            ],
-        },
-    )
-    client.patch(
-        f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={
-            "permission_mode": "full_auto",
-            "spawn_approval": "never",
-            "provider_id": provider["id"],
-        },
-        headers=ORIGIN,
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            any(c["status"] == "proposed" for c in s["commands"])
-            and any(a["name"] == "Coder 2" and a["status"] == "completed" for a in s["agents"])
-        ),
-    )
-    # (Its sibling that finished is left as it ended: a yes it had, as the run's record keeps it.)
-    (change_id,) = [f["id"] for f in snap["file_changes"]]
-    with client.app.state.session_factory() as session:
-        session.get_one(FileChange, change_id).status = "approved"
-        session.commit()
-    go.write_text("", encoding="utf-8")
-    snap = wait_run(client, cid, run_id)
-    assert [f["status"] for f in snap["file_changes"]] == ["approved"]
-    assert next(x for x in snap["agents"] if x["name"] == "Coder")["status"] == "cancelled"
-    assert snap["commands"] and all(c["status"] != "proposed" for c in snap["commands"]), snap[
-        "commands"
-    ]
-
-
 def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_after_it(
     session_app,
     wait_run,
@@ -915,17 +850,17 @@ def test_the_leads_answer_waits_for_an_agent_still_at_work_and_nothing_opens_aft
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
     )
     runner = client.app.state.runner
-    late, roles_not_opened = [], runner._roles_not_opened
+    late, take_say = [], runner._take_say
 
-    def ending(run_id, cid, ctx):
+    def ending(run_id, ctx):
         # (Once its last answer is in: a spawn now - Reviewer 4's, live - is refused.)
         try:
             runner._propose(ctx, "late", None, "task", None, None, None, False, None)
         except ToolError as exc:
             late.append(str(exc))
-        roles_not_opened(run_id, cid, ctx)
+        take_say(run_id, ctx)
 
-    runner._roles_not_opened = ending
+    runner._take_say = ending
     cid, run_id = start(client, project_dir, provider)
     a.wait_partial()
     results(session_app, 1)  # (answered at once: "started")

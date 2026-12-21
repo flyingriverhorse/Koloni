@@ -531,7 +531,6 @@ function handlersOf(): RequestHandlers {
   return {
     onOpenChange: app.openChange,
     onDecide: app.decide,
-    onDecideCommand: app.decideCommand,
     onDecideWeb: app.decideWeb,
     onSelectAgent: agentId => useApp.getState().select(`agent:${agentId}`),
     onDecideSpawn: app.decideSpawn,
@@ -645,7 +644,6 @@ export function ChatPanel() {
         planFirst={start.plan_first}
         onPlanFirst={on => useApp.getState().setPlanFirst(on)}
         judge={appSettings?.full_auto_judge}
-        judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}

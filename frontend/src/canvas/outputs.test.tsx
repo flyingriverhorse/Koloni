@@ -47,8 +47,8 @@ const state = () =>
 test('a note, the browser’s own screenshots and what no agent made are no outputs', () => {
   expect(made.every(isOutput)).toBe(true)
   expect(isOutput(view('notes.md', 'md'))).toBe(false)
-  expect(isOutput(view('.koloni/tmp/browser/shots/a.png', 'image'))).toBe(false)
-  expect(isOutput(view('.koloni/tmp/images/r-1/a.png', 'image'))).toBe(true)
+  expect(isOutput(view('.koloni/browser/shots/a.png', 'image'))).toBe(false)
+  expect(isOutput(view('.koloni/images/r-1/a.png', 'image'))).toBe(true)
   expect(isOutput(view('a.png', 'image', { agent_id: null }))).toBe(false)
 })
 

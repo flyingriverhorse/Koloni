@@ -29,6 +29,8 @@ press them.
 
 ![The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/halve and v0.1](../images/source-control.png)
 
+*The Source Control bar (the picture is from before 0.2.1: the level under the message box reads **Full auto** now).*
+
 ## The bar
 
 - **Its head**: **SOURCE CONTROL**, then **Ask Orchestrator** ([below](#ask-the-orchestrator-from-the-bar)),
@@ -50,8 +52,9 @@ press them.
 
 A file's row has its name, its folder after it where it is not at the top, and at the far right one letter:
 **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had), **U** new and not in git yet,
-**!** in conflict. A file that is staged and then changed again is in both lists. Agents' scratch files and
-KOLONİ's own files under `.koloni/` are not listed.
+**!** in conflict. A file that is staged and then changed again is in both lists. KOLONİ's own files under
+`.koloni/` are not listed; an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
+have no scratch folder of KOLONİ's) - add a `.gitignore` line if you want them out.
 
 Beside a file, the chip "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
 into the project, and when. It is not a claim about what is in the file now: you, or a command, may have
@@ -314,35 +317,64 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 | Level | What happens |
 |---|---|
-| **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert`, unlike a `commit`, goes to the judge, which may let it run, give it a card or refuse it; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
+| **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert` and a stash dropped, unlike a `commit`, go to the judge, which lets them run or refuses them; a push goes on [one key](permissions.md#two-keys-for-a-push), your own words asking for it, as a `git push` command does. |
 
-A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` goes to Full auto's judge, told which filter it would run (no card since 0.2.1); on its fine, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` go to the judge, told so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is judged so too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are judged so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
 
 **Only its own changes of a file.** Its `stage` with `own` stages only what the Orchestrator wrote in this chat
 of each file and leaves the rest - your unfinished block, say - uncommitted in the file, as `git add -p` would if
 you picked its lines yourself. KOLONİ builds that itself from its record of the chat's writes (it keeps the text
-of each): the file as git's index holds it, with the Orchestrator's writes since then put on it - each changed
-run of lines where it still stands unchanged there, a new line beside the one it followed or came before - and
-writes that to the index alone (no hook, no filter); the file in your folder is not touched, and `git diff`
-shows what stays. Its answer says what it did and that it is as KOLONİ's record has the chat's writes: "Staged your
-own changes in lib/text.js (1 changed part) as KOLONİ's record has them; the rest stays uncommitted in the file:
-lines 1-4 (git diff -- lib/text.js shows it). Look at git diff --cached -- lib/text.js before you commit." - where
-lines repeat right beside your edits, which lines its change took is not always certain, so it looks before it
-commits. Its line is `git add --patch --
-lib/text.js`, ordinary local git: at Full auto it runs with no card. A file whose change is all its own is staged
-whole, as a plain `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this
-chat"). Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence - the
-file is staged already (it unstages it first), a change of its own touches a line you changed too, a line of
-its own stands inside your block or beside it where lines repeat (a `}` like the `}` above it) so that it could
-belong in more than one place in git's copy, what it would stage adds or takes out lines its writes did not (lines
-it moved past yours can read as your line moved), a line it wrote was changed again after, the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, over 500 of its lines differ from git's copy, a filter runs on it,
-KOLONİ keeps only digests of a write there, a write of its deleted it, a write KOLONİ recorded by watching the
-folder while a CLI Orchestrator worked (what it saw change then can hold your own save too: such lines are never
-staged as its own), or its line ends in the folder and in git
-differ where git keeps them as they are (with `core.autocrlf` on, git turns them as it stages: that is done the
-same way - but a file with a CR that has no LF after it git keeps as it is, and it is not staged so) - and then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which
-you are asked about), or a question to you. A commit of what it staged so is no "staged only in part" one, and
-KOLONİ's line below says nothing of it.
+of the file before and after each): the file as git's index holds it, with the Orchestrator's writes since then
+put on it - each changed run of lines where it still stands unchanged there, a new line beside the one it
+followed or came before - and writes that to the index alone (no hook, no filter); the file in your folder is not
+touched, and `git diff` shows what stays. Then it makes sure what it stages is in the file as it is now, following
+its record write by write: where nobody saved the file after its writes, the record itself says where its lines
+are, so its new function right above your unfinished block and its change to the `module.exports` line right
+below it are staged, and your block is left, however many `}` and blank lines repeat around them (before, that
+was refused: "lines you wrote there were changed again after you wrote them"). Only where you saved the file
+between or after its writes are its lines looked for by their text. Its answer says what it did and that it is as
+KOLONİ's record has the chat's writes: "Staged your own changes in lib/text.js (1 changed part) as KOLONİ's record
+has them; the rest stays uncommitted in the file: lines 1-4 (git diff -- lib/text.js shows it). Look at git diff
+--cached -- lib/text.js before you commit." - where lines repeat right beside your edits, which lines its change
+took is not always certain, so it looks before it commits. Where one of its changes was put among lines equal to it
+and more than one reading of it fits - its `}` right after the `}` that ends your block, say -, where it went among
+them is KOLONİ's reading, not a fact, and the answer's last sentence says so: "One of your changes stands beside
+lines equal to it, so where it was put among them is KOLONİ's reading: look at git diff --cached -- lib/text.js
+before you commit." A line whose text only you wrote is never staged. Its line is `git add --patch -- lib/text.js`, ordinary
+local git: at Full auto it runs with no card. A file whose change is all its own is staged whole, as a plain
+`stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this chat").
+
+Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence:
+
+- the file is staged already (it unstages it first, then stages with `own` again);
+- a change of its own touches a line you changed too, or stands inside your block (its line in your unfinished
+  function, under a `}` like the `}` above it);
+- where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits, so
+  it could belong in more than one place;
+- which lines a change of its own took out cannot be told: read one way, it takes out lines that are not as git
+  holds them - yours, or a run across a line you took out (such a stage once took out git's own `}` too);
+- what it would stage adds or takes out lines its writes did not (lines it moved past yours can read as your line
+  moved);
+- a line it wrote was changed again after, by a save of yours;
+- lines it took out stand there again, in a save of yours after it took them out;
+- where its lines stand in the file as it is now cannot be told: you saved the file right beside them between or
+  after its writes, and the lines there repeat;
+- over 500 of the file's lines differ from git's copy, or were changed by a save of yours after one of its writes;
+- the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, or a filter runs on it;
+- placing its lines exactly would take too long in a file this repetitive - over 15 seconds, where nearly every
+  line repeats (a look at such a file took one and a half minutes before);
+- it wrote the file over 50 times since its last commit: too many writes to follow one by one;
+- KOLONİ keeps only digests of a write there, or a write of its deleted it;
+- a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked (what it saw change then can hold
+  your own save too: such lines are never staged as its own);
+- its line ends in the folder and in git differ where git keeps them as they are (with `core.autocrlf` on, git
+  turns them as it stages: that is done the same way - but a file with a CR that has no LF after it git keeps as it
+  is, and it is not staged so).
+
+Then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which you are asked
+about), or a question to you. Where one call stages one file and refuses another, its answer says which stay
+staged and that a patch must hold only the refused file - one that also covers a file staged there does not
+apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
 
 **Your uncommitted work in a file it commits.** The plain `stage` stages whole files. Where a file it stages, or
 one in a commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat -
@@ -391,8 +423,8 @@ a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, a
 token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you
 push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
 program of the repository's. With a
-web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
-level, as a command that reaches the internet is. What an action writes stays, a file that steers
+web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are not run ("Not run: web access
+is off on the Tools page …"), as a command that reaches the internet is not. What an action writes stays, a file that steers
 agents too (a pull that brings a `.claude/settings.json`): `git status` and the commit show it.
 
 Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop
@@ -409,12 +441,16 @@ The tool works on the project's own repository. In work done in a copy - a To-do
 task on its branch, say - it is not available: that work reaches the
 project by your **Take in**.
 
+A file named like a secret (`.env`, `credentials.py`) is staged and committed by it as asked, as in a
+Claude Code session: its answer names such files ("These are named like secrets: .env - add them to
+.gitignore, or commit them knowingly."), and a commit that holds one says so once. A commit stays on
+this machine; what leaves it is the push's question below, whose judge is shown each file named like a
+secret the push sends.
+
 What no level and no word of yours opens for the tool:
 
-- A file whose name is a secret's, or that is a hard link, is not staged by it: it is left out and the
-  Orchestrator is told you stage that yourself, here in the bar.
-- It does not commit while such a file is staged.
-- It does not push commits that bring one in.
+- A file that is a hard link is not staged by it (its other name may be a key anywhere): it is left out
+  and the Orchestrator is told you stage that yourself, here in the bar.
 - At Full auto its push and its pull request go on [one key](permissions.md#two-keys-for-a-push)
   (0.2.1, no card): a sentence of yours in this chat that asks for this very push, as the judge model
   reads your words - a push to `main`, `master` or the remote's default branch, or to another remote,
@@ -422,7 +458,7 @@ What no level and no word of yours opens for the tool:
   cannot look, an ordinary push of the branch goes on the Orchestrator's own reading, said on its row -
   a push to main or another remote does not go then. A push to a branch of another
   name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
-  stash is a card at every level.
+  stash goes to Full auto's judge, as a command that throws work away does.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the

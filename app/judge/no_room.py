@@ -103,17 +103,30 @@ def chain(
     return found
 
 
-# The turn's one line in the chat of the commands done as with the judge off
-# (`JudgeRoomMixin._unasked_said`), and Decided for you's one row of them (`decisions._unasked`).
+# A command run where Full auto's judge could not look (0.2.1, its record "unasked": no model, no
+# room on any judge's provider, the work past its token limit, a late, unreadable or failed answer,
+# KOLONİ's own look failing) - its record's `why`; and where every judge was refused for room, why.
+UNLOOKED = "KOLONİ's judge could not look ({why}): it ran on the agent's own reading"
+NO_ROOM_WHY = "{names}: no room"
+# The answer's one line in the chat of such commands (`JudgeRoomMixin._unasked_said`), and Decided
+# for you's one row of them (`decisions._unasked`).
 UNASKED_SAID = (
-    "Judge could not be asked {span} ({names}: no room): {count} ran as with Full auto's judge off."
+    "KOLONİ's judge could not look {span} ({whys}): {count} ran on the agent's own reading."
 )
 
 
-def unasked_said(times: list[datetime], names: list[str], count: int) -> str:
-    """`UNASKED_SAID` of the turn's commands done as with the judge off: from the first to the
-    last (this machine's clock), the providers that refused, how many."""
+def unlooked_why(record: dict) -> str:
+    """Why the judge could not look at an "unasked" command, from its record: `unjudged` - or, a
+    record of before it (every judge refused for room), its providers (`names`)."""
+    return str(
+        record.get("unjudged") or NO_ROOM_WHY.format(names=", ".join(record.get("names") or []))
+    )
+
+
+def unasked_said(times: list[datetime], whys: list[str], count: int) -> str:
+    """`UNASKED_SAID` of an answer's commands run where the judge could not look: from the first to
+    the last (this machine's clock), why it could not (each once), how many."""
     first, last = (one.astimezone().strftime("%H:%M") for one in (min(times), max(times)))
     span = first if first == last else f"{first}-{last}"
     count_said = "1 command" if count == 1 else f"{count} commands"
-    return UNASKED_SAID.format(span=span, names=", ".join(names), count=count_said)
+    return UNASKED_SAID.format(span=span, whys="; ".join(dict.fromkeys(whys)), count=count_said)

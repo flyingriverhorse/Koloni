@@ -303,7 +303,6 @@ test('the chat asks about a search under its call, and about a sub-agent’s wit
     onRemoveQueued: vi.fn(),
     onOpenChange: vi.fn(),
     onDecide: vi.fn(),
-    onDecideCommand: vi.fn(),
     onDecideWeb,
   }
   const state = convState({
@@ -402,7 +401,6 @@ test('B-134: the chat offers no rule on an expert’s search', () => {
     onRemoveQueued: vi.fn(),
     onOpenChange: vi.fn(),
     onDecide: vi.fn(),
-    onDecideCommand: vi.fn(),
     onDecideWeb: vi.fn(),
   }
   const state = convState({
@@ -435,7 +433,6 @@ test('K-bilgi: a role is an expert only where its knowledge is - this project or
     onRemoveQueued: vi.fn(),
     onOpenChange: vi.fn(),
     onDecide: vi.fn(),
-    onDecideCommand: vi.fn(),
     onDecideWeb: vi.fn(),
   }
   const state = convState({

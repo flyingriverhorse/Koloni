@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 
-from app.workspace import FREE, PTH_GLOBS, _name, is_kept_code, standing_names
+from app.workspace import OWN, PTH_GLOBS, TREES, _name, is_kept_code, standing_names
 
 # Folders that are not looked into: other people's code and build output.
 UNREAD_FOLDERS = frozenset(
@@ -101,15 +101,15 @@ def _runtime_in(root: Path) -> tuple[str, ...] | None:
     return None
 
 
-def _scratch(parts: tuple[str, ...], name: str) -> bool:
-    """Whether a folder is the agents' scratch or one of KOLONİ's worktrees or copies.
-    True only when `parts` is `(".koloni",)` and `name` is in `FREE`, both as `_name` reads them:
-    `parts` is the path of the folder holding `name`. The scratch is `.koloni/tmp/`: thousands of
-    files a browser profile rewrites each run, so no look of "what changed" reads it (`standing`,
-    `ProjectView.changes`). KOLONİ's worktrees and copies there (`FREE`) are whole checkouts,
-    each its own agent's: their standing files are theirs, not the project's (as a copy kept in
-    the runtime is not walked)."""
-    return len(parts) == 1 and _name(parts[0]) == ".koloni" and _name(name) in FREE
+def _kept_apart(parts: tuple[str, ...], name: str) -> bool:
+    """Whether a folder is one of KOLONİ's own in `.koloni/` (`OWN`) or one of its worktrees or
+    copies (`TREES`). True only when `parts` is `(".koloni",)` and `name` is one of those, both as
+    `_name` reads them: `parts` is the path of the folder holding `name`. Its own folders hold
+    thousands of files a browser profile rewrites each run, KOLONİ's writes, so no look of "what
+    changed" reads them (`standing`, `ProjectView.changes`). Its worktrees and copies are whole
+    checkouts, each its own agent's: their standing files are theirs, not the project's (as a copy
+    kept in the runtime is not walked)."""
+    return len(parts) == 1 and _name(parts[0]) == ".koloni" and _name(name) in (*OWN, *TREES)
 
 
 def _take(root: Path, found: dict[str, bytes], path: Path) -> None:
@@ -146,9 +146,7 @@ def standing(root: str | Path) -> dict[str, bytes]:
     size or text limit and no mtime shortcut: the set is small (not `UNLOOKED`).
     shortcut: a file KOLONİ cannot read is not in it, nor what is written through a link that was
     there before (a linked worktree's git folder, a `.venv` linked in); read those too if an
-    agent is seen to write there. The scratch `.koloni/tmp/` is not walked (`_scratch`).
-    A command or file tool that writes a standing name inside it by name is still asked
-    (`standing_names` judges the path's other parts).
+    agent is seen to write there. KOLONİ's own folders in `.koloni/` are not walked (`_kept_apart`).
     What reads it: git's hooks and config at a turn's start (`_git_parts`): a pull request's push
     asks where they changed."""
     root = Path(root)
@@ -178,7 +176,7 @@ def standing(root: str | Path) -> dict[str, bytes]:
             )
             and _name(name) not in UNLOOKED
             and tuple(map(_name, (*parts, name))) != own
-            and not _scratch(parts, name)
+            and not _kept_apart(parts, name)
             and not is_kept_code((*parts, name))
         ]
         for name in [name for name in folders if _is_link(here / name)]:
@@ -243,7 +241,7 @@ class ProjectView:
                 for name in folders
                 if name not in UNREAD_FOLDERS
                 and not _is_link(here / name)
-                and not _scratch(parts, name)
+                and not _kept_apart(parts, name)
                 and not is_kept_code((*parts, name))
             ]
             for name in files:

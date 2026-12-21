@@ -87,10 +87,13 @@ def test_its_function_beside_the_users_unfinished_block_is_staged_alone(
         users(repo, TODO + HEAD + OWN)
     disk = (repo / "lib.js").read_bytes()
     said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    # (its function right after the user's block: its `}` can read as the block's, a reading set
+    # aside - so the answer says where it was put among equal lines is KOLONİ's reading)
+    look = own_stage.LOOK_BESIDE if users_first else own_stage.LOOK
     assert said == (
         "Staged your own changes in lib.js (1 changed part) as KOLONİ's record has them; the rest "
         f"stays uncommitted in the file: lines {'6-9' if users_first else '1-4'} (git diff -- "
-        "lib.js shows it). Look at git diff --cached -- lib.js before you commit."
+        "lib.js shows it)." + look.format(path="lib.js")
     ), said
     assert index(repo) == (HEAD + OWN).encode(), index(repo)
     assert (repo / "lib.js").read_bytes() == disk  # (the folder's file untouched)
@@ -187,6 +190,69 @@ def test_a_new_file_it_made_is_its_own_and_one_the_user_added_to_holds_its_lines
     assert said.startswith("Staged your own changes in new.js (1 changed part)"), said
     assert index(repo, "new.js") == OWN.encode()
     assert "+// TODO(me)" in run(repo, "diff", "--", "new.js")
+
+
+def test_a_call_that_stages_one_file_and_refuses_another_says_a_patch_holds_the_other_alone(
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    # (F707: the test file was staged whole, lib.js refused; one patch of both then failed on the
+    # staged one - "does not apply")
+    committed(repo, HEAD)
+    committed(repo, "test\n", "test.js")
+    users(repo, HEAD.replace("toUpperCase()", "toUpperCase() // user"))
+    now = (repo / "lib.js").read_text()
+    rows = {
+        "lib.js": [wrote(repo, now, now.replace("// user", "// user, and the chat's"))],
+        "test.js": [wrote(repo, "test\n", "test\nmore\n", "test.js")],
+    }
+    said = staged_own(repo, monkeypatch, rows, ["lib.js", "test.js"])
+    assert said.splitlines() == [
+        "Staged 1: test.js",
+        own_stage.not_staged("lib.js", own_stage.WHY_OVERLAP.format(n=2)),
+        own_stage.STAGED_BESIDE.format(files="test.js", refused="lib.js"),
+    ], said
+    assert index(repo, "test.js") == b"test\nmore\n" and index(repo) == HEAD.encode()
+    # (a file with no patch to stage beside it - staged already: nothing more is said)
+    run(repo, "reset", "-q")
+    run(repo, "add", "lib.js")
+    users(repo, (repo / "lib.js").read_text() + "// more\n")
+    said = staged_own(repo, monkeypatch, rows, ["lib.js", "test.js"])
+    assert said.splitlines() == [
+        "Staged 1: test.js",
+        own_stage.not_staged("lib.js", own_stage.WHY_STAGED),
+    ], said
+
+
+def test_a_file_whose_writes_are_all_committed_has_nothing_of_its_own_and_the_call_goes_on(
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    # (review: the chat wrote lib.js and committed it, the user edited it since; with no write left
+    # since HEAD the check after the replay raised - "went wrong" - and test.js, staged whole
+    # before it in the same call, stayed staged with nothing said)
+    committed(repo, HEAD)
+    committed(repo, "test\n", "test.js")
+    mine = wrote(repo, HEAD, HEAD + OWN)
+    run(repo, "commit", "-qam", "its own")
+    users(repo, TODO + HEAD + OWN)
+    rows = {"lib.js": [mine], "test.js": [wrote(repo, "test\n", "test\nmore\n", "test.js")]}
+    said = staged_own(repo, monkeypatch, rows, ["lib.js", "test.js"])
+    assert said.splitlines() == [
+        "Staged 1: test.js",
+        own_stage.not_staged("lib.js", own_stage.WHY_NONE),
+    ], said
+    assert index(repo) == (HEAD + OWN).encode()
+    assert own_stage._own(["a\n"], ["a\n", "u\n"], []) == ["a\n"]  # (its smallest form)
+
+
+def test_where_nothing_of_its_own_is_left_nothing_else_is_said():
+    # (review, seed 317618: it took out the user's own line, which the user typed again with more;
+    # nothing of git's copy changes, yet the check after the replay said "lines you took out there
+    # stand there again" and offered a patch)
+    was = words("def return }")
+    got = own_stage._own(was, words("y u7 u5"), [(words("y"), [])])
+    assert got == was, got
 
 
 def test_a_file_it_never_wrote_stages_nothing(repo, monkeypatch):  # noqa: F811
@@ -522,7 +588,7 @@ def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
     # changes put where it wrote them - every way its change reads (`_readings`: lines repeat) that
     # has one place giving those same lines; where none has (its change on the user's lines,
     # inside their block, by lines they took out) it builds nothing. (Readings of its change not
-    # read are `_readings`' shortcut: `test_a_reading_of_its_change_not_read_slips`.) Where it
+    # read are `_readings`' shortcut: `test_a_change_that_reads_in_ways_not_read_is_refused`.) Where it
     # moves or copies lines, which lines are its own is no fact either - but a line only the user
     # wrote ("u0") is never built: a move of its lines past the user's line reads, by fewest lines,
     # as the user's line moved (`_only_written`).
@@ -536,7 +602,7 @@ def test_what_it_builds_is_only_its_own_change_as_it_wrote_it_or_nothing():
         before = [line for line, _n in users]
         readings = [changes] + [
             [(i1, i2, after[j1:j2]) for i1, i2, j1, j2 in way]
-            for way in own_stage._readings(before, after, True)
+            for way in own_stage._readings(before, after)
         ]
         want = {tuple(one) for way in readings if (one := _reference(base, users, way)) is not None}
         got = own_stage._own(base, after, [(before, after)])
@@ -616,20 +682,377 @@ def test_a_plain_stage_tells_own_first_only_of_a_file_that_holds_its_own_lines(
     assert "own true" in IN_THE_WAY_MIXED and "git apply --cached" in IN_THE_WAY_MIXED
 
 
-@pytest.mark.xfail(
-    strict=True, reason="_readings' shortcut: not every reading of its change is read"
-)
+def words(text: str) -> list[str]:
+    return [one + "\n" for one in text.split()]
+
+
 @pytest.mark.parametrize(
-    ("base", "before", "after"),
+    ("base", "before", "after", "why"),
     [  # (the smallest the property found, in 280,000 generated cases: which lines its deletion or
-        # insertion took is no fact, and a reading not read puts it elsewhere in git's copy)
-        ("a a { b { }", "u { b } { } { {", "u { b } { {"),
-        ("} { b b { b b b b", "} u a { { b b b b b b", "} u a { { b b X b b"),
+        # insertion took is no fact, and a reading between those read put it elsewhere in git's
+        # copy - strict xfail tests until one reading with no place beside one with a place was
+        # refused where more ways to read it are left, `_unread`; two of them take lines out that,
+        # read one way, are the user's: `Taken` comes first)
+        ("a a { b { }", "u { b } { } { {", "u { b } { {", own_stage.WHY_TAKEN),
+        ("} { b b { b b b b", "} u a { { b b b b b b", "} u a { { b b X b b", own_stage.WHY_PLACE),
+        ("a b a } a", "a b a a", "a X", own_stage.WHY_TAKEN),  # (its kept `a`: first, last, middle)
     ],
 )
-def test_a_reading_of_its_change_not_read_slips(base, before, after):
-    def lines_of(words: str) -> list[str]:
-        return [one + "\n" for one in words.split()]
+def test_a_change_that_reads_in_ways_not_read_is_refused(base, before, after, why):
+    was, now = words(before), words(after)
+    said = own_stage._own(words(base), now, [(was, now)])
+    assert said.startswith(why.split("{n}")[0]), said
 
-    was, now = lines_of(before), lines_of(after)
-    assert isinstance(own_stage._own(lines_of(base), now, [(was, now)]), str)
+
+def test_each_refusal_says_its_own_cause():
+    # (F707: a check that could not place lines said "lines you wrote there were changed again after
+    # you wrote them" - nobody had touched them)
+    head = words("a b c")
+    mine = words("a b c X")
+    said = own_stage._own(head, mine + words("u") * 600, [(head, mine)])
+    assert said == own_stage.WHY_SAVED_MANY, said
+    assert own_stage._own(head, words("a b c Y"), [(head, mine)]) == own_stage.WHY_AGAIN.format(n=4)
+    unclear = {own_stage.WHY_PLACE, own_stage.WHY_UNPLACED, own_stage.WHY_SAVED_MANY}
+    assert not [one for one in unclear if "changed again" in one]
+
+
+# F707, live with Codex luna: the user's unfinished block right above `module.exports` - the natural
+# place for a new helper -, the chat's function right above that block and, by a second write, the
+# exports line right below it changed. `own` refused 3 times of 3 ("lines you wrote there were
+# changed again after you wrote them"): a diff of git's copy and the folder's read its two writes as
+# one change the user's block split, the lines around them repeating (`}`, a blank line).
+TEXT = (
+    "'use strict'\n\nfunction upper(text) {\n  return text.toUpperCase()\n}\n\n"
+    "function lower(text) {\n  return text.toLowerCase()\n}\n\nmodule.exports = { upper, lower }\n"
+)
+BLOCK = TODO + "\n"  # (the user's 5 lines)
+LAST_WORD = "function lastWord(text) {\n  return text.split(' ').pop()\n}\n\n"
+EXPORTS = "module.exports = { upper, lower }"
+OWN_EXPORTS = "module.exports = { upper, lower, lastWord }"
+
+
+def changed(diff: str) -> tuple[list[str], list[str]]:
+    """The lines a diff adds and takes out, each sorted."""
+    rows = [one for one in diff.splitlines() if not one.startswith(("+++", "---"))]
+    added = sorted(one[1:] for one in rows if one.startswith("+"))
+    return added, sorted(one[1:] for one in rows if one.startswith("-"))
+
+
+def mine_beside(below: bool) -> tuple[str, str, str]:
+    """The live file with the user's block: before the chat, after its function, after its exports."""
+    users_file = TEXT.replace(EXPORTS, BLOCK + EXPORTS)
+    put = (EXPORTS, LAST_WORD + EXPORTS) if below else (BLOCK, LAST_WORD + BLOCK)
+    with_function = users_file.replace(*put)
+    return users_file, with_function, with_function.replace(EXPORTS, OWN_EXPORTS)
+
+
+@pytest.mark.parametrize("form", ["lf", "crlf"])
+@pytest.mark.parametrize("below", [False, True])
+def test_its_lines_right_above_and_below_the_users_block_are_staged_alone(
+    repo,  # noqa: F811
+    monkeypatch,
+    form,
+    below,
+):
+    # (and with its function right below the user's block: between the block and the exports line)
+    committed(repo, TEXT, "text.js", autocrlf="true" if form == "crlf" else "false")
+    turn = (lambda one: one.replace("\n", "\r\n")) if form == "crlf" else (lambda one: one)
+    users_file, with_function, done = (turn(one) for one in mine_beside(below))
+    users(repo, users_file, "text.js")
+    rows = [
+        wrote(repo, users_file, with_function, "text.js"),
+        wrote(repo, with_function, done, "text.js"),
+    ]
+    said = staged_own(repo, monkeypatch, {"text.js": rows}, ["text.js"])
+    assert said.startswith("Staged your own changes in text.js ("), said
+    assert index(repo, "text.js") == TEXT.replace(EXPORTS, LAST_WORD + OWN_EXPORTS).encode()
+    assert (repo / "text.js").read_bytes() == done.encode()  # (the folder's file untouched)
+    own = [*LAST_WORD.splitlines(), OWN_EXPORTS]
+    assert changed(run(repo, "diff", "--cached", "--", "text.js")) == (sorted(own), [EXPORTS])
+    assert changed(run(repo, "diff", "--", "text.js")) == (sorted(BLOCK.splitlines()), [])
+    run(repo, "commit", "-qm", "Add lastWord")
+    assert "TODO(me)" not in run(repo, "show", "HEAD:text.js")
+
+
+@pytest.mark.parametrize("watched", [False, True])
+def test_the_users_block_saved_between_its_two_writes(repo, monkeypatch, watched):  # noqa: F811
+    # (the user saved the block right below its new function after its first write, before its
+    # second: on no record - or seen by the watcher while a CLI worked, which is never staged so)
+    committed(repo, TEXT, "text.js")
+    first = wrote(repo, TEXT, TEXT.replace(EXPORTS, LAST_WORD + EXPORTS), "text.js")
+    saved = TEXT.replace(EXPORTS, LAST_WORD + BLOCK + EXPORTS)
+    seen = wrote(repo, first[4], saved, "text.js", origin="cli")
+    second = wrote(repo, saved, saved.replace(EXPORTS, OWN_EXPORTS), "text.js")
+    rows = [first, seen, second] if watched else [first, second]
+    said = staged_own(repo, monkeypatch, {"text.js": rows}, ["text.js"])
+    if watched:
+        assert said == own_stage.not_staged("text.js", own_stage.WHY_WATCHED), said
+        assert index(repo, "text.js") == TEXT.encode()
+        return
+    assert said.startswith("Staged your own changes in text.js ("), said
+    assert index(repo, "text.js") == TEXT.replace(EXPORTS, LAST_WORD + OWN_EXPORTS).encode()
+    assert changed(run(repo, "diff", "--", "text.js")) == (sorted(BLOCK.splitlines()), [])
+
+
+THREE = (
+    "function a() {\n}\n\nfunction b() {\n}\n\nfunction c() {\n}\n\nmodule.exports = { a, b, c }\n"
+)
+USERS_U = "function u() {\n}\n\n"
+MINE_D = "function d() {\n}\n\n"
+
+
+@pytest.mark.parametrize("below", [False, True])
+@pytest.mark.parametrize("one_write", [False, True])
+def test_three_equal_closing_lines_around_its_lines_and_the_users_block(below, one_write):
+    # (`}` and a blank line, four times over: each of its writes pins where its lines went)
+    exports, own_exports = "module.exports = { a, b, c }", "module.exports = { a, b, c, d }"
+    users_file = THREE.replace(exports, USERS_U + exports)
+    put = (exports, MINE_D + exports) if below else (USERS_U, MINE_D + USERS_U)
+    with_function = users_file.replace(*put)
+    done = with_function.replace(exports, own_exports)
+    writes = (
+        [(users_file, done)] if one_write else [(users_file, with_function), (with_function, done)]
+    )
+    got = own_stage._own(lines(THREE), lines(done), [(lines(b), lines(a)) for b, a in writes])
+    assert got == lines(THREE.replace(exports, MINE_D + own_exports)), got
+
+
+def test_a_line_it_took_out_and_the_user_put_back_is_refused():
+    # (its change there no longer stands in the file: a commit of it would take out a line the
+    # folder holds again)
+    base, gone, back = words("a b c D e"), words("a b c e"), words("a b c D e X")
+    why = own_stage.WHY_BACK.format(n=4)
+    assert own_stage._own(base, base, [(base, gone)]) == why  # (put back after its write)
+    assert own_stage._own(base, back, [(base, gone), (base, back)]) == why  # (between its writes)
+    assert own_stage._own(base, back, [(base, gone), (gone, words("a b c e X"))]) == (
+        own_stage.WHY_BACK.format(n=4)  # (or after both)
+    )
+
+
+def test_a_line_it_wrote_the_user_may_have_taken_out_is_refused():
+    # (two equal lines, one of them its own; the user took one out after its write: which is no
+    # fact)
+    base = words("a }")
+    mine = words("a } }")
+    said = own_stage._own(base, words("a }"), [(base, mine)])
+    assert said == own_stage.WHY_UNPLACED.format(n=2), said
+
+
+def _a_chain(rnd: random.Random):
+    """A committed file of few, much repeated lines; one or two writes of the chat's (each a run of
+    lines put in, or one line replaced or taken out, X and Y among them); the user's block of
+    "u" lines and repeated ones right above or below one of them (sometimes anywhere), saved before
+    its first write, between its writes or after the last; and sometimes a line it wrote ("X" or
+    "Y" that stands once) changed by the user after. As (git's copy, the writes, the file now, what
+    holds only its changes, whether the user changed a line of its); None where two writes share
+    a place."""
+    pool = ["}\n", "\n", "{\n", "a\n", "});\n"]
+    n = rnd.randint(0, 8)
+    base, count = [rnd.choice(pool) for _ in range(n)], rnd.randint(1, 2)
+    edits = []
+    for _ in range(count):
+        replace = n > 0 and rnd.random() < 0.4
+        at = rnd.randint(0, n - 1) if replace else rnd.randint(0, n)
+        if at in [one[0] for one in edits]:
+            return None
+        new = [
+            rnd.choice(["X\n", "Y\n", *pool]) for _ in range(rnd.randint(0 if replace else 1, 3))
+        ]
+        edits.append((at, replace, new))
+    block = [
+        f"u{k}\n" if rnd.random() < 0.5 else rnd.choice(pool) for k in range(rnd.randint(1, 4))
+    ]
+    block[rnd.randrange(len(block))] = "u9\n"
+    at, replace, _new = rnd.choice(edits)
+    side = rnd.choice([0, 1])
+    spot = (at + side * replace if rnd.random() < 0.8 else rnd.randint(0, n), side)
+    when = rnd.randint(0, count)
+
+    def state(done: int, user: bool) -> list[str]:
+        out = []
+        for slot in range(n + 1):
+            groups = [
+                new for k, (at, rep, new) in enumerate(edits) if at == slot and not rep and k < done
+            ]
+            if user and spot[0] == slot:
+                groups.insert(len(groups) if spot[1] else 0, block)
+            out += [line for group in groups for line in group]
+            if slot < n:
+                rep = [k for k, (at, rep, _new) in enumerate(edits) if rep and at == slot]
+                out += edits[rep[0]][2] if rep and rep[0] < done else [base[slot]]
+        return out
+
+    writes = [(state(k, when <= k), state(k + 1, when <= k)) for k in range(count)]
+    there, want, again = state(count, True), state(count, False), False
+    k = rnd.randrange(count)
+    at, replace, new = edits[k]
+    alone = [x for x, line in enumerate(new) if line in ("X\n", "Y\n") and want.count(line) == 1]
+    if alone and rnd.random() < 0.2:
+        edits[k] = (at, replace, [*new[: alone[0]], "u7\n", *new[alone[0] + 1 :]])
+        there, again = state(count, True), True
+    return base, writes, there, want, again
+
+
+def test_beside_the_users_block_it_stages_exactly_its_own_lines_or_nothing():
+    # A property over generated chains (the record's writes, the user's block beside them saved at
+    # any time): what is built is git's copy with only the chat's changes, never a user's line;
+    # where the user changed a line of its after it wrote it, nothing. Measured on 20,000 chains
+    # (seed 0), 16,625 with a change of its own: staged 12,822 before, 14,484 now; of those where
+    # the user changed nothing of its own, refused 2,630 before (1,833 "changed again" by the
+    # folder's check) and 968 now (886 placing on git's copy, 82 lines it took out that stand
+    # again in the user's block). A user's line staged: 0 before and now.
+    rnd, staged, refused = random.Random(0), 0, 0
+    for _ in range(4000):
+        case = _a_chain(rnd)
+        if case is None or case[3] == case[0]:
+            continue
+        base, writes, there, want, again = case
+        got = own_stage._own(base, there, writes)
+        if isinstance(got, str):
+            refused += 1
+            continue
+        staged += 1
+        assert not again and got == want, (base, writes, there, want, got)
+    assert staged > 2500 and refused < staged / 4, (staged, refused)
+
+
+def lns(*texts: str) -> list[str]:
+    return [one + "\n" for one in texts]
+
+
+@pytest.mark.parametrize(
+    ("was", "before", "after"),
+    [  # (review of k-own-2, its generator's seeds: each staged what was not git's copy with only
+        # the chat's writes - now each is refused, "which lines a change of yours took out cannot
+        # be told")
+        (lns("x", "}"), lns("}", "x", "}"), lns("}")),  # 37075: the EMPTY file, git's `}` gone too
+        (  # 2273: the index got `return` alone
+            lns("def f0", "return", "}"),
+            lns("return", "}", "def f0", "return", "}"),
+            lns("return", "return", "}"),
+        ),
+        (  # 14625: an order the chat never wrote
+            lns("return", "u1"),
+            lns("return", "u1", "u3", "y"),
+            lns("return", "u1", "u3", "a6", "a7", "u3"),
+        ),
+        (lns("x", "}", "", "x"), lns("x", "}", "x"), lns("x", "a5")),  # 194054: `'' x a5` staged
+    ],
+)
+def test_a_change_that_takes_out_lines_with_no_place_in_gits_copy_is_refused(was, before, after):
+    said = own_stage._own(was, after, [(before, after)])
+    assert said.startswith(own_stage.WHY_TAKEN.split("{n}")[0]), said
+
+
+def _a_shape(rnd: random.Random):
+    """The shapes `_a_chain` lacks: its write takes out one of the user's uncommitted lines (and puts
+    an X among git's lines); puts lines between two of the user's; takes out a run across a line the
+    user took out. As (shape, git's copy, the writes, the file now, what holds only its changes -
+    None: they have no place in git's copy)."""
+    pool = ["}\n", "\n", "{\n", "a\n", "});\n"]
+    n = rnd.randint(3, 8)
+    base = [rnd.choice(pool) for _ in range(n)]
+    block = [
+        (f"u{k}\n" if rnd.random() < 0.5 else rnd.choice(pool), "u")
+        for k in range(rnd.randint(2, 4))
+    ]
+    block[rnd.randrange(len(block))] = ("u9\n", "u")
+    shape = rnd.choice(["cut", "inside", "across"])
+    items: list[tuple[str, int | str]] = [(line, i) for i, line in enumerate(base)]
+    gone = rnd.randint(1, n - 2) if shape == "across" else -9
+    items = [one for one in items if one[1] != gone]
+    q = rnd.choice([k for k in range(len(items) + 1) if k != gone])
+    items[q:q] = block
+    before = [line for line, _whose in items]
+    if shape == "across":
+        after = [line for line, whose in items if whose not in (gone - 1, gone + 1)]
+        want = [line for i, line in enumerate(base) if i not in (gone - 1, gone + 1)]
+    elif shape == "cut":
+        out = block[rnd.randrange(len(block))]
+        x = rnd.randint(0, n)
+        kept = [one for one in items if one is not out]
+        at = next((i for i, one in enumerate(kept) if one[1] == x), len(kept))
+        after = [line for line, _whose in [*kept[:at], ("X\n", "x"), *kept[at:]]]
+        want = [*base[:x], "X\n", *base[x:]]
+    else:
+        k = rnd.randrange(len(block) - 1)
+        lines = [rnd.choice(["X\n", *pool]) for _ in range(rnd.randint(1, 2))]
+        after = before[: q + k + 1] + lines + before[q + k + 1 :]
+        want = None
+    there = ["u8\n", *after] if rnd.random() < 0.3 else after  # (a save of the user's after it)
+    return shape, base, [(before, after)], there, want
+
+
+def test_its_write_on_the_users_lines_stages_exactly_its_own_or_says_where_it_reads():
+    # A property over `_a_shape`: never a user's line staged; where its write takes out the user's
+    # line or a run across one the user took out, what is staged is git's copy with only its
+    # changes; lines it put between two of the user's have no place in git's copy - where one of
+    # them is staged (they slid out among equal lines), the answer says where it was put among equal
+    # lines is KOLONİ's reading (`beside`). Measured on 20,000 (seed 0), before the refusal of a
+    # reading that takes out lines with no place (`Taken`) and after: across 498 right / 325 WRONG
+    # -> 163 right / 0 wrong; cut 5,577 right -> 5,563 right (5 with the sentence); between 304
+    # staged without a word -> 304 with the sentence, the rest refused.
+    rnd, staged = random.Random(0), 0
+    for _ in range(3000):
+        shape, base, writes, there, want = _a_shape(rnd)
+        beside: list[int] = []
+        got = own_stage._own(base, there, writes, beside)
+        if isinstance(got, str):
+            continue
+        staged += 1
+        assert not [one for one in got if one.startswith("u")], (shape, base, writes, got)
+        assert got == want if want is not None else beside, (shape, base, writes, there, got)
+    assert staged > 800, staged
+
+
+def test_a_look_past_its_time_is_refused_and_ends_soon_after(tmp_path):
+    # (review: at the 4000-line cap, lines of two kinds in runs of falling length, `difflib`'s
+    # longest-match search alone took 44 s and one write's look 88 s, in a thread a stopped answer
+    # cannot stop. The bomb rule: ~6 KB here, in a process of its own with a time limit; the look
+    # is timed, not the interpreter's start. Unbounded this shape took 5.4 s here.)
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from tests.conftest import scaled
+
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import random, time\n"
+        "from app.agent import own_stage as o\n"
+        "rnd = random.Random(1)\n"
+        "was = [rnd.choice(['}\\n', '\\n']) for _ in range(2000)]\n"
+        "at, pos = set(), 0\n"
+        "for i in range(240):\n"
+        "    pos += max(1, 2 * (2000 // 240) * (240 - i) // 240)\n"
+        "    at.add(pos)\n"
+        "mine = [one for i, line in enumerate(was) for one in (['u\\n'] if i in at else []) + [line]]\n"
+        "users, after = was[:5] + ['v\\n'] * 20 + was[5:], mine[:5] + ['v\\n'] * 20 + mine[5:]\n"
+        "o._UNTIL.set(time.monotonic() + 0.5)\n"
+        "at = time.monotonic()\n"
+        "said = o._own(was, after, [(users, after)])\n"
+        "print(round(time.monotonic() - at, 2))\n"
+        "print(said == o.WHY_SLOW)\n",
+        encoding="utf-8",
+    )
+    assert len(probe.read_text(encoding="utf-8")) < 16_000
+    here = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    done = subprocess.run(
+        [sys.executable, str(probe)], capture_output=True, text=True, timeout=scaled(120), env=here
+    )
+    assert done.returncode == 0, done.stderr
+    took, slow = done.stdout.split()
+    assert slow == "True" and float(took) < scaled(3), done.stdout
+
+
+def test_a_file_written_more_times_than_it_follows_is_refused(repo, monkeypatch):  # noqa: F811
+    committed(repo, HEAD)
+    users(repo, TODO + HEAD)
+    rows, text = [], TODO + HEAD
+    for n in range(own_stage.MOST_WRITES + 1):
+        rows.append(wrote(repo, text, text + f"// {n}\n"))
+        text += f"// {n}\n"
+    said = staged_own(repo, monkeypatch, {"lib.js": rows})
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_WRITES), said
+    assert index(repo) == HEAD.encode()

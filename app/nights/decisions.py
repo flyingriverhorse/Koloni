@@ -1,7 +1,7 @@
 """The decision log: what was decided for the user in one project, by whom and why - by the
 Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals it
-took or turned down, the To-do tasks it added, changed or marked done), by KOLONİ's judge (a command
-it refused, the agent going on) and by the user's own words (Check what I said first) - and the
+took or turned down, the To-do tasks it added, changed or marked done), by KOLONİ's judge and by
+the user's own words (Check what I said first) - and the
 decisions the Orchestrator noted itself with note_decision (`NotedDecision`, the one table of the
 log's own, which that tool only adds to), and the reads outside the project Full auto's judge let
 through (`JudgedRead`, one by one) - and, on that table, the candidates KOLONİ picked with no card
@@ -42,7 +42,6 @@ from app.db.models import (
 )
 from app.db.turn_models import NotedDecision
 from app.judge import injection, no_room, push_ask, push_judge, whole
-from app.nights import not_done
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
 from app.todo.backlog import ORCHESTRATOR
@@ -343,8 +342,8 @@ def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | 
 def _commands(session: Session, project_id: str, window: Window) -> tuple[list[Later], int]:
     """The commands the judges decided - and how many the judge found fine. The judge's "risky"
     is no row: the user was asked - its card waits for them or they decided it -, nor its "refuse"
-    (its turn's "Not done this turn", `_not_done`). A record of the check of the user's words, gone
-    in 0.2.0, kept from before is none either."""
+    (its row in the chat says it, and the answer: 0.2.1). A record of the check of the user's
+    words, gone in 0.2.0, kept from before is none either."""
     found = session.execute(
         # (Its columns, not the record: a command's output may be long.)
         select(
@@ -381,8 +380,8 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         # (a pull request let go on the push question is no "fine" of the judge's)
         if risk and judged.get("verdict") == "fine" and not judged.get("pr"):
             fine += 1
-        # (run as with the judge off, every judge refused for room: one row a turn, below - not
-        # one refused for another reason, an agent's program with nobody to ask)
+        # (run where the judge could not look - no model, no room, no answer to go by...: one row
+        # a turn, below - not one refused)
         if risk and judged.get("verdict") == "unasked" and status != "refused":
             unasked.setdefault(run_id, []).append((command_id, line, judged, utc(at), cid, title))
     for ran in unasked.values():
@@ -591,13 +590,13 @@ def _sent_row(command_id: str, what: str, at: datetime, chat: tuple[str, str]) -
 
 
 def _unasked(ran: list[tuple]) -> Decision:
-    """The one row of a turn's commands run as with Full auto's judge off, every judge refused for
-    want of room (`JudgeRoomMixin._as_off`): its sentence (`no_room.unasked_said`: when, which
-    providers, how many) and the lines, each with its command's id - its OK is theirs, all."""
+    """The one row of a turn's commands run where Full auto's judge could not look (its record
+    "unasked"): its sentence (`no_room.unasked_said`: when, why - each record's own,
+    `no_room.unlooked_why` -, how many) and the lines, each with its command's id - its OK is
+    theirs, all."""
     first = min(ran, key=lambda one: one[3])
-    names = list(dict.fromkeys(name for one in ran for name in one[2].get("names") or []))
-    shown = [said(name) or "" for name in names]
-    what = no_room.unasked_said([one[3] for one in ran], shown, len(ran))
+    whys = [said(no_room.unlooked_why(one[2])) or "" for one in ran]
+    what = no_room.unasked_said([one[3] for one in ran], whys, len(ran))
     return Decision(
         id=f"unasked:{first[0]}",
         at=max(one[3] for one in ran),
@@ -613,73 +612,6 @@ def _unasked(ran: list[tuple]) -> Decision:
         undo_reason="they ran",
         seen=all(_command_seen(one[2]) for one in ran),
         lines=[DecisionLine(id=one[0], command=said(one[1]) or "") for one in ran],
-    )
-
-
-def _not_done(session: Session, project_id: str, window: Window) -> list[Later]:
-    """Each turn's "Not done this turn" (`not_done`): what the judge refused (Refuse and go on) and
-    the reads outside not read, one row a turn, its lines with what can still be said on each -
-    Allow and go on, Leave - while not seen."""
-    # (only the turns that have some: a refusal of the judge's on record, or a read not read)
-    # (in the period: by when each was refused or not read)
-    refused = select(Command.run_id).where(
-        func.json_extract(Command.judged, "$.verdict") == "refuse", *window(Command.created_at)
-    )
-    unread = select(JudgedRead.run_id).where(
-        JudgedRead.unread.is_not(None), *window(JudgedRead.created_at)
-    )
-    found = session.execute(
-        select(Run.id, Run.conversation_id, Conversation.title)
-        .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(
-            Conversation.project_id == project_id,
-            or_(Run.id.in_(refused), Run.id.in_(unread)),
-        )
-    ).all()
-    rows: list[Later] = []
-    for run_id, cid, title in found:
-        lines = not_done.lines(session, run_id)
-        if lines:
-            seen = all(line.seen for line in lines)
-            at = utc(max(line.at for line in lines))
-            rows.append((at, seen, partial(_not_done_row, run_id, cid, title, at, lines)))
-    return rows
-
-
-def _not_done_row(
-    run_id: str, cid: str, title: str, at: datetime, lines: list[not_done.Line]
-) -> Decision:
-    """The row of a turn's list (`_not_done`)."""
-    return Decision(
-        id=f"not_done:{run_id}",
-        at=at,
-        kind="not_done",
-        who="judge",
-        what=f"Not done: {len(lines)}",  # (all of them; `more_lines` past the shown)
-        quote=None,
-        why=None,
-        conversation_id=cid,
-        chat=said(title),
-        link=DecisionLink(kind="command", id=run_id),
-        undo="none",
-        undo_reason=None,
-        seen=all(line.seen for line in lines),
-        lines=[
-            DecisionLine(
-                id=line.id,
-                command=said(line.what) or "",
-                kind=line.kind,
-                why=said(line.why),
-                seen=line.seen,
-                said=line.said if line.said in ("allowed", "left", "done") else None,
-                instead_of=said(line.instead_of),
-                why_not=line.why_not,
-            )
-            for line in lines[: not_done.MOST_LINES]
-        ],
-        more_lines=max(0, len(lines) - not_done.MOST_LINES) or None,
-        open_ids=[line.id for line in lines if not line.seen],
-        allow_ids=[line.id for line in lines if not line.seen and not line.why_not],
     )
 
 
@@ -840,7 +772,6 @@ def of(
     rows = [*cards, *commands, *_tasks(session, project_id, window), *noted]
     rows += _todo(session, project_id, since, until)
     rows += _reads(session, project_id, window)
-    rows += _not_done(session, project_id, window)
     rows += _taken_in(session, project_id, window)
     if unseen:  # (only what waits for your OK - before the cut: one of any age is found)
         rows = [row for row in rows if row[1] is False]

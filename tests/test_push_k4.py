@@ -237,9 +237,8 @@ def test_a_finished_agent_told_to_go_on_pushes_from_its_branchs_worktree(
     from functools import partial
 
     from app.agent.risk_judge_mixin import COPY_NO_GIT
-    from app.shell.commands import harms
 
+    # (0.2.1: the gate takes the line and where it runs, and gives back the record it goes by)
     judged = partial(runner._risk_judged, exempt=False, cli=False)
-    found = (harms("git push", False), None)
-    _why, record = client.portal.call(judged, ctx, "git push", ".", copy.root, found)
-    assert record.get("why") != COPY_NO_GIT, record
+    record = client.portal.call(judged, ctx, "git push", ".", copy.root)
+    assert record is not None and record.get("why") != COPY_NO_GIT, record

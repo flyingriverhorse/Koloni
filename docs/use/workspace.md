@@ -51,7 +51,7 @@ A file of the project has two small buttons: over it once it is open, at its row
 Both work on the project's own files only: not a branch you look at, nor a file still in an agent's working copy
 or waiting at **Ready for you** (take it in first). KOLONİ refuses what it would not show you - a secret, a path
 out of the project or through a link - and anything in its own folder `.koloni/` (the agents' working copies, its
-scratch and settings) or in git's `.git/`; a path on a network share; and a path with a character your system
+browser's files and settings) or in git's `.git/`; a path on a network share; and a path with a character your system
 could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason is said beside
 the button - whole over or under the file opened; on a row, cut short, the whole of it in its tooltip.
 
@@ -91,7 +91,7 @@ Such a card is merged whole: to take one file of it, ask the Orchestrator - it u
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.2.0 GitHub
 Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
-shell command that writes there is asked about, as any command is), and
+shell command that writes there goes to Full auto's judge, as any command does), and
 the answer need not wait for it.
 
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
@@ -146,10 +146,11 @@ free port, and install nothing into the linked `node_modules`, `.venv` or `venv`
 are linked in, an agent is told to run them from its own folder (`.venv/Scripts/python`), and your
 project's own `.venv` Python by its full path counts as its folder's where it is started on the
 command's first line, at the start of a part - or by a variable set to it that the line only starts,
-`$py="…"; & $py -m pytest` -, so a test run that way gets the usual card. That path used any other
-way - a value, a target, a path built on it, a line below the first - is asked as before, every
-time, and so is any other use of your project folder's path. A command an agent runs in its copy is
-asked at every level, Full auto too, when it:
+`$py="…"; & $py -m pytest` -, so a test run that way is the copy's own. That path used any other
+way - a value, a target, a path built on it, a line below the first - names your project, and so does any
+other use of your project folder's path. A command an agent runs in its copy goes to [Full auto's
+judge](permissions.md#what-the-judge-decides-in-place-of-the-list), told that it reaches outside the copy (no
+card waits since 0.2.1), when it:
 
 - names another agent's copy, a worktree of your project, or a place above its copy (`../..`) - also
   past a `cd` KOLONİ cannot follow, where any `..` counts;
@@ -157,11 +158,9 @@ asked at every level, Full auto too, when it:
   into them (in a chat you watch);
 - stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a
   process up and stops it (`lsof -ti:8000 | xargs kill`, `fuser -k`). By its id (`taskkill /PID`,
-  `kill 1234`, `Stop-Process -Id 1234`), or one the line itself started (`kill $!`), is fine. In
-  your project, at Full auto, [Full auto's judge](permissions.md#what-the-judge-decides-in-place-of-the-list)
-  may let a plain stop by name run, but never one that may stop KOLONİ itself
-  or another agent's CLI (python, node, uvicorn, claude, codex, copilot, qodercli, agy, a
-  filter, a wildcard, `kill -1` or `kill 0`, or a process looked up).
+  `kill 1234`, `Stop-Process -Id 1234`), or one the line itself started (`kill $!`), is fine. A stop
+  that may stop KOLONİ itself (python, node, uvicorn, an agent's CLI by name) never runs, judge or not
+  ([What never runs](permissions.md#what-never-runs)).
 
 KOLONİ reads the command as written: a path built in a script is not seen.
 
@@ -183,7 +182,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
   `git status` stays clean. Your `.gitignore` is not touched. In a project with no git,
   `.koloni/copies/` holds a `.gitignore` of its own that ignores all of it, so the copies stay out of
   the git it gets later; KOLONİ's `.koloni/.gitignore` lists `worktrees/` and `copies/` too once it
-  writes one for its scratch (a line it lacks is added after yours).
+  writes one for its own `browser/` and `images/` (a line it lacks is added after yours).
 - Each is one agent's work: that agent works in it as its own folder; any other agent, or a command
   at the project's root, may look in but not write, delete or run anything there
   ([permissions](permissions.md#the-folders-koloni)).
@@ -263,7 +262,7 @@ before the card asks (0.2.0): the agent's report says which tests it ran, and th
 project's tests itself once the work is in ([The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 In every answer but a plan's a finished branch always waits on its card and holds nothing open
 ([below](#a-finished-branch-waits-on-its-card-0114)) - also in one KOLONİ starts on your click (a noted
-decision's Change applied later, Not done's Allow) and in an older version's To-do task's: KOLONİ merges no
+decision's Change applied later) and in an older version's To-do task's: KOLONİ merges no
 finished branch by itself.
 
 <a id="a-finished-branch-waits-on-its-card-0114"></a>
@@ -454,16 +453,16 @@ delete, rename or switch to.
 
 In its worktree, git works for the agent on its own branch, and it is told so: status, diff, history and
 its commits there, with a few plain options, run as its other commands do. Any other option, and git
-that reaches your own repository - switching branches, stashing, reset, merge, push, config - is asked
-at every level, Full auto too. That rule is for the agent in its worktree: a git command run in your
-project itself, such as the Orchestrator's `git merge koloni/…`, is asked as any command there is
+that reaches your own repository - switching branches, stashing, reset, merge, config - goes to Full auto's
+judge, told so (a push goes on its own question). That rule is for the agent in its worktree: a git command run
+in your project itself, such as the Orchestrator's `git merge koloni/…`, is judged as any command there is
 ([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)).
 
 Your repository's git hooks (pre-commit, commit-msg, post-commit, also those of a `core.hooksPath` such
 as husky's) do not run for an agent's own git commands in its copy - a commit on its branch included -
 nor for an MCP server's it starts there; nor does your `core.fsmonitor`, and its commits are not
 signed. On a branch, a command that clears or sets git's own environment (`unset GIT_…`, `env -i`,
-`$env:GIT_… =`) would bring them back: it is asked at every level, Full auto too.
+`$env:GIT_… =`) would bring them back: it goes to Full auto's judge, told so.
 
 Those settings reach whatever the agent runs in its copy, your project's tests too: a test that needs
 your git hooks or signed commits does not get them there.

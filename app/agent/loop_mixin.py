@@ -56,7 +56,7 @@ from app.teams.team import NATIVE_NEEDS_TOOLS, ClosedToAgents, quoted, reads_onl
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
-from app.workspace import in_scratch, project_map
+from app.workspace import in_trees, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -577,7 +577,7 @@ class LoopMixin:
                         FileChange.run_id == ctx.run_id, FileChange.status == "applied"
                     )
                 )
-                if not in_scratch(path)
+                if not in_trees(path)
             }
         )
         if files:
@@ -699,10 +699,6 @@ class LoopMixin:
             taken = None
             self._listening.discard(ctx.agent_id)  # (its answer to the word is given)
             lead_questions.unanswered(self, ctx)  # (a question it read and left: reminded once)
-            # Its loop guard ended it - the turn's end: no answer left is waited for.
-            if ctx.agent_id in self._guard_ended:
-                self._guard_ended.discard(ctx.agent_id)
-                return status, error
             # An answer it did not wait for comes now, and is read.
             if (
                 not (ctx.answering or ctx.discussion)
@@ -792,8 +788,8 @@ class LoopMixin:
         # to summarise: `_compact` asks nothing.)
         sent = self._sent_before(ctx)
         # No count of steps: as Claude Code counts none, what holds an agent is what is
-        # measured - its role's tokens and the turn's, the budgets - and its loop guard
-        # (`_counted`, `_circled`), its idle clock and Stop.
+        # measured - its role's tokens and the turn's, the budgets - and Stop. What is counted
+        # of it repeating itself, or moving nothing, is told, never a stop (`_counted`).
         while True:
             self._hold_to_role(ctx)
             result, message_id = await self._model_step(ctx, info, sent)
@@ -806,8 +802,6 @@ class LoopMixin:
             if not result.tool_calls:
                 return "completed", None
             await self._run_tools(ctx, info, message_id, result.tool_calls)
-            if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
-                return await self._last_step(ctx, info, end)  # (where it is due)
 
     def _codex_tried(self: "AgentRunner", ctx: Ctx, result: StepResult) -> int | None:
         """A step in which Codex tried its own tools, which are off here - its stderr says so
@@ -923,7 +917,6 @@ class LoopMixin:
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
             asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
-            self._last_word_over(last)  # (after its last step's word, a call ends it)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])
             status, output = await self._run_from_cli(ctx, call_id, request)
@@ -939,8 +932,6 @@ class LoopMixin:
                     }
                 ]
             )
-            if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
-                output += self._last_word(ctx, end, last)  # (its end, where no last step is due)
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
@@ -950,9 +941,9 @@ class LoopMixin:
                 + self._heard_later.pop(ctx.agent_id, [])
                 + self._word_on_result(ctx)  # (the user's word sent now: G54)
             )
-            # Told near its limit to report, each wording once (`_near_a_limit`); not with
-            # its last step's word. Its tokens are known only at its end: that repeats.
-            near = "" if ctx.answering or ctx.discussion or last.end else self._near_a_limit(ctx)
+            # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
+            # known only at its end: that repeats.
+            near = "" if ctx.answering or ctx.discussion else self._near_a_limit(ctx)
             if near in told_near:
                 near = ""
             told_near.add(near)
@@ -975,17 +966,16 @@ class LoopMixin:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             self._slow(ctx, arm=True)
-            async with self._last_word_bound(transcript) as last:  # (the last step)
-                usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
-                    info.model_id,
-                    self._history(ctx, offered),
-                    offered,
-                    call_tool,
-                    transcript.on_text,
-                    transcript.of,
-                    **({"effort": effort} if effort else {}),
-                    on_live=lambda item: self._show_live(ctx, item),
-                )
+            usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
+                info.model_id,
+                self._history(ctx, offered),
+                offered,
+                call_tool,
+                transcript.on_text,
+                transcript.of,
+                **({"effort": effort} if effort else {}),
+                on_live=lambda item: self._show_live(ctx, item),
+            )
             self._slow_off(ctx)
             self._heard(ctx)
             ended = True
@@ -1018,7 +1008,7 @@ class LoopMixin:
             self._end_live(ctx)
             if not ended:
                 self._cut(ctx)  # it says what it spent only at its end
-        return last.end or ("completed", None)  # (after its last step: the loop guard's stop)
+        return "completed", None
 
     async def _model_step(
         self: "AgentRunner",

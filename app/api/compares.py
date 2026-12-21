@@ -28,7 +28,7 @@ from app.db.models import (
     Run,
 )
 from app.shapes.schemas import CompareChoice, CompareOut
-from app.workspace import in_scratch
+from app.workspace import in_trees
 
 router = APIRouter(prefix="/api", tags=["compares"])
 
@@ -87,7 +87,7 @@ def _side(session: Session, side: dict) -> dict:
     changed = (
         [one["path"] for one in merge.files]
         if merge
-        else sorted({path for path in recorded if not in_scratch(path)})
+        else sorted({path for path in recorded if not in_trees(path)})
     )
     spent = usage(run_id=run.id, session=session)
     total = spent["by_conversation"][0] if spent["by_conversation"] else {}

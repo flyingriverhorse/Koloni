@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Agent, Command, FileChange, Handed, Merge, Provider, Question } from '../api/types'
+import type { Agent, FileChange, Handed, Merge, Provider, Question } from '../api/types'
 import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { cardMerges, copyLine, inScratch, isKept } from '../changes/copies'
+import { cardMerges, copyLine, isKept } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
@@ -27,7 +27,6 @@ export interface AgentAsks {
   renderSpawnApproval?: (agent: Agent) => ReactNode
   renderMerge?: (merge: Merge, agent: Agent) => ReactNode
   renderQuestion?: (question: Question) => ReactNode
-  renderCommandApproval?: (command: Command) => ReactNode
 }
 
 /**
@@ -141,23 +140,18 @@ export function ErrorAlert({ state, agent, providers }: { state: ConvState; agen
   )
 }
 
-/** The commands of its that wait for the user's yes. */
-export const waitingCommands = (state: ConvState, agentId: string) =>
-  state.commands.filter(c => c.agent_id === agentId && c.status === 'proposed')
-
 /** Whether anything of it waits for the user now. */
 export function asksNow(state: ConvState, agent: Agent): boolean {
   return (
     agent.status === 'proposed' ||
     cardMerges(state, agent.id).length > 0 ||
-    state.questions.some(q => q.agent_id === agent.id && q.status === 'pending') ||
-    waitingCommands(state, agent.id).length > 0
+    state.questions.some(q => q.agent_id === agent.id && q.status === 'pending')
   )
 }
 
 /**
  * What it waits on you for, each as the chat's own card (answered in one place, it is answered in all): its start, its
- * changes, a question, a command. (No key here: each renderer keys its card - B-98.)
+ * changes, a question. (No key here: each renderer keys its card - B-98.)
  */
 export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent; asks: AgentAsks }) {
   return (
@@ -167,7 +161,6 @@ export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent
       {state.questions
         .filter(q => q.agent_id === agent.id && q.status === 'pending')
         .map(q => asks.renderQuestion?.(q))}
-      {waitingCommands(state, agent.id).map(c => asks.renderCommandApproval?.(c))}
     </>
   )
 }
@@ -469,9 +462,7 @@ export function KeyNumbers({ state, agent }: { state: ConvState; agent: Agent })
       !state.commands.some(c => c.tool_call_id === t.id),
   )
   const made = new Set(
-    state.fileChanges
-      .filter(f => f.agent_id === agent.id && !inScratch(f.path) && f.status !== 'discarded')
-      .map(f => f.path),
+    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded').map(f => f.path),
   ).size
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   const units = spent(agent)
@@ -509,8 +500,7 @@ export function AgentChanges({
   onToggle: (open: boolean) => void
   onOpenChange: (changeId: string) => void
 }) {
-  // (Its scratch writes are on their calls' cards in its steps, with their undo.)
-  const changes = state.fileChanges.filter(f => f.agent_id === agent.id && !inScratch(f.path))
+  const changes = state.fileChanges.filter(f => f.agent_id === agent.id)
   // What of its changes did not reach the project, with why: also a file no change record shows.
   const unapplied = state.merges.filter(
     m =>

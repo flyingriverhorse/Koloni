@@ -1,51 +1,51 @@
-"""K-r143: REA's R143 - an approved command in a continued turn, and the rest."""
+"""K-r143: REA's R143 - a judged command in a continued turn, and the rest."""
 
 import time
+
+import pytest
 
 from app.agent import native_mixin
 from app.llm import model_native
 from app.shell import command_runner
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import approve, cmd
+from tests.judged_helpers import judge_on
+from tests.test_agent_commands import cmd
 from tests.test_agent_talk import message
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, write
+from tests.test_full_auto_judge import said
 from tests.test_native_agent import _roles_on, native_app, start  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
 
 
-def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, project_dir):
+@pytest.mark.judge
+def test_a_command_judged_fine_in_a_continued_turn_runs(make_client, wait_run, project_dir):
     # B-357: the turn its Lead's message_agent gave it holds its turn's lock; the yes to its
     # command waited for that very lock - "approved", never run, the Lead waiting for good.
+    # (0.2.1: no card - the judge's "fine" is its yes, given inside that continued turn)
     executor = ScriptedExecutor([Script(["ok\n"], exit_code=0)])
     client, _model = make_client(
         [
             spawn("Coder", "Add a notes file"),
             text("Nothing yet."),
             message("coder", "Now clean the build"),
-            cmd("rm -rf build"),  # (a line that deletes: its card waits at Full auto)
+            cmd("rm -rf build"),  # (a line that deletes: judged at Full auto)
             text("They pass."),
             text("All done."),
         ],
         executor=executor,
     )
+    judge = judge_on(client, [said("fine", "The user asked to clean the build.")])
     cid, run_id = begin(client, project_dir, spawn_approval="always")
     snap = wait_status(client, cid, "waiting_approval")
     kid = snap["agents"][1]
     assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
-    for _ in range(250):  # (its first turn, then the Lead's message, then the card)
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if snap["commands"]:
-            break
-        time.sleep(0.02)
-    command = snap["commands"][0]
-    assert approve(client, command["id"]).status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "exited"
+    assert snap["commands"][0]["status"] == "exited" and len(judge.calls) == 1
     assert snap["runs"][0]["status"] == "completed"
 
 
@@ -145,23 +145,6 @@ def test_with_no_limit_set_a_command_of_codexs_runs_past_the_old_bound(
     assert snap["commands"][0]["status"] == "exited"
 
 
-def test_a_card_left_open_past_the_bound_does_not_end_codexs_turn(
-    native_app,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    monkeypatch.setattr(model_native, "CALL_SECONDS", 1.0)
-    # (a line that deletes: its card waits at Full auto)
-    client, provider, _ = native_app([{"run": "rm -rf build", "output": "ok\n"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked_now = wait_status(client, cid, "waiting_approval")["commands"][0]
-    time.sleep(3)  # (the user is thinking)
-    client.post(f"/api/commands/{asked_now['id']}/approve", json={})
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-
-
 def test_stop_on_a_command_of_codexs_own_ends_its_turn(
     native_app,
     wait_run,
@@ -187,20 +170,21 @@ def test_stop_on_a_command_of_codexs_own_ends_its_turn(
     assert snap["commands"][0]["status"] == "killed"
 
 
-def test_codexs_commands_keep_their_temporary_files_in_the_scratch(
+def test_codexs_commands_keep_the_temporary_folder_they_are_given(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # B-358: its sandbox writes only in the folder it works in; tempfile went to %TEMP%.
+    # B-358 pointed its TMP / TEMP / TMPDIR into the project's `.koloni/tmp` (its sandbox writes
+    # only in its folder; never measured live). k-tmp-sil: it runs with the environment it has, as
+    # in the user's own terminal; KOLONİ makes no folder in the project for it.
     client, provider, _ = native_app([{"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    temp = project_dir / ".koloni" / "tmp"
-    assert temp.is_dir()
-    assert native_app.record()["temp"] == [str(temp)] * 3
-    assert snap["tool_calls"] == []  # (KOLONİ's own making: nothing the CLI changed)
+    assert not (project_dir / ".koloni").exists()
+    assert not [one for one in native_app.record()["temp"] if one and str(project_dir) in one]
+    assert snap["tool_calls"] == []
 
 
 def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, project_dir, gate):
@@ -235,7 +219,7 @@ def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, projec
     wait_run(client, cid, run_id)
 
 
-def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
+def test_codex_in_a_copy_gets_nothing_more_to_take_in(
     native_app,
     wait_run,
     project_dir,
@@ -257,8 +241,8 @@ def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
     taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
     assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert (project_dir / "made.txt").exists()
-    # B-358: neither the copy's scratch nor an ignore file of it came in (the project's `.koloni/`
-    # may hold KOLONİ's copies: K-koloni-alan).
+    # B-358: no `.koloni/tmp` nor an ignore file of it came in (the project's `.koloni/` may hold
+    # KOLONİ's copies: K-koloni-alan).
     assert not (project_dir / ".koloni" / "tmp").exists()
     assert not (project_dir / ".koloni" / ".gitignore").exists()
     assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("made.txt", "merged")]

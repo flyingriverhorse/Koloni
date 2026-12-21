@@ -89,10 +89,10 @@ for (const theme of ['light', 'dark'] as const)
     await expect(stop).toContainText('nothing is at work')
     await box.fill('')
 
-    // a turn waits on a command: /stop stops it
+    // a turn runs a long command (0.2.1: it waits on no card): /stop stops it
     await box.fill('run the slow job')
     await chat.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(chat.getByRole('button', { name: 'Run once' })).toBeVisible({ timeout: 20_000 })
+    await expect(chat.locator('.tool-row-detail')).toContainText('tick 1', { timeout: 20_000 })
     await box.fill('/sto')
     await expect(stop).not.toHaveAttribute('aria-disabled')
     await page.keyboard.press('Enter')

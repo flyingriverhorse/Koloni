@@ -62,13 +62,7 @@ test('an old chat that ran a team’s recipe opens: the Canvas draws its agents 
 
 test('an old chat that ran a team’s recipe opens in the chat: its pick is a plain row, no team named', () => {
   const { container } = render(
-    <MessageList
-      state={teamed()}
-      onRemoveQueued={() => {}}
-      onOpenChange={() => {}}
-      onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
-    />,
+    <MessageList state={teamed()} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={vi.fn()} />,
   )
   const said = container.textContent ?? ''
   expect(said).toContain('build the items page')
@@ -176,13 +170,7 @@ test('an old chat’s write to the shared folder is a plain tool call: no card, 
     expect(deriveGraph(state).nodes.some(n => n.kind === 'shared')).toBe(false)
     // In the chat: a plain row of its tool, by its name.
     const { container } = render(
-      <MessageList
-        state={state}
-        onRemoveQueued={() => {}}
-        onOpenChange={() => {}}
-        onDecide={vi.fn()}
-        onDecideCommand={vi.fn()}
-      />,
+      <MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={vi.fn()} />,
     )
     expect(container.textContent).toContain('write_shared')
     expect(get).not.toHaveBeenCalled()

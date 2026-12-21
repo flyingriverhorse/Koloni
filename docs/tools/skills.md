@@ -67,9 +67,12 @@ A skill steers every agent that has it, so give each one only to the roles that 
 ## Scripts
 
 Files ending in `.py`, `.js`, `.mjs`, `.cjs`, `.sh` or `.ps1` count as scripts. **Run the scripts of …
-without asking** is on by default. "Saying yes to this is agreeing to run them. Any other command is
-asked about as before, and once a file of the skill has changed since it was added its scripts are
-asked about too."
+without asking** is on by default. "Saying yes to this is agreeing to run them. Any other command goes to Full
+auto’s judge as before, and once a file of the skill has changed since it was added its scripts go to the judge too,
+told so." No card waits for you: the judge is told "a script of a skill that changed since it was copied: …", or,
+where you left the box unticked, "a script of a skill whose user wants each of its runs looked at: …", and calls it
+risky unless your words ask for that skill's script now. With the judge off, or where it cannot look, it runs
+([known limits](../reference/known-limits.md#commands)).
 
 A skill's scripts need the role to be able to run commands.
 

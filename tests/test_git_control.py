@@ -694,6 +694,20 @@ def test_a_file_with_another_name_is_not_staged_until_the_user_was_asked(repo, t
     assert paths(git.state(repo)["staged"]) == [("notes.txt", "A"), ("plain.txt", "A")]
 
 
+def test_with_names_too_a_secret_s_name_is_staged_and_a_hard_link_still_is_not(repo, tmp_path):
+    # (the git tool's stage since 0.2.1: a name is said, a hard link may be a key anywhere)
+    (tmp_path / "elsewhere.key").write_bytes(b"made-up key\n")
+    try:
+        os.link(tmp_path / "elsewhere.key", repo / "notes.txt")
+    except OSError:
+        pytest.skip("no hard links here")
+    (repo / ".env").write_bytes(b"TOKEN=made-up\n")
+    asked = [".env", "notes.txt"]
+    assert git.sorted_to_stage(repo, asked, names_too=True) == ([".env"], ["notes.txt"])
+    assert git.stage(repo, asked, names_too=True) == ["notes.txt"]
+    assert paths(git.state(repo)["staged"]) == [(".env", "A")]
+
+
 def test_a_file_that_became_a_folder_while_it_was_staged_brings_nothing_in(repo, monkeypatch):
     (repo / "notes").write_bytes(b"a file\n")
     done = git._done

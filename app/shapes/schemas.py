@@ -52,8 +52,6 @@ class KoloniOut(BaseModel):
 # While the user is away: every question waits, or the Lead answers what it
 # safely can after a chat's minutes (0: at once; a day at most).
 WhenAway = Literal["waits", "lead"]
-# Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
-JudgeRisky = Literal["refuse", "ask"]
 # How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
 FinishWay = Literal["merge", "pull_request"]
@@ -800,14 +798,6 @@ CommandStatus = Literal[
 ]
 
 
-class DisposableOut(BaseModel):
-    """What of a command KOLONİ found disposable ("build folder dist; branch
-    old"), and whether it ran without a card for that (`unasked`)."""
-
-    what: str
-    unasked: bool
-
-
 class CommandOut(BaseModel):
     """One command record as the API gives it, with its card's wording."""
 
@@ -843,12 +833,6 @@ class CommandOut(BaseModel):
     preview_url: str | None
     # What Full auto's judge said of it; None: not judged.
     judged: Judged | None = None
-    # Full auto's judge's card: whether a Run on it can keep its line ("Don't ask about this line
-    # again here") - not where the judge did not look, nor where KOLONİ does not know all the line
-    # runs: its folder, a wrapper, a shell's code, a file not found (`risk_judge.kept`).
-    keeps_line: bool = False
-    # What of it is disposable; None: nothing. Not `judged`'s: no Decided for you.
-    disposable: DisposableOut | None = None
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None
@@ -3452,8 +3436,8 @@ class DayWordsOut(BaseModel):
 
 
 class RecordEnded(BaseModel):
-    """How the agents of a row ended. `stopped_by_koloni`: a limit, a rule or a count of
-    KOLONİ's own stopped it; every other failure - a model's, a setup's - is `failed`."""
+    """How the agents of a row ended. `stopped_by_koloni`: a limit or rule of KOLONİ's own stopped
+    it (on an old record, a count of repeats too); any other failure - a model's - is `failed`."""
 
     done: int
     failed: int

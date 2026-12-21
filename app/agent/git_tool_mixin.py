@@ -11,10 +11,11 @@ whether the user's own words in this chat ask for this very push (`RiskJudgeMixi
 with the engine of Source Control (`app.git.control`, `app.git.sync`): paths on git's stdin, a
 message on its stdin, no shell.
 
-What no word opens: a secret by its name (or a hard link) is not staged, nothing is committed while
-one is staged, and nothing is pushed whose commits bring one in - the user does those themselves
-in Source Control. A push to main, master or the remote's default branch, a force push, a tag or
-another remote goes only where the user's sentence names it. Sub-agents are not given the tool
+What no word opens: a hard link (its other name may be a key anywhere) is not staged - the user
+does that themselves in Source Control. A file named like a secret is staged and committed as
+asked, and the answer names it (a commit is local: what leaves is the push's question). A push to
+main, master or the remote's default branch, a force push, a tag or another remote goes only where
+the user's sentence names it. Sub-agents are not given the tool
 (`LeadToolsMixin._at_work_open`).
 """
 
@@ -49,11 +50,12 @@ from app.judge import injection, push_judge
 from app.llm import raw
 from app.memory import one_line
 from app.shell import git_looks
-from app.shell.command_runner import refused_by_rule, rejected
-from app.shell.commands import held_back, web_off_reason
+from app.shell.command_runner import refused_by_rule
+from app.shell.commands import held_back
+from app.shell.web_reach import web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
-from app.workspace import secret_in_push
+from app.workspace import is_secret, secret_in_push
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -113,14 +115,29 @@ MESSAGE_MOST = 20_000
 _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 
 
+NAMED_LIKE_SECRETS = (
+    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly."
+)
+COMMITTED_SECRETS = (
+    "\nIt holds files named like secrets: {files} - if one should not be in git, take this commit "
+    "back (undo or amend it) before a push, then add the file to .gitignore."
+)
+
+
 def _left_out(paths: list[str]) -> str:
     """What a stage said of the files it left out ("" for none)."""
     if not paths:
         return ""
     return (
-        f"\nLeft out, as each may hold a secret (by its name, or a hard link): {', '.join(paths)} "
-        f"- {THE_USERS}."
+        f"\nLeft out, as each has another name elsewhere (a hard link: it may be a key anywhere): "
+        f"{', '.join(paths)} - {THE_USERS}."
     )
+
+
+def _named_secrets(paths: list[str], said: str) -> str:
+    """`said` with the files of `paths` named like secrets (`is_secret`) after it, if any."""
+    named = [path for path in paths if is_secret(path)]
+    return said.format(files=waiting.paths_said(named)) if named else ""
 
 
 def _line(*words: str) -> str:
@@ -586,13 +603,13 @@ class GitToolMixin:
         self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
-        leaves out each file that may hold a secret, by its name or as a hard link
-        (`git.sorted_to_stage`), and is refused where none is left. A filter the files'
-        attributes name is asked about at every level, and nothing is staged where the filters
-        changed by the time it runs. What it staged that is not wholly the chat Orchestrator's own
-        writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of a file that holds
-        its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With `own` (G114): only
-        the chat's own changes of each file (`own_stage.staged`)."""
+        leaves out each hard link (`git.sorted_to_stage`), and is refused where none is left; a
+        file named like a secret is staged, and named after it (`NAMED_LIKE_SECRETS`). A filter
+        the files' attributes name is asked about at every level, and nothing is staged where the
+        filters changed by the time it runs. What it staged that is not wholly the chat
+        Orchestrator's own writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of
+        a file that holds its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With
+        `own` (G114): only the chat's own changes of each file (`own_stage.staged`)."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -611,10 +628,10 @@ class GitToolMixin:
 
         # What it will not take is sorted out before anyone is asked: the card names only the
         # files that are staged by it. (Never `secrets_too`: that is the user's own yes.)
-        take, left = git.sorted_to_stage(root, paths)
+        take, left = git.sorted_to_stage(root, paths, names_too=True)
         if not take:
             raise ToolError(
-                f"nothing was staged: each may hold a secret (by its name, or a hard link) - "
+                f"nothing was staged: each has another name elsewhere (a hard link) - "
                 f"{', '.join(left)[:300]}: {THE_USERS}"
             )
 
@@ -639,7 +656,10 @@ class GitToolMixin:
                 said, later = own_stage.staged(
                     self._factory, cid, root, take, filters, no_hooks, now
                 )
-                return (said or "Nothing was staged.") + _left_out([*left, *later])
+                named = _named_secrets(
+                    [one for one in take if one not in later], NAMED_LIKE_SECRETS
+                )
+                return (said or "Nothing was staged.") + _left_out([*left, *later]) + named
 
             # (its line as `git add` reads it: a stage of parts of the files, the index alone)
             return _line("git", "add", "--patch", "--", *take), why, own_parts
@@ -648,8 +668,8 @@ class GitToolMixin:
             # (one an attribute or a setting named meanwhile, that nobody was asked about: not run)
             if git.staging_filters(root, take) != filters:
                 raise git.Refused("a filter would run on staging now: call stage again")
-            # (`later`: one that became a secret's link meanwhile)
-            later = git.stage(root, take, no_hooks=no_hooks, filters=filters)
+            # (`later`: one that became a hard link meanwhile)
+            later = git.stage(root, take, no_hooks=no_hooks, filters=filters, names_too=True)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
             others = waiting.not_yours(self._factory, cid, root, taken)
@@ -658,6 +678,7 @@ class GitToolMixin:
             return (
                 said
                 + _left_out([*left, *later])
+                + _named_secrets(taken, NAMED_LIKE_SECRETS)
                 + (STAGED_NOT_YOURS.format(files=files) if others else "")
                 + (STAGED_OWN_FIRST.format(files=mixed) if mixed else "")
             )
@@ -667,8 +688,8 @@ class GitToolMixin:
     def _git_commit(
         self: "AgentRunner", root: Path, args: dict, ctx: Ctx | None = None
     ) -> tuple[str, bool, Callable[[], str]]:
-        """Plan a commit of what is staged, with `message` (`signoff` adds a sign-off). Refused
-        while a secret by its name is staged, looked at again as it is done. Its line shows only
+        """Plan a commit of what is staged, with `message` (`signoff` adds a sign-off). A file named
+        like a secret in it is named after it (`COMMITTED_SECRETS`), no refusal. Its line shows only
         the message's first line (`_subject`). What it holds that is not wholly the chat
         Orchestrator's own writes - looked at before it is made - is said after it
         (`COMMITTED_NOT_YOURS`, G109): no refusal - and a file staged only in part
@@ -676,20 +697,16 @@ class GitToolMixin:
         message = args.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
             raise ToolError("message: the commit's message")
-        seen = git.state(root)
-        if seen is None:
+        if git.state(root) is None:
             raise git.Refused(git.NO_ANSWER_HERE)
-        if secret := [one["path"] for one in seen["staged"] if one["secret"]]:
-            raise ToolError(
-                f"a secret by its name is staged ({', '.join(secret)[:300]}): {THE_USERS}"
-            )
         signoff = args.get("signoff") is True
 
         def commit() -> str:
             # (looked at again as it is done: one staged while its card waited)
             now_staged = git.state(root)
-            if now_staged is None or any(one["secret"] for one in now_staged["staged"]):
-                raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
+            if now_staged is None:
+                raise git.Refused(git.NO_ANSWER_HERE)
+            secrets = [one["path"] for one in now_staged["staged"] if one["secret"]]
             staged = [one["path"] for one in now_staged["staged"]]
             cid = ctx.cid if ctx else None
             others = [one for one, _ in waiting.not_yours(self._factory, cid, root, staged)]
@@ -708,7 +725,8 @@ class GitToolMixin:
             ]
             back = COMMIT_BACK.format(sha=made[:12]) if said else ""
             back = waiting.taken_back(back, made, not now_staged["born"])
-            return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + back
+            named = COMMITTED_SECRETS.format(files=waiting.paths_said(secrets)) if secrets else ""
+            return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + named + back
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit
@@ -962,46 +980,41 @@ class GitToolMixin:
         shown: str = "",
         decided: tuple[str, dict | None] | None = None,
     ) -> tuple[bool, str, str]:
-        """The command's gate for an action's line, run at the project's top: whether it may be
-        done, its command's id, and - where not - what the Orchestrator is told. `shown`: what its
-        row shows beside the line (a pull request's words, as sent: `PR_SHOWN`) - never judged as
-        the line. `decided`: a pull request's answer of the push question (`_pr_judged`), in
-        place of the judge - where no reason of KOLONİ's own (Web off, a branch's) asks first."""
+        """The command's gate for an action's line, run at the project's top (0.2.1: no card):
+        whether it may be done, its command's id, and - where not - what the Orchestrator is told.
+        A code limit first (`_limited`: web off), then Full auto's judge - told what KOLONİ knows
+        of the line (a branch another agent's work stands on; `always`, where it is a sentence: a
+        filter driver of the user's it may run; a stash drop, True, is the judge's own to read).
+        `shown`: what its row shows beside the line (a pull request's words, as sent: `PR_SHOWN`)
+        - never judged as the line. `decided`: a pull request's answer of the push question
+        (`_pr_judged`), in place of the judge."""
+        from app.shell.command_facts import context_fact  # (this gate's alone)
+
         root = Path(ctx.root or ".")
-        # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
-        ours = (
-            web_off
-            or self._branch_asks(ctx, line, False)
-            or (always if isinstance(always, str) else "")
-        )
-        night = ours or self._harm_asks(ctx, line, ".", ctx.root)
-        if decided is not None and not (always or ours):
-            night, judged = decided
-        else:
-            night, judged = await self._risk_judged(
-                ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
+        context = self._command_context(ctx, line, ".", None, False, None)
+        if isinstance(always, str) and always:
+            context.append(
+                context_fact("steering", "{said}", always.replace("your git", "the user's git"))
             )
-        if night or shown:  # (on its row - `shown` in its place: it says why, and what is sent)
-            self._set_call(ctx.cid, call_id, why_asked=shown or night)
+        judged = await self._limited(line, ".", root=root)
+        if judged is None and decided is not None:
+            judged = decided[1]
+        elif judged is None:
+            judged = await self._risk_judged(ctx, line, ".", root, context, exempt=False, tool=True)
+        if shown:  # (on its row: what is sent)
+            self._set_call(ctx.cid, call_id, why_asked=shown)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,
             ctx.agent_id,
             call_id,
             line,
-            always=bool(always or night),
             web_off=bool(web_off),
             cwd=".",
             judgement=judged,
-            why=night or "",
         )
-        if allowed:
-            return True, command_id, ""
-        said = (
-            refused_by_rule(judged) if judged and judged["verdict"] == "refuse" else rejected(line)
-        )
-        return False, command_id, said
+        return allowed, command_id, "" if allowed else refused_by_rule(judged or {}, line)
 
     def _git_ended(
         self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str

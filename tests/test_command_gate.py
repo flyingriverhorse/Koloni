@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from app.shell import commands
+from app.shell import commands, web_reach
 from app.workspace import copies
 
 GATE = json.loads(Path(__file__).with_name("command_gate.json").read_text(encoding="utf-8"))
@@ -78,7 +78,7 @@ def verdict(line: str, tmp_path: Path) -> tuple[int, bool, bool, bool]:
         RANK[commands.harm_class(line)],
         bool(card),
         bool(commands.installs(line)),
-        bool(commands.web_off_reason(line, ["http_request"])),
+        bool(web_reach.web_off_reason(line, ["http_request"])),
     )
 
 

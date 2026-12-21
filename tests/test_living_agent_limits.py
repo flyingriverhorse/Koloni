@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from app.agent.limits_mixin import LIVED_TOO_LONG
 from tests.conftest import Gate
 from tests.keyed import OWN
-from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import (
@@ -134,13 +133,40 @@ def test_its_ceiling_goes_as_it_ends(make_client, project_dir):
 def test_one_whose_card_waits_for_you_is_spared_and_looked_at_a_minute_later(
     make_client, project_dir
 ):
-    # (a line that deletes: its card waits at Full auto)
-    client, clock, cid, _coder, _gate = living(
-        make_client, project_dir, [cmd("rm -rf build"), text("A done")], "full_auto", turn_hours=1
-    )
-    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    # (a card of KOLONİ's for it waits on the user - a CLI's leave, as one is put on record; 0.2.1:
+    # a command's never waits, and a Coder in its copy has no other card of its own)
+    from app.db.models import Agent, Question
+
+    client, clock, cid, coder, gate = living(make_client, project_dir, turn_hours=1)
+    with client.app.state.session_factory() as session:
+        run_id = session.get_one(Agent, coder).run_id
+        session.add(
+            Question(run_id=run_id, agent_id=coder, question="Leave?", options=[], leave=True)
+        )
+        session.commit()
     (ceiling,) = timers(clock, 3600.0)
     client.portal.call(ceiling.fire)
     assert timers(clock, 60.0) and statuses(client.get(f"/api/conversations/{cid}").json())[
         "Coder"
     ] in ("running", "waiting")
+    gate.release()
+
+
+def test_a_living_agent_quiet_once_more_after_its_word_is_stopped(make_client, project_dir):
+    # (18 Dec 2026: the one idle stop that stays - nobody may watch an agent that works on after
+    # its answer; a watched one is only told: tests/test_stuck.py)
+    from app.agent.limits_mixin import AGENT_IDLE
+    from app.db.models import Agent
+
+    client, _clock, cid, coder, gate = living(make_client, project_dir, stuck_minutes=45)
+    runner = client.app.state.runner
+    runner._agent_busy = lambda *args, **kwargs: False  # (its held step is no work under way)
+    client.portal.call(lambda: runner._agent_due(runner._ctxs[coder], True))  # (told before)
+    ended = stopped(client, cid)
+    assert (ended["status"], ended["error"]) == ("failed", AGENT_IDLE.format(minutes=45)), ended
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Agent, coder).stopped_by_koloni  # (KOLONİ's stop, on record)
+    # (its opener hears it as of any agent that failed: its report wakes an answer that reads it)
+    heard = f"Coder failed: {AGENT_IDLE.format(minutes=45)}"
+    until(client, cid, lambda s: any(heard in (m["content"] or "") for m in s["messages"]))
+    gate.release()

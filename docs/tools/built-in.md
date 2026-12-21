@@ -13,7 +13,7 @@ heading, once for the three tabs:
 | Cell | Meaning |
 |---|---|
 | Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **asks you first** - on a card: most as the permission level says; a server's tool, a new skill and a folder outside the project at every level |
+| Honey rim, lightly filled | **asks you first** - on a card: a server's tool, a new skill, a folder outside the project, a web request that sends data (a command never: Full auto's judge looks at it) |
 | Empty | **off: given to no agent** |
 | Red-orange, filled | **changed: trust taken back** - a server whose new reading found new or changed tools ([Trust](mcp.md#trust)) |
 
@@ -28,8 +28,10 @@ and **Skills** how many skills agents proposed.
 "KOLONİ's own tools, grouped as a role's Tools tab has them: one "by role" is given there; one with a
 switch, switched off here, is given to no agent." Each tool has its cell: green where it runs without
 asking, a honey rim where it waits for your yes on a card ("asks you first, on a card"; [the groups
-below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. Five of them can be
-switched off for every agent at once:
+below](#every-tool-by-group) mark those "asks"), empty where it is switched off here. The page still gives **Write
+files**, **Edit files** and **Web requests** the honey rim: what asks of them since 0.2.1 is only a write of a file
+that steers agents or over a secret file, and a web request that sends data. **Run commands** is green: a command
+waits on no card ([Permission levels](../use/permissions.md#the-cards)). Five of them can be switched off for every agent at once:
 
 | Tool | What it does |
 |---|---|
@@ -43,8 +45,8 @@ A tool switched off here is given to no agent, whatever its role says. Claude Co
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
 where its role has them and they are on, and each asks you on the same card as for any agent. While either is off, a command that
-reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) asks you on a card at
-every level, Full auto too.
+reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
+run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)).
 
 ## Every tool, by group
 
@@ -56,11 +58,11 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 
 | Group | Tools |
 |---|---|
-| **Files** | List folders · Read files · Search · Look at images · Write files (asks) · Edit files (asks) · Show you a file · Diagram pictures · Ask for a folder (asks) |
-| **Commands** | Run commands (asks) |
-| **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
-| **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
+| **Files** | List folders · Read files · Search · Look at images · Write files (asks: only a file that steers agents, or over a secret file) · Edit files (the same) · Show you a file · Diagram pictures · Ask for a folder (asks) |
+| **Commands** | Run commands (no card since 0.2.1: Full auto's judge looks at the risky ones) |
+| **Web** | Search the web · Web requests (asks: only one that sends data) · Read pages |
+| **Browser** | Open a page (asks: a site marked Ask first; a form, sign-in or payment step too) · Screenshots (saved in the project too where the agent names a `.png` path) · Click · Type · Press keys · Scroll · Read the page · Console |
+| **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 
@@ -83,10 +85,10 @@ not its read counts -, on the provider's first **Fast** model you left on, else 
 first model of its list you left on; a provider with no model left on - or with no list and no default
 model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
 read is a model run on your plan - one more for each further reader tried where the first does not get
-the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
-reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
-every page read is one premium request of your Copilot plan - unasked at Full auto, up to 30 a minute in a
-chat -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
+the page -, and these runs count toward no token limit or budget of KOLONİ's. Nothing of KOLONİ's own
+bounds how many searches, page reads or web requests a chat makes (it counted them a minute until 0.2.1),
+unless you set a token limit or a monthly budget for what is not run by a CLI. Where Copilot is the only CLI that can read,
+every page read is one premium request of your Copilot plan - unasked at Full auto -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
 Claude Code or Codex, which read first. Its answer counts only where the CLI's own stream shows it read that very address
 and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
 address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
@@ -107,8 +109,9 @@ The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a tas
 **Change tasks** (`change_task`) changes its title, detail, what makes it done,
 priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
 done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
-status or one story. It cannot change the status of a task you marked done, and a task that waits for
-one it marked done still waits until your **Done**. Each add and change is a row of
+status or one story. It can open again a task you marked done (since 0.2.1; the change is a row of
+Decided for you and on the task's log, and you set it done again), and a task that waits for one it
+marked done still waits until your **Done**. Each add and change is a row of
 [Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
 not made as asked: the task waits for you as a proposal, the change is refused, and the chat warns you
 ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator
@@ -171,7 +174,8 @@ this task - not kept -, for this project - a card: **This project** / **Every pr
 project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's
 waiting work into the project, [below](#take-in)) and, where the project is a git repository,
 **git** (the repository, one action a call: status, stage - with `own`, only what the Orchestrator wrote in this
-chat of each file, the rest left uncommitted in it -, unstage, commit, revert, branch, fetch, pull, push,
+chat of each file, the rest left uncommitted in it, or nothing of a file where that cannot be told exactly, with
+why ([Only its own changes of a file](../use/source-control.md#the-orchestrators-git-tool)) -, unstage, commit, revert, branch, fetch, pull, push,
 pull_request, stash, and
 pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
 installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).

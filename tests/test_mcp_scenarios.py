@@ -370,28 +370,6 @@ def test_a_tool_marked_ask_asks_at_full_auto_too(make_client, wait_run, project_
     assert calls(wait_run(client, cid, run_id, timeout=LONG))["fake__echo"][0] == "succeeded"
 
 
-def test_a_scratch_a_servers_tool_makes_in_the_project_is_ignored_by_git(
-    make_client, wait_run, project_dir, tmp_path
-):
-    # K-r132 (R136): a server works in a folder of its own, but may write the project by its
-    # full path - the scratch it makes gets its `.gitignore` as one a command makes.
-    scratch = str(project_dir / ".koloni" / "tmp")
-    client, _ = make_client([step(call("fake__mkdir", {"path": scratch})), text("done")])
-    tool = {
-        "name": "mkdir",
-        "description": "Makes a folder.",
-        "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}},
-    }
-    server(client, tmp_path, free=True, more=[tool])
-    give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert calls(snap)["fake__mkdir"][0] == "succeeded"
-    assert (project_dir / ".koloni" / ".gitignore").read_text(encoding="utf-8") == (
-        "tmp/\n.gitignore\nworktrees/\ncopies/\n"
-    )
-
-
 # --- what comes back ------------------------------------------------------------------------
 
 

@@ -27,24 +27,20 @@ const SPAWN: Record<AppSettings['spawn_approval'], string> = {
   never: 'Sub-agents open without asking.',
 }
 
-/** What When you’re asked folds under More, as it stands - what the judge does with a risky command (said only while
- *  the judge is on) left out where the sentence's own judge part says it (`judgeSaid`). */
-export type Folded = Pick<AppSettings, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'> &
-  Partial<Pick<AppSettings, 'judge_risky' | 'full_auto_judge'>>
+/** What When you’re asked folds under More, as it stands. */
+export type Folded = Pick<AppSettings, 'longest_command' | 'hide_secrets' | 'canary'>
 
 /** What of When you’re asked's More is not its default, in words: its sentence says it, and More's button - so a
  *  folded value that lets more run, or shows more, is never unsaid. */
 export function askedMore(now: Folded): string[] {
   return [
-    now.full_auto_judge && now.judge_risky === 'ask' && 'a command the judge finds risky waits for you on a card',
-    now.disposable_deletes && 'agents delete what is disposable without asking',
     now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes at most`,
     !now.hide_secrets && 'secret files are not hidden from commands',
     !now.canary && 'no planted test key',
   ].filter((one): one is string => typeof one === 'string')
 }
 
-type Judged = AppNow<'full_auto_judge' | 'judge_risky'> & {
+type Judged = AppNow<'full_auto_judge'> & {
   /** The Judge model as read (`/api/judge`): no model to ask (`now` null), or the one asked. Left out until read. */
   judge?: JudgeOut
 }
@@ -74,12 +70,10 @@ export function askedSaid(
 function judgeSaid(now: Judged) {
   const none = now.judge?.now === null
   const judge = !now.full_auto_judge
-    ? 'At Full auto no judge looks at commands: what the list does not stop runs.'
+    ? 'At Full auto no judge looks at commands: they run, as in a session with its checker off.'
     : none
-      ? 'At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card.'
-      : now.judge_risky === 'ask'
-        ? 'At Full auto a small model looks at each command the list does not stop; one it finds risky waits for you on a card.'
-        : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying.'
+      ? 'At Full auto no model can be asked for the judge now: each command it would look at runs on its agent’s own reading, and its row says so.'
+      : 'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - its row says why, and you can ask again in your own words - and after 3 refusals in a row its agent is told to stop trying.'
   return `${judge}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
 }
 

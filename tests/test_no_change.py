@@ -132,8 +132,8 @@ def test_nothing_on_record_reads_and_test_runs_change_nothing(factory):  # noqa:
         # (a CLI's own command - Codex reads so - is looked after: what it changed is on record)
         ran(s, "sed -n '1,200p' math_ops.py", origin="cli")
         ran(s, 'bash -lc "nl -ba a.py | sed -n 1,40p"', origin="cli")
-        change(s, ".koloni/tmp/notes.md")  # (its scratch: none, as in `did`)
-        called(s, ".koloni/tmp/notes.md")
+        change(s, ".koloni/worktrees/a/tree/notes.md")  # (KOLONİ's trees: none, as in `did`)
+        called(s, ".koloni/worktrees/a/tree/notes.md")
         called(s, "a.py", status="failed")
         called(s, "a.py", name="claude__Read", origin="cli")  # (a CLI's own tool: looked after)
         called(s, "a.py", status="failed", name="github__create_file")
@@ -143,7 +143,7 @@ def test_nothing_on_record_reads_and_test_runs_change_nothing(factory):  # noqa:
             change(s, "a.py", status=status)
         called(s, "./docs/plan.png", name="show")  # (a file shown, not made)
         shown(s, "docs/plan.png")
-        shown(s, ".koloni/tmp/images/shot.png")
+        shown(s, ".koloni/images/shot.png")
         assert ledger.changed_nothing(s, "t")
 
 

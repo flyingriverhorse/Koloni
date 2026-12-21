@@ -223,12 +223,12 @@ def test_a_model_that_does_not_answer_says_whose_and_what_to_do(
 def test_a_summary_time_stored_before_0_1_14_loads_and_sends_nothing(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    """A settings row and a project of the old shape: the time each project's day was sent at,
-    and the day it last went, as the clock wrote them."""
+    """A project of the old shape: the day its summary last went, as the clock wrote it (the
+    settings' time it was sent at is gone since 0235)."""
     client, _model, pid, cid = began(make_client, project_dir, [text("hi", 3, 1)])
     with client.app.state.session_factory() as session:
         own = app_settings(session)
-        own.notify_desktop, own.day_note_at = True, "00:00"
+        own.notify_desktop = True
         session.get_one(Project, pid).day_note_sent = date(2026, 6, 1)
         session.commit()
     turn(client, wait_run, cid)

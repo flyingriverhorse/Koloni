@@ -413,14 +413,14 @@ def _role_named(said: str, roles: list[str], agents: dict[str, str]) -> str | No
 
 
 def _blocking(findings: list[dict] | None) -> list[dict]:
-    """The findings that send work back: not a suggestion, which is left to the user. One on
-    record with no mark is blocking."""
+    """The findings that must change before the work is done: not a suggestion. One on record
+    with no mark is blocking."""
     return [f for f in findings or () if f.get("blocking", True)]
 
 
 def _hand_on(findings: list[dict] | None) -> str:
     """What its opener is told after a report with findings: which roles the blocking ones
-    are for, and how many suggestions are the user's."""
+    are for, and how many suggestions there are (its to hand on or not)."""
     blocking = _blocking(findings)
     ideas = len(findings or ()) - len(blocking)
     said = [
@@ -431,18 +431,19 @@ def _hand_on(findings: list[dict] | None) -> str:
     if nobody:
         said.append(f"no role named ({nobody})")
     return ("\n\nFindings to hand on: " + ", ".join(said) if said else "") + (
-        f"\n\nSuggestions for the user, not to hand on: {ideas}" if ideas else ""
+        f"\n\nSuggestions, yours to hand on or to tell the user of: {ideas}" if ideas else ""
     )
 
 
 def _carried(findings: list[dict], role: str) -> str:
-    """The blocking findings an agent of `role` is handed (`findings_from`), one line each,
-    word for word: those for its role - or all of them where none is. Suggestions stay the
-    user's."""
-    findings = _blocking(findings)
+    """The findings an agent of `role` is handed (`findings_from`), one line each, word for
+    word: those for its role - or all of them where none is -, a suggestion marked so. What to
+    hand on is its opener's judgement."""
     mine = [f for f in findings if (f["role"] or "").casefold() == role.casefold()] or findings
     return "\n".join(
-        f"- {f['what']} | kind: {f['kind']} | role: {f['role'] or 'none'}" for f in mine
+        f"- {f['what']} | kind: {f['kind']} | role: {f['role'] or 'none'}"
+        + ("" if f.get("blocking", True) else " | suggestion")
+        for f in mine
     )
 
 

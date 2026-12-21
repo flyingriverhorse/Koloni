@@ -836,14 +836,23 @@ def test_a_git_remote_of_another_remote_or_a_read_is_as_before(line):
     assert harm_class(line, False) == "" and not standing_asked(line, False), line
 
 
-def test_an_agents_origin_change_is_a_card_in_the_turn_it_makes_it(judging, wait_run, pushed):
+@pytest.mark.parametrize("verdict", ["fine", "risky"])
+def test_an_agents_origin_change_is_judged_with_its_fact_in_the_turn_it_makes_it(
+    judging, wait_run, pushed, verdict
+):
+    # (0.2.1: no card - the judge is told the line sets the project's git config)
+    from app.judge.risk_judge import FACTS_HEAD
+
     line = f"git remote set-url origin {pushed.parent / 'other.git'}"
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
+    scripts = [Script([])] if verdict == "fine" else []
+    client, _lead, judge, executor = judging([cmd(line), text("left")], [said(verdict)], scripts)
     _, cid, run_id = go(client, pushed)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["command"] == line and asked["danger"].startswith("Names .git"), asked
-    assert judge.calls == [] and executor.started == []
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    facts = asked.split(FACTS_HEAD, 1)[1]
+    assert "it sets this project's git config (.git/config)" in facts, asked
+    assert ran["status"] == ("exited" if verdict == "fine" else "refused"), ran
+    assert len(executor.started) == (verdict == "fine")
 
 
 def test_a_branch_moved_between_the_yes_and_the_run_is_refused(
@@ -1328,14 +1337,13 @@ def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
     # it reaches the push question, not a card; any other git beyond its work there still asks)
     assert runner._branch_asks(ctx, line, True) == ""
     assert runner._branch_asks(ctx, "git stash", True), "a stash in its worktree is asked"
-    found = (harms(line, False), None)
     judged = partial(runner._risk_judged, exempt=False, cli=False)
-    why, record = client.portal.call(judged, ctx, line, ".", made.root, found)
+    record = client.portal.call(judged, ctx, line, ".", made.root)
     (asked,) = [one[0]["content"] for one in judge.calls]
     assert 'branch: "koloni/sub"' in asked and "the sub-agent's work" in asked, asked
     assert "in hand: yes - " in asked, asked  # (its worktree's branch is its own work, by making)
     if asks == "no":
-        assert why == "" and record["verdict"] == "refuse" and record["not_pushed"], record
+        assert record["verdict"] == "refuse" and record["not_pushed"], record
         assert "Do not try this push again in this answer" in record["told"]
         return
     tip = git(made.root, "rev-parse", "HEAD")
@@ -1384,7 +1392,7 @@ def test_a_copy_made_after_origin_was_re_pointed_in_the_answer_pushes_nothing(
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     line = "git push -u origin koloni/sub"
     judged = partial(runner._risk_judged, exempt=False, cli=False)
-    why, record = client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
+    record = client.portal.call(judged, ctx, line, ".", made.root)
     assert record["verdict"] == "refuse" and record["why"] == push_judge.CONFIG_MOVED, record
     assert judge.calls == [], "refused before the question"
     assert "koloni/sub" not in git(other, "branch", "--list")
@@ -1412,7 +1420,7 @@ def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     line = "git push -u origin old-work"
     judged = partial(runner._risk_judged, exempt=False, cli=False)
-    why, record = client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
+    record = client.portal.call(judged, ctx, line, ".", made.root)
     # (k-push-3 review: a copy pushes only its own branch - whatever HEAD was moved onto there)
     from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
 
@@ -1437,7 +1445,6 @@ def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Coder", tools=(), depth=1)
     monkeypatch.setattr(runner, "_works_in", lambda _ctx: "a")
-    found = (harms("git push", False), None)
     files = copies.Copy(pushed, pushed.parent / "files", {}, {}, {})
     for copy, cli, held in (
         (None, False, risk_judge_mixin.COPY_NOT_MADE),
@@ -1450,8 +1457,8 @@ def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
         else:
             monkeypatch.setitem(runner._copies, "a", copy)
         judged = partial(runner._risk_judged, exempt=True, cli=cli)
-        why, record = client.portal.call(judged, ctx, "git push", ".", pushed, found)
-        assert why == "" and record["why"] == held, record
+        record = client.portal.call(judged, ctx, "git push", ".", pushed)
+        assert record["why"] == held, record
         # (k-push-2 G106: a CLI's own push is told the way to send it - never "do not push
         # another way" beside it; a copy with no branch is a hold)
         told = push_judge.PUSH_AGAIN if cli else risk_judge_mixin.PUSH_HELD

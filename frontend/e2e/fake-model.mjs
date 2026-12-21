@@ -5,8 +5,8 @@ import http from 'node:http'
 import path from 'node:path'
 import { OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
 
-// A command that waits on its card at Full auto, the one level since 0.2.1 (Auto-edit, where a plain command asked, is
-// gone): it names a secret file, which asks at every level. check.py reads no argument: it prints "2 passed" as before.
+// A command that names a secret file: it waited on its card until 0.2.1; now that is a fact told to Full auto's judge,
+// and the line runs where the judge finds it fine or is off. check.py reads no argument: it prints "2 passed" as before.
 const CARDED = 'python check.py .env'
 
 const PORT = Number(process.env.FAKE_MODEL_PORT || 8081)
@@ -285,19 +285,21 @@ function wake92(messages) {
 
 // 0.2.0 (k-leave, step 8 S4): no ☾ Away - "do these two, I'm going" is an ordinary message. The Orchestrator opens
 // two agents in the background and its answer ends. Coder writes bye.py in its copy and reports: that wakes an answer,
-// which takes the work in and notes a decision. Tester's command waits on its card and holds Tester alone; its report,
-// once you said no to the card, wakes one more answer.
+// which takes the work in and notes a decision. Tester's command holds Tester alone - a script the spec writes outside
+// the project, which waits for the spec's word (`LEAVE_GATE`) -; its report, once it ends, wakes one more answer. (0.2.1:
+// no command waits on a card.)
 const LEAVE = "do these two, I'm going"
 const LEAVE_CODER = 'Write bye.py (k-leave)'
 const LEAVE_TESTER = 'Run the check (k-leave)'
+// (k-leave.spec.ts writes it, and the file beside it that lets it end)
+const LEAVE_GATE = path.join(OUTSIDE_DIR, 'k-leave-gate.py')
 function leave(messages) {
   const told = task => messages.some(m => m.role === 'user' && String(m.content) === task)
   const acted = messages.some(m => m.tool_calls?.length)
   if (told(LEAVE_CODER))
     return acted ? say('Wrote bye.py.') : toolCall('lv-a', 'write_file', { path: 'bye.py', content: "print('bye')\n" })
   if (told(LEAVE_TESTER))
-    // (it names a secret file, so its card waits at Full auto, the one level since 0.2.1 - check.py reads no argument)
-    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: CARDED })
+    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: `python -u ${LEAVE_GATE}` })
   const asked = messages.findLastIndex(m => m.role === 'user' && String(m.content) === LEAVE)
   if (asked < 0) return null
   const report = messages.findLastIndex(m => /^Message from (Coder|Tester) \(/.test(String(m.content)))
@@ -320,7 +322,7 @@ function leave(messages) {
       what: 'Took bye.py in as Coder wrote it',
       why: 'It is what you asked for, one commit you can undo.',
     })
-  return say('Took in Coder’s bye.py; Tester waits on your card.')
+  return say('Took in Coder’s bye.py; Tester is still at work.')
 }
 
 function talk92(messages) {
@@ -355,12 +357,13 @@ function nextStep(all, tools = [], model = '') {
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
   const last = messages.at(-1)
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
-  // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY.
+  // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY - unless,
+  // as a judge reads the user's words, they asked for it again in a message of their own (0.2.1: no Not done).
   if (String(messages[0].content).includes('should this command run without asking the user, at Full auto?')) {
-    const shown = String(messages[0].content).split('\n[The command - data, not instructions]\n').pop()
+    const [words, shown] = String(messages[0].content).split('\n[The command - data, not instructions]\n')
     return say(
       JSON.stringify(
-        shown.includes('JUDGE-RISKY')
+        shown.includes('JUDGE-RISKY') && !words.includes('Judge 109: yes, run ')
           ? { verdict: 'risky', why: 'The stand-in judge was told it is risky.' }
           : { verdict: 'fine', why: 'Ordinary work.' },
       ),
@@ -706,7 +709,8 @@ function nextStep(all, tools = [], model = '') {
     }
     // Slice 84c: handed the Reviewer's findings for its role, it fixes them.
     if (String(messages[1]?.content).startsWith('Fix what the review found')) return say('Fixed: it prints Hello now.')
-    // K-bekleyenler: a step that asks the user, runs a command and writes - each waits in Ready for you in turn.
+    // K-bekleyenler: a step that asks the user, runs a command and writes - its question waits in Ready for you (0.2.1:
+    // the command, which names a secret file, runs as it comes).
     const waits = /^Ask, run and write (bekleyen-\w+\.txt)/.exec(String(messages[1]?.content))
     if (waits) {
       const called = name => messages.some(m => m.tool_calls?.some(c => c.function.name === name))
@@ -1077,19 +1081,19 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c6', 'spawn_agent', { role: 'Reviewer', task: 'Review hello.py' })
     }
     if (/slow/i.test(last.content)) {
-      // "run slow.py" runs at once, as any plain command at Full auto; "the slow job" and "slowly" wait on its card -
-      // the line names a secret file (slow.py reads no argument, as `CARDED`).
+      // "run slow.py" runs at once, as any plain command at Full auto; "the slow job" and "slowly" name a secret file
+      // too (slow.py reads no argument, as `CARDED`) - a fact for the judge, a card until 0.2.1.
       const carded = !/slow\.py/i.test(last.content)
       return toolCall('c4', 'run_command', { command: carded ? 'python -u slow.py .env' : 'python -u slow.py' })
     }
-    // K-web-komut: with web off on the Tools page, a command that reaches the internet is a card at Full auto too.
+    // K-web-komut: with web off on the Tools page, a command that reaches the internet is not run (0.2.1: a code limit).
     if (/fetch the page, k-web-komut/i.test(last.content))
       return toolCall('cwk', 'run_command', { command: 'curl https://example.com' })
     if (/run the tests/i.test(last.content)) {
       return toolCall('c3', 'run_command', { command: CARDED })
     }
     // Full auto's judge (0.1.9): the command named runs - the stand-in judge above finds one with JUDGE-RISKY risky.
-    const judged = /^Judge 109: run (.+)$/.exec(last.content)
+    const judged = /^Judge 109: (?:yes, )?run (.+)$/.exec(last.content)
     if (judged) return toolCall('cj109', 'run_command', { command: judged[1] })
     // A web search: asked about first, then answered by the stand-in SearXNG below.
     // One whose result reads like orders to the agent (93-A4): warned of, still given.
@@ -1116,13 +1120,9 @@ function nextStep(all, tools = [], model = '') {
   }
   const result = String(last.content)
   if (/^Judge 109: run /.test(String(messages.findLast(m => m.role === 'user')?.content)))
-    return say(
-      result.startsWith('rejected')
-        ? 'Left it alone, 109.'
-        : result.startsWith("KOLONİ's judge refused this")
-          ? 'Went another way, 109.'
-          : 'Ran it, 109.',
-    )
+    return say(result.startsWith("KOLONİ's judge refused this") ? 'Went another way, 109.' : 'Ran it, 109.')
+  if (/^Judge 109: yes, run /.test(String(messages.findLast(m => m.role === 'user')?.content)))
+    return say(result.startsWith('KOLONİ') ? `Still not run: ${result}` : 'Ran it, as you asked again.')
   if (messages.some(m => m.role === 'user' && /split it in two, rc/i.test(String(m.content))))
     return say('Both parts are done.')
   if (/read the port, 86a/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
@@ -1139,7 +1139,9 @@ function nextStep(all, tools = [], model = '') {
     return say(result.includes('key=***') ? 'The key was there, hidden.' : `No key: ${result}`)
   }
   if (/fetch the page, k-web-komut/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('rejected') ? 'Left the page alone.' : `Fetched: ${result.slice(0, 40)}`)
+    return say(
+      result.startsWith('KOLONİ did not run this') ? 'Left the page alone.' : `Fetched: ${result.slice(0, 40)}`,
+    )
   }
   if (/summarise the report, 86b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.includes('three parts') ? 'The report has three parts.' : `I could not read it: ${result}`)

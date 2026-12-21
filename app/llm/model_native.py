@@ -75,7 +75,7 @@ from app.llm.model_session import (
 )
 from app.llm.raw import feed
 from app.shell.commands import _CLIMBS, only_looks
-from app.workspace import SCRATCH, far_or_device
+from app.workspace import far_or_device
 from app.workspace.views import DEVICES
 
 log = logging.getLogger(__name__)
@@ -1158,15 +1158,6 @@ class CodexNativeClient(CliStepClient):
             env = {**self._inherited(pass_env), **(planted or {}), **self._native_env(workdir)}
             if git_env:
                 env = {**env, **git_env(env)}
-            temp = Path(root) / SCRATCH
-            if codex and temp.is_dir():
-                # Its sandbox writes only in the folder it works in, not in %TEMP% - where
-                # Python's tempfile went ("No usable temporary directory"). The agents' scratch
-                # (made by `AgentRunner` before it looks at the folder) is there, and no look
-                # reads it. (A TEMP of the user's own for Codex comes after this: `_start`.)
-                # shortcut: that its commands are given these and its sandbox lets them write
-                # there is not measured live; measure it.
-                env = {**env, "TMP": str(temp), "TEMP": str(temp), "TMPDIR": str(temp)}
             instructions = (
                 "\n\n".join(m["content"] for m in messages if m["role"] == "system") + skills_told
             )
@@ -4404,7 +4395,7 @@ class CopilotNativeClient(CodexNativeClient):
     rules = NATIVE_RULES + (
         "\n\nTo change a file, use your own file tool: create and edit, or apply_patch where that "
         "is yours (KOLONİ's write_file / edit_file where you have them). A patch run as a shell "
-        "command (git apply, a patch piped into apply_patch in the shell) is asked about as a "
+        "command (git apply, a patch piped into apply_patch in the shell) is judged as a "
         "command, and may be refused."
     )
 

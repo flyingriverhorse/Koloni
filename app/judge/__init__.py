@@ -2,6 +2,7 @@
 `push_ask` and `preference_words` share). The gates are `app.agent.risk_judge_mixin.RiskJudgeMixin`
 (Full auto's judge) and `app.agent.judge_mixin.JudgeMixin` (the push question)."""
 
+import json
 import re
 from collections.abc import Iterator
 
@@ -20,6 +21,10 @@ HEADS = {
     "preferences": "The user's preferences",
     "rules": "This project's rules, as saved",
     "message": "The user's messages in this chat, newest first",
+    # (only where there is one: a chat with none is asked as measured - `sections`)
+    "answered": "The user's answers to the Orchestrator's questions and their words to an agent at "
+    "work, oldest first - each one JSON line: the question is the Orchestrator's words, the "
+    "answer and the words told are the user's",
 }
 # Where a sentence of the user's ends, for a quote that must be one whole (`push_ask`): `.` `!`
 # `?` `;` before a space - not after "e.g.", "i.e." or "vs.", whose tail is the same sentence. A
@@ -59,7 +64,7 @@ def sections(said: dict[str, list[str]]) -> str:
     """`said` under its heads, "(none)" for an empty one (Full auto's judge reads them so too)."""
     return "\n\n".join(
         f"[{HEADS[source]}]\n" + ("\n".join(f"- {one}" for one in said[source]) or "(none)")
-        for source in SOURCES
+        for source in (*SOURCES, *(["answered"] if said.get("answered") else []))
     )
 
 
@@ -130,6 +135,25 @@ def _units(text: str) -> list[tuple[str, str, str]]:
         for one in SENTENCE.split(LIST_MARK.sub("", line.strip()))
         if "`" not in one and (plain := _plain(one))
     ]
+
+
+# What a reader may break a line at, or JSON would print as `\uXXXX`: C0, DEL, C1 (NEL among them),
+# U+2028 and U+2029 (`as_json`). Shown as a space, a capped item cannot grow: every cap of the push
+# block full (commits, .github and secret-named files, made-from names, ten already gone) and the
+# user's "Push it." make 21,168 characters - 4,645 of it the fixed question -, the same with U+2028
+# fill as with ASCII; as `\uXXXX` it was 96,868 (k-push review 6). The largest case measured is
+# ~7,000. A question too long for the judge's model fails its request: "could not look".
+RAW = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def as_json(value: str | list[str]) -> str:
+    """`value` (a string, or a list of them) as JSON for a judge's question - every name, subject,
+    path and sentence the push question shows, and every value of a fact Full auto's judge is told
+    (`risk_judge.facts_block`): letters as they are, every character of `LINE_BREAK` and every C0 /
+    C1 control character a space, as the timeline shows them - none stands on a line of its own as
+    KOLONİ's, and none grows a capped item six times as `\\uXXXX` would (k-push review 6)."""
+    flat = [RAW.sub(" ", one) for one in value] if isinstance(value, list) else RAW.sub(" ", value)
+    return json.dumps(flat, ensure_ascii=False)
 
 
 def whole(text: str) -> str:

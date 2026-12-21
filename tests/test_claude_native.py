@@ -17,6 +17,7 @@ from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_spawn import reads_only, role_id, spawn
+from tests.turn_helpers import judge_says
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
 
@@ -177,21 +178,20 @@ def test_claude_code_asks_before_it_writes_and_the_user_approves(claude_app, wai
     assert [row["cost"] for row in client.get("/api/usage").json()["by_model"]] == [None]
 
 
-def test_a_command_that_reads_another_runs_bridge_file_waits_at_full_auto(
-    claude_app, wait_run, project_dir
+def test_a_command_that_reads_another_runs_bridge_file_is_judged_with_its_fact(
+    claude_app, wait_run, project_dir, monkeypatch
 ):
     # B-304: with that key it would call KOLONİ's tools as that run's agent.
     line = "Get-Content $env:TEMP\\koloni-cli-other\\bridge.json"
     client, provider, _ = claude_app(
         [{"tool": "Bash", "input": {"command": line}, "result": "{}"}, {"say": "Left it."}]
     )
+    asked = judge_says(monkeypatch, "refuse")
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"]) == ("proposed", line)
-    assert client.post(f"/api/commands/{asked['id']}/reject", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert [c["status"] for c in snap["commands"]] == ["refused"]
+    assert "secret" in asked.kinds(line)  # (where a run's key is kept: told as a secret)
 
 
 def test_a_rejected_write_is_not_made_and_claude_code_is_told(claude_app, wait_run, project_dir):
@@ -209,17 +209,14 @@ def test_a_rejected_write_is_not_made_and_claude_code_is_told(claude_app, wait_r
     assert verdict["behavior"] == "deny" and "declined" in verdict["message"]
 
 
-def test_a_command_of_its_own_waits_for_approval_and_is_recorded(claude_app, wait_run, project_dir):
+def test_a_command_of_its_own_runs_on_the_judges_fine_and_is_recorded(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    asked = judge_says(monkeypatch, "fine")
     client, provider, _ = claude_app([HARM_BASH, {"say": "Tests pass."}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"], asked["origin"]) == (
-        "proposed",
-        "rm -rf build",
-        "cli",
-    )
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
+    assert asked == ["rm -rf build"] and snap["commands"][0]["origin"] == "cli"
     done = snap["commands"][0]
     assert (done["status"], done["output"]) == ("exited", "removed")
     assert done["exit_code"] is None  # Claude Code does not say; nothing is made up
@@ -227,14 +224,13 @@ def test_a_command_of_its_own_waits_for_approval_and_is_recorded(claude_app, wai
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "succeeded")]
 
 
-def test_a_rejected_command_does_not_run(claude_app, wait_run, project_dir):
+def test_a_refused_command_does_not_run(claude_app, wait_run, project_dir, monkeypatch):
+    judge_says(monkeypatch, "refuse")
     client, provider, _ = claude_app([{**HARM_BASH, "write": ["ran.txt", "x"]}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert not (project_dir / "ran.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert [c["status"] for c in snap["commands"]] == ["refused"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
     assert claude_app.record()["asked"][0]["behavior"] == "deny"
 
@@ -881,7 +877,10 @@ def test_a_sub_agent_that_fails_or_is_stopped_says_so(claude_app, wait_run, proj
     assert (sub["status"], sub["result"]) == ("failed", "It broke.")
 
 
-def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(claude_app, wait_run, project_dir):
+def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    judge_says(monkeypatch, "fine")
     client, provider, _ = claude_app(
         [
             {**AGENT},
@@ -909,11 +908,8 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(claude_app, wait_r
             break
         time.sleep(0.02)
     calls = calls_by_name(snap)
-    # the command waits for the user, and already says whose it is
-    assert snap["commands"][0]["status"] == "proposed"
+    # the command says whose it is (0.2.1: on the judge's fine, it runs)
     assert calls["run_command"]["parent_call_id"] == calls["claude__Agent"]["id"]
-    assert calls["claude__Agent"]["status"] == "running"
-    client.post(f"/api/commands/{snap['commands'][0]['id']}/approve", json={})
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # one record for the sub-agent: the one leave was asked for

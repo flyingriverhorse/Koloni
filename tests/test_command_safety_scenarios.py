@@ -26,11 +26,12 @@ import pytest
 
 from app.db.models import AllowedCommand
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import approve, cmd
+from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_claude
+from tests.turn_helpers import judge_says
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 SECRET = "s3cr3t-value-ABCDEFGH"
@@ -46,7 +47,8 @@ def waiting(client, cid, count):
     raise AssertionError("the command never waited")
 
 
-def test_a_rule_never_covers_the_destructive_form(make_client, wait_run, project_dir):
+def test_a_rule_never_covers_the_destructive_form(make_client, wait_run, project_dir, monkeypatch):
+    asked = judge_says(monkeypatch, "fine")
     executor = ScriptedExecutor([Script(["ok\n"]), Script(["forced\n"]), Script(["gone\n"])])
     client, _ = make_client(
         [
@@ -68,20 +70,20 @@ def test_a_rule_never_covers_the_destructive_form(make_client, wait_run, project
         ).status_code
         == 201
     )
-    first = waiting(client, cid, 1)[0]
-    # (R118: the record carries the card's reason for a push too, once `danger` alone)
-    assert first["suggested_prefix"] == "" and "sends work off" in first["danger"]
-    approve(client, first["id"], remember=True)
-
-    forced = waiting(client, cid, 2)[1]  # the rule `git push` is there, and it still asks
-    assert forced["suggested_prefix"] == "" and "remote" in forced["danger"]
-    approve(client, forced["id"])
-    removed = waiting(client, cid, 3)[2]
-    assert removed["suggested_prefix"] == "" and "Deletes" in removed["danger"]
-    approve(client, removed["id"])
     snap = wait_run(client, cid, run_id)
+    # (0.2.1: the delete goes to the judge, the rule there or not - a push to the push question,
+    # never the risk judge's; R118: each record says its harm)
+    assert asked == ["rm -rf build"]
+    first, forced, removed = snap["commands"]
+    assert first["suggested_prefix"] == "" and "sends work off" in first["danger"]
+    assert forced["suggested_prefix"] == "" and "remote" in forced["danger"]
+    assert removed["suggested_prefix"] == "" and "Deletes" in removed["danger"]
     assert [r["prefix"] for r in snap["allowed_commands"]] == ["git push"]
-    assert [c["status"] for c in snap["commands"]] == ["exited"] * 3
+    # (the pushes went the push question's way, the rule never read: no repository here, so it
+    # held them - `not_pushed`; the delete ran on the judge's "fine")
+    assert [c["status"] for c in snap["commands"]] == ["refused", "refused", "exited"]
+    assert first["judged"]["not_pushed"] and forced["judged"]["not_pushed"]
+    assert removed["judged"]["verdict"] == "fine" and len(executor.started) == 1
 
 
 def test_such_a_rule_cannot_be_put_on_the_list_by_hand(make_client, project_dir):
@@ -98,24 +100,26 @@ def test_such_a_rule_cannot_be_put_on_the_list_by_hand(make_client, project_dir)
 
 
 @pytest.mark.parametrize("line", ["type .env", "Get-Content -Path config/.env", "cat id_rsa"])
-def test_a_command_naming_a_secret_file_is_asked_in_full_auto_too(
-    make_client, wait_run, project_dir, line
+def test_a_command_naming_a_secret_file_is_judged_with_its_fact_in_full_auto_too(
+    make_client, wait_run, project_dir, line, monkeypatch
 ):
+    judged = judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     client, model = make_client([cmd(line), text("Understood.")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert "secret" in asked["danger"] and asked["suggested_prefix"] == ""
-    assert client.post(f"/api/commands/{asked['id']}/reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
+    (asked,) = snap["commands"]
+    assert "secret" in asked["danger"] and asked["suggested_prefix"] == ""
+    assert judged.kinds(line) == ["secret"] and asked["status"] == "refused"
     assert executor.started == [] and snap["tool_calls"][0]["status"] == "denied"
 
 
-def test_a_rule_naming_a_secret_file_still_leaves_its_command_asked(
-    make_client, wait_run, project_dir
+def test_a_rule_naming_a_secret_file_still_leaves_its_command_judged(
+    make_client, wait_run, project_dir, monkeypatch
 ):
     """B-206: a rule stored for `type .env` before slice 90 (none can be written now) does not
-    skip its card; nor is "Always run" offered for it."""
+    skip the judge; nor is "Always run" offered for it."""
+    judge_says(monkeypatch, "refuse")
     executor = ScriptedExecutor([])
     client, _ = make_client([cmd("type .env"), text("Understood.")], executor=executor)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -126,11 +130,9 @@ def test_a_rule_naming_a_secret_file_still_leaves_its_command_asked(
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"}).json()[
         "run"
     ]["id"]
-    asked = waiting(client, cid, 1)[0]
+    (asked,) = wait_run(client, cid, run_id)["commands"]
     assert "secret" in asked["danger"] and asked["suggested_prefix"] == ""
-    assert client.post(f"/api/commands/{asked['id']}/reject").json()["status"] == "rejected"
-    wait_run(client, cid, run_id)
-    assert executor.started == []
+    assert asked["status"] == "refused" and executor.started == []
 
 
 def test_an_ordinary_command_still_runs_unasked_in_full_auto(make_client, wait_run, project_dir):
@@ -141,16 +143,15 @@ def test_an_ordinary_command_still_runs_unasked_in_full_auto(make_client, wait_r
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-def test_claude_codes_own_bash_naming_a_secret_file_is_asked_in_full_auto_too(
-    claude_app, wait_run, project_dir
+def test_claude_codes_own_bash_naming_a_secret_file_is_judged_in_full_auto_too(
+    claude_app, wait_run, project_dir, monkeypatch
 ):  # noqa: F811
+    judge_says(monkeypatch, "refuse")
     bash = {"tool": "Bash", "input": {"command": "cat .env"}, "result": "x"}
     client, provider, _ = claude_app([bash, {"say": "done"}])
     cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = waiting(client, cid, 1)[0]
+    (asked,) = wait_run(client, cid, run_id)["commands"]
     assert asked["origin"] == "cli" and "secret" in asked["danger"]
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
     assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
 
 

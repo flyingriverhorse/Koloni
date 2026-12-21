@@ -1,11 +1,11 @@
 """B-413 (REA's R219-R220, PLAN-T112-05: three teams, a room, messages between leads; the
 Orchestrator ended on `step_limit` after the work was in the project): it had the app's 25 and
 B-398's 8 for each led team - 49 - and spent them on its own work no count per team covers, with
-no Continue card at depth 0. (Teams went in 0.2.1; the Orchestrator's long turn is checked alone.) The Orchestrator now counts no steps of its own, anywhere: its loop
-guard stops it (the same failure `signs.STOP_AT` times, `signs.IDLE_STOP` calls in a row that
-bring nothing new), and the tokens and money the user set still hold (no agent counts steps
-since 0.2.0). In a turn
-the user started the guard asks on a card; elsewhere it ends with why, and a To-do run goes on."""
+no Continue card at depth 0. (Teams went in 0.2.1; the Orchestrator's long turn is checked
+alone.) No agent counts steps (since 0.2.0), and since 18 Dec 2026 KOLONİ stops none for repeating
+itself either: what it counts (the same failure `signs.AGAIN_AT` times, `signs.IDLE_AT` calls in a
+row that bring nothing new) is told to the agent and its opener as a fact; the tokens and money
+the user set, and Stop, hold it."""
 
 import asyncio
 import json
@@ -16,14 +16,13 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.toolbox.web
-from app.agent.limits_mixin import CIRCLING_WAIT
+from app.agent.limits_mixin import AGENT_NUDGE, OPENER_TOLD
 from app.config import load_settings
 from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import answer_question, asks_user, scaled
 from tests.fakes import ScriptedModel
-from tests.kept_helpers import agent, answer, asked
+from tests.kept_helpers import agent
 from tests.keyed import TestClient
 from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
@@ -31,17 +30,17 @@ from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claim_scenarios import write
-from tests.test_parallel import SPAWN_BOTH, until
+from tests.test_parallel import SPAWN_BOTH
 from tests.test_spawn import begin, call, spawn, step
 from tests.turn_helpers import HeldClock, fire, lead_timers
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-CIRCLES = f"{signs.CIRCLING}{signs.IDLE.format(count=signs.IDLE_STOP)}"
-LOOP = signs.IDLE_STOP + 1  # (the first call is new; the next IDLE_STOP repeat it)
-NUDGE = (
-    "KOLONİ: you seem to go round in circles: list_dir again and again, with the same "
-    "result, and nothing moved in between. Try a different approach, or report what you "
-    "did and end."
+IDLE = signs.IDLE.format(count=signs.IDLE_AT)
+LOOP = signs.IDLE_AT + 1  # (the first call is new; the next IDLE_AT repeat it)
+NUDGE = AGENT_NUDGE.format(why=IDLE)
+SAME_ERROR = (
+    "with the same arguments and the same error, with no change of this turn on record and no "
+    "command of its own succeeding in between."
 )
 
 
@@ -108,31 +107,19 @@ def test_a_session_orchestrator_takes_60_steps_and_ends(settings_env, wait_run, 
 # --- going round in circles ----------------------------------------------------------------------
 
 
-def test_a_looping_orchestrator_is_told_once_then_asked_on_a_card_go_on_then_stop_here(
+def test_a_looping_orchestrator_is_told_once_and_goes_on_with_no_card_and_no_stop(
     make_client, wait_run, project_dir
 ):
-    client, model = make_client(
-        [*circles(LOOP), *circles(LOOP, LOOP), *circles(LOOP, 2 * LOOP), text("never said")]
-    )
-    clock = client.app.state.runner.call_later = HeldClock()
-    cid, run_id = begin(client, project_dir, mode="full_auto")  # (the user's, at Full auto too)
-    card = asked(until(client, cid, asked, timeout=20))
-    # the first time it was told, and went on; the card is the second time
-    assert len(model.calls) == 2 * LOOP and NUDGE in str(model.calls[LOOP])
-    assert card["question"].startswith(
-        "The Orchestrator has no step limit, and it seems to go round in circles: its last 10 "
-        "calls each repeated one it had made, with the same result"
-    )
-    assert card["options"] == ["Go on", "Stop here"]
-    (timer,) = lead_timers(clock, CIRCLING_WAIT)
-    answer(client, card, "Go on")  # (in time: its counts start again, and no second nudge)
-    card = asked(
-        until(client, cid, lambda s: (q := asked(s)) and q["id"] != card["id"], timeout=20)
-    )
-    assert timer.cancelled and len(model.calls) == 3 * LOOP
-    answer(client, card, "Stop here")
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", CIRCLES)
+    # (18 Dec 2026: the count stays a fact, the stop goes - no card, the user has Stop)
+    client, model = make_client([*circles(3 * LOOP), text("I could not find it")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert (snap["runs"][0]["status"], snap["questions"]) == ("completed", []), snap["runs"]
+    assert len(model.calls) == 3 * LOOP + 1
+    # told once, with its 11th call's result: never again however long it goes on
+    assert NUDGE in str(model.calls[LOOP]) and NUDGE not in str(model.calls[LOOP - 1])
+    assert str(model.calls[-1]).count(NUDGE) == 1
+    assert agent(snap, "Lead")["sign"]["text"].startswith("list_dir returned the same result")
 
 
 def test_told_once_it_finds_another_way_and_ends_with_no_card(make_client, wait_run, project_dir):
@@ -143,100 +130,16 @@ def test_told_once_it_finds_another_way_and_ends_with_no_card(make_client, wait_
     assert NUDGE in str(model.calls[LOOP])
 
 
-def test_nobody_answering_ends_the_turn_with_its_work_and_a_report_and_the_next_message_runs(
-    make_client, wait_run, project_dir
-):
-    wrote = step(call("write_file", {"path": "notes.txt", "content": "done"}, "w1"))
-    client, _model = make_client(
-        [
-            wrote,
-            *circles(LOOP),
-            *circles(LOOP, LOOP),
-            text("never said"),
-            text("the next one, done"),
-        ]
-    )
-    clock = client.app.state.runner.call_later = HeldClock()
-    cid, run_id = start_in_mode(client, project_dir, "full_auto")  # (the Lead writes itself)
-    card = asked(until(client, cid, asked, timeout=20))
-    queued = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "and then?"}, headers=OWN
-    )
-    assert queued.status_code in (200, 201, 202), queued.text
-    (timer,) = lead_timers(clock, CIRCLING_WAIT)
-    fire(client, timer)  # (ten minutes, and nobody answered)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    first = next(r for r in snap["runs"] if r["id"] == run_id)
-    # its work landed, so it is completed - not cancelled: what waits behind it goes on
-    assert (first["status"], first["error"]) == ("completed", None)
-    assert (project_dir / "notes.txt").read_text() == "done"
-    assert next(q for q in snap["questions"] if q["id"] == card["id"])["answer"] == (
-        "No answer in 10 minutes"
-    )
-    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert (
-        "No answer in 10 minutes: the Orchestrator's answer ended here, its work kept. It had "
-        "opened 0 agents and changed 1 file in the project; it got stuck repeating "
-        "list_dir."
-    ) in said
-    later = until(client, cid, lambda s: len(s["runs"]) == 2 and s, timeout=20)
-    assert wait_run(client, cid, later["runs"][-1]["id"], timeout=20)["runs"][-1]["status"] == (
-        "completed"
-    )
-
-
-def test_the_card_that_it_seems_stuck_is_told_on_the_desktop(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    shown = []
-    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.toolbox.web, "desktop", lambda title, said: shown.append(said))
-    client, _model = make_client([*circles(LOOP), *circles(LOOP, LOOP), text("never said")])
-    client.headers.update(OWN)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}).status_code == 200
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    card = asked(until(client, cid, asked, timeout=20))
-    until(client, cid, lambda _s: shown, timeout=20)
-    assert shown == [
-        "The Orchestrator seems stuck: it repeated list_dir with the same result. "
-        "Go on or Stop here in the chat; with no answer in 10 minutes its answer "
-        "ends, its work kept."
-    ]
-    answer(client, card, "Stop here")
-    wait_run(client, cid, run_id, timeout=20)
-
-
-def test_stopped_after_the_turns_work_is_in_the_project_the_turn_is_completed(
-    make_client, wait_run, project_dir
-):
-    # (the live B-413: the work was in the project, and the turn ended red)
-    wrote = step(call("write_file", {"path": "notes.txt", "content": "done"}, "w1"))
-    client, _model = make_client([wrote, *circles(LOOP), *circles(LOOP, LOOP), text("never said")])
-    cid, run_id = start_in_mode(client, project_dir, "full_auto")  # (the Lead writes itself)
-    answer(client, asked(until(client, cid, asked, timeout=20)), "Stop here")
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (project_dir / "notes.txt").read_text() == "done"
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
-    assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
-        f"The Orchestrator ended after this answer's work was in the project: {CIRCLES}"
-    ]
-
-
-def test_the_same_failure_five_times_stops_it_too(make_client, wait_run, project_dir):
+def test_the_same_failure_five_times_is_told_too(make_client, wait_run, project_dir):
     gone = [
-        step(call("read_file", {"path": "gone.py"}, f"g{i}")) for i in range(2 * signs.STOP_AT)
-    ]  # (told once, then the card)
-    client, _model = make_client([*gone, text("never said")])
+        step(call("read_file", {"path": "gone.py"}, f"g{i}")) for i in range(2 * signs.AGAIN_AT)
+    ]
+    client, model = make_client([*gone, text("gone.py is not there")])
     cid, run_id = begin(client, project_dir)
-    card = asked(until(client, cid, asked, timeout=20))
-    assert "read_file failed 5 times with the same arguments and the same error" in card["question"]
-    answer(client, card, "Stop here")
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
+    assert (snap["runs"][0]["status"], snap["questions"]) == ("completed", [])
+    said = AGENT_NUDGE.format(why=f"read_file failed 5 times {SAME_ERROR}")
+    assert said in str(model.calls[signs.AGAIN_AT]), model.calls[signs.AGAIN_AT]
 
 
 # --- a To-do run: the task is blocked with why, and the next one runs -----------------------------
@@ -260,6 +163,21 @@ def test_what_counts_as_a_repeat():
     counts.wrote_to(to_lead)  # (to the same one again: none)
     counts.heard("list_dir", "{}", "hello.py")
     assert counts.idle == 1
+
+
+def test_the_same_answered_question_again_is_a_repeat_counted_as_any():
+    # (the review's S1: "You asked this N times" differed each time - no sign, and every ask new)
+    from app.agent.questions_mixin import ASKED_AGAIN
+
+    counts, args, said = signs.Counts(), '{"question": "Which db?"}', []
+    for n in range(3, 12):  # (from the third ask, told the answer stands)
+        out = ASKED_AGAIN.format(answer='"sqlite"')
+        found = counts.failed("ask_user", args, out)
+        said.append((counts.heard("ask_user", args, out, step=n), counts.idle, found))
+    assert [new for new, _idle, _found in said] == [True] + [False] * 8
+    assert [idle for _new, idle, _found in said] == list(range(9))
+    assert said[2][2]["count"] == signs.SIGN_AT and said[2][2]["kind"] == "same_failure"
+    assert counts.going_round(said[4][2]).startswith("ask_user failed 5 times")
 
 
 def test_heard_says_whether_a_call_is_new():
@@ -335,14 +253,16 @@ def test_its_own_change_starts_its_counts_again(make_client, wait_run, project_d
     assert agent(snap, "Coder")["sign"] is None, agent(snap, "Coder")["sign"]
 
 
-# --- a sub-agent going round in circles: told once, then stopped; its opener hears why (0.1.11) ---
+# --- a sub-agent going round in circles: told once, never stopped; its opener told (18 Dec) ------
 
 
 def told(tool):
-    return (
-        f"KOLONİ: you keep repeating {tool} and nothing has changed between the calls. Try "
-        "another way, or write your report and end."
-    )
+    """The word to an agent that goes on repeating `tool`, as far as it names it."""
+    return f"KOLONİ counted of your work: {tool}"
+
+
+def opener_told(why, name="Coder"):
+    return OPENER_TOLD.format(name=name, why=why)
 
 
 def fails(n):  # (the same failing call, n times)
@@ -359,44 +279,60 @@ def lead_heard(model):
     return [m["content"] for m in model.calls_of["Lead"][1] if m["role"] == "tool"][0]
 
 
-def test_a_circling_sub_agent_is_told_once_then_stopped_and_its_lead_hears_why(
+def test_a_circling_sub_agent_is_told_once_and_goes_on_its_opener_told_the_counts(
     make_client, wait_run, project_dir
 ):
     client, model, cid, run_id = coder_circling(
-        make_client, project_dir, {"Coder": [*fails(2 * signs.STOP_AT), text("never said")]}
+        make_client,
+        project_dir,
+        {"Coder": [*fails(3 * signs.AGAIN_AT), text("gone.py is not there")]},
     )
     snap = wait_run(client, cid, run_id, timeout=30)
     coder = agent(snap, "Coder")
     seen = model.calls_of["Coder"]
-    # told with its 5th call's result, not before; stopped at its 10th, as KOLONİ's own stop -
-    # then its last step, with no tools (0.1.11, `_last_step`)
-    assert told("read_file") in str(seen[signs.STOP_AT]), seen[signs.STOP_AT]
-    assert told("read_file") not in str(seen[signs.STOP_AT - 1])
-    assert len(seen) == 2 * signs.STOP_AT + 1, len(seen)
-    assert coder["status"] == "failed", coder
-    assert coder["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times"), coder["error"]
-    # no card, no line of KOLONİ's in the chat: its opener hears it, and the turn goes on
+    # told with its 5th call's result, not before, and once; never stopped
+    assert told("read_file") in str(seen[signs.AGAIN_AT]), seen[signs.AGAIN_AT]
+    assert told("read_file") not in str(seen[signs.AGAIN_AT - 1])
+    assert str(seen[-1]).count(told("read_file")) == 1
+    assert len(seen) == 3 * signs.AGAIN_AT + 1, len(seen)
+    assert (coder["status"], coder["error"]) == ("completed", None), coder
+    # its opener told once, at the fifth, as the agent is - no card, no line
+    lead = str(model.calls_of["Lead"][1])
+    assert opener_told(f"read_file failed {signs.AGAIN_AT} times {SAME_ERROR}") in lead, lead
+    assert lead.count(opener_told("")) == 1, lead
     assert snap["questions"] == []
-    assert not [m for m in snap["messages"] if m["role"] == "koloni" and "circles" in m["content"]]
-    heard = lead_heard(model)
-    assert heard.startswith(
-        "Coder failed: stopped going round in circles: read_file failed 5 times"
-    )
+    assert lead_heard(model).startswith("Coder finished.")
     assert snap["runs"][0]["status"] == "completed"
-    assert "the Coder could not" in [m["content"] for m in snap["messages"]]
 
 
-def test_ten_calls_that_bring_nothing_new_stop_a_sub_agent_too(make_client, wait_run, project_dir):
+def test_streaks_of_three_between_its_own_changes_tell_the_opener_nothing(
+    make_client, wait_run, project_dir
+):
+    # (the review's S2: told at each sign reached, a growing log or a test failing again after
+    # each edit gave its opener a note every third call - now only the word at the fifth is)
+    streaks = [
+        part for i in range(4) for part in (*fails(signs.SIGN_AT), step(write(f"a{i}.txt", str(i))))
+    ]
+    client, _model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*streaks, text("gone.py is not there")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    notes = [m for m in snap["messages"] if m["content"].startswith(opener_told(""))]
+    assert notes == [], notes
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+
+
+def test_ten_calls_that_bring_nothing_new_are_told_too(make_client, wait_run, project_dir):
     client, model, cid, run_id = coder_circling(
         make_client,
         project_dir,
-        {"Coder": [*circles(LOOP), *circles(LOOP, LOOP), text("never said")]},
+        {"Coder": [*circles(LOOP), *circles(LOOP, LOOP), text("found nothing")]},
     )
     snap = wait_run(client, cid, run_id, timeout=30)
     seen = model.calls_of["Coder"]
-    assert told("list_dir") in str(seen[LOOP]) and len(seen) == 2 * LOOP + 1, len(seen)  # (+ last)
-    assert (agent(snap, "Coder")["status"], agent(snap, "Coder")["error"]) == ("failed", CIRCLES)
-    assert lead_heard(model).startswith(f"Coder failed: {CIRCLES}")
+    assert NUDGE in str(seen[LOOP]) and len(seen) == 2 * LOOP + 1, len(seen)
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+    assert opener_told(IDLE) in str(model.calls_of["Lead"][1])
     assert snap["runs"][0]["status"] == "completed"
 
 
@@ -407,37 +343,33 @@ def test_told_once_a_sub_agent_that_finds_another_way_ends_its_work(
         make_client, project_dir, {"Coder": [*circles(LOOP), *looks(3), text("found it")]}
     )
     snap = wait_run(client, cid, run_id, timeout=30)
-    assert told("list_dir") in str(model.calls_of["Coder"][LOOP])
+    assert NUDGE in str(model.calls_of["Coder"][LOOP])
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
     assert snap["runs"][0]["status"] == "completed"
 
 
-def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes_on(
-    make_client, wait_run, project_dir
-):
-    # (a To-do task's turn: nobody may be there, and no card is asked of a sub-agent anyway)
+def test_an_unattended_turns_sub_agent_is_not_stopped_either(make_client, wait_run, project_dir):
+    # (a To-do task's turn: nobody may be there - its sub-agent is told all the same, never
+    # stopped for repeating; the turn's own clocks still hold it)
     client, model = make_client(
         {
             "Lead": [spawn("Coder"), text("one done"), text("never said")],
-            "Coder": [*fails(2 * signs.STOP_AT), text("never said")],
+            "Coder": [*fails(2 * signs.AGAIN_AT), text("gone.py is not there")],
         }
     )
     pid, _ = backlog_setup(client, project_dir, "one")
     assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
     auto(client, pid, True)
-    assert (
-        worked(client, wait_run, pid, "one")["status"] == "review"
-    )  # (a Try again's turn ended: its task waits at done?)
+    assert worked(client, wait_run, pid, "one")["status"] == "review"
     cid, _run_id = first_run(client, pid)
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
-    # (and its last step: 0.1.11)
-    assert len(model.calls_of["Coder"]) == 2 * signs.STOP_AT + 1 and snap["questions"] == []
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+    assert len(model.calls_of["Coder"]) == 2 * signs.AGAIN_AT + 1 and snap["questions"] == []
 
 
 class Repeating(ScriptedModel):
-    """A CLI session for every agent: the Lead opens a Coder, and once it is back answers with
-    what it heard of it; the Coder makes the same call up to 20 times - a read of `path` (one
+    """A CLI session for every agent: the Lead opens a Coder, and once it is back (finished or
+    failed) answers with what it heard of it; the Coder makes the same call up to 20 times - a read of `path` (one
     not there fails), each after the message `says` where there is one."""
 
     session = True
@@ -468,7 +400,8 @@ class Repeating(ScriptedModel):
                 self.coder.append(said)
             await on_text("never said")
             return done
-        if not self.lead_heard and "Coder" in str(messages[1:]) and "failed" in str(messages[1:]):
+        back = "Coder finished" in str(messages[1:]) or "Coder failed" in str(messages[1:])
+        if not self.lead_heard and back:
             self.lead_heard = str(messages)
             await on_text("the Coder could not")
             return done
@@ -477,7 +410,7 @@ class Repeating(ScriptedModel):
         return done
 
 
-def test_a_session_cli_sub_agent_is_stopped_at_its_next_koloni_call(
+def test_a_session_cli_sub_agent_is_told_with_its_koloni_calls_result_and_goes_on(
     settings_env, wait_run, project_dir
 ):
     cli = Repeating()
@@ -487,13 +420,12 @@ def test_a_session_cli_sub_agent_is_stopped_at_its_next_koloni_call(
         client.headers["Origin"] = OWN["Origin"]
         cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
         snap = wait_run(client, cid, run_id, timeout=30)
-    # told with its 5th call's result; its 10th call's carries its last step's word (0.1.11), and
-    # its next call ends it there, not run
-    assert told("read_file") in cli.coder[signs.STOP_AT - 1], cli.coder
-    assert len(cli.coder) == 2 * signs.STOP_AT, cli.coder
-    coder = agent(snap, "Coder")
-    assert (coder["status"], coder["error"].startswith(signs.CIRCLING)) == ("failed", True), coder
-    assert "stopped going round in circles: read_file failed 5 times" in cli.lead_heard
+    # told with its 5th call's result, once; all its 20 calls run
+    assert told("read_file") in cli.coder[signs.AGAIN_AT - 1], cli.coder
+    assert sum(told("read_file") in one for one in cli.coder) == 1, cli.coder
+    assert len(cli.coder) == 20, cli.coder
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")
+    assert opener_told(f"read_file failed {signs.AGAIN_AT} times") in cli.lead_heard
     assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
 
 
@@ -515,12 +447,12 @@ def test_the_same_message_counts_and_anything_new_starts_it_again():
     assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
     assert [counts.said(empty) for empty in ("", "  \n")] == [None, None]  # (never counted)
     assert counts.said("Something else.") is None  # (another message: a row of its own)
-    for _ in range(signs.STOP_AT - 1):
+    for _ in range(signs.AGAIN_AT - 1):
         counts.said("Something else.")
     assert counts.going_round(None) == "it wrote the same message 5 times with nothing new between."
 
 
-def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_stopped(
+def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_told(
     settings_env, wait_run, project_dir
 ):
     cli = Repeating("Let me check the file.", "hello.py")
@@ -531,16 +463,12 @@ def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_stopped(
         cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
         snap = wait_run(client, cid, run_id, timeout=30)
     # (its first read is new: the five in a row are its 2nd to 6th messages; told with the 6th
-    # call's result, its counts start again, and the same comes once more: stopped at the 12th,
-    # whose result carries its last step's word - its 13th call ends it)
-    assert told("read_file") in cli.coder[5] and told("read_file") not in cli.coder[4], cli.coder
-    assert len(cli.coder) == 12, cli.coder
-    coder = agent(snap, "Coder")
-    assert (coder["status"], coder["error"]) == (
-        "failed",
-        f"{signs.CIRCLING}it wrote the same message 5 times with nothing new between.",
-    ), coder
-    assert "Coder failed: stopped going round in circles: it wrote the same" in cli.lead_heard
+    # call's result, once - and all its 20 calls run)
+    said = "it wrote the same message 5 times with nothing new between."
+    assert AGENT_NUDGE.format(why=said) in cli.coder[5], cli.coder
+    assert sum(AGENT_NUDGE.format(why=said) in one for one in cli.coder) == 1, cli.coder
+    assert len(cli.coder) == 20, cli.coder
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
     assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
 
 
@@ -564,39 +492,15 @@ def test_the_same_words_before_different_work_are_not_a_loop(make_client, wait_r
 # --- the review's findings ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("how", ["stop_here", "nobody_answers"])
-def test_its_end_after_work_landed_waits_for_nothing_and_asks_nothing_more(
-    make_client, wait_run, project_dir, how
-):
-    # (nothing resets its counts, so a second card would come)
-    wrote = step(call("write_file", {"path": "notes.txt", "content": "done"}, "w1"))
-    client, model = make_client(
-        [wrote, *circles(LOOP), *circles(LOOP, LOOP), *circles(5, 50), text("never said")]
-    )
-    clock = client.app.state.runner.call_later = HeldClock()
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    card = asked(until(client, cid, asked, timeout=20))
-    calls = len(model.calls)
-    if how == "stop_here":
-        answer(client, card, "Stop here")
-    else:
-        fire(client, lead_timers(clock, CIRCLING_WAIT)[0])
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert len(model.calls) == calls and len(snap["questions"]) == 1
-    assert snap["runs"][0]["status"] == "completed"
-    assert len([m for m in snap["messages"] if m["role"] == "koloni"]) == 1  # (one line of it)
-
-
 def test_the_same_command_again_and_again_is_going_round(make_client, wait_run, project_dir):
     # (a command that succeeded is no move: it is judged by what it said)
     command = "cd" if sys.platform == "win32" else "pwd"
-    runs = [step(call("run_command", {"command": command}, f"r{i}")) for i in range(3 * LOOP)]
-    client, _model = make_client([*runs, text("never said")])
+    runs = [step(call("run_command", {"command": command}, f"r{i}")) for i in range(2 * LOOP)]
+    client, model = make_client([*runs, text("the same each time")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    card = asked(until(client, cid, asked, timeout=60))
-    assert "run_command" in card["question"] or "repeated" in card["question"]
-    answer(client, card, "Stop here")
-    assert wait_run(client, cid, run_id, timeout=20)["runs"][0]["status"] == "failed"
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert (snap["runs"][0]["status"], snap["questions"]) == ("completed", [])
+    assert "KOLONİ counted of your work: its last 10 calls each repeated" in str(model.calls[-1])
 
 
 def test_the_unattended_limits_are_settings_of_the_app(client):
@@ -905,14 +809,17 @@ def test_with_no_ceiling_a_todo_tasks_turn_has_none(
 class Round(ScriptedModel):
     """A CLI session for every agent of a To-do run: the Lead's first opens a Coder and ends;
     the Coder makes one call, waits for the test (`go`), makes `more` calls - the same as its
-    first, or each another - then says nothing more, with nothing open: idle."""
+    first, or each another - then says nothing more, with nothing open: idle. `asks`: each call is
+    the same question instead, asked three times before the wait (twice for its answer, once told
+    it stands), so that every one after it is told the same."""
 
     session = True
 
-    def __init__(self, same, more=4):
+    def __init__(self, same, more=4, asks=False):
         super().__init__([])
-        self.same, self.more, self.leads = same, more, 0
+        self.same, self.more, self.leads, self.asks = same, more, 0, asks
         self.first, self.go, self.done = threading.Event(), threading.Event(), threading.Event()
+        self.said: list[str] = []
 
     async def run_session(
         self,
@@ -931,27 +838,34 @@ class Round(ScriptedModel):
                 await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "look"}))
             await on_text("done")
             return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
-        await call_tool("list_dir", "{}")
+        asked = ("ask_user", json.dumps({"question": "Which db?", "options": []}))
+        for _ in range(3 if self.asks else 1):
+            await call_tool(*(asked if self.asks else ("list_dir", "{}")))
         self.first.set()
         while not self.go.is_set():
             await asyncio.sleep(0.01)
         for i in range(self.more):
+            if self.asks:
+                self.said.append((await call_tool(*asked))[1])
+                continue
             await call_tool("list_dir", "{}" if self.same else json.dumps({"path": f"n{i}"}))
         self.done.set()
         await asyncio.sleep(3600)
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
-@pytest.mark.parametrize("same", [True, False])
+@pytest.mark.parametrize("same", [True, False, "asks"])
 def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
     settings_env, project_dir, wait_run, same
 ):
+    # ("asks": the same answered question again and again - told the answer stands in the same
+    # words each time, so it moves nothing, and its count is told at the fifth: the review's S1)
     from datetime import timedelta
 
     from app.agent.limits_mixin import NO_PROGRESS
     from app.db.models import now
 
-    model = Round(same)
+    model = Round(bool(same), more=8 if same == "asks" else 4, asks=same == "asks")
     with TestClient(
         create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
     ) as client:
@@ -974,6 +888,9 @@ def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
                 r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
             )
             assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+            if same == "asks":  # (told once, with the 5th repeat of the same words: the 7th ask)
+                told = [i for i, said in enumerate(model.said) if "KOLONİ counted of your" in said]
+                assert told == [3], model.said
         else:  # (each brought something new: its clock starts again)
             snap = client.get(f"/api/conversations/{cid}").json()
             run = next(r for r in snap["runs"] if r["id"] == run_id)
@@ -1043,7 +960,7 @@ def test_a_sub_agents_own_clock_keeps_no_unattended_turn_alive(
 def test_a_sub_agents_change_still_starts_the_orchestrators_counts_again(
     make_client, wait_run, project_dir
 ):
-    # (the Orchestrator's guard as it was: a change of its turn is a move for it - the review's P2)
+    # (a change of its turn is a move for the Orchestrator - the review's P2)
     from app.db.models import Agent, FileChange
     from app.llm.model_client import ToolCallRequest
 
@@ -1059,7 +976,7 @@ def test_a_sub_agents_change_still_starts_the_orchestrators_counts_again(
         kid_id = kid.id
     ctx = SimpleNamespace(agent_id=lead, run_id=run_id, cid=cid, depth=0, answering=False)
     look = ToolCallRequest("x", "read_file", '{"path": "gone.py"}')
-    for n in range(signs.STOP_AT):
+    for n in range(signs.AGAIN_AT):
         with runner._factory() as session:  # (its Coder's change lands between each)
             session.add(
                 FileChange(
@@ -1073,8 +990,9 @@ def test_a_sub_agents_change_still_starts_the_orchestrators_counts_again(
                 )
             )
             session.commit()
-        runner._counted(ctx, "x", look, "failed", "no such file: gone.py")
-    assert lead not in runner._stuck, runner._stuck
+        said = runner._counted(ctx, "x", look, "failed", "no such file: gone.py")
+        assert "Counted by KOLONİ" not in said, said
+    assert lead not in runner._circling_told
 
 
 def test_a_speech_or_an_answer_has_no_message_counted(client):
@@ -1084,7 +1002,7 @@ def test_a_speech_or_an_answer_has_no_message_counted(client):
         ctx = SimpleNamespace(
             agent_id=f"a{n}", cid="c", run_id="r", **{"answering": False, "discussion": None, **one}
         )
-        for _ in range(signs.STOP_AT):
+        for _ in range(signs.AGAIN_AT):
             runner._said_counted(ctx, "I agree.")
     assert runner._counts == {}
 

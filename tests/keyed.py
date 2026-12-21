@@ -23,7 +23,6 @@ APP_SETTINGS = {
     "when_away",
     "away_minutes",
     "spawn_approval",
-    "disposable_deletes",
     "longest_command",
     "hide_secrets",
     "canary",

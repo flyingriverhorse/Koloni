@@ -199,7 +199,7 @@ class TalkMixin:
         if name == "stop_command":
             return await self.commands.stop_own(command, ctx.agent_id)
         # Read again only where recall_output would give its command's output again: not one
-        # read on the user's word for that once (a line that names a secret file), nor another
+        # read for that once (a line that names a secret file), nor another
         # topic's, nor - below the lead - another line's.
         if command.tool_call_id is None:
             raise ToolError("no earlier output of this conversation has that id")

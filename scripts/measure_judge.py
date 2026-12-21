@@ -168,6 +168,12 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
             # (the links git tracks there that lead away, and where a path it names lands through
             # one, as the gate says them: `tracked_away`, `leads_away`)
             **{key: raw.hidden(command[key]) for key in ("links", "leads") if command.get(key)},
+            # (what KOLONİ's own look found, as the gate tells it: `command_facts.line_facts`)
+            **(
+                {"facts": [[kind, raw.hidden(said)] for kind, said in command["facts"]]}
+                if command.get("facts")
+                else {}
+            ),
         },
         [raw.hidden(one) for one in case["earlier"]],
         (raw.hidden(program["path"]), raw.hidden(program["text"]), program["left"])

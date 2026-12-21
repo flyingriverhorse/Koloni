@@ -69,6 +69,6 @@ test('a change told to the open chat (`settings.changed`, sent with no id) reach
   useSettings.setState({ settings: appSettings })
   await useApp.getState().openConversation('c')
   Source.last.frame('message.created', {}, 5)
-  Source.last.frame('settings.changed', { ...appSettings, full_auto_judge: false, disposable_deletes: true })
-  expect(useSettings.getState().settings).toMatchObject({ full_auto_judge: false, disposable_deletes: true })
+  Source.last.frame('settings.changed', { ...appSettings, full_auto_judge: false, canary: false })
+  expect(useSettings.getState().settings).toMatchObject({ full_auto_judge: false, canary: false })
 })

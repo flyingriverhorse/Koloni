@@ -2,7 +2,7 @@
 // bottom left corner closed; open, a column at its left edge as tall as it, as wide as it was dragged
 // (0.1.4) - and the canvas keeps the nodes at work clear of it, and of the inspector that slides in beside it.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, freeOfChat, level, openFreshConversation, OWN, settled, shot } from './helpers'
+import { contrasts, freeOfChat, level, openFreshConversation, settled, shot, turnDown } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -89,8 +89,9 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
   const id = await openFreshConversation(page)
   const chat = chatOf(page)
   try {
-    // (a command's card: at Full auto a file is written at once)
-    await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
+    // (a change of a file that steers agents: at Full auto an ordinary file is written at once, and since 0.2.1 a
+    // command waits on no card)
+    await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 38b')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })
     await chat.getByRole('button', { name: 'Hide chat' }).click()
@@ -100,14 +101,12 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
     await expect(waits).toHaveCSS('color', 'rgb(146, 90, 13)')
     await chat.getByRole('button', { name: /^Chat/ }).click()
     await chat.getByRole('button', { name: 'Reject' }).click()
-    await expect(chat.getByText('The check is done.')).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
     await chat.getByRole('button', { name: 'Hide chat' }).click()
     await expect(chat.getByText(/waits? for you/)).toHaveCount(0)
   } finally {
-    // Left as it was found: a command still waiting is turned down.
-    const conv = id ? await (await request.get(`/api/conversations/${id}`)).json() : { commands: [] }
-    for (const command of conv.commands ?? [])
-      if (command.status === 'proposed') await request.post(`/api/commands/${command.id}/reject`, { headers: OWN })
+    // Left as it was found: a change still waiting is turned down.
+    if (id) await turnDown(request, id)
   }
 })
 

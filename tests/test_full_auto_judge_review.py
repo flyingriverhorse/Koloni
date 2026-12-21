@@ -1,16 +1,16 @@
-"""Slice 4-D's review round (0.1.11): a line with a lone `&` is never Full auto's judge's - the shell runs
-what is before it in the background, so `cd src & rm -rf build/` deletes at the top, where the gate
-did not look; a delete handed to a package runner (`uvx rm x`, `uv run rm x`, `npx rm x`, …) is never
-the judge's - the runner fetches, syncs or picks what it runs; and a judge's "fine" holds for the
-tree it looked at alone - where the command would run in another, it does not start."""
+"""Slice 4-D's review round (0.1.11): a line with a lone `&` (the shell runs what is before it in the
+background, so `cd src & rm -rf build/` deletes at the top) and a delete handed to a package runner
+(`uvx rm x`, `uv run rm x`, `npx rm x`, …) were never the judge's; 0.2.1 (no command card): each is a
+harm the judge is asked of, its whole line shown. And a judge's "fine" holds for the tree it looked
+at alone - where the command would run in another, it does not start."""
 
 from pathlib import Path
 
 import pytest
 
-from app.judge.risk_judge import _judged_part, judges
+from app.shell.command_facts import limit
 from app.shell.command_runner import CommandRunner, _same_tree
-from app.shell.commands import POWERSHELL
+from app.shell.commands import harms
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace
 from tests.fakes import Script
@@ -46,20 +46,6 @@ def _no_python_path(monkeypatch):
     monkeypatch.delenv("PYTHONPATH", raising=False)
 
 
-@pytest.mark.parametrize("line", [*LONE_AMP, *RUNNERS])
-def test_a_lone_ampersand_or_a_package_runner_is_never_the_judges(line):
-    assert not judges(line)
-    assert not judges(line, POWERSHELL)
-
-
-@pytest.mark.parametrize(
-    "line", ["cd src && rm build/keep", "cd src; rm build/keep", "rm hello.py"]
-)
-def test_a_cd_chained_or_a_plain_delete_is_the_judges_as_before(line):
-    # (`&&` and `;` run the delete after the cd, in src/: the gate looks there - `on_disk`)
-    assert judges(line)
-
-
 PYTEST_BASETEMP = [
     "python -m pytest --basetemp=out",
     "py -m pytest --basetemp=build",
@@ -67,29 +53,23 @@ PYTEST_BASETEMP = [
 ]
 
 
-@pytest.mark.parametrize("line", PYTEST_BASETEMP)
-def test_pytest_by_python_m_empties_its_basetemp_under_the_judge_again(line):
-    assert judges(line) and judges(line, POWERSHELL)
-
-
 @pytest.mark.parametrize(
-    "line", ["python -m pip install x", "python -c \"import shutil; shutil.rmtree('src')\""]
+    "line",
+    [
+        *LONE_AMP,
+        *RUNNERS,
+        *PYTEST_BASETEMP,
+        "cd src && rm build/keep",
+        "./rm build/keep",
+        r".\rm.ps1 src/a",
+        "rm.exe x",
+        "git.exe checkout -- x",
+    ],
 )
-def test_no_other_python_line_is_the_judges_through_that_arm(line):
-    # (as before: no harm the list reads - Full auto's judge looks at them as at any other line)
-    assert not _judged_part(line) and not judges(line) and not judges(line, POWERSHELL)
-
-
-@pytest.mark.parametrize(
-    "line", ["./rm build/keep", r".\rm.ps1 src/a", r".\rm src/a", "bin/rm x", "/bin/rm x"]
-)
-def test_a_script_named_like_a_delete_program_is_not_that_program(line):
-    assert not judges(line) and not judges(line, POWERSHELL) and not _judged_part(line)
-
-
-@pytest.mark.parametrize("line", ["rm.exe x", "git.exe checkout -- x"])
-def test_the_program_by_its_own_name_with_exe_is_judged_as_before(line):
-    assert judges(line) and judges(line, POWERSHELL)
+def test_each_is_a_harm_the_judge_is_asked_of_whatever_a_rule_says(line):
+    # (0.2.1: no plain-line gate - `risk_judge.judges` is gone: every harm is judged, its whole
+    # line shown, never let by on a rule or an earlier allow; none of these is a code limit)
+    assert harms(line, False) and not limit(line)
 
 
 def test_a_fine_holds_for_the_tree_it_looked_at_alone(tmp_path):

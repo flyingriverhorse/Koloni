@@ -49,7 +49,11 @@ export function ProjectRules({
   return (
     <section aria-label="Commands and requests by chat" className="field">
       <h4>Commands and requests, by chat</h4>
-      {listed?.length === 0 && <p className="muted">None yet: “Always run” on a card adds one.</p>}
+      {listed?.length === 0 && (
+        <p className="muted">
+          None. No card makes a rule any more: these are rules from before, and can only be removed.
+        </p>
+      )}
       {listed?.map(rules => (
         <div key={rules.conversation_id} role="group" aria-label={rules.title} className="rules-chat">
           {/* (Counted as the chat's own link counts them: its commands and requests, and the project's sites.) */}

@@ -4,7 +4,16 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { BacklogTask, Merge } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
-import { agent, command, conversation, convState, memoryRecord, projectMemory, question, run } from '../test-fixtures'
+import {
+  agent,
+  conversation,
+  convState,
+  memoryRecord,
+  projectMemory,
+  question,
+  run,
+  webRequest,
+} from '../test-fixtures'
 import { greeting, readyItems } from './ready'
 import { ReadyPage, ReadyPanel } from './ReadyViews'
 import { useReady } from './useReady'
@@ -39,7 +48,8 @@ const here = convState({
 const other = convState({
   conversation: { ...conversation, id: 'x', title: 'Fix the login' },
   runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-  commands: [command('cmd', 'rx', { status: 'proposed', command: LONG, created_at: '2026-10-05T09:00:00Z' })],
+  // (0.2.1: a command never waits on a card - the decision here is a web request's)
+  webRequests: [webRequest('cmd', 'rx', { target: LONG, created_at: '2026-10-05T09:00:00Z' })],
 })
 
 /** The panel or the page as App draws them, from the store. */
@@ -117,14 +127,6 @@ test('the panel: This chat first, then Elsewhere; it takes the focus, Esc closes
   expect(useApp.getState().readyPanel.open).toBe(false)
   unmount()
   expect(screen.getByRole('button', { name: 'pill' })).toHaveFocus()
-})
-
-test('decision 1: the command beside Run is the whole command, in a monospace block', () => {
-  render(<Shown page />)
-  const row = screen.getByRole('group', { name: 'chat: “Fix the login”' })
-  expect(within(row).getByText(LONG).tagName).toBe('PRE')
-  expect(within(row).getByText(LONG)).toHaveClass('mono')
-  expect(within(row).getByRole('button', { name: 'Run once' })).toBeInTheDocument()
 })
 
 test('a chat’s row says who asks as the screen calls them: the Orchestrator, not its record’s Lead', () => {
@@ -285,11 +287,11 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
   })
   render(<Shown page />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'chat: “Fix the login”' })).getByRole('button', { name: 'Run once' }),
+    within(screen.getByRole('group', { name: 'chat: “Fix the login”' })).getByRole('button', { name: 'Search once' }),
   )
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
     expect.arrayContaining([
-      expect.stringContaining('/api/commands/cmd/approve'),
+      expect.stringContaining('/api/web-requests/cmd/approve'),
       // (its newest turn, not the whole chat: every older turn that still waits comes with it)
       expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
@@ -323,14 +325,15 @@ test('Open chat: a card’s row opens its chat at that card; a To-do row has no 
 })
 
 test('a chat answered here that asks again with the same Board row is read again: the badge says 1, not 0', async () => {
-  let asking = command('cmd', 'rx', { status: 'proposed', command: 'python check.py' })
+  let asking = webRequest('cmd', 'rx')
   const snapshot = () => ({
     conversation: other.conversation,
     messages: [],
     runs: other.runs,
     tool_calls: [],
     file_changes: [],
-    commands: [asking],
+    commands: [],
+    web_requests: [asking],
     allowed_commands: [],
     agents: [],
     channel_messages: [],
@@ -375,10 +378,10 @@ test('a chat answered here that asks again with the same Board row is read again
   )
   const ready = screen.getByRole('button', { name: 'Work' })
   expect(ready).toHaveAccessibleDescription('1 waiting')
-  await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Search once' }))
   await vi.waitFor(() => expect(ready).not.toHaveAccessibleDescription())
   // It asks again; the next reading of the Board finds the same row.
-  asking = command('cmd2', 'rx', { status: 'proposed', command: 'python check.py' })
+  asking = webRequest('cmd2', 'rx')
   await act(() => useApp.getState().loadReadyChats())
   expect(ready).toHaveAccessibleDescription('1 waiting')
 })
@@ -395,7 +398,8 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
     ],
     tool_calls: [],
     file_changes: [],
-    commands: [command(`cmd-${id}`, `old-${id}`, { status: 'proposed', command: 'python check.py' })],
+    commands: [],
+    web_requests: [webRequest(`cmd-${id}`, `old-${id}`)],
     allowed_commands: [],
     agents: id === 'w5' ? [agent(`sp-${id}`, 'proposed', { run_id: `new-${id}` })] : [],
     channel_messages: [],
@@ -438,7 +442,7 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
     return <span data-testid="count">{useReady().length}</span>
   }
   render(<Badge />)
-  // (each chat's proposed command, and w5's agent to open: what the 40 turns drew before)
+  // (each chat's web request to answer, and w5's agent to open: what the 40 turns drew before)
   expect(screen.getByTestId('count')).toHaveTextContent('7')
 })
 

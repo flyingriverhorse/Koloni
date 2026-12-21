@@ -14,6 +14,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
 ![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
 
+*The slash menu (the picture is from before 0.2.1: the level under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
+
 ## What happens
 
 ### The Orchestrator opens them, each on a branch of its own

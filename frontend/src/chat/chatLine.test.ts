@@ -95,7 +95,8 @@ test('every card that waits for the user is counted, of every kind, and nothing 
   expect(waitingCards(none)).toBe(0)
   const each: [Partial<ConvState>, number][] = [
     [{ questions: [question('q', 'r'), question('a', 'r', { status: 'answered' })] }, 1],
-    [{ commands: [command('k', 'r', { status: 'proposed' }), command('d', 'r', { status: 'exited' })] }, 1],
+    // (0.2.1: a command never waits on a card - an old chat's "proposed" one is no card)
+    [{ commands: [command('k', 'r', { status: 'proposed' }), command('d', 'r', { status: 'exited' })] }, 0],
     [
       {
         agents: [
@@ -158,7 +159,7 @@ test('every card that waits for the user is counted, of every kind, and nothing 
   ]
   for (const [over, count] of each) expect(waitingCards({ ...none, ...over }), Object.keys(over)[0]).toBe(count)
   // (Together, a later case's key takes an earlier one's place: the questions are those that wait for nothing.)
-  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(6)
+  expect(waitingCards(Object.assign({ ...none }, ...each.map(([over]) => over)))).toBe(5)
 })
 
 test('a width kept out of range starts at 420', () => {

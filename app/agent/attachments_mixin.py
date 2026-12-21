@@ -501,7 +501,7 @@ class AttachmentsMixin:
             call.name, call.outside_folder, call.why_asked, command.command if command else None
         ):
             raise ToolError(
-                "that was read on the user's word, for that once: ask for it again "
+                "that was read for that once (it names a secret file): ask for it again "
                 "with the tool it was read with"
             )
         return call, command

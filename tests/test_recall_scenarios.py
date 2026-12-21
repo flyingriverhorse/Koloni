@@ -151,8 +151,9 @@ def test_automatic_notes_switched_on_before_0_1_14_ask_no_model(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    """A settings row saved with automatic notes on, and a project with how its last turn was
-    noted: the settings and the Memory page load without them, a turn ends and nobody is asked."""
+    """A project with how its last turn was noted (automatic notes on, before 0.1.14 - the
+    setting's column is gone since 0235): the settings and the Memory page load without them, a
+    turn ends and nobody is asked."""
     from sqlalchemy import text as sql
 
     client, _default, fast = team(
@@ -163,7 +164,6 @@ def test_automatic_notes_switched_on_before_0_1_14_ask_no_model(
     pid = project(client, project_dir)
     cid, snap = turn(client, wait_run, pid, "how is the greeting spelled?")
     with client.app.state.session_factory() as session:
-        session.execute(sql("UPDATE app_settings SET auto_notes = 1"))
         session.execute(
             sql("UPDATE projects SET last_auto = :last WHERE id = :p"),
             {"last": LAST_AUTO.format(run=snap["runs"][-1]["id"]), "p": pid},

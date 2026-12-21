@@ -83,12 +83,8 @@ UNFINISHED = "interrupted: this tool call did not finish"
 ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran as asked there"
 
 # What an agent may use in a turn taken to answer a message or to speak in a discussion:
-# it reads, and it may look in the project's memory. It writes nothing, there either.
-ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
-
-# The loop guard's card's Stop (`_circling_goes_on`). (Not "Stop", which `_ask_user` keeps from
-# the Orchestrator.)
-STEPS_STOP = "Stop here"
+# it reads, looks in the project's memory and may keep a note there; it changes no file.
+ANSWER_TOOLS = READ_TOOLS | {"recall", "remember", LOOKUP}
 
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0
@@ -301,7 +297,7 @@ STILL_AT_WORK = (
 # run_command in the background - its answer at once, the note at its end, and
 # what is refused over the chat's ceiling (its spawn_max_parallel).
 COMMAND_LATER = (
-    "Command {id} started in the background (a card may ask the user first). Read it with "
+    "Command {id} started in the background (KOLONİ's gate may refuse it first). Read it with "
     'command_output(id="{id}"); you are told when it ends.'
 )
 COMMAND_ENDED = (

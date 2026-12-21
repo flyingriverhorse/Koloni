@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { useApp } from '../state/store'
-import { agent, command, convState, fileChange, question, run, toolCall } from '../test-fixtures'
+import { agent, command, convState, fileChange, question, run, toolCall, webRequest } from '../test-fixtures'
 import { atWorkLine, waitsFor } from './atWork'
 import { AtWorkLine } from './AtWorkLine'
 
@@ -37,7 +37,7 @@ const busy = (over = {}) =>
     runs: [run('r', 'running')],
     agents: [agent('r', 'running'), child('coder'), child('tester', 'waiting'), child('scout', 'queued')],
     toolCalls: ['coder', 'tester', 'scout'].map(id => toolCall(`call-${id}`, 'r', 'spawn_agent', 'running')),
-    commands: [command('c1', 'r', { status: 'proposed', agent_id: 'r' })],
+    webRequests: [webRequest('w1', 'r')],
     live: { r: { context: null, plan } },
     ...over,
   })
@@ -52,7 +52,7 @@ test('Coder at work with no answer running: its answer ended, it works on - the 
   const after = busy({
     runs: [run('r', 'completed')],
     agents: [agent('r', 'completed'), child('coder'), child('old', 'completed')],
-    commands: [],
+    webRequests: [],
   })
   expect(atWorkLine(after, { spent: 0.4, currency: 'USD', at_least: false })).toBe('1 agent at work · ≈ 0.40 USD')
   useApp.setState({ conv: after })
@@ -66,7 +66,7 @@ test('Coder at work with no answer running: its answer ended, it works on - the 
 test('no plan, no step; no price, no money; nothing at work, no line', () => {
   const one = busy({ agents: [agent('r', 'running'), child('coder'), child('old', 'completed')], live: {} })
   expect(atWorkLine(one, { spent: null, currency: null, at_least: false })).toBe('1 agent at work · 1 waits for you')
-  expect(atWorkLine(busy({ agents: [agent('r', 'running')], commands: [], live: {} }), null)).toBeNull()
+  expect(atWorkLine(busy({ agents: [agent('r', 'running')], webRequests: [], live: {} }), null)).toBeNull()
   expect(atWorkLine(busy({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] }), null)).toBeNull()
   // (a turn waiting for your answer on a card still has its agents at work: the line stays)
   expect(atWorkLine(busy({ runs: [run('r', 'waiting_approval')], live: {} }), null)).toBe(

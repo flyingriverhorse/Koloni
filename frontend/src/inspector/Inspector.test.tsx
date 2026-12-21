@@ -669,14 +669,7 @@ test('one command opens with what it is, its card while it waits and no "No outp
     ],
   })
   const facts = () => Array.from(document.querySelectorAll('.facts dd'), dd => dd.textContent)
-  const { rerender } = render(
-    <Inspector
-      state={state}
-      selectedId="command:k"
-      onClose={() => {}}
-      renderCommandApproval={c => <p>decide {c.id}</p>}
-    />,
-  )
+  const { rerender } = render(<Inspector state={state} selectedId="command:k" onClose={() => {}} />)
   expect(facts()).toEqual([
     'waits for you',
     'Coder',
@@ -686,7 +679,8 @@ test('one command opens with what it is, its card while it waits and no "No outp
     '—',
     'its CLI’s own', // (0.1.11: a CLI's own command's limit is not KOLONİ's)
   ])
-  expect(screen.getByText('decide k')).toBeInTheDocument()
+  // (0.2.1: an old chat's command that still waits is no card here)
+  expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
   expect(screen.queryByText('No output.')).toBeNull()
   rerender(<Inspector state={state} selectedId="file:new" onClose={() => {}} />)
   expect(head()).toEqual(['new.py', 'src/new.py'])

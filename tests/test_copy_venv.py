@@ -6,6 +6,7 @@ reason no rule lifts offers no rule.
 
 Every line here is a string handed to the readers, or to the gate with a scripted runner."""
 
+import json
 import os
 import subprocess
 import sys
@@ -15,12 +16,13 @@ import pytest
 
 from app.agent import LINKED_IN, RUN_LINKED
 from app.shell import copy_venv
+from app.shell.command_facts import IN_COPY
 from app.shell.commands import NAMES_PROJECT, copy_reason, installs
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
+from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, agent, git_project
 from tests.test_spawn import call, step
@@ -365,7 +367,7 @@ def test_a_card_offers_its_rule_unless_the_gate_gave_it_a_reason(monkeypatch, fa
         id="c", run_id="r", agent_id="a", tool_call_id="t", command="pytest -q", cwd=".",
         location="host", image=None, status="proposed", exit_code=None, output="",
         output_truncated=False, timeout_seconds=60, origin="koloni", keep_running=False,
-        web_off=False, preview_url=None, judged=None, disposable=None, asked_reason=family,
+        web_off=False, preview_url=None, judged=None, asked_reason=family,
         created_at=datetime(2026, 11, 30), started_at=None, ended_at=None,
     )  # fmt: skip
     said = serialize.command_out(row)["suggested_prefix"]
@@ -403,26 +405,20 @@ def venv_python(project_dir):
     return python
 
 
-def card(client, cid, command):
-    """The card of `command` once it waits, and its call's record."""
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked_,) = [c for c in snap["commands"] if c["command"] == command]
-    (made,) = [t for t in snap["tool_calls"] if t["id"] == asked_["tool_call_id"]]
-    return snap, asked_, made
-
-
-def test_without_links_it_names_the_project_and_its_card_offers_no_rule(
-    make_client, wait_run, project_dir, monkeypatch
+@pytest.mark.judge
+def test_without_links_it_names_the_project_and_the_judge_is_told_so(
+    make_client, wait_run, project_dir, monkeypatch, judge_first
 ):
     line = f"{project_dir / '.venv' / 'Scripts' / 'python.exe'} -m pytest -q"
+    judge = judge_first(LineJudge(default="risky"))
     client, cid = coder_runs(make_client, project_dir, monkeypatch, line)
-    snap, asked_, made = card(client, cid, line)
+    snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
+    (asked_,) = [c for c in snap["commands"] if c["command"] == line]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its worktree)
-    assert made["why_asked"] == NAMES_PROJECT.format(root=str(project_dir)), made
-    # a rule would never let it by: none is offered
-    assert asked_["suggested_prefix"] == "", asked_
-    client.post(f"/api/commands/{asked_['id']}/reject", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, snap["runs"][-1]["id"])
+    assert asked_["status"] == "refused" and judge.asked == [line]
+    said = NAMES_PROJECT.format(root=str(project_dir))
+    quoted = json.dumps(said[:1].lower() + said[1:], ensure_ascii=False)
+    assert judge.facts[line] == [IN_COPY.format(said=quoted)], judge.facts
     assert all(RUN_LINKED not in (t["result"] or "") for t in snap["tool_calls"])
 
 

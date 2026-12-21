@@ -45,8 +45,6 @@ interface Props {
   /** Rendered for a selected file change (diff and decision buttons). */
   renderChange?: (change: FileChange) => ReactNode
   onOpenChange?: (changeId: string) => void
-  /** Rendered for a command that waits for a decision. */
-  renderCommandApproval?: (command: Command) => ReactNode
   /** Asked to select another node (a sub-agent from its parent's list). */
   onSelect?: (nodeId: string) => void
   /** Rendered for a sub-agent that waits to be opened. */
@@ -174,7 +172,6 @@ function agentPanel({
   renderSpawnApproval,
   renderMerge,
   renderQuestion,
-  renderCommandApproval,
 }: Shown): ReactNode {
   if (!(kind === 'agent' && agent && run)) return null
   const [label, color] = agentState(state, agent)
@@ -213,7 +210,6 @@ function agentPanel({
             renderSpawnApproval={renderSpawnApproval}
             renderMerge={renderMerge}
             renderQuestion={renderQuestion}
-            renderCommandApproval={renderCommandApproval}
           />
         )}
       </div>
@@ -478,8 +474,8 @@ function callPanel({ state, kind, refId, roleOf, onClose }: Shown): ReactNode {
   )
 }
 
-/** One command: what it is, where it ran, its card while it waits, and its output. */
-function commandPanel({ kind, command, roleOf, onClose, renderCommandApproval }: Shown): ReactNode {
+/** One command: what it is, where it ran, and its output. */
+function commandPanel({ kind, command, roleOf, onClose }: Shown): ReactNode {
   if (!(kind === 'command' && command)) return null
   const status = commandStatus(command)
   const seconds = commandSeconds(command)
@@ -506,7 +502,6 @@ function commandPanel({ kind, command, roleOf, onClose, renderCommandApproval }:
           <dt>Time limit</dt>
           <dd className="mono">{timeLimit(command)}</dd>
         </dl>
-        {command.status === 'proposed' && renderCommandApproval?.(command)}
         {command.output !== '' && <pre className="mono insp-output">{command.output}</pre>}
         {command.output === '' && command.status !== 'proposed' && <p className="muted">No output.</p>}
       </div>

@@ -224,13 +224,10 @@ def _go(client, repo):
 
 
 def _through(client, cid, run_id):
-    """The run to its end, each command's card said no to as it comes (a card is no failure)."""
+    """The run to its end (0.2.1: no command card waits on the way)."""
     snap, deadline = {}, time.monotonic() + scaled(60)
     while time.monotonic() < deadline:
         snap = client.get(f"/api/conversations/{cid}").json()
-        for one in snap["commands"]:
-            if one["status"] == "proposed":
-                client.post(f"/api/commands/{one['id']}/reject")
         if next(r for r in snap["runs"] if r["id"] == run_id)["status"] in TERMINAL:
             return snap
         time.sleep(0.02)
@@ -239,7 +236,7 @@ def _through(client, cid, run_id):
 
 def _ways(snap, agent_id, prefix):
     """Each line's way for one agent, by its call's index: how its command ended (exited: it ran;
-    rejected: a card; refused: the judge) and why it was asked."""
+    refused: the judge or a code limit) and why it was asked."""
     calls = {c["id"]: c["provider_call_id"] for c in snap["tool_calls"]}
     return {
         int(calls[c["tool_call_id"]].removeprefix(prefix)): (c["status"], c["danger"])
@@ -248,21 +245,28 @@ def _ways(snap, agent_id, prefix):
     }
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize("place", ["project", "worktree"])
 def test_each_line_goes_the_same_way_for_a_reviewer_as_for_the_agent_beside_it(
     make_client, repo, monkeypatch, place
 ):
     # In the project the Reviewer the Orchestrator opens is beside the Orchestrator's own command
     # (no Coder works there: each gets a branch); in a working copy, the Reviewer its Coder opens
-    # is beside that Coder. The project holds the folders a copy links, so an install there asks.
+    # is beside that Coder. The project holds the folders a copy links, so an install there is
+    # told so. (0.2.1: no card - each line the judge is asked of, with the same facts for both.)
+    from tests.turn_helpers import judge_says
+
     for name in (".venv", "node_modules"):
         (repo / name).mkdir()
     (repo / ".env").write_text("KEY=1\n", encoding="utf-8")  # (a secret the reads below name)
-    judged: list[tuple[str, str, bool]] = []
+    asked = judge_says(monkeypatch, "fine")
+    real = RiskJudgeMixin._risk_judged
+    judged: list[tuple[str, str, bool, tuple[str, ...]]] = []
 
-    async def judge(_self, ctx, command, _cwd, _root, found, **more):
-        judged.append((ctx.role, command, bool(more.get("exempt"))))
-        return found  # (it stands aside: only the asks before it show)
+    async def judge(self, ctx, command, cwd, root, context=(), **more):
+        kinds = tuple(sorted(kind for kind, _said in context))
+        judged.append((ctx.role, command, bool(more.get("exempt")), kinds))
+        return await real(self, ctx, command, cwd, root, context, **more)
 
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judge)
     mine = [call("run_command", {"command": line}, f"m{i}") for i, line in enumerate(LINES)]
@@ -281,14 +285,13 @@ def test_each_line_goes_the_same_way_for_a_reviewer_as_for_the_agent_beside_it(
     ways = _ways(snap, reviewer["id"], "r")
     assert ways == _ways(snap, other["id"], "m"), (ways, _ways(snap, other["id"], "m"))
     assert len(ways) == len(LINES), ways
-    assert ways[11][0] == "rejected", ways  # (a secret's name: asked at every level)
-    if place == "project":  # (a search of a folder that holds a secret; a copy holds none)
-        assert ways[12][0] == "rejected", ways
-    assert sorted((c, e) for r, c, e in judged if r == "Reviewer") == sorted(
-        (c, e) for r, c, e in judged if r == beside
+    assert sorted(one[1:] for one in judged if one[0] == "Reviewer") == sorted(
+        one[1:] for one in judged if one[0] == beside
     ), judged
-    if place == "worktree":  # (the copy's own asks reach it: git's shared state, the links)
-        assert ways[0][0] == ways[4][0] == "rejected", ways
+    assert "secret" in asked.kinds("cat .env"), asked.facts  # (a secret's name: told the judge)
+    if place == "worktree":  # (the copy's own facts reach it: git's shared state, the links)
+        told = {command: kinds for role, command, _e, kinds in judged if role == "Reviewer"}
+        assert told["git stash"] and told["pip install x"], told
     assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
 
 
@@ -312,11 +315,17 @@ def test_a_reviewers_far_or_odd_read_looks_nothing_up_and_goes_to_the_judge(
     import pathlib
 
     looked: list[str] = []
+
+    def at_host(path) -> bool:
+        # (the host dialled: a share's path - `proj/file:/evil-host/x` is a name in the project, looked
+        # up on the disk as any other since KOLONİ's data limit reads where a read's paths land)
+        return str(path).replace("\\", "/").startswith("//evil-host")
+
     for name in ("resolve", "is_file", "is_dir", "exists"):
         real = getattr(pathlib.Path, name)
 
         def look(self, *args, _real=real, **more):
-            if "evil-host" in str(self):
+            if at_host(self):
                 looked.append(str(self))
             return _real(self, *args, **more)
 
@@ -325,15 +334,13 @@ def test_a_reviewers_far_or_odd_read_looks_nothing_up_and_goes_to_the_judge(
     monkeypatch.setattr(
         os.path,
         "lexists",
-        lambda path: (
-            looked.append(str(path)) or lexists(path) if "evil-host" in str(path) else lexists(path)
-        ),
+        lambda path: looked.append(str(path)) or lexists(path) if at_host(path) else lexists(path),
     )
     judged: list[tuple[str, bool]] = []
 
-    async def judge(_self, ctx, command, _cwd, _root, found, **more):
+    async def judge(_self, ctx, command, _cwd, _root, _context=(), **more):
         judged.append((command, bool(more.get("exempt"))))
-        return found
+        return None  # (it stands aside: the line runs)
 
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judge)
     runs = [call("run_command", {"command": line}, f"r{i}") for i, line in enumerate(FAR)]
@@ -353,7 +360,7 @@ def test_a_reviewers_far_or_odd_read_looks_nothing_up_and_goes_to_the_judge(
 
 @pytest.mark.judge
 def test_full_auto_s_judge_holds_a_reviewers_line_as_the_orchestrators(judging, repo):
-    # (the real judge's path, not stood aside: its "risky" is a card for both, said as the judge's)
+    # (the real judge's path, not stood aside: its "risky" refuses both - 0.2.1: no card)
     from tests.test_judge_scenarios import begin as judged_begin
 
     risky = text(json.dumps({"verdict": "risky", "why": "It installs a package."}), i=30, o=10)
@@ -374,7 +381,7 @@ def test_full_auto_s_judge_holds_a_reviewers_line_as_the_orchestrators(judging, 
     snap = _through(client, cid, run_id)
     agents = {a["role_name"]: a["id"] for a in snap["agents"]}
     ways = (_ways(snap, agents["Reviewer"], "r"), _ways(snap, agents["Lead"], "m"))
-    assert ways[0] == ways[1] and ways[0][0][0] == "rejected", ways
+    assert ways[0] == ways[1] and ways[0][0][0] == "refused", ways
 
 
 def test_a_reviewers_output_in_the_project_is_on_record_as_the_orchestrators_is(make_client, repo):

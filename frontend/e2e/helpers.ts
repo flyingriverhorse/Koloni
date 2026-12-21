@@ -86,11 +86,9 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
 /** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
 const APP = new Set([
   'full_auto_judge',
-  'judge_risky',
   'when_away',
   'away_minutes',
   'spawn_approval',
-  'disposable_deletes',
   'longest_command',
   'hide_secrets',
   'canary',
@@ -141,7 +139,6 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
  *  `putAppBack`). Every one the app has (`AppSettings`), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
-  disposable_deletes: false,
   longest_command: 0,
   canary: true,
   spawn_approval: 'auto',
@@ -161,13 +158,9 @@ const APP_DEFAULTS = {
   search_order: 'builtin',
   search_agy: false,
   notify_desktop: false,
-  // (Full auto's judge, 0.1.9: the e2e app has no Fast-tier model, so at Full auto each command it looks at would wait on
-  // a card - it fails closed since 0.1.10 - and the chat say so; the specs written before it count those cards and read
-  // those chats; its own turns it on.)
+  // (Full auto's judge, 0.1.9: off - a command then runs with no look and no record (0.2.1: never a card); the specs
+  // written before it read those chats; the judge's own, 109 and 02, turn it on with a Judge model - `judgeOn`.)
   full_auto_judge: false,
-  // (Ask me, as the specs written before 0.1.13 have it - a new KOLONİ's is Refuse and go on since: 109 and 35 change
-  // them)
-  judge_risky: 'ask',
   hide_secrets: true,
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)
@@ -179,6 +172,30 @@ const APP_DEFAULTS = {
 
 /** The Orchestrator's write tiles. */
 const WRITES = ['write_file', 'edit_file', 'diagram_image']
+
+/** Full auto's judge on, its Judge model the fake model (given the Fast tier it is chosen from): the stand-in judge
+ *  (fake-model.mjs) finds a command with JUDGE-RISKY risky, any other fine. Returns what puts it all back. */
+export async function judgeOn(request: APIRequestContext) {
+  type Model = { name: string; tier: string | null }
+  const providers = (await (await request.get('/api/providers')).json()) as {
+    id: string
+    name: string
+    models: Model[]
+  }[]
+  const local = providers.find(p => p.name === 'Local')!
+  const models = [...local.models.filter(m => m.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }]
+  expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models } })).ok()).toBe(true)
+  const judge = { provider_id: local.id, model_id: 'fake-qwen' }
+  expect((await request.put('/api/judge', { headers: OWN, data: judge })).ok()).toBe(true)
+  expect((await request.patch('/api/settings', { headers: OWN, data: { full_auto_judge: true } })).ok()).toBe(true)
+  return async () => {
+    const none = { provider_id: null, model_id: null }
+    expect((await request.put('/api/judge', { headers: OWN, data: none })).ok()).toBe(true)
+    const back = { models: local.models }
+    expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: back })).ok()).toBe(true)
+    expect((await request.patch('/api/settings', { headers: OWN, data: { full_auto_judge: false } })).ok()).toBe(true)
+  }
+}
 
 /** The Lead role's write tiles on (as it comes) or off - 0.2.1: its Tools tiles say whether the Orchestrator writes, and
  *  unticked it hands every change on. Kept on the role: each fresh chat says which it wants. */

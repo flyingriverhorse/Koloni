@@ -25,7 +25,6 @@ from app.agent.cards import (
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts
-from app.agent.not_done_mixin import UNDER_A_CLIS_OWN
 from app.agent.summary import compact_at
 from app.agent.words import (
     FINDING_KINDS,
@@ -39,7 +38,7 @@ from app.db.settings_models import app_settings
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.limits import CLI_HOMES
-from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, ToolCallRequest
+from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
 from app.llm.model_native import (
     COPILOT_SESSIONS,
     PATCH_MAY_RUN,
@@ -59,7 +58,7 @@ from app.llm.model_session import SessionResult
 from app.teams.roles import LEARN, LOOKUP, WEB, can_change_things, closed, list_roles, shown_name
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
-from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
+from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
 from app.workspace.project_view import standing as standing_files
 
@@ -135,9 +134,6 @@ REPORT_SCHEMA = {
         },
     },
 }
-
-# How a native Orchestrator ends where its loop guard stopped it after its work landed.
-LANDED_NATIVE = "stopped going round in circles after this answer's work was in the project"
 
 
 class NativeMixin:
@@ -415,7 +411,6 @@ class NativeMixin:
             )
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
-        await self._native_work_scratch(ctx, copy, root, ro)
         view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
         watch.koloni = frozenset(schema["function"]["name"] for schema in offered)
 
@@ -699,23 +694,6 @@ class NativeMixin:
                 "handed none of them (the Models page says why)",
             )
 
-    async def _native_work_scratch(
-        self: "AgentRunner", ctx: Ctx, copy: copies.Copy | None, root: str, ro: bool
-    ) -> None:
-        """Make the folder where Codex's commands keep their temporary files (`koloni.SCRATCH`),
-        where it is not started read-only. In the project it is made with its ignore file
-        (`koloni.scratch`); in a copy the folder alone, as an ignore file there would be one more of
-        its files to take in."""
-        if getattr(ctx.model, "command", "") == "codex" and not ro:
-            # Where its commands keep their temporary files (`run_native`) - KOLONİ's
-            # own making, before the folder is looked at. In a copy the folder alone: an ignore
-            # file there would be one more of its files to take in.
-            if copy is None:
-                await asyncio.to_thread(koloni.scratch, root)
-            else:
-                with contextlib.suppress(OSError):
-                    (Path(root) / koloni.SCRATCH).mkdir(parents=True, exist_ok=True)
-
     async def _native_work_watch(
         self: "AgentRunner",
         ctx: Ctx,
@@ -800,30 +778,26 @@ class NativeMixin:
         # sub-agent, say) changes is that tool's doing and is already on record.
         await self._look(ctx, transcript, watch, "changed by the CLI")
         request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
-        parent, contested = watch.koloni_under(name, arguments)
+        parent = watch.koloni_under(name, arguments)
         ((call_id, _payload),) = self._record_calls(
             ctx, transcript.take(), [request], parent=parent
         )
-        # (a sub-agent of the CLI's own calls, or one may: never on its Lead's allowance)
-        under = UNDER_A_CLIS_OWN.set(parent is not None or contested)
         try:
             # While KOLONİ works for it the CLI does nothing of its own: another
             # agent with tools of its own - a sub-agent it opens, say - may work.
             async with hold.away():
                 status, output = await self._run_from_cli(ctx, call_id, request)
         finally:
-            UNDER_A_CLIS_OWN.reset(under)
             async with watch.looking:
                 await asyncio.to_thread(view.changes)  # taken in, not reported
-        if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
-            # (A stop of KOLONİ's own: the CLI's session ends with it.) shortcut: a native
-            # Orchestrator's guard stop after its work landed still ends failed (KOLONİ's
-            # line says so, `_circled`); end it completed too if that is seen.
-            raise OwnStop(end[1] or LANDED_NATIVE)
         # The only way anything reaches it while it works: with the result of a
         # tool it asked KOLONİ for. If it asks for none, it is handed nothing - and
         # is not told either that a fact it was given no longer stands.
-        notes = self._deliver(ctx) + self._no_longer_given(ctx)
+        notes = (
+            self._deliver(ctx)
+            + self._no_longer_given(ctx)
+            + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
+        )
         return status == "succeeded", "\n\n".join([output, *notes])
 
     def _native_work_door(
@@ -869,8 +843,7 @@ class NativeMixin:
         its ending."""
         try:
             # Whatever it changed and did not report - or changed just before it
-            # was stopped - is on record too. (Git ignores a scratch it made: `_look`.)
-            koloni.scratch(ctx.folder, made=True)
+            # was stopped - is on record too.
             self._record_found(
                 ctx,
                 transcript,

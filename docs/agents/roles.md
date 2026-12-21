@@ -62,7 +62,7 @@ Click a role to open its panel. It has four tabs:
   click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
   yours, the built-in roles' too (since 0.2.1), and **Reset to default** gives a built-in role its own
   tools back (with **Look up**, and **Learn** in **Full**, while it uses a knowledge). A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
-  reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
+  reviewer come with **Run commands** ticked, yours to untick, and Full auto's judge looks at their commands as at any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
   file and it works as any agent that writes, on a branch of its own. The Orchestrator's
   tiles are its own too (since 0.2.1): as it comes it has every tile, so it does small jobs itself and decides

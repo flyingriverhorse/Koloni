@@ -25,13 +25,13 @@ from app.db.judge_models import JudgedRead
 from app.judge import outside_read, risk_judge
 from app.judge.outside_read import too_wide
 from app.workspace import CLI_HOME_CARD, Workspace, is_secret
+from tests.judged_helpers import windows_full
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
-from tests.test_full_auto_judge_no_room import windows_full
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_outside_folders_scenarios import junction
@@ -387,24 +387,54 @@ def test_a_list_or_search_of_a_folder_is_judged_too(judging, wait_run, project_d
     assert read_in(prompt)["action"] == outside_read.DOES[name]
 
 
-@pytest.mark.parametrize("risky", ["ask", "refuse"])
 def test_risky_is_not_read_and_its_agent_is_told_so_with_no_card(
-    judging, wait_run, project_dir, other, risky
+    judging, wait_run, project_dir, other
 ):
     # (0.1.13: at Full auto in a chat you watch, a read the judge does not let through is not read
-    # - no card, whichever "risky" choice; the agent told why, never the judge's sentence)
+    # - no card; the agent told why, never the judge's sentence. 0.2.1: no "risky" choice is left)
     client, lead, judge, _ = judging(
         [read(other / "notes.md"), text("left it")],
         [said("risky", "Nothing the user said needs that folder.")],
         [],
     )
-    patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
-    assert patched.status_code == 200, patched.text
     _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
     said_ = unread(wait_run(client, cid, run_id))
     assert NOT_READ_WHY["judged"] in said_ and "Nothing the user said" not in said_
     assert len(asked_of(judge)) == 1 and kept(client) == []
     assert "outside notes" not in json.dumps(lead.calls)
+
+
+def test_a_read_not_read_runs_once_the_user_asks_again_naming_its_full_path(
+    judging, wait_run, project_dir, other
+):
+    # (0.2.1: no "Not done" Allow - the agent is told the user can ask again naming the path; a
+    # bare "yes" opens nothing, the path named in the user's own message opens its folder to read)
+    target = other / "notes.md"
+    client, _lead, judge, _ = judging(
+        [
+            read(target),
+            text("left it"),
+            read(target, "r2"),
+            text("still"),
+            read(target, "r3"),
+            text("read it"),
+        ],
+        [said("risky", "Nothing the user said needs that folder."), said("risky", "Still not.")],
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
+    told = unread(wait_run(client, cid, run_id))
+    assert told.endswith("go another way, or the user can ask for it again, naming its full path")
+    assert "after this turn" not in told
+    send = f"/api/conversations/{cid}/messages"
+    bare = client.post(send, json={"content": "yes, read that file now"}, headers=OWN)
+    unread(wait_run(client, cid, bare.json()["run"]["id"]), "r2")
+    named = client.post(send, json={"content": f"yes, read {target} now"}, headers=OWN)
+    seen = wait_run(client, cid, named.json()["run"]["id"])
+    (made,) = [one for one in seen["tool_calls"] if one["provider_call_id"] == "r3"]
+    assert made["status"] == "succeeded" and "outside notes" in made["result"], made
+    with client.app.state.session_factory() as session:  # (nothing kept for a list any more)
+        assert session.scalars(select(JudgedRead).where(JudgedRead.unread.is_not(None))).all() == []
 
 
 PEM = (
@@ -561,15 +591,8 @@ def test_what_is_never_opened_stays_so_and_a_clis_file_keeps_its_own_card(
     assert "a key" not in made["result"] and kept(client) == []
 
 
-@pytest.mark.parametrize("how", ["write", "run"])
-def test_a_change_or_a_run_outside_is_the_card_at_full_auto(
-    judging, wait_run, project_dir, other, how
-):
-    steps = (
-        [write(str(other / "new.md"), "new\n")]
-        if how == "write"
-        else [cmd("python -c pass", cwd=str(other))]
-    )
+def test_a_change_outside_is_the_card_at_full_auto(judging, wait_run, project_dir, other):
+    steps = [write(str(other / "new.md"), "new\n")]
     client, _lead, judge, executor = judging([*steps, text("left it")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir)
     asked = card(client, cid)
@@ -577,6 +600,24 @@ def test_a_change_or_a_run_outside_is_the_card_at_full_auto(
     decide(client, asked, "reject")
     wait_run(client, cid, run_id)
     assert asked_of(judge) == [] and not (other / "new.md").exists()
+    assert executor.started == [] and kept(client) == []
+
+
+def test_a_run_outside_is_judged_with_where_it_runs_at_full_auto(
+    judging, wait_run, project_dir, other
+):
+    # (0.2.1: no command card - the judge is told the folder it runs in; its "risky" refuses it)
+    client, _lead, judge, executor = judging(
+        [cmd("python -c pass", cwd=str(other)), text("left it")],
+        [said("risky", "Nothing asks for that folder.")],
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    (asked,) = snap["commands"]
+    assert asked["status"] == "refused" and len(judge.calls) == 1 and asked_of(judge) == []
+    told = judge.calls[0][0]["content"]
+    assert "it runs in a folder outside the project" in told and other.name in told, told
     assert executor.started == [] and kept(client) == []
 
 

@@ -1,5 +1,7 @@
 """A database row as a JSON-ready dict: API responses and event payloads share these shapes."""
 
+import functools
+from collections.abc import Callable
 from pathlib import PurePath
 
 from sqlalchemy import select
@@ -23,7 +25,6 @@ from app.db.models import (
     Topic,
     WebRequest,
 )
-from app.judge import risk_judge
 from app.shapes.schemas import (
     AgentOut,
     AllowedCommandOut,
@@ -141,27 +142,41 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             or asked.startswith(PLANTED_SAYS)
             or asked == CHECK_ON_CARD
             or (bool(asked) and command.asked_reason != "rule")
-            else suggest_prefix(command.command),
+            else _read(suggest_prefix, command.command),
             "web_off": command.web_off,
             # The card's reason, a send-off's too (else `danger` alone left a push's empty), and
             # one its call was given (a branch switch, a copy's link - `why_asked`).
             # (Said on its card alone, while it waits: so a live event and a reload say the same.)
             # (take_in's pull request: what it sends is shown, its card says - `PR_SHOWN_HEAD`)
             "danger": (why if why.startswith(PR_SHOWN_HEAD) else "")
-            or harms(with_cwd(command.command, command.cwd))
+            or _read(harms, with_cwd(command.command, command.cwd))
             or why
             or (SEARCHES_FOLDER if held and command.status == "proposed" else ""),
             "keep_running": command.keep_running,
             "preview_url": command.preview_url,
             "judged": command.judged,
-            # (as `RiskJudgeMixin._risk_approved` keeps one: a record with its line's key)
-            "keeps_line": command.asked_reason == "judge" and risk_judge.kept(command.judged),
-            "disposable": command.disposable,
             "created_at": command.created_at,
             "started_at": command.started_at,
             "ended_at": command.ended_at,
         }
     ).model_dump(mode="json")
+
+
+# What a long line's own reading says, kept: each poll of a chat read every command's again, and a
+# 4,000-character line costs its parsers about 0.3 s (a run with four of them took 30 of its 38 s in
+# `command_out` alone). shortcut: only past LONG_LINE characters, so a test that stands a parser
+# aside sees short lines read anew; key it by the parsers' own state if one changes at run time.
+LONG_LINE = 1000
+
+
+@functools.lru_cache(maxsize=256)
+def _read_long(read: Callable[[str], str], line: str) -> str:
+    return read(line)
+
+
+def _read(read: Callable[[str], str], line: str) -> str:
+    """`read(line)`, kept for a long line (`_read_long`)."""
+    return _read_long(read, line) if len(line) > LONG_LINE else read(line)
 
 
 def _why_asked(command: Command) -> str:

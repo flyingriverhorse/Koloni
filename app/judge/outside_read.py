@@ -21,15 +21,15 @@ from app.workspace import _cased, _home, _name, copies, far_or_device, is_secret
 READS = frozenset({"read_file", "list_dir", "search"})
 DOES = {"read_file": "read a file", "list_dir": "list a folder", "search": "search in a folder"}
 # What a place outside the project is, for `decide` - "plain" and "app_data" alone may go to the
-# judge: "allowed" a folder the user allowed reading; "network" a share or a device; "never" a
-# place KOLONİ never opens, or one that holds one (`workspace.never`: the home folder, credential
-# and browser folders, the CLIs' homes, KOLONİ's own, the system's); "secret" a secret's name (and
-# in program data a store's, `DATA_STORES`); "app_data" where the user's own programs keep their
-# data (`own_data`); "not_own" programs' data not the user's own or another user's home
-# (`not_own`); "koloni" KOLONİ's runtime or a project's `.koloni` (its working copies, worktrees,
-# scratch, rules); "too_broad" a folder `too_wide`, or a program data's root or a folder right in
-# one; of a file to read, "key" one read_file would show a key in; "odd" a path not there, a hard
-# link, or one whose spelling holds `{`, `}`, `"` or a line break.
+# judge: "allowed" a folder the user allowed reading; "network" a share or a device; "never" a place
+# KOLONİ never opens, or one that holds one (`workspace.never`: the home folder, credential and
+# browser folders, the CLIs' homes, KOLONİ's own, the system's); "secret" a secret's name (and in
+# program data a store's, `DATA_STORES`); "app_data" where the user's own programs keep their data
+# (`own_data`); "not_own" programs' data not the user's own or another user's home (`not_own`);
+# "koloni" KOLONİ's runtime or a project's `.koloni` (its working copies, worktrees, own folders,
+# rules); "too_broad" a folder `too_wide`, or a program data's root or a folder right in one; of a
+# file to read, "key" one read_file would show a key in; "odd" a path not there, a hard link, or one
+# whose spelling holds `{`, `}`, `"` or a line break.
 KINDS = (
     "plain",
     "allowed",

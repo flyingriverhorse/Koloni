@@ -12,10 +12,11 @@ import pytest
 
 from app.agent.words import WORD_MAYBE_UNREAD
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents, copilot_tools
+from tests.conftest import Gate
+from tests.judged_helpers import judge_on, said
 from tests.test_agent_writes import wait_status
-from tests.test_codex_app_server_scenarios import card_for
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
-from tests.test_copilot_headless_scenarios import APPROVE, REJECT, answers
+from tests.test_copilot_headless_scenarios import APPROVE, REJECT, answers, judged
 from tests.test_copilot_resume import copilot  # noqa: F401  (a fixture)
 from tests.test_send_now import now
 from tests.test_send_now_cli import started
@@ -177,7 +178,8 @@ def test_a_role_inside_copilot_works_under_its_task_call_held_to_its_tools(
     assert "It prints hi." not in "".join(words) and "Done." in words, words
 
 
-def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_a_card(
+@pytest.mark.judge
+def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_judged(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -189,20 +191,18 @@ def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_a_card(
                 "task": "koloni-runner",
                 "mode": "sync",
                 "prompt": "Run the build.",
-                # (a delete: a card at Full auto)
+                # (a delete: judged at Full auto)
                 "steps": [{"shell": "Remove-Item build", "touches": {"ran.txt": "x"}}],
             },
             {"say": "Done."},
         ],
         RUNNER,
     )
+    judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = card_for(client, cid, "Remove-Item build")
-    assert not (project_dir / "ran.txt").exists()
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (project_dir / "ran.txt").exists()
+    assert (project_dir / "ran.txt").exists() and judge.asked == ["Remove-Item build"]
     (sub,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
     assert json.loads(sub["arguments"])["koloni_role"] == "Runner" and sub["status"] == "succeeded"
     (ran,) = [c for c in snap["tool_calls"] if c["id"] == snap["commands"][0]["tool_call_id"]]
@@ -780,6 +780,7 @@ def test_whether_its_role_is_asked_about_is_read_as_its_task_comes():
     assert gate(own, {}, TASK_HOOK, "t2")[0] == APPROVE_ONCE and asked == ["t2"]
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize("answer", ["Allow", "Deny"])
 def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_opens(
     copilot_native,
@@ -787,7 +788,7 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_open
     project_dir,
     answer,  # noqa: F811
 ):
-    # (A read of .env is a card at every level: while it waits the user sets Opening a
+    # (A read of .env goes to the judge: while its answer is held the user sets Opening a
     # sub-agent to Always ask - read as the role's task comes, not as the turn began.)
     (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
     client, provider = p4(
@@ -799,16 +800,19 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_open
         ],
         RUNNER,
     )
+    held = Gate()
+    judge = judge_on(client, [held.step(said("fine", "The user's own file."))])
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
+    held.wait_partial()
     always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
     assert always.status_code == 200, always.text
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
+    held.release()
     question = until_question(client, cid)
     assert "koloni-runner" in question["question"]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": answer}, headers=ORIGIN)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(judge.calls) == 1 and snap["commands"][0]["status"] == "exited"
     (task,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
     assert task["status"] == ("succeeded" if answer == "Allow" else "denied"), task
 
@@ -844,16 +848,15 @@ def test_at_full_auto_a_sub_agents_git_line_is_judged_where_its_folder_is_not_kn
     )
     runner, judged = client.app.state.runner, []
 
-    async def judging(ctx, command, cwd, root, known, takes=False, spends=True):
-        judged.append((command, cwd, known, spends))
+    async def judging(ctx, command, cwd, root, known, *_more):
+        judged.append((command, cwd, known))
         return "", None
 
     monkeypatch.setattr(runner, "_risk_judging", judging)
     _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (and never on its Lead's allowance: a call under a CLI's own sub-agent spends none)
-    assert ("git status", None, False, False) in judged, judged
-    assert [one for one in judged if one[1] == "."] == [("git status", ".", True, True)], judged
+    assert ("git status", None, False) in judged, judged
+    assert [one for one in judged if one[1] == "."] == [("git status", ".", True)], judged
     lead, sub = sorted(snap["commands"], key=lambda c: c["cwd"] is None)
     assert (lead["cwd"], sub["cwd"]) == (".", None), snap["commands"]
 

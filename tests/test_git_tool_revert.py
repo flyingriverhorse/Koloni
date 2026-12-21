@@ -3,9 +3,9 @@ HEAD's history - one new commit as the user, none of the repository's hooks, no 
 saying why, mid-merge / rebase / revert, with something staged, for a sha outside HEAD's history, and
 where the user's uncommitted work is in a file the commit touches or a folder above it is no plain
 folder. One that does not apply cleanly is taken back with `git revert --abort` - only a revert KOLONİ
-itself started in that call. A card at Ask and Auto-edit as a commit is (at Full auto, judge on, the judge's),
-and at every level where a filter of the user's would run on what it brings back. Real git in a
-temporary repository; no model."""
+itself started in that call. At Full auto (0.2.1: no card) the judge's, told where a filter of the
+user's would run on what it brings back. Real git in a temporary repository; the judge a scripted
+model."""
 
 import os
 import subprocess
@@ -15,11 +15,12 @@ import pytest
 
 from app import git
 from app.git import control
-from tests.test_agent_writes import wait_status
+from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.test_branch_snapshot_review import junction
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_tool import acts, commands, told
+from tests.test_git_tool_judged import filter_told
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git
 
@@ -229,8 +230,7 @@ def test_a_merge_commit_is_not_reverted_by_the_tool(repo, tmp_path):  # noqa: F8
         git.revert(repo, head(repo), tmp_path / "no-hooks")
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, mode):  # noqa: F811
+def test_a_revert_runs_as_a_commit_does(make_client, wait_run, repo):  # noqa: F811
     sha = made(repo, "c.txt", "c\n", "Add c")
     (repo / "a.txt").write_text("changed\n")
     run(repo, "add", "a.txt")
@@ -238,17 +238,9 @@ def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, m
         make_client,
         repo,
         acts({"action": "commit", "message": "Change a"}, {"action": "revert", "sha": sha[:7]}),
-        permission_mode=mode,
     )
     lines = ["git commit -m 'Change a'", f"git revert --no-edit {sha[:12]}"]
-    if mode == "full_auto":  # (neither asked)
-        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    else:  # (each a card, in turn)
-        for at, line in enumerate(lines):
-            card = wait_status(client, cid, "waiting_approval")["commands"][at]
-            assert (card["command"], card["status"]) == (line, "proposed")
-            client.post(f"/api/commands/{card['id']}/approve", json={})
-        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert [(line, status, by) for line, status, _code, by in commands(client)] == [
         (line, "exited", "koloni") for line in lines
     ]
@@ -257,9 +249,10 @@ def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, m
     assert run(repo, "log", "-1", "--format=%s") == 'Revert "Add c"'
 
 
-def test_a_revert_where_a_filter_is_attached_is_a_card_at_full_auto(make_client, wait_run, repo):  # noqa: F811
-    from tests.test_full_auto_harm import why_asked
-
+@pytest.mark.judge
+def test_a_revert_where_a_filter_is_attached_is_judged_with_that_fact(
+    make_client, wait_run, repo, judge_first
+):  # noqa: F811
     run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")
     (repo / ".gitattributes").write_text("*.dat filter=mark\n")
     (repo / "x.dat").write_text("x\n")
@@ -267,10 +260,11 @@ def test_a_revert_where_a_filter_is_attached_is_a_card_at_full_auto(make_client,
     run(repo, "commit", "-q", "-m", "x")
     sha = made(repo, "c.txt", "c\n", "Add c")
     (repo / "filter-ran.txt").unlink(missing_ok=True)
+    judge = judge_first(LineJudge(default="risky"))
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "revert", "sha": sha}))
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [one["status"] for one in snap["commands"]] == ["proposed"]
-    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    assert row["status"] == "refused"
+    filter_told(judge, row["command"])
     assert not (repo / "filter-ran.txt").exists()
 
 
@@ -308,15 +302,17 @@ def test_a_revert_asks_for_a_filter_of_what_it_brings_back(repo, how):  # noqa: 
     assert not (repo / "filter-ran.txt").exists()
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize("how", ["gone", "both gone"])
-def test_a_revert_that_brings_back_a_filtered_file_is_a_card_at_full_auto(make_client, repo, how):  # noqa: F811
-    from tests.test_full_auto_harm import why_asked
-
+def test_a_revert_that_brings_back_a_filtered_file_is_judged_with_that_fact(
+    make_client, wait_run, repo, judge_first, how
+):  # noqa: F811
     sha = filtered_then(repo, how)
+    judge = judge_first(LineJudge(default="risky"))
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "revert", "sha": sha}))
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [one["status"] for one in snap["commands"]] == ["proposed"]
-    assert "filter mark" in why_asked(snap, snap["commands"][-1])
+    (row,) = wait_run(client, cid, run_id)["commands"]
+    assert row["status"] == "refused"
+    filter_told(judge, row["command"])
     assert not (repo / "x.dat").exists() and not (repo / "filter-ran.txt").exists()
 
 

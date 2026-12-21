@@ -161,7 +161,6 @@ class _Transcript:
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
         self.opened = 0  # (the steps it took)
-        self.last_word = False  # (its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
         self._theirs: object = None
@@ -177,12 +176,8 @@ class _Transcript:
         """Open a streaming assistant message and return its id; for a session's step, first
         hold it to its limits (`SessionStop` where one is reached)."""
         runner, ctx = self._runner, self._ctx
-        # (More text after a call, in one message of the model: counted with the call. Its last
-        # word after the loop guard stopped it: not held to its role's limits - only to the
-        # turn's own, as any step: `_last_word`.)
-        if self._calls is None and self.last_word:
-            runner._hold_to_limit(ctx)
-        elif self._calls is None:
+        # (More text after a call, in one message of the model: counted with the call.)
+        if self._calls is None:
             if self._held:
                 # A session's messages are steps, each held to its role's tokens. (With its own
                 # tools they are not.)
@@ -334,25 +329,23 @@ class _Watch:
         """The call of the sub-agent this tool use was made in, if it was made in one."""
         return self.subs.get(self.inside.get(use_id, ""))
 
-    def koloni_under(self, name: str, arguments: str) -> tuple[str | None, bool]:
+    def koloni_under(self, name: str, arguments: str) -> str | None:
         """The call of the sub-agent a call of KOLONİ's own tool comes from, where its hook
-        said it does (`USED_INSIDE`; "" for the agent's own); None for the agent's own - and
-        whether a sub-agent's identical call was waiting: then which is whose is not told apart
-        and the call spends no allowance (the agent's own taken first). Failing closed: one the hook
+        said it does (`USED_INSIDE`; "" for the agent's own); None for the agent's own (the agent's
+        own taken first where a sub-agent's identical call waits too). Failing closed: one the hook
         said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
         else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
         queued = self.koloni_inside.get(inside_key(name, arguments)) or []
-        contested = any(queued)
         use_id = queued.pop(queued.index("") if "" in queued else 0) if queued else ""
         if not use_id:
-            return None, contested
+            return None
         return (
             self.under(use_id)
             or next((self.subs[one] for one in self.at_work), None)
             or (next(iter(self.subs.values()), UNSEEN_SUB))
-        ), contested
+        )
 
     async def look(self, changes: Callable[[], list]) -> list:
         """A whole look at a folder it watches (`view.changes`, `project.changes`): no other

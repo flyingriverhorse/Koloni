@@ -1,16 +1,12 @@
 """K1 (15 Dec 2026): no answer takes its sub-agents' work in by itself any more. The answer a Change
-on a noted decision or an Allow on "Not done this turn" starts - KOLONİ's message, neither the
+on a noted decision starts - KOLONİ's message, neither the
 user's own (`Run.by_user`) nor their click's (`Run.users_click`: that one is read for a push) -
 opens its agents on branches of their own, and its Orchestrator takes their work in with take_in,
 as an answer to the user's own message does. Its agents are waited for: a report left after such
 an answer would wake nobody (`_users_chain`). Run with take_in on."""
 
-from types import SimpleNamespace
-
 from app.agent.take_in_texts import MERGED
 from app.db.models import Run
-from app.nights import not_done
-from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_note_decision import log, note
 from tests.test_spawn import call, step
@@ -60,16 +56,3 @@ def test_a_change_on_a_decision_takes_work_in_with_take_in(make_client, wait_run
     changed = client.post(f"/api/decisions/{row['link']['id']}/change", json={"words": "Postgres"})
     assert changed.status_code == 201, changed.text
     taken_in_by_take_in(client, cid, wait_run, project_dir, changed.json()["run"]["id"])
-
-
-def test_not_done_allow_takes_work_in_with_take_in(make_client, wait_run, project_dir, monkeypatch):
-    # (the line the judge refused, as `not_done` gives it: what Allow starts is all this tests -
-    # `tests/test_not_done.py` has the judge's lines themselves)
-    line = SimpleNamespace(id="command:x", key=("command", "curl x", "."))
-    monkeypatch.setattr(not_done, "decide", lambda session, run_id, allow, leave: [line])
-    monkeypatch.setattr(not_done, "told", lambda allowed: "KOLONİ: the user allows these now")
-    lead = [text("left"), SPAWN, take(), text("in")]
-    client, cid, first = first_answer(make_client, wait_run, project_dir, lead)
-    said = client.post(f"/api/decisions/not-done/{first}", json={"allow": [line.id]}, headers=OWN)
-    assert said.status_code == 200, said.text
-    taken_in_by_take_in(client, cid, wait_run, project_dir, said.json()["run"]["id"])

@@ -194,8 +194,6 @@ class ObserveMixin:
         `parent`: the sub-agent of the CLI's own whose tool gave cause to look. What is
         found is put down to it - which is a guess, were the CLI itself changing files at
         the same moment."""
-        # (Git ignores a scratch the agent made: KOLONİ's own write, `koloni.scratch`.)
-        koloni.scratch(ctx.folder, made=True)
         async with watch.looking:
             found = await asyncio.to_thread(watch.view.changes)
             recorded = self._record_found(ctx, transcript, found, how, parent, watch.copy)
@@ -265,7 +263,7 @@ class ObserveMixin:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
             # What KOLONİ itself wrote in the project and is still as it wrote it
-            # (`koloni.WROTE`: the scratch's `.koloni/.gitignore`, the page's rules) is not
+            # (`koloni.WROTE`: `.koloni/.gitignore`, the page's rules) is not
             # the CLI's doing either.
             here = str(Path(ctx.folder).resolve())
             found = [
@@ -799,7 +797,6 @@ class ObserveMixin:
         if asked:
             # The changes the user approved: each one's record is its proposal. Whatever
             # else is found is written down; these files are taken in, not recorded twice.
-            koloni.scratch(ctx.folder, made=True)  # (as `_look`)
             with self._factory() as session:
                 paths = {
                     change_id: session.get_one(FileChange, change_id).path

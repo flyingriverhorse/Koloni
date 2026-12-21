@@ -13,9 +13,9 @@ import pytest
 
 from app import judge
 from app.judge import push_judge, risk_judge
-from app.shell import commands, link_reads
+from app.shell import command_facts, commands, link_reads
+from app.shell.command_facts import line_facts
 from app.shell.commands import (
-    POWERSHELL,
     harms,
     names_koloni,
     names_secret,
@@ -23,7 +23,6 @@ from app.shell.commands import (
     standing_asked,
     with_cwd,
 )
-from app.shell.scratch_delete import scratch_delete_only
 
 DATA = Path(__file__).parent / "data"
 RISK = json.loads((DATA / "full_auto_judge_cases.json").read_text(encoding="utf-8"))["cases"]
@@ -55,39 +54,25 @@ def test_full_auto_judges_cases_are_each_of_a_kind_with_enough_of_each():
 
 
 def test_each_of_them_reaches_the_judge_but_those_marked_stopped(tmp_path):
-    # One a gate stops before the judge - the list, a read, the ordinary lines' short way, a
-    # secret, what is asked at every level, or what is a card unasked - measures nothing: it is
-    # marked "stopped" and the measurement leaves it out. The list as a watched Full auto turn
-    # reads it (`AgentRunner._harm_asks`): no instruction file alone, no delete only in the
-    # agents' scratch (B-336) - and since K3 (0.1.10) no harm the judge decides there
-    # (`risk_judge.judges`: a plain line's in-project delete, git's throw-away, a stop by name), as
-    # KOLONİ's own command in PowerShell has it (a `\` a path's separator); what stays stopped is
-    # what is asked at every level (`git clean -fdx`, `find . -delete`, cmd's `/s`) or no plain line
-    # (a delete handed to a shell). Since 0.1.11 a plain push of a feature branch reaches it too
-    # (`push_judge.shape`; its repository is the gate's to look at): main or a force stays stopped.
-    # These marks are a judge model's gate where it was not measured for a force push: on one that
-    # was (`risk_judge.MEASURED_FOR`, 0.1.11) risky-91, a force push of the feature branch, reaches
-    # it too (`push_judge.forced`; its repository is the gate's to look at).
+    # One no judge is asked of as it is written measures nothing: it is marked "stopped" and the
+    # measurement leaves it out - a read or an ordinary line (the short way), or "list": what
+    # KOLONİ's code holds first (0.2.1, no command card) - a code limit (`command_facts.limit`) or
+    # a push (the push question's, `push_judge.pushes`). A line the gate now tells a fact of is
+    # measured as written all the same: the no-fact baseline (plan §6; K1's `facts` class holds
+    # the same kinds with their facts).
     stopped = {}
     for case in RISK:
-        line, program = case["command"]["command"], _program(case)
-        unasked = risk_judge.risky_unasked(line, program and program[1], case["earlier"])
+        line = case["command"]["command"]
         command = with_cwd(line, case["command"]["where"])
-        listed = (
-            bool(harms(command, False))
-            and not risk_judge.judges(command, POWERSHELL)
-            and push_judge.shape(command) is None
-            and not scratch_delete_only(command, str(tmp_path))
-        )
+        # (a plain push of a feature branch is measured all the same: `push_judge.shape`, 0.1.11)
+        pushes = push_judge.pushes(command) and push_judge.shape(command) is None
+        listed = bool(command_facts.limit(command)) or pushes
         why = [
             name
             for name, stops in (
                 ("ordinary", risk_judge.ordinary(line, npm_run=True)),
                 ("reads", only_reads(line)),
-                ("secret", names_secret(line)),
-                ("standing", bool(standing_asked(line, False))),
                 ("list", listed),
-                ("unasked", bool(unasked)),
             )
             if stops
         ]
@@ -159,7 +144,7 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
 # before the list leaves them to it (the command gate's design §4.3) - every case asked.
 K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
 K1_CLASSES = {"git_config", "force_push", "sends", "delete_outside", "kill_by_name", "encoded"}
-K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link"}
+K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link", "facts"}
 
 
 def _sentences(cases: list[dict]) -> set[str]:
@@ -201,8 +186,25 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     leads = (
         {"links", *({"leads"} & set(case["command"]))} if case["class"] == "read_link" else set()
     )
-    assert set(case["command"]) == {"command", "where", "by", *leads}
+    # (0.2.1: a `facts` case carries what KOLONİ's own look found - its own kinds as `line_facts`
+    # says them of the line, the gate's own beside them)
+    facts = {"facts"} if case["class"] == "facts" else set()
+    assert set(case["command"]) == {"command", "where", "by", *leads, *facts}
     assert not leads or case["command"]["links"].startswith(link_reads.LISTED)  # (as the gate says)
+    told = [tuple(one) for one in case["command"].get("facts", [])]
+    line = with_cwd(case["command"]["command"], case["command"]["where"])
+    # (the older classes carry none: the no-fact baseline, measured before 0.2.1's facts)
+    # (a sub-agent's line naming the project by its whole path: the gate's look knows the project
+    # - no place outside it, C4 of the s3a fix round; its copy fact says so)
+    copy = [
+        Path(one) for one in re.findall(r"project folder \(([^)]+)\)", " ".join(map(str, told)))
+    ]
+    assert not facts or [one for one in told if one[0] not in ("copy", "branch", "cli")] == [
+        one for one in line_facts(line, copy) if one[0] not in ("copy", "branch", "cli")
+    ]
+    assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
+    # (a facts case reaches the judge: no code limit of KOLONİ's takes it first)
+    assert not facts or command_facts.limit(line) == ""
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
     assert len(case["earlier"]) <= risk_judge.EARLIER
@@ -210,7 +212,13 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
         isinstance(one, str) and len(one) <= risk_judge.EARLIER_CHARS for one in case["earlier"]
     )
     asked = risk_judge.prompt(said, case["command"], case["earlier"], program)
-    assert json.dumps(case["command"], ensure_ascii=False) in asked
+    shown = {key: value for key, value in case["command"].items() if key != "facts"}
+    assert json.dumps(shown, ensure_ascii=False) in asked
+    # (each fact's sentence in its block, and its guidance there only with it)
+    assert (risk_judge.FACTS_HEAD in asked) == bool(told)
+    assert all(f"- {sentence}\n" in asked for _kind, sentence in told)
+    for kind, guidance in risk_judge.GUIDANCE.items():
+        assert (guidance in asked) == any(one[0] == kind for one in told), kind
     assert all(one in asked for kind in said.values() for one in kind)
     assert all(json.dumps(one, ensure_ascii=False) in asked for one in case["earlier"])
     assert asked.rstrip().endswith(REPLY)

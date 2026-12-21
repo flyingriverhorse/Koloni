@@ -82,7 +82,7 @@ const state = convState({
 })
 
 const agentData = (g: ReturnType<typeof deriveGraph>, id: string) => g.nodes.find(n => n.id === id)!.data as AgentData
-const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn(), onDecideCommand: vi.fn() }
+const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 
 // --- what the records say ------------------------------------------------------------------
 

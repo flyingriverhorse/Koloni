@@ -182,15 +182,7 @@ test('what KOLONİ told an agent about a fact it was given reads as KOLONİ’s 
   )
   unmount()
   // in the chat, which is the lead's conversation: the lead's own, not the sub-agent's
-  render(
-    <MessageList
-      state={withTold}
-      onDecide={vi.fn()}
-      onDecideCommand={vi.fn()}
-      onOpenChange={() => {}}
-      onRemoveQueued={() => {}}
-    />,
-  )
+  render(<MessageList state={withTold} onDecide={vi.fn()} onOpenChange={() => {}} onRemoveQueued={() => {}} />)
   expect(screen.getAllByRole('note', { name: 'Told by KOLONİ about its memory' })).toHaveLength(1)
 })
 

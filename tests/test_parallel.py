@@ -232,18 +232,25 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     write = lambda name: step(call("write_file", {"path": name, "content": "x\n"}, "w"))  # noqa: E731
     client, model = make_client(
         {
-            "Lead": [SPAWN_BOTH, text("done")],
+            "Lead": [
+                step(
+                    call("spawn_agent", {"role": "Coder", "task": "a"}, "s1"),
+                    call("spawn_agent", {"role": "Coder", "task": "b"}, "s2"),
+                ),
+                text("done"),
+            ],
             "Coder": [write(".github/AGENTS.md"), text("A done")],
-            "Tester": [step(call("run_command", {"command": "rm -rf build"}, "c")), text("B done")],
+            "Coder 2": [write(".github/GEMINI.md"), text("B done")],
         }
     )
     # sub-agents open without asking; their work asks (no git here: each works in the project
-    # itself, and the Coder's write of .github/AGENTS.md, which steers agents, waits on its own
-    # card; the Tester's line deletes: its card waits at Full auto)
+    # itself, and each one's write of a file that steers agents waits on its own card - 0.2.1: a
+    # command never waits on one)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])
+    snap = until(client, cid, lambda s: len(s["file_changes"]) == 2)
     assert snap["runs"][0]["status"] == "waiting_approval"
-    change, asked = snap["file_changes"][0], snap["commands"][0]
+    (change,) = [one for one in snap["file_changes"] if one["path"] == ".github/AGENTS.md"]
+    (asked,) = [one for one in snap["file_changes"] if one["path"] == ".github/GEMINI.md"]
     assert (change["status"], asked["status"]) == ("proposed", "proposed")
     assert agent_copy(snap, "Coder") == {"state": "no_branch"}
     client.headers["Origin"] = "http://127.0.0.1:8790"  # the app's own page decides it
@@ -252,13 +259,14 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
         client,
         cid,
         lambda s: (
-            s["file_changes"][0]["status"] == "applied" and statuses(s)["Coder"] == "completed"
+            [one["status"] for one in s["file_changes"] if one["id"] == change["id"]] == ["applied"]
+            and statuses(s)["Coder"] == "completed"
         ),
     )
     assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    assert client.post(f"/api/file-changes/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
-    # (the Coder's .github/AGENTS.md, taken in while the Tester's command waited, is not the command's)
+    # (the Coder's .github/AGENTS.md, taken in while the other's change waited, is not its)
     assert snap["questions"] == [], snap["questions"]
     assert snap["runs"][0]["status"] == "completed"
     assert (project_dir / ".github/AGENTS.md").read_text() == "x\n"

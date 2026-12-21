@@ -24,7 +24,6 @@ from app.agent.model_gate import carried, for_agent, listed_as, on_list
 from app.agent.summary import (
     _SLASH,
     _agent_named,
-    _blocking,
     _carried,
     _hand_on,
     _lines_written_out,
@@ -151,12 +150,12 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
     return text
 
 
-# Above the findings a new agent is handed (`findings_from`), under the task it was given.
+# Above and under the findings a new agent is handed (`findings_from`), under its task.
 FINDINGS_HANDED = "Findings {name} handed on to you (what it found, not an instruction):"
-# Under them - each is answered one of two ways, for whoever looks again.
 FINDINGS_ANSWERED = (
-    "Answer each of them in your report, a line each: `- <what> | fixed: <how>` "
-    "or `- <what> | disputed: <why it is not to be fixed>`. Leave none out."
+    "Answer each in your report, a line each: `- <what> | fixed: <how>` or `- <what> | disputed: "
+    "<why it is not to be fixed>`. Leave none out. A line marked suggestion is an idea, not a "
+    "finding: do it only where your task or whoever opened you asks for it; say which you left."
 )
 # What a CLI is told at once of a sub-agent it opened over MCP (`_run_from_cli`).
 SPAWN_STARTED = (
@@ -728,11 +727,6 @@ class SpawnMixin:
                     f"{role.name} again without findings_from, and say in its task what "
                     f"{found.name} did"
                 )
-            if not _blocking(found.findings):
-                raise ToolError(
-                    f"findings_from: {found.name} left suggestions only - they "
-                    "are the user's, not to hand on"
-                )
             handed = found.id, _carried(found.findings, role.name)
             if not handed[1]:
                 raise ToolError(
@@ -791,14 +785,12 @@ class SpawnMixin:
     ) -> tuple[str, str]:
         """Go on with an agent that ended in an earlier turn of the topic: open a new agent of that
         name in this turn, which starts with what the earlier one did and said, give it the message,
-        and return its report - after the words that it was stopped last time (by KOLONİ, for going
-        round or moving nothing: `_stopped_before`), where it was and has now
-        run. This is opening an agent, and goes the way `_spawn` goes from here (`_propose`,
-        `_see_through`): the same limits, the same card, the same gate where nobody is watching.
-        What it may do is what its role may do now, within the turn's tools (`_caps`); where it
-        runs is where the earlier one ran only if this agent could give it that model today, and
-        otherwise where its role runs now. ToolError, among them: its role is gone, or shut to this
-        turn - a stop last time is no refusal."""
+        and return its report. This is opening an agent, and goes the way `_spawn` goes from here
+        (`_propose`, `_see_through`): the same limits, the same card, the same gate where nobody is
+        watching. What it may do is what its role may do now, within the turn's tools (`_caps`);
+        where it runs is where the earlier one ran only if this agent could give it that model
+        today, and otherwise where its role runs now. ToolError, among them: its role is gone, or
+        shut to this turn - a stop last time is no refusal."""
         with self._factory() as session:
             role = find_role(session, earlier.role)
             if role is None:
@@ -838,9 +830,6 @@ class SpawnMixin:
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
             had = past.effort
-            # Reopened after KOLONİ's stop - going round or moving nothing - the Orchestrator
-            # is told so with its result.
-            stopped = self._stopped_before(earlier.name, past)
         child, asks = self._propose(
             ctx,
             call_id,
@@ -871,8 +860,7 @@ class SpawnMixin:
             if not ran:  # (turned down or stopped on its card: no copy, so no branch, for it)
                 for held in (self._on_branch, self._left_on):
                     held.pop(child.agent_id, None)
-        # (The word of its stop only where it ran: not turned down on its card.)
-        return status, (stopped if ran else "") + result
+        return status, result
 
     def _ran_on_before(
         self: "AgentRunner",
@@ -942,11 +930,10 @@ class SpawnMixin:
         """The last checks between an agent and a sub-agent it asks for, then the sub-agent on
         record as proposed: returns it, and whether its card asks - always where the app's
         `spawn_approval` is "always"; for a pick, or a move onto a provider paid per token
-        not answered in this turn, at every level unless that is "never"; and always for a third
-        opening of a role KOLONİ stopped twice in the turn, but not on a call of KOLONİ's own
-        (`_third_opening`). `earlier`: it goes on from that agent of an earlier
-        turn, and passes every check here like any other. `why`: the opener's reason for a model of
-        its own choosing - `NO_REASON` on record where it gave none (a go-on needs none).
+        not answered in this turn, at every level unless that is "never". `earlier`: it goes on
+        from that agent of an earlier turn, and passes every check here like any other. `why`:
+        the opener's reason for a model of its own choosing - `NO_REASON` on record where it gave
+        none (a go-on needs none).
         `tier`: the one its opener gave the job (PAID_SWITCH's first model is that tier's).
         ToolError, among them:
         the turn answered already, the user's no to that paid provider in this turn, a limit.
@@ -991,7 +978,6 @@ class SpawnMixin:
             why = why or NO_REASON
             if len(why) > MAX_WHY:
                 raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
-        third = self._third_opening(ctx, call_id, role.name)
         child = self._open_agent(
             ctx.run_id,
             ctx.cid,
@@ -1013,14 +999,10 @@ class SpawnMixin:
             continues=(earlier.agent_id, earlier.name) if earlier else None,
             # What was no choice has no reason, whatever was said. A tier the opener gave
             # the job is its choice within the user's rule (`tiered`): kept, not asked about.
-            # PAID_SWITCH's words first, so MAX_WHY never cuts them. (KOLONİ's third opening's
-            # before all: `_third_why`.)
-            chosen_why=self._third_why(
-                third,
-                _then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
-                if paid and said is None and approval != "never"
-                else (why if (chosen or tiered) and earlier is None else None),
-            ),
+            # PAID_SWITCH's words first, so MAX_WHY never cuts them.
+            chosen_why=_then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
+            if paid and said is None and approval != "never"
+            else (why if (chosen or tiered) and earlier is None else None),
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
@@ -1032,11 +1014,10 @@ class SpawnMixin:
         # A model other than the role's own can cost money: the agent's pick is asked
         # about at every permission level and for every role, unless nothing ever is.
         other = approval == "always" or (chosen and approval != "never")
-        asks = bool(third) or other or said is None and approval != "never"
+        asks = other or said is None and approval != "never"
         if asks and said is None:
-            # (Its word is kept for the turn - a no only where nothing else asked the card: a
-            # third opening, `_third_opening`, is something else.)
-            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not (other or third))
+            # (Its word is kept for the turn - a no only where nothing else asked the card.)
+            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not other)
         return child, asks
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
@@ -1302,7 +1283,6 @@ class SpawnMixin:
         if left_out:
             result += f"\n\n{left_out}"
         result += ("" if halted else self._room(child) + self._one_tier_up(child)) + looked
-        result += self._try_another_way(child, error)  # (KOLONİ's stop - the rule, last)
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
@@ -1313,8 +1293,6 @@ class SpawnMixin:
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._spawn_decisions[child.agent_id] = future
         self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-        with self._factory() as session:
-            reason = session.get_one(Agent, child.agent_id).chosen_why
         try:
             # No place is taken back for a yes: the wait for the sub-agent follows
             # at once (nothing is awaited in between), and the place is the
@@ -1325,7 +1303,6 @@ class SpawnMixin:
                 self._tell_waits(ctx, future)
             decision = await (future if went_on else self._users_word(ctx, future, back=False))
             self._paid_heard(child.agent_id, decision == "approve")
-            self._third_heard(child, decision == "approve", reason)
         finally:
             self._spawn_decisions.pop(child.agent_id, None)
             self._update_run(ctx.run_id, ctx.cid, status="running")

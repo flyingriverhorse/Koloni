@@ -18,6 +18,7 @@ import type {
   Run,
   ToolCall,
   Topic,
+  WebRequest,
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
 
@@ -25,11 +26,9 @@ import type { ConvState } from './state/applyEvent'
  *  Notifications). */
 export const appSettings: AppSettings = {
   full_auto_judge: true,
-  judge_risky: 'refuse',
   when_away: 'lead',
   away_minutes: 5,
   spawn_approval: 'auto',
-  disposable_deletes: false,
   longest_command: 0,
   hide_secrets: true,
   canary: true,
@@ -234,7 +233,6 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
     danger: '',
     keep_running: false,
     preview_url: null,
-    keeps_line: false,
     created_at: '2026-10-05T10:00:02Z',
     started_at: '2026-10-05T10:00:03Z',
     ended_at: '2026-10-05T10:00:05Z',
@@ -243,6 +241,16 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
 }
 
 /** A lead agent; by default it shares its run's id so records made by the builders belong to it. */
+/** A web request an agent asks leave for (a search, by default), waiting for your answer. */
+export function webRequest(id: string, runId: string, over: Partial<WebRequest> = {}): WebRequest {
+  return {
+    ...{ id, run_id: runId, agent_id: runId, tool_call_id: 't', kind: 'search', method: null },
+    ...{ target: 'python docs', host: null, headers: [], body_chars: null, status: 'proposed' },
+    ...{ created_at: '2026-10-20T10:00:00Z', decided_at: null },
+    ...over,
+  }
+}
+
 export function agent(runId: string, status: Agent['status'] = 'running', over: Partial<Agent> = {}): Agent {
   return {
     id: runId,
