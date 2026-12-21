@@ -47,14 +47,6 @@ def place(client, project_dir, **conversation):
     return pid, cid
 
 
-def allow(client, cid, command):
-    """Put a command on a conversation's allow list, as "Always run" does; returns the rule's
-    id."""
-    made = client.post(f"/api/conversations/{cid}/allowed-commands", json={"prefix": command})
-    assert made.status_code in (200, 201), made.text
-    return made.json()["id"]
-
-
 def finished(client, wait_run, cid, run_id, timeout=10.0):
     return wait_run(client, cid, run_id, timeout=timeout)
 

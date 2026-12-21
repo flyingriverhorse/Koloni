@@ -24,7 +24,6 @@ from app.agent.ctx import Ctx
 from app.agent.judge_mixin import unshown_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
-from app.db.judge_models import JudgeAllowed
 from app.db.models import (
     Command,
     Conversation,
@@ -42,21 +41,18 @@ from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (
 from app.judge.risk_judge import RUN_AGAIN, as_seen, not_run
 from app.llm import raw
 from app.llm.providers import ask_once
-from app.shell import command_facts, commands, link_reads, planted, secret_set
+from app.shell import command_facts, link_reads, planted, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _INTERPRETER,
     _SHELLS,
-    _hands_on,
     _in_a_shell,
     _program,
     _words,
     harms,
-    is_exactly,
     is_plain,
     is_wrapped,
     only_reads,
-    rules_here,
     with_cwd,
 )
 from app.teams.roles import LEAD, find_role
@@ -500,17 +496,6 @@ def _program_read(path: Path, root: Path) -> tuple[tuple[str, str, int], str]:
     return (rel, head.decode("utf-8", "replace"), left), _digest(path)
 
 
-# Tools whose `run` builds the folder's code and runs it (`cargo run`, `go run .`, `dotnet run`):
-# what an agent wrote there is no one file KOLONİ finds, so a rule never lets such a line by.
-_BUILDS_AND_RUNS = commands._RUNS_AFTER_DASHES | {("go", "run")}
-
-
-def _builds_and_runs(command: str) -> bool:
-    """Whether a line is one of `_BUILDS_AND_RUNS`'s, by its program and first word."""
-    words = [word.strip("'\"") for word in _words(command.strip())]
-    return len(words) > 1 and (_program(words[0]), words[1].lower()) in _BUILDS_AND_RUNS
-
-
 def _refused(judged: object) -> bool:
     """Whether a command's record of the judge is its refusal - not a push's (`not_pushed`: the
     push question's, or KOLONİ's hold) nor a code limit's (`not_run`), which no cap counts."""
@@ -608,8 +593,8 @@ class _Seen(NamedTuple):
 
 def _pinned(digest: str, links: str) -> str:
     """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
-    Run or "don't ask again" kept for a line does not cover it once a link is re-pointed. As it
-    was where there are none: a kept key of before holds."""
+    verdict kept for a line does not cover it once a link is re-pointed. As it was where there
+    are none."""
     said = f"{digest}\0{links}".encode(errors="surrogatepass")  # (a name git read as no UTF-8)
     return hashlib.sha256(said).hexdigest() if links else digest
 
@@ -659,7 +644,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         its own look (`command_facts.line_facts` of the line, and `context`: the caller's own - a
         copy's, a branch's, a CLI's reason, a folder) and judges every line that harms (`harms`) or
         has a fact of the caller's; any other is let by where it only reads, is ordinary, the
-        user's own test command, a narrow "Always run" rule's, or allowed before (`_risk_judging`).
+        user's own test command (`_risk_judging`).
         Not judged: `exempt` (a skill's script they allowed, a role that runs no command), the
         judge's switch off (Settings: it runs, as with a checker off), a chat with no project. A
         code limit is the caller's, before this (`_limited`). A push (`push_judge.pushes`) is not
@@ -984,16 +969,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         cwd: str,
         root: Path,
         known: bool,
-        ruled: bool = False,
         below: bool = False,
         judged: bool = False,
         unread: list[tuple[str, str]] | None = None,
     ) -> tuple[bool, Path | None, tuple[str, str, int] | None, str, bool]:
-        """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or by
-        a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program not
-        an agent's either: `_agents`), and a ruled line whose program runs what its words name
-        (`_hands_on`: an interpreter, a package runner) or that builds and runs the folder's code
-        (`_builds_and_runs`) has its file found; the file it runs as its program (`_named_file`,
+        """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) and
+        nothing it runs an agent's (`_planted`); the file it runs as its program (`_named_file`,
         where `known`); that program as the judge is shown it where an agent wrote it (`_agents`);
         its digest whoever wrote it ("": no file found); and whether that file is all the line runs
         (`_Files.exact`). `judged`: an ordinary line judged all the same (for the links git tracks):
@@ -1006,7 +987,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         here = (root / cwd, Path(ctx.root)) if known and ctx.root else None
         ordinary = risk_judge.ordinary(command, npm_run=True, here=here) and not below
         plain = (
-            (ordinary or ruled)
+            ordinary
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
             # What `npm test` and `npm run x` run is package.json's - an agent's, where one of
             # its writes of one (or of a lock, a runner's setting) still stands: as npx's reads
@@ -1018,12 +999,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             else _named_file(root, command, cwd)
         )
         if path is None:
-            # (a ruled interpreter's or runner's line whose file is not found - `uv run python
-            # x.py`, `npx x` -, or a tool's run that builds the folder's code - `cargo run`, `go
-            # run .` - is judged: what it runs is not known. shortcut: what a found file runs in
-            # turn - a Makefile recipe's script, a package script - is not looked at)
-            unknown = ruled and not ordinary and (_hands_on(command) or _builds_and_runs(command))
-            return plain and not unknown, None, None, "", False
+            return plain, None, None, "", False
         try:
             shown, digest = _program_read(path, root)
         except (OSError, ValueError):  # (B1: an agent can hold a file unreadable - told, asked)
@@ -1033,7 +1009,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return False, path, None, "", False
         if not _agents(self._factory, ctx.cid, root, path):
             return plain, path, None, digest, exact
-        # (a ruled line that runs an agent's program is judged: no rule covers what an agent wrote)
+        # (a line that runs an agent's program is judged, its program shown)
         return False, path, shown, digest, exact
 
     async def _risk_judging(
@@ -1047,10 +1023,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked: bool = False,
     ) -> dict | None:
         """`_risk_judged`'s work, which may raise (a bug of KOLONİ's: what an input breaks of its
-        look is an `unread` fact, `_looked`). A line is judged all the same - whatever its words, a
-        rule or an earlier allow - where it harms (`harms`), the caller found a fact of its own
+        look is an `unread` fact, `_looked`). A line is judged whatever its words where it harms
+        (`harms`), the caller found a fact of its own
         (`asked`: a copy's, a branch's...) or a look of KOLONİ's failed; else it is let by where it
-        only reads, is ordinary, the user's own test command or a narrow rule's, and where git
+        only reads, is ordinary or the user's own test command, and where git
         tracks no link here that leads away (`_risk_links`)."""
         unread: list[tuple[str, str]] = []
         below, harm, reads = await asyncio.to_thread(_first_look, command, cwd, root, known, unread)
@@ -1075,20 +1051,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             project = project_of(session, conversation)
             if project is None:
                 return None
-            # (a narrow "Always run" rule lets a line by as Claude Code's auto mode does - only its
-            # very line, at the project's root, its folder known; a broad one never)
-            narrow = [
-                rule.prefix
-                for rule in session.scalars(rules_here(conversation))
-                if not risk_judge.broad_rule(rule.prefix)
-            ]
-            ruled = (
-                not must
-                and known
-                and (cwd or ".") == "."
-                and any(is_exactly(command, one) for one in narrow)
-            )
-            project_id = project.id
             own = project_map.own_test(project.test_commands, command, cwd) and not must
             earlier = self._risk_earlier(session, ctx)
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
@@ -1099,7 +1061,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             unread,
             (False, None, None, "", False),
             self._risk_line,
-            *(ctx, read, cwd or ".", root, known, ruled, below, bool(links or led), unread),
+            *(ctx, read, cwd or ".", root, known, below, bool(links or led), unread),
         )
         must = must or bool(unread)
         own = own and not must
@@ -1132,8 +1094,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if kept or listed or harm
             else None
         )
-        if key and not must and self._risk_allowed(project_id, key):
-            return None
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
         # (Q1, the owner: a line too long, or words that read like orders - in it, its program, an
         # earlier action, the links - are facts the judge is told, never a refusal of KOLONİ's)
@@ -1213,21 +1173,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             )
             for call_id, name, head in reversed(done)
         ]
-
-    def _risk_allowed(self: "AgentRunner", project_id: str, key: tuple[str, ...]) -> bool:
-        """Whether the user said on a judge's card not to ask about this line again here: its
-        command, folder and program digest (in any copy of the project)."""
-        command, cwd, digest = key[:3]
-        with self._factory() as session:
-            found = session.scalar(
-                select(JudgeAllowed.id).where(
-                    JudgeAllowed.project_id == project_id,
-                    JudgeAllowed.command == command,
-                    JudgeAllowed.cwd == cwd,
-                    JudgeAllowed.program_sha == digest,
-                )
-            )
-        return found is not None
 
     def _not_asked(self: "AgentRunner", ctx: Ctx, record: dict, capped: bool = True) -> dict | None:
         """A line settled before the judge is asked: a turn past the judge's refusal limits

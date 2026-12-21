@@ -22,7 +22,6 @@ from app.llm.model_native import (
     _heredoc_patch,
     _unwrapped,
 )
-from app.shell.commands import suggest_prefix
 from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record
@@ -787,13 +786,10 @@ def test_the_command_inside_codexs_powershell_line_is_what_is_judged(
         json={"permission_mode": "full_auto", "provider_id": provider["id"]},
         headers=origin,
     )
-    assert client.post(
-        f"/api/conversations/{cid}/allowed-commands", headers=origin, json={"prefix": "pytest -q"}
-    ).status_code in (200, 201)
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
-    # "Always run" covered the first; the second deletes, and the judge refuses it
+    # the first is ordinary and runs; the second deletes, and the judge refuses it
     snap = wait_run(client, cid, run_id)
     assert [c["command"] for c in snap["commands"] if c["status"] == "refused"] == [
         "Remove-Item -Recurse build"
@@ -808,9 +804,8 @@ DOUBLE = '"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Comm
 def test_a_powershell_line_in_double_quotes_is_unwrapped_too():
     inner = _unwrapped(DOUBLE.format("Get-Content -LiteralPath 'notes.md' -Raw"))
     assert inner == "Get-Content -LiteralPath 'notes.md' -Raw"
-    assert suggest_prefix(inner) == "Get-Content"  # "Always run" is offered
     assert _unwrapped(DOUBLE.format('Write-Output ""hi""')) == 'Write-Output "hi"'
-    # What is not one string in double quotes stays the whole line: a shell, no rule covers it
+    # What is not one string in double quotes stays the whole line: a shell's
     for whole in (
         DOUBLE.format('Get-Content a.md" "; Remove-Item x'),
         DOUBLE.format('Write-Output `"hi`"'),

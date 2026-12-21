@@ -100,11 +100,11 @@ Save.
 
 - **Sites agents open**: the agents' own browsers open these in every chat of this project without asking, unless
   marked **Ask first**. Add one with **Allow site**.
-- **Commands and requests, by chat**: the rules made with **Always run** on a command's card before 0.2.1 (no new one is
-  made: the card is gone), grouped by chat. A narrow one still lets its very line by unjudged; remove one with its ✕.
-  You can also allow plain GET requests to a host for a chat.
+- **Requests, by chat**: the web requests each chat makes without asking, grouped by chat; remove one with its ✕.
+  You can also allow plain GET requests to a host for a chat. (The **Always run** commands that stood here went in
+  0.2.1.)
 
-See [Permission levels](permissions.md) for what a rule can and cannot cover.
+See [Permission levels](permissions.md) for what runs without asking and what is judged.
 
 ## This folder's rules
 

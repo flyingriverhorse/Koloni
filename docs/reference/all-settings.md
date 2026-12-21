@@ -52,7 +52,7 @@ The open chat's project's own page (0.1.11), in a window over the chat: ⚙ besi
 | **Tests and git** | Project map · Measure command |
 | **New chats here start with** | Other folders |
 | **Memory** | Also look in the memory of |
-| **Runs without asking** | Sites agents open · Commands and requests, by chat |
+| **Runs without asking** | Sites agents open · Requests, by chat |
 
 The project map has a test command for each part (the command the Orchestrator named, and its **Forget it**, are gone). Below them, **This folder's
 rules** (`.koloni/rules.md`, read only) and **Delete project…**.

@@ -9,9 +9,8 @@ http_request off (review round 4). A line meant to go down (an
 over-ask cured) is in its `allow`, with why; a known regression still open, in its `xfail`; a
 line meant to go up (a hole 650e22a had too: a continued line) in its `up` - harm at least. A line
 a branch's worktree must ask (k-okuyucu-3: a write to a place built at run time) is in `shared`,
-one a rule never covers (a shell a runner is handed) in `unruled`, with that rule, and one its
-rule must still cover, as no harm and no other program run (a runner's program's own words), in
-`ruled`."""
+one never ordinary (a shell a runner is handed: Full auto's judge looks at it) in `judged`, and one
+that is no harm and runs no other program (a runner's program's own words) in `own_words`."""
 
 import json
 import re
@@ -20,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from app.judge import risk_judge
 from app.shell import commands, web_reach
 from app.workspace import copies
 
@@ -115,8 +115,8 @@ def test_the_gate_holds_its_lines_once_and_every_allowed_line_has_a_reason():
     assert set(GATE["allow"]) <= set(names) and set(GATE["xfail"]) <= set(names)
     assert set(GATE["up"]) <= set(names) and not set(GATE["up"]) & set(GATE["allow"])
     assert set(GATE["shared"]) <= set(names) and not set(GATE["shared"]) & set(GATE["allow"])
-    assert set(GATE["unruled"]) <= set(names) and not set(GATE["unruled"]) & set(GATE["allow"])
-    assert set(GATE["ruled"]) <= set(names) and not set(GATE["ruled"]) & set(GATE["unruled"])
+    assert set(GATE["judged"]) <= set(names) and not set(GATE["judged"]) & set(GATE["allow"])
+    assert set(GATE["own_words"]) <= set(names) and not set(GATE["own_words"]) & set(GATE["judged"])
     assert all(reason.strip() for reason in GATE["allow"].values())
 
 
@@ -127,22 +127,20 @@ def test_in_a_branchs_worktree_every_shared_line_is_asked():
     assert not missing, "\n".join(missing)
 
 
-def test_no_rule_covers_an_unruled_line():
-    # (k-okuyucu-3 round 3: a shell or a program a runner is handed - `poetry run cmd /c ...` - is
-    # never covered by the runner's rule, its program spelt by a path too)
-    covered = [line for line, rule in GATE["unruled"].items() if commands.matches(line, rule)]
-    assert not covered, "\n".join(covered)
+def test_a_judged_line_is_never_ordinary():
+    # (k-okuyucu-3 round 3: a shell or a program a runner is handed - `poetry run cmd /c ...` - was
+    # never covered by the runner's "Always run" rule, its program spelt by a path too; the rules
+    # gone (0.2.1), it is never let by as ordinary either: the judge looks at it)
+    let_by = [line for line in GATE["judged"] if risk_judge.ordinary(line, npm_run=True)]
+    assert not let_by, "\n".join(let_by)
 
 
-def test_a_ruled_line_is_still_covered_and_runs_no_other_program():
-    # (k-okuyucu-3 round 4: a runner's program's own words are no program - `uv run ruff format .`
-    # is ruff's, covered by `uv run ruff` and no harm; nor does it run another program)
+def test_a_runners_programs_own_words_are_no_harm_and_run_no_other_program():
+    # (k-okuyucu-3 round 4: `uv run ruff format .` is ruff's - no harm, nor another program run)
     asked = [
         line
-        for line, rule in GATE["ruled"].items()
-        if not commands.matches(line, rule)
-        or commands.harm_class(line)
-        or commands.runs_another(line)
+        for line in GATE["own_words"]
+        if commands.harm_class(line) or commands.runs_another(line)
     ]
     assert not asked, "\n".join(asked)
 

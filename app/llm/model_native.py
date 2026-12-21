@@ -241,7 +241,7 @@ SHELL_EXE = re.compile(r"[A-Za-z]:\\.*\\(?:powershell|pwsh)\.exe", re.S | re.I)
 
 def _unwrapped(command: str) -> str:
     """The command Codex runs, without the PowerShell line it runs it in: what the
-    allow list, the deleting and secret rules and the card judge."""
+    deleting and secret rules and the judge read."""
     if POSIX_JOINED.match(command):
         with contextlib.suppress(ValueError):  # (unbalanced quotes: the whole line)
             words = shlex.split(command)

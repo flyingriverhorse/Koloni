@@ -27,7 +27,7 @@ from app.agent.judge_mixin import (
     PUSH_NO_ANSWER,
     PUSH_NO_SENTENCE,
 )
-from app.db.models import AllowedCommand, Command, Message, Run, now
+from app.db.models import Command, Message, Run, now
 from app.db.settings_models import app_settings
 from app.judge import push_ask, push_judge, risk_judge
 from app.nights import decisions
@@ -1037,27 +1037,6 @@ def test_the_git_tool_s_pinned_push_asks_again_for_a_name_the_judge_was_not_show
         return
     assert ran["status"] == "exited" and ran["judged"]["secrets"] == [".env"], ran
     assert git(pushed.parent / "origin.git", "rev-parse", "main") != before
-
-
-def test_an_always_run_rule_for_git_push_covers_no_push(measured, wait_run, pushed):  # noqa: F811
-    # (an "Always run" rule for git push, kept before the turn that pushes: the push question is
-    # asked all the same, and its no refuses it)
-    git(pushed, "switch", "-q", "main")
-    git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
-    push = step(call("git", {"action": "push", "publish": True}, "g1"))
-    client, _lead, judged, executor = measured([text("ok"), push, text("done")], [day("no")], [])
-    pid, cid, first = go(client, pushed, "Hello.", mode="full_auto")
-    wait_run(client, cid, first, 30)
-    with client.app.state.session_factory() as session:
-        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))
-        session.commit()
-    sent = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "Push it to main.", "pasted": []}
-    )
-    assert sent.status_code == 201, sent.text
-    ran = refused(client, cid, sent.json()["run"]["id"], wait_run)
-    assert ran["command"] == "git push -u origin main" and executor.started == []
-    assert len(asked_of(judged)[1]) == 1
 
 
 def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811

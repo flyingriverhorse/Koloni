@@ -1,6 +1,6 @@
 """Task 8 (0.1.11): the API Orchestrator's run_command in the background - answered at once, run
 as its own call runs it (list, judge, cards), read with command_output, stopped with stop_command
-or the turn's Stop, held to the chat's spawn_max_parallel; at its end KOLONİ's note wakes it and
+or the turn's Stop, with no count of them; at its end KOLONİ's note wakes it and
 its call's result is what it printed."""
 
 import asyncio
@@ -314,22 +314,21 @@ def test_a_background_command_over_after_its_turns_end_is_not_kept(
     assert runner._commands_over == {}
 
 
-def test_background_commands_are_held_to_the_chats_ceiling(make_client, wait_run, project_dir):
+def test_background_commands_have_no_count_of_their_own(make_client, wait_run, project_dir):
+    # (A12, the owner: "2 agents at once" no longer means 2 background commands too)
     gate = Gate()
     executor = ScriptedExecutor([Script(["a\n"], hold=gate), Script(["b\n"])])
-    client, model = make_client(
-        {"Lead": [later("make a", "k1"), later("make b", "k2"), text("one runs"), text("ended")]},
-        executor=executor,
-    )
+    script = [later("make a", "k1"), later("make b", "k2"), text("both run")]
+    client, model = make_client({"Lead": [*script, *[text("ended")] * 3]}, executor=executor)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=1)
     until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 3)
-    refused = tool_result(model.calls_of["Lead"][2], "k2")
-    assert refused.startswith("error: 1 of your commands run in the background already")
-    assert row_id(client, "k1") in refused  # (the one at work named)
+    started = tool_result(model.calls_of["Lead"][2], "k2")
+    assert started.startswith("Command ") and "in the background" in started, started
+    until(client, cid, lambda s: len(executor.started) >= 2)
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [one[0] for one in executor.started] == ["make a"]
+    assert sorted(one[0] for one in executor.started) == ["make a", "make b"]
 
 
 def test_a_background_command_the_judge_refuses_is_its_note(

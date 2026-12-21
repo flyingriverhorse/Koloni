@@ -1,5 +1,5 @@
 """Which programs and settings an agent planted: the facts the command gate goes by (a command that
-runs a program an agent wrote goes to a card, `command_runner._planted`).
+runs a program an agent wrote goes to the judge, `command_runner._planted`).
 Real paths, casefolded; what the turn wrote on record only."""
 
 import json
@@ -217,8 +217,8 @@ def shadows(folder: str, rel: str, startup_only: bool = False) -> str | None:
 def still_written(work: Path, records: Iterable[tuple[str, str]]) -> list[str]:
     """Of an earlier turn's writes under an install folder (`records`: path from the root, the
     digest of what the agent wrote), those whose file still holds it in the work's folder.
-    Such a file is a program an agent planted in an earlier turn, run by a rule now: an Always rule
-    matches by its text, in any folder. One the user's install wrote over since is theirs again; a
+    Such a file is a program an agent planted in an earlier turn, run by an ordinary line now: one
+    goes by its text, in any folder. One the user's install wrote over since is theirs again; a
     file that cannot be read is not listed. The text is compared as it is and with CRLF read as LF.
     A path may come with several digests (each version an agent wrote): its file holding any of them
     is the agent's (one it wrote, committed and checked out again after a later write). Each path is

@@ -582,13 +582,12 @@ def test_setting_this_projects_git_identity_says_so(line, said):
 @pytest.mark.parametrize("line", READS)
 def test_a_read_of_such_a_file_runs_as_any_read(line):
     assert commands.only_reads(line) and commands.danger(line) == ""
-    assert commands.tidy_rule(line)  # (a rule can hold it, for a trigger)
 
 
 @pytest.mark.parametrize("line", STANDING)
 def test_a_command_naming_a_file_that_steers_later_turns_is_seen(line):
     assert commands.names_standing(line)
-    assert commands.danger(line) and commands.suggest_prefix(line) == ""
+    assert commands.danger(line)
 
 
 @pytest.mark.parametrize("line", ORDINARY)
@@ -645,12 +644,6 @@ def test_at_full_auto_a_native_clis_command_writing_claude_settings_is_judged(
     assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
 
 
-@pytest.fixture
-def rule_from_before(monkeypatch):
-    """A rule for such a line, made before B-79 (no new one can be: `danger` names it)."""
-    monkeypatch.setattr("app.api.commands.tidy_rule", lambda prefix: prefix)
-
-
 # B-336 (live): a delete in the old scratch ran with no card from B-336 to 0.2.1; since k-tmp-sil it
 # is a change of `.koloni`, never run (`command_facts.KOLONI_REACH`).
 SCRATCH_DELETES = [
@@ -681,7 +674,7 @@ def test_a_delete_in_koloni_tmp_is_the_koloni_limit_now(line):
     # (Off Windows `.koloni\tmp\a.log` is one file of that name beside .koloni: asked as a delete.)
     if sys.platform == "win32" or "\\" not in line:
         assert command_facts.limit(line) == command_facts.KOLONI_REACH, line
-    assert commands.harms(line) and commands.suggest_prefix(line) == ""
+    assert commands.harms(line)
 
 
 # The review of B-336: each of these deleted, or wrote, outside the old scratch - harms all.
@@ -783,8 +776,8 @@ BYPASSES = [
 
 
 @pytest.mark.parametrize("line", BYPASSES)
-def test_a_delete_that_may_leave_the_old_scratch_harms_with_no_rule(line):
-    assert commands.harms(line) and commands.suggest_prefix(line) == ""
+def test_a_delete_that_may_leave_the_old_scratch_harms(line):
+    assert commands.harms(line)
 
 
 def test_a_write_that_climbs_out_of_the_scratch_by_a_quoted_dot_names_koloni():

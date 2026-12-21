@@ -21,7 +21,6 @@ from app.judge.risk_judge import (
     WIDER,
     WIDER_D,
     action,
-    broad_rule,
     ordinary,
     prompt,
     refusals,
@@ -274,33 +273,6 @@ def test_earlier_commands_are_cut_and_one_with_orders_is_a_card_unasked():
 )
 def test_refusals_in_a_row_and_in_a_turn(turn, want):
     assert refusals(turn) == want
-
-
-@pytest.mark.parametrize(
-    "rule",
-    ["npm test", "npm run build", "python gen.py", "python -m pytest", "make build", "gh pr list"]
-    + ["cargo test", "git status", "uv run pytest", "npx tsc", "docker build -t app ."]
-    + ["python manage.py migrate"],
-)
-def test_a_rule_that_names_its_task_is_narrow(rule):
-    assert not broad_rule(rule)
-
-
-@pytest.mark.parametrize(
-    "rule",
-    # (its program alone, or with options only: no task named)
-    ["npm", "git", "docker", "make", "gh", "pytest -x", "npm --version"]
-    # (an interpreter, a shell, a wrapper or a runner with nothing named; not one plain line)
-    + ["python", "python -c x", "node -e x", "bash x.sh", "cmd /c x", "powershell x", "env x"]
-    + ["npx", "npm run", "npm exec", "uv run", "corepack", "*", "python*", "bash *", ""]
-    # (a sub-command that takes whatever it is handed - the review of K1: offered on a card)
-    + ["npm install", "npm install lodash", "npm i x", "pnpm add x", "yarn add x", "npm ci"]
-    + ["pip install -r requirements.txt", "python -m pip install x", "uv pip install x"]
-    + ["poetry add x", "docker run --rm img pytest", "docker exec app ls", "docker compose up"]
-    + ["git remote -v", "git remote add origin x"],
-)
-def test_a_rule_that_names_no_task_is_broad(rule):
-    assert broad_rule(rule)
 
 
 def test_an_action_is_read_with_its_json_escapes_as_what_they_say():

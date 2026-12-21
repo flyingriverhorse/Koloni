@@ -77,7 +77,6 @@ const snapshot = (id: string, messages: unknown[] = []) => ({
   tool_calls: [],
   file_changes: [],
   commands: [],
-  allowed_commands: [],
   agents: [],
   channel_messages: [],
   questions: [],

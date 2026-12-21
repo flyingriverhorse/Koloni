@@ -1,5 +1,5 @@
 {
-"about": "K-koordinasyon's command gate (review rounds 3-4): each line's verdict as 650e22a gave it - harm_class (0 none, 1 soft, 2 always), copy_reason in a copy with links (the sentence's family, '' no card), installs(), web_off_reason with http_request off - which HEAD must give at least. <x> is a path the test makes; win32: Windows' own spellings, checked there alone. `allow`: the lines meant to go down, each with why. `xfail`: known regressions still open. `up`: lines meant to go up (harm at least soft). `shared` (k-okuyucu-3): lines that in a branch's worktree reaches_shared_git must ask, each with why. `unruled` (k-okuyucu-3 round 3): lines an Always rule (its value) never covers - a shell or program a runner is handed. `ruled` (k-okuyucu-3 round 4): lines their offered rule (its value) must still cover - a runner's program's own words are no program.",
+"about": "K-koordinasyon's command gate (review rounds 3-4): each line's verdict as 650e22a gave it - harm_class (0 none, 1 soft, 2 always), copy_reason in a copy with links (the sentence's family, '' no card), installs(), web_off_reason with http_request off - which HEAD must give at least. <x> is a path the test makes; win32: Windows' own spellings, checked there alone. `allow`: the lines meant to go down, each with why. `xfail`: known regressions still open. `up`: lines meant to go up (harm at least soft). `shared` (k-okuyucu-3): lines that in a branch's worktree reaches_shared_git must ask, each with why. `judged` (k-okuyucu-3 round 3; an Always rule never covered them, gone in 0.2.1): lines never ordinary - a shell or program a runner is handed reaches Full auto's judge. `own_words` (k-okuyucu-3 round 4): a runner's program's own words are no program - no harm, no other program run.",
 "lines": [
 [
 "",
@@ -84614,24 +84614,24 @@ false
 "unzip -o evil.zip -d \"$(dirname \"$(git rev-parse --git-dir)\")\"": "writes to a place built at run time in a branch's worktree - it may be the user's shared .git (another worktree's link, HEAD or history, a ref of origin's): k-okuyucu-3 review",
 "xcopy x \"$(git rev-parse --git-dir)\\x\"": "writes to a place built at run time in a branch's worktree - it may be the user's shared .git (another worktree's link, HEAD or history, a ref of origin's): k-okuyucu-3 review"
 },
-"unruled": {
-"cargo run -- C:\\Windows\\System32\\cmd.exe /c x": "cargo run",
-"npx eslint . --fix": "npx eslint",
-"poetry run C:\\Windows\\System32\\cmd.exe /c rd /s /q src": "poetry",
-"poetry run cmd /c rd /s /q src": "poetry",
-"uv run ruff check --fix .": "uv run ruff",
-"uv run \"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -c x": "uv run",
-"uv run C:\\Windows\\System32\\cmd.exe /c x": "uv run"
-},
-"ruled": {
-"conda run -n env python x.py": "conda",
-"npx prettier --write .": "npx prettier",
-"npx vitest run kill": "npx vitest",
-"pnpm exec tsc -p .": "pnpm exec tsc",
-"poetry run ruff format": "poetry run ruff",
-"uv run mypy .": "uv run mypy",
-"uv run pytest -k kill": "uv run pytest",
-"uv run ruff format .": "uv run ruff",
-"uv run ruff format app": "uv run ruff"
-}
+"judged": [
+"cargo run -- C:\\Windows\\System32\\cmd.exe /c x",
+"npx eslint . --fix",
+"poetry run C:\\Windows\\System32\\cmd.exe /c rd /s /q src",
+"poetry run cmd /c rd /s /q src",
+"uv run ruff check --fix .",
+"uv run \"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -c x",
+"uv run C:\\Windows\\System32\\cmd.exe /c x"
+],
+"own_words": [
+"conda run -n env python x.py",
+"npx prettier --write .",
+"npx vitest run kill",
+"pnpm exec tsc -p .",
+"poetry run ruff format",
+"uv run mypy .",
+"uv run pytest -k kill",
+"uv run ruff format .",
+"uv run ruff format app"
+]
 }

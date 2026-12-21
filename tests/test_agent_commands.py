@@ -11,7 +11,6 @@ from app import agent
 from app.agent import recover_interrupted
 from app.db.models import (
     Agent,
-    AllowedCommand,
     Command,
     Conversation,
     Message,
@@ -48,15 +47,15 @@ def test_a_harm_the_judge_lets_by_runs_with_no_card(make_client, wait_run, proje
     snap = wait_run(client, cid, run_id)
     command = snap["commands"][0]
     assert (command["command"], command["cwd"], command["location"]) == (HARMS, ".", "host")
-    # (a delete offers no rule; 0.1.11: no limit unless the user set one - 0 on its record)
-    assert command["suggested_prefix"] == "" and command["timeout_seconds"] == 0
+    # (0.1.11: no limit unless the user set one - 0 on its record)
+    assert "suggested_prefix" not in command and command["timeout_seconds"] == 0
     done = snap["commands"][0]
     assert (done["status"], done["exit_code"], done["output"]) == ("exited", 0, "2 passed\n")
     assert done["started_at"] and done["ended_at"]
     assert snap["tool_calls"][0]["status"] == "succeeded"
     result = model.calls[1][-1]["content"]
     assert result.startswith("exit code 0 (") and result.endswith("2 passed\n")
-    assert snap["allowed_commands"] == []
+    assert "allowed_commands" not in snap
     assert executor.started == [(HARMS, str(project_dir.resolve()))]
     assert snap["runs"][0]["status"] == "completed"
 
@@ -288,21 +287,15 @@ def test_a_command_runs_in_the_requested_subfolder(make_client, wait_run, projec
     assert executor.started == [("ls", str((project_dir / "pkg").resolve()))]
 
 
-def test_a_rule_kept_from_before_is_removed_once(make_client, wait_run, project_dir):
-    # (At Full auto no card gives a plain command's rule: one kept from before, as a judge's
-    # test makes it.)
+def test_an_old_pages_always_run_rule_is_gone(make_client, wait_run, project_dir):
+    # (0.2.1: the rules and their table went - an old page's Remove hears why; nothing adds one)
     client, _ = make_client([text("one")], executor=ScriptedExecutor([]))
     cid, run_id = start(client, project_dir)
     wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        pid = session.get_one(Conversation, cid).project_id
-        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="pytest"))
-        session.commit()
-    (rule,) = client.get(f"/api/conversations/{cid}").json()["allowed_commands"]
-
-    assert client.delete(f"/api/allowed-commands/{rule['id']}").status_code == 204
-    assert client.delete(f"/api/allowed-commands/{rule['id']}").status_code == 404
-    assert client.get(f"/api/conversations/{cid}").json()["allowed_commands"] == []
+    gone = client.delete("/api/allowed-commands/r1")
+    assert gone.status_code == 410 and "Always run" in gone.json()["detail"], gone.text
+    made = client.post(f"/api/conversations/{cid}/allowed-commands", json={"prefix": "pytest"})
+    assert made.status_code in (404, 405), made.text
 
 
 def test_snapshot_and_sync_carry_live_output(make_client, project_dir, gate):

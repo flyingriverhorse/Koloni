@@ -229,8 +229,8 @@ def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
     It must be the user's (`Project.test_commands`: never one the Orchestrator named, nor their
     "no test") to
     the letter (`is_exactly`: no further argument, nothing chained), and run in that part's
-    folder (`cwd` from the project root: "." or "./" is the root part). It then counts as a
-    ticked "Always run" rule: not asked at any level, allowed in a turn nobody watches. What is
+    folder (`cwd` from the project root: "." or "./" is the root part). It then runs with no
+    judge, in a turn nobody watches too. What is
     asked at every level (a secret file, a search beside one, a working copy's reason) stays
     asked. It is judged by the folder it runs in, not the agent's own part: the user wrote it for
     that folder.

@@ -22,7 +22,6 @@ from app.agent.chain import busy_runs, outlived
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.db.models import (
     Agent,
-    AllowedCommand,
     AllowedWeb,
     BacklogTask,
     Base,
@@ -56,7 +55,7 @@ from app.shapes.schemas import (
     ProjectPatch,
     SharedPathIn,
 )
-from app.shapes.serialize import allowed_command_out, allowed_web_out
+from app.shapes.serialize import allowed_web_out
 from app.teams import handoff
 from app.toolbox import diagram, git_issues
 from app.workspace import (
@@ -325,21 +324,15 @@ def project_sites(project_id: str, session: Session = Depends(get_session)):
 
 @router.get("/{project_id}/allowed", response_model=list[ChatRulesOut])
 def project_allowed(project_id: str, session: Session = Depends(get_session)):
-    """What runs without asking in each chat of the project (the Project page): its
-    "Always run" commands made here and its web rules, by chat, newest chat first; chats with
-    none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
-    The sites, the project's, are `/sites`."""
+    """What runs without asking in each chat of the project (the Project page): its web rules,
+    by chat, newest chat first; chats with none left out. Read as a chat's rules are, from
+    anywhere; changed by their own endpoints. The sites, the project's, are `/sites`."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")
     chats = session.scalars(
         select(Conversation)
         .where(Conversation.project_id == project_id)
         .order_by(Conversation.updated_at.desc())
-    ).all()
-    commands = session.scalars(
-        select(AllowedCommand)
-        .where(AllowedCommand.project_id == project_id)
-        .order_by(AllowedCommand.created_at, literal_column("allowed_commands.rowid"))
     ).all()
     web = session.scalars(
         select(AllowedWeb)
@@ -350,14 +343,11 @@ def project_allowed(project_id: str, session: Session = Depends(get_session)):
         {
             "conversation_id": chat.id,
             "title": chat.title,
-            "commands": [
-                allowed_command_out(rule) for rule in commands if rule.conversation_id == chat.id
-            ],
             "web": [allowed_web_out(rule) for rule in web if rule.conversation_id == chat.id],
         }
         for chat in chats
     ]
-    return [chat for chat in listed if chat["commands"] or chat["web"]]
+    return [chat for chat in listed if chat["web"]]
 
 
 def checked_folders(given: list[str], root: str | None = None) -> list[str]:

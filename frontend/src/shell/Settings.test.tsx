@@ -663,12 +663,11 @@ test('what is typed in Settings and in the Project page’s window stays as one 
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ measure_command: 'python measure.py' })
 })
 
-test('Project › Runs without asking: the project’s sites first, then each chat’s commands by its title, each removed here; the open chat is there even with none', async () => {
+test('Project › Runs without asking: the project’s sites first, then each chat’s requests by its title, each removed here; the open chat is there even with none', async () => {
   const rules: ChatRules[] = [
     {
       conversation_id: 'c1',
       title: 'Fix the login',
-      commands: [{ id: 'r1', conversation_id: 'c1', prefix: 'npm test', danger: '', created_at: 't' }],
       web: [
         {
           id: 'w1',
@@ -688,16 +687,15 @@ test('Project › Runs without asking: the project’s sites first, then each ch
   render(<Opened chat={{ id: 'c9', title: 'Open one' }} />)
   act(() => useApp.getState().askSettings('rules'))
   const sites = screen.getByRole('region', { name: 'Sites agents open' })
-  const chats = screen.getByRole('region', { name: 'Commands and requests by chat' })
+  const chats = screen.getByRole('region', { name: 'Requests by chat' })
   expect(sites.compareDocumentPosition(chats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const login = await within(chats).findByRole('group', { name: 'Fix the login' })
   // (counted with the project's sites - none here)
-  expect(login).toHaveTextContent('Fix the login · 2 run without asking')
+  expect(login).toHaveTextContent('Fix the login · 1 run without asking')
   expect(within(chats).getByRole('group', { name: 'Open one' })).toBeInTheDocument()
-  await userEvent.click(within(login).getByRole('button', { name: 'Remove rule npm test' }))
-  expect(remove).toHaveBeenCalledWith('/allowed-commands/r1')
+  expect(within(login).queryByText('npm test')).toBeNull()
   await userEvent.click(within(login).getByRole('button', { name: 'Remove rule GET example.com' }))
-  expect(remove).toHaveBeenLastCalledWith('/allowed-web/w1')
+  expect(remove).toHaveBeenCalledExactlyOnceWith('/allowed-web/w1')
   await userEvent.type(screen.getByLabelText('Allow GET to a host in Open one'), 'api.example.com{Enter}')
   expect(post).toHaveBeenCalledWith('/conversations/c9/allowed-web', { host: 'api.example.com' })
   // (no Save in its window: each is saved as it is done - Settings' own sections have theirs)

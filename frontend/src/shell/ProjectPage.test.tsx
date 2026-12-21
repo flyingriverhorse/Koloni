@@ -53,7 +53,7 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     .map(one => `${one.tagName} ${one.textContent}`)
   expect(
     outline.slice(outline.indexOf('H3 Runs without asking') + 1, outline.indexOf('H3 Runs without asking') + 3),
-  ).toEqual(['H4 Sites agents open', 'H4 Commands and requests, by chat'])
+  ).toEqual(['H4 Sites agents open', 'H4 Requests, by chat'])
   await userEvent.click(screen.getByRole('button', { name: 'Hide the rules' }))
   expect(screen.getByLabelText('Measure command')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Show the rules' })).toBeInTheDocument()
@@ -290,10 +290,10 @@ test('Enter in the rules that run without asking - a box of theirs too - never s
 })
 
 test('the rules are counted on their row without opening them', async () => {
-  const rule = { id: 'r1', conversation_id: 'c1', prefix: 'npm test', danger: '', created_at: 't' }
+  const rule = { id: 'r1', conversation_id: 'c1', project_id: null, kind: 'search', host: '', ask_first: false }
   server(path =>
     path.endsWith('/allowed')
-      ? [{ conversation_id: 'c1', title: 'Fix', commands: [rule], web: [] }]
+      ? [{ conversation_id: 'c1', title: 'Fix', web: [rule] }]
       : path.endsWith('/sites')
         ? [{ id: 's' }]
         : undefined,

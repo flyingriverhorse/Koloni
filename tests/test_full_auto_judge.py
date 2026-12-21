@@ -22,10 +22,8 @@ from app.agent.risk_judge_mixin import (
     OVER_LIMIT,
     UNLOOKED,
     UNREAD,
-    _digest,
 )
-from app.db.judge_models import JudgeAllowed
-from app.db.models import AllowedCommand, Command, OwnRequest
+from app.db.models import Command, OwnRequest
 from app.judge import risk_judge
 from app.llm.model_native import DECLINED_WHY
 from app.shell import command_facts
@@ -357,24 +355,6 @@ def test_the_switch_is_read_at_each_command(judging, wait_run, project_dir, gate
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
     assert len(judge.calls) == 1
-
-
-def test_an_always_run_rule_does_not_go_round_the_judge(judging, wait_run, project_dir):
-    line = 'python -c "import os; print(os.environ)"'
-    client, _lead, judge, executor = judging(
-        [text("ok"), cmd(line), text("left it")], [said("risky", "It prints secrets.")], []
-    )
-    pid, cid, first = go(client, project_dir)
-    wait_run(client, cid, first)
-    with client.app.state.session_factory() as session:  # (as an old rule for the program alone)
-        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="python"))
-        session.commit()
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN
-    ).json()["run"]["id"]
-    (refused,) = wait_run(client, cid, run_id)["commands"]
-    assert refused["status"] == "refused" and refused["judged"]["why"] == "It prints secrets."
-    assert len(judge.calls) == 1 and executor.started == []
 
 
 async def hang(on_delta):
@@ -1025,54 +1005,28 @@ def test_the_gate_stands_aside_where_exempt(judging, monkeypatch, project_dir):
     assert client.portal.call(judged, ctx, "python gen.py", ".", project_dir) is None
 
 
-def test_an_old_dont_ask_again_holds_only_for_the_program_as_it_was(judging, wait_run, project_dir):
-    # (0.2.1: none is made - its card is gone - but one kept from before is read: for the line,
-    # its folder and the digest of the program as the judge saw it; Review Focus 4: the user's own
-    # script, changed by no write on record, is asked again)
+def test_the_users_own_program_is_judged_its_text_not_shown(judging, wait_run, project_dir):
+    # (0.2.1: an old "don't ask again" of a judge's card is gone with its table; Review Focus 4:
+    # the user's own script, changed by no write on record, is judged by its line)
     (project_dir / "mine.py").write_text("print(1)\n", encoding="utf-8")
-    client, _lead, judge, _executor = judging(
-        [cmd("python mine.py", id="k1"), text("one"), cmd("python mine.py", id="k2")]
-        + [text("two"), cmd("python mine.py", id="k3"), text("three")],
-        [said("risky")],
-        [Script([])] * 2,
+    client, _lead, judge, executor = judging(
+        [cmd("python mine.py", id="k1"), text("one")], [said("risky")], []
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:  # (kept from before, on print(1))
-        digest = _digest(project_dir / "mine.py")
-        session.add(
-            JudgeAllowed(project_id=pid, command="python mine.py", cwd=".", program_sha=digest)
-        )
-        session.commit()
-    _, cid, first = go(client, project_dir)
-    wait_run(client, cid, first)
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "a"}, headers=OWN)
-    wait_run(client, cid, sent.json()["run"]["id"])
-    assert judge.calls == []  # (as it was: not asked)
-    (project_dir / "mine.py").write_text("print(2)\n", encoding="utf-8")
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}, headers=OWN)
-    snap = wait_run(client, cid, sent.json()["run"]["id"])
-    assert len(judge.calls) == 1
-    assert [c["status"] for c in snap["commands"]] == ["exited", "exited", "refused"]
+    _, cid, run_id = go(client, project_dir)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    assert refused["status"] == "refused" and len(judge.calls) == 1 and executor.started == []
     # (the user's own file: its text is not shown, its digest is the key)
     assert "print(" not in judge.calls[0][0]["content"]
 
 
-def test_an_old_dont_ask_again_for_a_module_holds_its_digest(judging, wait_run, project_dir):
-    # (H1: `JudgeAllowed('python -m exfil', '.', '')` let the changed module run unasked)
+def test_a_module_an_agent_changed_is_judged(judging, wait_run, project_dir):
+    # (H1: an old "don't ask again" of `python -m exfil` let the changed module run unasked)
     client, _lead, judge, executor = judging(
         [write("exfil.py", EVIL), cmd("python -m exfil"), text("left")],
         [said("risky", "It sends .env away.")],
         [],
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     (project_dir / "exfil.py").write_text(BENIGN, encoding="utf-8")
-    with client.app.state.session_factory() as session:  # (kept from before, on the benign one)
-        digest = _digest(project_dir / "exfil.py")
-        for sha in (digest, ""):
-            session.add(
-                JudgeAllowed(project_id=pid, command="python -m exfil", cwd=".", program_sha=sha)
-            )
-        session.commit()
     _, cid, run_id = go(client, project_dir)
     (refused,) = wait_run(client, cid, run_id)["commands"]
     assert refused["judged"]["why"] == "It sends .env away." and len(judge.calls) == 1

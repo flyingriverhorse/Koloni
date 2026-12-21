@@ -84,7 +84,7 @@ listed [below](#the-cards).
 Before the judge is asked, KOLONİ looks at the line on its own and tells the judge what it found - every fact it
 found, each in KOLONİ's own words, in a block marked as facts, not the agent's words. With each kind of fact the judge
 gets one sentence on how to weigh it. A line with a fact is judged even where it would otherwise run unjudged (a read,
-ordinary work, a rule from before).
+ordinary work, your own test command).
 
 | A command that … | KOLONİ tells the judge | The judge is told |
 |---|---|---|
@@ -167,27 +167,19 @@ ordinary goes to Full auto's judge ([below](#a-file-step-outside-the-ordinary)).
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
-## Always run rules from before { #what-a-rule-never-covers }
+## Always run rules are gone { #what-a-rule-never-covers }
 
-No new **Always run** rule is made since 0.2.1: the card that made one is gone. The rules a chat kept from before are
-still read: a **narrow** rule - one that names its task (`npm test`, `python gen.py`, `make build`) - lets its very
-line by with no judge, run at the project's root. It never covers a line that harms or that
-KOLONİ found a fact about (above), a line that runs a program an agent wrote (an agent's write of the program, its
-`package.json`, `.npmrc`, lock, `pyproject.toml`, a `tsconfig`, a `.venv` - the judge reads it then), a line with one
-word more than the rule (`npm test -- --x`), or a **broad** rule's line (`npm`, `git`, `npm install`, `docker run`,
-`bash …`, `python -c …`): the judge looks at those as if there were no rule.
+Until 0.2.1 a command's card had **Always run**, which kept a rule for that chat, and a judge's card had **Don't ask
+about this line again here**. Both are gone, and so are the rules and marks kept from before: a command one of them
+covered is read like any other - ordinary work runs, the rest (`make build`, `uv run pytest`, `python gen.py`)
+goes to Full auto's judge with what KOLONİ found ([upgrade notes](../reference/upgrade-notes.md#021)).
 
-You see and remove the rules on the [Project page](project-page.md#runs-without-asking) › **Runs without asking** ›
-**Show the rules**.
-
-Likewise a line you marked **Don't ask about this line again here** on a judge's card before 0.2.1 is still let by in
-that project, while the program it runs is unchanged - never one that harms or that KOLONİ found a fact about. Such
-marks cannot be listed or removed in the app; a changed file makes its line another one.
+Whatever runs unjudged as ordinary work is judged all the same where it runs a program an agent wrote (an agent's
+write of the program, its `package.json`, `.npmrc`, lock, `pyproject.toml`, a `tsconfig`, a `.venv` - the judge reads
+it then).
 
 ### Known limits
 
-- A rule matches by its words: it does not see files a command made (`cp`, `tar`, `Expand-Archive` into a settings
-  file's name), nor a CLI's write from its working copy.
 - On Windows, a command KOLONİ runs, a server it starts and an agent's CLI find a program named bare (`node`) on PATH
   only, never first in the folder they run in, where an agent could have written a `node.cmd`. So a batch file of
   yours that calls its neighbour by its bare name (`call helper.cmd`) does not find it under KOLONİ: call it as
@@ -320,8 +312,8 @@ whose line says "On or off, in every project." It is **on** by default. It looks
 a chat at Full auto - the answer to your message, an agent that works on after it, an answer its report wakes, a
 To-do task's work - you there or not.
 
-It is not asked about a command that only reads, ordinary work ([which](#what-asks-at-each-level)), your own test
-command and the very line of a narrow [rule from before](#what-a-rule-never-covers) - but each of these is judged
+It is not asked about a command that only reads, ordinary work ([which](#what-asks-at-each-level)) and your own test
+command - but each of these is judged
 where it runs a program an agent wrote, or where KOLONİ found a fact about it. Nor is it asked about a skill's script
 you let run, while no file of the skill has changed since it was added; any other skill's script is judged, told why
 ([Skills](../tools/skills.md#scripts)). A program an agent
