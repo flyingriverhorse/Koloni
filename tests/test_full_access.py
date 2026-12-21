@@ -287,43 +287,70 @@ def test_an_mcp_call_and_a_skill_go_unjudged_in_a_full_access_chat(
     assert added["status"] == "succeeded" and added["why_asked"].endswith(NOT_JUDGED), added
 
 
-def test_a_to_do_turn_or_an_unattended_one_in_a_full_access_chat_is_judged(
-    make_client, project_dir
-):
-    """Gate 4 at work: a To-do task's turn (a night's job too) and an unattended one go at Full
-    auto in a Full access chat; the user's own goes at Full access; Settings' switch is its own."""
+def test_only_an_answer_the_user_started_goes_at_full_access(make_client, project_dir):
+    """3 of the fix round: in a Full access chat only the user's own answer - their message, Send
+    again (`by_user`), an approved plan's work (what they typed: `Message.typed`) - goes at Full
+    access. A woken answer, a click's (Change, redo), a To-do task's, an unattended one, the
+    user's own once its Orchestrator went on without them (`when_away`: a question "went_on"), an
+    agent that outlives its answer (`_answer_over`), a turn over: at Full auto. Settings' switch
+    is its own; the level is read anew at each step (gate 5)."""
+    from app.db.models import Agent, Message, Question
+
     client, _ = make_client([])
     _pid, made = chat(client, project_dir, permission_mode=FULL)
+    cid = made["id"]
     runner = client.app.state.runner
+    starters = {
+        "message": ({"by_user": True}, None),
+        "plan's work": ({"users_click": True}, "run the tests"),
+        "woken": ({"woken": True}, None),
+        "click": ({"users_click": True}, None),
+        "task": ({"task_id": "t1"}, None),
+        "unattended": ({"unattended": True}, None),
+        "went on": ({"by_user": True}, None),
+        "over": ({"by_user": True, "status": "completed"}, None),
+        "outlived": ({"by_user": True}, None),
+    }
     with client.app.state.session_factory() as session:
-        runs = {
-            "own": Run(conversation_id=made["id"], by_user=True),
-            "task": Run(conversation_id=made["id"], task_id="t1"),
-            "away": Run(conversation_id=made["id"], unattended=True),
-        }
-        session.add_all(runs.values())
+        ids = {}
+        for name, (fields, typed) in starters.items():
+            run = Run(conversation_id=cid, **fields)
+            session.add(run)
+            session.flush()
+            words = Message(conversation_id=cid, run_id=run.id, role="user", content="go")
+            words.typed = typed
+            session.add(words)
+            ids[name] = run.id
+        lead = Agent(run_id=ids["went on"], role_name="Lead", tools=[])
+        session.add(lead)
+        session.flush()
+        asked = Question(run_id=ids["went on"], agent_id=lead.id, question="Which?", options=[])
+        asked.status = "went_on"
+        session.add(asked)
         session.commit()
-        ids = {name: one.id for name, one in runs.items()}
+    runner._answer_over.add(ids["outlived"])
 
     class At:
-        cid = made["id"]
-
         def __init__(self, run_id):
-            self.run_id = run_id
+            self.cid, self.run_id = cid, run_id
 
-    said_ = {name: runner._not_judged(At(run)) for name, run in ids.items()}
-    assert said_ == {"own": NOT_JUDGED, "task": "", "away": ""}
-    runner._todo_turns.add(ids["own"])
     try:
-        assert runner._not_judged(At(ids["own"])) == ""
+        said_ = {name: runner._not_judged(At(run)) for name, run in ids.items()}
+        runner._todo_turns.add(ids["message"])
+        in_todo = runner._not_judged(At(ids["message"]))
     finally:
-        runner._todo_turns.discard(ids["own"])
+        runner._answer_over.discard(ids["outlived"])
+        runner._todo_turns.discard(ids["message"])
+    assert said_ == {
+        name: NOT_JUDGED if name in ("message", "plan's work") else "" for name in starters
+    }, said_
+    assert in_todo == ""
     assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
-    assert runner._not_judged(At(ids["task"])) == JUDGE_OFF
-    with client.app.state.session_factory() as session:  # (gate 5: read anew at each step)
-        session.get_one(Conversation, made["id"]).permission_mode = "full_auto"
+    assert runner._not_judged(At(ids["woken"])) == JUDGE_OFF
+    with client.app.state.session_factory() as session:
+        session.get_one(Conversation, cid).permission_mode = "full_auto"
         session.commit()
-    assert runner._not_judged(At(ids["own"])) == JUDGE_OFF
+    assert runner._not_judged(At(ids["message"])) == JUDGE_OFF
 
 
 # --- the push: no question; a secret KOLONİ knows still stops it ------------------------------

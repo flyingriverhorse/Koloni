@@ -1228,7 +1228,8 @@ class ApprovalsMixin:
         unseen."""
         cli = getattr(ctx.model, "command", "claude")
         name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]
-        if len(question) > CARD_CHARS:
+        full = self._full_access(ctx)  # (no card in a Full access chat: on its row, as it goes)
+        if len(question) > CARD_CHARS and not full:  # (none to show it on there: it runs)
             refused = (
                 f"too long to show on a card whole ({len(question)} characters): make "
                 "it in smaller parts"
@@ -1236,7 +1237,7 @@ class ApprovalsMixin:
             self._note(ctx, transcript, name, given, "denied", refused, parent=watch.under(use_id))
             return deny(refused)
         call_id = self._note(ctx, transcript, name, given, None, None, parent=watch.under(use_id))
-        if self._full_access(ctx):  # (no card in a Full access chat: on its row, as it goes)
+        if full:
             self._set_call(ctx.cid, call_id, why_asked=levels.NOT_JUDGED)
             watch.asked_other[use_id] = call_id
             return allow

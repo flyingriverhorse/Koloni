@@ -1183,20 +1183,26 @@ class OutsideMixin:
     ) -> None:
         """The skills' store is never opened, nobody asked: as `never` has it for the app's
         own runtime folder, here also where a test's settings put it. Not `holds`: a folder
-        for a list may hold it, as it may hold any place never opened (`listed_folder`)."""
+        for a list may hold it, as it may hold any place never opened (`listed_folder`) - nor at
+        Full access (`wide`), where a list or search of a folder above it passes KOLONİ's own
+        places by (`Workspace._walk`), and only a place KOLONİ keeps is refused."""
         store = (self.settings.runtime_root / "skills").resolve()
-        if folder.is_relative_to(store) or holds and store.is_relative_to(folder):
+        if folder.is_relative_to(store) or holds and not wide and store.is_relative_to(folder):
             raise ToolError(f"{path!r} is never opened: it holds KOLONİ's own store of skills")
         if wide and (why := self._kolonis_record(path, folder)):  # (Full access: `never`'s `wide`)
             raise ToolError(why)
 
     def _kolonis_record(self: "AgentRunner", path: str, folder: Path) -> str:
-        """Why a path in KOLONİ's runtime as this app runs is never opened, "" elsewhere - at Full
-        access, where no judge is told the place is KOLONİ's (`outside_read`'s "koloni"), and
-        `never` holds the runtime it finds in the environment, not this app's (a test's)."""
+        """Why a place KOLONİ keeps is never opened, "" elsewhere - at Full access, where no judge
+        is told the place is KOLONİ's: its runtime as this app runs (`never` holds the one it finds
+        in the environment, not this app's - a test's), and `outside_read.kolonis` - another
+        project's `.koloni` (its agents' browser profiles), its working copies in the user's data
+        folder (S2 of the Full access review)."""
         runtime = self.settings.runtime_root.resolve()
         if folder == runtime or folder.is_relative_to(runtime):
             return f"{path!r} is never opened: {OWN_RECORD}"
+        if outside_read.kolonis(folder, runtime):
+            return f"{path!r} is never opened at Full access: {outside_read.PLACE['koloni']}"
         return ""
 
     async def _ask_outside(

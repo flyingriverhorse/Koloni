@@ -6,6 +6,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app import levels
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Conversation, FileChange, Project, Run
 from app.levels import FULL_ACCESS
@@ -86,6 +87,12 @@ def held_by_another(request: Request, root: str, change: FileChange) -> str | No
     return None
 
 
+# A change its chat may no longer write where it is (made at Full access, the chat lowered since).
+NOT_HERE_NOW = (
+    "not reverted: it is outside what this chat may write now - raise it to Full access first"
+)
+
+
 async def revert_one(request: Request, session: Session, change: FileChange) -> dict:
     """Revert one applied change, or raise 409 with why not; the one revert there is (the
     Revert button's)."""
@@ -94,10 +101,15 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     project = session.get_one(Project, conversation.project_id)
     if why := held_by_another(request, project.root_path, change):
         raise HTTPException(409, why)
+    # (a Full access chat's, as its file tools open places - KOLONİ not elevated: `never`'s `wide`)
+    wide = conversation.permission_mode == FULL_ACCESS and not levels.elevated()
+    ws = for_change(project.root_path, change.path, wide)
+    try:  # (a place this chat may no longer write in: said so, not as a file that changed)
+        ws.resolve(change.path)
+    except WorkspaceError as exc:
+        raise HTTPException(409, f"{NOT_HERE_NOW} ({exc})") from None
     try:
-        # (a Full access chat's: where its file tools wrote - `never`'s `wide`)
-        wide = conversation.permission_mode == FULL_ACCESS
-        revert_change(session, for_change(project.root_path, change.path, wide), change)
+        revert_change(session, ws, change)
     except (ValueError, ChangeConflict, WorkspaceError) as exc:
         raise HTTPException(409, str(exc)) from None
     # Not the doing of a CLI that is at work in a copy of the project and watched there.

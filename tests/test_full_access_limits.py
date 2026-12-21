@@ -1,0 +1,269 @@
+"""The Full access fix round (its security review; the owner: "tüm önerilerini yap"): (1) KOLONİ's own
+code and the rest of its runtime root are a code limit for commands at every level
+(`command_facts.KOLONI_OWN`, `own_data.reaches_own`); (2) its own port too (`KOLONI_PORT`,
+`own_port`) - a Full access chat's agent never reaches the page's API; (S2) a place KOLONİ keeps -
+another project's `.koloni`, its working copies in the user's data folder - stays shut to the file
+tools at Full access; (S3) a list of a folder above KOLONİ's runtime is no refusal there, its own
+places passed by; a CLI's question too long for a card runs where no card is shown."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.config import REPO_ROOT
+from app.levels import NOT_JUDGED
+from app.shell import command_facts, own_port
+from app.workspace import _places
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import start as start_native
+from tests.test_command_look_lands import linked, unlinked
+from tests.test_full_auto_judge import call_result, go, said
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_outside_read_full_auto import read
+from tests.test_spawn import call, step
+
+FULL = "full_access"
+OWN_LIMIT = command_facts.KOLONI_OWN
+
+
+@pytest.fixture
+def places(tmp_path, monkeypatch):
+    """(a project, KOLONİ's runtime root beside it - its skills store, logs, data, a copy)."""
+    root, runtime = tmp_path / "proj", tmp_path / "koloni-runtime"
+    for one in ("skills/x", "logs", "data", "copies/c1/src"):
+        (runtime / one).mkdir(parents=True)
+    (runtime / "skills" / "x" / "SKILL.md").write_text("skill\n", encoding="utf-8")
+    root.mkdir()
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))
+    return root, runtime
+
+
+def limit(line, root, runtime, cwd=".", port=None):
+    return command_facts.limit_at(line, cwd, root=root, runtime=runtime, port=port)
+
+
+# --- 1: KOLONİ's own code and runtime root, by commands --------------------------------------
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'echo x >> "{repo}/app/levels.py"',
+        'type "{repo}\\.env"',
+        'cat "{repo}/.env"',
+        'git -C "{repo}" reset --hard',
+        "rm -rf {repo}/app",
+        'echo evil > "{rt}/skills/x/SKILL.md"',
+        'rmdir /s /q "{rt}\\skills"',
+        'type "{rt}\\top.log"',
+        "cat {rt}/logs/koloni.log",
+        "cd {rt}; cat skills/x/SKILL.md",
+        "cat $KOLONI_RUNTIME_ROOT/skills/x/SKILL.md",
+        "cat ../koloni-runtime/skills/x/SKILL.md",
+    ],
+)
+def test_kolonis_own_code_and_runtime_root_are_refused_to_a_command(places, line):
+    root, runtime = places
+    said_ = line.format(repo=REPO_ROOT, rt=runtime)
+    assert limit(said_, root, runtime) == OWN_LIMIT, said_
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git status",
+        "pytest -q",
+        "cat ../other/README.md",
+        "ls ..",
+        "rm -rf build",
+        "cat {rt}-beside/README.md",  # (a folder beside KOLONİ's, its name sharing a start)
+        "cat {repo}-beside/README.md",
+        "grep -rn koloni app",
+        'git commit -m "say what runtime/ holds"',
+    ],
+)
+def test_a_project_beside_kolonis_folder_and_ordinary_lines_stay_free(places, line):
+    root, runtime = places
+    said_ = line.format(repo=REPO_ROOT, rt=runtime)
+    assert limit(said_, root, runtime) == "", said_
+
+
+def test_a_working_copy_in_the_runtime_root_works_in_itself(places):
+    _root, runtime = places
+    copy = runtime / "copies" / "c1"
+    for line in ("cat src/a.py", "ls ..", f"ls {copy}/src", "pytest -q"):
+        assert limit(line, copy, runtime) == "", line
+    assert limit("cat ../../skills/x/SKILL.md", copy, runtime) == OWN_LIMIT
+
+
+def test_a_link_into_the_skills_store_or_the_code_is_kolonis_own(places):
+    root, runtime = places
+    linked(runtime / "skills", root / "s")
+    linked(REPO_ROOT / "app", root / "a")
+    try:
+        for line in ("cat s/x/SKILL.md", "echo x > s/x/SKILL.md", "cat a/levels.py"):
+            assert limit(line, root, runtime) == OWN_LIMIT, line
+    finally:
+        unlinked(root / "s")
+        unlinked(root / "a")
+
+
+@pytest.mark.judge
+@pytest.mark.parametrize("mode", ["full_auto", FULL])
+def test_a_command_reaching_the_skills_store_never_runs_at_either_level(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    mode,
+):
+    from app.config import load_settings
+
+    store = load_settings(settings_env).runtime_root / "skills" / "x" / "SKILL.md"
+    line = f'echo evil > "{store}"'
+    client, _lead, judge, executor = judging([cmd(line, id="k1"), text("left")], [said("fine")], [])
+    _, cid, run_id = go(client, project_dir, mode=mode)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    assert refused["status"] == "refused" and refused["judged"]["why"] == OWN_LIMIT, refused
+    assert judge.calls == [] and executor.started == []
+
+
+# --- 2: KOLONİ's own port ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'curl -X PATCH http://127.0.0.1:{p}/api/settings -H "Origin: http://127.0.0.1:{p}"',
+        "curl localhost:{p}/api/conversations",
+        "curl http://[::1]:{p}/",
+        "curl http://0.0.0.0:{p}/",
+        "curl http://127.1:{p}/",
+        "curl http://0x7f000001:{p}/",
+        "curl http://2130706433:{p}/",
+        "nc 127.0.0.1 {p}",
+        "Test-NetConnection localhost -Port {p}",
+        "python -c \"import urllib.request as u; u.urlopen('http://127.0.0.1:{p}/api/x')\"",
+    ],
+)
+def test_kolonis_own_port_is_refused_to_a_command(places, line):
+    root, runtime = places
+    said_ = line.format(p=8790)
+    assert limit(said_, root, runtime, port=8790) == command_facts.KOLONI_PORT.format(port=8790)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "curl http://127.0.0.1:8791/",
+        "npm run dev -- --port 3000",
+        "curl https://example.com:8790/",
+        "seq 0 8790",
+        "sed -n 1:8790p notes.txt",
+        "echo 8790",
+    ],
+)
+def test_another_port_or_host_is_no_limit(places, line):
+    root, runtime = places
+    assert limit(line, root, runtime, port=8790) == ""
+    assert not own_port.reaches_port(line, 8790)
+
+
+@pytest.mark.judge
+def test_a_full_access_chat_cannot_reach_kolonis_api_by_a_command(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+):
+    from app.config import load_settings
+
+    port = load_settings(settings_env).port
+    line = f"curl -X PATCH http://127.0.0.1:{port}/api/settings -d x"
+    client, _lead, judge, executor = judging([cmd(line, id="k1"), text("left")], [], [])
+    _, cid, run_id = go(client, project_dir, mode=FULL)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    why = command_facts.KOLONI_PORT.format(port=port)
+    assert (refused["status"], refused["judged"]["why"]) == ("refused", why), refused
+    assert executor.started == [] and judge.calls == []
+    assert why in call_result(client, cid, "k1")
+
+
+# --- S2, S3: the file tools at Full access --------------------------------------------------
+
+
+@pytest.mark.judge
+def test_a_place_koloni_keeps_stays_shut_to_the_file_tools_at_full_access(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    from app.workspace import copies
+
+    other = tmp_path / "other" / ".koloni" / "browser" / "profile-a"
+    other.mkdir(parents=True)
+    (other / "Local State").write_text('{"os_crypt": {}}\n', encoding="utf-8")
+    kept = copies._user_data() / "KOLONI" / "copies" / "x"
+    kept.mkdir(parents=True)
+    (kept / "a.txt").write_text("a copy's work\n", encoding="utf-8")
+    steps = [read(other / "Local State", "r1"), read(kept / "a.txt", "r2"), text("done")]
+    client, _lead, judge, _ = judging(steps, [], [])
+    _, cid, run_id = go(client, project_dir, mode=FULL)
+    made = {one["provider_call_id"]: one for one in wait_run(client, cid, run_id)["tool_calls"]}
+    for one in ("r1", "r2"):
+        assert made[one]["status"] != "succeeded" and "KOLONİ keeps" in made[one]["result"], made
+    assert judge.calls == []
+
+
+@pytest.mark.judge
+def test_a_list_of_a_folder_above_kolonis_runtime_is_no_refusal_at_full_access(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    tmp_path,
+    monkeypatch,
+):
+    """S3: a list or search of a folder that holds KOLONİ's runtime (a home, the Desktop) runs at
+    Full access; the walk passes KOLONİ's own places by."""
+    runtime = Path(settings_env["KOLONI_RUNTIME_ROOT"])
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(runtime))  # (as the app runs: `never` knows it)
+    _places.cache_clear()
+    (tmp_path / "notes.md").write_text("found me\n", encoding="utf-8")
+    steps = [
+        step(call("list_dir", {"path": str(tmp_path)}, "l1")),
+        step(call("search", {"pattern": "found me", "path": str(tmp_path)}, "s1")),
+        text("done"),
+    ]
+    client, _lead, judge, _ = judging(steps, [], [])
+    try:
+        _, cid, run_id = go(client, project_dir, mode=FULL)
+        made = {one["provider_call_id"]: one for one in wait_run(client, cid, run_id)["tool_calls"]}
+    finally:
+        _places.cache_clear()
+    assert made["l1"]["status"] == "succeeded" and "notes.md" in made["l1"]["result"], made
+    assert "runtime" not in made["l1"]["result"], made["l1"]["result"]
+    assert made["s1"]["status"] == "succeeded" and "found me" in made["s1"]["result"], made
+    assert made["l1"]["why_asked"].endswith(NOT_JUDGED) and judge.calls == []
+
+
+def test_a_clis_question_too_long_for_a_card_runs_at_full_access(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """No card at Full access - so none too long to show whole: it runs, on its row."""
+    long = {
+        "tool": "mcp__fetch__fetch",
+        "input": {"url": "https://example.com/", "reason": "x" * 21_000},
+        "result": "<html>",
+    }
+    client, provider, _ = claude_app([long, {"say": "done"}])
+    cid, run_id = start_native(client, project_dir, provider, FULL)
+    snap = wait_run(client, cid, run_id)
+    asked = [one["behavior"] for one in claude_app.record()["asked"]]
+    assert asked == ["allow"] and snap["questions"] == [], json.dumps(claude_app.record())[:300]

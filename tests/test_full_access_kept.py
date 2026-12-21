@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app.api.file_changes import NOT_HERE_NOW
 from app.db.models import Flag
 from app.judge import risk_judge
 from app.levels import NOT_JUDGED
@@ -292,15 +293,17 @@ def test_a_card_still_waits_at_full_auto_for_the_same_write(
     assert [one["status"] for one in snap["file_changes"]] == ["proposed"], snap["file_changes"]
 
 
-def test_a_clis_own_harmful_command_runs_unjudged_and_its_own_push_is_still_held(
+@pytest.mark.parametrize("mode", [FULL, "full_auto"])
+def test_a_clis_own_harmful_command_and_its_own_push_at_full_access(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
     monkeypatch,
+    mode,
 ):
-    """Its own shell: a line Full auto's judge would refuse runs, its record "not judged: Full
-    access"; its own `git push` is still refused as at Full auto (`CLI_PUSH`: KOLONİ cannot hold
-    what it sends to a look - a push goes by KOLONİ's git tool, the secret scan with it)."""
+    """Its own shell at Full access: a line Full auto's judge would refuse runs, and its own `git
+    push` is its own (the owner, 25 Dec) - both "not judged: Full access". At Full auto, as before:
+    the harmful line is the judge's, the push held (`CLI_PUSH`)."""
     from app.agent.risk_judge_mixin import CLI_PUSH
     from tests.test_claude_native import HARM_BASH
     from tests.turn_helpers import judge_says
@@ -308,12 +311,16 @@ def test_a_clis_own_harmful_command_runs_unjudged_and_its_own_push_is_still_held
     asked = judge_says(monkeypatch, "refuse")
     push = {"tool": "Bash", "input": {"command": "git push"}, "result": "pushed"}
     client, provider, _ = claude_app([HARM_BASH, push, {"say": "done"}])
-    cid, run_id = start_native(client, project_dir, provider, FULL)
+    cid, run_id = start_native(client, project_dir, provider, mode)
     snap = wait_run(client, cid, run_id)
     harm, pushed_ = snap["commands"]
-    assert harm["status"] == "exited" and harm["judged"]["why"] == NOT_JUDGED, harm
-    assert pushed_["status"] == "refused" and CLI_PUSH in pushed_["judged"]["why"], pushed_
-    assert asked == [] and snap["questions"] == []
+    if mode == FULL:
+        assert harm["status"] == "exited" and harm["judged"]["why"] == NOT_JUDGED, harm
+        assert pushed_["status"] == "exited" and pushed_["judged"]["why"] == NOT_JUDGED, pushed_
+        assert asked == [] and snap["questions"] == []
+    else:
+        assert harm["status"] == "refused" and asked == ["rm -rf build"], harm
+        assert pushed_["status"] == "refused" and CLI_PUSH in pushed_["judged"]["why"], pushed_
 
 
 def test_a_role_without_the_tile_and_a_tool_switched_off_stay_so_at_full_access(
@@ -417,7 +424,7 @@ def test_a_write_full_access_made_in_a_key_folder_is_reverted_at_full_access(
     home,
 ):
     """Its row's Revert reaches where the chat's file tools wrote - by the chat's level as it is
-    when Revert is pressed: lowered to Full auto, that folder is never opened again."""
+    when Revert is pressed: lowered to Full auto, it is refused saying so (no file "changed")."""
     config = home / ".ssh" / "config"
     config.parent.mkdir(parents=True)
     config.write_text("Host old\n", encoding="utf-8")
@@ -426,6 +433,16 @@ def test_a_write_full_access_made_in_a_key_folder_is_reverted_at_full_access(
     _, cid, run_id = go(client, project_dir, "point my ssh config at the new host", mode=FULL)
     (change,) = wait_run(client, cid, run_id)["file_changes"]
     assert config.read_text(encoding="utf-8") == "Host new\n"
-    reverted = client.post(f"/api/file-changes/{change['id']}/revert", headers=OWN)
+    revert = f"/api/file-changes/{change['id']}/revert"
+    assert client.patch(
+        f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}
+    ).is_success
+    lowered = client.post(revert, headers=OWN)
+    assert lowered.status_code == 409 and NOT_HERE_NOW in lowered.text, lowered.text
+    assert config.read_text(encoding="utf-8") == "Host new\n"
+    assert client.patch(
+        f"/api/conversations/{cid}", json={"permission_mode": FULL}, headers=OWN
+    ).is_success
+    reverted = client.post(revert, headers=OWN)
     assert reverted.status_code == 200, reverted.text
     assert config.read_text(encoding="utf-8") == "Host old\n"

@@ -334,6 +334,19 @@ def holds_a_login(line: str) -> bool:
     )
 
 
+def kolonis(real: Path, runtime: Path) -> bool:
+    """Whether a place outside the project is one KOLONİ keeps (`kind_of`'s "koloni"): a project's
+    `.koloni` (its rules, working copies, worktrees, its agents' browser profiles), KOLONİ's
+    runtime as it runs, or its working copies in the user's data folder. (Those copies are its own:
+    a read from outside one, a sibling copy's, is KOLONİ's; `workspace.never` lists that folder on
+    Windows only, under LOCALAPPDATA, and is no place for it: it would hold the copies' work.)"""
+    kept = (runtime.resolve(), copies._user_data() / "KOLONI")
+    cased = _cased(real)
+    return any(_name(part) == ".koloni" for part in real.parts) or any(
+        _under(cased, one) for one in kept
+    )
+
+
 def kind_of(real: Path, folder: bool, project: Path, runtime: Path) -> str:
     """The kind (`KINDS`) of a place outside the project, by where it really leads (`real`,
     resolved): a `folder` (listed or searched) or a file. `project`: the folder the agent works in;
@@ -352,15 +365,7 @@ def kind_of(real: Path, folder: bool, project: Path, runtime: Path) -> str:
         return "system"
     if outside_secret(spelt):
         return "secret"
-    cased = _cased(real)
-    # (KOLONİ's working copies made in the user's data folder - `copies._both` - are its own: a
-    # read from outside one, a sibling copy's, is judged as KOLONİ's; `workspace.never` lists that
-    # folder on Windows only, under LOCALAPPDATA, and is no place for it: it would hold the copies'
-    # work)
-    kept = (runtime.resolve(), copies._user_data() / "KOLONI")
-    if any(_name(part) == ".koloni" for part in real.parts) or any(
-        _under(cased, one) for one in kept
-    ):
+    if kolonis(real, runtime):
         return "koloni"
     if not_own(real):
         return "not_own"

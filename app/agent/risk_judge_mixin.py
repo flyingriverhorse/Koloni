@@ -21,7 +21,8 @@ from sqlalchemy import func, literal_column, select
 
 from app import levels
 from app.agent.cards import _answer
-from app.agent.ctx import Ctx
+from app.agent.ctx import TERMINAL, Ctx
+from app.agent.full_access import users_own
 from app.agent.judge_mixin import unshown_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
@@ -613,13 +614,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
         root: Path | None = None,
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
-        on the Tools page, KOLONİ's own data folder, a change of `.koloni`, a stop of KOLONİ; and a
+        on the Tools page, KOLONİ's own data, code and runtime folder and its own port, a change of
+        `.koloni`, a stop of KOLONİ; and a
         path that lands in `.koloni` through a link, `command_facts.lands_in_koloni`), as its
         record (`not_run`); None for none. Never the judge's to lift.
         `root`: where it works (the project, or its copy). Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
         why = await asyncio.to_thread(
-            command_facts.limit_at, command, cwd, off, urls, root, runtime
+            command_facts.limit_at, command, cwd, off, urls, root, runtime, self.settings.port
         )
         return not_run(why) if why else None
 
@@ -658,6 +660,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
         read, nothing is kept for its line."""
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
+        # (a native CLI's own push is its own at Full access - the owner, 25 Dec: as any line)
+        pushes = pushes and not (cli and self._full_access(ctx))
         if pushes and (held := self._push_held(ctx, cli)):
             return self._push_refused(held)[1]
         if exempt:
@@ -725,20 +729,19 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     def _full_access(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether `ctx`'s turn goes at Full access (`app.levels`): its chat at that level, read
-        anew at each step (a level changed meanwhile counts), in a turn the user watches - never
-        a To-do task's (`Run.task_id`, `_todo_turns`: a night's job too) nor an unattended one's
-        (`Run.unattended`), which go at Full auto, judged; never while KOLONİ runs elevated."""
+        anew at each step (a level changed meanwhile counts), in an answer the user started and is
+        there for (`full_access.users_own`) and still at work - an agent that outlives it goes at
+        Full auto (`_answer_over`), as a To-do task's turn does (`_todo_turns`); never while
+        KOLONİ runs elevated."""
+        if ctx.run_id in self._todo_turns or ctx.run_id in self._answer_over:
+            return False
         with self._factory() as session:
             conversation = session.get(Conversation, ctx.cid)
             run = session.get(Run, ctx.run_id)
-            level = conversation.permission_mode if conversation is not None else None
-            unattended = run is None or run.unattended or bool(run.task_id)
-        return (
-            level == levels.FULL_ACCESS
-            and not unattended
-            and ctx.run_id not in self._todo_turns
-            and not levels.elevated()
-        )
+            if conversation is None or conversation.permission_mode != levels.FULL_ACCESS:
+                return False
+            own = run is not None and run.status not in TERMINAL and users_own(session, run)
+        return own and not levels.elevated()
 
     def _not_judged(self: "AgentRunner", ctx: Ctx) -> str:
         """Why no judge is asked in `ctx`'s turn now, said on the step's row ("" - one is): its
