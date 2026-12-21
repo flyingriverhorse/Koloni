@@ -1009,8 +1009,9 @@ test('KOLONİ’s tools: grouped as a role’s Tools tab, each with its cell; th
   expect(within(row('Search the web') as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
   expect(within(row('Web requests') as HTMLElement).getByRole('img')).toHaveAccessibleName('off: given to no agent')
   expect(within(row('Read files') as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
-  // a new skill and a folder outside the project always go to a card; an Ask-first site's page too
-  for (const name of ['New skills', 'Ask for a folder', 'Open a page'])
+  // a new skill always goes to a card; an Ask-first site's page too (agents' Ask for a folder went in 0.2.1)
+  expect(group.queryByText('Ask for a folder')).toBeNull()
+  for (const name of ['New skills', 'Open a page'])
     expect(within(row(name) as HTMLElement).getByRole('img')).toHaveAccessibleName('asks you first, on a card')
   expect(row('Read attached files').closest('.tools-group')).toHaveTextContent(/^FFiles/)
   // one given by a role, not switched here: no switch, said so
