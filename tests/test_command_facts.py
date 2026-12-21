@@ -2,6 +2,12 @@
 Full auto's judge is told (`command_facts.line_facts`), each true as worded, and the few code limits
 (`command_facts.limit`)."""
 
+import itertools
+import os
+import re
+import subprocess
+import sys
+
 import pytest
 
 from app import judge
@@ -252,3 +258,43 @@ def test_a_harm_after_a_change_of_folder_out_of_the_project_is_told_outside(tmp_
     (kind, said), *_ = line_facts(line, [tmp_path])
     assert kind == "outside" and ".." in said
     assert line_facts("cd src; rm -rf build", [tmp_path]) == []
+
+
+# git's `-c` before its subcommand: the pattern as it was (an option's argument was ANY word, so `-a -b` read
+# two ways and the search grew x7 per 4 more options: 28 of them took 0.1 s).
+_OLD_GIT_TOLD = re.compile(r"(?i)\bgit(?:\.exe)?(?:\s+-[^c\s]\S*(?:\s+\S+)?)*\s+-c\s|--config-env")
+
+
+def test_git_told_reads_every_short_line_as_it_did():
+    words = [
+        "-a",
+        "-C",
+        "dir",
+        "-c",
+        "k=v",
+        "--no-pager",
+        "switch",
+        "status",
+        "--config-env",
+        "-cx=y",
+    ]
+    for size in range(6):
+        for given in itertools.product(words, repeat=size):
+            line = "git " + " ".join(given) + " "
+            assert bool(command_facts._GIT_TOLD.search(line)) == bool(_OLD_GIT_TOLD.search(line)), (
+                line
+            )
+
+
+@pytest.mark.parametrize("many", ["-a", "-a -C dir --no-pager -cx=y"])
+def test_git_told_search_is_linear(many):
+    line = "git " + (many + " ") * (16000 // (len(many) + 1)) + "status"
+    code = "import re, sys; re.compile(sys.argv[1]).search(sys.argv[2])"
+    limit = (
+        20 if os.environ.get("CI") else 5
+    )  # (a linear search takes ~1 ms; the old one never ended)
+    subprocess.run(
+        [sys.executable, "-c", code, command_facts._GIT_TOLD.pattern, line],
+        timeout=limit,
+        check=True,
+    )
