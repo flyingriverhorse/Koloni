@@ -67,7 +67,12 @@ async def read_memory(project_id: str, session: Session = Depends(get_session)):
         for one in preference_words.kept_lines(session, project)
     ]
     marked = preference_words.unconfirmed(session)
-    return {**kept.overview(session, project), "from_words": found, "unconfirmed": marked}
+    return {
+        **kept.overview(session, project),
+        "from_words": found,
+        "unconfirmed": marked,
+        "unconfirmed_heard": preference_words.heard_as(session, marked),
+    }
 
 
 @router.get("/projects/{project_id}/memory/search", response_model=MemorySearchOut)

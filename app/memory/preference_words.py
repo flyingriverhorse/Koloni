@@ -293,6 +293,21 @@ def typed(session: Session, before: str | None, after: str | None) -> None:
             unmark(session, line)
 
 
+def heard_as(session: Session, lines: list[str]) -> dict[str, str]:
+    """Of `lines` (`unconfirmed`), the fact each was heard with (`noted_by.not_own`: words shown,
+    a piece of a sentence, words pasted), by line, where a suggestion's record of it says one - in
+    any project: Keep as mine is one click wherever the line is listed."""
+    keys = {kept.text_key(one): one for one in lines}
+    rows = session.execute(
+        select(Memory.text, Memory.noted_by).where(Memory.tier == "preference")
+    ).all()
+    return {
+        keys[kept.text_key(text)]: noted["not_own"]
+        for text, noted in rows
+        if noted and noted.get("not_own") and kept.text_key(text) in keys
+    }
+
+
 def unconfirmed(session: Session) -> list[str]:
     """The lines of Your preferences added by themselves, as they stand there."""
     marks = _marks(session)

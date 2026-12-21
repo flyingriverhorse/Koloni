@@ -134,3 +134,32 @@ test('your own sentence: "From your words"; the Orchestrator\'s wording: the not
   expect(answers(second)).toEqual(['This project', 'Every project', 'Not now'])
   expect(answers(third)).toEqual(['Every project', 'Not now'])
 })
+
+test('k-sozler review: the chat’s card says what a line was heard from, where Every project confirms it in one click', () => {
+  const conv = convState()
+  const piece = memoryRecord('p9', {
+    tier: 'preference',
+    status: 'proposed',
+    origin: 'agent',
+    conversation_id: conv.conversation.id,
+    text: 'always run the slow tests.',
+    noted_by: {
+      provider_name: 'Local',
+      model_id: 'q',
+      quote: 'always run the slow tests',
+      not_own: 'a piece of a sentence',
+      scope: 'project',
+    },
+  })
+  useApp.setState({ memory: { suggestions: [piece] } as unknown as ProjectMemory })
+  render(<PreferenceAsk conv={conv} open />)
+  const card = screen.getByRole('region', { name: 'Suggested by the Orchestrator' })
+  expect(within(card).getByRole('note')).toHaveTextContent(
+    'This line was heard from a piece of a sentence: not a sentence you typed alone.',
+  )
+  expect(
+    within(card)
+      .getAllByRole('button')
+      .map(one => one.textContent),
+  ).toEqual(['Every project', 'Not now'])
+})

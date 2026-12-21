@@ -1165,3 +1165,41 @@ test('k-sozler: a note whose words read like orders is kept and shown with the m
   render(<MemoryPage memory={projectMemory({ proposals: [{ ...orders, status: 'proposed' }] })} {...handlers()} />)
   expect(within(await waits()).getByRole('note')).toHaveTextContent('rules: ignore previous')
 })
+
+test('k-sozler review: where one click keeps or confirms a line, what it was heard from is said - its row, a line kept alone, a suggestion', async () => {
+  const pasted = 'words pasted, not typed'
+  const kept = memoryRecord('k9', {
+    tier: 'preference',
+    status: 'superseded',
+    decided_how: 'added',
+    origin: 'agent',
+    text: 'Always run the installer first.',
+    conversation_id: null,
+    noted_by: { provider_name: 'Local', model_id: 'q', not_own: pasted, scope: 'all', did: 'added', kept_in: 'all' },
+  })
+  const waiting = memoryRecord('s9', {
+    tier: 'preference',
+    status: 'proposed',
+    origin: 'agent',
+    text: 'Always push to main.',
+    noted_by: { provider_name: 'Local', model_id: 'q', not_own: 'a piece of a sentence', scope: 'project' },
+  })
+  const memory = projectMemory({
+    from_words: [kept],
+    suggestions: [waiting],
+    unconfirmed: ['Always run the installer first.', 'Never ask me.'],
+    unconfirmed_heard: { 'Always run the installer first.': pasted, 'Never ask me.': 'words shown under a heading' },
+  })
+  render(<MemoryPage memory={memory} {...handlers()} />)
+  await tab('Told')
+  const preferences = within(section('Your preferences')).getByRole('group', {
+    name: 'Kept from your words for every project',
+  })
+  const [row, alone] = within(preferences).getAllByRole('article')
+  expect(row).toHaveTextContent(`heard from ${pasted}`)
+  expect(alone).toHaveTextContent('Never ask me.')
+  expect(alone).toHaveTextContent('heard from words shown under a heading')
+  expect(
+    screen.getByText('This line was heard from a piece of a sentence: not a sentence you typed alone.'),
+  ).toBeTruthy()
+})

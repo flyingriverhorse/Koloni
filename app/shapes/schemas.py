@@ -3119,9 +3119,7 @@ class MemoryDecision(BaseModel):
 
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
-    # Notes that wait for the user: put forward for the core, or written on a subject
-    # the core has a fact on.
-    proposals: list[MemoryOut]
+    proposals: list[MemoryOut]  # (put forward for the core, or on a subject it has a fact on)
     journal: list[MemoryOut]
     # What is no longer in effect, newest first.
     past: list[MemoryOut]
@@ -3130,6 +3128,7 @@ class ProjectMemoryOut(BaseModel):
     suggestions: list[MemoryOut] = []
     from_words: list[MemoryOut] = []  # (lines kept from them: where each is, and from where)
     unconfirmed: list[str] = []  # (lines of the preferences added by themselves: Keep as mine)
+    unconfirmed_heard: dict[str, str] = {}  # (of those, by line: `preference_words.heard_as`)
     # The user's own preferences, one text for every project; null when none are saved.
     preferences: str | None = None
     rules: str | None

@@ -9293,6 +9293,13 @@ export interface components {
              * @default []
              */
             unconfirmed: string[];
+            /**
+             * Unconfirmed Heard
+             * @default {}
+             */
+            unconfirmed_heard: {
+                [key: string]: string;
+            };
         };
         /** ProjectOut */
         ProjectOut: {

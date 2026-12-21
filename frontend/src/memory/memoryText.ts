@@ -285,3 +285,7 @@ export const byClick = (record: MemoryRecord) =>
  *  rules, never the text (k-sozler: kept and marked, never refused). */
 export const ordersSaid = (rules: string[]) =>
   `Its words look like they try to give the agent orders (rules: ${rules.map(rule => rule.replaceAll('_', ' ')).join(', ')})`
+
+/** Where a line was not a sentence you typed alone - words shown, a piece of a sentence, words pasted
+ *  (`preference_words.not_own`) - said wherever one click keeps or confirms it. */
+export const heardFrom = (fact: string | null | undefined) => (fact ? `heard from ${fact}` : null)
