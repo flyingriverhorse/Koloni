@@ -264,7 +264,9 @@ def test_told_it_repeats_itself_a_quiet_spell_after_it_moved_is_told_too(quiet):
     for n in range(2, 7):
         cli.let()
         until_true(lambda n=n: len(cli.results) == n)
-    assert "KOLONİ counted: read_file failed 5 times" in cli.results[4]  # (what it repeats)
+    assert (
+        "KOLONİ counted of your work: read_file failed 5 times" in cli.results[4]
+    )  # (what it repeats)
     quiet_spell(client, coder)  # (it moved since: its quiet spell is told)
     assert heard_later(client, coder) == [IDLE_TOLD], cli.results
     cli.let()
@@ -324,7 +326,7 @@ def test_one_that_repeats_itself_is_told_once_and_never_stopped(quiet, wait_run,
     cli.allowed = 25
     until_true(lambda: len(cli.results) == 25)
     told_at = 4 if how == "fails" else 10  # (its 5th failure; its 11th poll)
-    told = [i for i, said in enumerate(cli.results) if "KOLONİ counted: " in said]
+    told = [i for i, said in enumerate(cli.results) if "KOLONİ counted of your work: " in said]
     assert told == [told_at], cli.results
     coder_now = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")
     assert coder_now["status"] == "running", coder_now

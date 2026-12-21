@@ -464,7 +464,7 @@ def test_the_same_question_a_third_time_is_refused_and_another_still_asked(
     answer_next(client, cid, "hey")
     answer_next(client, cid, "blue")  # (the third one is not asked: the colour is)
     snap = wait_run(client, cid, run_id)
-    assert model.calls[3][-1]["content"] == ASKED_AGAIN.format(count=3, answer='"hey"')
+    assert model.calls[3][-1]["content"] == ASKED_AGAIN.format(answer='"hey"')
     assert [t["status"] for t in snap["tool_calls"]] == [
         "succeeded",
         "succeeded",
@@ -485,6 +485,9 @@ def test_the_same_question_a_fifth_time_is_told_again_and_nothing_is_stopped(
     answer_next(client, cid, "hey")
     snap = wait_run(client, cid, run_id)
     assert len(model.calls) == 6
-    assert snap["tool_calls"][4]["result"] == ASKED_AGAIN.format(count=5, answer='"hey"')
+    # (the same words each time: counted as any repeated failure, from the third - the 5th ask)
+    said = snap["tool_calls"][4]["result"]
+    assert said.startswith(ASKED_AGAIN.format(answer='"hey"')), said
+    assert "[Counted by KOLONİ: ask_user failed 3 times" in said, said
     (lead,) = snap["agents"]
     assert (lead["status"], snap["runs"][0]["status"]) == ("completed", "completed"), lead

@@ -38,11 +38,12 @@ if TYPE_CHECKING:
 log = logging.getLogger("app.agent")
 
 # Seen live: with its answer given at once, an agent asked the same question 20 times in 8
-# minutes for "a new answer". From the third time it is not asked: it is told how often it asked
-# and that the answer stands - a fact; nothing is stopped.
+# minutes for "a new answer". From the third time it is not asked: it is told the answer stands -
+# the same words each time, so the repeat is counted as any repeated failure (`signs.Counts`: a
+# sign at 3, a word at 5) and moves no clock (`_counted`); nothing is stopped.
 ASKED_AGAIN_AT = 3
 ASKED_AGAIN = (
-    "You asked this {count} times; the answer stands: {answer}. Don't ask it again; "
+    "You asked this again; the answer stands: {answer}. Don't ask it again; "
     "go on with the answer, or report what blocks you."
 )
 
@@ -108,7 +109,7 @@ class QuestionsMixin:
             answer = answer or lead_questions.UNANSWERED  # (a sub-agent's never answered)
             count += 1
             asked[key] = (count, answer)
-            return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
+            return "failed", ASKED_AGAIN.format(answer=quoted(answer[:300]))
         if ctx.depth:  # (the Orchestrator's: it answers, asks the user, or nobody does)
             status, said, given = await lead_questions.ask(self, ctx, text, options)
             asked[key] = (count + 1, given or answer or "")

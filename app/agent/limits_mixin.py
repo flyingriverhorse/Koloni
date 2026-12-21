@@ -44,8 +44,8 @@ if TYPE_CHECKING:
 ROLE_TOKENS = "stopped at its role's limit of {limit} tokens: it used {used}"
 # Told once to an agent - a sub-agent or the Orchestrator - that goes on repeating itself
 # (`signs.Counts.going_round`): a fact and a way on; nothing is stopped (`_going_round`).
-AGENT_NUDGE = "KOLONİ counted: {why} Try another way, or write your report and end."
-# ...and what its opener is told, once as a sign is reached and once with that (`_tell_opener`).
+AGENT_NUDGE = "KOLONİ counted of your work: {why} Try another way, or write what you did and end."
+# ...and what its opener is told, at the same moment, once (`_tell_opener`).
 OPENER_TOLD = "KOLONİ counted of {name}'s work: {why}"
 # A turn nobody watches - a To-do task's - and an agent that works on after its answer end where
 # nothing real moved for STUCK_FLAG's minutes (`_progress`, `_agent_moved`), and, a last resort,
@@ -295,12 +295,11 @@ class LimitsMixin:
     def _going_round(
         self: "AgentRunner", ctx: Ctx, counts: signs.Counts, found: dict | None
     ) -> None:
-        """`_counted`: facts, never a stop. A sign just reached (SIGN_AT) is told to the agent's
-        opener (`_tell_opener`); an agent that goes on repeating (`signs.Counts.going_round`) - a
-        sub-agent or the Orchestrator - is told so once (AGENT_NUDGE), and its opener too. Whether
-        to go on, message it or stop it is theirs; the user sees the chip and has Stop."""
-        if found is not None and found["count"] == signs.SIGN_AT:
-            self._tell_opener(ctx, found["text"])
+        """`_counted`: facts, never a stop. An agent that goes on repeating
+        (`signs.Counts.going_round`) - a sub-agent or the Orchestrator - is told so once in its
+        turn (AGENT_NUDGE), and its opener once, then (`_tell_opener`). Whether to go on, message
+        it or stop it is theirs; the sign before that is on the chip and in `agents_at_work`, and
+        the user has Stop."""
         why = counts.going_round(found)
         if why is None or ctx.agent_id in self._circling_told:
             return
@@ -315,8 +314,9 @@ class LimitsMixin:
 
     def _tell_opener_said(self: "AgentRunner", ctx: Ctx, said: str) -> None:
         """A fact about a sub-agent at work, as KOLONİ's note its opener reads at its next step
-        (`_deliver`), as it reads that the user stopped one. Nothing where its opener is no longer
-        at work (the Orchestrator has none: the user sees its chip).
+        (`_deliver`), as it reads that the user stopped one - where KOLONİ still holds the opener's
+        context (`_ctxs`); nothing otherwise (the Orchestrator has no opener: the user sees its
+        chip). An opener that ends before its next step never reads it: accepted.
         shortcut: an opener that waits in spawn_agent for this agent reads it with its result;
         wake it if openers are seen to miss it."""
         opener = self._ctxs.get(ctx.parent_id or "")
@@ -326,23 +326,22 @@ class LimitsMixin:
     def _said_counted(self: "AgentRunner", ctx: Ctx, text: str) -> None:
         """Count an agent's message as it is kept - an API step's, a CLI session's as it closes
         (`_Transcript.end`) - in its counts (`signs.Counts.said`): the same message from SIGN_AT
-        on puts its sign on its record, and its opener is told as it is reached; from AGAIN_AT
-        on, the call that follows tells it (`_going_round`). Not a speech in a discussion nor an
+        on puts its sign on its record; from AGAIN_AT on, the call that follows tells it and its
+        opener (`_going_round`). Not a speech in a discussion nor an
         answer to a message: a speaker calls nothing that would set its count back."""
         if ctx.answering or ctx.discussion:
             return
         found = self._counts.setdefault(ctx.agent_id, signs.Counts()).said(text)
         if found is not None:
             self._set_agent(ctx.cid, ctx.agent_id, sign=found)
-            if found["count"] == signs.SIGN_AT:
-                self._tell_opener(ctx, found["text"])
 
     def _word_to(self: "AgentRunner", ctx: Ctx, words: str) -> None:
         """KOLONİ's word to an agent (`_going_round`, `_agent_due`): in what it sees from its next
-        step on - a CLI session's with this call's result.
-        shortcut: a native CLI hears it only on a run again (as `steer`)."""
+        step on - a CLI session's, and a native CLI's, with the result of its next call of
+        KOLONİ's tools (`_heard_later`).
+        shortcut: a native CLI that calls no KOLONİ tool again hears it only on a run again."""
         self._nudge(ctx, words)
-        if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
+        if getattr(ctx.model, "session", False) or getattr(ctx.model, "native", False):
             self._heard_later.setdefault(ctx.agent_id, []).append(words)
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:

@@ -995,7 +995,8 @@ def test_a_sub_agent_asking_the_same_again_is_told_it_stands_and_goes_on(
     for n in (1, 2):
         assert result_of(snap, f"q{n}")["result"] == LEAD_ANSWER.format(answer=stands)
     for n in (3, 4, 5):
-        assert result_of(snap, f"q{n}")["result"] == ASKED_AGAIN.format(count=n, answer=stands)
+        said = result_of(snap, f"q{n}")["result"]
+        assert said.startswith(ASKED_AGAIN.format(answer=stands)), said  # (counted from q5 on)
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert (coder["status"], coder["error"]) == ("completed", None), coder
     no_card(client, cid)
@@ -1316,7 +1317,8 @@ def test_a_sub_agent_asking_again_where_nobody_answers_is_told_so_and_goes_on(
     cid, _run_id = begin(client, project_dir)
     snap = settled(client, cid)
     unanswered = quoted(lead_questions.UNANSWERED)
-    assert result_of(snap, "q5")["result"] == ASKED_AGAIN.format(count=5, answer=unanswered)
+    said = result_of(snap, "q5")["result"]
+    assert said.startswith(ASKED_AGAIN.format(answer=unanswered)), said
     coder = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert (coder["status"], coder["error"]) == ("completed", None), coder
 

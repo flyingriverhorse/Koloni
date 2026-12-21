@@ -811,7 +811,11 @@ class NativeMixin:
         # The only way anything reaches it while it works: with the result of a
         # tool it asked KOLONİ for. If it asks for none, it is handed nothing - and
         # is not told either that a fact it was given no longer stands.
-        notes = self._deliver(ctx) + self._no_longer_given(ctx)
+        notes = (
+            self._deliver(ctx)
+            + self._no_longer_given(ctx)
+            + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
+        )
         return status == "succeeded", "\n\n".join([output, *notes])
 
     def _native_work_door(

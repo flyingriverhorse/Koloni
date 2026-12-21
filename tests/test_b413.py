@@ -165,6 +165,21 @@ def test_what_counts_as_a_repeat():
     assert counts.idle == 1
 
 
+def test_the_same_answered_question_again_is_a_repeat_counted_as_any():
+    # (the review's S1: "You asked this N times" differed each time - no sign, and every ask new)
+    from app.agent.questions_mixin import ASKED_AGAIN
+
+    counts, args, said = signs.Counts(), '{"question": "Which db?"}', []
+    for n in range(3, 12):  # (from the third ask, told the answer stands)
+        out = ASKED_AGAIN.format(answer='"sqlite"')
+        found = counts.failed("ask_user", args, out)
+        said.append((counts.heard("ask_user", args, out, step=n), counts.idle, found))
+    assert [new for new, _idle, _found in said] == [True] + [False] * 8
+    assert [idle for _new, idle, _found in said] == list(range(9))
+    assert said[2][2]["count"] == signs.SIGN_AT and said[2][2]["kind"] == "same_failure"
+    assert counts.going_round(said[4][2]).startswith("ask_user failed 5 times")
+
+
 def test_heard_says_whether_a_call_is_new():
     counts = signs.Counts()
     assert counts.heard("read_file", "{}", "the same") is True
@@ -243,7 +258,7 @@ def test_its_own_change_starts_its_counts_again(make_client, wait_run, project_d
 
 def told(tool):
     """The word to an agent that goes on repeating `tool`, as far as it names it."""
-    return f"KOLONİ counted: {tool}"
+    return f"KOLONİ counted of your work: {tool}"
 
 
 def opener_told(why, name="Coder"):
@@ -281,14 +296,30 @@ def test_a_circling_sub_agent_is_told_once_and_goes_on_its_opener_told_the_count
     assert str(seen[-1]).count(told("read_file")) == 1
     assert len(seen) == 3 * signs.AGAIN_AT + 1, len(seen)
     assert (coder["status"], coder["error"]) == ("completed", None), coder
-    # its opener told as the sign is reached and once more at the fifth - no card, no line
+    # its opener told once, at the fifth, as the agent is - no card, no line
     lead = str(model.calls_of["Lead"][1])
-    for count in (signs.SIGN_AT, signs.AGAIN_AT):
-        assert opener_told(f"read_file failed {count} times {SAME_ERROR}") in lead, lead
-    assert opener_told(f"read_file failed {signs.AGAIN_AT + 1} times") not in lead
+    assert opener_told(f"read_file failed {signs.AGAIN_AT} times {SAME_ERROR}") in lead, lead
+    assert lead.count(opener_told("")) == 1, lead
     assert snap["questions"] == []
     assert lead_heard(model).startswith("Coder finished.")
     assert snap["runs"][0]["status"] == "completed"
+
+
+def test_streaks_of_three_between_its_own_changes_tell_the_opener_nothing(
+    make_client, wait_run, project_dir
+):
+    # (the review's S2: told at each sign reached, a growing log or a test failing again after
+    # each edit gave its opener a note every third call - now only the word at the fifth is)
+    streaks = [
+        part for i in range(4) for part in (*fails(signs.SIGN_AT), step(write(f"a{i}.txt", str(i))))
+    ]
+    client, _model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*streaks, text("gone.py is not there")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    notes = [m for m in snap["messages"] if m["content"].startswith(opener_told(""))]
+    assert notes == [], notes
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
 
 
 def test_ten_calls_that_bring_nothing_new_are_told_too(make_client, wait_run, project_dir):
@@ -394,7 +425,7 @@ def test_a_session_cli_sub_agent_is_told_with_its_koloni_calls_result_and_goes_o
     assert sum(told("read_file") in one for one in cli.coder) == 1, cli.coder
     assert len(cli.coder) == 20, cli.coder
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")
-    assert opener_told(f"read_file failed {signs.SIGN_AT} times") in cli.lead_heard
+    assert opener_told(f"read_file failed {signs.AGAIN_AT} times") in cli.lead_heard
     assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
 
 
@@ -469,7 +500,7 @@ def test_the_same_command_again_and_again_is_going_round(make_client, wait_run, 
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (snap["runs"][0]["status"], snap["questions"]) == ("completed", [])
-    assert "KOLONİ counted: its last 10 calls each repeated one" in str(model.calls[-1])
+    assert "KOLONİ counted of your work: its last 10 calls each repeated" in str(model.calls[-1])
 
 
 def test_the_unattended_limits_are_settings_of_the_app(client):
@@ -778,14 +809,17 @@ def test_with_no_ceiling_a_todo_tasks_turn_has_none(
 class Round(ScriptedModel):
     """A CLI session for every agent of a To-do run: the Lead's first opens a Coder and ends;
     the Coder makes one call, waits for the test (`go`), makes `more` calls - the same as its
-    first, or each another - then says nothing more, with nothing open: idle."""
+    first, or each another - then says nothing more, with nothing open: idle. `asks`: each call is
+    the same question instead, asked three times before the wait (twice for its answer, once told
+    it stands), so that every one after it is told the same."""
 
     session = True
 
-    def __init__(self, same, more=4):
+    def __init__(self, same, more=4, asks=False):
         super().__init__([])
-        self.same, self.more, self.leads = same, more, 0
+        self.same, self.more, self.leads, self.asks = same, more, 0, asks
         self.first, self.go, self.done = threading.Event(), threading.Event(), threading.Event()
+        self.said: list[str] = []
 
     async def run_session(
         self,
@@ -804,27 +838,34 @@ class Round(ScriptedModel):
                 await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "look"}))
             await on_text("done")
             return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
-        await call_tool("list_dir", "{}")
+        asked = ("ask_user", json.dumps({"question": "Which db?", "options": []}))
+        for _ in range(3 if self.asks else 1):
+            await call_tool(*(asked if self.asks else ("list_dir", "{}")))
         self.first.set()
         while not self.go.is_set():
             await asyncio.sleep(0.01)
         for i in range(self.more):
+            if self.asks:
+                self.said.append((await call_tool(*asked))[1])
+                continue
             await call_tool("list_dir", "{}" if self.same else json.dumps({"path": f"n{i}"}))
         self.done.set()
         await asyncio.sleep(3600)
         return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
 
 
-@pytest.mark.parametrize("same", [True, False])
+@pytest.mark.parametrize("same", [True, False, "asks"])
 def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
     settings_env, project_dir, wait_run, same
 ):
+    # ("asks": the same answered question again and again - told the answer stands in the same
+    # words each time, so it moves nothing, and its count is told at the fifth: the review's S1)
     from datetime import timedelta
 
     from app.agent.limits_mixin import NO_PROGRESS
     from app.db.models import now
 
-    model = Round(same)
+    model = Round(bool(same), more=8 if same == "asks" else 4, asks=same == "asks")
     with TestClient(
         create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
     ) as client:
@@ -847,6 +888,9 @@ def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
                 r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
             )
             assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+            if same == "asks":  # (told once, with the 5th repeat of the same words: the 7th ask)
+                told = [i for i, said in enumerate(model.said) if "KOLONİ counted of your" in said]
+                assert told == [3], model.said
         else:  # (each brought something new: its clock starts again)
             snap = client.get(f"/api/conversations/{cid}").json()
             run = next(r for r in snap["runs"] if r["id"] == run_id)

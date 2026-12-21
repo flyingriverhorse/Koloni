@@ -166,4 +166,7 @@ def test_a_living_agent_quiet_once_more_after_its_word_is_stopped(make_client, p
     assert (ended["status"], ended["error"]) == ("failed", AGENT_IDLE.format(minutes=45)), ended
     with client.app.state.session_factory() as session:
         assert session.get_one(Agent, coder).stopped_by_koloni  # (KOLONİ's stop, on record)
+    # (its opener hears it as of any agent that failed: its report wakes an answer that reads it)
+    heard = f"Coder failed: {AGENT_IDLE.format(minutes=45)}"
+    until(client, cid, lambda s: any(heard in (m["content"] or "") for m in s["messages"]))
     gate.release()
