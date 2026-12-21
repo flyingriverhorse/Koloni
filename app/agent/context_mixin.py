@@ -483,7 +483,7 @@ def _picture(call: ToolCall) -> str | None:
         return None
     found = re.search(
         rf": (?:{IMAGE_SHOWN}|{IMAGE_HERE}) \(the user sees it under the step: "
-        rf"({re.escape(koloni.SCRATCH)}/images/{call.agent_id[:8]}-{call.id[:8]}"
+        rf"({re.escape(koloni.FOLDER)}/images/{call.agent_id[:8]}-{call.id[:8]}"
         rf"/[^/\\]+\.(?:{'|'.join(IMAGE_MIME)}))\)$",
         call.result or "",
     )

@@ -26,7 +26,7 @@ from app.workspace import (
     DEVICES,
     _name,
     has_other_names,
-    in_scratch,
+    in_trees,
     is_secret,
     stray_in_koloni,
     write_bytes,
@@ -114,8 +114,8 @@ def _rel(rel: str) -> str:
 
 
 def _hidden(rel: str) -> bool:
-    """What no list of the project's changes shows: the agents' scratch and `.koloni/`'s own."""
-    return in_scratch(rel) or stray_in_koloni(rel)
+    """What no list of the project's changes shows: KOLONİ's trees and `.koloni/`'s own."""
+    return in_trees(rel) or stray_in_koloni(rel)
 
 
 def _under_way(folder: Path) -> str | None:

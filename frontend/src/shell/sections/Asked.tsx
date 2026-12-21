@@ -39,13 +39,11 @@ export function useAsking(settings: AppSettings, more?: number) {
   const model = useJudgeModel()
   const away = useAway(settings)
   const opening = useOpening(settings)
-  const disposable = useDisposableDeletes(settings)
   const commands = useCommands(settings)
   const patch: AppSettingsPatch = {
     ...judge.patch,
     ...away.patch,
     ...opening.patch,
-    ...disposable.patch,
     ...commands.patch,
   }
   return part(
@@ -58,7 +56,7 @@ export function useAsking(settings: AppSettings, more?: number) {
           ...away.now,
           ...opening.now,
           judge: model.judge,
-          folded: askedMore({ ...disposable.now, ...commands.now }),
+          folded: askedMore(commands.now),
         })}
       </Said>
       <h3>Commands</h3>
@@ -67,8 +65,7 @@ export function useAsking(settings: AppSettings, more?: number) {
       <h3>While you’re away</h3>
       {away.row}
       {opening.row}
-      <More count={4} set={askedMore(settings)} bad={!commands.valid} asked={more}>
-        {disposable.row}
+      <More count={3} set={askedMore(settings)} bad={!commands.valid} asked={more}>
         {commands.view}
       </More>
       <Legend />
@@ -183,29 +180,6 @@ function useFullAutoJudge(settings: AppSettings) {
             Full auto’s judge
             <span className="choice-note">
               {JUDGE_SHOWN} <Hint doc={GUIDE.fullAutoJudge}>{JUDGE_REST}</Hint>
-            </span>
-          </span>
-        </label>
-      </Marked>
-    ),
-  }
-}
-
-/** `useAsking`'s switch for what KOLONİ checks is disposable (coordination §4): such a delete goes without a card where it is on. */
-function useDisposableDeletes(settings: AppSettings) {
-  const [allowed, setAllowed] = useField(settings.disposable_deletes)
-  return {
-    patch: allowed === settings.disposable_deletes ? {} : { disposable_deletes: allowed },
-    now: { disposable_deletes: allowed },
-    row: (
-      <Marked from={fromOf(allowed, settings.disposable_deletes, USUAL.disposable_deletes)}>
-        <label className="choice">
-          <input type="checkbox" checked={allowed} onChange={e => setAllowed(e.target.checked)} />
-          <span>
-            Agents may delete what is disposable without asking
-            <span className="choice-note">
-              (clean worktrees and merged branches you no longer use, build and cache folders) - in a chat you watch, in
-              every project. KOLONİ checks each one first; any other delete goes to Full auto’s judge.
             </span>
           </span>
         </label>

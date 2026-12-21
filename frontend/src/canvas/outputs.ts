@@ -13,7 +13,7 @@ export const FOLDED = 3
 
 /** What the agents made: the conversation's views (`views`) of a made kind - not the agent's own browser's screenshots, its looks. */
 export const isOutput = (view: View) =>
-  view.agent_id !== null && MADE.has(view.kind) && !view.path.startsWith('.koloni/tmp/browser/')
+  view.agent_id !== null && MADE.has(view.kind) && !view.path.startsWith('.koloni/browser/')
 
 /**
  * The conversation's outputs, read again as the Workspace's list is (`useViews`): when a change is made or decided, or a file shown.

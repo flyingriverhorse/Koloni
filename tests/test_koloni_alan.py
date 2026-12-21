@@ -1,6 +1,6 @@
 """K-koloni-alan (0.1.10, decisions 8 and 9 of the command-safety plan): `.koloni/`'s free folders
-- the agents' scratch `tmp/`, KOLONİ's `worktrees/` and `copies/` - are named with no card of
-`.koloni`'s; its settings (rules, allowed commands, recipes, the rest) ask at every level, and so
+- KOLONİ's `worktrees/` and `copies/` (and, until 0.2.1, the agents' scratch `tmp/`) - are named
+with no card of `.koloni`'s to a look; its settings (rules, allowed commands, recipes, the rest) ask at every level, and so
 does what climbs from a free folder into them. After its review: KOLONİ's worktrees and copies are
 each another agent's work - free to read from outside them, never to write, delete or run in; the
 agent whose tree it is names it by its full path as its own. A branch's worktree is made in the
@@ -18,14 +18,14 @@ import pytest
 
 from app import git
 from app.judge.risk_judge import NOT_RUN
-from app.shell import commands, scratch_delete
+from app.shell import commands
 from app.shell.command_facts import KOLONI_REACH, KOLONI_READ
 from app.workspace import (
     OWN_TREE,
     Workspace,
     copies,
     copy_git,
-    in_scratch,
+    in_trees,
     judged_in,
     koloni,
     project_files,
@@ -53,11 +53,9 @@ from tests.test_take_in_scenarios import needs_git
         "cat .koloni/copies/abc/a1/tree/x.py",
         "grep -r foo .koloni/worktrees | head",
         "cd .koloni/worktrees/abc/a1/tree; ls",
-        "cat .koloni/tmp/a.txt",
-        "echo x > .koloni/tmp/a.txt",
     ],
 )
-def test_a_look_into_koloni_trees_and_the_scratch_has_no_card_of_its_own(line):
+def test_a_look_into_koloni_trees_has_no_card_of_its_own(line):
     assert not commands.names_koloni(line) and commands.harms(line) == ""
 
 
@@ -68,6 +66,9 @@ def test_a_look_into_koloni_trees_and_the_scratch_has_no_card_of_its_own(line):
         "cat .koloni/settings.json",
         "ls .koloni/recipes",
         "cat .koloni/tmp/../rules.md",
+        # (k-tmp-sil: the old scratch is `.koloni` as the rest)
+        "cat .koloni/tmp/a.txt",
+        "echo x > .koloni/tmp/a.txt",
         "echo x > .koloni/worktrees/../rules.md",
         "cat .koloni/shared/contracts/api.md",  # (the shared folder: `shared.may`'s)
         "git add -f .koloni/worktrees/abc/a1/tree/x",
@@ -86,10 +87,11 @@ def test_the_settings_a_climb_a_git_line_and_a_write_into_a_tree_still_ask(line)
     assert commands.danger(line) and commands.harms(line)
 
 
-def test_pytests_basetemp_in_a_tree_is_asked_as_any_but_the_scratchs():
+def test_pytests_basetemp_is_asked_wherever_it_is():
     assert commands.harms("pytest --basetemp=.koloni/worktrees/abcdefabcdef") == commands.BASETEMP
     assert commands.harms("pytest --basetemp=.koloni/copies/abcdefabcdef/m/tree")
-    assert not commands.harms("pytest --basetemp=.koloni/tmp/pt")
+    assert commands.harms("pytest --basetemp=.koloni/tmp/pt")  # (free until 0.2.1)
+    assert commands.harms("pytest --basetemp=out/pt") == commands.BASETEMP
 
 
 HOOK = ".koloni/worktrees/abc/n/no-hooks/pre-commit"
@@ -141,18 +143,19 @@ def test_a_plain_read_of_a_tree_stays_free(line):
     assert commands.harms(line) == "", line
 
 
-@pytest.mark.parametrize("area", ["tmp", "worktrees", "copies"])
+@pytest.mark.parametrize("area", ["worktrees", "copies"])
 def test_climbing_out_of_a_free_folder_by_a_change_of_folder_says_so(area):
     said = commands.harms(f"cd .koloni/{area}; echo x > ../rules.md")
-    assert said.startswith("Climbs out of .koloni/tmp")
+    assert said.startswith("Climbs out of KOLONİ's .koloni/worktrees/")
 
 
-def test_the_scratch_is_no_standing_name_a_tree_is_koloni_s_and_what_is_in_them_is_judged():
-    assert standing_names([".koloni", "tmp", "a", "x.py"]) == []
+def test_a_tree_and_the_old_scratch_are_koloni_s_and_what_is_in_them_is_judged():
+    assert standing_names([".koloni", "tmp", "a", "x.py"]) == [".koloni"]  # (k-tmp-sil)
     assert standing_names([".koloni", "worktrees", "a", "tree", "x.py"]) == [".koloni"]
-    assert standing_names([".koloni", "tmp", "a", ".claude", "x"]) == [".claude"]
+    assert standing_names([".koloni", "tmp", "a", ".claude", "x"]) == [".koloni", ".claude"]
     assert standing_names([".koloni", "shared", "x.md"]) == [".koloni"]
-    assert in_scratch(".koloni/copies/a/tree/x.py") and not in_scratch(".koloni/shared/x.md")
+    assert in_trees(".koloni/copies/a/tree/x.py") and not in_trees(".koloni/shared/x.md")
+    assert not in_trees(".koloni/tmp/x.py")
 
 
 def tree_in(root: Path, area: str) -> Path:
@@ -160,24 +163,6 @@ def tree_in(root: Path, area: str) -> Path:
     tree.mkdir(parents=True)
     (tree / "x.txt").write_text("x")
     return tree
-
-
-@pytest.mark.parametrize(
-    "line, free",
-    [
-        ("rm .koloni/tmp/abc/a1/tree/x.txt", True),
-        ("rm .koloni/worktrees/abc/a1/tree/x.txt", False),  # (another agent's work)
-        ("rm -rf .koloni/copies/abc/a1/tree/x.txt", False),
-        ("rm -rf .koloni/worktrees/abc/a1", False),
-        ("rm .koloni/copies/abc/a1/base.json", False),
-        ("rm .koloni/shared/contracts/api.md", False),
-    ],
-)
-def test_the_one_free_delete_is_the_scratchs(tmp_path, line, free):
-    for area in ("tmp", "worktrees", "copies"):
-        tree_in(tmp_path, area)
-    (tmp_path / ".koloni" / "copies" / "abc" / "a1" / "base.json").write_text("{}")
-    assert scratch_delete.scratch_delete_only(line, str(tmp_path)) is free
 
 
 def own_tree(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -334,7 +319,7 @@ def test_a_project_with_no_git_has_its_copies_in_its_own_koloni_and_no_copy_hold
 @needs_git
 def test_a_git_less_projects_copies_stay_out_of_the_git_it_gets_later(tmp_path, project_dir):
     """Review: `.koloni/.gitignore` lists the two areas too, a missing line added after the user's
-    bytes (`koloni.ignored`, as the scratch is made); and a git-less copy's area ignores itself
+    bytes (`koloni.ignored`, as KOLONİ's own folder is made); and a git-less copy's area ignores itself
     (its own `.gitignore`), so `git add -A` after a `git init` takes none of it."""
     (project_dir / ".koloni").mkdir()
     (project_dir / ".koloni" / ".gitignore").write_bytes(b"*.log\r\n")  # (the user's bytes)

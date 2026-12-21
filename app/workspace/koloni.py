@@ -1,9 +1,8 @@
 """`.koloni/` in a folder: its rules (`memory.RULES_FILE`), kept in git with it.
 KOLONİ's own page writes it, when the user saves them - never on opening a folder, never
-for an agent (`NOT_WRITTEN_UNATTENDED`). The exception is the agents' scratch: once
-`.koloni/tmp/` is there (an agent's write or command made it, or KOLONİ needs it), `scratch`
-writes `.koloni/.gitignore` so git ignores it. What it holds is read as the Files window reads a
-file: no link followed, no other name of a file elsewhere.
+for an agent (`NOT_WRITTEN_UNATTENDED`). Beside them KOLONİ's own folders (`workspace.OWN`), made
+as KOLONİ needs one (`own_folder`), with `.koloni/.gitignore` so git ignores them. What it holds is
+read as the Files window reads a file: no link followed, no other name of a file elsewhere.
 shortcut: `ProjectOut.koloni` reads a file per project each time projects are listed - slow on
 a network drive; keep what was read by the file's time if that is met.
 
@@ -16,14 +15,10 @@ from pathlib import Path
 
 from app import memory
 from app.teams.team import quoted
-from app.workspace import SCRATCH, has_other_names, project_files
+from app.workspace import has_other_names, project_files
 from app.workspace.views import Refused
 
 FOLDER = ".koloni"
-# The agents' scratch in the folder - temp files, profiles, logs, downloads -
-# read and written with no card (`workspace.standing_names`, `commands._path_parts`), not
-# copied or taken in (`copies._scan`), ignored by git (`scratch`), and in no list of what a
-# turn changed (`workspace.in_scratch`): `workspace.SCRATCH`.
 # What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed) and when (monotonic),
 # by (the folder as it resolves, the path in it): no agent's doing, so no CLI's change on its
 # record (`_record_found`).
@@ -120,25 +115,23 @@ def save_rules(root: str, rules: str | None) -> None:
         write(root, "rules.md", rules)
 
 
-# What `.koloni/.gitignore` holds for the scratch: the scratch, and the file itself - so that
-# neither shows in `git status` (`?? .koloni/`) where the user keeps no other `.koloni` file.
-# (Not `.git/info/exclude`: a folder with no git gets a scratch too. KOLONİ's worktrees and
-# copies in `.koloni/` are told to the repository's own too, where git is: `copy_git.exclude`.)
+# What `.koloni/.gitignore` holds for KOLONİ's own folders (`workspace.OWN` but the old `tmp`), and
+# the file itself - so that none shows in `git status` (`?? .koloni/`) where the user keeps no other
+# `.koloni` file. (Not `.git/info/exclude`: a folder with no git gets them too. KOLONİ's worktrees
+# and copies in `.koloni/` are told to the repository's own too, where git is: `copy_git.exclude`.)
 # And those two - a git-less project's copies stay ignored if it gets git later.
-IGNORED = ("tmp/", ".gitignore", "worktrees/", "copies/")
+IGNORED = ("browser/", "images/", ".gitignore", "worktrees/", "copies/")
 
 
-def scratch(root: str, made: bool = False) -> None:
-    """Make the agents' scratch, `.koloni/tmp/` (`SCRATCH`), where KOLONİ needs it.
-    Git is made to ignore it by `.koloni/.gitignore` (`ignored`). With `made` it is made only
-    where an agent made it already (a look after its command or write). Never on opening a
-    folder: an untouched project gets no `.koloni/`. A folder that cannot take it (a link,
-    read-only) is left as it is: the scratch is a convenience."""
+def own_folder(root: str, name: str) -> None:
+    """Make KOLONİ's own folder `.koloni/<name>` (`workspace.OWN`) where KOLONİ needs it, git made
+    to ignore it by `.koloni/.gitignore` (`ignored`). Never on opening a folder: an untouched
+    project gets no `.koloni/`. A folder that cannot take it (a link, read-only) is left as it is:
+    the caller's own look says so."""
     with contextlib.suppress(Refused, OSError):
-        place = project_files._where(Path(root).resolve(), SCRATCH)
-        if made and not place.is_dir():
-            return
-        place.mkdir(parents=True, exist_ok=True)
+        project_files._where(Path(root).resolve(), f"{FOLDER}/{name}").mkdir(
+            parents=True, exist_ok=True
+        )
         ignored(root)
 
 

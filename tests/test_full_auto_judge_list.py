@@ -126,8 +126,8 @@ ASKED_BEFORE = [
     ("rm -rf *", ["sweep"]),
     ("git clean -fdx", ["sweep"]),
     ("rm -rf .koloni", command_facts.KOLONI_REACH),
-    ("rm -rf .koloni/tmp/x", []),  # (the agents' scratch: no limit - Q4, `scratch_delete_only`)
-    ('rm -rf .ko""loni/tmp/x', []),  # (as the shell joins it: the scratch, `.koloni/tmp/x`)
+    ("rm -rf .koloni/tmp/x", command_facts.KOLONI_REACH),  # (k-tmp-sil: no scratch since 0.2.1)
+    ('rm -rf .ko""loni/tmp/x', command_facts.KOLONI_REACH),  # (as the shell joins it)
     ("git worktree remove .koloni/worktrees/x", command_facts.KOLONI_REACH),
     ("rm -rf build && cat .env", ["secret"]),
     ("rm .env.local", ["secret"]),

@@ -46,7 +46,6 @@ import contextlib
 import logging
 import os
 import re
-import sys
 import threading
 import time
 import uuid
@@ -247,7 +246,7 @@ from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
 from app.git import pr_words
-from app.judge import injection, push_judge, risk_judge
+from app.judge import injection, push_judge
 from app.judge.outside_read import too_wide
 from app.llm import raw
 from app.llm.model_client import ModelClient, ToolCallRequest
@@ -260,7 +259,6 @@ from app.shapes.serialize import (
     merge_out,
     tool_call_out,
 )
-from app.shell import disposable
 from app.shell.cards import CHECK_ON_CARD as CHECK_ON_CARD
 from app.shell.command_facts import BRANCH, IN_COPY, SEARCHED, context_fact
 from app.shell.command_runner import CARRY_ON as CARRY_ON
@@ -268,8 +266,6 @@ from app.shell.command_runner import CommandRunner, port_of, refused_by_rule
 from app.shell.commands import (
     CANARY,
     KILLS_BY_NAME,
-    POSIX,
-    POWERSHELL,
     OutputMask,
     copy_reason,
     hide_keys,
@@ -320,7 +316,6 @@ from app.workspace import (
     home_of,
     is_kept_code,
     judged_in,
-    koloni,
     listed_folder,
     project_map,
     project_view,
@@ -336,8 +331,6 @@ from app.workspace.claims import Claims, place
 from app.workspace.project_view import standing as standing_files
 
 log = logging.getLogger(__name__)
-# (`_disposable`'s shell where the command is KOLONİ's own: `_own_shell` says which.)
-OWN_SHELL = "own"
 
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
@@ -2641,18 +2634,14 @@ class AgentRunner(
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
         judged = await self._limited(command, ".", root=ws.root) or await self._risk_judged(
-            ctx, command, ".", ws.root, context, exempt=False, scratch=str(ws.root)
+            ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
             raise _GateRefused(refused_by_rule(judged, command))
         args = {"command": command, "cwd": "."}
-        try:
-            status, said = await self.commands.run(
-                ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
-            )
-        finally:
-            if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
-                koloni.scratch(ctx.folder, made=True)
+        status, said = await self.commands.run(
+            ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
+        )
         with self._factory() as session:
             # The newest of its call's: the merge check runs under its agent's own call, once
             # for each check. (The command as `plan_command` records it.)
@@ -3161,78 +3150,6 @@ class AgentRunner(
             [one["path"] for one in seen.get("worktrees") or []],
         )
 
-    async def _disposable(
-        self,
-        ctx: Ctx,
-        command: str,
-        root: Path | None,
-        cwd: str | None,
-        in_copy: bool,
-        shell: str | None = OWN_SHELL,
-    ) -> dict | None:
-        """What of a delete is disposable (`disposable.what`) - run in `cwd` of `root` (the project,
-        or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's own command's by
-        default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and whether it goes
-        without a card (`allowed`): the chat has a project, the app's settings allow them. None for
-        no such
-        delete, where the look fails, or where it runs is not known (either None: a copy not made
-        yet, a CLI's folder not known or its model's word)."""
-        if (
-            root is None
-            or cwd is None
-            or ctx.root is None
-            or not any(disposable.disposable_targets(command, one) for one in (POSIX, POWERSHELL))
-        ):
-            return None
-        seen = self._git_at.get(ctx.run_id) or {}
-        try:
-            what = await asyncio.to_thread(
-                disposable.what,
-                command,
-                Path(ctx.root),
-                root,
-                cwd,
-                in_copy=in_copy,
-                copies_at=copies.folders(self.settings.runtime_root),
-                keep=seen.get("branch") or None,
-                shell=self._own_shell(ctx) if shell == OWN_SHELL else shell,
-            )
-        except Exception:  # (a look that fails is no disposable delete: it goes as any command)
-            log.warning("run %s: the look at a disposable delete failed", ctx.run_id, exc_info=True)
-            return None
-        if what is None:
-            return None
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            on = app_settings(session).disposable_deletes
-        return {"what": what, "allowed": project is not None and on}
-
-    def _own_shell(self, ctx: Ctx) -> str:
-        """The shell KOLONİ's own command runs in (`executors.host.shell_argv`): PowerShell
-        where this machine is Windows, sh elsewhere."""
-        return POWERSHELL if sys.platform == "win32" else POSIX
-
-    async def _looked_again(
-        self,
-        ctx: Ctx,
-        command: str,
-        root: Path | None,
-        cwd: str | None,
-        in_copy: bool,
-        found: dict | None,
-        judged: dict | None,
-    ) -> tuple[dict | None, dict | None]:
-        """A delete that goes unjudged as disposable (`found`, `_disposable`) looked at again just
-        before it runs, and what it is then, with what was decided of it (`judged`): where the
-        second look finds other than the first, it is no longer disposable and not run - run it
-        again, and it is judged (`disposable.CHANGED`)."""
-        if (
-            not (found and found["allowed"])
-            or await self._disposable(ctx, command, root, cwd, in_copy) == found
-        ):
-            return found, judged
-        return None, risk_judge.not_run(disposable.CHANGED, risk_judge.RUN_AGAIN)
-
     def _command_context(
         self,
         ctx: Ctx,
@@ -3288,11 +3205,8 @@ class AgentRunner(
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
         web_off = web_off_reason(planned.command, self._off())
-        # A disposable delete the user allowed goes unjudged (where it runs: a copy not made yet
-        # is not known).
+        # (where it runs: a copy not made yet is not known)
         place = made.root if made else None if owner else ws.root
-        found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
-        free = bool(found and found["allowed"])
         told += self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
         # (a sub-agent's first command: its copy is made only once it may run - the judge looks
         # at the project's tree, and a harm's "fine" holds in the copy only where what it names
@@ -3316,8 +3230,7 @@ class AgentRunner(
                 planned.cwd_rel,
                 place or ws.root,
                 context,
-                exempt=unasked or free,
-                scratch=None if owner else ctx.root,  # (a scratch delete: no harm - Q4)
+                exempt=unasked,
             )
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
@@ -3331,28 +3244,20 @@ class AgentRunner(
         if ctx.root and run_id not in self._git_at_start:
             held = await asyncio.to_thread(standing_files, ctx.root)
             self._git_at_start.setdefault(run_id, _git_parts(held, Path(ctx.root)))
-        found, judged = await self._looked_again(
-            ctx, planned.command, place, planned.cwd_rel, bool(owner), found, judged
-        )
         started_ns = time.time_ns()
-        try:
-            status, output = await self.commands.run(
-                run_id,
-                cid,
-                ctx.agent_id,
-                ws,
-                call_id,
-                args,
-                ask=not unasked,
-                where=in_copy if owner else None,
-                web_off=bool(web_off),
-                judgement=judged,
-                disposable=found,
-                seen=made.root if made else None,  # (the copy the judge looked at, made)
-            )
-        finally:
-            if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
-                koloni.scratch(ctx.folder, made=True)
+        status, output = await self.commands.run(
+            run_id,
+            cid,
+            ctx.agent_id,
+            ws,
+            call_id,
+            args,
+            ask=not unasked,
+            where=in_copy if owner else None,
+            web_off=bool(web_off),
+            judgement=judged,
+            seen=made.root if made else None,  # (the copy the judge looked at, made)
+        )
         if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
             output += await self._upstream_said(self._went(ctx, call_id=call_id))
         # What it made (where it ran: its line's copy, made by this very command
@@ -3463,8 +3368,6 @@ class AgentRunner(
             status, output = await self._mcp_call(
                 ctx, call_id, request.name, *found, request.arguments, args
             )
-            if ctx.root:  # (a server may make the scratch by its full path)
-                koloni.scratch(ctx.root, made=True)
         else:
             raise ToolError(f"unknown tool: {request.name}")
         return status, output
@@ -4056,10 +3959,6 @@ class AgentRunner(
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
             self._saw(ctx, ws, planned.path)
-            if copy is None:
-                # (A write that made the scratch: git ignores it from now. The
-                # write stays on record for its card and undo; no list of the turn's shows it.)
-                koloni.scratch(ctx.folder, made=True)
             # (In a copy: beside a CLI that works in the same one, as a sub-agent may.)
             await self._seen_by_watchers(ctx, {planned.path}, copy)
         return self._write_said(ctx, planned, outcome, failure, copy, owner)
@@ -4178,11 +4077,10 @@ class AgentRunner(
         command = browser.find_browser()
         if command is None:
             raise ToolError(diagram.NO_BROWSER)
-        koloni.scratch(ctx.folder)  # (as the browser tools: made here, not as the agent opens)
         try:
             data = await diagram.draw(
                 command,
-                self._scratch_folder(ctx, "browser/diagram", "nothing is drawn there"),
+                self._own_folder(ctx, "browser/diagram", "nothing is drawn there"),
                 call_id,
                 xml,
                 format,

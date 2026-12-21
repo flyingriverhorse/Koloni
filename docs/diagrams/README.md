@@ -46,7 +46,7 @@ Draw the SVG with KOLONİ's own viewer, so every picture is drawn the same way:
   SVG").
 
 - Or from the venv, with no KOLONİ running: `app.toolbox.diagram.draw(browser.find_browser(), folder, "name",
-  xml, "svg")` (an `asyncio` call; `folder` a scratch folder for its browser profile) returns the same SVG.
+  xml, "svg")` (an `asyncio` call; `folder` any empty folder for its browser profile) returns the same SVG.
 
 All three run the vendored viewer (`frontend/public/drawio/`) in a browser that loads nothing from the network.
 draw.io's own File → Export as → SVG also works, but its SVG differs from KOLONİ's; don't mix the two.

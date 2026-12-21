@@ -1,12 +1,10 @@
 """Native Copilot headless (slice 89c), its shells: a command in a shell it starts anew runs at the
 project (k-copilot-cd), judged there as any line at Full auto (0.2.1: no command card); where its
-shell is not known to start there, a line that works in the scratch may change `.koloni` and is not
-run. (Moved out of tests/test_copilot_headless_scenarios.py, at its size.)"""
+shell is not known to start there, its line is judged with no folder known (its row's cwd None). (Moved out of tests/test_copilot_headless_scenarios.py, at its size.)"""
 
 import pytest
 
 import app.llm.model_native
-from app.shell.command_facts import SCRATCH_NOT_KNOWN
 from tests.conftest import scaled
 from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import nothing_was_asked
@@ -17,20 +15,19 @@ from tests.test_copilot_headless_scenarios import APPROVE, P4, REJECT, answers, 
 # --- 13. A command in a shell it starts anew runs at the project (k-copilot-cd) ---------------
 # (Copilot 1.0.67: a call that names no shellId gets a new shell at the session's folder.)
 
-SCRATCH_LINE = "cd .koloni/tmp/w2; python a.py"
-SCRATCH_DELETE = "Remove-Item -Recurse -Force .koloni/tmp/w2"
-CONTROL = "cd .koloni/tmp/w2; python b.py"  # (each test's control: from a new shell, it runs)
+WORK_LINE = "cd w2; python a.py"
+CONTROL = "cd w2; python b.py"  # (each test's control: from a new shell, it runs)
 # (A version whose shell was measured, `model_native.SHELL_READ`, and that runs natively: its
 # protocol-3 version measured, `cli_surface.json`.)
 READ = "1.0.105"
 
 
-def scratch(project_dir):
-    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
+def work_folder(project_dir):
+    (project_dir / "w2").mkdir(parents=True)
 
 
 def judged_but_control(client):
-    """The judge, its "fine" for the control alone (a program in the scratch: judged, 0.2.1)."""
+    """The judge, its "fine" for the control alone (a program it runs: judged, 0.2.1)."""
     return judged(client, {CONTROL: "fine"})
 
 
@@ -44,13 +41,11 @@ def control_ran(snap, judge, line):
     return refused(snap, line)
 
 
-def judged_in_scratch(snap, judge):
-    """SCRATCH_LINE where its shell is not known to start at the project: where its `cd` lands is
-    not known - no code limit since a line that stays in `.koloni/tmp` is free (0.2.1): it goes to
-    the judge, told so (`SCRATCH_NOT_KNOWN`)."""
-    (row,) = [c for c in snap["commands"] if c["command"] == SCRATCH_LINE]
-    assert row["cwd"] is None and SCRATCH_LINE in judge.asked, judge.asked
-    assert SCRATCH_NOT_KNOWN in judge.facts[SCRATCH_LINE], judge.facts
+def judged_not_known(snap, judge):
+    """WORK_LINE where its shell is not known to start at the project: its row's folder not known,
+    and the judge asked."""
+    (row,) = [c for c in snap["commands"] if c["command"] == WORK_LINE]
+    assert row["cwd"] is None and WORK_LINE in judge.asked, judge.asked
     return row
 
 
@@ -59,15 +54,15 @@ def judged_in_scratch(snap, judge):
     [{}, {"description": "Run it", "mode": "sync", "initial_wait": 30, "detach": False}],
     ids=["its-command-alone", "as-a-model-calls-it"],
 )
-def test_at_full_auto_work_in_the_scratch_from_a_new_shell_runs_unasked(
+def test_at_full_auto_work_from_a_new_shell_runs_unasked(
     args,
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE, "args": args}, {"say": "ok"}], version=READ
+        [{"shell": WORK_LINE, "args": args}, {"say": "ok"}], version=READ
     )
     statuses = watched(client)
     cid, run_id = start(client, project_dir, provider)
@@ -75,28 +70,8 @@ def test_at_full_auto_work_in_the_scratch_from_a_new_shell_runs_unasked(
     assert answers(copilot_native) == [("shell", APPROVE)]
     nothing_was_asked(snap, statuses)
     assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
-        (SCRATCH_LINE, ".", "exited")
+        (WORK_LINE, ".", "exited")
     ]
-
-
-@pytest.mark.judge
-def test_from_a_new_shell_a_delete_in_the_scratch_is_still_judged(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (Never let by unjudged: 1.0.67 has no sandbox, and a junction a script makes there after
-    # the look is followed by the delete - `commands.scratch_delete_only`.)
-    scratch(project_dir)
-    client, provider = copilot_native(
-        [{"shell": CONTROL}, {"shell": SCRATCH_DELETE}, {"say": "ok"}], version=READ
-    )
-    judge = judged_but_control(client)
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    asked = control_ran(snap, judge, SCRATCH_DELETE)
-    assert (asked["cwd"], asked["danger"]) == (".", "Deletes files or disks.")
-    assert answers(copilot_native) == [("shell", APPROVE), ("shell", REJECT)]
 
 
 @pytest.mark.judge
@@ -107,19 +82,19 @@ def test_a_new_shell_is_kolonis_own_word_never_one_copilot_or_its_model_sends(
 ):
     # (A "new_shell" in its request is not read, nor one in its model's arguments: a key not
     # known, its shell not known to be new - `_permit` writes KOLONİ's own last.)
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = copilot_native(
         [
             {
                 "ask": {
                     "kind": "shell",
-                    "fullCommandText": SCRATCH_LINE,
+                    "fullCommandText": WORK_LINE,
                     "shellType": "powershell",
                     "new_shell": True,
                     "at_root": True,
                 },
                 "tool": "powershell",
-                "args": {"command": SCRATCH_LINE, "new_shell": True, "at_root": True},
+                "args": {"command": WORK_LINE, "new_shell": True, "at_root": True},
             },
             {"say": "ok"},
         ],
@@ -128,21 +103,20 @@ def test_a_new_shell_is_kolonis_own_word_never_one_copilot_or_its_model_sends(
     judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    asked = judged_in_scratch(snap, judge)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
+    judged_not_known(snap, judge)
     assert answers(copilot_native) == [("shell", REJECT)]
 
 
 @pytest.mark.parametrize(
     "steps",
     [
-        [{"shell": SCRATCH_LINE, "args": {"shellId": "1"}}],
-        [{"shell": "pytest -q", "args": {"shellId": "2"}}, {"shell": SCRATCH_LINE}],
-        [{"shell": SCRATCH_LINE, "args": {"shell_id": "1"}}],
-        [{"shell": SCRATCH_LINE, "args": {"session": "1"}}],
-        [{"shell": SCRATCH_LINE, "start": "after"}],
-        [{"shell": SCRATCH_LINE, "start": "none"}],
-        [{"shell": SCRATCH_LINE, "parent": "call_x"}],
+        [{"shell": WORK_LINE, "args": {"shellId": "1"}}],
+        [{"shell": "pytest -q", "args": {"shellId": "2"}}, {"shell": WORK_LINE}],
+        [{"shell": WORK_LINE, "args": {"shell_id": "1"}}],
+        [{"shell": WORK_LINE, "args": {"session": "1"}}],
+        [{"shell": WORK_LINE, "start": "after"}],
+        [{"shell": WORK_LINE, "start": "none"}],
+        [{"shell": WORK_LINE, "parent": "call_x"}],
     ],
     ids=[
         "names-its-shell",
@@ -155,20 +129,19 @@ def test_a_new_shell_is_kolonis_own_word_never_one_copilot_or_its_model_sends(
     ],
 )
 @pytest.mark.judge
-def test_where_its_shell_is_not_known_to_be_new_work_in_the_scratch_is_not_run(
+def test_where_its_shell_is_not_known_to_be_new_its_line_is_judged_with_no_folder(
     steps,
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = copilot_native([{"shell": CONTROL}, *steps, {"say": "ok"}], version=READ)
     judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    asked = judged_in_scratch(snap, judge)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
-    # (its judge's "fine": the scratch line runs too)
+    judged_not_known(snap, judge)
+    # (its judge's "fine": the line runs too)
     assert answers(copilot_native) == [("shell", APPROVE)] * (len(steps) + 1)
     assert snap["commands"][0]["command"] == CONTROL and snap["commands"][0]["status"] == "exited"
     assert CONTROL in judge.asked
@@ -184,7 +157,7 @@ def test_from_a_new_shell_a_cd_out_of_the_project_or_into_a_protected_folder_is_
     wait_run,
     project_dir,  # noqa: F811
 ):
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = copilot_native(
         [{"shell": CONTROL}, {"shell": line}, {"say": "ok"}], version=READ
     )
@@ -198,7 +171,7 @@ def test_from_a_new_shell_a_cd_out_of_the_project_or_into_a_protected_folder_is_
 
 @pytest.mark.judge
 @pytest.mark.parametrize("told", [{"version": "1.0.103"}, {}], ids=["an-earlier-one", "another"])
-def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_not_run(
+def test_on_a_copilot_whose_shell_was_not_read_its_line_is_judged_with_no_folder(
     told,
     copilot_native,
     wait_run,
@@ -209,13 +182,12 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_not_run(
     # Before the run its version is waited for, VERSION_SECONDS, a fake's start with it: at 1 s a
     # loaded CI runner went past it, ran the old way and was let run - three times in two days.)
     monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", scaled(10.0))
-    scratch(project_dir)
-    client, provider = copilot_native([{"shell": SCRATCH_LINE}, {"say": "ok"}], **told)
+    work_folder(project_dir)
+    client, provider = copilot_native([{"shell": WORK_LINE}, {"say": "ok"}], **told)
     judge = judged(client)
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    asked = judged_in_scratch(snap, judge)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
+    judged_not_known(snap, judge)
     assert answers(copilot_native) == [("shell", REJECT)]
 
 
@@ -237,24 +209,23 @@ def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_pr
 ):
     # (Protocol 4: KOLONİ's prefix puts it at the worktree's root, judged there as a Claude Code
     # Bash's in its worktree - judged there, its "fine" runs it. Protocol 3: its own new shell was
-    # read in the project only, so in a worktree where it runs is not known - not run, KOLONİ's
-    # limit. K3a: the Coder works on a branch of a git project; where git holds none it works in the
+    # read in the project only, so in a worktree where it runs is not known - judged with no folder
+    # known, its "fine" runs it. K3a: the Coder works on a branch of a git project; where git holds none it works in the
     # project.)
     from tests.test_native_copies import LEAD, begin
 
     git_project(project_dir, monkeypatch)
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, **told
+        [{"shell": WORK_LINE}, {"say": "ok"}], default_steps=LEAD, **told
     )
     judge = judged(client, default="fine")
     cid, run_id = begin(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     if told is P4:
         assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
-        assert answers(copilot_native) == [("hook", APPROVE)] and judge.asked == [SCRATCH_LINE]
-        assert [(c["command"], c["cwd"]) for c in snap["commands"]] == [(SCRATCH_LINE, ".")]
+        assert answers(copilot_native) == [("hook", APPROVE)] and judge.asked == [WORK_LINE]
+        assert [(c["command"], c["cwd"]) for c in snap["commands"]] == [(WORK_LINE, ".")]
         return
-    asked = judged_in_scratch(snap, judge)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
-    assert answers(copilot_native) == [("shell", REJECT)]
+    judged_not_known(snap, judge)
+    assert answers(copilot_native) == [("shell", APPROVE)]

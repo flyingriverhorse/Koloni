@@ -798,14 +798,6 @@ CommandStatus = Literal[
 ]
 
 
-class DisposableOut(BaseModel):
-    """What of a command KOLONİ found disposable ("build folder dist; branch
-    old"), and whether it ran without a card for that (`unasked`)."""
-
-    what: str
-    unasked: bool
-
-
 class CommandOut(BaseModel):
     """One command record as the API gives it, with its card's wording."""
 
@@ -841,8 +833,6 @@ class CommandOut(BaseModel):
     preview_url: str | None
     # What Full auto's judge said of it; None: not judged.
     judged: Judged | None = None
-    # What of it is disposable; None: nothing. Not `judged`'s: no Decided for you.
-    disposable: DisposableOut | None = None
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None

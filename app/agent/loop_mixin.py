@@ -56,7 +56,7 @@ from app.teams.team import NATIVE_NEEDS_TOOLS, ClosedToAgents, quoted, reads_onl
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
-from app.workspace import in_scratch, project_map
+from app.workspace import in_trees, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -577,7 +577,7 @@ class LoopMixin:
                         FileChange.run_id == ctx.run_id, FileChange.status == "applied"
                     )
                 )
-                if not in_scratch(path)
+                if not in_trees(path)
             }
         )
         if files:

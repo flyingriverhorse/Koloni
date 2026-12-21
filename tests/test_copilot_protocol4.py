@@ -29,7 +29,7 @@ from tests.test_copilot_headless_scenarios import (
     judged,
     refused,
 )
-from tests.test_copilot_shells import SCRATCH_LINE, judged_in_scratch, scratch
+from tests.test_copilot_shells import WORK_LINE, judged_not_known, work_folder
 
 
 def p4(copilot_native, script, **more):  # noqa: F811
@@ -187,22 +187,22 @@ def test_a_command_reading_a_secret_is_judged_at_full_auto_and_refused_it_does_n
     assert answers(copilot_native) == [("hook", REJECT)] and copilot_native.record()["ran"] == []
 
 
-def test_scratch_work_runs_unasked_at_full_auto_as_koloni_put_the_command_in_the_project(
+def test_work_runs_unasked_at_full_auto_as_koloni_put_the_command_in_the_project(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
     # (1.0.114 is not in SHELL_READ: its own shell is not known to start in the project - KOLONİ's
     # prefix puts it there)
-    scratch(project_dir)
-    client, provider = p4(copilot_native, [{"shell": SCRATCH_LINE}, {"say": "ok"}])
+    work_folder(project_dir)
+    client, provider = p4(copilot_native, [{"shell": WORK_LINE}, {"say": "ok"}])
     statuses = watched(client)
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("hook", APPROVE)]
     nothing_was_asked(snap, statuses)
     assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
-        (SCRATCH_LINE, ".", "exited")
+        (WORK_LINE, ".", "exited")
     ]
 
 
@@ -212,15 +212,14 @@ def test_without_kolonis_own_prefix_its_command_is_not_known_to_start_in_the_pro
     wait_run,
     project_dir,  # noqa: F811
 ):
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = p4(
-        copilot_native, [{"shell": SCRATCH_LINE, "hook_shows": "original"}, {"say": "ok"}]
+        copilot_native, [{"shell": WORK_LINE, "hook_shows": "original"}, {"say": "ok"}]
     )
     judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider)  # full_auto
     snap = wait_run(client, cid, run_id)
-    asked = judged_in_scratch(snap, judge)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
+    judged_not_known(snap, judge)
     assert answers(copilot_native) == [("hook", APPROVE)]  # (its judge's "fine")
 
 
@@ -518,15 +517,14 @@ def test_at_protocol_4_a_new_shell_is_only_kolonis_prefix_never_its_version(
     # (Its own request, with no hook's before it: even a version whose shell was measured on the
     # older protocol is not known to start in the project here - only KOLONİ's prefix says so.)
     monkeypatch.setattr(app.llm.model_native, "_hook_answer", lambda params, root: {})
-    scratch(project_dir)
+    work_folder(project_dir)
     client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE}, {"say": "ok"}], protocol=4, version="1.0.105"
+        [{"shell": WORK_LINE}, {"say": "ok"}], protocol=4, version="1.0.105"
     )
     judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider)  # full_auto
     snap = wait_run(client, cid, run_id)
-    asked = judged_in_scratch(snap, judge)
-    assert asked["danger"].startswith("Climbs out of .koloni/tmp")
+    judged_not_known(snap, judge)
     assert answers(copilot_native) == [("shell", APPROVE)]  # (its judge's "fine")
 
 

@@ -43,7 +43,6 @@ export function CommandRow({
       <OnYourWords command={command} />
       <JudgedRisky command={command} />
       <PrSent command={command} />
-      <RanDisposable command={command} />
       {open && <CommandOutput command={command} />}
     </div>
   )
@@ -156,25 +155,6 @@ export function PrSentBlock({ said }: { said: string }) {
 function PrSent({ command }: { command: Command }) {
   if (command.status === 'proposed' || !command.danger.startsWith(PR_SAYS)) return null
   return <PrSentBlock said={command.danger} />
-}
-
-/** Coordination §4: a delete that ran with no card, as KOLONİ found it disposable where the app's settings allow such deletes - and, where it then failed, that it did (nothing may have gone: PowerShell's error for `rm -rf`, B). */
-function RanDisposable({ command }: { command: Command }) {
-  const disposable = command.disposable
-  if (!disposable?.unasked) return null
-  const failed =
-    command.status === 'failed_to_start'
-      ? 'did not start'
-      : command.exit_code !== null && command.exit_code !== 0
-        ? `failed: exit ${command.exit_code}`
-        : null
-  return (
-    <div className="tool-row-note muted">
-      {failed
-        ? `Ran without asking as disposable (${disposable.what}) and ${failed}`
-        : `Ran without asking · disposable: ${disposable.what}`}
-    </div>
-  )
 }
 
 /** Its output: the first and last lines, and all of it on "Show all". */

@@ -65,7 +65,7 @@ def test_the_twelve_go_the_rest_keep_their_values_and_going_back_adds_them_again
             "monthly_budget = 12.5, suggest_tasks = 0, day_note_at = '18:00'"
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0235")
 
     after = _columns(db)
     assert not GONE & set(after)
@@ -81,5 +81,5 @@ def test_the_twelve_go_the_rest_keep_their_values_and_going_back_adds_them_again
             None,
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0235")
     assert _columns(db) == after

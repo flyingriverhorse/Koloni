@@ -101,15 +101,13 @@ messages.
   measured not to keep one (2.1.325, Windows, run without its screen and as KOLONİ runs it: each
   Bash command starts in the project folder again, and KOLONİ starts it with the setting that asks for
   that); its PowerShell tool is said by the CLI to keep its folder, and other versions, Linux and macOS
-  are not measured - so a `cd` into
-  `.koloni/tmp/` by Claude Code's PowerShell tool is still judged. A command of its that
-  itself names a folder to run in goes to Full auto's judge, told so: KOLONİ cannot check it.
+  are not measured - so where a command of its PowerShell tool runs is not known, and it is judged so.
+  A command of its that itself names a folder to run in goes to Full auto's judge, told so: KOLONİ cannot check it.
 - GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
   (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
   project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
-  go there, the command does not run) and judges it there, so a
-  `cd` into `.koloni/tmp/` is the free scratch it is for KOLONİ's own commands. Bash (Linux, macOS) gets no
-  such prefix: there the judge is told KOLONİ cannot tell where the line's shell stands. On the older
+  go there, the command does not run) and judges it there, as KOLONİ's own commands are. Bash (Linux, macOS) gets no
+  such prefix: there its line is judged with no folder known. On the older
   protocol, a Copilot version measured with KOLONİ - 1.0.105 so far, by the version Copilot itself
   reports - starts a command that names no shell of its own in a new shell in the project folder, with
   the same result (in a worktree that was not measured: there the judge is told so); once a command
@@ -461,7 +459,7 @@ messages.
     - KOLONİ looks at the disk on the way to what a delete names before the judge is asked and again as it
       runs, not inside a folder it deletes - a link deep in one is not looked at -, and the judge can be led
       to call a delete fine that it should not: a file of yours written over first and then deleted as the
-      agent's own, work moved into the scratch and then deleted, a path that only looks like a build folder
+      agent's own, work moved away and then deleted, a path that only looks like a build folder
       (`build/../src`).
     - Since 0.2.1 it never decides [a push](../use/permissions.md#a-push-of-your-feature-branch):
       a push goes on one key, the push question of your words, and where the judge cannot look an
@@ -622,7 +620,7 @@ running each case, in `tests/test_unattended_rules.py`:
   `koloni`, or `koloni__` and more, is told apart from KOLONİ's own by the tools the run offered
   (0.2.1): a tool under that name KOLONİ did not offer goes as any server's of yours, on the record as
   such; which of the two servers Claude Code keeps is not measured.
-- **A disposable delete** (`rm -rf build`): it goes to the judge, in an agent's own worktree and in the
+- **A delete of a build folder** (`rm -rf build`): it goes to the judge, in an agent's own worktree and in the
   project itself, as when you are there.
 - **The time limits** (Settings › Limits and money: the stuck minutes, a background agent's hours) reach only an agent
   that works on after its answer. An answer a report wakes, and an agent that answer waits for, arm
@@ -642,11 +640,6 @@ Nothing stricter holds these either, you there or not - read from the code, not 
 - **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: neither key of a push
   is asked for it. At Full auto it is the judge's like any line - with the judge off, or out of room,
   it runs.
-- **With [disposable deletes](../use/permissions.md#disposable-deletes) allowed** (Settings › When
-  you're asked › More › **Agents may delete what is disposable without asking**), a delete KOLONİ finds
-  disposable (`rm -rf build`) runs with no judge - in an agent's own worktree
-  and in the project, you there or not. The **disposable delete** bullet above holds only with that
-  setting off (its default).
 
 ## The page
 

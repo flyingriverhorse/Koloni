@@ -5,7 +5,7 @@ import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { cardMerges, copyLine, inScratch, isKept } from '../changes/copies'
+import { cardMerges, copyLine, isKept } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
@@ -462,9 +462,7 @@ export function KeyNumbers({ state, agent }: { state: ConvState; agent: Agent })
       !state.commands.some(c => c.tool_call_id === t.id),
   )
   const made = new Set(
-    state.fileChanges
-      .filter(f => f.agent_id === agent.id && !inScratch(f.path) && f.status !== 'discarded')
-      .map(f => f.path),
+    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded').map(f => f.path),
   ).size
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   const units = spent(agent)
@@ -502,8 +500,7 @@ export function AgentChanges({
   onToggle: (open: boolean) => void
   onOpenChange: (changeId: string) => void
 }) {
-  // (Its scratch writes are on their calls' cards in its steps, with their undo.)
-  const changes = state.fileChanges.filter(f => f.agent_id === agent.id && !inScratch(f.path))
+  const changes = state.fileChanges.filter(f => f.agent_id === agent.id)
   // What of its changes did not reach the project, with why: also a file no change record shows.
   const unapplied = state.merges.filter(
     m =>

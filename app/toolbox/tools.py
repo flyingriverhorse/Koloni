@@ -96,9 +96,7 @@ TOOL_SCHEMAS = [
         "write_file",
         "Create a file or replace its whole content. A file it replaces keeps its line "
         "endings (CRLF or LF) and its BOM: write plain \\n. There is no need to read a "
-        "file's bytes first. Scratch - temp files, profiles, logs, downloads - goes under "
-        ".koloni/tmp/ (ignored by git); the rest of .koloni is KOLONİ's own, never write "
-        "there.",
+        "file's bytes first. .koloni is KOLONİ's own: never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
     ),
@@ -116,9 +114,8 @@ TOOL_SCHEMAS = [
     _fn(
         "run_command",
         "Run a shell command in the project (tests, builds, git, package managers) and get "
-        "its output and exit code. It cannot be given input while it runs. Scratch - temp "
-        "files, profiles, logs, downloads - goes under .koloni/tmp/ (ignored by git); the "
-        "rest of .koloni is KOLONİ's own, never write there. To read another branch use git "
+        "its output and exit code. It cannot be given input while it runs. .koloni is "
+        "KOLONİ's own: never write there. To read another branch use git "
         "show / git diff / git log; do not switch the project's branch.",
         {
             "command": {"type": "string", "description": "The command line to run."},
@@ -172,17 +169,17 @@ BROWSER_SCHEMAS = [
     ),
     _fn(
         "browser_screenshot",
-        "Take a picture of the page as it is now: 1280x720; a pixel on it is a page "
-        "coordinate for browser_click. It is shown to you if your model takes images - the "
-        "result says so - and saved under .koloni/tmp/browser/shots/ for the user, beside the "
-        "chat. For a model that takes no images, browser_read gives the page's text and "
-        "outline instead.",
+        "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate "
+        "for browser_click. It is shown to you if your model takes images - the result says so - "
+        "and saved in .koloni/browser/shots/ for the user, beside the chat, and at path too where "
+        "given. For a model that takes no images, browser_read gives the page's text and outline.",
         {
+            "path": {"type": "string", "description": "Also save it here, a .png in the project."},
             "marks": {
                 "type": "boolean",
                 "description": "Number what one can click or read on "
                 "the picture (1, 2, 3...) and list them, for browser_click's mark.",
-            }
+            },
         },
         [],
     ),

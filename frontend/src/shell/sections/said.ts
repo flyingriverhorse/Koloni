@@ -28,13 +28,12 @@ const SPAWN: Record<AppSettings['spawn_approval'], string> = {
 }
 
 /** What When you’re asked folds under More, as it stands. */
-export type Folded = Pick<AppSettings, 'disposable_deletes' | 'longest_command' | 'hide_secrets' | 'canary'>
+export type Folded = Pick<AppSettings, 'longest_command' | 'hide_secrets' | 'canary'>
 
 /** What of When you’re asked's More is not its default, in words: its sentence says it, and More's button - so a
  *  folded value that lets more run, or shows more, is never unsaid. */
 export function askedMore(now: Folded): string[] {
   return [
-    now.disposable_deletes && 'agents delete what is disposable without asking',
     now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes at most`,
     !now.hide_secrets && 'secret files are not hidden from commands',
     !now.canary && 'no planted test key',

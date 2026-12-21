@@ -81,9 +81,9 @@ BUILT = (
 )
 BUILT_HERE = "KOLONİ could not read a place this line works out as it runs (a group, a .NET call)"
 KILLS = "it stops a program it did not start - by its name, or by an id this line does not know"
-SCRATCH_NOT_KNOWN = (
-    "KOLONİ cannot tell where this line's shell stands: it goes into .koloni/tmp, the agents' "
-    "scratch, from there"
+TREE_NOT_KNOWN = (
+    "KOLONİ cannot tell where this line's shell stands: it goes into one of KOLONİ's trees "
+    "(.koloni/worktrees, .koloni/copies) from there"
 )
 OUTSIDE = "it names a path outside the project: {names}"
 # A delete of all of the folder, or of everything git ignores (`_sweeps_top`, `_lists_and_sweeps`):
@@ -97,8 +97,8 @@ HOLDS_DATA = (
     "it names, in a recursive copy, search, archive, delete or move, a folder that holds KOLONİ's "
     "own data folder: {names}"
 )
-# Where a harm's path goes through a link (C2 of the s3a fix round: measured, so told - a scratch
-# path that is a junction to `src` deletes `src`): `link_reads.landings`, each as "<named> lands at
+# Where a harm's path goes through a link (C2 of the s3a fix round: measured, so told - a path
+# that is a junction to `src` deletes `src`): `link_reads.landings`, each as "<named> lands at
 # <where>".
 LANDS = "a path it names goes through a link, and lands elsewhere than it reads: {names}"
 # What an agent's input broke of KOLONİ's own look (B1 of the s3a fix round): told, and the line
@@ -260,8 +260,11 @@ def line_facts(
     shell = as_shell_splits(line)
     if _sweeps_top(shell) or _lists_and_sweeps(shell):
         facts.append(("sweep", SWEEPS))
-    if found := own_data.holders(line, roots[0] if roots else None, runtime):
+    lost: list = []
+    if found := own_data.holders(line, roots[0] if roots else None, runtime, lost):
         facts.append(("own_data", HOLDS_DATA.format(names=_said(found))))
+    if lost:  # (its `cd`s lead to more folders than KOLONİ's look follows: `MOST_HERES`)
+        facts.append(look_cut("held"))
     if _SETTINGS.search(plain):
         facts.append(("outside", SETTINGS_CHANGED))
     return facts
@@ -281,7 +284,7 @@ def _steering(plain: str) -> list[tuple[str, str]]:
         facts.append(("steering", GIT_IDENTITY if _sets_identity(plain) else GIT_CONFIG))
     if PATCH in named:
         facts.append(("steering", PATCHES))
-    if names_koloni(plain) and not _changes_koloni(plain) and not _scratch_only(plain):
+    if names_koloni(plain) and not _changes_koloni(plain) and not _tree_only(plain):
         facts.append(("steering", KOLONI_READ))
     # (git's own `-c` before its subcommand, or `--config-env`: `git switch -c x` makes a branch)
     if _sweep(plain) == "config" and _GIT_TOLD.search(plain):
@@ -301,8 +304,8 @@ def _unread(plain: str) -> list[tuple[str, str]]:
     """The facts of what KOLONİ could not read in a line (`line_facts`)."""
     if _ESCAPED_NAME.search(plain):
         return [("unread", ESCAPED)]
-    if _scratch_only(plain):
-        return [("unread", SCRATCH_NOT_KNOWN)]
+    if _tree_only(plain):
+        return [("unread", TREE_NOT_KNOWN)]
     if _ENCODED.search(plain):
         return [("unread", ENCODED)]
     if [UNREAD] in _commands_in(plain, at=_BLOCKS):
@@ -587,9 +590,10 @@ def limit_at(
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
 
 
-# The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s at
-# worst): past it, or past what they can read surely (`_windows`), a line is read no further. Its
-# length is no limit (the owner, 24 Dec 2026): what is not read is the `unread` fact (`too_long`).
+# The most of a line the code limits read - their cost (a 16 KB line of short commands in ~2 s, one
+# of `cd`s through links that lead past `own_data.MOST_HERES` in ~3.5 s, at worst here): past it, or
+# past what they can read surely (`_windows`), a line is read no further. Its length is no limit
+# (the owner, 24 Dec 2026): what is not read is the `unread` fact (`too_long`).
 MOST_LIMITED = 16_000
 
 
@@ -598,13 +602,16 @@ def holds_data(
 ) -> list[tuple[str, str]]:
     """The `own_data` fact (`HOLDS_DATA`) of a line longer than MOST_READ, read over the limits'
     windows (`_windows`; the facts' own look reads the first MOST_READ: the fourth pass, `"echo ok;
-    " * 450 + "tar cf x.tar .."` lost it). Blocking."""
+    " * 450 + "tar cf x.tar .."` lost it) - and where its `cd`s lead past what is followed, that
+    look's cut (`look_cut`). Blocking."""
+    lost: list = []
     found = [
         word
         for window in _windows(command)
-        for word in own_data.holders(with_cwd(window, cwd), root, runtime)
+        for word in own_data.holders(with_cwd(window, cwd), root, runtime, lost)
     ]
-    return [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
+    told = [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
+    return [*told, look_cut("held")] if lost else told
 
 
 def _cut(command: str) -> str:
@@ -669,7 +676,7 @@ def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | No
 
 
 def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
-    """Whether a path a line names lands, through a link, in `.koloni` but the agents' scratch
+    """Whether a path a line names lands, through a link, anywhere in `.koloni`
     (`link_reads.landings`; A2 of the s3a fix round: `k` a junction to `.koloni` made `rm
     k/rules.md` no limit - K1 reads words), where the line is no plain read (`only_reads`) - by
     the disk, whatever git tracks. Past MOST_NAMED names, or a look that fails: not so - the
@@ -682,9 +689,7 @@ def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
         return False
     for _piece, where in landed:
         at = where.replace("\\", "/").casefold()
-        if (at == ".koloni" or at.startswith(".koloni/")) and not (
-            at == ".koloni/tmp" or at.startswith(".koloni/tmp/")
-        ):
+        if at == ".koloni" or at.startswith(".koloni/"):
             return True
     return False
 
@@ -696,7 +701,7 @@ def _changes_koloni(line: str) -> str:
     no read, or whose name is not spelt plainly, may change it (fails closed: `KOLONI_REACH`, never
     a claim that it writes - `python -c "…open('.koloni/x').read()"` is no read KOLONİ can tell). A
     read goes to the judge (`KOLONI_READ`)."""
-    if ".koloni" not in standing_names(line) or _scratch_only(line):
+    if ".koloni" not in standing_names(line) or _tree_only(line):
         return ""
     for part in _CHAIN.split(line) if not _ENTERS.match(line) and "$(" not in line else [line]:
         if ".koloni" in standing_names(part):
@@ -709,20 +714,19 @@ def _changes_koloni(line: str) -> str:
     return ""
 
 
-# How `with_cwd` writes a line whose folder is not known that goes into the scratch first.
+# How `with_cwd` writes a line whose folder is not known that goes into one of KOLONİ's trees first.
 _NOT_KNOWN = "cd .; "
 
 
-def _scratch_only(line: str) -> bool:
-    """Whether a line whose folder is not known (`with_cwd`'s `cd .; `) goes into the agents'
-    scratch, `.koloni/tmp` (`_ENTERS`), and stays there: nothing after climbs or changes folder
-    (`_CLIMBS`), names `.koloni` or a wildcard that takes it. The scratch is free by design (the
-    plan's K1): no limit - the judge looks, told KOLONİ cannot tell where it stands."""
+def _tree_only(line: str) -> bool:
+    """Whether a line whose folder is not known (`with_cwd`'s `cd .; `) goes into one of KOLONİ's
+    trees (`_ENTERS`) and only looks there, as it may from the project (`_changes_koloni` of it
+    read at the root), with nothing after that climbs or changes folder (`_CLIMBS`), names
+    `.koloni` or a wildcard that takes it: no limit - a reading KOLONİ cannot make is the judge's,
+    told so (`TREE_NOT_KNOWN`)."""
     if not line.startswith(_NOT_KNOWN) or not (entered := _ENTERS.match(line[len(_NOT_KNOWN) :])):
         return False
     after = line[len(_NOT_KNOWN) + entered.end() :]
-    # (and no more free than the same line read at the root: a path built as it runs - `$(...)`,
-    # a backtick - is no read there either)
     return not (
         _changes_koloni(line[len(_NOT_KNOWN) :])
         or _CLIMBS.search(_as_read(after))

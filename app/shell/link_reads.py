@@ -365,7 +365,7 @@ def _pieces(command: str) -> dict[str, None]:
         piece
         for word in words
         for name in _names_in(word)
-        for piece in (name, *re.split(r"[=:,]", name))
+        for piece in (name, *re.split(r"[=:,;&|]", name))  # (`k;`: a separator stuck to it)
         if piece and not far_or_device(piece)
     )
 

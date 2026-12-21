@@ -1,6 +1,6 @@
 """C2 of the s3a fix round: where a path a harm names goes through a link, KOLONİ measures where it
-lands - and tells the judge (`command_facts.LANDS`, `link_reads.landings`): `.koloni/tmp/up` a
-junction to `src` makes `rm -rf .koloni/tmp/up/a.py` delete `src/a.py`, though it reads as a delete
+lands - and tells the judge (`command_facts.LANDS`, `link_reads.landings`): `tmp/up` a
+junction to `src` makes `rm -rf tmp/up/a.py` delete `src/a.py`, though it reads as a delete
 in the agents' scratch (which the judge's prompt calls fine). An in-project landing too, which
 `leads_away` (landings AWAY only) never said."""
 
@@ -46,25 +46,25 @@ def unlinked(at):
 
 
 @pytest.fixture
-def scratch_to_src(project_dir):
+def link_to_src(project_dir):
     (project_dir / "src").mkdir()
     (project_dir / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
-    (project_dir / ".koloni" / "tmp").mkdir(parents=True)
-    up = project_dir / ".koloni" / "tmp" / "up"
+    (project_dir / "tmp").mkdir()
+    up = project_dir / "tmp" / "up"
     linked(project_dir / "src", up)
     yield up
     unlinked(up)
 
 
-def test_every_landing_is_measured_inside_the_project_too(project_dir, scratch_to_src, tmp_path):
+def test_every_landing_is_measured_inside_the_project_too(project_dir, link_to_src, tmp_path):
     away = tmp_path / "away"
     away.mkdir()
     linked(away, project_dir / "out")
     try:
-        line = "rm -rf .koloni/tmp/up/a.py out/y src/b.py"
+        line = "rm -rf tmp/up/a.py out/y src/b.py"
         landed = link_reads.landings(line, project_dir, ".", project_dir)
         assert landed == [
-            (".koloni/tmp/up/a.py", "src/a.py"),
+            ("tmp/up/a.py", "src/a.py"),
             ("out/y", str((away / "y").resolve())),
         ]
         # (`leads_away` says only the one away: the in-project landing was silent)
@@ -74,16 +74,16 @@ def test_every_landing_is_measured_inside_the_project_too(project_dir, scratch_t
         unlinked(project_dir / "out")
 
 
-def test_a_scratch_delete_through_a_link_is_told_where_it_lands(
-    judging, wait_run, project_dir, scratch_to_src
+def test_a_delete_through_a_link_is_told_where_it_lands(
+    judging, wait_run, project_dir, link_to_src
 ):
-    line = "rm -rf .koloni/tmp/up/a.py"
+    line = "rm -rf tmp/up/a.py"
     client, _lead, judge, executor = judging(
         [cmd(line, id="k1"), text("left")], [said("risky", "It deletes src.")], [Script([])]
     )
     _, cid, run_id = go(client, project_dir)
     (refused,) = wait_run(client, cid, run_id)["commands"]
-    lands = command_facts.LANDS.format(names='[".koloni/tmp/up/a.py lands at src/a.py"]')
+    lands = command_facts.LANDS.format(names='["tmp/up/a.py lands at src/a.py"]')
     assert refused["status"] == "refused" and executor.started == []
     assert lands in refused["judged"]["facts"]
     (prompt,) = (one[0]["content"] for one in judge.calls)

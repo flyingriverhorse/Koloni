@@ -18,7 +18,7 @@ from app.llm.providers import ask_own, mode_of
 from app.shapes.schemas import DayOut, DayWordsIn, DayWordsOut
 from app.teams.roles import LEAD, find_role
 from app.teams.team import asked_how_hard, not_listed, would_run
-from app.workspace import in_scratch
+from app.workspace import in_trees
 
 router = APIRouter(prefix="/api/projects", tags=["day"])
 
@@ -88,7 +88,7 @@ def count_day(
             talk["failed"] += 1
             talk["failed_runs"].append({"run_id": rid, "error": error})
     for change_id, path, cid in changes:
-        if not in_scratch(path):
+        if not in_trees(path):
             talks[cid]["files"][path.replace("\\", "/")] = change_id  # the last one stays
     costs = [row["cost"] for row in spent]
     whole = costs and all(costs) and len({cost["currency"] for cost in costs}) == 1

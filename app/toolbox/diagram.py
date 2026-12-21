@@ -62,7 +62,14 @@ def write_picture(ws: Workspace, rel: str, format: str, data: bytes) -> str:
         else data.lstrip().startswith((b"<?xml", b"<svg")) and b"<svg" in data[:4096]
     ):
         raise WorkspaceError(f"that is not a {format.upper()} picture")
-    out = picture_of(rel, format)
+    return write_into(ws, picture_of(rel, format), data)
+
+
+def write_into(ws: Workspace, out: str, data: bytes, new: bool = False) -> str:
+    """Writes a picture KOLONİ made (a diagram's, a screenshot) at `out`, a path of the project or
+    the agent's copy - over an earlier one, but with `new` - its folders made; `out`.
+    WorkspaceError says why not: a name that is a secret's or that later turns obey (.koloni/,
+    .claude/, .git/...), a link on its way, or (`new`) a file there already."""
     if secret_in_project(out) or stands_over_later_turns(ws, out):
         raise WorkspaceError(
             f"{out} is not written here: later turns or the user's keys are kept under that name"
@@ -79,7 +86,14 @@ def write_picture(ws: Workspace, rel: str, format: str, data: bytes) -> str:
             f"{out} is not written: a link, a secret or a place KOLONİ never opens is on its way"
         )
     try:
-        write_bytes(target, data)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if new:  # (created, or not at all: a file or link put there meanwhile is no new file)
+            with open(target, "xb") as file:
+                file.write(data)
+        else:
+            write_bytes(target, data)
+    except FileExistsError:
+        raise WorkspaceError("a file is already there - name another") from None
     except OSError as exc:
         raise WorkspaceError(f"could not write {out}: {exc.strerror or exc}") from None
     return out

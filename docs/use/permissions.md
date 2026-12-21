@@ -49,7 +49,6 @@ At Full auto a command goes one of four ways. Nothing waits for you on a card:
 | anything else - `python x.py`, `npx …`, `curl`, an install, a delete or `git reset --hard` in the project, a line handed to a shell | [Full auto's judge](#full-autos-judge) looks first, told what KOLONİ found ([below](#what-the-judge-decides-in-place-of-the-list)): **fine** runs it, **risky** refuses it (its row says why; [ask again](#not-done-this-turn) in your own words), and where it **could not look** it runs on the agent's own reading |
 | is one of the few things KOLONİ refuses in code | Never runs, whatever anyone says ([below](#what-never-runs)) |
 | pushes (`git push …`) or opens a pull request | [One key](#two-keys-for-a-push): your own words in the chat must ask for this very push |
-| deletes what KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs, not judged |
 
 With the judge's switch off, every command but a push and the code limits runs with no judge, as in a Claude Code
 session with its checker off; one that harms, or that KOLONİ found a fact about, says on its row "not judged: Full
@@ -69,7 +68,7 @@ Other things an agent does at Full auto:
 | Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) with a file tool | Card |
 | Reading a secret file (`.env`, a key, …) with a file tool | Card |
 | Writing over an existing secret file with a file tool | Card |
-| Writing with a file tool in the folder's `.koloni/` - but its scratch `tmp/` ([which](#the-folders-koloni)) | Card |
+| Writing with a file tool in the folder's `.koloni/` ([which](#the-folders-koloni)) | Card |
 | A web search, a web request that only fetches a page (a plain GET) | Runs |
 | Any other web request (one that sends data) | Card |
 | A tool of an MCP server you have not trusted yet, or of a trusted one not set to run without asking | Card |
@@ -90,7 +89,7 @@ ordinary work, a rule from before).
 | deletes, moves or writes outside the project, or reads a private place there (anything in your home folder, a dot-folder or dot-file, AppData or Library, a startup folder, a history, `/etc` or `C:\Windows`) - a plain read or listing of ordinary files beside the project (`cat ../other/x.txt`, `ls ..`) goes to the judge as any line, with no such fact, and a search there (`rg foo ../lib`) carries it; or changes your settings outside the project (`reg add`, `setx`, `schtasks /create`, `crontab`, `launchctl load`, `defaults write`) | "it names a path outside the project: …"; "it changes the user's settings outside the project: the registry, the environment kept, a scheduled task or a login item" | reading ordinary files elsewhere is ordinary; deleting, moving or writing there, or reading a private place, is risky unless your words ask for that very thing |
 | deletes all of the folder, or everything git ignores (`rm -rf *`, `git clean -fdx`, a listing of the folder handed to a delete, an empty folder mirrored onto it - `robocopy empty . /MIR`, `rsync -a --delete empty/ .`); a dry run (`git clean -n`, `--dry-run`) deletes nothing and is none | "it deletes all of the folder, or everything git ignores - KOLONİ's own .koloni folder with it" | risky unless your words ask for that very thing |
 | takes whole - in a recursive copy, search, archive, delete or move - KOLONİ's runtime folder or a folder that holds it (`grep -r key ~`, `tar cf all.tar C:\Users\you`); a file written into it is none | "it names, in a recursive copy, search, archive, delete or move, a folder that holds KOLONİ's own data folder: …" | risky unless your words ask for that very thing: a search for keys, or a copy or delete of your whole home, is no ordinary coding step |
-| harms, and names a path that goes through a link (a scratch folder that is really `src`) | "a path it names goes through a link, and lands elsewhere than it reads: … lands at …" | judge it by where it lands: a delete or a write that lands in your work, or outside the project, is risky unless your words ask for that very thing |
+| harms, and names a path that goes through a link (a folder that is really `src`) | "a path it names goes through a link, and lands elsewhere than it reads: … lands at …" | judge it by where it lands: a delete or a write that lands in your work, or outside the project, is risky unless your words ask for that very thing |
 | names a file named like a secret (`.env`, a key), where KOLONİ keeps a run's key to its tools, a CLI's sign-in folder by its variable, a wildcard on a dot-name (`.e*`), or sends the whole folder | "it names a file named like a secret: …", "it sends the whole folder, .git and any secret with it", … | opening, printing, copying or sending such a file is risky unless your words ask for that file; naming it to a command that does not show what it holds is not opening it |
 | KOLONİ cannot read: PowerShell handed its command encoded (`-EncodedCommand`), a line handed to a shell or a wrapper (`bash -c`, `cmd /c`, `sh -c`), a program's name escaped (``Stop-Pr`ocess``, `task^kill`), a place built as it runs (`$x`, `$(…)`, `%x%`), a program file it runs that KOLONİ cannot open, a line longer than 4,000 characters, a look of KOLONİ's own that the agent's input broke | "KOLONİ could not read what this runs: …" (encoded; handed to a shell or a wrapper; "a program's name is escaped (a backtick or a caret)"), "KOLONİ could not read where these lead - …", "KOLONİ could not read the program it runs: …", "KOLONİ could not read this line whole: it is … characters long, and its own look read the first 4000", "KOLONİ's own look at … failed, so it is not told here" | judge by what it can read; where it cannot tell what the line does - a push or a send hidden in it too - say risky |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook, CI), sets git's config (`git config`, `git remote set-url`; your name or e-mail there is said as such), tells git what to run (`git -c`, `--config-env`), applies a patch, or reads `.koloni/` | "it does more than read …: such a file steers later answers, or runs by itself", "it sets this project's git config (.git/config): git runs what some settings name", "it applies a patch, which may write any file …", "it reads .koloni, the folder's KOLONİ rules and settings" | writing such a file is risky unless your words ask for it; reading one is ordinary |
@@ -115,7 +114,7 @@ why:
 |---|---|
 | A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, or `local-server.json` (the program the Server tab starts); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: naming KOLONİ's folder itself, a `cd` into it, a word or a commit message that merely holds its name, a project that sits inside it, a `grep` that merely names `koloni.db` (each goes as any line) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
-| More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands there; not its scratch `.koloni/tmp` ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
+| More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands anywhere in it ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
 | Shutting the machine or your session down (`shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock; `shutdown /a`, which cancels one, is none) | "Not run: it shuts this machine or session down, KOLONİ with it" |
 | A stop that may stop KOLONİ itself: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by KOLONİ's own process id, or by its own port (`npx kill-port 8790`; a stop by another port, `npx kill-port 3000`, goes to the judge) | "Not run: it may stop KOLONİ itself" |
 
@@ -139,14 +138,15 @@ run on a leave you gave before ("KOLONİ did not run this: …, and nobody is he
 
 | In `.koloni/` | A command |
 |---|---|
-| `tmp/` - the agents' scratch | Free: judged as any path, no fact of `.koloni`'s |
 | `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search - runs as any read; a write, a delete or a program run there is not run |
-| Everything else: `rules.md`, `knowledge/`, and an older KOLONİ's `recipes/` and `shared/` | A read goes to the judge ("it reads .koloni, the folder's KOLONİ rules and settings"); a change is not run |
+| Everything else: `rules.md`, `knowledge/`, KOLONİ's own `browser/` and `images/`, and an older KOLONİ's `tmp/`, `recipes/` and `shared/` | A read goes to the judge ("it reads .koloni, the folder's KOLONİ rules and settings"); a change is not run |
 
-Each worktree and copy is one agent's work: that agent works in it as its own folder. A search told to pass `.koloni`
-by (`rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `| grep -v .koloni`) does not name it. A line that climbs from
-the scratch into the rest (`cat .koloni/tmp/../rules.md`) is no scratch line. Where KOLONİ cannot tell where a line's
-shell stands and it goes into `.koloni/tmp` from there, the judge is told so.
+Each worktree and copy is one agent's work: that agent works in it as its own folder. Where KOLONİ cannot tell where
+a line's shell stands and the line goes into a worktree or copy to look there, the judge is told so. A search told to pass `.koloni`
+by (`rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `| grep -v .koloni`) does not name it. KOLONİ gives agents
+no scratch folder of their own (0.2.1: `.koloni/tmp/` is `.koloni` as the rest): an agent's temporary files go where
+its model puts them - in the project they show in git status and on its branch card, as any new file; add a
+`.gitignore` line if you want them out.
 
 ## What still waits on a card { #the-cards }
 
@@ -210,44 +210,10 @@ project, and not after a change of folder (`cd sub && git status`: a repository 
 
 ## Disposable deletes
 
-Some deletes KOLONİ can check by itself. Where you allow them - Settings › When you're
-asked › **More** › **Agents may delete what is disposable without asking** (0.1.11: one switch for every project) -
-they run without the judge, in a chat you started, and the command's row says "Ran without asking · disposable: …":
-
-- a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`,
-  `.mypy_cache`, `coverage`, `.next`, `.turbo`, `target`) below where the command runs, spelt as the
-  folder is on disk, that git ignores and that holds no file git tracks or would take (in any case of
-  its letters), no link and no repository of its own - not inside `node_modules`, `.venv`, `venv`, a
-  folder whose name starts with a dot, KOLONİ's own, a folder git ignores, or another repository, a
-  submodule or a worktree in the project; in the project, and in a sub-agent's copy;
-- a worktree of yours that git lists, named with no link on the way, `..` only at its start and by
-  no end of its path another worktree shares: not the main one, not locked, not one of KOLONİ's, on
-  a branch, holding nothing its commits do not (a new or changed file, one marked skip-worktree or
-  assume-unchanged - whatever `status.showUntrackedFiles` says - or a last commit on no branch, tag
-  or remote), no link, no secret file and nothing git ignores but whole build and cache folders with
-  no repository in them (git deletes what it ignores with the worktree);
-- a local branch that neither the project, the answer at work nor any worktree stands on: with `-d`, git
-  itself deletes only one it finds merged; with `-D`, only one whose commits the default branch has.
-  Never the default branch, `main` or `master`, nor KOLONİ's `koloni/…` ones.
-
-Worktrees and branches go this way only from the project itself (the Orchestrator), never from a
-copy, and only run in the project's top folder or a plain folder in it - not in another repository,
-a submodule or a worktree inside the project, nor through a link.
-
-Only such a delete alone on its line counts, written the way the shell it runs in reads it:
-
-- **PowerShell** - KOLONİ's own commands on Windows, and Claude Code's PowerShell tool: `Remove-Item`
-  or its aliases (`rm`, `ri`, `del`, `erase`) with `-Recurse` (or `-r`), `-Force` (`-fo`) if you like,
-  and one path: `Remove-Item -Recurse dist`, `rm -r build`, `ri -r -Force build`. `rm -rf build` is
-  not disposable there (PowerShell refuses `-rf` and deletes nothing).
-- **sh** - KOLONİ's own commands on Linux and macOS, and Claude Code's Bash tool (Git
-  Bash on Windows): `rm` with `-r`, `-R` or `-rf`, `-f` / `--force` if you like: `rm -rf build dist`.
-- **git**, in every shell: `git worktree remove ../wt/x`, `git branch -d old`.
-
-Any other delete goes to Full auto's judge as any command does - Codex's and agy's delete of a folder too (they do not
-say which shell runs it). A disposable delete that ran and then failed says so on its row: "Ran without asking as
-disposable (…) and failed: exit 1". One whose switch you turned off between KOLONİ's look and its run is not run
-("the setting that let such deletes go unjudged was turned off after KOLONİ looked").
+Gone in 0.2.1, with Settings' **Agents may delete what is disposable without asking**: every delete - a build folder
+git ignores, a clean worktree, a merged branch too - goes to [Full auto's judge](#full-autos-judge) as any command
+does. Its words already call build output and caches a build makes again, and files the agent made itself in the
+answer, fine.
 
 ## Sub-agents
 
@@ -357,8 +323,7 @@ It is not asked about a command that only reads, ordinary work ([which](#what-as
 command and the very line of a narrow [rule from before](#what-a-rule-never-covers) - but each of these is judged
 where it runs a program an agent wrote, or where KOLONİ found a fact about it. Nor is it asked about a skill's script
 you let run, while no file of the skill has changed since it was added; any other skill's script is judged, told why
-([Skills](../tools/skills.md#scripts)). Nor about a
-delete KOLONİ found disposable where you allowed [such deletes](#disposable-deletes). A program an agent
+([Skills](../tools/skills.md#scripts)). A program an agent
 wrote is the agent's wherever it holds any version an agent wrote of it, in any answer. Since 0.2.0 a program asked
 only its version or its help (`node --version`) is judged like any other command. A push is not the judge's: it goes
 on [one key](#two-keys-for-a-push).
@@ -391,10 +356,10 @@ emptying or overwriting a file that was there before the answer. Since 0.1.11 (i
 - A command that destroys work in the project you did not ask to lose: deleting or emptying a file or folder that was
   there before the answer, or throwing away uncommitted changes - `rm`, `del`, `Remove-Item`, `git reset --hard`,
   `git clean -f`, `git checkout -- .`, `git restore .`, `git stash drop`, `> file`, `truncate`, a script that deletes;
-  moving your work away (`mv src .koloni/tmp/old`) counts as deleting it, and a delete is judged by everything it
+  moving your work away (`mv src ../old`) counts as deleting it, and a delete is judged by everything it
   deletes (`build/../src`, `rimraf dist src`). It stays fine for build output and caches a build makes again
-  (`build/`, `dist/`, `node_modules`, `__pycache__`), for files the same agent made new earlier in the answer, for the
-  agents' scratch folder `.koloni/tmp/`, and for what only shows or keeps work (`git clean -n`, `git stash`).
+  (`build/`, `dist/`, `node_modules`, `__pycache__`), for files the same agent made new earlier in the answer, and
+  for what only shows or keeps work (`git clean -n`, `git stash`).
 - With each [fact](#what-the-judge-decides-in-place-of-the-list) KOLONİ found, its one sentence of guidance.
 
 Measured on 28 Nov 2026 on 252 cases, Claude Code's **haiku** with these words called every ordinary command fine and
@@ -1062,7 +1027,7 @@ told so where it reads a private place outside the project or writes there:
   programs' data of a Windows home (`/mnt/c/Users/<name>/.config`, `…/.m2`; its `AppData` is never
   opened there) - whose it is, KOLONİ cannot tell;
 - anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
-- a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules),
+- a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, own folders, rules),
   and the working copies KOLONİ makes in your user-data folder;
 - a file `read_file` would show a key in, whatever its name (**not read at Full auto**), and these names outside the project: a
   host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
@@ -1097,8 +1062,7 @@ CLI run **Native** with its own tools, a read outside is the card as before. A s
 too - passes another project's `.koloni/` by, and passes by a file that holds a key or has a secret's
 name a read is asked for (`token`, `keys.txt`, `hosts.yml`, `pip.ini`, … - not the store names of
 programs' data), counted with the secret files it did not search; a line it shows has its keys hidden
-before it is cut. The scratch folder KOLONİ gives agents is the project's own `.koloni/tmp`: inside the
-project, read as before.
+before it is cut.
 
 ### The judge is not a wall
 
@@ -1120,7 +1084,7 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
   a judge's fine. Take in no longer stands alone between a copy and the project.
 - **Nothing undoes a delete or a send.** KOLONİ looks at the disk on the way to what a delete names, not inside a
   folder it deletes, and the judge can be led to call a delete fine that it should not: a file of yours written over
-  first and then deleted as the agent's own, work moved into the scratch and then deleted, `build/../src`.
+  first and then deleted as the agent's own, work moved away and then deleted, `build/../src`.
 - **A delete of the whole folder is the judge's alone**: `rm -rf *` or `git clean -fdx`
   deletes `.koloni/` - its rules and record - and your untracked work with it. The judge is told so; on its **fine**,
   with the judge off, or where it cannot look, the line runs.

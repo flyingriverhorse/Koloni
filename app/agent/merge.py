@@ -59,7 +59,7 @@ from app.workspace import (
     _name,
     copies,
     for_change,
-    in_scratch,
+    in_trees,
     sha256_text,
     standing_asks,
     stands_over_later_turns,
@@ -1115,7 +1115,7 @@ def landed(session, run_id: str) -> str | None:
         .where(FileChange.run_id == run_id)
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     )
-    changes = [change for change in records if not in_scratch(change.path)]
+    changes = [change for change in records if not in_trees(change.path)]
     merges = session.scalars(
         select(Merge).where(Merge.run_id == run_id).order_by(Merge.created_at)
     ).all()

@@ -67,13 +67,10 @@ test('When you’re asked: the judge as it is set, what the Orchestrator’s que
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
-  const usual = { disposable_deletes: false, longest_command: 0, hide_secrets: true, canary: true } as const
+  const usual = { longest_command: 0, hide_secrets: true, canary: true } as const
   expect(askedMore(usual)).toEqual([])
   // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
-  expect(
-    askedMore({ ...usual, disposable_deletes: true, longest_command: 30, hide_secrets: false, canary: false }),
-  ).toEqual([
-    'agents delete what is disposable without asking',
+  expect(askedMore({ ...usual, longest_command: 30, hide_secrets: false, canary: false })).toEqual([
     'a command may take 30 minutes at most',
     'secret files are not hidden from commands',
     'no planted test key',

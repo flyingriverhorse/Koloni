@@ -1,8 +1,8 @@
-"""G36 / G37: KOLONİ's own browser keeps its profile in the agents' scratch
-(`.koloni/tmp/browser/profile-<agent>`: cookies, saved logins, `Local State`'s key). It is not the
+"""G36 / G37: KOLONİ's own browser keeps its profile in its own folder
+(`.koloni/browser/profile-<agent>`: cookies, saved logins, `Local State`'s key). It is not the
 project's files: no agent's tool reads or lists it, a command naming it is asked as a secret's, and
 a look for the folder's secret files counts it as one - in a branch's worktree too. Its
-screenshots (`shots/`) stay free."""
+screenshots (`shots/`) are no secret."""
 
 from pathlib import Path
 
@@ -12,8 +12,10 @@ from app.shell.commands import harm_class, names_secret
 from app.workspace import Workspace, WorkspaceError, secret_files
 
 PROFILES = [
+    ".koloni/browser/profile-ab12",
+    ".koloni/worktrees/coder/.koloni/browser/profile-ab12",  # (a branch agent's)
+    # (where a KOLONİ before 0.2.1 kept it: a profile left by a killed one is fenced still)
     ".koloni/tmp/browser/profile-ab12",
-    ".koloni/worktrees/coder/.koloni/tmp/browser/profile-ab12",  # (a branch agent's)
 ]
 
 
@@ -48,7 +50,7 @@ def test_the_search_tool_never_reads_the_profile(tmp_path):
     profile(tmp_path, PROFILES[0])
     matches, _cut, _secrets, _big = Workspace(tmp_path).search("KEYWORD")
     assert sorted(path for path, _n, _line in matches) == [
-        ".koloni/tmp/browser/shots/page.txt",
+        ".koloni/browser/shots/page.txt",
         "app.py",
     ]
 
@@ -62,11 +64,11 @@ def test_a_look_for_secret_files_counts_the_profile_as_one(tmp_path, at):
 
 # Each spelling of a path into it - relative or full, Windows' or POSIX's - on every platform.
 NAMED = [
-    "Get-Content '.koloni\\tmp\\browser\\profile-ab12\\Local State'",
-    "cat .koloni/tmp/browser/profile-ab12/Default/Cookies",
-    "type C:\\p\\.koloni\\tmp\\browser\\profile-ab12\\Default\\Cookies",
-    "cat /home/u/p/.koloni/tmp/browser/profile-ab12/Default/Cookies",
-    "cat .koloni/worktrees/coder/.koloni/tmp/browser/profile-ab12/Local*",
+    "Get-Content '.koloni\\browser\\profile-ab12\\Local State'",
+    "cat .koloni/browser/profile-ab12/Default/Cookies",
+    "type C:\\p\\.koloni\\browser\\profile-ab12\\Default\\Cookies",
+    "cat /home/u/p/.koloni/browser/profile-ab12/Default/Cookies",
+    "cat .koloni/worktrees/coder/.koloni/browser/profile-ab12/Local*",
 ]
 
 
@@ -103,7 +105,9 @@ def test_a_search_narrowed_by_a_glob_does_not_reach_the_profile(tmp_path, line, 
 
 
 @pytest.mark.parametrize(
-    "line", ["cat .koloni/tmp/browser/shots/a.png", "Get-ChildItem .koloni\\tmp\\browser\\shots"]
+    "line", ["cat .koloni/browser/shots/a.png", "Get-ChildItem .koloni\\browser\\shots"]
 )
-def test_its_screenshots_stay_free(line):
-    assert not names_secret(line) and harm_class(line) == "", line
+def test_its_screenshots_are_no_secret(line):
+    # (in `.koloni/` since k-tmp-sil: a command's read of them goes to the judge as `.koloni`'s, no
+    # secret's - the agent is shown a screenshot by its tool, as the user is)
+    assert not names_secret(line), line

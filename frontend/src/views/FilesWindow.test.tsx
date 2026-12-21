@@ -1038,13 +1038,10 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
 
 test('K-degisenler, sample A: with no git, Changes is this chat’s own record and says so plainly; Closed starts shut; nothing changed says so', async () => {
   localStorage.setItem('koloni-files-list', JSON.stringify('changes'))
-  // (an agent's write into the scratch, .koloni/tmp/, is in no list of what changed: K-koloni-klasor)
-  const scratch = fileChange('f3', 'r1', { path: '.koloni/tmp/a.txt' })
   const { rerender } = panel({
     changes: [
       fileChange('f1', 'r1', { path: 'src/a.py', status: 'proposed' }),
       fileChange('f2', 'r1', { path: 'old.txt', status: 'rejected', diff: '+b' }),
-      scratch,
     ],
   })
   // (what is closed is not counted)

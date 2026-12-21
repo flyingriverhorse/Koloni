@@ -1,5 +1,5 @@
 import type { Agent, FileChange, GitChange, Merge, Message } from '../api/types'
-import { copyStands, inScratch } from '../changes/copies'
+import { copyStands } from '../changes/copies'
 import type { TreeFile } from './TwoPane'
 import { fileName, keyOf } from './views'
 
@@ -122,7 +122,7 @@ export function changeRows({ changes, git, agents, merges, messages, name, branc
   for (const [key, change] of standsOn(changes)) {
     const [group, words] = change.gone ? ['Needs a look', 'not on disk now'] : PLACE[change.status as Status]
     // (no change of this chat's to it stands, yet git sees it changed: someone else changed it since)
-    if (inScratch(change.path) || (group === CLOSED && seen.has(key))) continue
+    if (group === CLOSED && seen.has(key)) continue
     const at = Date.parse((askedBy(change, messages) ?? change).created_at)
     rows.push({
       key,

@@ -30,7 +30,6 @@ from app.shell.read_edges import (
     sets_git_config,
 )
 from app.workspace import (
-    FREE,
     INSTRUCTION_FILES,
     NOT_WRITTEN_UNATTENDED,
     TREES,
@@ -1724,8 +1723,8 @@ def _danger_of(words: list[str]) -> str:  # noqa: C901
     if program in ("clear-content", "clc"):
         return "Empties files (Clear-Content)."
     rest = words[1:]
-    # A link made under the scratch can lead to `.koloni` or out of
-    # the project, and a write through it is judged by the path written.
+    # A link can lead to `.koloni` or out of the project, and a write through it is judged by
+    # the path written.
     if (
         program == "mklink"
         or program == "ln"
@@ -3333,15 +3332,14 @@ def _copy_reason(
 SECRET_FILE = "Opens a secret file (keys, passwords): asked at every level."
 KOLONI_FILES = (
     "Names .koloni, the folder's KOLONİ rules and settings, which agents do not change: asked "
-    "at every level. Scratch belongs under .koloni/tmp/: put it there and run again."
+    "at every level."
 )
-# Said where the line climbs out of the scratch (`_CLIMBS`) rather than naming `.koloni`.
+# Said where the line climbs out of KOLONİ's trees (`_CLIMBS`) rather than naming `.koloni`.
 CLIMBS_OUT = (
-    "Climbs out of .koloni/tmp, the agents' scratch (or KOLONİ's .koloni/worktrees/, "
-    ".koloni/copies/), into .koloni - the folder's KOLONİ rules "
-    "and settings, which agents do not change (by `..`, a change of folder other than one "
-    "`cd .koloni/tmp/...` at the line's start, or a path built or looked up): asked at every "
-    "level. Stay inside .koloni/tmp/ and run again."
+    "Climbs out of KOLONİ's .koloni/worktrees/ or .koloni/copies/ into .koloni - the folder's "
+    "KOLONİ rules and settings, which agents do not change (by `..`, a change of folder other "
+    "than one plain `cd` into a tree at the line's start, or a path built or looked up): asked "
+    "at every level."
 )
 STANDING_FILE = (
     "Names {name}: such a file tells later turns what they may do, or runs by itself: asked at "
@@ -3472,23 +3470,25 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
     parts = _PARTS.split(quoting.filtered_out(command))
     kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
-    # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
-    # is left out, the rest of the path judged as any. Not where the line can climb back out
-    # of it or build a path from it (`_climbs`: `cd .koloni/tmp; echo x > ../rules.md`,
-    # `Split-Path .koloni/tmp`), nor on a git line (`git add -f .koloni/tmp/x` would commit a
-    # profile's cookies): there it is `.koloni`, and asked. shortcut: by that spelling -
-    # `.koloni/t*`, `KOLONI~1/tmp` and `.koloni/./tmp` are still `.koloni`, and asked.
+    # KOLONİ's trees (`TREES`) are no standing name to a line that only reads (`_looks_only`) -
+    # their `.koloni` is left out, the rest of the path judged as any. Not where the line can
+    # climb back out of one or build a path from it (`_climbs`: `cd .koloni/worktrees/x; cat
+    # ../../rules.md`), nor on a git line: there it is `.koloni`, and asked. shortcut: by that
+    # spelling - `.koloni/w*` and `KOLONI~1/worktrees` are still `.koloni`, and asked.
     # (`..` split by quotes, a caret or a backtick is `..` to the shell: judged without them.)
-    # (Live: `ls .koloni/tmp; git status --short` asked. A git that only reads - `_git_looks`,
-    # by its bare name - is no such line; but one run inside the scratch, `_ENTERS`: a
-    # repository shaped there could set what git runs, as `risk_judge.git_below` has it.)
-    # KOLONİ's trees (`TREES`) are free too, to a line that only reads (`_looks_only`).
+    # (A git that only reads - `_git_looks`, by its bare name - is no such line; but one run
+    # inside a tree, `_ENTERS`: a repository shaped there could set what git runs, as
+    # `risk_judge.git_below` has it.)
     entered = bool(_ENTERS.match(command))
-    free = ("tmp", *TREES) if _looks_only(command) else ("tmp",)
-    scratch = not _climbs(command) and not any(
-        _git_sub(words)[0]
-        and (entered or re.search(r"[\\/]", words[0]) or not _git_looks(words[1:]))
-        for words in _parts(command)
+    free = TREES if _looks_only(command) else ()
+    scratch = (
+        bool(free)
+        and not _climbs(command)
+        and not any(
+            _git_sub(words)[0]
+            and (entered or re.search(r"[\\/]", words[0]) or not _git_looks(words[1:]))
+            for words in _parts(command)
+        )
     )
     parts: list[str] = []
     # (PowerShell's typographic quotes too: `gc ‘.koloni/rules.md’` reads it)
@@ -3507,17 +3507,16 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     return parts
 
 
-_FREE = "(?:" + "|".join(FREE) + ")"  # (`workspace.FREE`, in a pattern)
-# What can climb out of the scratch or reach `.koloni` from it: `..`, a change of folder, a
+_FREE = "(?:" + "|".join(TREES) + ")"  # (`workspace.TREES`, in a pattern)
+# What can climb out of a tree or reach `.koloni` from it: `..`, a change of folder, a
 # path built or resolved, `-C <dir>` (git's, tar's).
 _CLIMBS = re.compile(
     r"\.\.|(?<![\w-])(?i:cd|chdir|pushd|popd|sl|set-location|push-location|pop-location"
     r"|split-path|join-path|resolve-path)(?![\w-])|(?<!\S)-C(?!\S)"
 )
-# One change of folder into the scratch at the line's start, plainly spelt (no quote, variable,
-# wildcard, `..` or dot-name), then `;`, `&&` or a newline: run_command's `cwd` there
-# (`with_cwd`) and an agent's own `cd .koloni/tmp/work; pytest` - no climb by itself.
-# Or into another of `.koloni`'s free folders (`FREE`; its trees: `_looks_only`).
+# One change of folder into one of KOLONİ's trees at the line's start, plainly spelt (no quote,
+# variable, wildcard, `..` or dot-name), then `;`, `&&` or a newline: run_command's `cwd` there
+# (`with_cwd`) - no climb by itself, to a line that only reads (`_looks_only`).
 _ENTERS = re.compile(
     r"\s*(?:cd|chdir|pushd|sl|set-location|push-location)[ \t]+(?:\./)?\.koloni[/\\]"
     + _FREE
@@ -3560,11 +3559,9 @@ _WHERE = re.compile(
 
 
 def _climbs(command: str) -> bool:
-    """Whether a line can climb out of the scratch (`_CLIMBS`, read as the shell reads it) -
-    its one leading change of folder into the scratch (`_ENTERS`) left out, and what follows
-    that held to `_WHERE` too (sh's `p\\wd` is `pwd`: judged without backslashes as well).
-    shortcut: where it enters is not resolved (no root is known here) - a link in the scratch
-    is entered as it is written through (`echo x > .koloni/tmp/link/x`); making one is asked."""
+    """Whether a line can climb out of a tree (`_CLIMBS`, read as the shell reads it) - its one
+    leading change of folder into one (`_ENTERS`) left out, and what follows that held to
+    `_WHERE` too (sh's `p\\wd` is `pwd`: judged without backslashes as well)."""
     entered = _ENTERS.match(command)
     if not entered:
         return bool(_CLIMBS.search(_as_read(command)))
@@ -3585,16 +3582,12 @@ def _as_read(command: str) -> str:
 
 def with_cwd(command: str, cwd: object) -> str:
     """A command as it is judged with the folder it is run in (run_command's `cwd`): `cd
-    <cwd>; <command>` - so that `cwd=.koloni/tmp` with `echo x > ../settings.json`, or
-    `cwd=.claude`, names what it reaches (a `cwd` in the scratch alone is no climb: `_ENTERS`).
-    What runs is the command alone. `cwd` None: where it runs is not known - a CLI that names
-    none and may keep its shell's folder (Copilot's other commands - it sends none; Codex
-    or agy without one), so its `cd .koloni/tmp; ls` is read as one more change of folder: one
-    that stays in the scratch goes to the judge, told KOLONİ cannot tell where its shell stands
-    (`command_facts._scratch_only`). shortcut: its shell may stay there, and the next line's
-    `echo x > ../rules.md` is read at the root - outside the project, not `.koloni`: follow a
-    CLI's kept folder if that is seen. "." is the root, known: KOLONİ's own run_command, a
-    CLI's report, Claude Code's Bash tool, whose every call starts there
+    <cwd>; <command>` - so that `cwd=.claude` names what it reaches (a `cwd` in one of KOLONİ's
+    trees alone is no climb: `_ENTERS`). What runs is the command alone. `cwd` None: where it
+    runs is not known - a CLI that names none and may keep its shell's folder (Copilot's other
+    commands - it sends none; Codex or agy without one), so its `cd .koloni/worktrees/x; ls` is
+    read as one more change of folder: it names `.koloni`. "." is the root, known: KOLONİ's own
+    run_command, a CLI's report, Claude Code's Bash tool, whose every call starts there
     (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command read to start in a new
     shell (`model_native._ShellPatches`). Whose word a CLI's cwd is: `cwd_from`.
     shortcut: Codex is trusted to name the folder its shell stands in for each command;
@@ -3661,8 +3654,7 @@ def names_koloni_key(command: str) -> bool:
 
 def names_koloni(command: str) -> bool:
     """Whether a command names the folder's `.koloni`, as any part of a path, in any case, as
-    Windows opens the name, but not its scratch, `.koloni/tmp/` (`_path_parts`). It is asked at
-    every level, Full auto too.
+    Windows opens the name (`_path_parts`). It is asked at every level, Full auto too.
     shortcut: by the name it is given; a wildcard (`.kolon?`, `.koloni*`, `[.]koloni`), a brace
     expansion, the short name (`KOLONI~1`) or a script that writes it is not seen."""
     return ".koloni" in _path_names(command)
@@ -3718,8 +3710,8 @@ def standing_names(command: str) -> set[str]:
     }
     rest = _INLINE_CODE.sub(lambda found: found[0][: found.start(1) - found.start()], command)
     parts = read_edges.split(_CHAIN, rest, only_searches)
-    # (A line that enters the scratch is judged whole: its `cd` alone would name `.koloni` -
-    # and with its inline code, which may learn where it is: `_WHERE`.)
+    # (A line that enters one of KOLONİ's trees is judged whole: its `cd` alone would name
+    # `.koloni` - and with its inline code, which may learn where it is: `_WHERE`.)
     entered = _ENTERS.match(rest)
     # (and where a join may be none to the shell: `cp a\;grep -v .git/hooks/pre-commit` copies)
     if "$(" in rest or entered or not all(map(_balanced, parts)) or quoting.unseen_join(rest):
@@ -4381,51 +4373,24 @@ def _harm(command: str) -> str:
         return SECRET_FILE
     if not names_koloni(command):
         return ""
-    climbs = _SCRATCH.search(command) and _climbs(command)
+    climbs = _TREE_NAMED.search(command) and _climbs(command)
     return CLIMBS_OUT if climbs else KOLONI_FILES
 
 
-# Pytest empties the folder it is given as --basetemp before it runs - on its line,
-# in `-o addopts=...` or PYTEST_ADDOPTS (sh's prefix, `$env:`) - but the agents' scratch
-# (`.koloni/tmp/...`, `_IN_SCRATCH`). shortcut: one a config file names (`-c x.ini`, an ini's
-# addopts) is not read; the rule check asks of `-c` (`_PAST_A_RULE`).
+# Pytest empties the folder it is given as --basetemp before it runs - on its line, in `-o
+# addopts=...` or PYTEST_ADDOPTS (sh's prefix, `$env:`). shortcut: one a config file names (`-c
+# x.ini`, an ini's addopts) is not read; the rule check asks of `-c` (`_PAST_A_RULE`).
 BASETEMP = "Deletes the folder given to pytest's --basetemp: pytest empties it first."
 _BASETEMP = re.compile(r"--basetemp(?:=|\s+)['\"]?([^\s'\";&|()]+)")
 
 
 def _deletes_basetemp(command: str) -> bool:
-    """Whether a pytest line's `--basetemp` is a folder outside the agents' scratch (`BASETEMP`)."""
-    return bool(re.search(r"(?i)pytest", command)) and any(
-        not _IN_SCRATCH.fullmatch(found[1]) for found in _BASETEMP.finditer(command)
-    )
+    """Whether a pytest line names a `--basetemp` (`BASETEMP`)."""
+    return bool(re.search(r"(?i)pytest", command) and _BASETEMP.search(command))
 
 
-# Any free folder climbed out of; but empty, delete in, tee into: the scratch alone.
-_SCRATCH = re.compile(r"\.koloni[\\/]" + _FREE + r"\b", re.IGNORECASE)
-_IN_SCRATCH = re.compile(r"(?:\./)?\.koloni[/\\]tmp(?:[/\\][\w-][\w.-]*)+", re.IGNORECASE)
-
-
-def _holds_link(tops: list[str], left: int = 10_000) -> bool:
-    """Whether a line's folders hold a link or a junction anywhere below them, or more than is
-    looked at. shortcut: 10,000 entries (`left`) for the line, then it is asked - a scratch
-    folder larger than that (a browser's cache) keeps its card; raise it, or walk off the event
-    loop, if that is met. shortcut: any link asks - a venv's own symlinks (POSIX) too; tell
-    those that stay in the folder apart if a venv in the scratch is met."""
-    folders = list(tops)
-    while folders:
-        try:
-            with os.scandir(folders.pop()) as found:
-                for entry in found:
-                    left -= 1
-                    if left < 0 or entry.is_symlink() or entry.is_junction():
-                        return True
-                    if entry.is_dir(follow_symlinks=False):
-                        folders.append(entry.path)
-        except (FileNotFoundError, NotADirectoryError):  # (a file, or nothing: no folder)
-            continue
-        except (OSError, ValueError):  # (not read, or a path too long for Windows: not known)
-            return True
-    return False
+# One of KOLONİ's trees by its name, climbed out of (`CLIMBS_OUT`).
+_TREE_NAMED = re.compile(r"\.koloni[\\/]" + _FREE + r"\b", re.IGNORECASE)
 
 
 # Programs that read every file below the folder they are in; those that read what they are
@@ -5350,9 +5315,9 @@ def search_reason(command: str, root: Path, cwd: str = ".") -> str:
     A search kept to paths or globs (`sls -Path tests/*.py`, `git grep x -- tests`,
     `rg x src -g '*.py'`) asks only where one of the folder's secret files is in its reach
     (`_reaches`); one whose scope is not read off the line reaches every one. A line that begins by
-    entering the scratch (`_ENTERS`, no card of its own) is also judged as if that `cd` failed -
-    sh's `cd .koloni\\tmp\\x; grep -r KEY .` and `sl .koloni/tmp; ...` run the search where the line
-    began."""
+    entering one of KOLONİ's trees (`_ENTERS`) is also judged as if that `cd` failed - sh's
+    `cd .koloni\\worktrees\\x; grep -r KEY .` and `sl .koloni/worktrees/x; ...` run the search
+    where the line began."""
     entered = _ENTERS.match(command)
     scopes = _search_scopes(command, root, cwd) + (
         _search_scopes(command[entered.end() :], root, cwd) if entered else []
@@ -5872,7 +5837,7 @@ def harms(command: str, instructions: bool = True) -> str:
 
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
     """A line's harm sentences, "" among them: its `danger`, then each part's or its `_sends`."""
-    # (Its parts apart, but for a leading `cd` into the scratch - `_ENTERS`, judged above with
+    # (Its parts apart, but for a leading `cd` into a tree - `_ENTERS`, judged above with
     # the whole line: alone it would name `.koloni`.) A filter's pattern is none (`filtered_out`).
     command = quoting.filtered_out(command)
     entered = _ENTERS.match(command)
@@ -6083,7 +6048,7 @@ def _filters(stage: str) -> bool:
     """Whether a pipe's later stage only shapes the text it is handed: one of `_FILTERS` by its bare
     name (not a path: one the agent wrote), or a Format-*; `sort` but with `-o`/`/o`, which write a
     file, `--co` (GNU's `--compress-program` cut short: it was seen to run a script) or `-T`, its
-    temporary folder; `tee` only into the agents' scratch (`_IN_SCRATCH`) or nowhere. Nothing in it
+    temporary folder; `tee` only into nowhere. Nothing in it
     that could run code: a block, a bracket, a variable, a splat, an input redirect or an escape."""
     words = _words(stage.strip())
     if not words or re.search(r"[{}()$@<`]", stage) or re.search(r"[\\/'\"]", words[0]):
@@ -6098,7 +6063,7 @@ def _filters(stage: str) -> bool:
             for word in said
         )
     if program == "tee":
-        return all(word in _TEE_FLAGS or _IN_SCRATCH.fullmatch(word) for word in rest)
+        return all(word in _TEE_FLAGS for word in rest)
     return program in _FILTERS or program.startswith("format-")
 
 
@@ -6339,8 +6304,3 @@ def _commands_in(
             else:
                 found.append(handed)
     return found
-
-
-# The shells KOLONİ reads a line for (`disposable.disposable_targets`):
-# its own command's - PowerShell on Windows, sh elsewhere - or a CLI's.
-POWERSHELL, POSIX = "powershell", "posix"

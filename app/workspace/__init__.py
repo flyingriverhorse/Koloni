@@ -1296,14 +1296,14 @@ def secret_files(root: Path) -> list[str]:
     return found
 
 
-# The agents' scratch in a project (`koloni.scratch`).
-SCRATCH = ".koloni/tmp"
-# The folders of `.koloni/` that are no settings, by their names there - named in a
-# command with no card of `.koloni`'s, at every level (`commands._path_parts`): the agents'
-# scratch, and where KOLONİ keeps its worktrees and a project's copies where it has no git
-# (`copies.in_project`).
-FREE = ("tmp", "worktrees", "copies")
-# ... and of those, the ones that hold whole checkouts, each its own agent's: no look of the
+# KOLONİ's own folders in a project's `.koloni/`, which no agent writes (`koloni.own_folder`): its
+# browser's profiles and screenshots, and the copies of images agents looked at - and `tmp`, where a
+# KOLONİ before 0.2.1 kept them. No look of the project walks or copies one (`project_view`,
+# `copies`). shortcut: `tmp` for what older KOLONİs left in users' projects (a browser profile with
+# a site's cookies among it); drop it once no project is likely to hold one.
+OWN = ("browser", "images", "tmp")
+# The folders of `.koloni/` where KOLONİ keeps its worktrees and a project's copies where it has no
+# git (`copies.in_project`): they hold whole checkouts, each its own agent's: no look of the
 # project walks, copies, lists or searches them (as Claude Code's own `.claude/worktrees/`), and
 # from outside them they are only read - a write or a delete there is `.koloni`'s, asked at every
 # level (`standing_names`, `commands._looks_only`). Their own agent
@@ -1355,13 +1355,12 @@ def in_tree(parts: Sequence[str]) -> bool:
     return len(parts) >= 2 and _name(parts[0]) == ".koloni" and _name(parts[1]) in TREES
 
 
-def in_scratch(rel: str) -> bool:
-    """Whether a path in the project (as KOLONİ records it: posix, from its root) is in the
-    agents' scratch - or in a worktree or copy KOLONİ keeps in `.koloni/` (`FREE`). Its changes
-    stay on record for their card and undo, but no list of what a turn changed shows them - to
-    the user or to an agent."""
+def in_trees(rel: str) -> bool:
+    """Whether a path in the project (as KOLONİ records it: posix, from its root) is in a worktree
+    or copy KOLONİ keeps in `.koloni/` (`TREES`). Its changes stay on record for their card and
+    undo, but no list of what an answer changed shows them - to the user or to an agent."""
     path = rel.replace("\\", "/").removeprefix("./").casefold()
-    return any(path.startswith(f".koloni/{name}/") for name in FREE)
+    return any(path.startswith(f".koloni/{name}/") for name in TREES)
 
 
 def is_kept_code(parts: Sequence[str]) -> bool:
@@ -1379,7 +1378,7 @@ def is_kept_code(parts: Sequence[str]) -> bool:
 
 # KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes
 # (read no more since 0.2.1, the project's to keep or delete), experts' guides, shared notes,
-# and the scratch's ignore file.
+# and the ignore file of KOLONİ's own folders there.
 KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge/", "shared/")
 
 
@@ -1401,15 +1400,8 @@ def stray_in_koloni(rel: str) -> bool:
 
 def standing_names(parts: Sequence[str]) -> list[str]:
     """The names of `NOT_WRITTEN_UNATTENDED` among a path's parts (as `_name` gives them), in order.
-    Not `.koloni` where `tmp` follows it: the agents' scratch, no standing name; what is under it
-    is judged as any path. (KOLONİ's worktrees and copies there are `.koloni`'s to a write from
-    outside: `TREES`.)"""
-    return [
-        _name(part)
-        for at, part in enumerate(parts)
-        if _name(part) in NOT_WRITTEN_UNATTENDED
-        and not (_name(part) == ".koloni" and at + 1 < len(parts) and _name(parts[at + 1]) == "tmp")
-    ]
+    (KOLONİ's worktrees and copies are `.koloni`'s to a write from outside: `TREES`.)"""
+    return [_name(part) for part in parts if _name(part) in NOT_WRITTEN_UNATTENDED]
 
 
 def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:

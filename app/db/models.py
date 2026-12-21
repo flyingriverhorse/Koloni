@@ -460,9 +460,6 @@ class Command(Base):
     # What Full auto's judge said of it (`schemas.Judged`); None: not judged. Set by KOLONİ,
     # never from a CLI's own words.
     judged: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # What of it KOLONİ found disposable, {"what", "unasked"} (`schemas.
-    # DisposableOut`); None: nothing. Set by KOLONİ, never from a CLI's own words.
-    disposable: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The family of why its card was asked, as the gate saw it then (`app.shell.cards.card_reason`),
     # measured since 0173; None: no card, or older. Set by KOLONİ, never from an agent's words.
     asked_reason: Mapped[str | None] = mapped_column(String(16), default=None)

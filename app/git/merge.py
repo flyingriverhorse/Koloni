@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import far_or_device, in_scratch, is_secret, secret_in_branch
+from app.workspace import far_or_device, in_trees, is_secret, secret_in_branch
 
 
 def merge_file(
@@ -679,7 +679,7 @@ def branch_look(
     dirty = {
         path
         for xy, path in status
-        if not in_scratch(path) and (xy[0] not in " ?!" or path in touched)
+        if not in_trees(path) and (xy[0] not in " ?!" or path in touched)
     }
     dirty |= core._in_the_way(project, git, touched) | set(more.get("yours", ()))
     special = sorted(

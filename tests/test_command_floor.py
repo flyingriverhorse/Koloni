@@ -403,7 +403,7 @@ def test_git_worktree_remove_deletes():
 @pytest.mark.parametrize(
     "command",
     [
-        "New-Item -ItemType Directory -Force .koloni/tmp | Out-Null; (Get-Content docs/api.md -Raw)",
+        "New-Item -ItemType Directory -Force out | Out-Null; (Get-Content docs/api.md -Raw)",
         "New-Item -ItemType Directory -Force build",
         "ni -ItemType File -Force notes.txt -Value x",
     ],
@@ -422,7 +422,7 @@ def test_new_item_forced_makes_or_overwrites_and_is_no_delete(command):
         "Remove-Item -Force x.txt",
         "rm -rf build",
         "del /f x.txt",
-        "New-Item -ItemType Directory -Force .koloni/tmp; Remove-Item -Recurse -Force build",
+        "New-Item -ItemType Directory -Force out; Remove-Item -Recurse -Force build",
     ],
 )
 def test_a_forced_delete_still_says_it_deletes(command):

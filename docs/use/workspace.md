@@ -51,7 +51,7 @@ A file of the project has two small buttons: over it once it is open, at its row
 Both work on the project's own files only: not a branch you look at, nor a file still in an agent's working copy
 or waiting at **Ready for you** (take it in first). KOLONİ refuses what it would not show you - a secret, a path
 out of the project or through a link - and anything in its own folder `.koloni/` (the agents' working copies, its
-scratch and settings) or in git's `.git/`; a path on a network share; and a path with a character your system
+browser's files and settings) or in git's `.git/`; a path on a network share; and a path with a character your system
 could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason is said beside
 the button - whole over or under the file opened; on a row, cut short, the whole of it in its tooltip.
 
@@ -182,7 +182,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
   `git status` stays clean. Your `.gitignore` is not touched. In a project with no git,
   `.koloni/copies/` holds a `.gitignore` of its own that ignores all of it, so the copies stay out of
   the git it gets later; KOLONİ's `.koloni/.gitignore` lists `worktrees/` and `copies/` too once it
-  writes one for its scratch (a line it lacks is added after yours).
+  writes one for its own `browser/` and `images/` (a line it lacks is added after yours).
 - Each is one agent's work: that agent works in it as its own folder; any other agent, or a command
   at the project's root, may look in but not write, delete or run anything there
   ([permissions](permissions.md#the-folders-koloni)).

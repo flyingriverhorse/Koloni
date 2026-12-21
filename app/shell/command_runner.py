@@ -166,12 +166,6 @@ def _refuses(judgement: dict | None) -> bool:
     return judgement is not None and judgement["verdict"] == "refuse"
 
 
-def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
-    """Whether a delete found disposable goes unjudged: the caller found it so (`allowed`) and,
-    read again as it is decided, the app allows such deletes (`allows`)."""
-    return ask and disposable is not None and disposable["allowed"] and allows
-
-
 async def _first_seen(
     where: Callable[[], Awaitable[Workspace]] | None, seen: Path | None, judgement: dict | None
 ) -> Path | None:
@@ -191,22 +185,6 @@ async def _first_seen(
 def _local(cwd: str | None) -> str:
     """A CLI's folder as the judge's look took it: "." for none, or a share's or a device's."""
     return "." if not cwd or far_or_device(cwd) else cwd
-
-
-def _lapsed(ask: bool, disposable: dict | None, free: bool) -> bool:
-    """Whether a delete its caller let go unjudged (`allowed`) is no longer so as it is decided -
-    the app's switch turned off meanwhile: not run, to be run again (and judged). Not where it
-    runs on its trigger's own leave (`ask` False: a skill's script the user allowed)."""
-    return ask and disposable is not None and disposable["allowed"] and not free
-
-
-# Why a disposable delete let go unjudged is not run after all (`_lapsed`).
-DELETES_OFF = "the setting that let such deletes go unjudged was turned off after KOLONİ looked"
-
-
-def _noted(disposable: dict | None, unasked: bool) -> dict | None:
-    """What of a command goes on its record as disposable (`schemas.DisposableOut`)."""
-    return None if disposable is None else {"what": disposable["what"], "unasked": unasked}
 
 
 # (where nobody can be asked - a trigger's turn: its leave matches by the line's text too)
@@ -664,7 +642,6 @@ class CommandRunner:
         where: Callable[[], Awaitable[Workspace]] | None = None,
         web_off: bool = False,
         judgement: dict | None = None,
-        disposable: dict | None = None,
         seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
@@ -675,9 +652,7 @@ class CommandRunner:
         its record. `judgement`: what was decided of it (`AgentRunner._risk_judged`, a code limit:
         `_limited`) - one refused goes on record ended, "refused", and is not run; a judge's "fine"
         on a harm runs only where what it names is as it was (`_gate_open`, K3), else it is not run
-        and its agent is told to run it again. `disposable`: what of it KOLONİ found disposable,
-        {"what", "allowed"}: `allowed` let it go unjudged (`_free`) - where the app's switch was
-        turned off since, it is not run (`_lapsed`). `seen`: with `where`, the tree the judge looked
+        and its agent is told to run it again. `seen`: with `where`, the tree the judge looked
         at - the agent's copy, made already (None: not made yet)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
@@ -693,11 +668,7 @@ class CommandRunner:
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
-            apps = app_settings(session)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
-            free = _free(ask, disposable, apps.disposable_deletes)
-        if _lapsed(ask, disposable, free):
-            judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
         seen = await _first_seen(where, seen, judgement)
         if not _refuses(judgement) and (
             moved := await asyncio.to_thread(
@@ -743,7 +714,6 @@ class CommandRunner:
                 keep_running=planned.keep_running,
                 web_off=web_off,
                 judged=judgement,
-                disposable=_noted(disposable, free),
             )
             session.add(command)
             session.commit()
@@ -1060,15 +1030,13 @@ class CommandRunner:
         agent_id: str,
         call_id: str,
         command: str,
-        ask: bool = True,
         web_off: bool = False,
         cwd: str | None = None,
         judgement: dict | None = None,
-        disposable: dict | None = None,
         seen: Path | None = None,
     ) -> tuple[bool, str]:
         """A command a CLI is about to run with a tool of its own: put it on record, held to what
-        was decided of it as KOLONİ's own commands are (`run`'s `judgement`, `disposable`), and say
+        was decided of it as KOLONİ's own commands are (`run`'s `judgement`), and say
         whether it may run: (False, its id) where refused. KOLONİ does not run it; the record is
         completed when the CLI reports the end. `cwd`: where the CLI says it runs, on the record as
         KOLONİ's own commands' is ("." for the root). What it prints comes from the CLI, hidden
@@ -1077,14 +1045,10 @@ class CommandRunner:
         tree the judge looked at (its copy; None: the project)."""
         judgement = await asyncio.to_thread(_push_held_to, judgement, command)
         with self._factory() as session:
-            allows = app_settings(session).disposable_deletes
             project = session.get_one(
                 Project, session.get_one(Conversation, cid).project_id
             ).root_path
-        free = _free(ask, disposable, allows)
-        if _lapsed(ask, disposable, free):
-            judgement = risk_judge.not_run(DELETES_OFF, risk_judge.RUN_AGAIN)
-        elif moved := await asyncio.to_thread(
+        if moved := await asyncio.to_thread(
             # (a share's or a device's folder: judged at the root, never looked up - the CLI sink)
             _gate_open,
             judgement,
@@ -1110,7 +1074,6 @@ class CommandRunner:
                 started_at=None if forbidden else now(),
                 ended_at=now() if forbidden else None,
                 judged=judgement,
-                disposable=_noted(disposable, free),
             )
             session.add(row)
             session.commit()

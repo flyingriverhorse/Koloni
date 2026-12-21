@@ -49,9 +49,9 @@ REASONS = {
     "cli": "The CLI asked to leave its sandbox",
     "other": "Another reason",
 }
-# A reason's sentence (`harms`, `copy_reason`, `installs`, `runs_another`, `web_off_reason`, the
-# disposable look's) by how it starts: case matters - "it names" a path out of the copy, "Names"
-# a file that steers later turns.
+# A reason's sentence (`harms`, `copy_reason`, `installs`, `runs_another`, `web_off_reason`, an
+# older KOLONİ's disposable look's) by how it starts: case matters - "it names" a path out of the
+# copy, "Names" a file that steers later turns.
 _FAMILIES = (
     (
         "delete",

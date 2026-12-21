@@ -89,7 +89,6 @@ const APP = new Set([
   'when_away',
   'away_minutes',
   'spawn_approval',
-  'disposable_deletes',
   'longest_command',
   'hide_secrets',
   'canary',
@@ -140,7 +139,6 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
  *  `putAppBack`). Every one the app has (`AppSettings`), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
-  disposable_deletes: false,
   longest_command: 0,
   canary: true,
   spawn_approval: 'auto',

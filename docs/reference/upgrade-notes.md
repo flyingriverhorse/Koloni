@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0235 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0236 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -277,6 +277,18 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   on its log and under Decided for you); and the refusal to hand on a reviewer's suggestions with `findings_from`
   (now every finding is handed on, a suggestion marked so). Migration 0235 drops twelve settings' columns nothing
   read since 0.2.0 or 0.2.1 (the table below).
+- **Agents have no scratch folder of KOLONİ's, and Settings' disposable deletes are gone.** `.koloni/tmp/` is
+  `.koloni` as the rest of it: an agent's write, delete or run there is not run, and agents are told nothing about
+  temporary files - they put them where they see fit, in the project too: such files now show in git status and on
+  an agent's branch card, and an agent's `git add -A` takes them. Add a `.gitignore` line if you want them out. Codex
+  runs with the temporary folder it has in your own terminal (KOLONİ no longer points its `TMP` / `TEMP` / `TMPDIR`
+  into the project). KOLONİ's own browser profiles and screenshots are in `.koloni/browser/` now, the copies of
+  images an agent looked at in `.koloni/images/`; screenshots and images shown under an older answer's steps are not
+  shown again. **Your existing `.koloni/tmp/` may be deleted**: KOLONİ writes there no more; its `browser/profile-*`
+  held sites' cookies and logins (it stays fenced from agents' tools until you delete it). Settings › When you're
+  asked › More › **Agents may delete what is disposable without asking** is gone, with the record of what of a
+  command was disposable (migration 0236): every delete goes to Full auto's judge. An old command's row that ran
+  as disposable shows no note of it. A page left open from before that saves the switch is refused (422): reload it.
 - **KOLONİ stops no agent for going round in circles or moving nothing, and asks you nothing about it.** An agent
   that repeats itself is told what it repeats, and so is the agent that opened it, which decides when it reads
   that - at its next step, or with the agent's report where it waits for it; a watched
@@ -300,6 +312,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0233 | Recipes, teams and team leads go (KOLONİ copies the database to `runtime/data/backups/` first, as before every migration; saved recipes and teams are not kept). The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
 | 0234 | **Look up** and **Learn** become tiles. `lookup` is ticked on every role that uses a knowledge, `learn` on every role that uses one in **Full**, and `ask_user` on an expert that was given it with no tile (no **Ask questions** and no **Search the web**, in a project whose knowledge does not search while answering) - a role's tiles are the same in every project, so such an expert may now be offered `ask_user` in a project or a plain chat where it was not an expert before; the Orchestrator's row gets `learn` and `lookup`, as a new install's has them. An expert's description KOLONİ wrote ("…advises and reads only.") ends "…carries its whole guide and answers from its sources." instead. Going back takes `learn` and `lookup` off every role (one left with none keeps **Read notes**) and gives the old words back; an `ask_user` ticked here stays. |
 | 0235 | Twelve settings nothing read since they left the page in 0.2.0 or 0.2.1 are dropped from `app_settings`: the Scout's follow-up tasks and their tier (`suggest_tasks`, `suggest_tier`), Check what I said first (`full_auto_check`, `judge_words`), the judge's "risky" (`judge_risky`), the end check and its ladder (`after_change`, `fix_rounds`, `stronger_model`), Check by kind of work (`check_kinds`), automatic notes (`auto_notes`), the day summary's time (`day_note_at`) and a new chat's automatic Orchestrator model (`new_chat_lead_auto`). Every other setting keeps its value. Going back adds the twelve again with their defaults: what they held is not kept. |
+| 0236 | Settings' **Agents may delete what is disposable without asking** (`app_settings.disposable_deletes`) and what of a command was disposable (`commands.disposable`) are dropped: every delete is Full auto's judge's. Going back adds both again, the switch off and no command's note: what they held is not kept. |
 
 ### 0.2.0
 

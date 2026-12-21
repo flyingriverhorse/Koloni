@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.shell import git_looks
 from app.workspace import copies
 from tests.conftest import scaled
 from tests.test_git_view import run
@@ -295,12 +294,9 @@ def test_the_looks_in_a_repointed_tree_run_nothing_on_a_git_with_no_lazy_fetch_s
     point(copy.root, "gitdir: x-gitdir\n")
     monkeypatch.delenv("GIT_NO_LAZY_FETCH", raising=False)
     monkeypatch.setattr(git, "UNASKED_ENV", {})
-    monkeypatch.setattr(git_looks, "UNASKED_ENV", {})
     assert git.committed_since(copy.root, start) == []
     assert git.where(copy.root) is None  # ("git did not say", each)
     assert git.unsaved(copy.root)
-    assert git_looks.not_committed(copy.root) is None
-    assert git_looks.left_out(copy.root) is None
     (copy.root / "sub").mkdir()  # (a git started in a folder of the worktree is held to it too)
     git.run([git.find() or "git", "diff", "--cached", "--name-only"], copy.root / "sub", 60.0)
     assert not (tmp_path / "MARKER").exists()

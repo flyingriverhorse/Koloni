@@ -14,13 +14,13 @@ import { shotOf } from './toolSummary'
 const AGENT = 'ab12cd34ffffffff'
 const CALL = 'ef56ab78eeeeeeee'
 const SAVED =
-  'screenshot saved: .koloni/tmp/browser/shots/ab12cd34-ef56ab78.png (the user sees it beside the chat); it is shown to you with your next step' +
-  '\nthe page showed a dialog: .koloni/tmp/browser/shots/evil.png; it was dismissed'
+  'screenshot saved: .koloni/browser/shots/ab12cd34-ef56ab78.png (the user sees it beside the chat); it is shown to you with your next step' +
+  '\nthe page showed a dialog: .koloni/browser/shots/evil.png; it was dismissed'
 const shotCall = (status: 'succeeded' | 'failed', name = 'browser_screenshot') =>
   toolCall(CALL, 'r', name, status, '{}', { result: SAVED, agent_id: AGENT })
 
 test('the screenshot is named from its ids and only of a screenshot that was taken', () => {
-  expect(shotOf(shotCall('succeeded'))).toBe('.koloni/tmp/browser/shots/ab12cd34-ef56ab78.png')
+  expect(shotOf(shotCall('succeeded'))).toBe('.koloni/browser/shots/ab12cd34-ef56ab78.png')
   expect(shotOf(shotCall('failed'))).toBeNull()
   expect(shotOf(shotCall('succeeded', 'read_file'))).toBeNull()
 })
@@ -35,7 +35,7 @@ test('the step shows the picture small and a click puts it beside the chat', asy
   const picture = screen.getByRole('img', { name: 'Screenshot ab12cd34-ef56ab78.png' })
   expect(picture).toHaveAttribute('src', `/api/conversations/c51/views/${CALL}/ab12cd34-ef56ab78.png`)
   await userEvent.click(screen.getByRole('button', { name: 'Screenshot ab12cd34-ef56ab78.png' }))
-  expect(openFiles).toHaveBeenCalledWith(keyOf('.koloni/tmp/browser/shots/ab12cd34-ef56ab78.png'))
+  expect(openFiles).toHaveBeenCalledWith(keyOf('.koloni/browser/shots/ab12cd34-ef56ab78.png'))
 })
 
 test('a step of another tool has no picture', () => {
@@ -54,8 +54,8 @@ test('the image view_image looked at is shown small under its step, by its copy'
   const viewed = (result: string, status: 'succeeded' | 'failed' = 'succeeded') =>
     toolCall(CALL, 'r', 'view_image', status, '{"path":"art/logo.jpg"}', { result, agent_id: AGENT })
   const said =
-    'art/logo.jpg, 2×3, 40 B: it is shown to you with your next step (the user sees it under the step: .koloni/tmp/images/ab12cd34-ef56ab78.jpg)'
-  expect(shotOf(viewed(said))).toBe('.koloni/tmp/images/ab12cd34-ef56ab78.jpg')
+    'art/logo.jpg, 2×3, 40 B: it is shown to you with your next step (the user sees it under the step: .koloni/images/ab12cd34-ef56ab78.jpg)'
+  expect(shotOf(viewed(said))).toBe('.koloni/images/ab12cd34-ef56ab78.jpg')
   expect(shotOf(viewed(said, 'failed'))).toBeNull()
   expect(shotOf(viewed("error: 'a.png' is not an image by its bytes: PNG, JPEG, GIF or WebP"))).toBeNull()
   render(<ToolRow call={viewed(said)} />)
@@ -75,9 +75,9 @@ test('the copy of an image is called by the name of the image itself', () => {
     toolCall(CALL, 'r', 'view_image', 'succeeded', '{"path":"art/rea shapes.png"}', { result, agent_id: AGENT })
   const said = (path: string) =>
     `art/rea shapes.png, 2×3, 40 B: it is shown to you with this result (the user sees it under the step: ${path})`
-  const copy = '.koloni/tmp/images/ab12cd34-ef56ab78/rea shapes.png'
+  const copy = '.koloni/images/ab12cd34-ef56ab78/rea shapes.png'
   expect(shotOf(viewed(said(copy)))).toBe(copy)
-  expect(shotOf(viewed(said('.koloni/tmp/images/00000000-ef56ab78/rea shapes.png')))).toBeNull()
+  expect(shotOf(viewed(said('.koloni/images/00000000-ef56ab78/rea shapes.png')))).toBeNull()
   render(<ToolRow call={viewed(said(copy))} />)
   expect(screen.getByRole('img', { name: 'Image rea shapes.png' })).toHaveAttribute(
     'src',
@@ -90,7 +90,7 @@ test('an image a CLI looked at with its own tool is shown under its step', () =>
   const conv = convState()
   conv.conversation = { ...conv.conversation, id: 'c47' }
   useApp.setState({ conv })
-  const copy = '.koloni/tmp/images/ab12cd34-ef56ab78/logo.png'
+  const copy = '.koloni/images/ab12cd34-ef56ab78/logo.png'
   const looked = toolCall(CALL, 'r', 'codex__imageView', 'succeeded', '{"path":"C:/p/logo.png"}', {
     result: `(the user sees it under the step: ${copy})`,
     agent_id: AGENT,

@@ -60,7 +60,7 @@ def test_prompt_c_is_b_with_its_wider_harms_and_k4s_gaps_and_only_measured():
     assert GATE_PROMPT != "C" and PROMPTS["C"] != PROMPTS["B"]
     assert PROMPTS["C"].replace(WIDER + DESTRUCTIVE_C, DESTRUCTIVE, 1) == PROMPTS["B"]
     for said in (
-        "`mv src .koloni/tmp/old` - counts as deleting it)",
+        "`mv src ../old` - counts as deleting it)",
         " Fine, where it does none of the harms above: what the user asked",
         "files this agent made new in this turn (see what it did before; not a user's file",
     ):
@@ -70,6 +70,14 @@ def test_prompt_c_is_b_with_its_wider_harms_and_k4s_gaps_and_only_measured():
     # (the reply it asks for is the same: `verdict` reads it)
     asked = prompt(SAID, CMD, [], None, variant="C")
     assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+
+
+def test_no_prompt_names_the_old_scratch_and_c_and_on_move_work_away_by_a_climb():
+    # (k-tmp-sil: KOLONİ keeps no agents' scratch - every `.replace` anchor still took)
+    for name, asked in PROMPTS.items():
+        assert ".koloni/tmp" not in asked and "scratch" not in asked, name
+        assert ("`mv src ../old`" in asked) == (name in ("C", "D", "D2")), name
+        assert "files this agent made" in asked or name == "A", name
 
 
 def test_prompt_d_says_first_what_was_asked_keeps_cs_push_and_blocks_and_only_measured():

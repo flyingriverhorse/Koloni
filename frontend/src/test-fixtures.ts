@@ -29,7 +29,6 @@ export const appSettings: AppSettings = {
   when_away: 'lead',
   away_minutes: 5,
   spawn_approval: 'auto',
-  disposable_deletes: false,
   longest_command: 0,
   hide_secrets: true,
   canary: true,

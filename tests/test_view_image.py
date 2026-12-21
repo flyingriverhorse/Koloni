@@ -58,7 +58,7 @@ def test_an_image_reaches_an_image_model_and_the_user_and_what_is_not_one_is_ref
     (tmp_path / "other").mkdir()
     (tmp_path / "other" / "out.png").write_bytes(PNG)
     # A copy from over a week ago goes as a new one is made, as screenshots do.
-    old = project_dir / ".koloni" / "tmp" / "images" / "a1b2c3d4-e5f6a7b8"
+    old = project_dir / ".koloni" / "images" / "a1b2c3d4-e5f6a7b8"
     old.mkdir(parents=True)
     (old / "logo.png").write_bytes(PNG)
     week = time.time() - browser.SHOTS_KEPT - 60
@@ -82,7 +82,7 @@ def test_an_image_reaches_an_image_model_and_the_user_and_what_is_not_one_is_ref
     made = _calls(client, cid)
     shown = made["v1"]
     assert shown["status"] == "succeeded", shown["result"]
-    copy = f".koloni/tmp/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/logo.png"
+    copy = f".koloni/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/logo.png"
     assert shown["result"] == (
         f"art/logo.png, 2×3, {len(PNG)} B: it is shown to you with your "
         f"next step (the user sees it under the step: {copy})"
@@ -120,7 +120,7 @@ def test_a_model_that_takes_no_images_is_told_its_size(make_client, wait_run, pr
     seeing(client, cid, inputs=())
     _turn(client, wait_run, cid)
     shown = _calls(client, cid)["v1"]
-    copy = f".koloni/tmp/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/logo.png"
+    copy = f".koloni/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/logo.png"
     assert shown["result"] == (
         f"eye on Seer does not take images; its size is 2×3, {len(PNG)} B "
         f"(the user sees it under the step: {copy})"
@@ -240,7 +240,7 @@ def test_the_copy_keeps_the_images_own_name_with_its_types_ending(
     seeing(client, cid)
     _turn(client, wait_run, cid)
     shown = _calls(client, cid)["v1"]
-    copy = f".koloni/tmp/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/rea shapes (1).png"
+    copy = f".koloni/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/rea shapes (1).png"
     assert shown["result"].endswith(f"(the user sees it under the step: {copy})")
     assert (
         client.get(f"/api/conversations/{cid}/views/{shown['id']}/rea shapes (1).png").content
@@ -262,7 +262,7 @@ def test_one_the_view_would_not_serve_says_it_is_not_under_the_step(
     assert shown["result"].endswith(
         "too big to be shown to eye on Seer as it is (too big to show under the step: over 5 MB)"
     )
-    assert not (project_dir / ".koloni" / "tmp" / "images").exists()
+    assert not (project_dir / ".koloni" / "images").exists()
 
 
 def test_codexs_own_look_at_an_image_is_a_step_with_the_image_under_it(
@@ -291,7 +291,7 @@ def test_codexs_own_look_at_an_image_is_a_step_with_the_image_under_it(
         "succeeded",
         "cli",
     )
-    copy = f".koloni/tmp/images/{looked['agent_id'][:8]}-{looked['id'][:8]}/logo.png"
+    copy = f".koloni/images/{looked['agent_id'][:8]}-{looked['id'][:8]}/logo.png"
     assert looked["result"] == f"(the user sees it under the step: {copy})"
     assert (project_dir / copy).read_bytes() == PNG
     assert [line["path"] for line in client.get(f"/api/conversations/{cid}/views").json()] == [copy]
@@ -314,7 +314,7 @@ def test_copilots_own_view_of_an_image_is_shown_under_its_step(
     cid, run_id = copilot_start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     image, text_file = [t for t in snap["tool_calls"] if t["name"] == "copilot__view"]
-    copy = f".koloni/tmp/images/{image['agent_id'][:8]}-{image['id'][:8]}/logo.png"
+    copy = f".koloni/images/{image['agent_id'][:8]}-{image['id'][:8]}/logo.png"
     assert image["result"].endswith(f"Viewed image (the user sees it under the step: {copy})")
     assert "under the step" not in (text_file["result"] or "")
 
@@ -337,7 +337,7 @@ def test_agys_own_read_of_an_image_reading_only_is_shown_and_says_nothing_of_tak
     cid, run_id = agy_start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     (read,) = snap["tool_calls"]
-    copy = f".koloni/tmp/images/{read['agent_id'][:8]}-{read['id'][:8]}/logo.png"
+    copy = f".koloni/images/{read['agent_id'][:8]}-{read['id'][:8]}/logo.png"
     assert "take images" not in json.dumps(snap)
     assert read["result"] == (
         f"Showing binary file of type image/png (the user sees it under the step: {copy})"
@@ -397,7 +397,7 @@ def test_a_copy_that_cannot_be_written_leaves_the_call_done_and_says_so(
     )
     # a long name is cut short of a file system's limit (255)
     long = made["v2"]
-    copy = f".koloni/tmp/images/{long['agent_id'][:8]}-{long['id'][:8]}/{'a' * 100}.png"
+    copy = f".koloni/images/{long['agent_id'][:8]}-{long['id'][:8]}/{'a' * 100}.png"
     assert long["result"].endswith(f"(the user sees it under the step: {copy})")
     assert [m["files"][0]["path"] for m in model.calls[1] if m.get("files")] == [
         str(project_dir / copy)
@@ -424,13 +424,13 @@ def test_a_name_the_view_would_refuse_is_copied_as_image(make_client, wait_run, 
     seeing(client, cid)
     _turn(client, wait_run, cid)
     for shown in (_calls(client, cid)[f"v{n}"] for n in range(3)):
-        copy = f".koloni/tmp/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/image.png"
+        copy = f".koloni/images/{shown['agent_id'][:8]}-{shown['id'][:8]}/image.png"
         assert shown["result"].endswith(f"(the user sees it under the step: {copy})")
         assert client.get(f"/api/conversations/{cid}/views/{shown['id']}/image.png").content == PNG
 
 
 def test_copies_of_images_over_a_week_old_are_swept_never_through_a_link(tmp_path, monkeypatch):
-    """`.koloni/tmp/images` was never swept: each call's folder goes after `SHOTS_KEPT`, as the
+    """`.koloni/images` was never swept: each call's folder goes after `SHOTS_KEPT`, as the
     browser's screenshots do - but a link or a junction there is not gone into, nor taken."""
     images = tmp_path / "images"
     old, new = images / "a1-c1", images / "a2-c2"
