@@ -903,7 +903,11 @@ def test_two_native_agy_sub_agents_each_in_a_copy_still_take_turns(
     snap = until(
         client,
         cid,
-        lambda s: sorted(a["status"] for a in s["agents"][1:]) == ["queued", "running"],
+        # (each opens "queued": 0.2.1 - its copy on record says its place is made)
+        lambda s: (
+            sorted(a["status"] for a in s["agents"][1:]) == ["queued", "running"]
+            and all(a["copy"] for a in s["agents"][1:])
+        ),
         timeout=20,
     )
     # (each on a branch of its own: its worktree is made before it starts)

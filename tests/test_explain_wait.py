@@ -148,7 +148,7 @@ def test_another_agent_by_a_file_it_holds_or_its_own_at_work(turn):
     assert said(factory, run_id, lead, opener) == "its own agents at work: Helper"
 
 
-def test_a_place_at_its_provider_or_in_the_turn_and_the_users_yes_to_open_it(turn):
+def test_a_place_at_its_provider_or_in_the_turn_and_no_card_to_open_it(turn):
     factory, run_id, lead = turn
     full = {"provider": "Local", "at_work": 1, "most": 1}
     assert (
@@ -161,10 +161,8 @@ def test_a_place_at_its_provider_or_in_the_turn_and_the_users_yes_to_open_it(tur
         said(factory, run_id, lead, lambda s: agent(s, run_id, lead, "Q2", "queued"))
         == "a place among the turn's agents at work"
     )
-    assert (
-        said(factory, run_id, lead, lambda s: agent(s, run_id, lead, "P", "proposed"))
-        == "the user's yes to open it (a card)"
-    )
+    # (0.2.1: no card asks before an agent opens - an old "proposed" row waits for nothing said)
+    assert said(factory, run_id, lead, lambda s: agent(s, run_id, lead, "P", "proposed")) is None
 
 
 def test_unknown_where_the_records_say_nothing_and_words_stay_data(turn):
