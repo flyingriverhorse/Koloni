@@ -18,6 +18,8 @@ ADDRESS = "https://secret-host.example.com/v1"
 
 
 WHY = "The job is beyond my own model."
+# Fast is an API key, Local is not: a pick of Fast is on record and told as such (0.2.1, no card).
+PAID = "Fast is paid per token, Local is not"
 
 
 def pick(role, provider=None, model=None, task="do the thing", id="s1", why=None):
@@ -141,13 +143,15 @@ def test_an_agent_opens_a_sub_agent_on_the_model_it_picked(team, wait_run, proje
         True,
         "completed",
     )
-    assert (reviewer["chosen_why"], lead["chosen_why"]) == (WHY, None)
+    assert (reviewer["chosen_why"], lead["chosen_why"]) == (f"{PAID}. {WHY}", None)
     assert (lead["provider_name"], lead["chosen"]) == ("Local", False)
     # its step went to the model it picked, by the name it picked
     assert ("Fast", "deep") in team.asked
     assert (len(fast.calls), len(default.calls)) == (1, 2)
     assert "Reviewer sub-agent" in fast.calls[0][0]["content"]
-    assert reported(default.calls[1][-1]["content"]) == "Reviewer finished.\n\nlooked hard"
+    assert reported(default.calls[1][-1]["content"]) == (
+        f"Reviewer finished.\n\nlooked hard\n\nOn Reviewer's record: {PAID}."
+    )
 
 
 def test_a_provider_alone_means_its_default_model(team, wait_run, project_dir):
@@ -241,7 +245,12 @@ def test_a_pick_opens_at_once_for_every_role_its_reason_on_its_record(
     kid = snap["agents"][1]
     assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("completed", "Fast", True)
     assert ("Fast", "deep") in team.asked
-    assert kid["chosen_why"] == WHY and snap["questions"] == [] and len(fast.calls) == 1
+    assert (
+        kid["chosen_why"] == f"{PAID}. {WHY}" and snap["questions"] == [] and len(fast.calls) == 1
+    )
+    # (its opener is told the fact with the result - no instruction)
+    (result,) = [r for _s, r in results(snap)]
+    assert result.endswith(f"On {kid['name']}'s record: {PAID}."), result
 
 
 def test_an_agent_carrying_on_is_held_to_the_same_rules(team, wait_run, project_dir):

@@ -75,7 +75,7 @@ WEB_REJECTED = (
 # turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 
-# A model other than the role's own is the opener's choice, and the user reads why on its row.
+# A model other than the role's own is the opener's choice, and the user reads why in its window.
 MAX_WHY = 300
 
 UNFINISHED = "interrupted: this tool call did not finish"
@@ -269,7 +269,8 @@ STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
-STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"
+# (Before 0.2.1 also: its opening card waited for the user - "Reject it there".)
+STOP_ASKED = "{name} has no work under way to stop yet: it is about to start - try again soon"
 STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
 # Copilot's and agy's own sessions hear nothing while they work - the user's word about one
 # goes to the Orchestrator instead.

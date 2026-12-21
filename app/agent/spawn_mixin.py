@@ -938,7 +938,7 @@ class SpawnMixin:
         if cannot:
             raise ToolError(cannot)
         if chosen and earlier is None:
-            # Last, for a pick that could be had: the user reads the reason on its row.
+            # Last, for a pick that could be had: the user reads the reason in its window.
             why = why or NO_REASON
             if len(why) > MAX_WHY:
                 raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
@@ -1228,9 +1228,8 @@ class SpawnMixin:
     ) -> str | None:
         """PAID_SWITCH's words where an agent of `role` opened on `provider` is KOLONİ's move,
         or its opener's pick, off the role's first model: of its list where no `tier` (its
-        opener's) is given, else its own model, else the tier's ladder. None: it is no such move.
-        shortcut: not a move off the conversation's provider (a role with no list and no tier);
-        add it if a paid one is seen landing so."""
+        opener's) is given, else its own model, else the tier's ladder, else where it would run
+        (the conversation's provider). None: it is no such move."""
         first = (
             session.get(Provider, role.models[0]["provider_id"])
             if (tier is None and role.models)
@@ -1241,7 +1240,7 @@ class SpawnMixin:
         if first is None:  # (also a list whose first provider is gone: the ladder's first)
             would = would_run(session, role, conversation, tools=tools, tier=tier)
             found = would.tried(would.tier, blocked_too=True) if would.tier else []
-            first = session.get(Provider, found[0][0].provider_id) if found else None
+            first = session.get(Provider, found[0][0].provider_id) if found else would.provider
         return self._paid_switch(role, first, provider)
 
     @staticmethod
@@ -1371,8 +1370,7 @@ class SpawnMixin:
                 else f"the next {tier} model",
                 why=self._failed[child.agent_id][0].rstrip("."),
             )
-            if paid := self._paid_switch(role, provider, to):
-                note = f"{note} {paid}."
+            paid = self._paid_switch(role, provider, to) or ""
             had = agent.chosen_why
         self._set_agent(
             # (model_from: none - not auto's pick any more.)
@@ -1382,8 +1380,10 @@ class SpawnMixin:
             model_id=model_name,
             model_from=None,
             provider_mode=mode_of(to),
-            chosen_why=_then(had or "", note)[:MAX_WHY],
+            # (PAID_SWITCH's words first, so MAX_WHY never cuts them.)
+            chosen_why=_then(paid, _then(had or "", note))[:MAX_WHY],
         )
+        note += f" {paid}." if paid else ""
         model = _in_its_chat(ctx, self.providers.client(to, model_name))
         moved = replace(
             child, model=model, provider=to.name, provider_id=to.id, model_name=model_name

@@ -160,11 +160,13 @@ def fails_first(team):  # noqa: F811
     )
 
 
-# (a move onto a provider paid per token from one that is not says so: nobody is asked - 0.2.1)
-MOVED = (
+# (a move onto a provider paid per token from one that is not says so - told after the move, on
+# record first, where MAX_WHY never cuts it: nobody is asked - 0.2.1)
+MOVED_NOTE = (
     "Reviewer moved from Local to Fast, the next strongest model: model server returned 503: busy."
-    " Fast is paid per token, Local is not."
 )
+PAID = "Fast is paid per token, Local is not"
+MOVED = f"{MOVED_NOTE} {PAID}."
 
 
 @pytest.mark.no_po
@@ -184,7 +186,7 @@ def test_a_provider_that_fails_before_its_first_word_gives_the_sub_agent_to_the_
         reviewer["status"],
         reviewer["report"],
     ) == ("Fast", "fast-model", "completed", "looked")
-    assert (reviewer["chosen"], reviewer["chosen_why"]) == (False, MOVED)
+    assert (reviewer["chosen"], reviewer["chosen_why"]) == (False, f"{PAID}. {MOVED_NOTE}")
     assert len(fast.calls) == 1 and "Reviewer sub-agent" in fast.calls[0][0]["content"]
     told = default.calls[-1][-1]["content"]
     assert told.startswith("Reviewer finished.\n\nlooked") and reported(told).endswith(MOVED)
@@ -320,8 +322,8 @@ def test_a_native_copilot_sub_agent_refused_its_model_switches_it_off_and_moves_
     assert refusing.started == 1
     assert (coder["provider_name"], coder["status"]) == ("Fast", "completed")
     assert coder["chosen_why"] == (
-        f"Coder moved from Copilot to Fast, the next strongest model: {before}{LIVE}. Fast is "
-        "paid per token, Copilot is not."
+        f"Fast is paid per token, Copilot is not. Coder moved from Copilot to Fast, the next "
+        f"strongest model: {before}{LIVE}."
     )
     row = model_row(client, native, "gpt-6.1-sol")
     assert (row["enabled"], row["off_why"]) == (
@@ -364,7 +366,9 @@ def test_a_move_after_a_refusal_onto_a_paid_provider_is_told_not_asked(
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
     # (no card - 0.2.1: the paid move is said on its record)
-    assert reviewer["chosen_why"].endswith(" Fast is paid per token, Copilot is not.")
+    assert reviewer["chosen_why"].startswith(
+        "Fast is paid per token, Copilot is not. Reviewer moved"
+    )
 
 
 def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as_before(
@@ -432,7 +436,9 @@ def test_a_next_that_was_not_answering_when_last_looked_at_is_passed_over_for_th
         "completed",
         "looked by gold",
     )
-    assert reviewer["chosen_why"].startswith("Reviewer moved from Local to Paid Api, the next")
+    assert reviewer["chosen_why"].startswith(
+        "Paid Api is paid per token, Local is not. Reviewer moved from Local to Paid Api, the next"
+    )
     assert fast.calls == []
 
 

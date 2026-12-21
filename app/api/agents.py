@@ -156,7 +156,7 @@ def open_copy(agent_id: str, request: Request, session: Session = Depends(get_se
 
 # What a page from before 0.2.1 hears when it still opens or declines a sub-agent on its card.
 NO_SPAWN_CARD = (
-    "no card asks before a sub-agent opens (0.2.1): it opened at once - its row shows its model "
+    "no card asks before a sub-agent opens (0.2.1): it opened at once - its window shows its model "
     "and who picked it; reload the page"
 )
 

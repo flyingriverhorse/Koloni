@@ -303,10 +303,10 @@ told ("git may run the filter …"); its push goes on [one key](#two-keys-for-a-
 
 Nothing asks you before a sub-agent opens (0.2.1; until then Settings › When you're asked › **Opening a
 sub-agent** could): whether to open one, in which role and on which of the models the role allows is the
-Orchestrator's call, as in a Claude Code session. KOLONİ records it and shows it: the sub-agent's row says its
-role, its model and who picked it, with the Orchestrator's reason. Where it runs on a provider paid per token
-while its role's first model is not on one - KOLONİ moved it there, or the Orchestrator picked it - its row says
-so first ("… is paid per token, … is not"), and the Orchestrator is told the same with its result. What bounds
+Orchestrator's call, as in a Claude Code session. KOLONİ records it and shows it: the sub-agent's window says under
+**Details** its model and who picked it, with the Orchestrator's reason. Where it runs on a provider paid per token
+while its role's first model is not on one - KOLONİ moved it there, or the Orchestrator picked it - its reason there
+says so first ("… is paid per token, … is not"), and the Orchestrator is told the same with its result. What bounds
 the spend is yours: the [monthly budget](../money/usage.md), each provider's limits and each role's allowed
 models and tiers ([Roles](../agents/roles.md)). A sub-agent that Claude Code or Copilot opens by itself is
 never a card either.

@@ -205,7 +205,7 @@ JUDGE_RISKY_GONE_SAID = (
 # opens (the owner, 22 Dec 2026).
 SPAWN_ASK_GONE = frozenset({"spawn_approval"})
 SPAWN_ASK_GONE_SAID = (
-    "gone in 0.2.1 - nothing asks you before a sub-agent opens: its row shows its model and who "
+    "gone in 0.2.1 - nothing asks you before a sub-agent opens: its window shows its model and who "
     "picked it, and your budget and each role's allowed models are what bound it (reload a page "
     "left open from before)"
 )

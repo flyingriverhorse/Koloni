@@ -449,11 +449,11 @@ class AtWorkMixin:
         this turn), STOP_FINISHED (it ended, or a stop of it is under way: the first stop stands -
         the user's Stop and KOLONİ's at one moment), STOP_NOT_SPAWNED (with no `by`: KOLONİ's look,
         or one not opened with spawn_agent - gone on with by message: the turn's Stop stops it), or
-        STOP_ASKED (no work of its own under way, `_own_work`: its card waits for the user, or it
-        works on a message). `failed` (`_agent_due`, an idle agent that works on after its
-        answer): KOLONİ's own stop - it ends failed with that why, which only its opener hears (its
-        report), not cancelled; of an idle agent (no helper at work, no card: `_agent_busy`), so
-        not halted."""
+        STOP_ASKED (no work of its own under way, `_own_work`: opened, its place or its copy still
+        being made, or it works on a message). `failed` (`_agent_due`, an idle agent that works on
+        after its answer): KOLONİ's own stop - it ends failed with that why, which only its opener
+        hears (its report), not cancelled; of an idle agent (no helper at work, no card:
+        `_agent_busy`), so not halted."""
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None

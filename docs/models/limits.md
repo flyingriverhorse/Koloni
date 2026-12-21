@@ -34,8 +34,8 @@ or **Cancel**.
 
 Nothing asks you first (0.2.1). Where a sub-agent opens on a provider that is paid per token while
 its role's first model is on one that is not - KOLONİ moved it there (the first had no room), or the
-Orchestrator picked it - its row says so ("… is paid per token, … is not", before the Orchestrator's
-reason), and the Orchestrator is told the same with the sub-agent's result. What bounds the spend is
+Orchestrator picked it - its window's Details say so ("… is paid per token, … is not", before the
+Orchestrator's reason), and the Orchestrator is told the same with the sub-agent's result. What bounds the spend is
 yours: the monthly budget, each provider's limit and each role's allowed models.
 
 See also [Usage and budgets](../money/usage.md).

@@ -270,7 +270,7 @@ KOLONİ's own words, as they appear on screen.
 : An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
   opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
   itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
-  next answer. Nothing asks you before one opens (0.2.1): its row says its role, its model and who picked it.
+  next answer. Nothing asks you before one opens (0.2.1): its window's Details say its model and who picked it.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its

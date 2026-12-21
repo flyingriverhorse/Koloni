@@ -294,7 +294,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   paid per token - KOLONİ's move of an agent there (its first model had no room) or the Orchestrator's pick of one.
   What you lose: you are no longer asked before an agent runs on a provider paid per token. Your [monthly
   budget](../money/usage.md), each provider's limits and each role's allowed models and tiers are what bound it -
-  set them if you rely on the card; the agent's row says "… is paid per token, … is not" before the reason, and the
+  set them if you rely on the card; the agent's window (**Details**) says "… is paid per token, … is not" before the reason, and the
   Orchestrator is told the same with the agent's result. Settings › When you're asked › **Opening a sub-agent**
   (`app_settings.spawn_approval`) is dropped by migration 0237; a page left open from before that saves it is
   refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
