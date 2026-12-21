@@ -37,9 +37,11 @@ From the top:
 - **What waits for your word**: a honey box, only while an agent's proposal waits for you
   ([Who writes what](#who-writes-what)).
 - At the left, **Facts** (the core) and **Notes** (the journal), and under them **History**, folded.
-- At the right, **Your words**: your preferences, this project's rules and its Project notes, set apart
-  from what agents wrote. Only you write them. Under them, which other projects' memory **Search deeper**
-  and **Recall** also look in, with **Change** ([the Project page](use/project-page.md#memory)).
+- At the right, **Your words** groups your preferences, this project's rules and its Project notes.
+  The Orchestrator can add preferences from the chat automatically. Agents see them separately until
+  you confirm them with **Keep as mine**. Adding a suggested project rule always takes your approval.
+  Below, **Change** lets you choose which other projects **Search deeper** and **Recall** can search
+  ([the Project page](use/project-page.md#memory)).
 
 ### The cells
 
@@ -108,9 +110,9 @@ The strip at the top of the page says them, one line each:
 
 1. **Given at the start**: your preferences and rules, to every agent; the Project notes, to the
    Orchestrator; a fact, when the work names its subject.
-   - **Your words** are "Said to every agent, always": your preferences and the project's rules are put
-     in every agent's briefing. The Orchestrator is also given the [Project notes](#project-notes), in every
-     answer.
+   - Every agent sees your preferences and this project's rules. Full auto's judge gets saved
+     project rules and only the preferences you confirm. The Orchestrator also receives the
+     [Project notes](#project-notes) in every answer.
    - **Facts** are "Given to an agent when its work names the subject." When every word of a fact's
      subject appears in the agent's task, the fact is given to it. The agent is also told how many other
      facts exist, so it can look them up. A fact whose subject is too general to match is only found by
