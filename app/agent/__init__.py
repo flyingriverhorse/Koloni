@@ -3848,7 +3848,12 @@ class AgentRunner(
         if standing_asks(standing) and copy is None and ws.granted is None:  # (a CLI's: judged)
             fact = context_fact("steering", STEERS, names=[str(standing)])
             await self._judged(
-                ctx, call_id, name, self._tool_shown(ctx, name, planned.path, args), [fact]
+                ctx,
+                call_id,
+                name,
+                self._tool_shown(ctx, name, planned.path, args),
+                [fact],
+                args=args,
             )
         with self._factory() as session:
             change = FileChange(

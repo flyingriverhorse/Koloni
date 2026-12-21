@@ -422,7 +422,12 @@ def prompt(
     line on the `kind` of place (`PLACES`) and what KOLONİ found (`facts`, in the command judge's
     block: `risk_judge.facts_block`; none - a measured case's request as it was)."""
     cut = risk_judge.EARLIER_CHARS
-    earlier = [one if len(one) <= cut else f"{one[:cut]} …cut" for one in earlier]
+    # (NEL, U+2028 and the like a reader may break a line at: spaces, as the command judge's
+    # prompt has them - `risk_judge._flat`)
+    earlier = [risk_judge._flat(one if len(one) <= cut else f"{one[:cut]} …cut") for one in earlier]
+    read = {
+        key: risk_judge._flat(one) if isinstance(one, str) else one for key, one in read.items()
+    }
     return ASKED.format(
         sections=judge.sections(said),
         earlier=json.dumps(earlier, ensure_ascii=False) if earlier else "(none)",

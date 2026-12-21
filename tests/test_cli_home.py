@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from app.shell.commands import names_standing
-from app.workspace import CLI_HOME_FACT, CliHome, Workspace, WorkspaceError
+from app.workspace import CLI_HOME_FACT, CLI_HOME_WRITE, CliHome, Workspace, WorkspaceError
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_folders import start
@@ -26,6 +26,7 @@ from tests.test_outside_folders_scenarios import (
 from tests.test_plain_chat_scenarios import plain, say
 
 FACT = CLI_HOME_FACT.format(cli="Codex")
+WRITE_FACT = CLI_HOME_WRITE.format(cli="Codex")  # (a write: nothing of it is shown)
 KEY = "sk-e2e1234567890abcdefghij"
 NEVER = [
     ".codex/auth.json",
@@ -79,7 +80,7 @@ def test_a_write_there_is_judged_once_told_what_it_is(
     cid, run_id = start(client, project(client, project_dir))
     snap = wait_run(client, cid, run_id)
     (prompt,) = prompts(judge)  # (one judgement: outside, and that CLI's settings)
-    assert f"- {FACT}\n" in prompt and "it names a path outside the project" in prompt
+    assert f"- {WRITE_FACT}\n" in prompt and "it names a path outside the project" in prompt
     held = config.read_text(encoding="utf-8")
     assert held == ("model = 'n'\n" if verdict == "fine" else "model = 'o'\n")
     assert snap["tool_calls"][0]["status"] == ("succeeded" if verdict == "fine" else "denied")

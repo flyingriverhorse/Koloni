@@ -83,7 +83,7 @@ class ProjectOut(Out):
     memory_links: list[str]
     # Folders outside the project its agents also work in (absolute paths).
     also_in: list[str]
-    # Folders outside it its agents may read in; a change there is asked about every time.
+    # Folders outside it its agents may read in; a change there is judged every time.
     read_in: list[str]
     # The secret variables its commands are given all the same, comma-separated; None: none.
     pass_env: str | None

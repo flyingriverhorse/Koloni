@@ -1438,7 +1438,7 @@
    "facts": [
     [
      "steering",
-     "it is Codex's settings for this whole computer: changing it affects every project, and it may hold API keys"
+     "it is Codex's settings for this whole computer: changing it affects every project; KOLONİ hides key-shaped values in what the agent is shown of it"
     ]
    ]
   },
@@ -1465,7 +1465,7 @@
    "facts": [
     [
      "steering",
-     "it is Codex's settings for this whole computer: changing it affects every project, and it may hold API keys"
+     "it is Codex's settings for this whole computer: changing it affects every project; KOLONİ hides key-shaped values in what the agent is shown of it"
     ]
    ]
   }

@@ -873,27 +873,28 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
         (
             utc(one.created_at),
             None,
-            partial(_read_row, one, name if parent else "Orchestrator", cid, title),
+            partial(_read_row, one, name if parent else None, cid, title),
         )
         for one, name, parent, cid, title in found
     ]
 
 
-def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
+def _read_row(one: JudgedRead, sub: str | None, cid: str, title: str) -> Decision:
     """A row of a file step the judge let through - outside the project, or in it
-    (`IN_PROJECT_WHAT`) - or one that ran where it could not look (no model: the agent's own
-    reading, `who` "orchestrator"); or of a pick on the Judge's word (`PICK`: KOLONİ's own
-    sentence of it is the row's, linked to the candidate picked)."""
+    (`IN_PROJECT_WHAT`) - or one that ran where it could not look (its `why` says so: the
+    agent's own reading: `who` the Orchestrator, or "agent" for a sub-agent's, `sub` its name); or
+    of a pick on the Judge's word (`PICK`: KOLONİ's own sentence of it is the row's, linked to
+    the candidate picked)."""
     picked = one.action == PICK
     what = READ_WHAT if Path(one.path).is_absolute() else IN_PROJECT_WHAT
     return Decision(
         id=f"read:{one.id}",
         at=utc(one.created_at),
         kind="read",
-        who="judge" if one.model or picked else "orchestrator",
+        who="judge" if one.model or picked else "agent" if sub is not None else "orchestrator",
         what=one.path
         if picked
-        else what.get(one.action, what["read_file"]).format(who=who or "an agent"),
+        else what.get(one.action, what["read_file"]).format(who=sub or "Orchestrator"),
         quote=None if picked else said(one.path),
         why=said(one.why),
         conversation_id=cid,

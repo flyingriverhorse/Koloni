@@ -138,10 +138,11 @@ class CliHome(WorkspaceError):
     def __init__(self, rel: str, real: Path, cli: str):
         super().__init__(
             f"{rel!r} is in {CLI_HOMES[cli]}'s own folder: read_file, write_file and edit_file "
-            "open one file there, each call on Full auto's judge's word"
+            "open one file there, each call put to Full auto's judge where it is on"
         )
         self.real = real
         self.fact = CLI_HOME_FACT.format(cli=CLI_HOMES[cli])
+        self.write_fact = CLI_HOME_WRITE.format(cli=CLI_HOMES[cli])
 
 
 # The CLIs' own folders in the home folder: still never a project, a listed
@@ -154,11 +155,9 @@ CLI_HOMES = {
     ".copilot": "GitHub Copilot",
     ".gemini": "Gemini and agy",
 }
-# What Full auto's judge is told of such a file (a "steering" fact: `OutsideMixin._outside`).
-CLI_HOME_FACT = (
-    "it is {cli}'s settings for this whole computer: changing it affects every project, and it "
-    "may hold API keys"
-)
+# What Full auto's judge is told of a write there, and of a read (a "steering" fact: `_outside`).
+CLI_HOME_WRITE = "it is {cli}'s settings for this whole computer: changing it affects every project"
+CLI_HOME_FACT = CLI_HOME_WRITE + "; KOLONİ hides key-shaped values in what the agent is shown of it"
 # Why such a folder is in `_places`: what the list of places never opened says of it too.
 CLI_PLACE = "it is {cli}'s settings for this whole computer: a file there is judged"
 CLI_PLACES = {CLI_PLACE.format(cli=cli): name for name, cli in CLI_HOMES.items()}
@@ -202,6 +201,12 @@ CLI_NEVER = {
 # Any other login, token or account file, or a session's or history's record, by its name.
 CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*", re.DOTALL)
 CLI_NEVER_WHY = "it is a CLI's login or a record of its past conversations"
+# Logins kept right in a home folder, and their copies (`.netrc.bak`): never opened (0.2.1).
+HOME_LOGINS = re.compile(
+    r"(\.claude\.json|\.vault-token|[._]netrc|\.git-credentials|\.npmrc|\.pypirc|\.pgpass"
+    r"|\.my\.cnf|\.xauthority|\.iceauthority|\.terraformrc|\.boto|\.s3cfg|\.dockercfg"
+    r"|\.credentials(\.json)?|\.authinfo(\.gpg)?)([.~_-].*)?"
+)
 
 
 def _cli_home(path: Path) -> tuple[str, tuple[str, ...]] | None:
@@ -335,8 +340,7 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
     home, (wsl, appdata, localdata, _runtime, system_root, *programs) = Path(home_name), environ
     secret = "it holds the user's settings and secrets"
     places = [(home / name, CLI_PLACE.format(cli=cli)) for name, cli in CLI_HOMES.items()]
-    # (Claude Code's own state, its sign-in's account with it: right in the home, otherwise judged)
-    places.append((home / ".claude.json", CLI_NEVER_WHY))
+    places.append((home / ".claude.json", CLI_NEVER_WHY))  # (its copies: `HOME_LOGINS`)
     places += [(home / name, secret) for name in HOME_SECRETS]
     roaming = Path(appdata or home / "AppData/Roaming")
     places += [(roaming / "agent-grid", secret), (roaming / "GitHub CLI", secret)]
@@ -430,6 +434,14 @@ def _cased(path: PurePath) -> PurePath:
     return path
 
 
+def _home_login(cased: PurePath) -> str | None:
+    """Why a login's file right in the home folder (`HOME_LOGINS`) is never opened; else None."""
+    name = _name(cased.name)
+    if HOME_LOGINS.fullmatch(name) and cased.parent in {_cased(_home()), _cased(Path.home())}:
+        return CLI_NEVER_WHY if name.startswith(".claude.json") else "it is a secret"
+    return None
+
+
 def never(path: Path, system: bool = False) -> str | None:
     """Why KOLONİ never opens this absolute path, or None: in such a place, or a folder
     that holds one (the home folder itself, say). (On Windows and macOS paths compare in
@@ -441,6 +453,8 @@ def never(path: Path, system: bool = False) -> str | None:
     if _drive_root(path):  # (first: it holds the user's places too)
         return "it is a drive's root"
     cased = _cased(path)
+    if login := _home_login(cased):
+        return login
     for place, why in _never_places():
         if system and why == SYSTEM:
             continue
@@ -503,7 +517,7 @@ def opened(raw: str, judged: bool = False) -> Path:
     return real
 
 
-def _kept_out(path: Path) -> str | None:
+def _kept_out(path: Path, system: bool = False) -> str | None:
     """Why a folder is on no list of folders to work in, and a path in a listed one is not opened.
     A network path, a place KOLONİ never opens or a path in one, the home folder or one holding
     it, a drive's root, one holding the user's or the system's places. One holding only KOLONİ's
@@ -512,10 +526,13 @@ def _kept_out(path: Path) -> str | None:
     if str(path).startswith(NETWORK) or _drive_root(path):
         return never(path)
     cased = _cased(path)
-    for place, why in _never_places():
+    if login := _home_login(cased):
+        return login
+    places = [(place, why) for place, why in _never_places() if not (system and why == SYSTEM)]
+    for place, why in places:
         if cased.is_relative_to(_cased(place)):
             return why
-    for place, why in _never_places():
+    for place, why in places:
         if _cased(place).is_relative_to(cased) and why not in (OWN_RECORD, OWN_CODE):
             return f"it holds {place}, which KOLONİ never opens"
     if any(_cased(home).is_relative_to(cased) for home in (_home(), Path.home())):
@@ -606,9 +623,10 @@ def named_folders(text: str) -> list[Path]:
 
 
 def for_change(root: str | Path, path: str) -> "Workspace":
-    """Where a recorded change is: the project, or - for a file outside it, on record by
-    its full path - that file's folder too."""
-    return Workspace(root, also=[Path(path).parent] if Path(path).is_absolute() else [])
+    """Where a recorded change is: the project, or - for a file outside it, by its full path - its
+    folder too, as the file tools saw it (`judged`: a place never opened stays shut)."""
+    outside = [Path(path).parent] if Path(path).is_absolute() else []
+    return Workspace(root, also=outside, judged=True)
 
 
 def _as_written(rel: str) -> None:
@@ -796,7 +814,7 @@ class Workspace:
                 child.name in SKIP_DIRS
                 or self.koloni_s(child)
                 or not self.is_own(child)
-                and (_kept_out(child) or is_secret(str(child)))
+                and (_kept_out(child, self.judged) or is_secret(str(child)))
             ):
                 continue
             if child.is_dir():
@@ -902,6 +920,7 @@ class Workspace:
                 "root": str(self.root),
                 "links": {at: str(to) for at, to in self.links.items()},
                 "also": [str(folder) for folder in self.also],
+                "judged": self.judged,
                 "pattern": pattern,
                 "rel": rel,
                 "glob": glob,
@@ -1029,7 +1048,9 @@ class Workspace:
                 or (
                     not self.is_own(child)
                     and (
-                        _kept_out(child) or is_secret(str(child)) or _name(child.name) == ".koloni"
+                        _kept_out(child, self.judged)
+                        or is_secret(str(child))
+                        or _name(child.name) == ".koloni"
                     )
                 )
                 or own
@@ -1475,24 +1496,3 @@ def unified_diff(
     added = sum(1 for line in body if line.startswith("+"))
     removed = sum(1 for line in body if line.startswith("-"))
     return "\n".join(lines), added, removed
-
-
-def _search_apart() -> None:
-    """The process a search is made in (`Workspace.search`): what to look for comes in,
-    as JSON, and what was found - or why nothing could be - goes out."""
-    asked = json.loads(sys.stdin.buffer.read())
-    ws = Workspace(
-        asked["root"],
-        {at: Path(to) for at, to in asked["links"].items()},
-        [Path(folder) for folder in asked["also"]],
-    )
-    try:
-        matches, truncated, secrets, big = ws._search_here(
-            asked["pattern"], asked["rel"], asked["glob"]
-        )
-        said: dict = {"matches": matches, "truncated": truncated, "secrets": secrets, "big": big}
-    except WorkspaceError as exc:
-        said = {"error": str(exc)}
-    except OSError as exc:
-        said = {"error": f"file system error: {exc.strerror or exc}"}
-    sys.stdout.buffer.write(json.dumps(said).encode())

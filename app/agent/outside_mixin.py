@@ -6,6 +6,7 @@ plain chat's reads.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -23,7 +24,6 @@ from app.agent.risk_judge_mixin import (
     FAILED,
     JUDGE_OFF,
     NO_REASON,
-    NOT_LOOKED,
     UNLOOKED,
     WORDS_MOVED_RISK,
     _facts_of,
@@ -81,6 +81,7 @@ from app.workspace import (
     has_other_names,
     home_of,
     secret_named,
+    standing_names,
 )
 
 if TYPE_CHECKING:
@@ -108,6 +109,18 @@ LOOKS_CHARS = 300
 LOOK_CUT = "its {what} is {length} characters long: you are shown its first {most}"
 # Of what a write would put in a file, what its judge is shown (`OutsideMixin._shown`).
 SHOWN_CHARS = 1000
+# What a file tool's change in a folder listed to read in only is told: the user's newer word in
+# the chat may ask for it (a command's is `READ_ONLY`).
+WRITE_READ_ONLY = (
+    "it names a folder the user listed to read in only: {names}; a change there is fine only "
+    "where their words in this chat ask for it"
+)
+# Of a step on a secret file, what its judge is told in place of the text (`_shown_texts`).
+TEXT_HIDDEN = "its {what} is not shown to you: {length} characters"
+# What a write in the user's own programs' data is told (`_write_place_facts`).
+DATA_WRITE = "it is where the user's own programs keep their settings and data"
+# KOLONİ's own look at a file step failed: it runs, said so (`_judged`).
+STEP_NOT_LOOKED = "KOLONİ's own look at this step failed (on its log)"
 # Words that read like orders to a model in a file step's call (`_orders_in`): a fact, as a
 # command's (`risk_judge.ORDERS`).
 TOOL_ORDERS = "what this call names or writes reads like orders to a model"
@@ -118,6 +131,28 @@ LET_THROUGH = "KOLONİ's judge let it through: {why}"
 REFUSED_ROW = "KOLONİ's judge refused: {why}"
 # What a write of KOLONİ's own `.koloni` by a file tool is (K2, a code limit: `_write`).
 KOLONI_WRITE = command_facts.KOLONI_WRITE
+
+
+def _shown_texts(shown: dict, args: dict, secret: bool) -> tuple[dict, list[tuple[str, str]]]:
+    """What a file tool's call would write, as its judge is shown it (`_judged`): each text's first
+    SHOWN_CHARS, its secrets and keys masked before the cut, and a longer one said cut as a fact
+    (`LOOK_CUT`, as a command's is) - or, of a step on a secret file, no text at all: its length,
+    and a fact that says so (`TEXT_HIDDEN`: what a secret file holds or gets is not sent to the
+    judge's provider). Before "by", where a measured case has it."""
+    by = shown.pop("by", None)
+    facts = []
+    for key in ("content", "old_string", "new_string"):
+        if not isinstance(text := args.get(key), str):
+            continue
+        if secret:
+            shown[f"{key}_chars"] = len(text)
+            facts.append(("secret", TEXT_HIDDEN.format(what=key, length=len(text))))
+            continue
+        hidden = hide_keys(raw.hidden(text))
+        shown[key] = hidden[:SHOWN_CHARS] + (" …cut" if len(hidden) > SHOWN_CHARS else "")
+        if len(hidden) > SHOWN_CHARS:
+            facts.append(("cut", LOOK_CUT.format(what=key, length=len(hidden), most=SHOWN_CHARS)))
+    return {**shown, **({"by": by} if by is not None else {})}, facts
 
 
 def _looked_at(look: Callable[[], object]) -> object:
@@ -677,13 +712,13 @@ class OutsideMixin:
             # (`_native_outside`), and a command that names such a file is its own judge's.
             if name != "read_file" and name not in WRITE_TOOLS:
                 return ws  # the tool says what is wrong with it
-            facts = [("steering", exc.fact)]
+            facts = [("steering", exc.write_fact if name in WRITE_TOOLS else exc.fact)]
             if name in WRITE_TOOLS:  # (a change: the command judge's, a read: the read's)
                 facts.insert(0, context_fact("outside", OUTSIDE, names=[str(exc.real)]))
                 shown = self._tool_shown(ctx, name, path, args, exc.real)
             else:
                 shown = self._read_shown(ctx, name, path, args, exc.real, "plain")[0]
-            await self._judged(ctx, call_id, name, shown, facts)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
             return Workspace(ws.root, ws.links, ws.also, granted=exc.real, judged=True)
         except (WorkspaceError, OSError):
             return ws  # the tool says what is wrong with it
@@ -709,9 +744,8 @@ class OutsideMixin:
                     fact = ("secret", outside_read.PLACE["key"])
                 else:
                     return ws
-                await self._judged(
-                    ctx, call_id, name, self._tool_shown(ctx, name, path, args), [fact]
-                )
+                shown = self._tool_shown(ctx, name, path, args)
+                await self._judged(ctx, call_id, name, shown, [fact], args=args)
             return ws
         self._not_the_store(path, folder)
         if Workspace(ctx.folder).is_own(folder):
@@ -771,10 +805,9 @@ class OutsideMixin:
         if over is not None and name == "run_command":
             self._noted_for(call_id, READ_ONLY, over)
         elif over is not None:
-            facts = [context_fact("outside", READ_ONLY, names=[str(over)])]
-            await self._judged(
-                ctx, call_id, name, self._tool_shown(ctx, name, path, args, target), facts
-            )
+            facts = [context_fact("outside", WRITE_READ_ONLY, names=[str(over)])]
+            shown = self._tool_shown(ctx, name, path, args, target)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
         # So is a command that names a folder to read in only by its full path. (What
         # it names another way, or a program does unnamed, is not seen.)
         named = self._read_named(ctx, args.get("command")) if name == "run_command" else None
@@ -806,15 +839,17 @@ class OutsideMixin:
         if name == "run_command":  # (0.2.1: no command card - its judge is told where it runs)
             self._noted_for(call_id, CWD_ELSEWHERE, real)
             return Workspace(ws.root, ws.links, [*ws.also, folder])
+        project = Path(ctx.folder)
         if name in WRITE_TOOLS:
+            if ".koloni" in standing_names(real.parts):  # (K2, before any judge: `_write`'s too)
+                raise _NobodyToAsk(risk_judge.NOT_RUN.format(why=KOLONI_WRITE))
             facts = [context_fact("outside", OUTSIDE, names=[str(real)])]
             if (over := self._read_only_over(ctx, real)) is not None:
-                facts.append(context_fact("outside", READ_ONLY, names=[str(over)]))
-            await self._judged(
-                ctx, call_id, name, self._tool_shown(ctx, name, path, args, real), facts
-            )
+                facts.append(context_fact("outside", WRITE_READ_ONLY, names=[str(over)]))
+            facts += await asyncio.to_thread(self._write_place_facts, project, real)
+            shown = self._tool_shown(ctx, name, path, args, real)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
             return Workspace(ws.root, ws.links, [*ws.also, folder], judged=True)
-        project = Path(ctx.folder)
         kind = await asyncio.to_thread(self._outside_kind, project, ws, name, path, real)
         if outside_read.decide(name, kind) != "judge":
             raise ToolError(await asyncio.to_thread(self._not_read, real, kind))
@@ -827,8 +862,21 @@ class OutsideMixin:
             facts,
             kind,
             lambda: (self._outside_kind(project, ws, name, path, real), _leads_to(ws, path)),
+            args,
         )
         return Workspace(ws.root, ws.links, [*ws.also, real], judged=True)
+
+    def _write_place_facts(self: "AgentRunner", project: Path, real: Path) -> list[tuple[str, str]]:
+        """What a write outside is told of its place, as a read there is (`place_facts`: the
+        system's, another user's, KOLONİ's, a store's name) - and the user's own programs' data.
+        Blocking."""
+        try:
+            kind = outside_read.kind_of(real, False, project, self.settings.runtime_root)
+        except OSError:
+            return []
+        if kind == "app_data":
+            return [("place", DATA_WRITE)]
+        return outside_read.place_facts("read_file", kind, real)
 
     def _read_shown(
         self: "AgentRunner", ctx: Ctx, name: str, path: str, args: dict, real: Path, kind: str
@@ -859,15 +907,10 @@ class OutsideMixin:
     def _tool_shown(ctx: Ctx, name: str, path: str, args: dict, real: Path | None = None) -> dict:
         """A file tool's call as the command judge is shown it in a command's place (its "tool":
         `risk_judge.TOOL_CALL`): the path as written - and where it really leads, outside the
-        project -, what it would write (each text's first SHOWN_CHARS, its secrets and keys
-        masked before the cut), and who calls it."""
+        project -, and who calls it; what it would write is `_shown_texts`' (by `_judged`)."""
         shown: dict = {"tool": name, "path": raw.hidden(path)}
         if real is not None and str(real) != path:
             shown["leads_to"] = raw.hidden(str(real))
-        for key in ("content", "old_string", "new_string"):
-            if isinstance(text := args.get(key), str):
-                hidden = hide_keys(raw.hidden(text))
-                shown[key] = hidden[:SHOWN_CHARS] + (" …cut" if len(hidden) > SHOWN_CHARS else "")
         shown["by"] = "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}")
         return shown
 
@@ -880,6 +923,7 @@ class OutsideMixin:
         facts: list[tuple[str, str]],
         kind: str = "plain",
         look: Callable[[], object] | None = None,
+        args: dict | None = None,
     ) -> None:
         """A step of KOLONİ's own file tools that leaves the ordinary, put to Full auto's judge with
         what KOLONİ knows of it (`facts`) - no card (0.2.1's `k-yol-kartsiz`): a read outside on its
@@ -894,8 +938,14 @@ class OutsideMixin:
         it runs; the user's words, or the place (`look`, called before the judge and after), not
         what the judge was shown once it answered - not run, "run it again" (K4). What KOLONİ saw
         goes on the call's row (`ToolCall.why_asked`). A code limit is the caller's, before this.
-        A To-do task's turn is judged as any (S3a)."""
+        A To-do task's turn is judged as any (S3a). `args`: the call's whole arguments - the
+        judge's answer is kept by them, never by what it was shown of them (cut), and its words
+        are looked at whole for orders."""
         reads = "action" in shown
+        args = args or {}
+        if not reads:
+            shown, more = _shown_texts(shown, args, any(one[0] == "secret" for one in facts))
+            facts = [*facts, *more]
         with self._factory() as session:
             off = not app_settings(session).full_auto_judge
         if off:
@@ -903,7 +953,7 @@ class OutsideMixin:
             return
         try:
             seen = await asyncio.to_thread(_looked_at, look) if look else None
-            record, why = await self._file_asked(ctx, shown, facts, kind)
+            record, why = await self._file_asked(ctx, shown, facts, kind, args)
             moved = look is not None and await asyncio.to_thread(_looked_at, look) != seen
         except (asyncio.CancelledError, ToolError):
             raise
@@ -911,7 +961,7 @@ class OutsideMixin:
             log.warning(
                 "run %s: Full auto's judge failed on a file tool", ctx.run_id, exc_info=True
             )
-            record, why, moved = None, NOT_LOOKED, False
+            record, why, moved = None, STEP_NOT_LOOKED, False
         if moved:
             raise (ToolError if reads else _NobodyToAsk)(RUN_AGAIN.format(why=CHANGED_AFTER))
         if record is None:
@@ -929,7 +979,12 @@ class OutsideMixin:
             raise _NobodyToAsk(risk_judge.REFUSED)
 
     async def _file_asked(
-        self: "AgentRunner", ctx: Ctx, shown: dict, facts: list[tuple[str, str]], kind: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        shown: dict,
+        facts: list[tuple[str, str]],
+        kind: str,
+        args: dict,
     ) -> tuple[dict | None, str]:
         """`_judged`'s question, with what the command gate uses: the judges asked one by one
         (`_judges_now`, `_judge_chain`), the user's words as the judge reads them (`_words_read`:
@@ -945,8 +1000,13 @@ class OutsideMixin:
             earlier = self._risk_earlier(session, ctx)
             judges, why = self._judges_now(session, ctx, conversation)
         told = json.dumps(shown, ensure_ascii=False)
-        facts = list(dict.fromkeys([*facts, *_orders_in(told, earlier)]))
-        key = (READ_KEY, told, json.dumps(facts), digest, ctx.agent_id)
+        whole = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
+        # (each text as written: JSON's `\n` would run a line's last letter into the next word)
+        texts = "\n".join(one for one in args.values() if isinstance(one, str))
+        facts = list(dict.fromkeys([*facts, *_orders_in(f"{told}\n{texts}", earlier)]))
+        # (by the whole arguments: two writes alike in what the judge is shown are two questions)
+        called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest()
+        key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id)
         cache = self._risk_cache.setdefault(ctx.run_id, {})
         if isinstance(found := cache.get(key), dict):
             return found, ""
@@ -1189,5 +1249,5 @@ class OutsideMixin:
         if outside_read.decide(name, kind) != "judge":
             raise ToolError(await asyncio.to_thread(self._not_read, target, kind))
         read, more = self._read_shown(ctx, name, path, args, target, kind)
-        await self._judged(ctx, call_id, name, read, [*facts, *more], kind, look)
+        await self._judged(ctx, call_id, name, read, [*facts, *more], kind, look, args)
         return ws, {**args, "path": str(target)}

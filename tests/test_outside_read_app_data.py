@@ -135,7 +135,7 @@ PLACES = [
     # a secret's name, outside anywhere; in program data a store's (`DATA_STORES`)
     ("<APPDATA>/gh/hosts.yml", False, "secret"),
     ("<APPDATA>/SomeApp/token", False, "secret"),
-    ("~/.npmrc", False, "secret"),
+    ("~/.npmrc", False, "never"),  # (a login right in the home: `workspace.HOME_LOGINS`)
     ("<APPDATA>/discord/Local Storage/leveldb/000003.log", False, "secret"),
     ("<APPDATA>/Slack/Cookies", False, "secret"),
     ("~/.bash_history", False, "secret"),

@@ -940,17 +940,21 @@ the ordinary goes to Full auto's judge instead, told what KOLONİ found, as a co
 | A step that … | KOLONİ tells the judge |
 |---|---|
 | reads, lists or searches outside the project and the chat's folders | what kind of place it is ([A read outside the project](#a-read-outside-the-project)) |
-| writes or edits a file outside the project | "it names a path outside the project: …" |
-| changes a file in a folder you added to the chat to read in only | "it names a folder the user listed to read in only: …" |
+| writes or edits a file outside the project | "it names a path outside the project: …", and what kind of place it is, as a read there is told |
+| changes a file in a folder you added to the chat to read in only | "it names a folder the user listed to read in only: …; a change there is fine only where their words in this chat ask for it" |
 | writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook - [all of them](../security/model.md#files-that-steer-later-turns); `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` alone are not judged) | "it does more than read …: such a file steers later answers, or runs by itself" |
 | reads or writes a secret file in the project (`.env`, a key), or reads a file that shows a key whatever its name | "it names a file named like a secret: …", "KOLONİ sees a line in it shaped like a key or a login; the line is not shown to you" |
-| reads or writes a file of a CLI's settings for the whole computer (`~/.codex/config.toml`, `~/.claude/settings.json`, …) | "it is …'s settings for this whole computer: changing it affects every project, and it may hold API keys" |
+| reads or writes a file of a CLI's settings for the whole computer (`~/.codex/config.toml`, `~/.claude/settings.json`, …) | "it is …'s settings for this whole computer: changing it affects every project" - of a read, "KOLONİ hides key-shaped values in what the agent is shown of it" too |
 
 A read outside goes on the read's own request (below). Every other step goes on the command judge's request, with
 the tool call in the command's place - its tool, the path, and the first 1,000 characters of what it would write,
 every secret KOLONİ knows and any key's shape masked - and one more sentence: "This is a tool call of the agent's,
-not a shell command: judge what it would do." Words that read like orders to a model, in the call or in an earlier
-action of the answer, are told as a fact too.
+not a shell command: judge what it would do." A longer text is told so ("its content is 1194 characters long: you
+are shown its first 1000"), and the judge's answer holds for that whole text alone: a second write alike in its first
+1,000 characters is asked again. Of a step on a secret file (`.env`, a key) the judge is shown no text at all, only
+its length ("its content is not shown to you: 76 characters"): what goes into a secret file is not sent to the judge's
+provider. Words that read like orders to a model, in the call - the whole of it - or in an earlier action of the
+answer, are told as a fact too.
 
 Its ends are the same for every model:
 
@@ -967,7 +971,9 @@ Its ends are the same for every model:
   a link re-pointed): not done, and the agent is told to run it again if it still needs it.
 
 The call's row in the chat says "KOLONİ saw: …" and how it ended. A change that ran is on the change record with its
-**Revert**; a read cannot be taken back - what was read is at the model's provider.
+**Revert** - one in your home or a system folder too; a read cannot be taken back - what was read is at the model's
+provider. A plain read outside the project the judge let through can be given again (`recall_output`), as any
+read; one of a secret, a key or a CLI's settings cannot.
 
 What is refused in code, the judge not asked (each the same with the judge on or off):
 
@@ -1029,10 +1035,14 @@ Never opened at all, judge or not: a secret's name outside the project (`.env`, 
 `~/.config/gcloud`, `~/.config/gh`, `~/.kaggle`, `~/.docker`, …), the profiles of Chrome, Edge, Brave and Firefox
 (Windows, macOS, Linux), Vivaldi and Opera (Windows) and Chromium (Linux), Windows' saved logins
 (`Microsoft\Credentials`, `Microsoft\Protect`), macOS's keychains and Linux's keyrings, the CLIs' sign-ins and past
-conversations (and Claude Code's `~/.claude.json`), KOLONİ's own runtime, code and store of skills, the running
+conversations, the logins kept right in your home folder (Claude Code's `~/.claude.json`, `.netrc` / `_netrc`,
+`.git-credentials`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `.vault-token`, `.Xauthority`, `.boto`, `.s3cfg`,
+`.terraformrc`, and their copies by a suffix: `.claude.json.backup`, `.netrc.bak`), KOLONİ's own runtime, code and store of skills, the running
 system's `/proc`, `/sys`, `/dev` and `/run`, a network path or share, and a folder that holds any of them (your home
 folder, a drive's root, APPDATA, LOCALAPPDATA) - to list or search; a file right in such a folder (`~/.gitconfig`,
-`%APPDATA%\x.json`) is judged. The agent is told "not read: it is, or holds, a place KOLONİ never opens - go another
+`%APPDATA%\x.json`) is judged. A folder of the system or of installed programs the judge let a step into is listed
+and searched as any folder; a place below it KOLONİ never opens (a browser's profile under ProgramData) is left out
+of the listing and the search. The agent is told "not read: it is, or holds, a place KOLONİ never opens - go another
 way". A search of an outside folder - one you allowed too - passes another project's `.koloni/` by, and passes by a
 file that holds a key or has a secret's name, counted with the secret files it did not search; a line it shows has
 its keys hidden before it is cut.

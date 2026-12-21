@@ -32,7 +32,8 @@ class Decision(BaseModel):
     id: str  # "<kind>:<record id>"
     at: datetime
     kind: Literal["answer", "command", "task", "spawn", "noted", "read", "unasked", "take_in"]
-    who: Literal["orchestrator", "judge", "your_words"]
+    # "agent": a sub-agent's own step, run where KOLONİ's judge could not look (`what` names it).
+    who: Literal["orchestrator", "judge", "your_words", "agent"]
     what: str
     # The question, the command or the task's title.
     quote: str | None

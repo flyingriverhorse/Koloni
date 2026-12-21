@@ -90,7 +90,7 @@ test('a secret file in the project is asked for with the reason the backend give
 // (0.2.1's k-yol-kartsiz: KOLONİ's own file tools ask Full auto's judge, no card - their row says what KOLONİ saw)
 test('a file step the judge was asked of says on its row what KOLONİ saw, and how it ended', () => {
   const saw =
-    "KOLONİ saw: it is Codex's settings for this whole computer: changing it affects every project, and it may hold API keys. KOLONİ's judge let it through: The user asked for it."
+    "KOLONİ saw: it is Codex's settings for this whole computer: changing it affects every project. KOLONİ's judge let it through: The user asked for it."
   const state = convState({
     runs: [run('r', 'completed')],
     agents: [agent('r', 'completed', { name: 'Lead' })],
