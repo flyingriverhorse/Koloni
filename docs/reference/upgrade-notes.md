@@ -90,11 +90,17 @@ with web access off, a change of `.koloni/`, a path inside KOLONİ's own data, s
 may stop KOLONİ itself. A delete of the whole folder or of git's ignored files is the judge's, told it takes `.koloni/`
 with it
 ([What never runs](../use/permissions.md#what-never-runs)). If no Judge model can be asked on your machine (none
-chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. The **Always run**
-rules you made are kept and still let their very line by; no new one is made - see and remove them on the Project
-page › **Runs without asking**. A page left open from before that still runs or rejects a command's card is told to
+chosen, none in the Fast tier), every such command now runs unlooked-at - choose one in Settings. A page left open from before that still runs or rejects a command's card is told to
 reload. What this costs is said once, plainly, in [The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall).
 
+- **Breaking: your old Always run rules are gone.** The rules a chat kept with **Always run**, and the lines marked
+  **Don't ask about this line again here** on a judge's card, are dropped with the upgrade (migration 0240): those
+  commands go to Full auto's judge like any other - an ordinary one (tests, a build, a read) still runs unasked. The
+  Project page's **Runs without asking** lists each chat's requests and the project's sites only. A page left open
+  from before that removes a rule is told to reload.
+- **Background commands have no count of their own.** **Agents at the same time** no longer also caps how many
+  commands an agent runs in the background: each says its id, and **Stop**, its `stop_command` or the answer's end
+  stops it.
 - **Not done and its Allow and go on are gone.** What Full auto's judge refused, and the reads outside the project
   that were not read, are no longer a "Not done: N" row under **Decided for you** with **Allow and go on** / **Leave**:
   as in a Claude Code session, the refused command's row says why, the agent's answer says what was not done, and you
@@ -144,7 +150,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
       lists it as `koloni-…`.
 
     What such a project had given its agents comes along to this machine, besides each chat's permission level:
-    each chat's **Always run** rules, the sites you allowed, and a skill's leave to run its scripts without
+    the sites you allowed, and a skill's leave to run its scripts without
     asking. Look at those in the projects you wrote down before you work in them again. KOLONİ has no wall at
     Full auto: a command reaches whatever the account KOLONİ runs as can reach. A separate OS account, a
     virtual machine or KOLONİ's own Docker image narrows that; KOLONİ does not set it up or check it

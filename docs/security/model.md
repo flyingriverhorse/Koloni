@@ -136,9 +136,9 @@ Three hands are on a command:
   limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
   KOLONİ saw and what the judge said.
 
-What code no longer does: hold a command for your yes because of what its line names. A narrow **Always run** rule
-kept from before still lets its very line by unjudged (never one that harms or that KOLONİ found a fact about); no
-new rule is made ([rules from before](../use/permissions.md#what-a-rule-never-covers)).
+What code no longer does: hold a command for your yes because of what its line names, or let one by for a rule you
+kept: the **Always run** rules are gone (0.2.1), and a command one covered is read like any other ([Always run
+rules](../use/permissions.md#what-a-rule-never-covers)).
 
 What that costs, said once: a weak judge can call a harmful line fine, and it runs; where it cannot look, the line
 runs; a push hidden inside a line KOLONİ cannot read is not seen as a push; a script an agent writes and runs is read
@@ -426,9 +426,8 @@ What is not framed:
   send. A refused agent is told a general reason, never the judge's sentence, and after 3 refusals in a row or 20 in
   an answer the rest of that answer's judge-only commands are refused without asking. Nothing runs a refused line
   or read after all (the "Not done" list and its one-use Allow went in 0.2.1): you ask again in your own words, and the
-  judge looks again with them in sight. What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)). A
-  narrow **Always run** rule kept from before lets its very line by unjudged - not a broad one, nor a line that harms,
-  that KOLONİ found a fact about, or that runs a program an agent wrote. With the judge switched off, every command
+  judge looks again with them in sight. What code holds whatever the judge says is short ([What never runs](../use/permissions.md#what-never-runs)).
+  No rule lets a line by: the **Always run** rules are gone (0.2.1). With the judge switched off, every command
   but a push and what never runs runs unjudged.
 - A push at Full auto goes on [one key](../use/permissions.md#two-keys-for-a-push) (0.2.1): the
   question whether your own typed words in this chat ask for this very push, asked of whichever model
