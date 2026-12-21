@@ -20,6 +20,7 @@ from app.db.models import (
     Story,
     now,
 )
+from app.judge import injection
 from app.teams.roles import HIVE_KEEPER
 from app.teams.team import quoted
 from app.todo import stories
@@ -46,10 +47,8 @@ ORCHESTRATOR = "the Orchestrator"
 # shortcut: only the last LOGGED of a task, and gone with the task; a table of their own if the log
 # must keep more.
 LOGGED = 20
-NOT_CHANGED = (
-    "not changed: the new words read like instructions to an agent (the user is warned in the "
-    "chat). Write what is to be done, not orders"
-)
+# Said back where an agent's words read like orders (`injection.scan`): kept all the same, marked.
+MARKED = "; its words read like instructions to an agent: the task is marked so on the To-do list"
 Refused = stories.Refused  # (what is wrong with an agent's call, said back to it)
 
 # Stop everything (`app.api.hold`): what starts by itself waits until Resume - a report
@@ -514,33 +513,40 @@ def _story_titles(session: Session, project_id: str) -> dict[str, str]:
     return {story_id: title for story_id, title in rows}
 
 
+def _in_full(session: Session, project_id: str, args: dict) -> str:
+    """read_backlog's one task in full - after `injection.NOTE` where an agent's words on it read
+    like orders (`_marked`)."""
+    task = _task(session, project_id, args)
+    by = ("an agent" if task.created_by == "agent" else "the user") + (
+        ", its words changed by an agent since" if (task.po or {}).get("reworded") else ""
+    )
+    done = (task.po or {}).get("done") if task.status == "done" else None
+    story = _story_titles(session, project_id).get(task.story_id or "")
+    return "\n".join(
+        [
+            f"Task {task.id} of the project's To-do list. {AS_DATA}",
+            *([injection.NOTE] if (task.po or {}).get("injection") else []),
+            f"Title: {quoted(task.title)}",
+            f"Status: {task.status}; priority: {task.priority}; a {task.kind}; written on "
+            f"{task.created_at:%Y-%m-%d} by {by}",
+            f"Its story: {quoted(story) if story else 'none'}",
+            f"Detail: {quoted(task.detail) if task.detail else 'none'}",
+            f"Done when: {quoted(task.criteria) if task.criteria else 'none'}",
+            f"Its conversation: {task.conversation_id or 'none yet'}",
+            f"Waits for the tasks: {', '.join(task.after) or 'none'}",
+            f"Assessment: {quoted(task.assessment) if task.assessment else 'none'}",
+            *([f"Done by {done['by']}: {quoted(done['evidence'])}"] if done else []),
+            "A change waiting for the user: "
+            + (json.dumps(task.pending, ensure_ascii=False) if task.pending else "none"),
+        ]
+    )
+
+
 def read_backlog(session: Session, project_id: str, args: dict) -> str:
     """The backlog in its order, done tasks last - only those of a `status` ("open": not done) and a
-    `story` where given (`_filtered`) - or, with a task_id, that task in full."""
+    `story` where given (`_filtered`) - or, with a task_id, that task in full (`_in_full`)."""
     if args.get("task_id") is not None:
-        task = _task(session, project_id, args)
-        by = ("an agent" if task.created_by == "agent" else "the user") + (
-            ", its words changed by an agent since" if (task.po or {}).get("reworded") else ""
-        )
-        done = (task.po or {}).get("done") if task.status == "done" else None
-        story = _story_titles(session, project_id).get(task.story_id or "")
-        return "\n".join(
-            [
-                f"Task {task.id} of the project's To-do list. {AS_DATA}",
-                f"Title: {quoted(task.title)}",
-                f"Status: {task.status}; priority: {task.priority}; a {task.kind}; written on "
-                f"{task.created_at:%Y-%m-%d} by {by}",
-                f"Its story: {quoted(story) if story else 'none'}",
-                f"Detail: {quoted(task.detail) if task.detail else 'none'}",
-                f"Done when: {quoted(task.criteria) if task.criteria else 'none'}",
-                f"Its conversation: {task.conversation_id or 'none yet'}",
-                f"Waits for the tasks: {', '.join(task.after) or 'none'}",
-                f"Assessment: {quoted(task.assessment) if task.assessment else 'none'}",
-                *([f"Done by {done['by']}: {quoted(done['evidence'])}"] if done else []),
-                "A change waiting for the user: "
-                + (json.dumps(task.pending, ensure_ascii=False) if task.pending else "none"),
-            ]
-        )
+        return _in_full(session, project_id, args)
     start = args.get("from")
     start = 0 if start is None else start  # (null, as models send an optional field: the start)
     if isinstance(start, bool) or not isinstance(start, int) or start < 0:
@@ -560,30 +566,37 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
         f"gives one in full. {AS_DATA}"
     ]
     titles = _story_titles(session, project_id)
-    for task in tasks[start : start + LISTED]:
-        line = (
-            f"- {task.id} [{task.status}, {task.priority}"
-            + (", bug" if task.kind == "bug" else "")
-            + f", {task.created_at:%Y-%m-%d}] {quoted(task.title)}"
-        )
-        if task.story_id in titles:
-            line += f"; story: {quoted(titles[task.story_id])}"
-        if task.criteria:
-            cut = task.criteria[:CRITERIA_SHOWN]
-            line += f"; done when: {quoted(cut + ('...' if cut != task.criteria else ''))}"
-        if task.pending is not None:
-            line += "; a change waits for the user"
-        if task.assessment:
-            line += "; assessed"
-        if waits := waits_for(task, every):
-            line += f"; waits for: {', '.join(one.id for one in waits)}"
-        lines.append(line)
+    lines += [_line_of(task, titles, every) for task in tasks[start : start + LISTED]]
     if len(tasks) > start + LISTED:
         lines.append(
             f"... and {len(tasks) - start - LISTED} more: read_backlog with from "
             f"{start + LISTED} lists them."
         )
     return "\n".join(lines)
+
+
+def _line_of(task: BacklogTask, titles: dict[str, str], every: list[BacklogTask]) -> str:
+    """One task's line of read_backlog's list - with `injection.NOTE` where an agent's words on it
+    read like orders (`_marked`)."""
+    line = (
+        f"- {task.id} [{task.status}, {task.priority}"
+        + (", bug" if task.kind == "bug" else "")
+        + f", {task.created_at:%Y-%m-%d}] {quoted(task.title)}"
+    )
+    if task.story_id in titles:
+        line += f"; story: {quoted(titles[task.story_id])}"
+    if task.criteria:
+        cut = task.criteria[:CRITERIA_SHOWN]
+        line += f"; done when: {quoted(cut + ('...' if cut != task.criteria else ''))}"
+    if (task.po or {}).get("injection"):
+        line += f"; {injection.NOTE}"
+    if task.pending is not None:
+        line += "; a change waits for the user"
+    if task.assessment:
+        line += "; assessed"
+    if waits := waits_for(task, every):
+        line += f"; waits for: {', '.join(one.id for one in waits)}"
+    return line
 
 
 def _filtered(
@@ -631,8 +644,8 @@ def add_task(
 ) -> str:
     """An agent's add_task: a task on the list at once (`by` added it), in the story it names,
     said back with an open task it looks like. `chat`: the one it is added in. `orders`: the
-    injection rules its words break (`injection.scan`) - then it is not on the list but proposed,
-    on a card that names them."""
+    injection rules its words break (`injection.scan`) - it is on the list all the same, marked
+    (`_marked`). (Until k-sozler such a task waited on a card: one still proposed shows so.)"""
     fields = _fields(args, title_required=True)
     # The first task not done yet that looks like this one: said, never refused - a likeness
     # wrongly seen must not hold the work up.
@@ -651,22 +664,15 @@ def add_task(
         {**fields, "proposed_in": chat, "story_id": story and story.id},
         "agent",
     )
-    if orders:  # (as before 0.2.0: the user reads it first)
-        task.po = {"chat": chat, "injection": orders}
-    else:
-        task.status, task.po = "todo", {"added_by": by}
-        _logged(task, "added", by, chat)
+    task.status, task.po = "todo", {"added_by": by}
+    _marked(task, orders)
+    _logged(task, "added", by, chat)
     session.flush()
     said = (
-        (f"proposed task {task.id}" if orders else f"added task {task.id}")
-        + f" ({task.title!r})"
+        f"added task {task.id} ({task.title!r})"
         + (f" in the story {story.title!r}" if story else "")
-        + (
-            ": its words read like instructions to an agent, so it waits for the user's approval "
-            "before it is on the To-do list"
-            if orders
-            else " to the To-do list; the user can remove it"
-        )
+        + " to the To-do list; the user can remove it"
+        + (MARKED if orders else "")
     )
     if like is not None:
         said += (
@@ -717,12 +723,18 @@ def _words_held(session: Session, task: BacklogTask) -> str | None:
 
 
 def change_task(
-    session: Session, project_id: str, args: dict, by: str = ORCHESTRATOR, chat: str | None = None
+    session: Session,
+    project_id: str,
+    args: dict,
+    by: str = ORCHESTRATOR,
+    chat: str | None = None,
+    orders: list[str] | None = None,
 ) -> str:
     """An agent's change_task, made at once by `by` (in `chat`) and kept on the task (`_logged`):
     done needs its `evidence`, kept on it (`po["done"]`) and shown. Refused for a proposal, a status
     `_new_status` refuses, or no field. Doing starts nothing: the task is marked worked on in
-    `chat`."""
+    `chat`. `orders`: the injection rules its words break - made all the same, marked
+    (`_marked`)."""
     task = _task(session, project_id, args)
     if task.status == "proposed":
         raise Refused("this task is still a proposal waiting for the user's word: wait for it")
@@ -746,10 +758,35 @@ def change_task(
     did = "done" if change.get("status") == "done" else "changed"
     more = {"evidence": evidence} if did == "done" else {}
     _logged(task, did, by, chat, fields=list(change), **more, **_was(change, was))
+    _marked(task, orders)
     said = f"changed task {task.id}: {', '.join(change)}"
     if linked and task.conversation_id == chat != linked:  # (a fact, not a refusal)
         said += f"; it was linked to chat {linked} before, now to this one"
-    return said + ("; it shows your evidence, and the user can reopen it" if did == "done" else "")
+    said += "; it shows your evidence, and the user can reopen it" if did == "done" else ""
+    return said + (MARKED if orders else "")
+
+
+def _marked(task: BacklogTask, orders: list[str] | None) -> None:
+    """An agent's words on `task` that read like orders (`orders`, `injection.scan`'s rules): kept
+    on it (`po["injection"]`, with any found before - an agent wrote them, whatever was changed
+    since), for the To-do page and read_backlog to show. `po` is replaced whole."""
+    if orders:
+        found = sorted({*(task.po or {}).get("injection", []), *orders})
+        task.po = {**(task.po or {}), "injection": found}
+
+
+def rewritten(task: BacklogTask, fields: set[str]) -> None:
+    """The user's own edit of `task`'s words (`fields`): their typing is never scanned - the mark
+    of an agent's words (`_marked`) is read again of the words they left as they were (with its
+    assessment and an agent's evidence), and goes where none of those reads like orders."""
+    if not fields & set(SIZES) or not (task.po or {}).get("injection"):
+        return
+    done = (task.po or {}).get("done") or {}
+    left = [getattr(task, one) for one in SIZES if one not in fields]
+    words = [*left, task.assessment, done.get("evidence")]
+    orders = injection.scan("\n".join(str(one) for one in words if one))
+    po = {key: value for key, value in (task.po or {}).items() if key != "injection"}
+    task.po = ({**po, "injection": orders} if orders else po) or None
 
 
 def _was(change: dict, title: str) -> dict:
@@ -777,8 +814,13 @@ def _apply(
         earlier.index_task(session, task, now())
 
 
-def assess_task(session: Session, project_id: str, args: dict) -> str:
-    """An agent's assess_task: its view of the task against what makes it done, shown under it."""
+def assess_task(
+    session: Session, project_id: str, args: dict, orders: list[str] | None = None
+) -> str:
+    """An agent's assess_task: its view of the task against what makes it done, shown under it -
+    marked where it reads like orders (`orders`, `_marked`)."""
     task = _task(session, project_id, args)
     task.assessment = _text(args, "text", required=True)
-    return f"your assessment of task {task.id} is shown under it, as your view"
+    _marked(task, orders)
+    said = f"your assessment of task {task.id} is shown under it, as your view"
+    return said + (MARKED if orders else "")

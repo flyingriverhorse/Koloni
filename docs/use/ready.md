@@ -125,8 +125,9 @@ What waits:
   every chat, including chats in other folders.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
-  once, a row of **Decided for you**; it waits here as a proposal only where its words read like orders
-  to an agent ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at
+  once, a row of **Decided for you** - also one whose words read like orders to an agent, marked so on
+  its row (until 0.2.1 that one waited here as a proposal;
+  [Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at
   Full auto before 0.2.0 is under **Decided for you** (**OK** / **Change → Reject**).
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the

@@ -33,7 +33,9 @@ def waited(step: StepResult, tools) -> StepResult:
 
 
 # `AskedModel`'s fields of suggest_preference alone: None on any other record (k-tercih, 11 Dec).
-PREFERENCE_ONLY = dict.fromkeys(("quote", "sentence", "standing", "scope", "did", "kept_in"))
+PREFERENCE_ONLY = dict.fromkeys(
+    ("quote", "sentence", "not_own", "standing", "scope", "did", "kept_in")
+)
 
 
 class ScriptedModel:

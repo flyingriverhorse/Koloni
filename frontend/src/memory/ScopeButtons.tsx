@@ -1,5 +1,5 @@
 import type { MemoryRecord } from '../api/types'
-import { byClick, type Scope } from './memoryText'
+import { byClick, heardFrom, type Scope } from './memoryText'
 import { useAsk } from './useAsk'
 
 const LABEL: Record<Scope, string> = { project: 'This project', all: 'Every project' }
@@ -25,8 +25,15 @@ export function ScopeButtons({
     : record.noted_by?.scope === 'project'
       ? ['project', 'all']
       : ['all', 'project']
+  const heard = heardFrom(record.noted_by?.not_own)
   return (
     <>
+      {/* (one click keeps it - Every project confirms it: what it was heard from is said here) */}
+      {heard && (
+        <p role="note" className="muted">
+          {`This line was ${heard}: not a sentence you typed alone.`}
+        </p>
+      )}
       <div className="decided-btns">
         {offered.map((where, n) => (
           <button

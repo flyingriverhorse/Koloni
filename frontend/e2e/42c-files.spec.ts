@@ -7,12 +7,13 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, shot, viewChanges } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
-// (The page `aPageChanged` writes is taken away after: the project is as the next spec finds it.)
-test.afterAll(() => rmSync(path.join(PROJECT_DIR, 'view39.html'), { force: true }))
+// (The page `aPageChanged` writes, a name of 42c's own, is taken away after each test, failed or not.)
+const OWN_PAGE = path.join(PROJECT_DIR, 'view42c.html')
+test.afterEach(() => rmSync(OWN_PAGE, { force: true }))
 
 const ROOT = path.basename(PROJECT_DIR)
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
@@ -63,17 +64,19 @@ async function aPageWaits(page: Page) {
 // (start-backend.mjs), with no change card in it: these two wait for a second plan, or go when a CLI's change is judged.
 const WAITS_GONE = 'k-yol-kartsiz: a waiting change comes only from a CLI now - no e2e stand-in raises one'
 
-/** In the chat open, a page the agent changed - at once, on the record - opened in Workspace from its list: its diff. */
+/** In the chat open, a page the agent changed - at once, on the record - opened in Workspace at its change once the
+ * answer is over (`viewChanges`): its diff. */
 async function aPageChanged(page: Page) {
-  // (a page of its own before the change: a modification whichever spec ran before)
-  writeFileSync(path.join(PROJECT_DIR, 'view39.html'), '<!doctype html>\n<h1>A page before the agent</h1>\n')
-  await page.getByLabel('Message', { exact: true }).fill('change the view page')
+  // (42c's own page before the change: a modification, whatever ran before)
+  writeFileSync(OWN_PAGE, '<!doctype html>\n<h1>A page before the agent</h1>\n')
+  await page.getByLabel('Message', { exact: true }).fill('change the 42c view page')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chatOf(page).getByText('The page is written.')).toBeVisible({ timeout: 20_000 })
-  if (!(await filesOf(page).isVisible())) await workspaceButton(page).first().click()
-  await treeOf(page)
-    .getByRole('treeitem', { name: /^view39\.html modified/ })
-    .click()
+  await viewChanges(page)
+  await expect(treeOf(page).getByRole('treeitem', { name: /^view42c\.html modified/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
   await expect(filesOf(page).locator('.changes-body')).toBeVisible()
 }
 

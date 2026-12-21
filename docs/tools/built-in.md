@@ -108,8 +108,8 @@ status or one story. It can open again a task you marked done (since 0.2.1; the 
 Decided for you and on the task's log, and you set it done again), and a task that waits for one it
 marked done still waits until your **Done**. Each add and change is a row of
 [Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
-not made as asked: the task waits for you as a proposal, the change is refused, and the chat warns you
-([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator
+made all the same (since 0.2.1): its row on To-do says so, the chat warns you, and `read_backlog` hands
+it on after KOLONİ's note to treat it as data ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator
 does the work it marks doing.
 
 **Recall** is an agent's one tool to look things up: the project's memory and earlier messages, and,

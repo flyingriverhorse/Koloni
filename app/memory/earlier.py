@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.db.models import Agent, BacklogTask, Conversation, DiscussionMember, Message, Run
+from app.judge import injection
 from app.teams.roles import shown_name
 from app.teams.team import quoted
 from app.todo import stories
@@ -471,5 +472,9 @@ def told(session: Session, project_id: str, query: str, also: "kept.Also | None"
             tag += f", in the project {quoted(kept.one_line(said.project))}"
         if said.tried:
             tag += f"; {TRIED}"
-        lines.append(f"- {quoted(kept.one_line(said.excerpt))} ({kind} {who}{where}{when}{tag})")
+        # (a task's words may be an agent's the user kept, and since k-sozler such words that
+        # read like orders are on the list too: never handed on as the user's unmarked)
+        mark = f"{injection.NOTE} " if said.kind == "task" and injection.scan(said.excerpt) else ""
+        excerpt = quoted(kept.one_line(said.excerpt))
+        lines.append(f"- {mark}{excerpt} ({kind} {who}{where}{when}{tag})")
     return "\n".join([HEAD, *lines]) if lines else NOTHING

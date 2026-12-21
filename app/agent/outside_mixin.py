@@ -733,7 +733,7 @@ class OutsideMixin:
     def _steers_asked(self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str) -> bool:
         """Whether `_write` judges this write as a file that steers agents: there, not twice."""
         steers = standing_asks(stands_over_later_turns(ws, path))
-        return bool(steers) and not self._works_in(ctx) and ws.granted is None
+        return steers and not self._works_in(ctx) and ws.granted is None
 
     async def _held_in_project(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, name: str, path: str, target: Path

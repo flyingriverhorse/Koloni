@@ -6,13 +6,13 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, openFreshConversation, shot } from './helpers'
+import { contrasts, openFreshConversation, shot, viewChanges } from './helpers'
 import { MODEL_URL, PROJECT_DIR } from './paths.mjs'
 
 // (tall enough for the open chat to show the whole answer in a shot)
 test.use({ viewport: { width: 1440, height: 1400 } })
-// (The note written below is taken away after: the project is as the next spec finds it.)
-test.afterAll(() => rmSync(path.join(PROJECT_DIR, 'diagram68.md'), { force: true }))
+// (The note a test writes is taken away after it, failed or not.)
+test.afterEach(() => rmSync(path.join(PROJECT_DIR, 'diagram68.md'), { force: true }))
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const themeButton = (page: Page) => page.getByRole('button', { name: /^Theme: switch to (dark|light)$/ })
@@ -146,8 +146,7 @@ test('a .md file with a diagram is drawn in the Workspace preview, in both theme
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chatOf(page).getByText('The note is written.')).toBeVisible({ timeout: 20_000 })
   const panel = page.getByRole('region', { name: 'Workspace' })
-  if (!(await panel.isVisible())) await page.getByRole('button', { name: /^Workspace/ }).click()
-  await panel.getByRole('treeitem', { name: /^diagram68\.md/ }).click()
+  await viewChanges(page)
   await expect(panel.getByRole('tab', { name: 'diagram68.md' })).toHaveAttribute('aria-selected', 'true')
   await panel.getByRole('button', { name: 'Preview' }).click()
 
