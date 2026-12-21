@@ -109,8 +109,6 @@ export function copyFiles(state: Pick<ConvState, 'agents' | 'fileChanges'>, agen
     return !!by && copyOwner(state, by)?.id === agent.id
   }
   return (
-    new Set(
-      state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id)).map(f => f.path),
-    ).size || null
+    new Set(state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id)).map(f => f.path)).size || null
   )
 }

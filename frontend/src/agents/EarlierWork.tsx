@@ -27,9 +27,7 @@ export function EarlierWork({ state, agentId, open, onToggle, onOpenChange, onSe
   const links = earlierLinks(state, agentId)
   if (links.length === 0) return null
   const files = new Set(
-    state.fileChanges
-      .filter(f => links.some(link => link.agent.id === f.agent_id))
-      .map(f => f.path),
+    state.fileChanges.filter(f => links.some(link => link.agent.id === f.agent_id)).map(f => f.path),
   ).size
   return (
     <details className="agent-fold" open={open} onToggle={e => onToggle(e.currentTarget.open)}>

@@ -40,13 +40,10 @@ export function shotOf(
   const name = `${call.agent_id.slice(0, 8)}-${call.id.slice(0, 8)}`
   if (call.name === 'browser_screenshot') return `.koloni/browser/shots/${name}.png`
   if (call.name !== 'view_image' && call.origin !== 'cli') return null // (B-347: or a CLI's own look at one)
-  const copy =
-    /\(the user sees it under the step: (\.koloni\/images\/[^/]+(?:\/[^/]+)?\.(?:png|jpg|gif|webp))\)$/.exec(
-      call.result ?? '',
-    )?.[1]
-  return copy && [`.koloni/images/${name}/`, `.koloni/images/${name}.`].some(own => copy.startsWith(own))
-    ? copy
-    : null
+  const copy = /\(the user sees it under the step: (\.koloni\/images\/[^/]+(?:\/[^/]+)?\.(?:png|jpg|gif|webp))\)$/.exec(
+    call.result ?? '',
+  )?.[1]
+  return copy && [`.koloni/images/${name}/`, `.koloni/images/${name}.`].some(own => copy.startsWith(own)) ? copy : null
 }
 
 type Named = Pick<ToolCall, 'name'> & { origin?: ToolCall['origin'] }

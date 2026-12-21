@@ -315,11 +315,7 @@ test('the rarely changed settings are under a section’s More - a button that s
   expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
   await userEvent.click(more)
   expect(more).toHaveAttribute('aria-expanded', 'true')
-  for (const label of [
-    'Longest command (minutes)',
-    /^Hide secret files from commands/,
-    /^Planted test key/,
-  ])
+  for (const label of ['Longest command (minutes)', /^Hide secret files from commands/, /^Planted test key/])
     expect(screen.getByLabelText(label)).toBeVisible()
   // (0.1.11: where commands run, the secret variables they see and what runs without asking are the Project page's)
   expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()

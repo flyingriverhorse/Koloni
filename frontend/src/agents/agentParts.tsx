@@ -462,9 +462,7 @@ export function KeyNumbers({ state, agent }: { state: ConvState; agent: Agent })
       !state.commands.some(c => c.tool_call_id === t.id),
   )
   const made = new Set(
-    state.fileChanges
-      .filter(f => f.agent_id === agent.id && f.status !== 'discarded')
-      .map(f => f.path),
+    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded').map(f => f.path),
   ).size
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   const units = spent(agent)

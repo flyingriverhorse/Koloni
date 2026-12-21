@@ -2,16 +2,7 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { Message } from '../api/types'
 import { deriveGraph } from './deriveGraph'
-import {
-  currentTurn,
-  frontTurn,
-  oneTurn,
-  startsNewTurn,
-  turnOf,
-  turnRows,
-  type TurnRow,
-  workText,
-} from './turns'
+import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows, type TurnRow, workText } from './turns'
 
 const byTrigger = (runId: string, content: string): Message => ({
   ...userMessage(runId, content),
