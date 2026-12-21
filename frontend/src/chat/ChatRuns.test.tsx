@@ -35,7 +35,7 @@ test('a chat with no folder: its window holds what runs without asking in it, ea
   expect(window).toHaveFocus()
   const list = within(window).getByRole('region', { name: 'Runs without asking' })
   expect(list).toHaveTextContent('search the web')
-  await userEvent.click(within(list).getByRole('button', { name: 'Remove rule search the web' }))
+  await userEvent.click(within(list).getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }))
   expect(removeWebRule).toHaveBeenCalledWith('r1')
   // Nothing else of the chat's: no page scripts, no way to Settings - those are over a page's preview and on the rail.
   expect(screen.queryByLabelText('Page scripts')).toBeNull()
@@ -124,7 +124,9 @@ test('a rule removed takes the focus with it: Tab comes back into the window, an
       </>,
     )
     const window = screen.getByRole('dialog', { name: 'Runs without asking in this chat' })
-    await userEvent.click(within(window).getByRole('button', { name: 'Remove rule search the web' }))
+    await userEvent.click(
+      within(window).getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }),
+    )
     expect(document.activeElement).toBe(document.body)
     await userEvent.tab()
     expect(window.contains(document.activeElement)).toBe(true)
