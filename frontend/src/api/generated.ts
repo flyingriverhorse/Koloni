@@ -10612,6 +10612,11 @@ export interface components {
             at: string;
             /** By */
             by: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             /** Kind */
             kind: string;
             /** Text */

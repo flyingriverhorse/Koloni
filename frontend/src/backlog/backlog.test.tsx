@@ -662,7 +662,13 @@ test('while the drafts are written the button says so, and neither it nor Plan i
 
 // 0.1.8: To-do as a tree - stories, their tasks and bugs, the tasks of no story; the filters; a task's story and type.
 // (0.1.10: no goal level - two stories a goal holds, made before, stand at the top.)
-const note = (text: string) => ({ kind: 'decision', text, by: 'Orchestrator', at: '2026-11-24T10:00:00Z' })
+const note = (text: string) => ({
+  kind: 'decision',
+  text,
+  by: 'Orchestrator',
+  at: '2026-11-24T10:00:00Z',
+  injection: [],
+})
 const STORIES: Story[] = [
   {
     id: 's1',

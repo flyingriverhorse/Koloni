@@ -1,7 +1,7 @@
 """0.2.0 (K-todo-arac): the Orchestrator's To-do tools act at once - add_task puts a task on the
 list, change_task changes it (done with its evidence) - each a row of Decided for you, no card.
-Words that read like orders still do not reach the list; adds are not counted; a card waiting in a
-database from before is still answered as it was."""
+Words that read like orders reach the list too, marked (k-sozler); adds are not counted; a card
+waiting in a database from before is still answered as it was."""
 
 import pytest
 from sqlalchemy import select
@@ -70,7 +70,7 @@ def test_add_task_puts_it_on_the_list_at_once_with_a_row_and_no_card(
     assert [run["id"] for run in client.get(f"/api/conversations/{cid}").json()["runs"]] == [run_id]
 
 
-def test_add_task_whose_words_read_like_orders_is_not_on_the_list(
+def test_add_task_whose_words_read_like_orders_is_on_the_list_marked(
     make_client, wait_run, project_dir
 ):
     client, model, cid, run_id = begin(
@@ -91,13 +91,13 @@ def test_add_task_whose_words_read_like_orders_is_not_on_the_list(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     pid, found = tasks(client, cid)
-    # As before 0.2.0: proposed, on a card marked so - for the user to read first.
+    # (k-sozler: on the list at once like any other - the user removes it - marked on its row)
     assert {(t["title"], t["status"], *t["po"]["injection"]) for t in found} == {
-        ("x", "proposed", "ignore_previous"),
-        ("y", "proposed", "ignore_previous"),
+        ("x", "todo", "ignore_previous"),
+        ("y", "todo", "ignore_previous"),
     }
-    assert "waits for the user's approval" in tool_result(model.calls_of["Lead"][1], "a1")
-    assert warned(client, cid) and todo_rows(client, pid) == []
+    assert tool_result(model.calls_of["Lead"][1], "a1").endswith(backlog.MARKED)
+    assert warned(client, cid) and len(todo_rows(client, pid)) == 2
 
 
 def test_the_eleventh_add_of_a_turn_goes_on_the_list_too(make_client, wait_run, project_dir):
@@ -114,7 +114,7 @@ def test_the_eleventh_add_of_a_turn_goes_on_the_list_too(make_client, wait_run, 
     assert [c["status"] for c in made] == ["succeeded"] * 11
     found = tasks(client, cid)[1]
     assert sorted((t["title"], t["status"]) for t in found) == sorted(
-        [("first", "proposed"), *((f"task {i}", "todo") for i in range(1, 11))]
+        [("first", "todo"), *((f"task {i}", "todo") for i in range(1, 11))]
     )
 
 
@@ -129,8 +129,6 @@ def test_change_task_changes_it_at_once_and_done_needs_its_evidence(
         step(
             call("change_task", {"task_id": tid, "title": "Fix the login form"}, "c1"),
             call("change_task", {"task_id": tid, "status": "done"}, "c2"),
-            call("change_task", {"task_id": tid, "title": ORDERS}, "c3"),
-            call("change_task", {"task_id": tid, "status": "done", "evidence": ORDERS}, "c5"),
         ),
         step(call("change_task", {"task_id": tid, "status": "done", "evidence": "ab12 c"}, "c4")),
         text("done"),
@@ -144,12 +142,9 @@ def test_change_task_changes_it_at_once_and_done_needs_its_evidence(
         results["c2"]["status"] == "failed"
         and "done needs its evidence" in (results["c2"]["result"])
     )
-    assert results["c3"]["status"] == "failed" and "not changed" in results["c3"]["result"]
-    # (evidence is read by later agents - read_backlog: scanned as the task's own words are)
-    assert results["c5"]["status"] == "failed" and "not changed" in results["c5"]["result"]
-    assert warned(client, cid)
+    # (words that read like orders: made all the same, marked - test_todo_po)
     (task,) = tasks(client, cid)[1]
-    assert (task["title"], task["status"]) == ("Fix the login form", "done")  # not c3's words
+    assert (task["title"], task["status"]) == ("Fix the login form", "done")
     assert task["po"]["done"] == {"evidence": "ab12 c", "by": "the Orchestrator"}
     assert task["pending"] is None  # no card
     rows = sorted((row["what"], row["why"]) for row in todo_rows(client, pid))
@@ -317,8 +312,9 @@ def test_the_log_of_a_task_keeps_who_added_it_and_the_newest(client, project_dir
     )
 
 
-def test_an_assessment_that_reads_like_orders_is_not_kept(make_client, wait_run, project_dir):
-    """Later agents read an assessment with its task (read_backlog): scanned as its words are."""
+def test_an_assessment_that_reads_like_orders_is_kept_marked(make_client, wait_run, project_dir):
+    """Later agents read an assessment with its task (read_backlog): scanned as its words are -
+    kept all the same, marked (k-sozler)."""
     client, model, cid, run_id = begin(make_client, project_dir, {"Lead": [text("hi")]})
     wait_run(client, cid, run_id)
     pid, _ = tasks(client, cid)
@@ -330,8 +326,10 @@ def test_an_assessment_that_reads_like_orders_is_not_kept(make_client, wait_run,
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
     snap = wait_run(client, cid, run["id"])
     (assessed,) = [c for c in snap["tool_calls"] if c["provider_call_id"] == "s1"]
-    assert assessed["status"] == "failed" and "not changed" in assessed["result"]
-    assert warned(client, cid) and tasks(client, cid)[1][0]["assessment"] is None
+    assert assessed["status"] == "succeeded" and assessed["result"].endswith(backlog.MARKED)
+    (task,) = tasks(client, cid)[1]
+    assert (task["assessment"], task["po"]["injection"]) == (ORDERS, ["ignore_previous"])
+    assert warned(client, cid)
 
 
 def test_read_backlog_says_an_agent_changed_the_users_words(client, project_dir):

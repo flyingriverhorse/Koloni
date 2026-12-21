@@ -3756,6 +3756,9 @@ class StoryNoteOut(BaseModel):
     text: str
     by: str
     at: datetime
+    # The rules of `app.judge.injection` its words broke as it was kept (`stories._orders`): a
+    # mark, never a refusal (k-sozler) - none for the user's own.
+    injection: list[str] = []
 
 
 class StoryOut(Out):

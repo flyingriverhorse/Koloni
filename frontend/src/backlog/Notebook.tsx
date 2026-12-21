@@ -1,4 +1,5 @@
 import type { StoryNote } from '../api/types'
+import { ordersSaid } from '../chat/InjectionWarning'
 import { stamp } from '../ready/decisionLog'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -35,6 +36,13 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
             <span className="muted">
               · {note.by} · <time dateTime={note.at}>{stamp(note.at)}</time>
             </span>
+            {/* (kept, not left out: models are handed it after KOLONİ's note to treat it as data - `stories._marked`) */}
+            {note.injection && note.injection.length > 0 && (
+              <span role="note" className="muted">
+                {' '}
+                · {ordersSaid(note.injection)}
+              </span>
+            )}
           </li>
         ))}
       </ul>
