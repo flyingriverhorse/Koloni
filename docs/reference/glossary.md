@@ -82,9 +82,7 @@ KOLONİ's own words, as they appear on screen.
 **Decided for you**
 : Where you see what was decided for you - the decisions the Orchestrator took without asking and noted, "Decided: …" (when you
   did not answer its question in Settings' minutes too: **When you're away**; their
-  **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
-  commands KOLONİ's judge refused and the reads outside the project that were not read,
-  with **Allow and go on** and **Leave**; an answer's commands that ran where the judge could not look
+  **Change** takes your own words); an answer's commands that ran where the judge could not look
   ("KOLONİ's judge could not look …"); the reads outside the project it let
   through at Full auto; the Orchestrator's take-ins
   (`take_in`); an earlier version's cards it answered for you; the tasks it added to or changed on

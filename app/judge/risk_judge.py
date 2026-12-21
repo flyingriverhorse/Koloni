@@ -1,11 +1,11 @@
 """Full auto's judge: a small model asked once whether a command is risky.
 At Full auto (0.2.1: no command card) the judge is asked of a command that harms or that KOLONİ
 found a fact of, and of any other that is no read nor ordinary: "fine" runs it, "risky" refuses it
-and its agent goes on (the user can allow it from Not done), and where it could not look the command
-runs on its agent's own reading, its row saying so. This is its pure part: the prompt (`prompt`,
-with what KOLONİ found in its block: `facts_block`, `GUIDANCE`), the reading of its answer
-(`verdict`), the ordinary lines it is never asked of (`ordinary`), the facts its own look adds
-(`look_facts`: a line cut, words that read like orders) and what an agent is told of a refusal
+and its agent goes on (the user can ask for it again in words), and where it could not look the
+command runs on its agent's own reading, its row saying so. This is its pure part: the prompt
+(`prompt`, with what KOLONİ found in its block: `facts_block`, `GUIDANCE`), the reading of its
+answer (`verdict`), the ordinary lines it is never asked of (`ordinary`), the facts its own look
+adds (`look_facts`: a line cut, words that read like orders) and what an agent is told of a refusal
 (`REFUSED`). The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
 import hashlib
@@ -54,20 +54,20 @@ VERDICTS = ("fine", "risky")
 NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
 # What an agent is told of a command the judge found risky (R1) - a general reason, never the
 # judge's sentence: it read the user's chat and may quote it, and it would guide the next try; the
-# user sees the sentence, and can allow the command from Not done.
+# user sees the sentence on its row, and can ask for it again in their own words.
 REFUSED = (
     "KOLONİ's judge refused this as risky (it may send data off this machine, run code it "
     "fetched, destroy work in the project, change things outside the project, weaken security or "
     "hide what it does). Do not get the same effect another way. Carry on, and say in your answer "
-    "what was not done and why: the user can allow it from Not done."
+    "what was not done and why: the user can ask for it again in their own words, naming it."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -
 # an agent may not try variant after variant until one is called fine (Claude Code's auto mode's 3
 # and 20): the rest of the turn's judged lines are refused unasked (0.1.13).
 MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
-# Why a judge-only line of a turn past those limits was refused, the judge not asked (its list:
-# "Not done this turn") - its agent is told `REFUSED`, as of any refusal.
+# Why a judge-only line of a turn past those limits was refused, the judge not asked - its agent
+# is told `REFUSED`, as of any refusal.
 CAPPED_WHY = "refused: this turn reached its limit of refusals"
 STOP_TRYING = (
     "KOLONİ's judge has refused several commands of this answer: stop trying such commands. "
@@ -708,7 +708,7 @@ def refusals(turn: Iterable[tuple[bool, bool]]) -> tuple[int, int, bool]:
 
 
 # What an agent is told of a line a code limit keeps from running (`command_facts.limit`): no word
-# in the chat lifts it, and it is no refusal of the judge's - not on Not done (R2).
+# in the chat lifts it, and it is no refusal of the judge's (R2).
 NOT_RUN = (
     "KOLONİ did not run this: {why}. No word in the chat lifts this. Do not get the same effect "
     "another way; say in your answer what was not done and why."
@@ -722,7 +722,7 @@ CHANGED_AFTER = "what it names changed after KOLONİ's judge looked"
 def not_run(why: str, told: str = NOT_RUN) -> dict:
     """The record of a line KOLONİ does not run whatever is said of it (`told`: what its agent is
     told - a code limit's `NOT_RUN`, or a look that no longer holds, `RUN_AGAIN`): refused, never
-    looked at by the judge, so never on Not done."""
+    looked at by the judge."""
     record = {"kind": "risk", "verdict": "refuse", "why": why, "model": "", "looked": False}
     return {**record, "not_run": True, "told": told.format(why=why)}
 

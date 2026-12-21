@@ -1,6 +1,6 @@
 """0.2.0 (T7): no answer ends in KOLONİ's end check; 0.2.1: KOLONİ runs no test of its own at all.
 Whatever started the work - the user's message, an approved plan, a decision's Change and redo or
-its Change applied later, Not done's Allow, a To-do card's work, a folder that is no git repository
+its Change applied later, a To-do card's work, a folder that is no git repository
 - the Orchestrator's change is left as it wrote it, no test runs and no Checked section is written.
 Old records (Checked rows of rounds and held work, run_checks' calls and KOLONİ's own test calls, a
 Fix-it message) still open, as plain history, and the next answer builds its history past them; an
@@ -30,7 +30,6 @@ KINDS = {
     "a plan's work": {"users_click": True},  # (`start_work`)
     "a redo": {"users_click": True},  # (`nights.redo`)
     "a Change applied later": {},  # (`api.decisions.noted_change`: KOLONİ's message)
-    "an Allow": {},  # (`api.decisions.not_done_said`)
     "a To-do card's work": {"task_id": "t"},  # (an old story / To-do turn)
     "a folder that is no git repository": None,
 }

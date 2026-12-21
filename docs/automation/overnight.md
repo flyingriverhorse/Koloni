@@ -24,8 +24,8 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - No command waits on a card (since 0.2.1). A card that does wait - a file change that asks, a web request that
   sends data - holds that agent alone; the other agents go on, and their reports still wake the Orchestrator.
 - **At Full auto** (the one level) a command that is no read nor ordinary work goes to the judge, which sees your
-  words and what KOLONİ found; its "fine" runs it, its "risky" refuses it and puts it on Not done for when you are
-  back. Where it cannot look - no model, an error, a timeout, every judge's provider out of room - the command runs
+  words and what KOLONİ found; its "fine" runs it, its "risky" refuses it - its row says why, and you ask
+  again in your own words when you are back. Where it cannot look - no model, an error, a timeout, every judge's provider out of room - the command runs
   on its agent's own reading, and the chat says so once an answer.
 - **With the judge switched off** (Settings › When you're asked) Full auto runs every command but a push and what
   never runs, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
@@ -74,8 +74,8 @@ woken for it.
 What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): the Orchestrator's own
 question where **When you're away** says it waits ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)),
 a change to a file that steers agents, a web request that sends data, a secret, a folder, another model that may
-cost money. A command waits on no card since 0.2.1: Full auto's judge looks at it, and what it refuses is a line of
-the answer's **Not done**. A card holds only its own agent. Answer it when you are back; the
+cost money. A command waits on no card since 0.2.1: Full auto's judge looks at it, and what it refuses the answer
+says - ask for it again in your own words. A card holds only its own agent. Answer it when you are back; the
 agent goes on from there.
 
 ## When you're back

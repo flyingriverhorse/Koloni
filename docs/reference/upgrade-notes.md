@@ -72,8 +72,8 @@ When you're asked › More › **When the judge finds a command risky** (**Refus
 always refused now. What the card used to ask about - a path outside the project, a file named like a secret, a line
 KOLONİ cannot read, a sub-agent reaching outside its copy, a branch another agent works on, a steering file, git's
 config or a patch written by a command, a program stopped by name, a send off the machine, a CLI asking to leave its
-sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it, and the
-command waits on the answer's **Not done**, where **Allow and go on** runs it (never a push); where it **cannot look**
+sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it - its
+row says why, and you ask for it again in your own words; where it **cannot look**
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
 and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
 judge is off". A skill's script without your leave (its skill changed since it was added, or you unticked its box) no
@@ -87,6 +87,13 @@ rules you made are kept and still let their very line by; no new one is made - s
 page › **Runs without asking**. A page left open from before that still runs or rejects a command's card is told to
 reload. What this costs is said once, plainly, in [The judge is not a wall](../use/permissions.md#the-judge-is-not-a-wall).
 
+- **Not done and its Allow and go on are gone.** What Full auto's judge refused, and the reads outside the project
+  that were not read, are no longer a "Not done: N" row under **Decided for you** with **Allow and go on** / **Leave**:
+  as in a Claude Code session, the refused command's row says why, the agent's answer says what was not done, and you
+  ask for it again in your own words - the judge reads your new message when it looks again; a read outside the
+  project, naming the file's full path, which opens its folder to read ([A refused command](../use/permissions.md#not-done-this-turn)). An older chat's refused commands no longer wait for
+  an **OK**; one that ran on your Allow before still says so on its record. A page left open from before that says
+  Allow or Leave is told to reload.
 - **Settings › When you're asked › When you're away** stays, with a new meaning: when you do not answer the
   Orchestrator's own question in its minutes (a new KOLONİ: 5), its question comes back to it - it decides what can
   be undone itself, notes it under **Decided for you**, leaves what goes out or cannot be undone (a push, a send, a

@@ -22,6 +22,11 @@ from app.db.models import Agent, Message, Question, Run
 from app.judge import push_ask
 from app.llm import raw
 
+# The mark `questions_mixin.tell_at_work` alone puts on the one note of a Tell (`Message.blocks`):
+# the user's words as they typed them - what Full auto's judge reads of a Tell (`heard`), never the
+# note's text, which may hold an agent's name.
+USER_TELL = "user_tell"
+
 # How a turn ended where its words are no leave (`judge_mixin.NO_LEAVE`, kept here as it is).
 NO_LEAVE = ("failed", "cancelled", "interrupted")
 # The user's words told while agents work begin so - to an agent, to the Orchestrator of one, or
@@ -227,6 +232,39 @@ def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> l
             (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
             for at, id_, text in told
         ),
+    ]
+
+
+def heard(session, cid: str) -> list[str]:
+    """What Full auto's command judge reads beside the user's messages (0.2.1, S2 of its review:
+    "ask for it again" said as an answer or a Tell): their answers to the Orchestrator's own
+    questions, each with its question (`_others`, as `_users_own` holds them), and their words told
+    to an agent at work - only as they typed them, found by the mark the Tell's route alone sets
+    (`questions_mixin.USER_TELL` on its one note), never a note's text: that may hold an agent's
+    name, and KOLONİ's other notes begin as a Tell's does (the re-check's R3). Oldest first, each
+    one JSON line marked as what it is (no line of a model's can stand as a block or a mark of the
+    prompt's), masked. At most `judge.MOST_MESSAGES` of each."""
+    found = []
+    for at, id_, parts in _others(session, cid):
+        if parts and parts[0].asked:
+            answer = "\n".join(one.text for one in parts[1:])
+            found.append((at, id_, {"orchestrator_asked": parts[0].text, "user_answered": answer}))
+    tell = Message.blocks[USER_TELL].as_string()
+    for at, id_, words in session.execute(
+        select(Message.created_at, Message.id, tell)
+        .where(
+            Message.conversation_id == cid,
+            Message.role == "agent",
+            Message.from_agent_id.is_(None),
+            tell.is_not(None),
+        )
+        .order_by(Message.created_at.desc())
+        .limit(judge.MOST_MESSAGES)
+    ):
+        found.append((at, id_, {"user_told_an_agent_at_work": push_ask.cut_words(words)}))
+    return [
+        json.dumps({key: raw.hidden(one) for key, one in line.items()}, ensure_ascii=False)
+        for _at, _id, line in sorted(found, key=lambda one: (one[0], one[1]))
     ]
 
 

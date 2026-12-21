@@ -303,7 +303,7 @@ test('a record of the check of your words (gone in 0.2.0) kept from before is no
   expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
 })
 
-test('a command Full auto’s judge refused waits under Decided for you with its sentence until OK', async () => {
+test('a command Full auto’s judge refused is no line of Decided for you (0.2.1): its own row says it', () => {
   const judged = {
     kind: 'risk' as const,
     verdict: 'refuse' as const,
@@ -314,10 +314,6 @@ test('a command Full auto’s judge refused waits under Decided for you with its
     seen: false,
   }
   const refused = command('c1', 'r', { agent_id: 'lead', command: 'python gen.py', status: 'refused', judged })
-  const asked = vi.fn(
-    async () => new Response(JSON.stringify({ ...refused, judged: { ...judged, seen: true } }), { status: 200 }),
-  )
-  vi.stubGlobal('fetch', asked)
   render(
     <WaitingList
       state={boxState({ runs: [run('r', 'running')], agents: [lead], commands: [refused] })}
@@ -326,14 +322,5 @@ test('a command Full auto’s judge refused waits under Decided for you with its
       known={known}
     />,
   )
-  const section = screen.getByRole('region', { name: /Decided for you/ })
-  const item = within(section).getByRole('button', { name: 'OK' }).closest('.decided-item') as HTMLElement
-  expect(item).toHaveTextContent('KOLONİ did not run python gen.py for Lead')
-  // (who decided, then its sentence, quoted: the judge's words, not KOLONİ's)
-  expect(within(item).getByText("KOLONİ's judge")).toHaveClass('decided-who')
-  expect(item).toHaveTextContent('“It sends .env away.”')
-  expect(item).not.toHaveTextContent('Your rule')
-  await userEvent.click(within(item).getByRole('button', { name: 'OK' }))
-  expect(asked).toHaveBeenCalledWith('/api/commands/c1/seen', expect.objectContaining({ method: 'POST' }))
-  vi.unstubAllGlobals()
+  expect(screen.queryByRole('region', { name: /Decided for you/ })).toBeNull()
 })

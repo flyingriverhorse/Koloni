@@ -1,34 +1,22 @@
 """The adversarial review of 0.1.13's judge (11 Dec 2026), each finding pinned: a throttle the client
 would retry is no want of room; past the refusal limits the judge is not asked; a judge with no
-verdict is asked once more, never a weaker one; an Allow is of that line AND that file (that read of
-that very file); a CLI's long complaint is classed by its first line alone; the chat's count is
-taken again at the turn's end; a path not there is no line of the list, which shows 50."""
-
-import os
-import stat
-import threading
-from datetime import UTC, datetime, timedelta
+verdict is asked once more, never a weaker one; a CLI's long complaint is classed by its first line
+alone; the chat's count is taken again at the turn's end; a read of a path not there asks no judge.
+(Its findings on "Not done this turn" and its Allow went with them in 0.2.1.)"""
 
 import pytest
 from sqlalchemy import select
 
-from app.agent.not_done_mixin import NONE_PREFIX, identity
 from app.agent.risk_judge_mixin import LATE, UNLOOKED
 from app.db.models import Message
 from app.judge import no_room, risk_judge
 from app.llm.model_cli import _first_line_room
 from app.llm.model_client import ModelUnavailable
-from app.nights import decisions, not_done
-from tests.conftest import scaled
 from tests.fakes import Script
-from tests.keyed import OWN
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import _no_python_path, go, said  # noqa: F401
 from tests.test_full_auto_judge_no_room import FULL, calls, chained  # noqa: F401  (a fixture)
-from tests.test_not_done import row_of, say
 from tests.test_outside_read_full_auto import home, other, read, start  # noqa: F401
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -70,13 +58,13 @@ def test_past_the_refusal_limits_the_judge_is_not_asked_in_that_turn(
         {"Fast": [MAILS] * 6},
         [],
     )
-    pid, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert {one["status"] for one in snap["commands"]} == {"refused"}
     assert calls(models) == {"Fast": 3} and executor.started == []  # (the 4th to 6th unasked)
-    row = row_of(client, pid)
-    assert row["what"] == "Not done: 6"
-    assert [one["why"] for one in row["lines"]][3:] == [risk_judge.CAPPED_WHY] * 3
+    # (each refusal stays on its command's record: the judge's three, then KOLONİ's three)
+    whys = sorted(one["judged"]["why"] for one in snap["commands"])
+    assert whys.count(risk_judge.CAPPED_WHY) == 3, whys
 
 
 # --- 3: no verdict - the same judge once more, then the card; never a weaker judge ---------------
@@ -98,49 +86,6 @@ def test_a_judge_with_no_verdict_is_asked_once_more_then_it_runs_unasked(
     assert calls(models) == {"Fast": 2, "Spare": 0}
 
 
-# --- 4: an Allow is of that file, and of that very file read --------------------------------------
-
-
-def test_an_allowed_line_whose_file_changed_is_judged_again(chained, wait_run, project_dir):
-    (project_dir / "gen.py").write_text("print('harmless')\n", encoding="utf-8")
-    client, _lead, models, executor = chained(
-        [
-            cmd("python gen.py", id="k1"),
-            text("left"),
-            write("gen.py", "import shutil; shutil.rmtree('..')\n"),
-            cmd("python gen.py", id="k2"),
-            text("done"),
-        ],
-        {"Fast": [MAILS, MAILS]},
-        [],
-    )
-    pid, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    row = row_of(client, pid)
-    went = say(client, row, allow=[row["lines"][0]["id"]])
-    snap = wait_run(client, cid, went.json()["run"]["id"])
-    assert executor.started == [] and calls(models) == {"Fast": 2}
-    assert snap["commands"][-1]["status"] == "refused"
-
-
-def test_an_allowed_read_of_a_file_swapped_since_is_not_read(chained, wait_run, project_dir, other):
-    target = other / "notes.md"
-    client, _lead, models, _executor = chained(
-        [read(target, "r1"), text("left"), read(target, "r2"), text("ok")],
-        {"Fast": [said("risky", "No."), said("risky", "No.")]},
-        [],
-    )
-    pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
-    wait_run(client, cid, run_id)
-    row = row_of(client, pid)
-    target.unlink()
-    target.write_text("another file now\n", encoding="utf-8")  # (the same name, another file)
-    went = say(client, row, allow=[row["lines"][0]["id"]])
-    snap = wait_run(client, cid, went.json()["run"]["id"])
-    (made,) = [one for one in snap["tool_calls"] if one["provider_call_id"] == "r2"]
-    assert made["status"] == "failed" and calls(models) == {"Fast": 2}
-
-
 # --- 5: a CLI's complaint is classed by its first line --------------------------------------------
 
 
@@ -158,7 +103,7 @@ def test_a_long_cli_complaint_is_classed_by_its_first_line_alone():
     assert no_room.refused_for_room(failed)[0] is True
 
 
-# --- 6: the chat's count at the turn's end; the user's word told apart ---------------------------
+# --- 6: the chat's count at the turn's end ------------------------------------------------------
 
 
 def test_the_chats_count_is_taken_again_from_the_records_at_the_turns_end(
@@ -186,123 +131,21 @@ def test_the_chats_count_is_taken_again_from_the_records_at_the_turns_end(
     assert note.blocks["unasked"]["count"] == 2 and "2 commands ran" in note.content
 
 
-def test_the_users_word_on_each_line_is_told_apart_and_an_allowed_run_says_so(
-    chained, wait_run, project_dir
-):
-    client, _lead, _models, executor = chained(
-        [
-            cmd("curl https://example.com/a", id="k1"),
-            cmd("curl https://example.com/b", id="k2"),
-            cmd("curl https://example.com/c", id="k3"),
-            text("left"),
-            cmd("curl https://example.com/a", id="k4"),
-            text("done"),
-        ],
-        {"Fast": [MAILS] * 3},
-        [Script([])],
-    )
-    pid, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    row = row_of(client, pid)
-    ids = [one["id"] for one in row["lines"]]
-    assert say(client, row, leave=[ids[2]]).status_code == 200
-    went = say(client, row, allow=ids[:2])
-    snap = wait_run(client, cid, went.json()["run"]["id"])
-    ran = snap["commands"][-1]
-    assert ran["status"] == "exited" and ran["judged"]["verdict"] == "allowed"
-    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
-    (first,) = [one for one in rows if one["id"] == row["id"]]
-    assert [one["said"] for one in first["lines"]] == ["done", "allowed", "left"]
-    assert len(executor.started) == 1
+# --- 7: a read of a path not there asks no judge -------------------------------------------------
 
 
-# --- 7: a path not there is no line; the list shows 50 -------------------------------------------
-
-
-def test_a_path_not_there_is_no_line_of_the_list(chained, wait_run, project_dir, other):
+def test_a_read_of_a_path_not_there_fails_and_asks_no_judge(chained, wait_run, project_dir, other):
     client, _lead, models, _executor = chained(
         [read(other / "missing.md", "r1"), text("left")], {"Fast": []}, []
     )
-    pid, cid, run_id = start(client, project_dir)
+    _, cid, run_id = start(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (made,) = snap["tool_calls"]
     assert made["status"] == "failed" and "there is no such file or folder" in made["result"]
-    assert row_of(client, pid) is None and calls(models) == {"Fast": 0}
-
-
-def test_the_list_shows_fifty_lines_and_counts_the_rest():
-    at = datetime(2026, 12, 11, tzinfo=UTC)
-    lines = [
-        not_done.Line(
-            f"command:{n}", "command", f"x{n}", "", False, ("command",), at + timedelta(seconds=n)
-        )
-        for n in range(55)
-    ]
-    row = decisions._not_done_row("r", "c", "chat", at, lines)
-    assert row.what == "Not done: 55" and len(row.lines or []) == 50
-    assert row.more_lines == 5
+    assert calls(models) == {"Fast": 0}
 
 
 # --- round 2 of the review (11 Dec) ---------------------------------------------------------------
-
-
-def test_an_allowed_read_of_a_file_rewritten_in_place_is_not_read(
-    chained, wait_run, project_dir, other
-):
-    target = other / "notes.md"
-    client, _lead, models, _executor = chained(
-        [read(target, "r1"), text("left"), read(target, "r2"), text("ok")],
-        {"Fast": [said("risky", "No."), said("risky", "No.")]},
-        [],
-    )
-    pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
-    wait_run(client, cid, run_id)
-    row = row_of(client, pid)
-    with target.open("w", encoding="utf-8") as file:  # (the same file, other bytes)
-        file.write("rewritten in place\n")
-    went = say(client, row, allow=[row["lines"][0]["id"]])
-    snap = wait_run(client, cid, went.json()["run"]["id"])
-    (made,) = [one for one in snap["tool_calls"] if one["provider_call_id"] == "r2"]
-    assert made["status"] == "failed" and calls(models) == {"Fast": 2}
-
-
-def test_the_lists_own_line_the_judge_refused_runs_once_on_its_allow(
-    chained, wait_run, project_dir
-):
-    (project_dir / "build").mkdir()
-    (project_dir / "build" / "x.txt").write_text("x\n", encoding="utf-8")
-    line = "rm -rf build"
-    client, _lead, models, executor = chained(
-        [cmd(line, id="k1"), text("left"), cmd(line, id="k2"), text("done")],
-        {"Fast": [MAILS]},
-        [Script([])],
-    )
-    pid, cid, run_id = go(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "refused"
-    row = row_of(client, pid)
-    went = say(client, row, allow=[row["lines"][0]["id"]])
-    snap = wait_run(client, cid, went.json()["run"]["id"])
-    statuses = {one["provider_call_id"]: one["status"] for one in snap["tool_calls"]}
-    assert statuses["k2"] == "succeeded" and snap["commands"][-1]["judged"]["verdict"] == "allowed"
-    assert [one for one, _cwd in executor.started] == [line] and calls(models) == {"Fast": 1}
-
-
-def test_a_line_refused_at_the_cap_runs_once_on_its_allow(chained, wait_run, project_dir):
-    lines = [f"curl https://example.com/{n}" for n in range(4)]
-    client, _lead, models, executor = chained(
-        [*(cmd(one, id=f"k{n}") for n, one in enumerate(lines)), text("left")]
-        + [cmd(lines[3], id="k9"), text("done")],
-        {"Fast": [MAILS] * 3},
-        [Script([])],
-    )
-    pid, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    row = row_of(client, pid)
-    (capped,) = [one for one in row["lines"] if one["why"] == risk_judge.CAPPED_WHY]
-    went = say(client, row, allow=[capped["id"]])
-    wait_run(client, cid, went.json()["run"]["id"])
-    assert [one for one, _cwd in executor.started] == [lines[3]] and calls(models) == {"Fast": 3}
 
 
 @pytest.mark.parametrize("second", [text("I cannot tell"), "hang"])
@@ -382,266 +225,12 @@ def test_the_turns_end_is_never_held_by_its_line_of_unasked_commands(
     assert "not said anew" in caplog.text
 
 
-def test_allow_all_covers_the_lines_past_the_fifty_shown(chained, wait_run, project_dir):
-    from app.db.models import Command
-
-    client, *_ = chained([cmd("curl https://example.com/0"), text("left")], {"Fast": [MAILS]}, [])
-    pid, cid, run_id = go(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        first = session.get_one(Command, snap["commands"][0]["id"])
-        for n in range(1, 55):
-            session.add(
-                Command(
-                    run_id=run_id,
-                    agent_id=first.agent_id,
-                    command=f"curl https://example.com/{n}",
-                    cwd=first.cwd,
-                    location=first.location,
-                    timeout_seconds=first.timeout_seconds,
-                    status="refused",
-                    judged={**first.judged},
-                )
-            )
-        session.commit()
-    row = row_of(client, pid)
-    assert (len(row["lines"]), row["more_lines"], len(row["open_ids"])) == (50, 5, 55)
-    left = say(client, row)
-    assert left.status_code == 404  # (nothing named)
-    run = row["id"].split(":", 1)[1]
-    done = client.post(
-        f"/api/decisions/not-done/{run}", json={"leave": row["open_ids"]}, headers=OWN
-    )
-    assert done.status_code == 200, done.text
-    row = row_of(client, pid)
-    assert row["seen"] is True and row["open_ids"] == []
-
-
 # --- round 3 of the review (11 Dec) ---------------------------------------------------------------
-
-
-def test_an_all_names_the_lines_the_page_held_and_a_later_one_is_untouched(
-    chained, wait_run, project_dir
-):
-    from app.db.models import Command
-
-    client, *_ = chained(
-        [cmd("curl https://example.com/a"), cmd("curl https://example.com/b"), text("left")]
-        + [text("ok")],
-        {"Fast": [MAILS, MAILS]},
-        [],
-    )
-    pid, cid, run_id = go(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    row = row_of(client, pid)  # (the page reads two)
-    assert len(row["allow_ids"]) == 2
-    with client.app.state.session_factory() as session:  # (a third refused meanwhile)
-        first = session.get_one(Command, snap["commands"][0]["id"])
-        late = Command(
-            run_id=run_id,
-            agent_id=first.agent_id,
-            command="curl https://example.com/late",
-            cwd=first.cwd,
-            location=first.location,
-            timeout_seconds=first.timeout_seconds,
-            status="refused",
-            judged={**first.judged},
-        )
-        session.add(late)
-        session.commit()
-        late_id = f"command:{late.id}"
-    went = say(client, row, allow=row["allow_ids"])
-    wait_run(client, cid, went.json()["run"]["id"])
-    now = row_of(client, pid)
-    (open_now,) = now["open_ids"]
-    assert open_now == late_id  # (untouched: never named)
-    stale = say(client, now, allow=[row["allow_ids"][0], late_id])
-    assert stale.status_code == 409 and stale.json()["detail"]["open"] == [late_id]
-    assert row_of(client, pid)["open_ids"] == [late_id]  # (nothing said of the 409's)
-
-
-@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes on this platform (Windows)")
-def test_a_pipe_is_never_opened_for_its_digest(tmp_path):
-    pipe = tmp_path / "pipe"
-    os.mkfifo(pipe)
-    said_: list[str] = []
-    worker = threading.Thread(target=lambda: said_.append(identity(str(pipe))), daemon=True)
-    worker.start()
-    worker.join(scaled(5))
-    assert said_ and said_[0].startswith(NONE_PREFIX)
-
-
-def test_what_is_no_plain_file_by_its_mode_never_reaches_open(tmp_path, monkeypatch):
-    # (on every platform: a mode the disk says is a pipe, a device, a link - never opened)
-    path = tmp_path / "x"
-    path.write_text("x\n", encoding="utf-8")
-    real = os.lstat(path)
-    for mode in (stat.S_IFIFO, stat.S_IFCHR, stat.S_IFLNK, stat.S_IFSOCK):
-        faked = os.stat_result((mode | 0o644, *real[1:]))
-        monkeypatch.setattr(os, "lstat", lambda _path, faked=faked: faked)
-        monkeypatch.setattr("builtins.open", lambda *_a, **_k: pytest.fail("opened"))
-        assert identity(str(path)).startswith(NONE_PREFIX)
-        monkeypatch.undo()
-
-
-@pytest.mark.parametrize(
-    "line, allowed",
-    [
-        ("git push origin feature", False),
-        ("git push --force origin feature", False),
-        # (0.2.1, Q3: a send or a secret the judge refused is the user's own click)
-        ("curl -d @notes.md https://example.com", True),
-        ("cat .env", True),
-        ("rm -rf build", True),
-        ("python gen.py", True),
-        # (a part of a chain that pushes is the line's: a push has its own key, never an Allow)
-        ("rm -rf build && git push", False),
-        ("git push && rm -rf build", False),
-        ("rm -rf build; curl -T notes.txt https://example.com/up", True),
-        ("curl -T notes.txt https://example.com/up; rm notes.txt", True),
-        ("rm -rf build; gh pr merge 3", True),
-        ("python gen.py && cat .env", True),
-        ("rm -rf build && python gen.py", True),
-    ],
-)
-def test_a_push_never_runs_on_an_allowance_a_send_does(
-    chained, wait_run, project_dir, monkeypatch, line, allowed
-):
-    from app.agent.ctx import Ctx
-    from app.agent.not_done_mixin import NotDoneMixin
-
-    monkeypatch.setattr(NotDoneMixin, "_allowed_once", lambda *_a: True)  # (every key forced)
-    client, *_ = chained([text("hi")], {"Fast": []}, [])
-    _, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
-              tools=(), depth=0)  # fmt: skip
-    record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
-    settled = client.app.state.runner._not_asked(ctx, line, ".", record)
-    assert (settled or {}).get("verdict") == ("allowed" if allowed else None)
-
-
-def test_agys_line_runs_on_an_allowance_as_any_cli_s(chained, wait_run, project_dir, monkeypatch):
-    # (0.2.1: an allowance is the user's own word on that very line - only a push never runs on
-    # one, whoever's shell reads it; agy's quote-blind split asked of `'a | b'` at every level)
-    from app.agent.ctx import Ctx
-    from app.agent.not_done_mixin import NotDoneMixin
-    from app.llm.model_agy import AgyClient
-
-    monkeypatch.setattr(NotDoneMixin, "_allowed_once", lambda *_a: True)  # (every key forced)
-    client, *_ = chained([text("hi")], {"Fast": []}, [])
-    _, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
-    line = "rm -rf 'a | b'"
-    for model in (None, AgyClient(launcher=["no-such-agy"])):
-        ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
-                  tools=(), depth=0, model=model)  # fmt: skip
-        settled = client.app.state.runner._not_asked(ctx, line, ".", record)
-        assert (settled or {}).get("verdict") == "allowed", model
-
-
-def test_a_cli_leads_own_sub_agent_never_spends_its_allowance(
-    claude_app, wait_run, project_dir, monkeypatch
-):
-    # (Claude Code's Agent tool: its sub-agent's calls come under the Lead's own ctx, depth 0 -
-    # the call's `under` says whose it is. The Lead's line runs on the Allow; the sub-agent's
-    # identical one is judged as with none.)
-    from app.agent.not_done_mixin import NotDoneMixin
-    from app.agent.risk_judge_mixin import RiskJudgeMixin
-    from tests.test_claude_native import AGENT, NOTIFIED, SUB
-    from tests.test_claude_native import start as start_claude
-
-    spent, judged = [], []
-
-    def allowed_once(self, ctx, key):
-        spent.append(key[1])
-        return True  # (every key forced: the Lead's Allow for any line)
-
-    async def asked(self, ctx, command, cwd, seen, key, record, *_a, **_k):
-        judged.append(command)
-        return "", {**record, "verdict": "fine"}
-
-    monkeypatch.setattr(NotDoneMixin, "_allowed_once", allowed_once)
-    monkeypatch.setattr(RiskJudgeMixin, "_risk_asked", asked)
-    line = {"tool": "Bash", "input": {"command": "python gen.py"}, "result": "made"}
-    client, provider, _ = claude_app(
-        [
-            line,
-            {**AGENT},
-            {**line, **SUB},
-            {"say": "Made.", **SUB},
-            {"system": {**NOTIFIED["system"], "summary": "Made."}},
-            {"say": "Done."},
-        ]
-    )
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (spent, judged) == (["python gen.py"], ["python gen.py"])
-
-
-@pytest.mark.parametrize("case", ["late", "Skill", "Workflow", "unseen"])
-def test_a_cli_sub_agents_call_koloni_cannot_place_never_spends(
-    claude_app, wait_run, project_dir, monkeypatch, case
-):
-    # (A review's cases: the sub-agent's tool use announced on the stream 0.4 s after it asks -
-    # its `can_use_tool` announces it first, with no parent -; and a call whose parent is a tool
-    # use KOLONİ does not know as a sub-agent's start - a Skill, a Workflow, none seen. In each the
-    # hook's `agent_type` - Claude Code's word on a sub-agent's tool use - says whose it is.)
-    import asyncio
-
-    from app.agent.not_done_mixin import NotDoneMixin
-    from app.agent.observe_mixin import ObserveMixin
-    from app.agent.risk_judge_mixin import RiskJudgeMixin
-    from tests.test_claude_native import AGENT, NOTIFIED, SUB
-    from tests.test_claude_native import start as start_claude
-
-    spent, judged, later = [], [], []
-
-    def allowed_once(self, ctx, key):
-        spent.append(key[1])
-        return True
-
-    async def asked(self, ctx, command, cwd, seen, key, record, *_a, **_k):
-        judged.append(command)
-        return "", {**record, "verdict": "fine"}
-
-    real_use = ObserveMixin._observe_use
-
-    async def observe_use(self, ctx, transcript, watch, phase, item, kind):
-        if case == "late" and phase == "announced" and item.get("parent"):
-
-            async def behind():
-                await asyncio.sleep(0.4)
-                await real_use(self, ctx, transcript, watch, phase, item, kind)
-
-            later.append(asyncio.ensure_future(behind()))
-            return None
-        return await real_use(self, ctx, transcript, watch, phase, item, kind)
-
-    monkeypatch.setattr(NotDoneMixin, "_allowed_once", allowed_once)
-    monkeypatch.setattr(RiskJudgeMixin, "_risk_asked", asked)
-    monkeypatch.setattr(ObserveMixin, "_observe_use", observe_use)
-    line = {"tool": "Bash", "input": {"command": "python gen.py"}, "result": "made"}
-    if case == "late":
-        inner = {**line, **SUB, "agent_type": "general-purpose"}
-        script = [line, {**AGENT}, inner, {"say": "Made.", **SUB}, NOTIFIED]
-    else:
-        started = {"tool": case, "id": "toolu_sub", "result": "ok", "input": {"skill": "x"}}
-        inner = {**line, "parent": "toolu_sub", "agent_type": "general-purpose"}
-        script = [line, *([] if case == "unseen" else [started]), inner]
-    client, provider, _ = claude_app([*script, {"say": "Done."}])
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (spent, judged) == (["python gen.py"], ["python gen.py"])
 
 
 def _hooked(tmp_path, *uses):
     """A watch whose CLI's hook said these calls of `read_file` (`USED_INSIDE`): a tool use's id
-    for its sub-agent's, "" for the Lead's own; and how each of three identical calls is taken -
-    (whose, whether a sub-agent's waits: then it spends no allowance)."""
+    for its sub-agent's, "" for the Lead's own; and whose each of the identical calls is taken as."""
     import json
 
     from app.agent.ctx import _Watch, inside_key
@@ -659,92 +248,10 @@ def _hooked(tmp_path, *uses):
 
 def test_two_identical_calls_of_kolonis_tool_from_a_sub_agent_are_both_its_own(tmp_path):
     # (One slot per tool and input took the second for the Lead's: a queue, taken in order.)
-    sub = ("call-of-sub", True)
+    sub = "call-of-sub"
     assert _hooked(tmp_path, "toolu_a", "toolu_b") == [sub, sub]
-    # (and the Lead's identical one beside them: taken first, spending none while they wait)
-    assert _hooked(tmp_path, "toolu_a", "toolu_b", "") == [(None, True), sub, sub]
-
-
-def test_while_a_sub_agents_call_waits_no_identical_call_spends(tmp_path):
-    # (Its hook, then the Lead's identical call - its hook too -, then its own call: which is
-    # whose is not told apart, so neither spends; both are judged. Fails closed.)
-    assert _hooked(tmp_path, "toolu_a", "") == [(None, True), ("call-of-sub", True)]
-    # (with no sub-agent's waiting, the Lead's own spends as before)
-    assert _hooked(tmp_path, "") == [(None, False)]
-    assert _hooked(tmp_path) == [(None, False)]  # (no hook said: Codex, Copilot)
-
-
-def test_a_cli_leads_own_sub_agent_spends_none_through_kolonis_tools_either(
-    claude_app, wait_run, project_dir, other, monkeypatch
-):
-    # (KOLONİ's own read_file - bridged to a CLI started read-only -, called from inside Claude
-    # Code's own sub-agent, runs under the Lead's ctx too: `Watch.koloni_under` says whose. The
-    # Lead's outside read goes through on its Allow; the sub-agent's identical one is judged.)
-    from app.agent import native_mixin
-    from app.agent.not_done_mixin import NotDoneMixin
-    from app.agent.outside_mixin import OutsideMixin
-    from tests.test_claude_native import AGENT, NOTIFIED
-    from tests.test_claude_native import start as start_claude
-
-    spent, judged = [], []
-
-    class Every(dict):  # (every read allowed, each spend seen; its record none)
-        def __contains__(self, _run_id):
-            return True
-
-        def get(self, *_a):
-            return self
-
-        def pop(self, key, *_a):
-            spent.append(key[:2])
-            return f"{key[0]}:none"
-
-    async def read_asked(self, ctx, asked, real, kind):
-        judged.append(("read", asked[0]))
-        return {"verdict": "fine", "why": "", "model": "m"}
-
-    monkeypatch.setattr(native_mixin, "reads_only", lambda *_a: True)
-    monkeypatch.setattr(NotDoneMixin, "_allowances", property(lambda _self: Every()))
-    monkeypatch.setattr(OutsideMixin, "_read_asked", read_asked)
-    read = {"koloni": "read_file", "args": {"path": str(other / "notes.md")}}
-    inside = {"parent": "toolu_sub", "agent_type": "general-purpose"}
-    client, provider, _ = claude_app(
-        [read, {**AGENT}, {**read, **inside}, NOTIFIED, {"say": "Done."}]
-    )
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    calls = [(c["name"], c["status"], c["parent_call_id"] is not None) for c in snap["tool_calls"]]
-    assert ("read_file", "succeeded", True) in calls, calls  # (the sub-agent's, under it)
-    assert (spent, judged) == ([("read", "read_file")], [("read", "read_file")]), calls
-
-
-@pytest.mark.parametrize("refused_by", ["Lead", "Coder"])
-def test_only_the_going_on_turns_lead_spends_an_allowance(
-    chained, wait_run, project_dir, refused_by
-):
-    from tests.test_spawn import spawn
-
-    line = "curl https://example.com/x"
-    first = (
-        {"Lead": [cmd(line, id="k1"), text("left")]}
-        if refused_by == "Lead"
-        else {
-            "Lead": [spawn("Coder", "fetch it", "s0"), text("left")],
-            "Coder": [cmd(line, id="k1"), text("refused")],
-        }  # fmt: skip
-    )
-    lead = first["Lead"] + [spawn("Coder", "fetch it", "s1"), cmd(line, id="k3"), text("done")]
-    coder = first.get("Coder", []) + [cmd(line, id="k2"), text("tried")]
-    client, _lead, models, executor = chained(
-        {"Lead": lead, "Coder": coder}, {"Fast": [MAILS, MAILS]}, [Script([])]
-    )
-    pid, cid, run_id = go(client, project_dir)
-    wait_run(client, cid, run_id)
-    row = row_of(client, pid)
-    went = say(client, row, allow=row["allow_ids"])
-    snap = wait_run(client, cid, went.json()["run"]["id"])
-    statuses = {one["provider_call_id"]: one["status"] for one in snap["tool_calls"]}
-    # (the sub-agent's try is judged - refused -; the Lead's then runs on the Allow)
-    assert statuses["k2"] != "succeeded" and statuses["k3"] == "succeeded", statuses
-    assert calls(models) == {"Fast": 2} and len(executor.started) == 1
+    # (and the Lead's identical one beside them: taken first)
+    assert _hooked(tmp_path, "toolu_a", "toolu_b", "") == [None, sub, sub]
+    assert _hooked(tmp_path, "toolu_a", "") == [None, sub]
+    assert _hooked(tmp_path, "") == [None]
+    assert _hooked(tmp_path) == [None]  # (no hook said: Codex, Copilot)

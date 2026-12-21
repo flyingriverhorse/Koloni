@@ -22,7 +22,7 @@ test('the level is two comb cells and its name; a click opens the one level with
   expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(1)
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toBeChecked()
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
-    'Changes and commands run; a command the judge finds risky is not run - you can allow it from Not done',
+    'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
   )
   await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Full auto' }))
   expect(onMode).toHaveBeenCalledWith('full_auto')
@@ -93,7 +93,7 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
   // (as Settings says: Refuse and go on where you chose it; Ask me, the default
   // since 0.1.11, below)
   const risk =
-    'Before a command runs at Full auto, a small model looks at it first: one that looks risky is refused, and you can allow it from Not done'
+    'Before a command runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again in your own words to have it run'
   // (0.1.11: the app's, so turning it here turns it in every project - said)
   const every = ' On or off, in every project.'
   const { unmount } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge onJudge={onJudge} />)

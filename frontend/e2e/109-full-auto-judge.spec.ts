@@ -1,10 +1,11 @@
 // Full auto's judge (0.1.9) in the browser: the Judge model chosen in Settings › When you’re asked, the app's switch
 // turned on in the level menu - a command the list does not stop is first sent to the stand-in judge, which finds one
-// with JUDGE-RISKY risky: it is refused with no card (0.2.1: no command card at all), its row and Decided for you say
-// why, the agent goes on, and Not done's Allow and go on runs it. A line KOLONİ found a fact on (a file named like a
-// secret) is told to the judge, and its row says what KOLONİ saw; with no Judge model the judge could not look, and the
-// line runs on the agent's own reading - its row says so. With the switch turned off, the same command runs with no
-// record. Nothing leaves the machine: the fake model is the judge.
+// with JUDGE-RISKY risky: it is refused with no card (0.2.1: no command card at all), its row says why, the agent goes
+// on - and, with no "Not done" list (0.2.1), the user asks for it again in words and the judge, reading them, lets it
+// run. A line KOLONİ found a fact on (a file named like a secret) is told to the judge, and its row says what KOLONİ
+// saw; with no Judge model the judge could not look, and the line runs on the agent's own reading - its row says so.
+// With the switch turned off, the same command runs with no record. Last, a decision the Orchestrator noted puts the
+// chat's "N decided for you" beside its tabs. Nothing leaves the machine: the fake model is the judge.
 import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,7 +17,6 @@ import {
   level,
   OWN,
   openFreshConversation,
-  rail,
   saveSettings,
   setProject,
 } from './helpers'
@@ -64,7 +64,7 @@ async function run(page: Page, command: string, answer: string, n = 1) {
   })
 }
 
-test('a command the judge finds risky is refused, the agent goes on, and Allow and go on runs it; a fact is told and shown; with no Judge model it runs on its agent’s reading; with the switch off, it runs with no record', async ({
+test('a command the judge finds risky is refused, the agent goes on, and asked for again in words it runs; a fact is told and shown; with no Judge model it runs on its agent’s reading; with the switch off, it runs with no record', async ({
   page,
   request,
 }) => {
@@ -103,13 +103,54 @@ test('a command the judge finds risky is refused, the agent goes on, and Allow a
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await page.keyboard.press('Escape')
   await flipJudge(page, pid, true)
-  // Risky: no card - the row says refused, with the judge's sentence, and the agent goes on; Ready for you's Decided
-  // for you, from the chat's line, lists it - not seen until OK.
+  // Risky: no card - the row says refused, with the judge's sentence, and the agent goes on; no "Not done" list and no
+  // Allow and go on (0.2.1, as in a Claude Code session).
   const refused = "KOLONİ's judge refused: The stand-in judge was told it is risky."
   await run(page, COMMAND, 'Went another way, 109.')
   await expect(chat.getByText('Run this command?')).toHaveCount(0)
   await expect(chat.locator('.tool-row-note', { hasText: refused })).toHaveCount(1)
   await expect(chat.locator('.tool-row', { hasText: refused })).toContainText('refused')
+  await expect(page.getByRole('list', { name: 'Not done', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Allow and go on' })).toHaveCount(0)
+  // Asked for again in the user's own words: the judge reads them, as it reads any message, and the line runs; the
+  // refusal's row stays as it was.
+  await page.getByLabel('Message', { exact: true }).fill(`Judge 109: yes, run ${COMMAND}`)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByText('Ran it, as you asked again.', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(chat.locator('.tool-row-note', { hasText: refused })).toHaveCount(1)
+
+  // A fact KOLONİ found on the line (0.2.1: it was a card's reason) is told to the judge: found fine, the line ran,
+  // and its row says what KOLONİ saw.
+  await run(page, SECRET, 'Ran it, 109.')
+  await expect(chat.locator('.tool-row-note', { hasText: SAW })).toHaveCount(1)
+
+  // No Judge model: the judge could not look - the line runs on its agent's own reading, and its row says so.
+  const none = { provider_id: null, model_id: null }
+  expect((await request.put('/api/judge', { headers: OWN, data: none })).ok()).toBe(true)
+  expect(
+    (await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: local.models } })).ok(),
+  ).toBe(true)
+  await run(page, SECRET, 'Ran it, 109.', 2)
+  const unlooked = chat.locator('.tool-row-note', { hasText: "KOLONİ's judge could not look" })
+  await expect(unlooked).toHaveCount(1)
+  await expect(unlooked).toHaveText(
+    /^KOLONİ's judge could not look \(no judge model answered[^)]*\): it ran on the agent's own reading$/,
+  )
+  await expect(chat.locator('.tool-row-note', { hasText: SAW })).toHaveCount(2)
+
+  // The switch off: the same risky line runs, with no record and no note under its row.
+  await flipJudge(page, pid, false)
+  const notes = await chat.locator('.tool-row-note').count()
+  await run(page, COMMAND, 'Ran it, 109.', 3)
+  await expect(chat.getByText('Run this command?')).toHaveCount(0)
+  await expect(chat.locator('.tool-row-note')).toHaveCount(notes)
+
+  // A choice the Orchestrator noted (note_decision) waits for your OK: the chat's line says the project's count.
+  await page.getByLabel('Message', { exact: true }).fill('Pick the cart’s storage, k-karar-notu')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat.getByText('The cart keeps its items in SQLite - noted under Decided for you.')).toBeVisible({
+    timeout: 20_000,
+  })
   // (K1: the project's count, read with its board every 5 s - other chats of the e2e project may have theirs; the
   // chat's line says it, and is the way to it: the top bar has no pill for it any more)
   await expect(page.locator('.ready-pill')).toHaveCount(0)
@@ -148,47 +189,9 @@ test('a command the judge finds risky is refused, the agent goes on, and Allow a
     if (width === 375) await chat.screenshot({ path: path.join(SHOTS, 'chat-375.png') })
   }
   await decidedChip.click()
+  // Ready for you's Decided for you: the noted choice - and no "Not done" list of what the judge refused.
   const decided = page.getByRole('region', { name: /^Decided for you/ })
-  // (0.1.13: the turn's "Not done this turn" - its line, the judge's sentence, Allow and go on or Leave)
-  const row = decided.getByRole('listitem').filter({ hasText: COMMAND }).first()
-  await expect(row).toContainText('Not done: 1')
-  await expect(row.locator('.decision-who')).toHaveText("KOLONİ's judge")
-  const line = row
-    .getByRole('list', { name: 'Not done', exact: true })
-    .getByRole('listitem')
-    .filter({ hasText: COMMAND })
-  await expect(line.locator('.decision-why')).toHaveText('The stand-in judge was told it is risky.')
-  await expect(row).toContainText('or tell the Orchestrator what you want done')
-  // Allow and go on: one going-on answer of the chat, in which the command runs once.
-  await line.getByRole('button', { name: 'Allow and go on' }).click()
-  await expect(line.getByRole('button', { name: 'Allow and go on' })).toHaveCount(0)
-  await rail(page, 'Canvas').click()
-  await expect(chat.getByText('Ran it, as you allowed.')).toBeVisible({ timeout: 20_000 })
-  await expect(chat.locator('.tool-row-note', { hasText: refused })).toHaveCount(1)
-
-  // A fact KOLONİ found on the line (0.2.1: it was a card's reason) is told to the judge: found fine, the line ran,
-  // and its row says what KOLONİ saw.
-  await run(page, SECRET, 'Ran it, 109.')
-  await expect(chat.locator('.tool-row-note', { hasText: SAW })).toHaveCount(1)
-
-  // No Judge model: the judge could not look - the line runs on its agent's own reading, and its row says so.
-  const none = { provider_id: null, model_id: null }
-  expect((await request.put('/api/judge', { headers: OWN, data: none })).ok()).toBe(true)
-  expect(
-    (await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: local.models } })).ok(),
-  ).toBe(true)
-  await run(page, SECRET, 'Ran it, 109.', 2)
-  const unlooked = chat.locator('.tool-row-note', { hasText: "KOLONİ's judge could not look" })
-  await expect(unlooked).toHaveCount(1)
-  await expect(unlooked).toHaveText(
-    /^KOLONİ's judge could not look \(no judge model answered[^)]*\): it ran on the agent's own reading$/,
-  )
-  await expect(chat.locator('.tool-row-note', { hasText: SAW })).toHaveCount(2)
-
-  // The switch off: the same risky line runs, with no record and no note under its row.
-  await flipJudge(page, pid, false)
-  const notes = await chat.locator('.tool-row-note').count()
-  await run(page, COMMAND, 'Ran it, 109.', 3)
-  await expect(chat.getByText('Run this command?')).toHaveCount(0)
-  await expect(chat.locator('.tool-row-note')).toHaveCount(notes)
+  await expect(decided.getByRole('listitem').filter({ hasText: 'Use SQLite for the cart' }).first()).toBeVisible()
+  await expect(decided.getByRole('list', { name: 'Not done', exact: true })).toHaveCount(0)
+  await expect(decided).not.toContainText('Not done')
 })

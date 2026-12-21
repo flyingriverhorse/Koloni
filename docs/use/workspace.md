@@ -262,7 +262,7 @@ before the card asks (0.2.0): the agent's report says which tests it ran, and th
 project's tests itself once the work is in ([The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 In every answer but a plan's a finished branch always waits on its card and holds nothing open
 ([below](#a-finished-branch-waits-on-its-card-0114)) - also in one KOLONİ starts on your click (a noted
-decision's Change applied later, Not done's Allow) and in an older version's To-do task's: KOLONİ merges no
+decision's Change applied later) and in an older version's To-do task's: KOLONİ merges no
 finished branch by itself.
 
 <a id="a-finished-branch-waits-on-its-card-0114"></a>

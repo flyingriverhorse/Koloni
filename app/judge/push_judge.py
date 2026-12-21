@@ -7,9 +7,9 @@ push of main, master or origin's default branch (`main`) go the same way, the qu
 that very thing by name; so do a delete of a branch, a tag and a branch sent to another configured
 remote (`special`, read as facts by `refused_special`). A URL or a path for the remote, several
 refs, `src:dst`, `:x`, `--mirror`, `--all` and `--tags` are refused.
-`read` reads the command line (the one reader the gate, the git tool's line and the "Not done this
-turn" Allow share), `at_start` records what a push depends on as the turn begins
-(`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
+`read` reads the command line (the one reader the gate and the git tool's line share), `at_start`
+records what a push depends on as the turn begins (`LeadToolsMixin._git_start`), and `refused`
+checks the repository when the command is decided.
 Anything it cannot confirm as plain is refused (fails closed)."""
 
 import asyncio
@@ -646,7 +646,7 @@ def refusal(
     push: dict | None = None,
 ) -> dict:
     """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
-    counts it, nor is it on "Not done this turn" - `looked` False) with `why` - KOLONİ's words, or
+    counts it - `looked` False) with `why` - KOLONİ's words, or
     git's or a remote's, masked and on one line - and what its agent is told (`told`, the command
     runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it),
     KOLONİ's hold (`PUSH_HELD`), or one whose why says how to send it (`again`, `tells_a_way`:

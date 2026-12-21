@@ -7,7 +7,7 @@ back" and its git tool reverts it.
 ## Before you go
 
 1. Open a chat with the project's folder. It is at **Full auto**, the one level: the agents run what
-   Full auto's judge finds fine, and what it refuses waits on the answer's **Not done** - no command
+   Full auto's judge finds fine, and what it refuses the answer says - no command
    stops an agent on a card. If the Orchestrator may ask you something, Settings › When you're asked ›
    **When you're away** says whether its question waits for you or it decides what can be undone after
    its minutes.
@@ -27,7 +27,7 @@ limit, and each agent's minutes and hours under Settings › Limits and money.
 ## When you are back
 
 1. Read the chat's last answer: what was done, what waits.
-2. **Work › Ready for you** lists every card that waits - a question, a file change - and each answer's **Not done** (commands the judge refused),
+2. **Work › Ready for you** lists every card that waits - a question, a file change -
    and **Decided for you** what was decided while you were gone: **OK** or **Change**.
 3. Answer a card and its agent goes on. Work that waits on its card, **Merge koloni/… into main?**:
    **Merge** or **Discard**.

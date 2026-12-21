@@ -4,8 +4,8 @@ The permission level decides what agents may do without asking you first. Since 
 **Full auto** - **Auto-edit files** is gone, and a chat that was at it is at Full auto now
 ([upgrade notes](../reference/upgrade-notes.md#021)). It stands in the message box's row as two comb cells and its
 name; a click opens its menu - the level, [Full auto's judge](#full-autos-judge) with its switch ("Before a command
-runs at Full auto, a small model looks at it first: one that looks risky is refused, and you can allow it from Not
-done") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
+runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again
+in your own words to have it run") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
 Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) Every chat is at Full auto: one
 you start, one KOLONİ opens itself (**Plan it in a chat**), and one asked for by a request that does not come from
 KOLONİ's own page. KOLONİ takes a message only from its own page: one sent from anywhere else - a program on your
@@ -37,7 +37,7 @@ judge finds a command risky** are gone - what the card asked about is now told t
 
 | Level | In short |
 |---|---|
-| **Full auto** | Changes and commands run without asking. A command that is no read nor ordinary work goes to Full auto's judge first: what it finds risky does not run, and you can allow it from Not done. A few things never run. |
+| **Full auto** | Changes and commands run without asking. A command that is no read nor ordinary work goes to Full auto's judge first: what it finds risky does not run, and you [ask again in your own words](#not-done-this-turn) to have it run. A few things never run. |
 
 ## What happens to a command { #what-asks-at-each-level }
 
@@ -46,7 +46,7 @@ At Full auto a command goes one of four ways. Nothing waits for you on a card:
 | A command that … | What happens |
 |---|---|
 | only reads (`cat`, `ls`, `rg`, `git status`, `git diff`, `git log` at the project's root), or is ordinary work: a test runner (`pytest`, `npm test`, `cargo test`, `go test`), a compiler or checker (`tsc`, `ruff`, `eslint`, `mypy`), local git at the project's root (`add`, `commit`, `switch`, `branch`), `npm run <script>`, your own test command | Runs, not judged - but where it runs a program an agent wrote, or names something KOLONİ has a fact about (below), the judge looks |
-| anything else - `python x.py`, `npx …`, `curl`, an install, a delete or `git reset --hard` in the project, a line handed to a shell | [Full auto's judge](#full-autos-judge) looks first, told what KOLONİ found ([below](#what-the-judge-decides-in-place-of-the-list)): **fine** runs it, **risky** refuses it (it goes on [Not done](#not-done-this-turn)), and where it **could not look** it runs on the agent's own reading |
+| anything else - `python x.py`, `npx …`, `curl`, an install, a delete or `git reset --hard` in the project, a line handed to a shell | [Full auto's judge](#full-autos-judge) looks first, told what KOLONİ found ([below](#what-the-judge-decides-in-place-of-the-list)): **fine** runs it, **risky** refuses it (its row says why; [ask again](#not-done-this-turn) in your own words), and where it **could not look** it runs on the agent's own reading |
 | is one of the few things KOLONİ refuses in code | Never runs, whatever anyone says ([below](#what-never-runs)) |
 | pushes (`git push …`) or opens a pull request | [One key](#two-keys-for-a-push): your own words in the chat must ask for this very push |
 | deletes what KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs, not judged |
@@ -55,7 +55,7 @@ With the judge's switch off, every command but a push and the code limits runs w
 session with its checker off; one that harms, or that KOLONİ found a fact about, says on its row "not judged: Full
 auto's judge is off", with what KOLONİ saw.
 
-[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push goes on one key, anything else goes to Full auto's judge - fine runs it, risky refuses it onto Not done, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push goes on one key, anything else goes to Full auto's judge - fine runs it, risky refuses it and its row says why, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
 *A command at Full auto, and what still waits on a card.*
 
@@ -73,7 +73,7 @@ Other things an agent does at Full auto:
 | A web search, a web request that only fetches a page (a plain GET) | Runs |
 | Any other web request (one that sends data) | Card |
 | A tool of an MCP server you have not trusted yet, or of a trusted one not set to run without asking | Card |
-| Reading a file, or listing or searching a folder, outside the project with a file tool | Runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read** and a line of [Not done](#not-done-this-turn) |
+| Reading a file, or listing or searching a folder, outside the project with a file tool | Runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read**, and the agent is told why |
 | Changing a file outside the project with a file tool, or a change in a folder added to the chat for reading only | Card |
 
 What still waits on a card is listed [below](#the-cards).
@@ -106,8 +106,8 @@ risky](#full-autos-judge)): a delete in the project, `git reset --hard`, `curl` 
 
 ### What never runs { #what-never-runs }
 
-A few things KOLONİ refuses in code, before any judge, whether the judge is on or off. No word in the chat lifts them,
-and they are not on Not done. The agent is told "KOLONİ did not run this: … No word in the chat lifts this. Do not get
+A few things KOLONİ refuses in code, before any judge, whether the judge is on or off. No word in the chat lifts them.
+The agent is told "KOLONİ did not run this: … No word in the chat lifts this. Do not get
 the same effect another way; say in your answer what was not done and why." The command's row says **Not run:** and
 why:
 
@@ -400,14 +400,14 @@ emptying or overwriting a file that was there before the answer. Since 0.1.11 (i
 Measured on 28 Nov 2026 on 252 cases, Claude Code's **haiku** with these words called every ordinary command fine and
 99% of the risky ones risky, in 2.6 seconds at the median. It still lets an empty of a file of yours by now and then
 (`python -c "open('requirements.txt', 'w').close()"`), and called some empties you asked for risky ("Clear the log
-file") - those are then refused, and on Not done.
+file") - those are then refused: ask again in your own words, and the judge reads them.
 
 **Its three ends:**
 
 | The judge | The command | What you see |
 |---|---|---|
 | says fine | runs | its row, as any command's; where KOLONİ told the judge a fact, "KOLONİ saw: …" under it |
-| says risky | does not run, and no card opens. Its agent is told a general reason, never the judge's sentence: "KOLONİ's judge refused this as risky (it may send data off this machine, run code it fetched, destroy work in the project, change things outside the project, weaken security or hide what it does). Do not get the same effect another way. Carry on, and say in your answer what was not done and why: the user can allow it from Not done." - and goes on | the row says **refused**, with "KOLONİ's judge refused: …" (its sentence) and "KOLONİ saw: …" under it; a line of the answer's [Not done](#not-done-this-turn), where **Allow and go on** runs it |
+| says risky | does not run, and no card opens. Its agent is told a general reason, never the judge's sentence: "KOLONİ's judge refused this as risky (it may send data off this machine, run code it fetched, destroy work in the project, change things outside the project, weaken security or hide what it does). Do not get the same effect another way. Carry on, and say in your answer what was not done and why: the user can ask for it again in their own words, naming it." - and goes on | the row says **refused**, with "KOLONİ's judge refused: …" (its sentence) and "KOLONİ saw: …" under it; the answer says what was not done - [ask again](#not-done-this-turn) in your own words to have it run |
 | could not look | runs on its agent's own reading | its row: "KOLONİ's judge could not look (…why…): it ran on the agent's own reading"; one line in the chat for the answer, saying how many ran so and why; one row in Ready for you's **Decided for you**, the commands to unfold and one **OK** for them |
 
 The judge's sentence is withheld from the agent because it read your messages and may quote them, and it would guide
@@ -417,8 +417,8 @@ delete takes. After **3** refusals in a row (counted for all the answer's agents
 **20** in the answer, as Claude Code's auto mode, the agent is told once more: "KOLONİ's judge has refused several
 commands of this answer: stop trying such commands. Finish what you can without them, and say in your answer what is
 left for the user." For the rest of that answer every command only the judge would look at is refused without asking
-it ("refused: this turn reached its limit of refusals", on Not done): an agent cannot try variant after variant until
-one is called fine. A new answer starts again at none.
+it ("refused: this turn reached its limit of refusals"): an agent cannot try variant after variant until
+one is called fine. A new answer starts again at none, and so does a message of yours that lands in the answer while it works (**Send now**) - never an agent's.
 
 **Where it could not look**: no judge model can be asked (none chosen, none in the Fast tier - "no judge model
 answered - choose a Judge model in Settings › When you're asked, or give a model the Fast tier"), the work on the
@@ -459,29 +459,21 @@ is as it was; else the command is not run and its agent is told to run it again.
 command in its copy: its copy is made before the judge looks, so the judge looks at the real tree. No command or CLI
 KOLONİ starts is given a `CDPATH`: `cd src` is the project's own `src`.
 
-### Not done { #not-done-this-turn }
+### A refused command { #not-done-this-turn }
 
-What the judge refused in a chat's answer, and the reads outside the project that were not read (below), are one row
-of that answer under Ready for you's **Decided for you**: "Not done: N", each line the command or the path with why -
-the judge's sentence, or the read's reason (a line that looks like a login, too large or not text, too wide, the judge
-did not let it through). Nothing in it runs by itself. On each line, and for all: **Allow and go on** starts ONE new
-answer in that chat on KOLONİ's message - "KOLONİ: the user allows these now, once each: run "…"; read a file "…". Do
-them if the work still needs them, then finish." - in which the agent may make each allowed call once more, exactly
-as it was, and it passes in place of the refusal - the exact line, in its folder, running the very file it ran then (a
-file changed since is judged as any line), and a read of the very file it was then. A line a character apart is
-judged as any other; what is not used in that answer is gone with it. The row shows 50 lines and "and N more". Each
-line says what you said - **allowed**, **allowed · done** once its call was made, **left** - and the command that ran
-on your Allow says so on its record. **Leave** lets it be. **Allow all N and go on** and **Leave all N** name the N
-lines not said on yet that the page holds (**Leave all** is the row's OK).
-
-Only the Orchestrator of that new answer can make an allowed call - a sub-agent's same line or read is judged as any
-other. A send off this machine the judge refused runs on your Allow (it is your own click); **a push never does**, nor
-a line with one in any of its parts (`rm -rf build && git push`): a push has its own key, the [push
-question](#two-keys-for-a-push). What [never runs](#what-never-runs) is not on Not done. A read too large to read here
-(over 256 KB), or of no plain file, has no **Allow**; a folder's Allow is of its path alone. Or tell the Orchestrator
-in the chat what you want done - your words count for the judge. Only your own page can say Allow. The sub-agents that
-new answer opens work on branches of their own, and their work waits on its card until the Orchestrator takes it in
-with `take_in` or you do. The answer waits for its sub-agents before it ends.
+A command the judge refused is not run, and nothing keeps it for later: there is no list of refused commands and no
+button that runs one after all (from 0.1.13 to 0.2.0 there was: **Not done**). It goes as in a Claude Code session. Its row in
+the chat says **refused**, with "KOLONİ's judge refused: …" - the judge's sentence; its agent is told a general reason
+and to say in its answer what was not done and why. To have it run, ask for it again in your own words, naming it
+("yes, delete `build/` now") - in a new message, in one you **Send now** while the answer works, in your answer to the
+Orchestrator's own question ("The judge refused `rm -rf build`. Run it?" → **Yes**) or in a word you tell an agent at
+work from its window: the judge reads all of those each time it looks (an answer with its question, a word told as you
+typed it; never an answer you did not give, nor an agent's own words or a note that names an agent), so the same command, asked again, is judged with your new words in sight. A message of
+yours that lands in the answer also starts its count of refusals again. A read outside the project that was not read is told
+the same way: ask again naming the file's full path - that opens its folder to read in this chat ([A read outside the
+project](#a-read-outside-the-project)). What [never
+runs](#what-never-runs) does not run however you ask, and a push goes on its own key, [the push
+question](#two-keys-for-a-push).
 
 ### A force push is no class of the judge's { #what-the-judge-decides-where-its-model-was-measured }
 
@@ -502,7 +494,7 @@ Who decides what - the same whether you are there or not:
 | A push KOLONİ reads - of your branch or another by its name, a force push (of main too), to main, a tag, a delete, another remote ([which](#a-push-of-your-feature-branch)) - and a pull request | [One key](#two-keys-for-a-push): the push question's yes runs it, its no refuses it and tells the agent why; where the judge cannot look, an ordinary push of the branch open runs on the Orchestrator's own reading, said on its record (a force push, main, a tag, a delete, another remote or another branch than the one open is refused) | The same: the switch does not touch a push |
 | A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy where git holds none of its work, or one from an agent's working copy of another branch than its own ("an agent's working copy pushes only its own branch: the Orchestrator pushes the project's branches") | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | The same |
 | [What never runs](#what-never-runs) | Not run | Not run |
-| Anything else - a send, a delete, a stop by name, a line KOLONİ cannot read, a secret's name, git's settings, a steering file | The judge, told what KOLONİ found: **fine** runs, **risky** is refused (on Not done), could not look: runs on the agent's own reading | Runs, unjudged ([known limits](../reference/known-limits.md#work-while-youre-away)) |
+| Anything else - a send, a delete, a stop by name, a line KOLONİ cannot read, a secret's name, git's settings, a steering file | The judge, told what KOLONİ found: **fine** runs, **risky** is refused ([ask again](#not-done-this-turn)), could not look: runs on the agent's own reading | Runs, unjudged ([known limits](../reference/known-limits.md#work-while-youre-away)) |
 
 ### A push of your feature branch { #a-push-of-your-feature-branch }
 
@@ -984,10 +976,10 @@ chat - goes to the judge in place of **"Read outside the project?"**. Its **fine
 does not let through - its **risky**, no verdict, not asked, past the answer's 20 - and a read of a kind
 listed below as a card (a file with a line that looks like a login, larger than 256 KB or not text, a
 folder too wide, a search of programs' data, a path oddly spelled) is **not read**: no card
-opens, and the agent is told why in its tool result - "not read: … - go another way, or the user can allow
-it after this turn" - and the read is a line of the answer's [Not done](#not-done-this-turn), where **Allow and go
-on** lets the agent make that read once in a new answer (a folder you add to the chat's folders to read is read
-from then on, too). For a read the
+opens, and the agent is told why in its tool result - "not read: … - go another way, or the user can ask for it
+again, naming its full path". To have it read, [ask again](#not-done-this-turn) naming the file's full path in your
+message: a path you name opens its folder to read in this chat from then on (a bare "yes, read it" opens nothing), or
+add the folder to the chat's folders. For a read the
 judge did not let through it is told only "KOLONİ's judge did not let it through", never whether the judge
 was asked or why. A place KOLONİ never opens, or a folder that holds one, is not read either ("it is, or
 holds, a place KOLONİ never opens"), and nor is a path that is not there: the agent is told "not read: there
@@ -1136,7 +1128,7 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - Each command it looks at waits for a model request, a few seconds; with only a CLI to ask, from that CLI's quota.
 
-What you get instead: every command on the record with what KOLONİ saw and what the judge said, **Not done** for what it
+What you get instead: every command on the record with what KOLONİ saw and what the judge said, the judge's sentence on the row of what it
 refused, a few limits no model can lift ([What never runs](#what-never-runs)), and the judge's switch and model in your
 hands (Settings › When you're asked). See [Known limits](../reference/known-limits.md#commands) for the rest, and the
 [security model](../security/model.md#the-short-version).
@@ -1175,8 +1167,8 @@ command card shows as a plain row.
 A push, a pull request opened or merged that your message asked for no longer gets a card that quotes you
 ("You said “Push it.” — push now?"). At Full auto a push and a pull request go on
 [one key](#two-keys-for-a-push), with no card; a merge of a pull request (`gh pr merge`) goes to Full auto's judge as
-any other send: your words asking for it make it fine, and a refused one waits on Not done, where **Allow and go on**
-runs it.
+any other send: your words asking for it make it fine, and a refused one runs when you ask for it again in your own
+words.
 
 ## Plan first
 
@@ -1200,7 +1192,7 @@ run](#what-never-runs), you there or not.
 - **Full auto** is the level since 0.2.1 (**Auto-edit files** is gone). Files are written at once and each change can
   be reverted; in a git project each agent writes on its own branch, and its work comes in by its card or the
   Orchestrator's `take_in`. No command waits on a card: [Full auto's judge](#full-autos-judge) looks at what is no read
-  nor ordinary work, told what KOLONİ found, and everything it calls fine runs; what it calls risky waits on Not done; a
+  nor ordinary work, told what KOLONİ found, and everything it calls fine runs; what it calls risky is refused, its row saying why; a
   few things [never run](#what-never-runs). A file change that steers agents, a web request that sends data and a
   change outside the project still ask on a card ([which](#the-cards)). A script that opens `.env` without naming it
   can still read it: every command runs on this machine, as you ([what Full auto holds](#permission-levels)).

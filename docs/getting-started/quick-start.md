@@ -80,9 +80,9 @@ Orchestrator's next answer. What asks you does so on a card in the chat:
 a model paid per token) - shows the role, the model it runs on, its task and its tools. Press **Open agent** to let it
 start, or **Reject**.
 
-A command never waits on a card: it runs, or Full auto's judge refuses it and the answer says so. A refused one is
-under **Not done** on Ready for you, where **Allow and go on** runs it ([Full auto's
-judge](../use/permissions.md#full-autos-judge)).
+A command never waits on a card: it runs, or Full auto's judge refuses it and the answer says so. Its row says why;
+to have it run, ask for it again in your own words ([A refused
+command](../use/permissions.md#not-done-this-turn)).
 
 **Merge koloni/coder-… into main?** (with the sub-agent's branch) comes when the sub-agent has
 finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.

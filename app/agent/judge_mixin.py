@@ -239,7 +239,8 @@ class JudgeMixin:
         started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs -; and with them those
         of its messages a run may rest on, as the judge is shown them (the last perhaps cut): each
         whose turn did not end `NO_LEAVE` (stopped, failed or cut off by a restart). Such a turn's
-        words are read all the same, but give no leave."""
+        words are read all the same, but give no leave. Where there are any, their answers to the
+        Orchestrator's own questions and their Tells too ("answered": `push_words.heard`)."""
         found = JudgeMixin._users_messages(session, cid)
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
@@ -247,6 +248,10 @@ class JudgeMixin:
             raw.hidden(rules or ""),
             shown,
         )
+        # (their answers to the Orchestrator's own questions and their Tells, where there are any:
+        # the push question's reading of them - S2 of 0.2.1's review)
+        if heard := push_words.heard(session, cid):
+            said["answered"] = heard
         # (`judge.said` keeps the ones with words in their order, the last perhaps cut: each kept
         # one is the turn's of its place among those)
         ended = [status for one, (_c, status) in zip(shown, found, strict=True) if one.strip()]
