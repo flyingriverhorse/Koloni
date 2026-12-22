@@ -71,7 +71,7 @@ export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'
 
 /**
  * The level a chat the user opens from this page on `providerId`'s model starts at (null: the Models page's first), as the
- * server makes it (`conversations._made`): that provider's own level (Full access, kept in its options - CLI plan §5a),
+ * server makes it (`conversations._made`): that provider's own level (kept in its options - CLI plan §5a),
  * else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
  */
 export function startLevel(app: AppSettings | null, providers: Provider[], providerId: string | null) {

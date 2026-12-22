@@ -562,9 +562,13 @@ def _change_server(provider: Provider, body: ProviderPatch) -> None:
         ):
             # Not said this time: it stays as it was set.
             told = {**told, "offline": provider.options.get("offline")}
-        if told is not None and "level" not in told and (level := start_level(provider)):
-            told = {**told, "level": level}  # (not said this time: as it was set)
-        provider.options = _options(provider.kind, told, provider.base_url)
+        kept = None
+        if told is not None and ("options" not in sent or "level" not in told):
+            # (not said this time: as it was set, KOLONİ running elevated since or not)
+            kept = start_level(provider)
+            told = {name: value for name, value in told.items() if name != "level"}
+        options = _options(provider.kind, told, provider.base_url)
+        provider.options = {**(options or {}), "level": kept} if kept else options
 
 
 # On the event loop, as everything that reaches the runner is.
