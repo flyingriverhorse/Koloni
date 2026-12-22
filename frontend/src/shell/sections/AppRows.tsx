@@ -1,10 +1,9 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { api, errorText } from '../../api/client'
-import type { AnswerLanguage, ExperimentalClis } from '../../api/types'
-import { experimentalChanged } from '../../models/experimental'
+import type { AnswerLanguage } from '../../api/types'
 import { GUIDE, type GuidePlace } from '../guide'
 import { LANGUAGES } from '../ProjectSettings'
-import { fromOf, Marked, type Other, Row } from './part'
+import { fromOf, type Other, Row } from './part'
 
 type WholeKey =
   'compact_at' | 'asks_most' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
@@ -266,59 +265,6 @@ function useAnswerIn(failed: (why: string) => void) {
           ))}
         </datalist>
       </Row>
-    ),
-  }
-}
-
-/** Settings › How agents work › More: whether the Models page offers what is experimental (0.1.8: agy; 0.1.10: a CLI
- *  run Native) - kept as it is changed. `set`: said on More's button while it is on. */
-export function useExperimental() {
-  const [show, setShow] = useState<boolean | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    api.get<ExperimentalClis>('/experimental-clis').then(
-      read => setShow(read.show),
-      err => setError(errorText(err)),
-    )
-  }, [])
-  async function change(on: boolean) {
-    setError(null)
-    try {
-      const saved = (await api.put<ExperimentalClis>('/experimental-clis', { show: on })).show
-      setShow(saved)
-      experimentalChanged(saved)
-    } catch (err) {
-      setError(errorText(err))
-    }
-  }
-  return {
-    set: show ? 'Experimental features shown' : null,
-    view: (
-      <div className="settings-app-form">
-        <Marked from={show === undefined ? null : fromOf(show, show, false)}>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={show ?? false}
-              disabled={show === undefined}
-              onChange={e => void change(e.target.checked)}
-            />
-            <span>
-              Show experimental features
-              <span className="choice-note">
-                Kept as you change it. Offers agy, and Native (a CLI with its own tools), under Experimental on the
-                Models page: they are less measured than the rest. A provider already set up so works either way, tagged
-                Experimental.
-              </span>
-            </span>
-          </label>
-        </Marked>
-        {error && (
-          <p role="alert" className="alert">
-            {error}
-          </p>
-        )}
-      </div>
     ),
   }
 }

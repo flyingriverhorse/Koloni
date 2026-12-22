@@ -1,6 +1,6 @@
 """Routes for one agent: its raw CLI lines, working copy, approvals, Tell, Stop and summary.
 Also the user's global agent settings (compaction, unattended limits, test load,
-experimental features, answer language) and the answers to an agent's tool-call cards."""
+answer language) and the answers to an agent's tool-call cards."""
 
 import asyncio
 import os
@@ -24,12 +24,10 @@ from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
-from app.llm.providers import EXPERIMENTAL_FLAG
 from app.shapes.schemas import (
     AgentOut,
     AnswerLanguage,
     Compaction,
-    ExperimentalClis,
     HandedOut,
     RawOut,
     SecretIn,
@@ -291,27 +289,6 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
         session.merge(Flag(name=CEILING_FLAG, value=str(body.turn_hours or "")))
     session.commit()
     return unattended_limits(session)
-
-
-@router.get("/experimental-clis", response_model=ExperimentalClis)
-def experimental_clis(session: Session = Depends(get_session)):
-    """Whether experimental features are shown."""
-    return {"show": session.get(Flag, EXPERIMENTAL_FLAG) is not None}
-
-
-@router.put(
-    "/experimental-clis",
-    response_model=ExperimentalClis,
-    dependencies=[Depends(require_own_origin)],
-)
-def set_experimental_clis(body: ExperimentalClis, session: Session = Depends(get_session)):
-    """Show experimental features (Settings › How agents work) - the user's, from the app's
-    own page."""
-    session.execute(delete(Flag).where(Flag.name == EXPERIMENTAL_FLAG))
-    if body.show:
-        session.add(Flag(name=EXPERIMENTAL_FLAG, value="1"))
-    session.commit()
-    return body
 
 
 @router.get("/answer-in", response_model=AnswerLanguage)

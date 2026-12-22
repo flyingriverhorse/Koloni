@@ -8,7 +8,7 @@ import { ModelNameInput } from './ModelNameInput'
 import { factsText, levelsKnown, namedLevel, takesOf } from './levels'
 import type { GuideRow } from './ModelRow'
 import type { CopilotOptions, ListedModel, Mode, Props as PageProps, ProviderKind, SignIn } from './ModelsPage'
-import { Choices, modesShown } from './experimental'
+import { Choices, isExperimental } from './experimental'
 import { LogIn, RunIt } from './RunIt'
 
 const MAX_NOTE = 300
@@ -99,8 +99,6 @@ interface CliProps extends CopilotProps {
   ownServer: boolean
   copilot: boolean
   agy: boolean
-  /** Settings › How agents work › More, Show experimental features: Native is offered only then, or where it is saved. */
-  experimental: boolean
 }
 
 /** A CLI's connection: its command, how it runs, whose sign-in, and what each way of running does. */
@@ -121,10 +119,7 @@ export function CliFields(props: CliProps) {
     address,
     setAddress,
     copilot,
-    experimental,
   } = props
-  const [usual, tried] = modesShown(kind, modes, provider?.mode ?? null, experimental)
-  const named = (shown: Mode[]) => shown.map((mode): [Mode, string] => [mode, modeLabel(kind, mode)])
   return (
     <>
       <div className="field">
@@ -137,7 +132,7 @@ export function CliFields(props: CliProps) {
           onChange={e => setExecutable(e.target.value)}
         />
       </div>
-      {usual.length + tried.length > 1 && (
+      {modes.length > 1 && (
         <div className="field">
           <label htmlFor="provider-mode">How it runs</label>
           <select
@@ -146,9 +141,19 @@ export function CliFields(props: CliProps) {
             value={runs ?? ''}
             onChange={e => setMode(e.target.value as Mode)}
           >
-            <Choices usual={named(usual)} experimental={named(tried)} />
+            <Choices
+              options={modes.map((mode): [Mode, string] => [mode, modeLabel(kind, mode)])}
+              // (agy's ways are its own: its kind says it.)
+              apart={mode => kind !== 'agy_cli' && isExperimental(kind, mode)}
+            />
           </select>
         </div>
+      )}
+      {/* Said before it is added; its card says it after (`CardReading`). */}
+      {kind === 'agy_cli' && !provider && (
+        <p className="composer-warning provider-note">
+          Google’s terms forbid using Antigravity through another app; your Google account may be suspended.
+        </p>
       )}
       {signs && <SignInField {...props} />}
       {claudeNative && (

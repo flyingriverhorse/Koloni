@@ -36,8 +36,8 @@ Models page is left as it is.
 
 | CLI | Choices (the first is the default) |
 |---|---|
-| Claude Code | One session per agent · One run per model step · Native ([experimental](#experimental-clis)) |
-| Codex | One session per agent · Native ([experimental](#experimental-clis)). As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
+| Claude Code | One session per agent · One run per model step · Native |
+| Codex | One session per agent · Native. As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
 | Copilot | One session per agent · Native ([experimental](#experimental-clis)) |
 | agy ([experimental](#experimental-clis)) | Reads with its own tools · Native |
 
@@ -46,7 +46,8 @@ Models page is left as it is.
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
   one such a session has on, answers that it gives none, and up to three such listings go on. Any other
   tool of Codex's own still ends the session.
-- **Native** uses the CLI's own tools in your folder; it is [experimental](#experimental-clis) since 0.1.10.
+- **Native** uses the CLI's own tools in your folder. It is less measured and tested than a session;
+  Copilot's and agy's are [experimental](#experimental-clis).
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
   chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
   refuses only what reaches KOLONİ's own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
@@ -67,16 +68,12 @@ Models page is left as it is.
 
 ## Experimental CLIs
 
-agy is experimental since 0.1.8, and a CLI run **Native** since 0.1.10: less measured and tested than the
-rest, so they are not offered unless you ask for them. Turn on **Show experimental features** in Settings ›
-How agents work, under More (it is kept as you change it). Then **Add a provider**'s **Kind** lists **agy (CLI)**,
-and Claude Code's, Codex's and Copilot's **How it runs** list **Native**, each under **Experimental**;
-and Settings › Memory and web offers **Let agy search too**. (Codex and Copilot, with Native not
-offered, have one way left: **How it runs** is not shown.)
-
-Nothing that already uses them is hidden or stopped: an agy provider, or a CLI run Native, keeps working
-with the switch off, its card tagged **Experimental**, and its window still shows the way it runs; while
-you edit it, **Native** stays offered. A project that already lets agy search keeps its box.
+agy (since 0.1.8) and GitHub Copilot CLI run **Native** (since 0.1.10) are less measured and tested than the
+rest. The Models page lists them under **Experimental**: **agy (CLI)** in **Add a provider**'s **Kind**, and
+**Native** in Copilot's **How it runs**. Nothing has to be switched on first, and a card of one is tagged
+**Experimental**. Picking agy there says Google's terms before you add it. Claude Code's and Codex's
+**Native** are usual choices since 0.2.1. **Let agy search too** (Settings › Memory and web) shows where you have an agy
+provider, or where it is already ticked.
 
 [![How CLIs are driven: one run per model step, one session per agent, native, and agy's reads; KOLONİ's tool bridge (MCP); how each native CLI asks before its tools act; sign-in folders, going on from the last answer, and compaction](../diagrams/cli-modes.svg)](../diagrams/cli-modes.svg)
 

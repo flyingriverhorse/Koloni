@@ -30,7 +30,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
+| **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the Advisor model and its asks paid per token, new preferences from your words and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away; under **More**, how long a command may take, secret files and the planted test key. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
@@ -69,7 +69,7 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | This project › Limits and money, Memory and web, Notifications | the sections of the same names |
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
 | This project › Limits and money › Continue gives this many more steps | gone in 0.2.0, with the step limit ([What stops an agent](agents/step-limits.md)) |
-| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and from 0.2.0 until 0.2.1 the test runs; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
+| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features - gone in 0.2.1), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and from 0.2.0 until 0.2.1 the test runs; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
 | This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
 | When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More until 0.2.1; gone with Checked since |
 | When you're asked › More › What the judge does with a command it finds risky (0.1.11 to 0.2.1) | gone in 0.2.1: a command never waits on a card - one the judge finds risky is refused, and you [ask again](use/permissions.md#not-done-this-turn) in your own words |
@@ -115,7 +115,7 @@ left, and **Save** sends that.
 
 A section with changes you have not saved shows a **not saved** tag next to its name in the list. You can move
 between sections, and to the Project page, without losing those changes. The **Advisor model**, **New preferences
-from your words**, **Show experimental features**, the **Judge model** and your **Slash commands** are kept as you
+from your words**, the **Judge model** and your **Slash commands** are kept as you
 change them, with no Save. A value changed elsewhere - in the level menu, on a card - shows in its field at once,
 unless you typed in that field: a Save never sends an old value back over it.
 
@@ -168,7 +168,6 @@ pick, at once ([Permissions](use/permissions.md)).
 | **Advisor model** | Saved as you change it: "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and its recent steps, masked." - for its `ask_advisor`, in every project; its asks are counted only where it is paid per token (the next row). **Another provider's than the Orchestrator's** unless you choose one of the models listed (the Judge model's list: those that answer with no tools): then a model on a provider other than the Orchestrator's, the strongest tier first. A choice that cannot be asked now stays chosen and says so. Each ask is one request of that model, in the answer's spend. See [Talking while agents work](use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work). |
 | **Advisor asks in one answer, where it is paid per token** | 3 by default; empty is **No limit**. How many times in one answer the Orchestrator may ask an advisor whose provider is paid per request - a provider with an API key; not Claude Code, Codex, GitHub Copilot or agy, not a model on this machine, and not a key marked **This key is a plan: count no money** on its Limits tab. One more is refused, and the Orchestrator decides without it. An advisor on a subscription is never counted: where a plan at its limit runs on your account's credits, its asks spend those credits with no count, and a CLI logged in with an API key is taken for a subscription. In every project. |
 | **New preferences from your words** | Saved as you change it: what the Orchestrator does when you say in a chat how you want work done from now on, in every project. **Add them, tell me** (the default): your own sentence goes into Your preferences at once in your own words - never the model's - and the chat says so, with **Undo**; no word rule holds it back (since 0.2.1: a longer message, a push, code). A wish added so does not count where KOLONİ decides whether a command may run until you press **Keep as mine** on the Memory page. **Ask me first**: a card in the chat shows your words and the line, with **Every project** and **Not now**. Either way a wish the Orchestrator heard for this project only waits on a card (**This project**, **Every project**, **Not now**), and one for this task alone is not kept. Only one sentence of your prose, word for word, is added at once - one in words you pasted, a piece of a sentence or words you showed too, said so under it and never put into this project's rules by a click; anything else the Orchestrator understood - several sentences, a wish in other words, a fenced or quoted paste - waits on a card that shows its wording. See [Memory](memory.md#who-writes-what). |
-| **Show experimental features** | Saved as you change it: off by default. Offers agy, and **Native** (a CLI with its own tools), under **Experimental** on the Models page, and **Let agy search too** in Memory and web. It is less measured than the rest. A provider already set up so keeps working either way, tagged Experimental. See [Experimental CLIs](models/setup-cli.md#experimental-clis). |
 
 #### Slash commands
 
@@ -262,7 +261,7 @@ searches so too. **Also look in the memory of** is on the [Project page](use/pro
 |---|---|
 | **Search address (SearXNG)** | Your own SearXNG server, for example `http://localhost:8888`. An agent's web search asks it first; turn on its JSON format. When it does not answer, the search goes on as below and says so. |
 | **Otherwise search with** | **A CLI first, then the built-in search** (the default since 0.2.0) or **The built-in search first, then a CLI**. A CLI is your Claude Code or Codex provider (and agy, if you let it below); a page is also read by your GitHub Copilot CLI provider, after them, one premium request a read; the built-in search is KOLONİ's own, through DuckDuckGo. A search or a page read ([Read pages](tools/built-in.md#reading-a-page)) through a CLI is a model run on your plan each - a page read one more where the first reader does not get the page and the next tries -, on that provider's first **Fast** model where you gave it one ([Model tiers](models/tiers.md)), else on its default model; these runs count toward no token limit or budget of KOLONİ's. |
-| **Let agy search too** | Lets agy search the web. While it searches, agy is not held to its search tool: it may read files on this machine or open pages unasked. Shown with **Show experimental features** on (How agents work › More), or where it is already ticked. |
+| **Let agy search too** | Lets agy search the web. While it searches, agy is not held to its search tool: it may read files on this machine or open pages unasked. Shown where you have an agy provider, or where it is already ticked. |
 
 Under **More**:
 

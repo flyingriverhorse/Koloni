@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
-import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { MiddleCut } from '../MiddleCut'
@@ -107,8 +106,8 @@ function useWeb(settings: AppSettings) {
   const [searchUrl, setSearchUrl] = useField(settings.search_url ?? '')
   const [searchOrder, setSearchOrder] = useField(settings.search_order)
   const [searchAgy, setSearchAgy] = useField(settings.search_agy)
-  // agy is experimental (0.1.8): offered with experimental CLIs shown, or where it is already let search.
-  const agyShown = useExperimentalClis() || settings.search_agy
+  // Offered where there is an agy provider to search with, or it is already let search.
+  const agyShown = useApp(s => s.providers.some(one => one.kind === 'agy_cli')) || settings.search_agy
   const patch: AppSettingsPatch = {
     ...(searchUrl.trim() !== (settings.search_url ?? '') && { search_url: searchUrl.trim() }),
     ...(searchOrder !== settings.search_order && { search_order: searchOrder }),

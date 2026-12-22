@@ -762,7 +762,7 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
-    // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
+    // shown - the fake model the Fast tier's first, as on a machine set up; the Advisor
     // model and New preferences from your words under How agents work's More (Check by kind of work and the app's
     // test runs, gone with Checked).
     await withFastJudge(page, async () => {
@@ -774,7 +774,6 @@ test.describe('proven finish (0.1.6)', () => {
       await sections.getByRole('button', { name: 'How agents work', exact: true }).click()
       const agents = page.getByRole('form', { name: 'How agents work' })
       await agents.getByRole('button', { name: /^More ·/ }).click()
-      await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
       await expect(agents.getByLabel('Advisor model')).toBeVisible()
       await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
     })

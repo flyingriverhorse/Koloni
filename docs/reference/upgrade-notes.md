@@ -386,6 +386,11 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   minutes. Old chats show their old cards and "stopped going round in circles" lines as they were
   ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
 
+**Show experimental features is gone.** The Models page always offers everything: Claude Code's and Codex's
+**Native** as usual choices in **How it runs**, and agy and Copilot's **Native** under **Experimental**
+([Experimental CLIs](../models/setup-cli.md#experimental-clis)). **Let agy search too** shows where you have
+an agy provider.
+
 #### Migrations { #021-migrations }
 
 | Migration | What it does to your data |
@@ -1209,6 +1214,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   in **How it runs** only with **Show experimental features** on (Settings › The app › Agents; the switch
   that was **Show experimental CLIs**, kept as you had it). A provider you already run Native keeps working
   as before, its card tagged **Experimental**. Nothing in the database changes.
+  (0.2.1 took the switch away: see [0.2.1](#021).)
 - **Pages and A test for the change are off unless ticked.** In Settings › This project › When the
   work is done › **More** › **Check by kind of work**, a project that never changed **Pages** has it off from now
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:

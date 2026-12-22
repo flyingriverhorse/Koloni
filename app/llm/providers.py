@@ -68,13 +68,6 @@ IMAGE_CLIS = ("claude_cli", "codex_cli")
 SERVER_CLIS = ("claude_cli", "codex_cli")
 # Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
-# agy and Native are offered only with Show
-# experimental features on (Settings › How agents work; a Flag of this name, which the Models
-# page reads). A provider already set so runs as before, tagged Experimental; nothing here
-# refuses it - nor a new one by the API (`POST /api/providers` takes agy and Native with the
-# switch off): the switch is what the page offers. shortcut: refuse a new one there (422)
-# if an API caller is to be held to it too - the tests' native providers then turn it on.
-EXPERIMENTAL_FLAG = "experimental_clis"
 # How each CLI can be run, the first being its default. A session needs the CLI's own
 # tools to be really off while KOLONİ's reach it over MCP: Codex's patch tool cannot be
 # switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`).
@@ -772,7 +765,7 @@ def seed_providers(
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
-    installed, except Copilot and agy (agy is experimental: `EXPERIMENTAL_FLAG`). After that the
+    installed, except Copilot and agy (agy is experimental). After that the
     list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
