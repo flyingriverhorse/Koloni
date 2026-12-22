@@ -5,6 +5,7 @@ from app.config import load_settings
 from app.db.models import Agent, Conversation, FileChange, Message, Project, Run, ToolCall, now
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
+from app.workspace import MAX_WRITE_BYTES
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import OWN
 from tests.keyed import TestClient
@@ -279,3 +280,19 @@ def test_an_agent_that_had_finished_and_was_only_answering_stays_finished(tmp_pa
         coder, tester = s.get(Agent, "k1"), s.get(Agent, "k2")
         assert (coder.status, coder.report, coder.ended_at) == ("completed", "coded", done)
         assert (tester.status, tester.error, tester.ended_at) == ("failed", "step_limit", done)
+
+
+@pytest.mark.parametrize(("origin", "status"), [("cli", "applied"), ("koloni", "discarded")])
+def test_a_clis_file_too_large_to_compare_is_not_said_never_made(tmp_path, origin, status):
+    db = tmp_path / "r.db"
+    upgrade_db(db)
+    factory = make_session_factory(make_engine(db))
+    seed(factory, tmp_path)
+    (tmp_path / "f.txt").write_bytes(b"x" * (MAX_WRITE_BYTES + 1))
+    with factory() as s:
+        change = s.get_one(FileChange, "f")
+        change.status, change.origin = "approved", origin
+        s.commit()
+    recover_interrupted(factory)
+    with factory() as s:
+        assert s.get_one(FileChange, "f").status == status

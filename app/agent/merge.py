@@ -1004,9 +1004,12 @@ def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
 
 
 def _is_on_disk(session, change: FileChange) -> bool:
-    """Whether the project file currently holds exactly this change's new content."""
+    """Whether the project file currently holds exactly this change's new content; one too large to
+    compare is a CLI's to have written (as `_close_asked_change` has it): KOLONİ writes none so."""
     try:
         return sha256_text(_file_now(session, change)) == change.after_sha
+    except TooLarge:
+        return change.origin == "cli"
     except (WorkspaceError, OSError):
         return False
 
