@@ -6,6 +6,7 @@ patch is asked of KOLONİ, which refuses what its code limits keep alone."""
 
 import itertools
 import json
+import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import NamedTuple
@@ -32,7 +33,7 @@ class Thread(NamedTuple):
 SESSION = Thread("untrusted", "user", "workspace-write", "workspaceWrite")
 # shortcut: in "read-only" a test's own cache (.pytest_cache) or a build's output is refused too,
 # and a test command that must write fails; give a role that runs tests a writable temp folder if
-# that is seen live. ("readOnly" is its protocol's name, not seen from the real CLI.)
+# that is seen live.
 READS = Thread("untrusted", "user", "read-only", "readOnly")
 OWN_REVIEW = Thread(
     "on-request",
@@ -51,6 +52,14 @@ NO_CAGE = Thread(
     f"Codex does not run at Full access here: {own_check.AS_SESSION}; or use Full auto in this "
     "chat",
 )
+# On Windows, asked for "workspace-write" in a home where its sandbox was never set up, Codex
+# answers "readOnly" (0.179.0, 22 Dec 2026).
+WINDOWS = sys.platform == "win32"
+READ_ONLY = 'its sandbox would be "readOnly", not workspace-write'
+NOT_SET_UP = (
+    "Codex could not be started: its sandbox, which it writes and runs commands in, is not set up "
+    f"in this account's folder. Set it up there once, or {own_check.JUDGED}"
+)
 # KOLONİ's own tools run with no review of Codex's: measured, else each call waits 2-3 s for one.
 OURS_APPROVED = ("-c", "mcp_servers.koloni.default_tools_approval_mode='approve'")
 
@@ -64,6 +73,13 @@ def thread_of(own: bool, level: str | None, read_only: bool) -> Thread:
     return NO_CAGE if level == FULL_ACCESS else OWN_REVIEW
 
 
+def not_here(asked: Thread, why: str, own_home: bool) -> str:
+    """What its turn, stopped as its thread is not as asked (`why`), says to do; `own_home`: signed
+    in for KOLONİ alone."""
+    unready = WINDOWS and own_home and asked is OWN_REVIEW and why == READ_ONLY
+    return NOT_SET_UP if unready else asked.not_here
+
+
 def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread) -> str | None:
     """Why the thread Codex started, or went on in, is not the one KOLONİ asked for (the user's own
     config.toml, an account or a model server can make another of it), or None."""
@@ -75,7 +91,9 @@ def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread)
     if reviewer != asked.reviewer:
         whom = "KOLONİ" if asked.reviewer == "user" else "its own review"
         return f"its requests would go to {json.dumps(reviewer)}, not to {whom}"
-    if sandbox.get("type") != asked.tag:
+    # (As a session it does nothing itself, KOLONİ's tools do: a narrower one takes nothing away.)
+    narrower = asked is SESSION and sandbox.get("type") == READS.tag
+    if sandbox.get("type") != asked.tag and not narrower:
         return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {asked.sandbox}"
     if asked is NO_CAGE:
         return None

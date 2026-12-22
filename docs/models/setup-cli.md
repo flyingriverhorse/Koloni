@@ -207,9 +207,12 @@ finish the login in your browser, then press **Check again**: the provider shows
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
 **Not yet tried with a real Codex.** Going on in a thread is built on measurements of Codex 0.164 (a thread resumed
-in a new app-server remembers) and tested with a stand-in only. On Codex 0.164 a new, empty KOLONİ folder also
-answered **read-only** when asked for its workspace-write sandbox (a request is then refused before Codex acts), so a
-role that writes or runs commands might not run on such a provider until this is measured on a newer Codex.
+in a new app-server remembers) and tested with a stand-in only.
+
+**Codex's sandbox on Windows.** In a new KOLONİ folder Codex's own sandbox is not set up yet, and Codex answers
+**read-only** when asked for one it can write in (measured on 0.179.0). Run **Native** it needs that sandbox: the answer
+stops before Codex acts and says to set it up once in this account's folder, or to run the provider as **One session per
+agent**. Run so it needs none: Codex's own tools are off, and KOLONİ's tools write and run commands.
 
 - A new topic, another model, folder, permission level or what the role may do (its sandbox's mode with it)
   starts a new thread. Where Codex cannot go on in the kept one (it is gone, or Codex refuses), it starts a new

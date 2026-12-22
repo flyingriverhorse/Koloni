@@ -114,6 +114,12 @@ and where the backup is.
   with KOLONİ's tools** and **Save**: KOLONİ's judge looks then. Or use Full access in that chat. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
+**"Codex could not be started: its sandbox, which it writes and runs commands in, is not set up in this account's folder. …"**
+: On Windows, a Codex provider run **Native** with **Sign-in: Its own for KOLONİ**: Codex's sandbox is set up once for each
+  sign-in folder, and in this one it is not, so nothing ran. Set it up there once, or run the provider as **One session per
+  agent, with KOLONİ's tools** (**Connection**, **How it runs**), which needs none. See
+  [Codex](models/setup-cli.md#codex).
+
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the

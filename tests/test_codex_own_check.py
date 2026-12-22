@@ -166,6 +166,23 @@ def test_a_thread_that_is_not_the_one_asked_is_stopped_before_it_acts(
         assert thread_of(native_app.record()) == given
 
 
+@pytest.mark.parametrize(("windows", "own"), [(True, True), (True, False), (False, True)])
+def test_native_with_its_sandbox_not_set_up_is_stopped_and_says_what_to_do(
+    codex,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    windows,
+    own,
+):
+    monkeypatch.setattr(codex_own, "WINDOWS", windows)
+    cli = codex(handshake="read-only", **({} if own else {"home": None}))
+    with pytest.raises(ModelUnavailable) as stopped:
+        run(cli, tmp_path, FIRST)
+    said = codex_own.NOT_SET_UP if windows and own else codex_own.OWN_REVIEW.not_here
+    assert str(stopped.value).startswith(said) and codex_own.READ_ONLY in str(stopped.value)
+    assert "turn" not in codex.record()
+
+
 def test_a_kept_thread_is_asked_all_again_and_not_gone_on_in_as_another(codex, tmp_path):  # noqa: F811
     kept = run(codex(), tmp_path, FIRST)[0].session
     run(codex(), tmp_path, SECOND, session=kept)

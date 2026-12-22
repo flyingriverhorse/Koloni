@@ -1853,7 +1853,8 @@ class CodexNativeClient(CliStepClient):
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
             marks["outran"] = marks["outran"] or server.outrun()
             if unasked is not None and asks.not_here and broke is None and not server.ended:
-                raise OwnStop(f"{asks.not_here} (Codex {await self._version()}: {unasked})")
+                stop = codex_own.not_here(asks, unasked, self.home is not None)
+                raise OwnStop(f"{stop} (Codex {await self._version()}: {unasked})")
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
@@ -1902,7 +1903,7 @@ class CodexNativeClient(CliStepClient):
         if unasked is not None:
             raise OwnStop(
                 f"{self.label} {await self._version()} could not be asked before it "
-                f"acts ({unasked}); run it as a session instead"
+                f"acts ({unasked}){'; run it as a session instead' if self.native else ''}"
             )
         if usage is None:
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))
@@ -2076,8 +2077,9 @@ class CodexSessionClient(CodexNativeClient):
     KOLONİ's write_file instead, and with no hint it never tried it. Every MCP tool call is asked
     first (`mcpServer/elicitation/request`).
     shortcut: not measured - a long session of many steps, compaction inside its turn, a model
-    server of the user's, the read-only sandbox (it is `workspace-write` in KOLONİ's empty folder,
-    as measured: Codex writes nothing there). Measure them live.
+    server of the user's, a turn in the read-only sandbox Codex gives where its own is not set up
+    (`codex_own.not_as_asked`; else it is `workspace-write` in KOLONİ's empty folder, as measured:
+    Codex writes nothing there). Measure them live.
     shortcut: what its Codex home says still comes in, as step by step and natively: its AGENTS.md,
     developer_instructions, model_instructions_file and notify; and whether features.hooks=false
     keeps a hooks file of the user's from running is not measured."""

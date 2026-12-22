@@ -301,6 +301,19 @@ def test_it_goes_on_within_its_topic_sent_only_what_is_new(chat):
     assert stand.resumed() == ID and "now the tests" not in stand.record()["stdin"]
 
 
+@pytest.mark.parametrize("kind", ["codex"])
+def test_codex_whose_sandbox_is_not_set_up_runs_goes_on_and_writes_with_kolonis_tools(
+    chat, project_dir
+):
+    write = {"koloni": "write_file", "args": {"path": "new.py", "content": "x = 1\n"}}
+    chat.stand.plan([write, {"say": "Written."}], handshake="read-only")
+    assert not lines(chat("write it"))
+    assert chat.stand.resumed() == ID
+    assert (project_dir / "new.py").read_text(encoding="utf-8") == "x = 1\n"
+    chat("something else", new_topic=True)  # (a new thread of its too)
+    assert chat.stand.resumed() is None
+
+
 @EVERY
 def test_new_topic_starts_anew_and_what_was_kept_goes_with_it_and_with_the_chat(chat):
     stand, before = chat.stand, chat.stand.kept()
