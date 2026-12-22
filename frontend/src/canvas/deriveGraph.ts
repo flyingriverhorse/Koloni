@@ -6,7 +6,7 @@ import { talkOf } from '../chat/TalkRow'
 import { pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
-import { kolonisAgent, toolSummary } from '../chat/toolSummary'
+import { asksSecret, kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
@@ -226,6 +226,10 @@ function askedLine(agent: Agent, state: ConvState): string | undefined {
   return asked && firstLine(asked.question)
 }
 
+/** Whether it waits for the user to type a secret (`SecretWanted`). */
+const wantsSecret = (agent: Agent, state: ConvState) =>
+  state.toolCalls.some(call => call.agent_id === agent.id && asksSecret(call))
+
 /** Whether something this agent asked for is waiting for the user's decision. */
 function asks(agent: Agent, state: ConvState): boolean {
   return (
@@ -233,6 +237,7 @@ function asks(agent: Agent, state: ConvState): boolean {
     // What it changed in its working copy waits to be taken into the project.
     pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
+    wantsSecret(agent, state) ||
     wonders(agent, state)
   )
 }
@@ -268,11 +273,16 @@ function toolNow(agent: Agent, state: ConvState): string | null {
   return doing && summary !== call.name ? doing + summary.slice(call.name.length) : summary
 }
 
+/** What an agent that waits for the user waits for. */
+function waitsForYou(agent: Agent, state: ConvState): string {
+  if (wonders(agent, state)) return 'Waits for your answer'
+  return wantsSecret(agent, state) ? 'Waits for a secret from you' : 'Waits for your approval'
+}
+
 /** What an agent is doing right now, read off its own records. */
 export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const status = statusOf(agent, run, state)
-  if (status === 'waiting_approval' && wonders(agent, state)) return 'Waits for your answer'
-  if (status === 'waiting_approval') return 'Waits for your approval'
+  if (status === 'waiting_approval') return waitsForYou(agent, state)
   // Its provider has as many at work as it lets work at once (the lead too): which, and how full.
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`
