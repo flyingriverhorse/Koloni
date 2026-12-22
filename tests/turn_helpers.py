@@ -17,6 +17,7 @@ import pytest
 
 from app.agent.limits_mixin import WATCHED_SLOW_MINUTES
 from app.config import load_settings
+from app.llm import codex_own
 from app.llm.model_agy import AgyClient
 from app.llm.model_cli import ClaudeCliClient, CodexCliClient
 from app.llm.model_native import CodexNativeClient, CopilotNativeClient
@@ -342,3 +343,10 @@ def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
     monkeypatch.setattr(RiskJudgeMixin, "_judges_now", judges)
     monkeypatch.setattr(RiskJudgeMixin, "_judge_once", answers)
     return asked
+
+
+def without_limits(client, sent: str) -> str:
+    """What a native Codex was sent, without KOLONİ's limits, which hold this test's own folder."""
+    settings = client.app.state.settings
+    limits = codex_own.limits(settings.runtime_root, settings.port, False)
+    return sent.replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], "")

@@ -29,7 +29,6 @@ from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
 from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Memory, Project
-from app.llm import codex_own
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
@@ -49,6 +48,7 @@ from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, step
+from tests.turn_helpers import without_limits
 
 BEFORE = Path(__file__).with_name("agents_sent_before_memory.json")
 NEW_TOOLS = ("remember", "recall")
@@ -139,11 +139,10 @@ def plain(value, root: str):
     if isinstance(value, str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
-        # Later (84c): a check role's findings and their handing on; the Lead's rule
-        # to keep a wish (k-hafiza); how it splits a job (K-rol-cogul);
-        # a sub-agent's question (B-182); its report's headings (K-devir-1); how much a sub-agent
-        # gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no question in
-        # words (B-204); what KOLONİ checks at a turn's end and the tests near a change (S2).
+        # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
+        # (k-hafiza); how it splits a job (K-rol-cogul); a sub-agent's question (B-182); its
+        # report's headings (K-devir-1); how much a sub-agent gets (K-brief-kalitesi); "ran:"
+        # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
@@ -312,12 +311,7 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
         snap = wait_run(client, cid, run_id, timeout=30)
         assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
         seen = record()
-        # (0.2.1: a native Codex is told KOLONİ's limits, which its own review does not know.)
-        settings = client.app.state.settings
-        limits = codex_own.limits(settings.runtime_root, settings.port, False)
-        out[kind] = plain(
-            seen["stdin"].replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], ""), root
-        )
+        out[kind] = plain(without_limits(client, seen["stdin"]), root)
         out[f"{kind}_tools"] = without_memory(seen["tools"])
     return out
 

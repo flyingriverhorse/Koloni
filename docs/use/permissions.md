@@ -317,7 +317,7 @@ while KOLONİ runs as administrator starts Codex on its own review. Where Full a
 over, you lower the chat), Codex at work cannot be put on its review: each further command and patch is refused, and it
 is told to say what is left.
 
-- **What is on record at Full auto**: each command as it starts, each patch, MCP call and web search once Codex reports it.
+- **What is on record at Full auto**: each command as it starts, each patch, MCP call and web search once Codex reports it (not the folder its shell stood in).
   Its row says who looked: "not judged by KOLONİ: left to Codex's own sandbox, no review of it was reported", or what
   its review said, with its reason. At Full access the row says "not judged: Full access"; read-only, "not judged by KOLONİ: in
   Codex's read-only sandbox".
