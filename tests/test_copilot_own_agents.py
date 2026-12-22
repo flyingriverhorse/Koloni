@@ -401,7 +401,8 @@ def test_a_sub_agents_usage_model_and_idle_are_not_its_leads(
     _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     lead = snap["agents"][0]
-    assert (lead["input_tokens"], lead["premium_requests"]) == (None, None), lead
+    # (its own model call's 10 alone: its checkpoint said nothing)
+    assert (lead["input_tokens"], lead["premium_requests"]) == (10, None), lead
     assert lead["model_id"] != "sub-model", lead
     words = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
     assert words[-1] == "Done.", words  # (its turn went on past the sub-agent's idle)
@@ -657,6 +658,19 @@ def test_a_sub_agents_own_usage_is_counted_in_its_turn_never_twice_nor_kept_as_s
     assert turn_counts(500, [(None, 100), ("a1", 400)])[0] == 500
     # with no sub-agent, as before: the checkpoint less what was spent
     assert turn_counts(300, [(None, 999)], {"input_tokens": 100})[0] == 200
+    # a checkpoint that says no tokens (22 Dec 2026's form): the turn's calls, a sub-agent's once
+    first, kept = turn_counts(None, [(None, 8850), (None, 9000), ("a1", 400)])
+    assert (first, kept["input_tokens"]) == (18250, None)
+    # its session goes on: only this turn's calls - also where an older checkpoint's total was kept,
+    # or one says its total again with nothing known before it
+    assert turn_counts(None, [(None, 70)], kept)[0] == 70
+    assert turn_counts(None, [(None, 70)], {"input_tokens": 100}) == (
+        70,
+        {**kept, "input_tokens": 100},
+    )
+    assert turn_counts(900, [(None, 70)], kept)[0] == 70
+    # no call said any: not known, never a zero
+    assert turn_counts(None)[0] is None
     own = OwnAgents(set())
     # its context is never its Lead's
     assert own.apart({"type": "session.usage_info", "agentId": "a1", "data": {}}) is True

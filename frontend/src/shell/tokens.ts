@@ -1,5 +1,5 @@
-import type { Run } from '../api/types'
-import type { ConvState } from '../state/applyEvent'
+import type { Agent, Run } from '../api/types'
+import type { AgentLive, ConvState } from '../state/applyEvent'
 
 /** Tokens of the whole turn: every agent that started; unknown if any did not report. */
 export function turnTokens(conv: ConvState, run: Run): Pick<Run, 'input_tokens' | 'output_tokens'> {
@@ -48,30 +48,53 @@ export function cached({
   return `${show(read)} read again from the cache${written === null ? '' : ` · ${show(written)} written to it`}`
 }
 
+/** What Claude Code says a run cost at list prices - its worth, not money billed; null where it said none. */
+export function listed(cost: number | null | undefined, atLeast = false): string | null {
+  if (cost === null || cost === undefined) return null
+  const amount = cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+  return `worth ${cost < 0.0001 ? '< 0.0001' : `${atLeast ? '≥' : '≈'} ${amount}`} USD at list prices`
+}
+
 /**
- * What Copilot says an agent spent in its own unit: AI credits where it said them (given in billionths), else
- * premium requests, its older unit; null where it said neither - never a made-up zero.
+ * What its CLI says an agent spent: Copilot in its own unit - AI credits where it said them (given in billionths), else
+ * premium requests, its older unit - and Claude Code at list prices; null where it said none - never a made-up zero.
  */
 export function spent({
   nano_aiu: nano,
   premium_requests: premium,
+  list_cost: cost,
 }: {
   nano_aiu: number | null
   premium_requests: number | null
+  list_cost: number | null
 }): string | null {
   const show = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
   if (nano !== null) return `${nano > 0 && nano < 1e7 ? '< 0.01' : show(nano / 1e9)} AI credits`
-  if (premium === null) return null
+  if (premium === null) return listed(cost)
   return `${show(premium)} premium request${premium === 1 ? '' : 's'}`
 }
 
-/** What its last step sent, as a % of its model's window; null where either is not known. */
-export function percentFull(sent: number | null, window: number | null): string | null {
-  return sent === null || !window ? null : `${Math.round((sent / window) * 100)}%`
+/**
+ * What an agent's context holds, and of what window: what its CLI says, while it works (`live`) or as it ended; else
+ * its last step's input, of its model's window. Never the tokens in of a CLI that keeps its own loop (native or a
+ * session), nor of one whose window is not known: they are its turn's calls added up, not what it holds.
+ */
+export function contextOf(agent: Agent, live: AgentLive | undefined): { used: number | null; window: number | null } {
+  if (live?.context) return live.context
+  // (`!= null`: a server not started again since the upgrade does not say it.)
+  if (agent.cli_context_used != null) return { used: agent.cli_context_used, window: agent.cli_context_window }
+  const mode = agent.provider_mode
+  const summed = mode === 'native' || mode === 'session' || (mode !== null && !agent.context_window)
+  return { used: summed ? null : agent.input_tokens, window: agent.context_window }
 }
 
-/** How full an agent's context is: what its last step sent, of its model's window; null where either is not known. */
-export function contextFull(sent: number | null, window: number | null): string | null {
-  const full = percentFull(sent, window)
+/** What its context holds, as a % of its window; null where either is not known. */
+export function percentFull(used: number | null, window: number | null): string | null {
+  return used === null || !window ? null : `${Math.round((used / window) * 100)}%`
+}
+
+/** How full an agent's context is (`contextOf`); null where what it holds or its window is not known. */
+export function contextFull(used: number | null, window: number | null): string | null {
+  const full = percentFull(used, window)
   return full && `context ${full}`
 }

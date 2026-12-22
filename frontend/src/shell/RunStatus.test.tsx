@@ -101,6 +101,32 @@ describe('the header says how full the lead’s context is', () => {
   })
 })
 
+test('a native CLI’s context is what it says itself, live and after: never its turn’s tokens in, which add up its calls', async () => {
+  const lead = agent('r', 'completed', {
+    provider_mode: 'native',
+    compacts_itself: true,
+    input_tokens: 350000,
+    output_tokens: 54,
+    context_window: 100000,
+    cli_context_used: 13600,
+    cli_context_window: 272000,
+  })
+  const conv = convState({ runs: [run('r', 'completed')], agents: [lead] })
+  const { rerender } = render(<RunStatus conv={conv} connection="open" />)
+  expect(screen.getByText('in 350,000 · out 54')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'context 5%' }))
+  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  expect(within(panel).getByRole('listitem')).toHaveTextContent('5%13,600 / 272,000')
+  const live = { [lead.id]: { context: { used: 27200, window: 272000 }, plan: null } }
+  rerender(<RunStatus conv={{ ...conv, live }} connection="open" />)
+  expect(screen.getByRole('button', { name: 'context 10%' })).toBeInTheDocument()
+  // It said none: a dash, not 350% of the window KOLONİ holds its session to.
+  const silent = { ...lead, cli_context_used: null, cli_context_window: null }
+  rerender(<RunStatus conv={{ ...conv, agents: [silent] }} connection="open" />)
+  expect(screen.getByRole('button', { name: 'context –' })).toBeInTheDocument()
+  expect(within(panel).getByRole('listitem')).toHaveTextContent('–– / 100,000')
+})
+
 // A CLI lead KOLONİ compacts (it starts each turn anew), and one that goes on in its session (compacts itself).
 test('a CLI lead’s context opens with Compact now where KOLONİ compacts it, “compacts itself” where its session goes on', async () => {
   const lead = (compacts_itself: boolean) =>

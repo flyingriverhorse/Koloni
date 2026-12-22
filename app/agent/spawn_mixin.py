@@ -1398,6 +1398,8 @@ class SpawnMixin:
             model_id=model_name,
             model_from=None,
             provider_mode=mode_of(to),
+            cli_context_used=None,  # (the CLI's it left, not where it runs now)
+            cli_context_window=None,
             chosen_why=_then(had or "", note)[:MAX_WHY],
             paid=paid,
         )

@@ -977,6 +977,7 @@ class LoopMixin:
                 # (Copilot's: also when it speaks with `-p`, its talker)
                 nano_aiu=getattr(usage, "nano_aiu", None),
                 premium=getattr(usage, "premium_requests", None),
+                list_cost=getattr(usage, "list_cost", None),
             )
             self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         except (SessionStop, ModelUnavailable) as exc:
@@ -1353,12 +1354,14 @@ class LoopMixin:
     def _sent_before(self: "AgentRunner", ctx: Ctx) -> int | None:
         """What was last measured of an agent's context: its own last step (a turn on a
         message), else the last step of the agent it goes on from (a later turn's Orchestrator),
-        which was sent what it is sent again now, and less."""
+        which was sent what it is sent again now, and less. Never the tokens in of one that ran in
+        a CLI with a loop of its own: its calls' added up, not what it held (`contextOf`)."""
         with self._factory() as session:
             sent = session.get_one(Agent, ctx.agent_id).input_tokens
             if sent is None and ctx.continues_id:
                 earlier = session.get(Agent, ctx.continues_id)
-                sent = earlier.input_tokens if earlier else None
+                if earlier and earlier.provider_mode not in ("native", "session"):
+                    sent = earlier.input_tokens
         return sent
 
     async def _run_tools(

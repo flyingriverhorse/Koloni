@@ -101,7 +101,8 @@ test('B-396: a model KOLONİ switched off as its CLI refused it says why; On sen
 })
 
 test('a long reason stands on a line of its own under the name: the name is never squeezed to a letter a line', async () => {
-  const why = 'your Copilot plan has no premium requests now: its named models are off until Copilot lists them again'
+  const why =
+    'your Copilot plan has no premium requests or AI credits left: its named models are off until Copilot lists them again'
   const name = 'gpt-6.2-astra'
   render(
     <ModelsPage

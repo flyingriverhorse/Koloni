@@ -4,8 +4,8 @@ import type { Agent, ProjectMemory, Provider } from '../api/types'
 import { AgentMemory } from '../memory/AgentMemory'
 import { useAsk } from '../memory/useAsk'
 import { autoPicked } from '../shell/modelName'
-import { cached, percentFull, spent } from '../shell/tokens'
-import type { AgentLive, ConvState } from '../state/applyEvent'
+import { cached, contextOf, percentFull, spent } from '../shell/tokens'
+import type { ConvState } from '../state/applyEvent'
 import { AT_WORK, titleOf } from './agentStatus'
 import { AgentSteps, stepsOf } from './AgentSteps'
 import { Fold, many } from './agentParts'
@@ -176,34 +176,33 @@ function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
 
 /** How full its context is. */
 function Usage({ state, agent }: { state: ConvState; agent: Agent }) {
-  // What its last step sent, of its model's window, where both are known - or what its CLI says it holds while it works (89j).
-  const said = state.live[agent.id]?.context ?? null
+  // What its last step sent, of its model's window, where both are known - or what its CLI says it holds (`contextOf`).
+  const { used, window } = contextOf(agent, state.live[agent.id])
   const tokensKnown = agent.input_tokens !== null || agent.output_tokens !== null
   return (
     <>
-      {(tokensKnown || said) && (
+      {(tokensKnown || percentFull(used, window)) && (
         <>
           <dt>Context</dt>
-          <ContextLine agent={agent} said={said} tokensKnown={tokensKnown} />
+          <ContextLine agent={agent} used={used} window={window} tokensKnown={tokensKnown} />
         </>
       )}
     </>
   )
 }
 
-/** How full its context is, its tokens in and out, and Copilot's own unit: AI credits or premium requests. */
+/** How full its context is, its tokens in and out, and what its CLI says it spent (`spent`). */
 function ContextLine({
   agent,
-  said,
+  used,
+  window,
   tokensKnown,
 }: {
   agent: Agent
-  said: AgentLive['context'] | null
+  used: number | null
+  window: number | null
   tokensKnown: boolean
 }) {
-  // A native CLI's tokens in are its turn's calls added up, not how full it is: only what it says live.
-  const native = agent.provider_mode === 'native'
-  const [used, window] = said ? [said.used, said.window] : [native ? null : agent.input_tokens, agent.context_window]
   const full = percentFull(used, window)
   const show = (n: number | null) => (n === null ? 'unknown' : n.toLocaleString('en-US'))
   const units = spent(agent)

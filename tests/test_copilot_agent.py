@@ -877,7 +877,9 @@ def test_copilot_works_natively_and_what_it_did_is_on_record(copilot_native, wai
     )
     assert ran["output"].strip() == "hello"
     lead = snap["agents"][0]
-    assert lead["model_id"] == "qwen-as-served" and lead["input_tokens"] is None
+    # (its one model call's: it sent no checkpoint)
+    assert (lead["model_id"], lead["input_tokens"]) == ("qwen-as-served", 10)
+    assert lead["output_tokens"] is None  # (not said: never a zero)
     assert (lead["nano_aiu"], lead["premium_requests"]) == (None, None)  # it said nothing
     seen = copilot_native.record()
     argv = seen["argv"]

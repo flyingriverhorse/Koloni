@@ -212,7 +212,8 @@ memory, are not taken back.
 ### The context button
 
 The top bar has a **context** button for the answer, such as "context 62%". It opens what each agent of the
-answer holds, of its model's window, with **Compact now** for a lead that KOLONİ compacts: its older part is
+answer holds, of its model's window - a native CLI's as the CLI says it itself
+([What each CLI says](../money/usage.md#what-each-cli-says)) - with **Compact now** for a lead that KOLONİ compacts: its older part is
 summarised now, as it would be once past **Summarise a long context at (%)** in Settings.
 The button is there for every answer, as "context –" where nothing was measured. Which CLIs KOLONİ compacts
 is in [Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn).

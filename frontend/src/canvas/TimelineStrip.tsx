@@ -6,7 +6,7 @@ import { waitingId } from '../chat/waiting'
 import { StatusLabel } from '../shell/StatusLabel'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { totalCost } from '../usage/cost'
+import { knownCost } from '../usage/cost'
 import { type Lane, type Mark, type Wait, place, timeline, took } from './timeline'
 
 interface Props {
@@ -136,7 +136,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
         ? '–'
         : `in ${n(line.tokens.input_tokens)} · out ${n(line.tokens.output_tokens)}`,
     ],
-    ['Known cost', spent && !atWork ? totalCost(spent, prices) : '–'],
+    ['Known cost', spent && !atWork ? knownCost(spent, prices) : '–'],
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]
   const index = new Map(line.lanes.map((l, i) => [l.id, i]))

@@ -9,12 +9,13 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 import app.llm.limits
 import app.llm.model_native
-from app.db.models import Provider
+from app.db.models import LimitReading, Provider
 from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
 from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
 from tests.test_agy_agent import read_record
@@ -146,6 +147,44 @@ def test_copilots_premium_requests_are_a_window_and_the_unlimited_are_passed_ove
         }
     }
     assert "unknown" in app.llm.limits.of_copilot(unlimited, NOW)
+
+
+def test_copilots_premium_counter_is_ai_credits_where_it_is_billed_by_tokens():
+    # As `account.getQuota` answered on 22 Dec 2026.
+    counter = {
+        "entitlementRequests": 1500,
+        "usedRequests": 102,
+        "remainingPercentage": 93.2,
+        "resetDate": "2027-01-01T00:00:00.000Z",
+        "overage": 0,
+        "tokenBasedBilling": True,
+    }
+    shown = lambda **more: app.llm.limits.of_copilot(  # noqa: E731
+        {"quotaSnapshots": {"premium_interactions": {**counter, **more}}}, NOW
+    )
+    assert shown()["windows"] == [
+        {
+            "name": "AI credits",
+            "minutes": None,
+            "used_percent": 6.8,
+            "resets_at": datetime(2027, 1, 1, tzinfo=UTC),
+            "stale": False,
+            "limit": 1500,
+            "remaining": 1398,
+        }
+    ]
+    for other in (False, None, "true"):  # (or not said: `COPILOT_QUOTA`)
+        assert shown(tokenBasedBilling=other)["windows"][0]["name"] == "premium requests"
+    # What goes by the counter goes by either name: a step down, and room for auto while it lasts.
+    copilot = Provider(id="g", name="Copilot", kind="copilot_cli", step_down_at=80)
+    for billed in (True, False):
+        told = shown(remainingPercentage=10, tokenBasedBilling=billed)
+        written = json.loads(json.dumps(told, default=datetime.isoformat))  # (as it is kept)
+        kept = LimitReading(account="", read_at=datetime.now(UTC), reading=written)
+        session = SimpleNamespace(get=lambda _of, _key, kept=kept: kept)
+        assert app.llm.limits.plan_used(session, copilot) == "Copilot's plan 90% used"  # ty: ignore[invalid-argument-type]
+        spent = {"name": "chat requests", "used_percent": 100}
+        assert not app.llm.limits.at_limit({"windows": [spent, *told["windows"]]}, "auto")
 
 
 @pytest.mark.parametrize("given", [NOW, NOW + timedelta(minutes=2), NOW - timedelta(days=1)])

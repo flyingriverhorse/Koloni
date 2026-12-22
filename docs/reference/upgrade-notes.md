@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0242 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0243 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -416,6 +416,12 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 ([Experimental CLIs](../models/setup-cli.md#experimental-clis)). **Let agy search too** shows where you have
 an agy provider.
 
+**GitHub Copilot CLI's tokens count in your token limits now.** Run **Native**, today's Copilot says them only with its
+model calls, and KOLONİ did not read them there: they were "–" and held by no limit. Now they count toward Settings ›
+Limits and money › **Stop the work on a message over this many tokens** and a role's **At most this many tokens**, so
+work on Copilot can stop where it did not before: raise a limit you set too low for it
+([What each CLI says](../money/usage.md#what-each-cli-says)).
+
 **A new Claude Code or Codex provider starts at Native.** One you add, and one KOLONİ adds at its first start,
 runs **Native**; one already on the Models page keeps the way it runs. On a model server of your own a new one
 starts at **One session per agent**. To change a provider, set **How it runs** and **Save**. At Full auto a
@@ -442,6 +448,7 @@ Native Codex is only told KOLONİ's own limits, and KOLONİ sees its steps after
 | 0240 | The old **Always run** rules (`allowed_commands`) and the lines marked **Don't ask about this line again here** (`judge_allowed`) are dropped with what they held: a command one covered is read like any other. Going back makes both tables again, empty. |
 | 0241 | A chat gets `named_in`: which of its folders to read in a message of yours only named, so that its agents are not told they are read only. Nothing on record says that of an older chat's folders: each stays as one you listed (take it off with × and name it again, or switch it to **read & write**). Going back drops it; the folders stay. |
 | 0242 | Settings' **Hide secret files from commands** (`app_settings.hide_secrets`) is dropped: only the sandbox KOLONİ gave Copilot run Native read it, and it gives none any more. Every other setting keeps its value. Going back adds it again, on: what it held is not kept. |
+| 0243 | An agent gets `cli_context_used`, `cli_context_window` and `list_cost`: how full its CLI said its context was as it ended, of what window, and what Claude Code said the run is worth at list prices. An older agent's are empty. Going back drops them. |
 
 ### 0.2.0
 

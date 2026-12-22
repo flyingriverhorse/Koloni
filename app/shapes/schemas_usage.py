@@ -39,6 +39,11 @@ class ModelUsage(UsageRow):
     # premium requests. None where it said nothing - not a zero.
     nano_aiu: int | None = None
     premium_requests: float | None = None
+    # What Claude Code said its runs cost at list prices, in USD, added up: no money billed, and in
+    # no `cost`, budget or limit. None where it said nothing; `at_least`: some of them said none
+    # or were cut short (with `list_cost` None: Claude Code's, and all of them).
+    list_cost: float | None = None
+    list_cost_at_least: bool | None = None
 
 
 class ConversationUsage(UsageRow):

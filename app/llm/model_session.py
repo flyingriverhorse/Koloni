@@ -23,6 +23,7 @@ from functools import reduce
 from pathlib import Path
 
 from app.llm import mcp_bridge
+from app.llm.context_fill import list_cost
 from app.llm.model_cli import (
     RESULT_TEXT,
     CliStepClient,
@@ -126,6 +127,8 @@ class SessionResult:
     # premium requests, its older one; None where it said nothing.
     nano_aiu: int | None = None
     premium_requests: float | None = None
+    # What Claude Code says its run cost, in USD at list prices (`context_fill.list_cost`).
+    list_cost: float | None = None
     # Why Copilot's auto picked `model`, as it said it (`session.auto_mode_resolved`); None: no
     # pick was said.
     picked_why: str | None = None
@@ -134,9 +137,10 @@ class SessionResult:
     context_window: int | None = None
     context_used: int | None = None
     # Copilot (`copilot_own_agents`): this turn's model calls' own usage, summed by the fields
-    # above, where a sub-agent of its own spent; None: none did. Its counts are the larger of each
-    # and that (`with_own_calls`), once its kept session's are its turn's (`copilot_since`).
+    # above, and whether a sub-agent of its own spent of it; None: no call said any. Its counts are
+    # filled from it (`with_own_calls`), once its kept session's are its turn's (`copilot_since`).
     own_calls: dict | None = None
+    own_spent: bool = False
 
 
 # What a session's counts are, of `SessionResult` (Copilot's kept "spent": `copilot_since`).
@@ -201,7 +205,11 @@ def copilot_counts(usage: dict | None) -> SessionResult:
     `test_copilot_agent.LUNA`). Its models' counts, summed (one per model it used); only the
     snapshot's modelMetrics: its agentMetrics and providerModelMetrics say the same again.
     inputTokens holds what it read from and wrote to its cache. None where it said nothing: never a
-    made-up 0."""
+    made-up 0.
+    Measured 22 Dec 2026: it holds no accountingSnapshot any more, only its own units and
+    its cache's state - natively the tokens are its model calls' own then (`with_own_calls`).
+    shortcut: with `-p` that form, and whether its stream has its calls' usage, are not measured:
+    its tokens stay unknown there; read its assistant.usage in `_translate` once seen."""
     used = [
         _dict(_dict(one).get("usage"))
         for one in _dict(_dict(_dict(usage).get("accountingSnapshot")).get("modelMetrics")).values()
@@ -821,7 +829,9 @@ class CliSessionClient(CliStepClient):
         if not sent and not made:
             # zeros from a CLI that does not count are not a count
             sent, made, cache = None, None, (None, None)
-        return SessionResult(sent, made, reported, *cache, picked_why=picked_why)
+        # (A local model has no list price, whatever its CLI fills in.)
+        cost = None if self.server else list_cost(result)
+        return SessionResult(sent, made, reported, *cache, picked_why=picked_why, list_cost=cost)
 
 
 class ClaudeSessionClient(CliSessionClient):

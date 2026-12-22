@@ -31,7 +31,7 @@ A Copilot on a model server of your own is never asked: its models are the serve
 | --- | --- |
 | It lists the model | The model stays on. |
 | It does not list the model | KOLONİ switches the model off on the provider's list and says why: "not on your Copilot plan now". |
-| It has no premium requests left | The models it no longer lists go off with "your Copilot plan has no premium requests now". |
+| It has no premium requests or AI credits left | The models it no longer lists go off with "your Copilot plan has no premium requests or AI credits left". |
 | One of its tiers with a Fusion routing is on (Standard counts) | `fusion` stays on. |
 | None of its tiers with a Fusion routing is on | `fusion` goes off, in Copilot's own words where it says them: "This tier is not available for the user's Copilot plan." |
 | It lists a model it did not list before | KOLONİ switches the model back on. |
@@ -95,7 +95,10 @@ request. Copilot's own picker shows no "auto" either, only Fusion: Standard, Hig
 
 The provider's card, the top bar and **Plan limits** on the Usage page show Copilot's **chat requests**
 and **premium requests** apart, for example "0% of chat requests used (200 of 200 left) · premium
-requests: none on your plan". A plan with no premium requests says "none", never "100% used".
+requests: none on your plan". A plan with no premium requests says "none", never "100% used". Where Copilot says your
+account is billed by tokens, the second counter is your **AI credits**, and every rule below holds for it as for
+premium requests. The provider's card on the Models page says how many are left and when they reset, such as "1,398 of
+1,500 AI credits left · resets 1 Jan" (seen on 22 December 2026).
 
 Before it runs Copilot, KOLONİ checks whether the account has room:
 

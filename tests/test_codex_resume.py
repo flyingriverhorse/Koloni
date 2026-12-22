@@ -477,6 +477,10 @@ def test_a_thread_past_its_bound_is_not_gone_on_in_and_its_record_says_why(chat)
     snap = chat("now the tests", last_input=130_000)
     assert chat.record()["thread_method"] == "thread/resume"
     assert leads(chat)[-1].cli_session is None and chat.rollouts() == []
+    # What it says it holds, of the window it says it has, stays on its record beside its bound.
+    lead = leads(chat)[-1]
+    assert (lead.cli_context_used, lead.cli_context_window) == (130_000, 258_400)
+    assert lead.context_window == 166_000
     (line,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "codex__session"]
     assert "130,000 tokens, 75% or more of 166,000" in line and line.startswith("Codex's")
     chat("and the docs")

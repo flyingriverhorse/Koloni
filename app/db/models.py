@@ -545,8 +545,7 @@ class Agent(Base):
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)
-    # Before 0.2.0, a lead whose model followed the message: the model asked how hard it was.
-    # No longer read or written (no migration).
+    # Before 0.2.0, how hard a lead's message was judged. Not read or written now (no migration).
     asked_how_hard: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copied from the role when the agent starts; editing the role later changes nothing here.
     role_name: Mapped[str] = mapped_column(String(60))
@@ -560,8 +559,7 @@ class Agent(Base):
     status: Mapped[str] = mapped_column(String(12), default="running")
     report: Mapped[str | None] = mapped_column(Text, default=None)
     error: Mapped[str | None] = mapped_column(Text, default=None)
-    # Read by nothing since 0.2.0 (the step limit is gone; no migration): the steps it was given
-    # on top of its limits, added up.
+    # Read by nothing since 0.2.0 (the step limit is gone; no migration): steps given on top.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
     # and when the limit it ran into resets, where that was said. None for an agent that
@@ -571,18 +569,20 @@ class Agent(Base):
     # What its last step sent (the size of its context), and all it wrote.
     input_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     output_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
-    # All it sent: what every step of it reported, added up (a step sends the whole
-    # conversation again). None when nothing was reported - and for an agent from before
-    # this was kept, whose total is not made up from the size of its last step.
+    # All it sent: what every step of it reported, added up (a step sends the whole conversation
+    # again). None: nothing reported, or from before this was kept (never made up).
     input_tokens_total: Mapped[int | None] = mapped_column(Integer, default=None)
-    # Of all it sent: what its provider said was read again from the cache and written
-    # to it, added up over its steps. None where the provider said nothing of it.
+    # Of all it sent: read again from its provider's cache, and written to it. None: not said.
     cache_read_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     cache_write_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
-    # What Copilot says it spent in its own units, added up over its runs: AI credits in
-    # billionths, and premium requests (its older unit). None where it said nothing.
+    # What Copilot says it spent: AI credits in billionths, premium requests. None: not said.
     nano_aiu: Mapped[int | None] = mapped_column(Integer, default=None)
     premium_requests: Mapped[float | None] = mapped_column(Float, default=None)
+    # What its CLI said itself: its cost in USD at list prices (Claude Code; no money billed, in no
+    # budget), and how much its context held at its end, of what window (`_keep_fill`). None: not.
+    list_cost: Mapped[float | None] = mapped_column(Float, default=None)
+    cli_context_used: Mapped[int | None] = mapped_column(Integer, default=None)
+    cli_context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # A model step or a CLI run of it ended (Stop, a limit, a failure) before saying what
     # it spent: the numbers above are then only part of what it used.
     cut_short: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

@@ -342,10 +342,23 @@ def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
     assert (hooked(fake), fake.record()["asked"]) == ([None], [])
     # Taken over by the later lead: one session goes on in one run at a time.
     assert [lead.cli_session is not None for lead in leads(chat)] == [False, True]
-    # A turn with a write of its own goes on too.
-    fake(script=[{"say": "Tested."}])
+    # A turn with a write of its own goes on too - and how full it says a kept session is, and what
+    # that turn is worth by it, stay on its record as a new one's do.
+    said = {
+        "total_cost_usd": 0.0018,
+        "modelUsage": {"claude-fake-1": {"costUSD": 0.0018, "costBasis": "list"}},
+    }
+    fake(
+        script=[{"say": "Tested."}],
+        context={"totalTokens": 21235, "maxTokens": 400000},
+        more_result=said,
+        linger=True,
+    )
     chat("and the tests")
     assert "--resume" in fake.starts()[-1]
+    lead = leads(chat)[-1]
+    assert (lead.cli_context_used, lead.cli_context_window) == (21235, 400000)
+    assert lead.list_cost == 0.0018 and lead.cli_session is not None
     # (one level since 0.2.1: a turn at another level, which started anew, is gone with Auto-edit)
     assert (
         chat.client.patch(

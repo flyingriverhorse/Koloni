@@ -4,7 +4,7 @@ import { workOf, workText } from '../canvas/turns'
 import { isKept } from '../changes/copies'
 import { partTokens, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
-import { totalCost } from '../usage/cost'
+import { knownCost } from '../usage/cost'
 
 interface Props {
   state: ConvState
@@ -91,7 +91,7 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
     ],
     ['Sub-agents', work.agents],
     ['Tokens', tokensSaid(partTokens(state, run), sent, wrote)],
-    ['Known cost', spent ? totalCost(spent, prices) : '–'],
+    ['Known cost', spent ? knownCost(spent, prices) : '–'],
     ['Left open', left || 'nothing'],
   ]
   return (
