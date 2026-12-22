@@ -724,11 +724,11 @@ class CodexNativeClient(CliStepClient):
     def resumes(self) -> bool:
         """Whether its session is kept for the agent's next turn to go on in (`run_native`).
         Otherwise KOLONİ compacts what each turn is sent (`AgentRunner._idle_after`). Codex's
-        thread is kept when it is signed in for KOLONİ alone (`home`, as Claude Code's), so that
-        it is kept in KOLONİ's folder, never the user's ~/.codex. Measured on 0.164.0:
-        thread/resume in a new app-server remembers, and its first one takes this turn's
-        approvalPolicy and cwd."""
-        return self.command == "codex" and self.home is not None
+        thread is kept in its home: KOLONİ's (`home`), or the user's own ~/.codex, where KOLONİ
+        removes none (the user, 22 Dec 2026). Not on a model server, whose home is made anew.
+        Measured on 0.164.0: thread/resume in a new app-server remembers, and its first one takes
+        this turn's approvalPolicy and cwd."""
+        return self.command == "codex" and not self.server
 
     def _under(
         self,
@@ -790,7 +790,8 @@ class CodexNativeClient(CliStepClient):
         """A kept thread's turn: its own counts - the thread's total less what it had spent
         before (`copilot_since`; measured on 0.164.0: a resumed thread's total goes on from where
         it was) - and its thread, with what it has spent in all, for the topic's next turn. One
-        that names none (its turn outran a call: `_converse`) is not kept, nor left on disk."""
+        that names none (its turn outran a call: `_converse`) is not kept, nor left on disk
+        (`_drop_thread`)."""
         counted, totals = copilot_since(result, spent)
         number = str((result.session or {}).get("id"))
         if result.session and result.session.get("kept") and SESSION_ID.fullmatch(number):
@@ -799,7 +800,7 @@ class CodexNativeClient(CliStepClient):
                 session={
                     "id": number,
                     "under": under,
-                    "home": str(self.home),
+                    **({"home": str(self.home)} if self.home else {}),
                     "spent": totals,
                     "cli": "codex",
                 },
@@ -809,7 +810,7 @@ class CodexNativeClient(CliStepClient):
 
     def _drop_thread(self, number: object) -> None:
         """A thread of its kept on disk that no turn goes on in removed: its rollout file in its
-        home (`_drop_rollouts`)."""
+        home of KOLONİ's (`_drop_rollouts`); in the user's own it stays."""
         if self.home is not None and SESSION_ID.fullmatch(str(number)):
             _drop_rollouts(self.home, str(number))
 
@@ -972,10 +973,10 @@ class CodexNativeClient(CliStepClient):
         keep: bool = False,
     ) -> SessionResult:
         """Run the CLI natively in the project for one turn and return its `SessionResult`.
-        `keep`: its session is kept for a later turn (Claude Code signed in for KOLONİ alone) - and
-        the result says it; else it is kept nowhere, as before. `session`: what the agent's last run
-        of it left (`SessionResult.session`), which it goes on in with only what is new where it is
-        started under the same now (`_under`, with the permission `level`).
+        `keep`: its session is kept for a later turn (`resumes`) - and the result says it; else it
+        is kept nowhere, as before. `session`: what the agent's last run of it left
+        (`SessionResult.session`), which it goes on in with only what is new where it is started
+        under the same now (`_under`, with the permission `level`).
         `on_live`: given the run's `Steer` while its turn runs (Claude Code's, Codex's), then None.
         `on_end`: given what ends its turn, with why (Stop on a command of its own, whose process
         KOLONİ does not hold).
@@ -1004,7 +1005,7 @@ class CodexNativeClient(CliStepClient):
         # the conversation, never the rights - those are this run's own line, hook and
         # settings, as for a new one. Copilot too, in the home its session is kept in,
         # its session.resume given all session.create is (`CopilotNativeClient._converse`); and
-        # Codex signed in for KOLONİ alone, its thread/resume given all thread/start is
+        # Codex, its thread/resume given all thread/start is
         # (`_converse`). As a session each does the same (`CliSessionClient._kept_turn`,
         # `CodexSessionClient.run_session`); step by step none does.
         under = (
@@ -1038,8 +1039,8 @@ class CodexNativeClient(CliStepClient):
             thread = codex_own.thread_of(self.own_check, level, "read_only" in withheld)
             if codex and thread is codex_own.OWN_REVIEW:
                 arguments = [*codex_own.OURS_APPROVED, *arguments]
-            # (Its session, kept in KOLONİ's sign-in folder for its next turn to resume; Copilot's
-            # in a home of its own, `CliSessionClient._kept_turn`)
+            # (Its session, kept in its sign-in folder for its next turn to resume; Copilot's in a
+            # home of its own, `CliSessionClient._kept_turn`)
             if under and not conversing:
                 arguments.remove("--no-session-persistence")
             # (Not with the user's own setup, which goes as it is: their commands are on.)
@@ -1248,6 +1249,10 @@ class CodexNativeClient(CliStepClient):
                             or (self.NO_SESSION and not self.NO_SESSION.search(str(exc)))
                         ):
                             raise
+                        said = SESSION_ANEW.format(label=self.label, why=str(exc).rstrip("."))
+                        await on_item(
+                            "completed", session_line("session", said, server=self.command)
+                        )
                     await anew()
                 content = (
                     await asyncio.to_thread(claude_content, prompt, messages) if claude else prompt
@@ -2549,12 +2554,11 @@ class ClaudeNativeClient(CodexNativeClient):
 
     @property
     def resumes(self) -> bool:
-        """Whether its sessions are kept, to be resumed. Only Claude Code signed in for KOLONİ alone
-        (`home`) does, so that they are kept in KOLONİ's folder.
-        shortcut: not with the user's own ~/.claude, where every turn's transcript would be kept
-        (and listed by their own `claude --resume`); the user decides that. The kept ones pile up in
-        `home`: clear them if needed."""
-        return self.command == "claude" and self.home is not None
+        """Whether its sessions are kept, to be resumed, in its sign-in folder: KOLONİ's (`home`)
+        or the user's own ~/.claude, whose `claude --resume` lists them and where KOLONİ removes
+        none (the user, 22 Dec 2026). Not on a model server, whose home is made anew.
+        shortcut: the kept ones pile up in `home`: clear them if needed."""
+        return self.command == "claude" and not self.server
 
     resume_flag = "--resume"
     # What it says of a session it does not have, where measured: only that falls back to a new

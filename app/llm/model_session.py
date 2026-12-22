@@ -694,7 +694,7 @@ class CliSessionClient(CliStepClient):
         try:
             return self._keep(await conversed(given, folder, None), under, folder, None)
         except BaseException:
-            drop_folder(folder)
+            drop_folder(folder, folders.parent)
             raise
 
     def _keep(
@@ -704,10 +704,12 @@ class CliSessionClient(CliStepClient):
         names no session leaves its folder to go. `spent`: Copilot's."""
         number = str((result.session or {}).get("id"))
         if not SESSION_ID.fullmatch(number):
-            drop_folder(folder)
+            folders = self._kept_in()
+            assert folders is not None  # (`_kept_turn`)
+            drop_folder(folder, folders.parent)
             return replace(result, session=None)
-        home = str(self.home)
-        kept = {"id": number, "under": under, "home": home, "folder": str(folder)}
+        home = {"home": str(self.home)} if self.home else {}
+        kept = {"id": number, "under": under, **home, "folder": str(folder)}
         return replace(result, session=kept)
 
     async def run_session(
@@ -1015,11 +1017,15 @@ class ClaudeSessionClient(CliSessionClient):
     efforts = levels_of("claude_cli")
 
     def _kept_in(self) -> Path | None:
-        """Beside its sign-in folder, where it is signed in for KOLONİ alone (`home`): as natively,
-        never with the user's own ~/.claude, which would keep every transcript.
+        """In this runtime's `cli-homes`, on the user's own sign-in too (its transcript is then in
+        their ~/.claude); None on a model server, whose home is made anew.
         It files a session by the folder it is started in, and goes on in one only there: so each
         is started in an empty folder of its own (`session_folder`)."""
-        return self.home.parent / CLAUDE_SESSIONS if self.home is not None else None
+        if self.home:
+            return self.home.parent / CLAUDE_SESSIONS
+        # (`_homes`: `server-homes`, beside it)
+        beside = None if self.server else self._homes
+        return beside.with_name("cli-homes") / CLAUDE_SESSIONS if beside else None
 
     def _kept_line(self, arguments: list[str], resume: str | None) -> list[str]:
         """As natively: its session written to its sign-in folder, and gone on in by its id."""

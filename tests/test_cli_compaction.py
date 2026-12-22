@@ -39,12 +39,12 @@ def cli_chat(settings_env, project_dir, wait_run, fake):  # noqa: F811
 
     def make(resumes: bool, window: int | None, summary=None):
         planned = fake(script=[{"say": "OLDWORD fixed it."}])
-        cli = ClaudeNativeClient(
-            launcher=FAKE,
-            timeout=30,
-            env=dict(planned._env),
-            home=fake.home if resumes else None,
-        )
+
+        class Anew(ClaudeNativeClient):  # (as on a model server of the user's own)
+            resumes = False
+
+        build = ClaudeNativeClient if resumes else Anew
+        cli = build(launcher=FAKE, timeout=30, env=dict(planned._env), home=fake.home)
         # What it is asked with its own tools off (`ask_once`): a step that, as agy's and Codex's,
         # takes no `max_tokens`.
         summariser = ScriptedModel(summary or [text(SUMMARY)])

@@ -582,7 +582,8 @@ class NativeMixin:
         a session goes on only within its topic (`topics.previous_lead`), and none is left to pile
         up once the user moved on (New topic, or back in an older one). Not those of a topic with a
         trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude Code's
-        Native ones stay (they are in its sign-in folder, gone with the chat)."""
+        Native ones stay (they are in its sign-in folder, gone with the chat). On the user's own
+        sign-in the record alone is forgotten (`forget_session`)."""
         if run.topic_id is None:
             return
         homes = self.settings.runtime_root / CLI_HOMES

@@ -167,12 +167,12 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
     seen = native_app.record()
     argv = seen["argv"]
     assert argv[-1] == "app-server" and "exec" not in argv
-    # its own sandbox and review decide, in a thread nothing is kept of
+    # its own sandbox and review decide, in a thread kept for the topic's next answer
     thread = seen["thread"]
     assert (thread["approvalPolicy"], thread["sandbox"], thread["ephemeral"]) == (
         "on-request",
         "workspace-write",
-        True,
+        False,
     )
     assert Path(thread["cwd"]) == project_dir  # it works in the project
     assert Path(seen["cwd"]) == project_dir

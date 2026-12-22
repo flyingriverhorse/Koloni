@@ -12,6 +12,7 @@ from app.api.usage import month_spend
 from app.db.models import Agent
 from app.db.settings_models import app_settings
 from app.llm.context_fill import last_fill, list_cost
+from app.llm.model_native import CodexNativeClient
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as claude_start
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
@@ -109,8 +110,10 @@ def test_codexs_context_is_on_record_after_its_turn_and_not_as_the_window_koloni
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
-    # (Its test client keeps no session: the case that lost it.)
+    # (Its session kept nowhere, as on a model server of the user's own: the case that lost it.)
+    monkeypatch.setattr(CodexNativeClient, "resumes", False)
     client, provider, _ = native_app([{"context": 12457, "window": 258400}, {"say": "done"}])
     cid, run_id = codex_start(client, project_dir, provider)
     lead = the_lead(wait_run(client, cid, run_id))

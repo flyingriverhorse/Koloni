@@ -253,15 +253,6 @@ def test_a_new_thread_whose_turn_failed_or_was_stopped_is_not_left_on_disk(codex
     assert codex.rollouts() == []
 
 
-def test_on_the_users_own_sign_in_no_thread_is_kept_nor_written(codex, tmp_path):
-    cli = codex(home=None)
-    assert not cli.resumes
-    result, _ = run(cli, tmp_path, FIRST)
-    seen = codex.record()
-    assert result.session is None and seen["thread"]["ephemeral"] is True
-    assert seen["thread_method"] == "thread/start" and not codex.runtime.exists()
-
-
 @pytest.mark.parametrize("slow_end", [False, True])
 def test_a_turn_that_outran_kolonis_call_keeps_no_thread(codex, tmp_path, monkeypatch, slow_end):
     if slow_end:

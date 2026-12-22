@@ -174,12 +174,9 @@ Claude Code session does:
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
   session per agent; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
-  line of yours. On your own sign-in (**Sign-in: My own**, the default) the woken answer starts anew and is
-  sent the chat, as your next message would be: KOLONİ starts Claude Code so that it keeps no session
-  (`--no-session-persistence`) and Codex with a thread kept nowhere (`ephemeral`). Claude Code or Codex
-  signed in for KOLONİ alone (the provider's own sign-in folder), run **Native** or as **One session per agent**, go on
-  in the same session instead, and so does Copilot on any sign-in (its sessions are kept in a folder of
-  KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
+  line of yours. Run **Native** or as **One session per agent**, the woken answer goes on in the same session of the CLI,
+  on any sign-in, as your next message would ([where it is kept](../models/setup-cli.md#sessions-in-your-own-folder)).
+  Run step by step, or on a model server of your own (Claude Code, Codex), it starts anew and is sent the chat. Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
   of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go
   exactly as in an answer you typed for - at Full auto on its own check, as in a Claude Code session, each on the

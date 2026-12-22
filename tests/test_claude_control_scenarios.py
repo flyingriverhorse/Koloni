@@ -79,7 +79,8 @@ def test_it_is_started_over_the_control_protocol_with_one_hook_for_every_tool(
     assert json.loads(argv[argv.index("--settings") + 1]) == {"disableAllHooks": True}
     # neither the user's own skills and commands (they showed in `initialize`)
     assert "--disable-slash-commands" in argv
-    assert "--no-session-persistence" in argv and argv.count("--strict-mcp-config") == 1
+    # (its session is kept, for the topic's next answer: `test_own_sign_in_sessions`)
+    assert "--no-session-persistence" not in argv and argv.count("--strict-mcp-config") == 1
     request = seen["init"]
     assert request["type"] == "control_request"
     assert request["request"]["subtype"] == "initialize"
