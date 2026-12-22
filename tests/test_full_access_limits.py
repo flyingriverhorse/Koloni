@@ -16,6 +16,7 @@ from app.config import REPO_ROOT
 from app.levels import NOT_JUDGED
 from app.shell import command_facts, own_port
 from app.workspace import _places
+from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -25,6 +26,7 @@ from tests.test_command_look_lands import linked, unlinked
 from tests.test_full_auto_judge import call_result, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_koloni_limits_seams import layout, limit_of  # noqa: F401  (a fixture)
+from tests.test_koloni_limits_seams import said as written
 from tests.test_outside_read_full_auto import read
 from tests.test_skill_scenarios import give
 from tests.test_spawn import call, step
@@ -32,6 +34,27 @@ from tests.test_spawn import call, step
 FULL = "full_access"
 OWN_LIMIT = command_facts.KOLONI_OWN
 DATA_LIMIT = command_facts.KOLONI_DATA
+
+
+# The runtime root itself taken whole: no limit at Full auto (the judge is told), one at Full access.
+WHOLE = [
+    "rm -rf {rt}",
+    "rm -rf {rt}/",
+    "rmdir /s /q {rtw}",
+    "Remove-Item -Recurse -Force {rtw}",
+    "mv {rt} x",
+    "cp -r {rt} x",
+    "tar cf x.tar {rt}",
+    "grep -ra sk- {rt}",
+    "find {rt} -name '*.db' -exec cat {} +",
+    "rm -rf $KOLONI_RUNTIME_ROOT",
+    "cd {rt}; rm -rf .",
+    "cd {rt}; cp -r . ../x",
+    "echo ok; " * 900 + "rm -rf {rt}",
+    "python -c \"import shutil; shutil.rmtree(r'{rt}')\"",
+    "python -c \"import shutil; shutil.rmtree(r'{rtw}')\"",
+    "python - <<EOF\nimport shutil\nshutil.rmtree(r'{rtw}')\nEOF",
+]
 
 
 def at_repo(line: str) -> str:
@@ -227,6 +250,90 @@ def test_a_command_reaching_the_skills_store_never_runs_at_either_level(
     assert judge.calls == [] and executor.started == []
 
 
+def takes(line, layout):  # noqa: F811
+    _kind, root, runtime = layout
+    return command_facts.takes_root(written(line, runtime), ".", root, runtime)
+
+
+@pytest.mark.parametrize("line", WHOLE)
+def test_the_runtime_root_itself_taken_whole_is_told_apart_from_the_limits(layout, line):  # noqa: F811
+    assert takes(line, layout) and limit_of(line, layout) == "", line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "cp -r ~ backup",
+        "grep -r foo {par}",
+        "tar cf x.tar {par}",
+        "ls {rt}",
+        "cd {rt}",
+        "cat {rt}/logs/x",
+        "rm -rf {rt}/logs",
+        "cp file {rt}/logs/",
+        "cp -r evil/. {rt}/",
+        "rm -rf {rt}-beside",
+        "git commit -m 'mv runtime'",
+        "python -c \"open(r'{rt}/logs/x')\"",
+        "python -c \"open(r'{rt}-beside')\"",
+    ],
+)
+def test_a_folder_above_the_runtime_root_or_a_place_in_it_is_not_the_root(layout, line):  # noqa: F811
+    assert not takes(line, layout), line
+
+
+def test_the_runtime_root_through_a_link_or_from_inside_it(places):
+    root, runtime = places
+    linked(runtime, root / "r")
+    try:
+        for line in ("cp -r r x", "cd r; tar cf ../x.tar ."):
+            assert command_facts.takes_root(line, ".", root, runtime), line
+        assert command_facts.takes_root("rm -rf .", "r", root, runtime)
+    finally:
+        unlinked(root / "r")
+    assert limit(f"cd {runtime}; rm -rf *", root, runtime) == DATA_LIMIT  # (its data: every level)
+    assert not command_facts.takes_root("grep -r x .", ".", runtime.parent, runtime)
+
+
+@pytest.mark.judge
+@pytest.mark.parametrize("mode", ["full_auto", FULL])
+def test_the_runtime_root_taken_whole_is_refused_at_full_access_alone(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    mode,
+):
+    from app.config import load_settings
+
+    line = f'cp -r "{load_settings(settings_env).runtime_root}" x'
+    steps = [cmd(line, id="k1"), text("left")]
+    client, _lead, judge, executor = judging(steps, [said("fine")], [Script(["ok\n"])])
+    _, cid, run_id = go(client, project_dir, mode=mode)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    if mode == FULL:
+        assert ran["status"] == "refused" and ran["judged"]["why"] == DATA_LIMIT, ran
+        assert judge.calls == [] and executor.started == []
+    else:
+        assert len(judge.calls) == 1 and ran["status"] == "exited", ran
+
+
+def test_a_clis_shell_never_takes_the_runtime_root_whole_at_full_access(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+):
+    from app.config import load_settings
+
+    runtime = load_settings(settings_env).runtime_root
+    line = {"tool": "Bash", "input": {"command": f'cp -r "{runtime}" x'}, "result": "copied"}
+    client, provider, _ = claude_app([line, {"say": "done"}])
+    cid, run_id = start_native(client, project_dir, provider, FULL)
+    wait_run(client, cid, run_id)
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"]
+
+
 # --- 2: KOLONİ's own port ------------------------------------------------------------------
 
 
@@ -377,7 +484,7 @@ def test_a_skills_script_still_runs_by_its_own_tool_at_full_access(
 ):
     """run_skill_script's line is KOLONİ's own, its path in KOLONİ's store no reach of the agent's -
     a line of the agent's to the same script is refused."""
-    from tests.fakes import Script, ScriptedExecutor
+    from tests.fakes import ScriptedExecutor
     from tests.test_ag_judged import skill_folder
     from tests.test_spawn import begin
 

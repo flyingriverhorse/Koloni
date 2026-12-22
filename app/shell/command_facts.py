@@ -641,6 +641,18 @@ def holds_data(
     return [*told, look_cut("held")] if lost else told
 
 
+def takes_root(
+    command: str, cwd: str | None, root: Path | None, runtime: Path | None = None
+) -> bool:
+    """Whether a line takes KOLONİ's runtime root ITSELF whole (`own_data.holders`), or hands an
+    interpreter code that names it: its data and skills store go with it. A limit at Full access
+    alone, where no judge is told of it (`HOLDS_DATA`); a folder above it is none."""
+    return own_data.root_in_code(_cut(command), runtime) or any(
+        own_data.holders(with_cwd(window, cwd), root, runtime, itself=True)
+        for window in _windows(command)
+    )
+
+
 def _cut(command: str) -> str:
     """`command` up to MOST_LIMITED, cut where a word ends."""
     return command if len(command) <= MOST_LIMITED else command[:MOST_LIMITED].rpartition(" ")[0]

@@ -608,21 +608,26 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     async def _limited(
         self: "AgentRunner",
+        ctx: Ctx,
         command: str,
         cwd: str | None,
         urls: Sequence[str] = (),
         root: Path | None = None,
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
-        on the Tools page, KOLONİ's own data, code and runtime folder and its own port, a change of
-        `.koloni`, a stop of KOLONİ; and a
-        path that lands in `.koloni` through a link, `command_facts.lands_in_koloni`), as its
-        record (`not_run`); None for none. Never the judge's to lift.
+        on the Tools page, a reach of KOLONİ's own data or its port, a change of its code or of
+        `.koloni`, a stop of KOLONİ; and a path that lands in `.koloni` through a link,
+        `command_facts.lands_in_koloni`) - at Full access its runtime folder taken whole too
+        (`takes_root`: no judge is told there) -, as its record (`not_run`); None for none. Never
+        the judge's to lift.
         `root`: where it works (the project, or its copy). Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
         why = await asyncio.to_thread(
             command_facts.limit_at, command, cwd, off, urls, root, runtime, self.settings.port
         )
+        if not why and self._full_access(ctx):
+            held = await asyncio.to_thread(command_facts.takes_root, command, cwd, root, runtime)
+            why = command_facts.KOLONI_DATA if held else ""
         return not_run(why) if why else None
 
     async def _risk_judged(

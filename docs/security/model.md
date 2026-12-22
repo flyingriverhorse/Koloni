@@ -143,7 +143,8 @@ Three hands are on a command:
   a program an agent wrote where nobody is there to ask; and a push's mechanics ([one key](../use/permissions.md#two-keys-for-a-push)).
   No word in the chat lifts these, and the row says "Not run: …". A delete of the whole folder, and a recursive
   copy, search, archive, delete or move of KOLONİ's runtime folder or a folder that holds it, are no limit: the judge is
-  told so (at Full access nothing looks).
+  told so. At Full access, where nothing looks, a line that takes the runtime folder itself whole is refused; one that
+  takes a folder that holds it is not.
   These limits read a line's words: what a line builds or hands on in the ways [Known
   limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
   KOLONİ saw and what the judge said.
@@ -207,8 +208,9 @@ the machine down never runs; a secret value KOLONİ knows never leaves on a push
 you gave are masked in a command's output, and key-shaped values in a file read outside the project and in a
 search's lines (a secret file in the project is shown as it is). **None of it is a sandbox**: at either level a command runs on this machine as
 you; at Full auto a second model reads it first, at Full access nothing does - KOLONİ keeps its own record only by
-reading what agents run, which a deliberate agent can get past - and a command that takes KOLONİ's runtime
-folder, or a folder that holds it, whole (`cp -r ~ backup`) takes its data with it, which at Full auto the judge is told and at Full access nothing stops.
+reading what agents run, which a deliberate agent can get past - and a command that takes a folder
+that holds KOLONİ's runtime folder whole (`cp -r ~ backup`) takes its data with it, which at Full auto the judge is told
+and at Full access nothing stops (the runtime folder itself taken whole is refused there).
 
 Who can set it: a request that says it comes from the app's own page raises a chat to it (one from elsewhere may
 lower a level, never raise one; an agent's command cannot reach the address at all); a chat a request from elsewhere

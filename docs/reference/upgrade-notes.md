@@ -155,7 +155,8 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   a chat KOLONİ or a request from elsewhere opens starts at Full auto ([Full access](../use/permissions.md#full-access)).
 - **No command changes KOLONİ's own code or reaches its skills store or its address, at either level** (its port on
   `127.0.0.1`, `localhost`, this machine's name): the row says "Not run: …". A plain read of the code and the rest of
-  the runtime folder (KOLONİ's log, attachments, working copies) are no such thing. If agents of yours change KOLONİ's
+  the runtime folder (KOLONİ's log, attachments, working copies) are no such thing; that folder itself taken whole
+  (`cp -r`, `rm -rf`) is refused at Full access, and the judge's at Full auto. If agents of yours change KOLONİ's
   own checkout or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
 
 **Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade

@@ -406,14 +406,23 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
 
 
 def holders(
-    line: str, root: Path | None = None, runtime: Path | None = None, lost: list | None = None
+    line: str,
+    root: Path | None = None,
+    runtime: Path | None = None,
+    lost: list | None = None,
+    itself: bool = False,
 ) -> list[str]:
     """The words of a line that name a runtime root, or a folder that holds one (`_above`), where a
     part that takes folders whole (`_WHOLE`: a recursive copy, search, archive, delete, a move)
     TAKES it (`taken.taken`: a source, an archive's member, a searched or walked path, a delete's
     target - never a destination, an extract's folder, a pattern) - the judge's to weigh
     (`command_facts.HOLDS_DATA`), as `reaches` reads them. Where the line's `cd`s lead to more
-    folders than are read (`MOST_HERES`), True goes into `lost`."""
+    folders than are read (`MOST_HERES`), True goes into `lost`. `itself`: a runtime root alone,
+    never a folder above it (`command_facts.takes_root`)."""
+
+    def named(path: str) -> bool:
+        return _plain(path) in roots if itself else _above(path, roots)
+
     configured = _configured(runtime)
     roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
     taken_of: dict[str, list[str]] = {}
@@ -427,11 +436,17 @@ def holders(
             continue
         if part not in taken_of:
             taken_of[part] = taken.taken(_WORD.findall(part))
-        if word in taken_of[part] and (
-            _above(landed, roots) or _above(_really(landed, really), roots)
-        ):
+        if word in taken_of[part] and (named(landed) or named(_really(landed, really))):
             found.append(spelt.translate(_UNMARKS))
     return list(dict.fromkeys(found))
+
+
+def root_in_code(line: str, runtime: Path | None = None) -> bool:
+    """Whether a runtime root itself - no path below it - is spelt in code a line hands an
+    interpreter (`shutil.rmtree(r'<root>')`)."""
+    code = _slashed(_unread_code(line))
+    roots = _roots(_configured(runtime))
+    return any(re.search(re.escape(top) + r"/?(?![\w./-])", code) for top in roots)
 
 
 def _really(path: str, known: dict[str, str] | None = None) -> str:
