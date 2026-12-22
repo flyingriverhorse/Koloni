@@ -218,8 +218,9 @@ or KOLONİ itself opens starts at Full auto. Full access holds for an answer you
 plan you approve); an answer that wakes by itself (an agent's report), an agent that outlives its answer, the rest of
 an answer once its Orchestrator went on without you, Change and redo, and a To-do task's own work go at Full auto. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
-one is judged as Full auto. The CLIs' own sandbox flags are not yet set by the level: a native Codex or Copilot
-starts in its own sandbox as at Full auto, but where it asks to leave it KOLONİ allows that with no card. A native
+one is judged as Full auto. Codex run Native starts with no sandbox at Full access (`danger-full-access`) and asks KOLONİ
+before each step; a native Copilot starts in its own sandbox as at Full auto, but where it asks to leave it KOLONİ allows
+that with no card. A native
 CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ. What it writes into its own settings
 (`.claude/settings.local.json`) stays for later chats in the project.
 
@@ -238,7 +239,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   listed under Decided for you; its "risky" does not, the agent told why; where it cannot look it runs, its row
   says so. The system's and installed programs' folders and a file right in your home folder are judged too; the
   places above, and Claude Code's `~/.claude.json`, stay never opened (at Full access only KOLONİ's own places do).
-  The own tools of Codex, Copilot and agy run Native still ask on a card at Full auto; at Full access they are
+  The own tools of Copilot and agy run Native still ask on a card at Full auto; at Full access they are
   allowed with none.
 - **Claude Code run Native is checked by Claude Code, not by KOLONİ.** KOLONİ's judge does not look at its own tools
   and no card asks: at Full auto its auto mode does, a check by a model of Claude's, which is no wall; at Full access
@@ -248,11 +249,23 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   Code 2.1.354 ignores such rules). KOLONİ's hook still sees each of its tools first and refuses what reaches KOLONİ's own
   data, a stop of KOLONİ, a tool its role does not have and a file outside its working copy
   ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
+- **Codex run Native is checked by Codex, not by KOLONİ - and at Full auto KOLONİ sees its steps only after they ran.**
+  Its commands and patches run in Codex's own sandbox (it writes in its folder, no network); what asks to leave it is
+  decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got past
+  the sandbox in 1 of 6 tries. Inside the sandbox nobody looks, and it **can read what your account can: your key
+  folders, secret files and KOLONİ's own data folder** with its keys - Codex is told not to open KOLONİ's, and nothing
+  holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before each command and patch,
+  and KOLONİ refuses what reaches its own data, a change of its code, a stop of KOLONİ and what the role or the working
+  copy does not allow: **KOLONİ sees more of a native Codex at Full access than at Full auto**. (Not a command an allow
+  rule of Codex's own covers: it runs unasked.) A role that only reads runs in Codex's read-only sandbox at both levels,
+  and KOLONİ lets no command out of it ([its own check](../use/permissions.md#codexs-own-check)). For KOLONİ's judge, run
+  it as a session.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
   `list_dir` or `search` opens it, and a command that reaches it never runs, at either level. Claude Code's own search or
-  listing of its folder (its Grep of `.koloni/browser`, say) is refused at either level; another CLI's asks on a card
+  listing of its folder (its Grep of `.koloni/browser`, say) is refused at either level; Codex's, run Native, is not held
+  at Full auto (it is told not to); another CLI's asks on a card
   at Full auto, as a secret file does, and is refused at Full access. A command's search of the whole project (`grep -r`) is no such limit: at Full
   auto the judge looks at it, told the folder holds secrets.
   Its screenshots beside it, in `shots/`, are no secret, but they are `.koloni`'s: a command that reads one goes
@@ -539,9 +552,8 @@ What is not framed:
   you), so what went out can be seen and the pull request edited or closed on GitHub.
 - A command that names a secret file, or searches the whole folder when the folder holds one, goes to Full
   auto's judge told so - its fine runs it, and what it prints reaches the model's provider; a search inside a script block, a loop's body or header, brackets or a line
-  handed to a shell counts as one of the whole folder, whatever the block is fed. Exceptions: when it
-  runs **Native**, Codex runs a command an allow rule of its own covers without asking KOLONİ (0.172.0 asked before a read of `.env`, measured 27 Nov 2026; older
-  versions, said to run their own safe commands unasked, were not measured again); agy reading with its
+  handed to a shell counts as one of the whole folder, whatever the block is fed. Exceptions: Claude Code and Codex run
+  **Native** are on their own checks (above); agy reading with its
   own tools reads without asking.
   Copilot on
   its newer protocol (1.0.114 on) asks nothing of a command it counts as read-only, a read of a secret
@@ -557,8 +569,8 @@ What is not framed:
 - At Full auto, a command of agy run **Native** (and Copilot where it cannot sandbox
   its commands) can write outside the project (the Startup folder, a PowerShell profile) on a judge's fine, or
   unjudged with the judge off. Their own file tools are asked about there, outside the folders the project also works
-  in or that you allowed. Claude Code's, run Native - its commands and its file tools -, can where its own check lets
-  them.
+  in or that you allowed. Claude Code's and Codex's, run Native - their commands and their file tools -, can where their
+  own checks let them.
 - Keys are stored in plain text in KOLONİ's database. Keep `runtime/` private.
 
 See [Known limits](../reference/known-limits.md) and [Data and privacy](privacy.md).

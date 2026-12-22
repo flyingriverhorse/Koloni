@@ -36,12 +36,16 @@ export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 export const FULL_ACCESS_CONFIRM =
   'This chat’s agents can do what your account can - change any file, use the network, push - with no second look. Only KOLONİ’s own data and records are kept from them, and that only by reading what they run.'
 
-/** Who looks at Full auto in a chat whose model is Claude Code run Native (`app.llm.own_check`): said in the level's menu. */
-export const OWN_CHECK =
-  'Who looks here: Claude Code’s own check, at its own tools. KOLONİ’s judge looks at agents on API-key models, and at CLIs run as a session.'
+const JUDGE_ELSEWHERE = ' KOLONİ’s judge looks at agents on API-key models, and at CLIs run as a session.'
 
-/** Whether a provider's agents are checked by their CLI's own check, not KOLONİ's judge (`ClaudeNativeClient.own_check`). */
-export const checksItself = (provider?: Provider) => provider?.kind === 'claude_cli' && provider.mode === 'native'
+/** Who looks at Full auto in a chat whose model is a CLI run Native on its own check (`own_check`): said in the level's menu. */
+const WHO_LOOKS: Partial<Record<Provider['kind'], string>> = {
+  claude_cli: `Who looks here: Claude Code’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
+  codex_cli: `Who looks here: Codex’s own sandbox and review, at its own tools; KOLONİ sees a step only after it ran.${JUDGE_ELSEWHERE}`,
+}
+
+/** That line for a provider's agents; undefined where KOLONİ looks (`CodexNativeClient.own_check`). */
+export const whoLooks = (provider?: Provider) => (provider?.mode === 'native' ? WHO_LOOKS[provider.kind] : undefined)
 
 /** What a step's row says that ran unjudged in a Full access chat (`app.levels.NOT_JUDGED`). */
 export const NOT_JUDGED = 'not judged: Full access'

@@ -5,7 +5,7 @@ What KOLONİ supports for each CLI. How to set one up is in [Set up a CLI](../mo
 | CLI | Command | How it runs (default first) | Native asks KOLONİ before | Plan read | Versions measured with KOLONİ |
 |---|---|---|---|---|---|
 | Claude Code | `claude` | session, step, native | nothing since 0.2.1: [its own check](../use/permissions.md#claude-codes-own-check) decides. KOLONİ sees every tool first, records it and refuses its own limits | yes (one short request) | 2.1.310, 2.1.311, 2.1.312 |
-| Codex | `codex` | session, native | each command and patch, but not those its own allow rules cover | yes | 0.163.0, 0.164.0 |
+| Codex | `codex` | session, native | nothing at Full auto since 0.2.1: [its own sandbox and review](../use/permissions.md#codexs-own-check) decide, and KOLONİ records a step after it ran. At Full access, and where it only reads, each command and patch (not those its own allow rules cover), for KOLONİ's own limits alone | yes | 0.163.0, 0.164.0 |
 | GitHub Copilot CLI | `copilot` | session, native | every tool it uses, through KOLONİ's own hook (1.0.114 on); on the older protocol, each command, write and read | yes | 1.0.91, 1.0.103, 1.0.105, 1.0.114 |
 | agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | reads, native | every tool it uses | yes | 1.3.3, 1.4.7, 1.4.8 |
 
@@ -19,7 +19,7 @@ tries it once; if it answers as expected it runs, with a note that this version 
 KOLONİ. If not, it runs the old way: with KOLONİ's tools, and the CLI's own tools off.
 
 Single behaviours were measured on newer versions too, which does not make them measured versions:
-Codex 0.172.0 (what it asks KOLONİ before, its own sub-agents switched off, **Send now**), Claude Code
+Codex 0.172.0 (what it asks KOLONİ before, its own sub-agents switched off, **Send now**) and 0.179.0 (its own review, and no sandbox at Full access), Claude Code
 2.1.332 (**Send now**) and 2.1.353 (its auto mode beside KOLONİ's hook) and agy 1.5.18 (a word sent waits for its current run to end). Each is told in [Known
 limits](known-limits.md), under Secrets and CLIs.
 

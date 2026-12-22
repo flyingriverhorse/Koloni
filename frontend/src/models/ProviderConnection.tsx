@@ -25,12 +25,12 @@ const MODE_LABEL: Record<Mode, string> = {
   native: 'Native: its own tools, in the project',
   reads: 'Reads with its own tools; started without leave to write or run',
 }
-// Who decides on each CLI's own tools, natively: its own check (Claude Code: `app.llm.own_check`), or KOLONİ, asked first
-// (89a Codex, 89c Copilot; agy through its hook).
+// Who decides on each CLI's own tools, natively: its own check (Claude Code: `app.llm.own_check`; Codex:
+// `app.llm.codex_own`), or KOLONİ, asked first (89c Copilot; agy through its hook).
 const NATIVE_ASKS: Partial<Record<ProviderKind, string>> = {
   claude_cli: 'checked by Claude Code’s own check, not KOLONİ’s judge',
   agy_cli: 'asks before every tool it uses',
-  codex_cli: 'asks before each command and patch, but not those its own allow rules cover',
+  codex_cli: 'checked by Codex’s own sandbox and review, not KOLONİ’s judge',
   copilot_cli: 'asks before each command, write and read',
 }
 // KOLONİ's tools in either way, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
@@ -403,11 +403,14 @@ function CliNotes(props: CliProps) {
       {runs === 'native' && kind === 'codex_cli' && (
         <p role="note" className="composer-warning provider-note">
           Native: Codex works with its own shell and patch tool; your own Codex skills and MCP servers are switched off.{' '}
-          {NATIVE_COPY} It asks KOLONİ before each command it runs and each patch it makes, at any permission level, by
-          KOLONİ&apos;s own rules: a command is held as any agent’s is, by Full auto’s judge, and a change in the
-          project is made and recorded. A card asks you about a change outside the project, to a file that steers
-          agents, or that Codex gives a reason for. It reads files by running commands, so its role has to be allowed to
-          write and run them. What its own Codex rules let it do unasked is marked so on the record. It can open
+          {NATIVE_COPY} KOLONİ’s judge does not look at its own tools and no card asks you. In a Full auto chat Codex’s
+          own sandbox holds them (no wall: a write outside got past it once here, on Windows), and what asks to leave it
+          is decided by Codex’s own review, a check by a model. KOLONİ sees a step only after it ran: its own limits
+          (its data, its code, stopping it) are told to Codex, not enforced. In a Full access chat there is no sandbox
+          and no review, but Codex asks KOLONİ before each command and patch, and KOLONİ refuses only what reaches its
+          own data and code, or what the role may not do. A role that only reads runs in Codex’s read-only sandbox. Each
+          step’s row says who looked, and why Codex’s review refused one: ask again in your own words. Its git push is
+          its own. It reads files by running commands, so its role has to be allowed to write and run them. It can open
           sub-agents and ask you questions through KOLONİ.
         </p>
       )}

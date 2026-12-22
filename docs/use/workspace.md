@@ -94,7 +94,8 @@ Such a card is merged whole: to take one file of it, ask the Orchestrator - it u
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.2.0 GitHub
 Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
-shell command that writes there goes to Full auto's judge, as any command does - Claude Code's to its own check), and
+shell command that writes there goes to Full auto's judge, as any command does - Claude Code's to its own check; what Codex may
+write outside it at Full auto is its own sandbox's and review's to decide), and
 the answer need not wait for it.
 
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch

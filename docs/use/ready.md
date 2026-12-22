@@ -124,7 +124,7 @@ What waits:
 
 - **Chat cards** from every chat of the open project; under **All projects**, or in a plain chat, from
   every chat, including chats in other folders. Since 0.2.1 those are: the Orchestrator's own question, Plan first's
-  plan, the own cards of Codex, Copilot or agy run **Native** (a file change it wants, a path outside the project, a secret file), a secret
+  plan, the own cards of Copilot or agy run **Native** (a file change it wants, a path outside the project, a secret file), a secret
   KOLONİ asks you for, and finished work to **Merge** or **Take in**. A command, KOLONİ's own file tools, a web
   request, an MCP tool, a site's page and a skill an agent adds wait on no card (Full auto's judge decides them), and
   an agent opens at once.

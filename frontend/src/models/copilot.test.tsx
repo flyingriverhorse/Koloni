@@ -289,10 +289,10 @@ test('the "How it runs" line itself says who checks each native CLI, or what it 
   expect(options().at(-1)).toBe(checked)
   expect(screen.getByLabelText('How it runs')).toHaveDisplayValue(checked)
   unmount()
-  // Since 89a/89c Codex and Copilot ask too (B-43), each before what it asks about
+  // (Codex is on its own check too, 0.2.1; Copilot asks KOLONİ, B-43)
   const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
   for (const [other, said] of [
-    [codex, 'asks before each command and patch, but not those its own allow rules cover'],
+    [codex, 'checked by Codex’s own sandbox and review, not KOLONİ’s judge'],
     [copilot, 'asks before each command, write and read'],
   ] as const) {
     const shown = render(
@@ -313,6 +313,15 @@ test('a Copilot test on a GitHub account says its sign-in was asked, not that it
   const status = await screen.findByRole('status')
   expect(status).toHaveTextContent('The copilot command was found, and Copilot did not say it is signed out')
   expect(status).not.toHaveTextContent('sign-in is not checked')
+})
+
+test('Codex natively is on its own sandbox and review, and the page says what KOLONİ does not see first', () => {
+  const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
+  render(<ModelsPage providers={[codex, provider({})]} picked="cx" {...handlers} />)
+  const note = screen.getByText(/Native: Codex works with its own shell and patch tool/)
+  expect(note).toHaveTextContent('KOLONİ sees a step only after it ran')
+  expect(note).toHaveTextContent('no wall')
+  expect(note).toHaveTextContent('there is no sandbox and no review, but Codex asks KOLONİ before each command')
 })
 
 test('Copilot natively asks KOLONİ first, and the page says so', () => {

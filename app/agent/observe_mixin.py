@@ -682,6 +682,7 @@ class ObserveMixin:
         # (One it never asked about: Copilot's own tools; Claude Code's past
         # its hook.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
+        unasked += f"{item['looked']}\n" if item.get("looked") else ""
         result = (
             unasked + (f"error: {reason}" if failed and reason else said)[:OBSERVED_RESULT_CHARS]
         )
@@ -720,11 +721,13 @@ class ObserveMixin:
     ) -> None:
         """Record a command the CLI ran with its own tool when it is first seen; once it completes,
         its output (the environment's secret values hidden) and how it ended, and then a look at
-        what it changed."""
+        what it changed. `looked`: who looked at it, where KOLONİ was not asked (`codex_own`)."""
         cid, run_id = ctx.cid, ctx.run_id
         # Without an id a start and its end cannot be told to belong together.
         item_id = str(item.get("id") or f"anonymous-{phase}-{uuid.uuid4().hex}")
         under = watch.under(item_id)
+        looked = {"kind": "risk", "verdict": "off", "why": item.get("looked"), "model": ""}
+        judged = {**looked, "looked": False} if looked["why"] else None
         if item_id not in watch.commands:
             text = str(item.get("command") or "")
             call_id = self._note(
@@ -742,6 +745,7 @@ class ObserveMixin:
                     started_at=now(),
                     timeout_seconds=0,
                     origin="cli",
+                    judged=judged,
                 )
                 session.add(row)
                 session.commit()
@@ -771,7 +775,7 @@ class ObserveMixin:
                 if item.get("blocked")
                 else "exited"
             )
-            row.ended_at = now()
+            row.ended_at, row.judged = now(), judged or row.judged
             row.exit_code = code if isinstance(code, int) else None
             row.output = output[:MAX_STORED_OUTPUT]
             row.output_truncated = len(output) > MAX_STORED_OUTPUT
@@ -823,6 +827,8 @@ class ObserveMixin:
         """The CLI says it changed files. What changed is read off the project itself
         (the CLI does not wait to be watched, and a path it names may be anywhere)."""
         root = watch.view.root.resolve()  # the project, or the copy it was started in
+        # (Who looked at it, where KOLONİ was not asked: `codex_own`.)
+        looked = f" ({item['looked']})" if item.get("looked") else ""
         use_id = str(item.get("id") or "")
         under = watch.under(use_id)
         # (A patch of Codex's was asked about file by file: `parts`, the id of each; and
@@ -865,7 +871,7 @@ class ObserveMixin:
                 wrote = next((c for c in found if c[0] == paths[change_id]), None)
                 self._close_asked_change(ctx, call_id, change_id, wrote, declined)
             return
-        recorded = await self._look(ctx, transcript, watch, "changed by the CLI", under)
+        recorded = await self._look(ctx, transcript, watch, f"changed by the CLI{looked}", under)
         # A step that ended in an error is on record as failed: what the looks find is
         # written down, and nothing it only named is said to have changed.
         failed = item.get("status") == "failed"
@@ -887,7 +893,7 @@ class ObserveMixin:
                         name,
                         {"path": str(path)},
                         "succeeded",
-                        f"changed a file outside {where}; KOLONİ keeps no copy",
+                        f"changed a file outside {where}; KOLONİ keeps no copy{looked}",
                         parent=under,
                     )
                 continue
@@ -904,7 +910,7 @@ class ObserveMixin:
                 name,
                 {"path": relative},
                 "succeeded",
-                f"changed by the CLI: {relative} ({why})",
+                f"changed by the CLI{looked}: {relative} ({why})",
                 parent=under,
             )
 

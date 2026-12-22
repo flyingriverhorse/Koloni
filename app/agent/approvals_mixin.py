@@ -32,6 +32,7 @@ from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.judge import injection, push_judge, risk_judge
 from app.llm import own_check
+from app.llm.codex_own import IN_READ_ONLY
 from app.llm.model_native import (
     CLAUDE_READS,
     CLAUDE_RUNS,
@@ -284,7 +285,7 @@ class ApprovalsMixin:
     async def _runs_as_patch(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", arguments: str
     ) -> bool:
-        """Whether a patch that Codex (or Copilot) runs as a command (`model_native._heredoc_patch`)
+        """Whether a patch that Copilot runs as a command (`model_native._heredoc_patch`)
         is asked about as that patch, file by file (True), or as the command it is (False). Its
         shell still starts, so True only where no rule of a command that is not the user's word
         makes it a card, as `_approve` judges one: its role runs commands, it carries no reason of
@@ -346,8 +347,9 @@ class ApprovalsMixin:
         in words (`_ask_leave`). In a Full access chat no card at all (`_ask_leave`, `_ask_outside`,
         the diff card allow, each on its row) - but what is kept in code: `.koloni`, KOLONİ's own
         data and browser profile, the role's tiles, the canary, `_limited`. Nor at either level for
-        a CLI whose own check decides on its tools (`own_check`: Claude Code run Native): those code
-        limits alone, no judge - and each tool is on record before it runs, but one that writes in
+        a CLI whose own check decides on its tools (`own_check`: Claude Code and Codex run Native -
+        Codex asks at Full access and read-only alone, `codex_own`): those code limits alone, no
+        judge - and each tool is on record before it runs, but one that writes in
         the folder it works in (read off the disk as it reports it) or ends a command of its."""
         try:
             asked = json.loads(arguments or "{}")
@@ -646,7 +648,8 @@ class ApprovalsMixin:
         if judged is None and ctx.own_check:
             # (as it runs: one started before the chat was raised is on its own check still)
             full = self._full_access(ctx) and not checked
-            why = levels.NOT_JUDGED if full else LEFT_TO_ITS_CHECK
+            left = IN_READ_ONLY if reads_only(ctx.model, ctx.tools) else LEFT_TO_ITS_CHECK
+            why = levels.NOT_JUDGED if full else left
             judged = {"kind": "risk", "verdict": "off", "why": why, "model": "", "looked": False}
         elif judged is None:
             facts = _cli_facts(given, root, inside)
@@ -800,7 +803,7 @@ class ApprovalsMixin:
             # record by its full path, and asked about as the level says.
             why = await self._native_outside(ctx, transcript, under, "edit_file", named, target)
             if why:
-                return deny(why)
+                return deny(why, fixed=ctx.own_check)
             relative = str(target.resolve())
         odd = not_written_as_named(named)  # (a device, a stream: as for KOLONİ's own tools)
         if odd or has_other_names(target.resolve()):
@@ -815,7 +818,7 @@ class ApprovalsMixin:
                 f"error: {why}",
                 parent=under,
             )
-            return deny(why)
+            return deny(why, fixed=ctx.own_check)
         # As for KOLONİ's own write tools, at any depth and as Windows opens the name
         # (outside the project: wherever in that folder's path).
         standing = stands_over_later_turns(Workspace(root), relative)
@@ -980,7 +983,7 @@ class ApprovalsMixin:
         agent holds is waited for. Returns the refusal where waiting would never end, or the file
         changed while this request waited (the CLI must read it again); None: claimed. A CLI asked
         in its hook (`own_check`) does not wait: past the hook's own limit (not measured) its tool
-        would run all the same - it is told to come back to the file."""
+        would run all the same - it is told to come back to the file, as Codex is."""
         asked_at = await asyncio.to_thread(copies.digest, target, follow=True)
         waiting: list[str] = []
 
@@ -1012,7 +1015,7 @@ class ApprovalsMixin:
                     f"error: {exc}",
                     parent=under,
                 )
-            return deny(str(exc))
+            return deny(str(exc), fixed=not waiting)
         if waited:
             changed = await asyncio.to_thread(copies.digest, target, follow=True) != asked_at
             why = READ_AGAIN_ASKED.format(name=waited, path=relative)

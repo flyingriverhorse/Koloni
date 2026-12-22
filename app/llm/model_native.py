@@ -26,7 +26,7 @@ from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
-from app.llm import codex_listing, mcp_bridge, own_check
+from app.llm import codex_listing, codex_own, mcp_bridge, own_check
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
@@ -472,10 +472,12 @@ class _Asked:
     each patch's files that were asked about (path -> the id each was asked under); the requests
     already answered (item id, approval id); the commands that were patches (`_heredoc_patch`), by
     item id; how many of its requests were declined, and how many times in a row it asked the user
-    with its own tool (`CodexSessionClient._decide`)."""
+    with its own tool (`CodexSessionClient._decide`). `thread`: how its thread was started; what
+    its own review said (`codex_own.Reviews`)."""
 
-    def __init__(self, root: Path | None = None) -> None:
-        self.root = root
+    def __init__(self, root: Path | None = None, thread=codex_own.SESSION) -> None:
+        self.root, self.thread = root, thread
+        self.reviews = codex_own.Reviews()
         self.items: set[str] = set()
         self.patches: dict[str, object] = {}
         self.paths: dict[str, dict[str, str]] = {}
@@ -533,7 +535,7 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
     start is only that it is at work. One it never asked about is `unasked`; of a patch, `parts` are
     the ids its files were asked about under (`CodexNativeClient._decide`) and `unasked` the paths
     that were not. `read_only`: in its read-only sandbox, a command whose write it refused is
-    `blocked`."""
+    `blocked`. On its own review it asks KOLONİ nothing: a command is on record from its start."""
     phase = {"item/started": "started", "item/completed": "completed"}.get(method)
     item = _dict(params.get("item"))
     if item.get("type") == "imageView" and phase == "completed":
@@ -562,7 +564,11 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
     if heredoc is not None:
         what = "file_change"
     if phase == "started" and what in ("command_execution", "file_change"):
-        return [{"type": "busy", "id": item_id, "on": True}]
+        busy: dict = {"type": "busy", "id": item_id, "on": True}
+        if what == "file_change" or asked.thread is not codex_own.OWN_REVIEW:
+            return [busy]
+        ran = {"type": what, "id": item_id, "command": _unwrapped(str(item.get("command") or ""))}
+        return [busy, {"type": "item.started", "item": ran}]
     # What was declined did not happen; it is on record as KOLONİ's no.
     status = {"inProgress": "in_progress", "declined": "failed"}.get(
         str(item.get("status")), item.get("status")
@@ -617,35 +623,6 @@ NO_SHELL_RAN = (
     "Codex ran a command of its own though it was started without its shell (its "
     "role may not run commands), so the run is stopped"
 )
-
-
-def _not_as_asked(
-    thread: dict, root: Path, also: tuple[str, ...], read_only: bool = False
-) -> str | None:
-    """Why the thread Codex started is not the one KOLONİ asked for (the user's own
-    config.toml can make more of it), or None. `read_only`: one in its read-only sandbox."""
-    reviewer, sandbox = thread.get("approvalsReviewer"), _dict(thread.get("sandbox"))
-    if thread.get("approvalPolicy") != "untrusted":
-        return (
-            f"its thread would ask {json.dumps(thread.get('approvalPolicy'))}, not "
-            "before every command and patch"
-        )
-    if reviewer != "user":
-        return f"its requests would go to {json.dumps(reviewer)}, not to KOLONİ"
-    # shortcut: "readOnly" is the app-server's tag as its protocol names it, not seen from the
-    # real CLI; measure thread/start's answer with "read-only" before relying on it.
-    wanted, said = ("readOnly", "read-only") if read_only else ("workspaceWrite", "workspace-write")
-    if sandbox.get("type") != wanted:
-        return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {said}"
-    if sandbox.get("networkAccess"):
-        return "its sandbox would let its commands use the network"
-    given = {Path(one).resolve() for one in (root, *also)}
-    wider = [
-        str(one)
-        for one in sandbox.get("writableRoots") or []
-        if Path(str(one)).resolve() not in given
-    ]
-    return f"its sandbox would also make {wider[0]} writable" if wider else None
 
 
 def _filled(used: object, window: object) -> dict | None:
@@ -732,7 +709,8 @@ def how_it_ended(label: str, code: int | None, reason: str) -> str:
 
 
 class CodexNativeClient(CliStepClient):
-    """Codex native: KOLONİ is asked about each command and patch it asks leave for (`_decide`).
+    """Codex native, on its own sandbox and review (`app.llm.codex_own`): at Full access, or started
+    read-only, KOLONİ is asked about each command and patch it asks leave for (`_decide`).
     Unasked: `app.llm.providers.NOT_WATCHED`; its image view is recorded only when done."""
 
     command = "codex"
@@ -745,9 +723,11 @@ class CodexNativeClient(CliStepClient):
     # and as not known, the stricter; "root" / "none" - the CLI names none, and a `cwd` in the
     # model's tool input is no report: each command starts at the root, or it is not known.
     cwd_from = "cli"
-    # Whether the CLI asks KOLONİ for leave before a tool of its own acts. Codex does, over
-    # its app-server (`_converse`).
+    # Whether the CLI asks KOLONİ for leave before a tool of its own acts, or can be held to its
+    # role's tools another way: Codex is, by how its thread is started (`_converse`).
     asks = True
+    # Nothing holds its commands' writes to a copy at Full access, nor once its review lets one out.
+    commands_held = False
     # Whether it looks at files only by running commands (Codex: measured on Windows, 24 Oct
     # 2026): asking first or not, it is of no use to a role that may not run them.
     looks_by_running = True
@@ -773,6 +753,12 @@ class CodexNativeClient(CliStepClient):
     # price step; Codex's: before it compacts by itself); None: no bound but its window's
     # (`AgentRunner._kept_mark`).
     session_cap: int | None = CODEX_SESSION_CAP
+
+    @property
+    def own_check(self) -> bool:
+        """Whether its own check decides on its tools: no judge and no card of KOLONİ's
+        (`AgentRunner._approve`). Codex's here, not that of the CLIs built on this class."""
+        return self.command == "codex" and self.native
 
     @property
     def resumes(self) -> bool:
@@ -1103,6 +1089,9 @@ class CodexNativeClient(CliStepClient):
             )
             if isinstance(self, ClaudeNativeClient):
                 arguments += ["--permission-mode", own_check.mode_of(level)]
+            thread = codex_own.thread_of(self.own_check, level, "read_only" in withheld)
+            if codex and thread is codex_own.OWN_REVIEW:
+                arguments = [*codex_own.OURS_APPROVED, *arguments]
             # (Its session, kept in KOLONİ's sign-in folder for its next turn to resume; Copilot's
             # in a home of its own, `CopilotNativeClient._kept_turn`)
             if under and not conversing:
@@ -1233,6 +1222,7 @@ class CodexNativeClient(CliStepClient):
                         no_shell=_no_shell(withheld),
                         resume=resumed,
                         keep=kept,
+                        asks=thread,
                         **({"inside": inside} if inside else {}),
                     )
 
@@ -1510,7 +1500,7 @@ class CodexNativeClient(CliStepClient):
             return said
         if what == "mcp_tool_call" and item.get("server") == SERVER:
             return False  # KOLONİ's own tool: recorded where it is run
-        if what in ("command_execution", "file_change", "mcp_tool_call", "web_search", "sub_agent"):
+        if what in (*EXEC_ITEMS.values(), "sub_agent", "own_refusal"):
             if what == "command_execution" and item.get("id") is not None:
                 (busy.add if phase == "started" else busy.discard)(str(item["id"]))
             await on_item(phase, item)
@@ -1537,15 +1527,15 @@ class CodexNativeClient(CliStepClient):
         no_shell: bool = False,
         resume: str | None = None,
         keep: bool = False,
+        asks: codex_own.Thread = codex_own.SESSION,
     ) -> SessionResult:
         """Codex's app-server for one turn, started and ended as `_work` starts and ends
-        `codex exec`. It starts a thread that asks before every command and patch ("untrusted";
-        in its "read-only" sandbox with `read_only`), takes the prompt (its turn's input:
-        `run_native`) as its one turn, has each request of its own answered by KOLONİ
-        (`_decide`), and hands on what it does as `_work` hands on exec's events. A Codex that
-        cannot be started asking first - its start or its thread's refused or never answered - is
-        stopped, never run unasked instead. (`denied` is Copilot's: Codex's sandbox is not told
-        it.)
+        `codex exec`. It starts a thread as `asks` says (`codex_own.thread_of`), takes the prompt
+        (its turn's input: `run_native`) as its one turn, has each request of its own answered by
+        KOLONİ (`_decide`), and hands on what it does as `_work` hands on exec's events. A Codex
+        that cannot be started so - its start or its thread's refused or never answered - is
+        stopped, never run with less of a check. (`denied` is Copilot's: Codex's sandbox is not
+        told it.)
         `keep`: its thread is kept on disk (not `ephemeral`) for the topic's next turn, and its
         result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window and
         size it said.
@@ -1562,7 +1552,7 @@ class CodexNativeClient(CliStepClient):
         stderr = asyncio.ensure_future(complaints(errors, (server.key,)))
         loop = asyncio.get_running_loop()
         replies: dict[int, asyncio.Future] = {}  # the ids of KOLONİ's requests -> answers
-        asked = _Asked(root)
+        asked = _Asked(root, asks)
         thread_id: object = None  # its thread's: its turn's end is told by that
         answering: set[asyncio.Future] = set()
         writing = asyncio.Lock()
@@ -1708,11 +1698,15 @@ class CodexNativeClient(CliStepClient):
                         elif method == "error" and not params.get("willRetry"):
                             error = _dict(params.get("error"))
                             failure = _brief(self._hide(str(error.get("message"))))
+                        elif method == "item/autoApprovalReview/completed":
+                            asked.reviews.heard(params)
                         elif method == "turn/started" and params.get("threadId") == thread_id:
                             turn_id = _dict(params.get("turn")).get("id") or turn_id
                         elif method == "turn/completed":
                             if params.get("threadId") != thread_id:
                                 continue  # (another thread's: one of its own agents', say)
+                            for left in asked.reviews.left():
+                                await on_item("completed", left["item"])
                             server.let_go(LET_GO)  # (nor waits behind one: `asks_open`)
                             turn_id, marks["outran"] = None, outlived()  # (none steered in now)
                             turn = _dict(params.get("turn"))
@@ -1746,7 +1740,10 @@ class CodexNativeClient(CliStepClient):
                                 end_now()
                                 return
                             _note_patch(method, params, item, asked)
-                            for event in _as_exec(str(method), params, asked, read_only):
+                            seen = _as_exec(str(method), params, asked, read_only)
+                            if asks is codex_own.OWN_REVIEW:
+                                seen = [one for event in seen for one in asked.reviews.told(event)]
+                            for event in seen:
                                 if event["type"] == "busy":
                                     (busy.add if event["on"] else busy.discard)(event["id"])
                                 else:
@@ -1780,7 +1777,7 @@ class CodexNativeClient(CliStepClient):
             )
             if no is None and _dict(thread.get("thread")).get("id") != resume:
                 no = "it went on in another thread than the one asked"
-            return thread, no or _not_as_asked(thread, root, also, read_only)
+            return thread, no or codex_own.not_as_asked(thread, root, also, asks)
 
         async def talk() -> None:
             nonlocal unasked, started, failure, thread_id, turn_id, not_resumed
@@ -1794,13 +1791,9 @@ class CodexNativeClient(CliStepClient):
                     await send({"method": "initialized"})
                     given = {
                         "cwd": str(root),
-                        "approvalPolicy": "untrusted",
-                        # Every request is KOLONİ's to answer: none goes to Codex's own reviewer.
-                        "approvalsReviewer": "user",
-                        # shortcut: in "read-only" a test's own cache (.pytest_cache) or a build's
-                        # output is refused too, and a test command that must write fails; give a
-                        # role that runs tests a writable temp folder if that is seen live.
-                        "sandbox": "read-only" if read_only else "workspace-write",
+                        "approvalPolicy": asks.policy,
+                        "approvalsReviewer": asks.reviewer,
+                        "sandbox": asks.sandbox,
                         **({"model": self._model} if self._model else {}),
                     }
                     if resume is not None:
@@ -1810,7 +1803,7 @@ class CodexNativeClient(CliStepClient):
                     else:
                         # (A thread kept for the topic's next turn is written to disk.)
                         thread, no = await ask(2, "thread/start", {**given, "ephemeral": not keep})
-                        no = no or _not_as_asked(thread, root, also, read_only)
+                        no = no or codex_own.not_as_asked(thread, root, also, asks)
                 if no is not None:
                     if not reading.done():  # (one that ended says so below, as exec's did)
                         unasked = no
@@ -1825,7 +1818,7 @@ class CodexNativeClient(CliStepClient):
                     # that a command writing there is not refused by its sandbox.
                     **(
                         {"sandboxPolicy": {"type": "workspaceWrite", "writableRoots": list(also)}}
-                        if also and not read_only
+                        if also and asks.tag == "workspaceWrite"
                         else {}
                     ),
                 }
@@ -1920,6 +1913,8 @@ class CodexNativeClient(CliStepClient):
             # Read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
             marks["outran"] = marks["outran"] or outlived()
+            if unasked is not None and asks.not_here and broke is None and not server.ended:
+                raise OwnStop(f"{asks.not_here} (Codex {await self._version()}: {unasked})")
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
@@ -2045,11 +2040,6 @@ class CodexNativeClient(CliStepClient):
         heredoc = (
             _heredoc_patch(command, str(params.get("cwd") or asked.root or "")) if (runs) else None
         )
-        if heredoc is not None:
-            # It still starts a shell - only where every rule of a command that is not
-            # the user's word lets it run is it a patch (`AgentRunner._runs_as_patch`).
-            _ok, may = await call_tool(PATCH_MAY_RUN, json.dumps({"command": command, **given}))
-            heredoc = heredoc if may == "true" else None
         patch = heredoc is not None or method == PATCH_ASKED
         if again:
             why = (
@@ -2091,6 +2081,7 @@ class CodexNativeClient(CliStepClient):
                 if method == ASKS_USER
                 else {"error": {"code": -32601, "message": "KOLONİ declines this request"}}
             )
+        first = item_id not in asked.items  # (else it ran in its sandbox, and asks to leave it)
         asked.items.add(item_id)
         asked.answered.add((item_id, params.get("approvalId")))
         for number, (tool, question) in enumerate(questions):
@@ -2101,10 +2092,8 @@ class CodexNativeClient(CliStepClient):
             if patch:
                 asked.paths.setdefault(item_id, {})[question["file_path"]] = use_id
             await on_item("announced", {"id": use_id})
-            _ok, verdict = await call_tool(
-                "approve", json.dumps({"tool_name": tool, "input": question, "tool_use_id": use_id})
-            )
-            said = _dict(json.loads(verdict))
+            asks = {"tool_name": tool, "input": question, "tool_use_id": use_id}
+            said = await codex_own.leave(asked.thread, asks, call_tool, on_item, first)
             if said.get("behavior") != "allow":
                 # Its decision has no room for a reason (0.164.0): KOLONİ's own words go into
                 # its turn - never what it or anything else wrote (`deny(fixed=True)`).
@@ -4744,6 +4733,7 @@ class CopilotNativeClient(CodexNativeClient):
         no_shell: bool = False,  # (read-only its shell is not among availableTools at all)
         resume: str | None = None,
         keep: bool = False,  # (Codex's: a session of Copilot's is kept by its home, `_kept_turn`)
+        asks: codex_own.Thread = codex_own.SESSION,  # (Codex's)
         inside: dict[str, dict] | None = None,  # (roles as agents of its own: `OwnAgents`)
     ) -> SessionResult:
         """Copilot headless for one turn, started and ended as Codex's app-server is.

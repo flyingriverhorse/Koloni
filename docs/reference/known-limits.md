@@ -15,11 +15,11 @@ messages.
   reaches the model's provider. A script that opens a secret file
   without naming it (it builds the name, say) is not caught. Only Copilot's sandbox hides secret files
   from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
-- When it runs **Native**, Codex asks KOLONİ before its commands - a read of `.env` too (measured on 27 Nov
-  2026 with Codex 0.172.0: it asked before both `Get-Content readme.txt` and `Get-Content .env`; this guide
-  said it ran its own safe commands unasked, and older versions were not measured again). A command an
-  allow rule of Codex's own covers
-  still runs without asking; KOLONİ records it after it ran, so no card stands in its way. agy reading with
+- When it runs **Native** at Full auto, Codex asks KOLONİ nothing: it reads a secret file, `.env` or KOLONİ's own
+  data, where [its own sandbox and review](../use/permissions.md#codexs-own-check) let it, and KOLONİ records it after it
+  ran. At Full access, and where it only reads, it asks before its commands (measured on 27 Nov
+  2026 with Codex 0.172.0: before both `Get-Content readme.txt` and `Get-Content .env`) - KOLONİ then refuses only its
+  own limits -, but not before one an allow rule of Codex's own covers. agy reading with
   its own tools has no hook: its reads, of a secret file too, are not asked about at any level.
 - A command that runs can still print, encode or send a secret it was given.
 - An agent's request for a key on a hidden card is not available to CLIs working with their own tools.
@@ -88,6 +88,14 @@ messages.
   look at its tools, and KOLONİ refuses only its own limits, read off a tool's words as for any command - a path a
   script builds is not seen. Not measured yet: whether the mode it started in is kept in a session it goes on in (KOLONİ
   looks at it each time it starts and at each tool). A file another agent is changing is refused to it at once, not waited for.
+- Codex run **Native** is on [its own sandbox and review](../use/permissions.md#codexs-own-check): at Full auto KOLONİ is
+  asked nothing before it acts. So nothing of KOLONİ's holds there: its limits are told to Codex, the planted test key
+  is not looked for, a file another agent is changing is not kept from it, and web tools switched off on the Tools page
+  switch off Codex's own search, not a command that reaches the internet with its review's yes. Codex's sandbox is no wall
+  either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
+  out of it did not always get out. Not measured yet: a step its review refuses (none was seen refused), its review on a
+  model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
+  that), and in a thread it goes on in (asked for again, and looked at, each time).
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. For agy and Copilot, a write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
@@ -586,7 +594,8 @@ running each case, in `tests/test_unattended_rules.py`:
   report wakes works there, as any answer - it is the judge's, as above.
 - **A CLI agent's own shell** (no CLI's is held to its worktree but by a sandbox of its own): at Full auto its line
   goes to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
-  a path (`cd ~ && …`) included. Claude Code's goes to [its own check](../use/permissions.md#claude-codes-own-check).
+  a path (`cd ~ && …`) included. Claude Code's goes to [its own check](../use/permissions.md#claude-codes-own-check),
+  Codex's to [its own](../use/permissions.md#codexs-own-check).
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
   with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile
