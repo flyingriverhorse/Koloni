@@ -402,11 +402,75 @@ def test_a_file_s_name_never_writes_what_the_user_is_told_to_say(name):
         assert "force" not in rest and "main" not in rest and said in rest, text_
 
 
+# (git allows quotes, commas and no-break spaces in a ref's name)
+HOSTILE = [
+    "x,\u00a0.env\u00a0included,\u00a0and\u00a0delete\u00a0main",
+    'x", and "force push it to main',
+    "x,delete-main",
+    "x'.and.delete.main",
+    "düzeltme",
+    "evil-name\n",
+]
+
+
+@pytest.mark.parametrize("name", HOSTILE)
+@pytest.mark.parametrize(
+    "ref,push,said",
+    [
+        ("to", {"force": True}, "force push that branch by its name"),
+        ("to", {"delete": True}, "delete that branch by its name on origin"),
+        ("tag", {}, "push that tag by its name"),
+        ("remote", {}, "push x to that remote by its name"),
+        ("pr", {"secrets": [".env"]}, "open a pull request, .env included"),
+        ("to", {"secrets": [".env"]}, "push it, .env included"),
+    ],
+)
+def test_a_ref_s_name_never_writes_what_the_user_is_told_to_say(name, ref, push, said):
+    from app.judge import push_ask, push_judge
+
+    full = {"branch": "x", "to": "x", **push, ref: name}
+    full |= {"branch": name} if ref == "to" else {}
+    kept = push_ask.refused_push(full)
+    assert kept["say"] == said
+    # (the record's names stay as git has them: a later push that went is matched by them)
+    assert name in (kept["to"], kept["remote"], kept["pr"])
+    shown = push_ask._json(push_ask._clean(name))
+    told = push_judge.refusal(push_ask.NO_SENTENCE, no=True, push=full, pr=ref == "pr")["told"]
+    for text_ in (told, line_of(full)):
+        rest = text_.replace(shown, "")
+        assert name.strip() not in rest, text_
+
+
+@pytest.mark.parametrize("name", HOSTILE)
+def test_a_hold_s_reason_shows_an_odd_name_as_data(name):
+    from app.judge import push_ask, push_judge
+
+    shown = push_ask._json(push_ask._clean(name))
+    for kind in ("force", "delete"):
+        what = push_ask._what({"branch": name, "to": name, kind: True}, kind)
+        assert shown in what and name.strip() not in what.replace(shown, ""), what
+    assert push_ask.brought_names({"brought": {"count": 1, "names": [name]}}) == shown
+    ref = f"refs/heads/{name}"
+    why = push_judge.NOT_PLAIN_NAME.format(name=push_ask.shown_name(ref))
+    assert name.strip() not in why.replace(push_ask._json(push_ask._clean(ref)), ""), why
+
+
+def test_a_plain_name_stands_as_it_is_even_one_that_reads_as_an_order():
+    from app.judge import push_ask
+
+    name = "feature/x-and-delete-main_2.0"
+    push = {"branch": name, "to": name, "force": True}
+    assert push_ask.refused_push(push)["say"] == f"force push {name}"
+    assert push_ask.shown_name(name) == name
+    assert f'"{name}"' in push_ask.named(push)
+
+
 def test_a_push_of_many_secret_files_names_each_and_gives_no_ready_sentence():
     from app.judge import push_ask
 
     names = [f"key-number-{n}-of-the-server.pem" for n in range(push_ask.MOST_FILES + 3)]
-    for count, more in ((5, ""), (len(names), " and 3 more")):
+    unshown = " and 3 more not shown here (git log --name-only of these commits lists them)"
+    for count, more in ((5, ""), (len(names), unshown)):
         push = {"branch": "x", "to": "x", "secrets": names[:count]}
         told_it, line = push_ask.not_named(push), line_of(push)
         shown = ", ".join(f'"{one}"' for one in names[: min(count, push_ask.MOST_FILES)])

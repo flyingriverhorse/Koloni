@@ -526,7 +526,10 @@ def test_the_not_pushed_line_shows_no_character_the_page_would_not():
     record = {"verdict": "refuse", "why": why, "refused_push": x, "not_pushed": True}
     said = push_ask.not_pushed([(record, False)])
     assert said is not None and "\u202e" not in said and "\x1b" not in said, ascii(said)
-    assert "x\\u202e → origin" in said and "fine. [2K\\u202e" in said, ascii(said)
+    assert (
+        f"{push_ask.shown_name(chr(120) + chr(0x202E))} \u2192 origin" in said
+        and "fine. [2K\\u202e" in said
+    ), ascii(said)
 
 
 def test_a_fenced_quoted_or_indented_line_of_an_answer_is_shown_never_an_ask():

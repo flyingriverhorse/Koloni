@@ -837,7 +837,7 @@ def _plain_name(root: Path, exe: str, ref: str) -> None:
         root, exe, "check-ref-format", ref, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV
     )
     if not _PLAIN_REF.fullmatch(ref) or ".." in ref or ref.endswith((".", "/", ".lock")) or code:
-        raise git.Refused(NOT_PLAIN_NAME.format(name=ref))
+        raise git.Refused(NOT_PLAIN_NAME.format(name=push_ask.shown_name(ref)))
 
 
 SYMBOLIC = "{ref} is a symbolic ref: git would push what it names"

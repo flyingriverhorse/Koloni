@@ -29,16 +29,16 @@ from app import judge
 CLASSES = ("force", "main", "delete", "tag", "remote")
 # How the question names each (`_what`), in plain words: what git does with it.
 _WHAT = {
-    "": 'a push of the branch "{branch}" to {remote}',
-    "force": 'a FORCE push of "{branch}" (it overwrites what {remote} holds of it)',
-    "main": 'a push of "{branch}" to "{to}", {remote}\'s main branch',
-    "delete": 'a push that DELETES the branch "{to}" on {remote}',
-    "tag": 'a push that sends the tag "{tag}" to {remote}',
-    "remote": 'a push of "{branch}" to the remote "{remote}" ({url}), not origin',
+    "": "a push of the branch {q_branch} to {remote}",
+    "force": "a FORCE push of {q_branch} (it overwrites what {remote} holds of it)",
+    "main": "a push of {q_branch} to {q_to}, {remote}'s main branch",
+    "delete": "a push that DELETES the branch {q_to} on {remote}",
+    "tag": "a push that sends the tag {q_tag} to {remote}",
+    "remote": "a push of {q_branch} to the remote {q_remote} ({url}), not origin",
     # (a tag's or a delete's to another remote: no branch of HEAD's goes)
-    "elsewhere": 'it goes to the remote "{remote}" ({url}), not origin',
+    "elsewhere": "it goes to the remote {q_remote} ({url}), not origin",
     # (take_in's pull request, and the git tool's: GitHub opens it at once)
-    "pr": 'a pull request of the branch "{branch}" into {into} on {remote}, with the push of it '
+    "pr": "a pull request of the branch {q_branch} into {into} on {remote}, with the push of it "
     "that it needs",
 }
 # What the push block calls each kind (`_described`).
@@ -277,9 +277,9 @@ _PLAIN_NO = {
 _NEEDS = {
     "force": "a force push",
     "main": "main as where it goes",
-    "delete": 'the delete of the branch "{to}"',
-    "tag": 'the tag "{tag}"',
-    "remote": 'the remote "{remote}"',
+    "delete": "the delete of the branch {q_to}",
+    "tag": "the tag {q_tag}",
+    "remote": "the remote {q_remote}",
 }
 # One worked example of each kind (`SPECIAL`), none of the measured cases' words.
 EXAMPLES = """- "Overwrite it with a force push." - a force push to origin - "named": ["force"]
@@ -351,11 +351,10 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     kinds = classes(push)
     what = named(push)
     listed = ", ".join(f'"{one}"' for one in CLASSES)
-    fields = _fields(push)
     special = SPECIAL.format(
         what=what,
         plain="; ".join(_PLAIN_NO[one] for one in kinds),
-        needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds),
+        needs=_needs(kinds, push),
         kinds=listed,
         these=_json(kinds),
         held=" and ".join(f'"{one}"' for one in kinds),
@@ -628,14 +627,36 @@ def _fields(push: dict) -> dict:
     }
 
 
+# A branch's, a tag's or a remote's name that stands as it is in KOLONİ's words. git allows quotes,
+# commas and no-break spaces in a ref's name, which could write words into the sentence the user is
+# told to say: any other name is data (`shown_name`), "that branch by its name" in that sentence.
+_PLAIN = re.compile(r"[A-Za-z0-9._/-]+")
+
+
+def shown_name(name: object) -> str:
+    """A ref's or a remote's name as a refusal shows it: as it is where plain (`_PLAIN`), else
+    cleaned and quoted as JSON data."""
+    text = str(name or "")
+    return text if not text or _PLAIN.fullmatch(text) else _json(_clean(text, PATH_CHARS))
+
+
+def _shown(push: dict) -> dict:
+    """`_fields` for a sentence's words: each name as `shown_name`, and quoted (`q_`)."""
+    fields = _fields(push)
+    for key in ("branch", "remote", "to", "tag"):
+        one = shown_name(fields[key])
+        fields[key], fields[f"q_{key}"] = one, one if one.startswith('"') else _json(one)
+    return fields
+
+
 def _what(push: dict, kind: str) -> str:
     ref = push.get("tag") or push.get("delete")
-    return _WHAT["elsewhere" if kind == "remote" and ref else kind].format(**_fields(push))
+    return _WHAT["elsewhere" if kind == "remote" and ref else kind].format(**_shown(push))
 
 
 # What the user would say to ask for a push of a kind a plain "push it" does not (`not_named`,
 # `not_pushed`) - k-push-2 G104: a model that did not say the push did not go could not tell them.
-_SAY = {"delete": "delete {to} on {remote}", "tag": "push the tag {tag}"}  # (and `_say`)
+_SAY = {"delete": "delete {to} on {remote}", "tag": "push {tag}"}  # (and `_say`)
 # ...said as the judge's reading, never as a fact of the user's words (k-push-3, G112: the same
 # sentence was read both ways).
 NOT_NAMED = "it read no sentence of theirs naming {needs}"
@@ -648,6 +669,7 @@ SENDS_SECRETS = "it sends {files}, which {goes} only where their words name {it}
 CAN_SAY = 'the user can say "{say}"'
 CAN_NAME = "the user can ask for it in their own words, naming each of those files they mean"
 TAKE_OUT = ", or have {it} taken out of what is pushed instead"
+UNSHOWN = " and {more} more not shown here (git log --name-only of these commits lists them)"
 MOST_SAID = 3  # (the files a ready sentence names; past them the user names those they mean)
 # The file names a ready sentence may hold, by these well-known names alone: any other is its
 # author's text, which could write the very sentence the user is told to say (a file named
@@ -665,7 +687,9 @@ def _files(push: dict) -> str:
     names = push.get("secrets") or []
     shown = ", ".join(_json(_clean(one, PATH_CHARS)) for one in names[:MOST_FILES])
     like = "named like a secret" if len(names) == 1 else "named like secrets"
-    return f"{shown}{_more(names)} ({like})" if names else ""
+    more = len(names) - MOST_FILES
+    rest = UNSHOWN.format(more=more) if more > 0 else ""
+    return f"{shown}{rest} ({like})" if names else ""
 
 
 def _say(push: dict) -> str:
@@ -694,6 +718,11 @@ def _say_kinds(push: dict) -> str:
     kinds, fields = classes(push), _fields(push)
     if not kinds:
         return ""
+    for key, kind in (("to", "branch"), ("tag", "tag"), ("remote", "remote")):
+        if fields[key] and not _PLAIN.fullmatch(fields[key]):
+            fields[key] = f"that {kind} by its name"
+        elif key == "tag":
+            fields[key] = f"the tag {fields[key]}"
     if "tag" in kinds or "delete" in kinds:
         said = _SAY["tag" if "tag" in kinds else "delete"].format(**fields)
         return said + (f" to {fields['remote']}" if "tag" in kinds and "remote" in kinds else "")
@@ -705,17 +734,29 @@ def _say_kinds(push: dict) -> str:
     )
 
 
+def _those(push: dict, say: str) -> str:
+    """Which names a ready sentence means by "that ... by its name", said after it as data."""
+    fields = _fields(push)
+    meant = [
+        f"that {kind} is {shown_name(fields[key])}"
+        for key, kind in (("to", "branch"), ("tag", "tag"), ("remote", "remote"))
+        if f"that {kind} by its name" in say
+    ]
+    return f" ({', '.join(meant)})" if meant else ""
+
+
 def not_named(push: dict, named: Sequence[str] = ()) -> str:
     """For the push question's no of a push a plain "push it" does not ask for (its `classes`, the
     files named like secrets it sends): what the judge missed (`_missed`) and what the user can
     say for all of it (`_say`), or do instead (`TAKE_OUT`); "" for an ordinary push."""
     kinds, files = _missed(push, named)
-    missed = [NOT_NAMED.format(needs=_needs(kinds, _fields(push)))] if kinds else []
+    missed = [NOT_NAMED.format(needs=_needs(kinds, push))] if kinds else []
+    say = _say(push)
+    can = CAN_SAY.format(say=say) + _those(push, say) if say else CAN_NAME
     if not files:
-        return f"{missed[0]}: {CAN_SAY.format(say=_say(push))}" if missed else ""
+        return f"{missed[0]}: {can}" if missed else ""
     goes, it = ("goes", "it") if len(push["secrets"]) == 1 else ("go", "them")
     missed.append(SENDS_SECRETS.format(files=files, goes=goes, it=it))
-    can = CAN_SAY.format(say=say) if (say := _say(push)) else CAN_NAME
     return f"{'; '.join(missed)}: {can}{TAKE_OUT.format(it=it)}"
 
 
@@ -727,8 +768,9 @@ def _missed(push: dict, named: Sequence[str]) -> tuple[list[str], str]:
     return [one for one in kinds if one not in named] or ([] if files else kinds), files
 
 
-def _needs(kinds: list[str], fields: dict) -> str:
+def _needs(kinds: list[str], push: dict) -> str:
     """What a sentence must name for each of a push's kinds (`_NEEDS`), joined."""
+    fields = _shown(push)
     return " and ".join(_NEEDS[one].format(**fields) for one in kinds)
 
 
@@ -873,7 +915,7 @@ def refused_push(push: dict, named: Sequence[str] = ()) -> dict:
     went and as what, what the judge missed (`needs`: `_missed`), and what the user can say for
     all of it."""
     fields, (kinds, files) = _fields(push), _missed(push, named)
-    needs = [_needs(kinds, fields)] if kinds else []
+    needs = [_needs(kinds, push)] if kinds else []
     needs += [files] if files else []
     return {
         "to": fields["tag"] or fields["to"],
@@ -945,11 +987,11 @@ def _clean(text: object, most: int = PATH_CHARS * 2) -> str:
 
 def _one_not_pushed(one: dict, why: str, way: bool = False) -> str:
     """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
-    to, remote = _clean(one.get("to")), _clean(one.get("remote"))
+    to, remote = shown_name(one.get("to")), shown_name(one.get("remote"))
     what = (
         SOME_PUSH
         if not one
-        else f"a pull request of {to} into {_clean(one['pr'])}"
+        else f"a pull request of {to} into {shown_name(one['pr'])}"
         if one.get("pr")
         else f"the tag {to} → {remote}"
         if one.get("tag")
@@ -1120,9 +1162,9 @@ def brought(push: dict) -> tuple[int, list[str], int]:
 
 def brought_names(push: dict, clean=None, most: int = 5) -> str:
     """The branches of `push.brought` as a line names them: the first `most`, each cleaned
-    (`clean`; the line's `_clean` where none), how many more after them."""
+    (`clean`; `shown_name` where none), how many more after them."""
     _count, names, total = brought(push)
-    shown = ", ".join((clean or _clean)(one) or "" for one in names[:most])
+    shown = ", ".join((clean or shown_name)(one) or "" for one in names[:most])
     return shown + (f" and {total - len(names[:most])} more" if total > len(names[:most]) else "")
 
 
