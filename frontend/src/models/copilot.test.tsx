@@ -117,6 +117,20 @@ test('an address typed for another kind is shown open on Claude Code, never save
   expect(field.closest('details')).toHaveAttribute('open')
 })
 
+test('Native with a model server of your own says its check may not be there, and switches nothing', async () => {
+  render(<ModelsPage providers={[provider({})]} {...handlers} />)
+  await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.selectOptions(screen.getByLabelText('Kind'), 'claude_cli')
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
+  const said = /own check may not exist on your own server/
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Model server address'), 'http://127.0.0.1:8080/v1')
+  expect(screen.getByText(said)).toBeInTheDocument()
+  expect(screen.getByLabelText('How it runs')).toHaveValue('native')
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+})
+
 // K-cli-llama: Claude Code or Codex on the user's llama-server - its address only, never a key.
 test('Claude Code and Codex take a model server of your own, and send it only when it changed', async () => {
   const onCreate = vi.fn(async () => {})

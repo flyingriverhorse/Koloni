@@ -65,12 +65,13 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
   one such a session has on, answers that it gives none, and up to three such listings go on. Any other
   tool of Codex's own still ends the session.
-- **Native** uses the CLI's own tools in your folder. It is (recommended) for Claude Code and Codex because the CLI
-  then works as it does on its own, though it has been tried live less than a session; Copilot's and agy's are
+- **Native** uses the CLI's own tools in your folder; a new Claude Code or Codex provider starts so, and the CLI
+  works as it does on its own. What their own checks do was measured on Claude Code 2.1.353 and Codex 0.179.0, not
+  on other versions; where the check is not there, the turn stops and says so. Copilot's and agy's are
   [experimental](#experimental-clis).
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
   chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
-  refuses only what reaches KOLONİ's own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
+  refuses only KOLONİ's own limits and what the role may not do; where its auto mode is not there, the turn stops and says so
   ([its own check](../use/permissions.md#claude-codes-own-check)).
   **Codex** is checked by its own sandbox and its own review since 0.2.1: at Full auto KOLONİ sees its steps only after
   they ran, at Full access it asks KOLONİ before its steps (a plain read may run unasked), which refuses only its own limits; where its review is not there,

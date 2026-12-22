@@ -89,6 +89,9 @@ test('a new chat starts at its model’s provider’s own level, else Settings�
   expect(startOf(undefined, { ...appSettings, new_chat_provider_id: 'first' }, providers).permission_mode).toBe(
     'full_access',
   )
+  // Settings' model on a provider switched off, or gone: the chat starts on the first one, at its level.
+  for (const rest of [[{ ...other, enabled: false }], []])
+    expect(startLevel(appSettings, [first, ...rest], 'other')).toBe('full_access')
 })
 
 const listed = (id: string, project_id: string | null, permission_mode: ListedConversation['permission_mode']) =>

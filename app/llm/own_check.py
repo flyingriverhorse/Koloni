@@ -18,15 +18,17 @@ WIDER = (NO_CHECK, "acceptEdits")
 # so whoever reads this never chose it.
 AS_SESSION = (
     'on the Models page open this provider, Connection, set "How it runs" to "One session per '
-    "agent, with KOLONİ's tools\" and save (KOLONİ's judge looks then)"
+    "agent, with KOLONİ's tools\" and save"
 )
+# ...and at Full auto, who looks there (a session at Full access has no judge).
+JUDGED = f"{AS_SESSION} (KOLONİ's judge looks then)"
 NOT_KNOWN = (
     'Claude Code runs in the mode "{mode}", which KOLONİ does not know: '
-    f"{AS_SESSION}; or use Full access in this chat"
+    f"{JUDGED}; or use Full access in this chat"
 )
 # Why its turn is stopped where its init says it runs in another mode than asked.
 NOT_IN_MODE = {
-    OWN_CHECK: f"Claude Code's own check is not available here: {AS_SESSION}; or use Full access "
+    OWN_CHECK: f"Claude Code's own check is not available here: {JUDGED}; or use Full access "
     "in this chat",
     NO_CHECK: f"Claude Code does not run at Full access here: {AS_SESSION}; or use Full auto in "
     "this chat",

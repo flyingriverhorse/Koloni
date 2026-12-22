@@ -51,12 +51,12 @@ RUNS_OWN_ASKS = "with its own tools, asks first"
 # (Claude Code and Codex run Native: their own mode or sandbox decides, no card - 0.2.1)
 RUNS_OWN_CHECK = "with its own tools, on its own check"
 RUNS_OWN = "with its own tools, needs Full auto"
-# The CLIs that ask KOLONİ for leave before a tool of their own acts (Claude Code and agy
-# through their hook, Codex over its app-server, Copilot through its hook - protocol 4; one on
-# protocol 3, which runs some tools unasked, runs as its talker where it must ask first:
-# `cli_surface.checked`). Codex looks at files only by running commands: a role short of
-# the write and command tools would be refused it, so it is started read-only for such
-# a role, with KOLONİ's read tools over the bridge (`reads_only`).
+# The CLIs a role short of write and command tools may still have Native: what the role may not
+# do is refused them. Claude Code's and agy's hook see each tool first; Copilot asks through its
+# hook - protocol 4; one on protocol 3, which runs some tools unasked, runs as its talker where
+# it must ask first: `cli_surface.checked`. Codex looks at files only by running commands and at
+# Full auto asks nothing, so for such a role it is started read-only, with KOLONİ's read tools
+# over the bridge (`reads_only`).
 ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")
 # What a CLI that works with its own tools, and does not ask first, does whatever it is
 # offered: only a role allowed all of these may work that way.

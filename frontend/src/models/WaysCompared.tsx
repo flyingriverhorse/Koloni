@@ -53,10 +53,11 @@ export function WaysCompared({ id, kind, runs }: { id: string; kind: ProviderKin
       </div>
       <p>
         A chat’s level is changed in its own menu; a new chat starts as Settings › How agents work › “A new chat starts
-        with” says. Once saved as Native, a provider can have its own.{' '}
+        with” says. Once saved as Native, a provider can have its own. The guide lists{' '}
         <a href={`/guide/${GUIDE.neverRuns}`} target="_blank" rel="noreferrer">
-          KOLONİ’s own limits
+          what KOLONİ’s own limits refuse
         </a>
+        .
       </p>
     </div>
   )

@@ -41,7 +41,7 @@ OWN_REVIEW = Thread(
     "workspaceWrite",
     # (whatever is not as asked: no such review, its sandbox made wider, a start that hangs)
     "Codex could not be started on its own sandbox and review here: "
-    f"{own_check.AS_SESSION}; or use Full access in this chat",
+    f"{own_check.JUDGED}; or use Full access in this chat",
 )
 NO_CAGE = Thread(
     "untrusted",
