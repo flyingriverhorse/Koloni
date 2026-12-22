@@ -30,7 +30,7 @@ way, and where that ends.
   the command, its **risky** refuses it (its row says why; you ask again in your own words), and where it cannot look the command runs on
   the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
   ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of `.koloni/`,
-  KOLONİ's own data, code, runtime folder and address, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
+  a reach of KOLONİ's own data or address, a change of its own code, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
   is no wall against a deliberate one ([Who decides a command](#cards-and-rules)). Nothing ties a command running on
   this machine to the project folder; what remains is the record, git and **Stop**. A push is not the judge's: it goes on
   [one key](../use/permissions.md#two-keys-for-a-push), a question of whichever model is the judge -
@@ -135,13 +135,16 @@ Three hands are on a command:
 - **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): what
   reaches the internet while web access is off, a change of `.koloni/` (KOLONİ's rules and record in the folder,
   all of it), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
-  servers' homes it keeps, restore folders, its git hooks folder, the Server tab's program; a read too - naming
-  KOLONİ's folder itself, or a `cd` into it, is not), shutting the machine or the session down, a stop that may stop
+  servers' homes it keeps, restore folders, its git hooks folder, the Server tab's program, its skills store; a read
+  too - naming the runtime folder itself, or a `cd` into it, is not), a change of KOLONİ's own code or a read of a
+  secret there, its agents' browser profile, its own address, shutting the machine or the session down, a stop that may stop
   KOLONİ itself, a harm whose named files changed after the judge looked or that is too big to hold to what it saw
   (more than 256 paths, or longer than 16,000 characters), the planted test key,
   a program an agent wrote where nobody is there to ask; and a push's mechanics ([one key](../use/permissions.md#two-keys-for-a-push)).
   No word in the chat lifts these, and the row says "Not run: …". A delete of the whole folder, and a recursive
-  copy, search, archive, delete or move of a folder that holds KOLONİ's own data, are no limit: the judge is told so.
+  copy, search, archive, delete or move of KOLONİ's runtime folder or a folder that holds it, are no limit: the judge is
+  told so. At Full access, where nothing looks, a line that takes the runtime folder itself whole is refused; one that
+  takes a folder that holds it is not.
   These limits read a line's words: what a line builds or hands on in the ways [Known
   limits](../reference/known-limits.md#commands) lists goes to the judge. Code also keeps the record: every command with what
   KOLONİ saw and what the judge said.
@@ -194,9 +197,10 @@ key and credential folders, the CLIs' logins, browser profiles, the system's key
 folder; a CLI's own tools raise no card. Each step is on its row, "not judged: Full access"
 ([Permission levels](../use/permissions.md#full-access)).
 
-What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own code and runtime
-folder (its database, CLI homes, skills store, logs) are never reached, by a file tool or - at every level - by a command; another project's `.koloni/` and KOLONİ's working copies stay shut to the
-file tools; a command that reaches KOLONİ's own address (its port on `127.0.0.1`, `localhost`, `[::1]`, this
+What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own code and
+runtime folder, another project's `.koloni/` and KOLONİ's working copies stay shut to the file tools; a command, at
+every level, never reaches KOLONİ's own data (its database, CLI homes, skills store), a read neither, nor changes its
+code - it may read that code, and the rest of the runtime folder (logs, attachments) is free to it; a command that reaches KOLONİ's own address (its port on `127.0.0.1`, `localhost`, `[::1]`, this
 machine's name, in any spelling of the address) never runs - the page's key sits in your browser's storage, which a
 Full access agent can read, and the address limit is what keeps it from the API; a command that stops KOLONİ or shuts
 the machine down never runs; a secret value KOLONİ knows never leaves on a push through its git tool; your switches
@@ -204,8 +208,9 @@ the machine down never runs; a secret value KOLONİ knows never leaves on a push
 you gave are masked in a command's output, and key-shaped values in a file read outside the project and in a
 search's lines (a secret file in the project is shown as it is). **None of it is a sandbox**: at either level a command runs on this machine as
 you; at Full auto a second model reads it first, at Full access nothing does - KOLONİ keeps its own record only by
-reading what agents run, which a deliberate agent can get past - and a command that takes a folder around KOLONİ's
-whole (`cp -r ~ backup`) takes its data with it, which at Full auto the judge is told and at Full access nothing stops.
+reading what agents run, which a deliberate agent can get past - and a command that takes a folder
+that holds KOLONİ's runtime folder whole (`cp -r ~ backup`) takes its data with it, which at Full auto the judge is told
+and at Full access nothing stops (the runtime folder itself taken whole is refused there).
 
 Who can set it: a request that says it comes from the app's own page raises a chat to it (one from elsewhere may
 lower a level, never raise one; an agent's command cannot reach the address at all); a chat a request from elsewhere
@@ -224,7 +229,9 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   Your data › **Always blocked** lists the places no agent ever opens: where your secrets
   are kept, KOLONİ itself and the system's folders.
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
-  KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent.
+  KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent's file tools. A
+  command may read the code, never change it, and never reaches the data ([What never
+  runs](../use/permissions.md#what-never-runs)).
 - Files outside the project go to [Full auto's judge](../use/permissions.md#a-read-outside-the-project) when
   KOLONİ's own file tools reach them - since 0.2.1 with no card: a read (told what kind of place
   it is), a change (told it is outside the project), a file of a CLI's settings (told so). Its "fine" runs it,

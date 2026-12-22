@@ -7,7 +7,8 @@ at each command, the rules and messages the judge reads as the user's words, the
 providers' API keys and the whole record. One line that runs unjudged there switches the judge off
 for good, and nothing shows it; a read hands the keys to a model's provider. Beside it the CLIs'
 sign-ins (`cli-homes/`), agy's homes with the keys to KOLONİ's doors (`agy-home/`), and a restore's
-copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at the next start).
+copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at the next start);
+and the skills store (`skills/`; the owner, 31 Dec 2026).
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
 own variable (its environment is the line's), a link the line goes through (`command_facts
@@ -36,13 +37,23 @@ from pathlib import Path
 
 from app.config import REPO_ROOT
 from app.shell import taken
-from app.shell.commands import _ENCODED, _PARTS, runs_another
+from app.shell.commands import (
+    _CHAIN,
+    _ENCODED,
+    _PARTS,
+    _filters,
+    harms,
+    only_reads,
+    only_searches,
+    runs_another,
+)
 from app.workspace import far_or_device, home_of
 from app.workspace.browser_profile import browser_own
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
 # and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
-# planted there runs unjudged), `server-homes` (a CLI's settings, its hooks among them) and
+# planted there runs unjudged), `skills` (what every agent given one reads as instructions, and
+# the scripts it runs), `server-homes` (a CLI's settings, its hooks among them) and
 # `local-server.json` (the program the Server tab starts - S2 of the security re-check).
 HELD = (
     "data",
@@ -53,10 +64,11 @@ HELD = (
     "no-hooks",
     "server-homes",
     "local-server.json",
+    "skills",
 )
 _HELD = re.compile(
     r"(?i)^(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes|local-server\.json"
-    r"|restore(?:[.-][\w.-]*)?)$"
+    r"|skills|restore(?:[.-][\w.-]*)?)$"
 )
 # The database's file name: a word naming it runs only as a plain path landing outside (`_PLAIN`).
 _DB = re.compile(r"(?i)koloni\.db")
@@ -71,7 +83,7 @@ _NAMED = re.compile(r"(?i)koloni_runtime_root")
 # ...a held folder's or file's name after it: what it names in KOLONİ's data (`_variable_held`).
 _HELD_WORD = re.compile(
     r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
-    r"|local-server\.json|restore(?:[.-][\w.-]*)?)(?![\w-])"
+    r"|local-server\.json|skills|restore(?:[.-][\w.-]*)?)(?![\w-])"
 )
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
@@ -284,9 +296,14 @@ def _unread_code(line: str) -> str:
     return "\n".join([*code, line if _PIPED.search(line) else line[fed.end() :] if fed else ""])
 
 
+def _slashed(text: str) -> str:
+    """A text as paths are looked for in it: `/` for `\\` (one, or code's escaped two), no case."""
+    return re.sub(r"/+", "/", text.replace("\\", "/")).casefold()
+
+
 def _spelt_in(line: str, roots: tuple[str, ...]) -> bool:
     """Whether a held folder of a runtime root is spelt out anywhere in a line's text."""
-    text = line.replace("\\", "/").casefold()
+    text = _slashed(line)
     for top in roots:
         found = re.finditer(re.escape(top) + r"/([\w.-]+)" + _END, text)
         if any(_HELD.match(one[1]) for one in found):
@@ -389,14 +406,23 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
 
 
 def holders(
-    line: str, root: Path | None = None, runtime: Path | None = None, lost: list | None = None
+    line: str,
+    root: Path | None = None,
+    runtime: Path | None = None,
+    lost: list | None = None,
+    itself: bool = False,
 ) -> list[str]:
     """The words of a line that name a runtime root, or a folder that holds one (`_above`), where a
     part that takes folders whole (`_WHOLE`: a recursive copy, search, archive, delete, a move)
     TAKES it (`taken.taken`: a source, an archive's member, a searched or walked path, a delete's
     target - never a destination, an extract's folder, a pattern) - the judge's to weigh
     (`command_facts.HOLDS_DATA`), as `reaches` reads them. Where the line's `cd`s lead to more
-    folders than are read (`MOST_HERES`), True goes into `lost`."""
+    folders than are read (`MOST_HERES`), True goes into `lost`. `itself`: a runtime root alone,
+    never a folder above it (`command_facts.takes_root`)."""
+
+    def named(path: str) -> bool:
+        return _plain(path) in roots if itself else _above(path, roots)
+
     configured = _configured(runtime)
     roots, own = _roots(configured), configured or str(REPO_ROOT / "runtime")
     taken_of: dict[str, list[str]] = {}
@@ -410,11 +436,17 @@ def holders(
             continue
         if part not in taken_of:
             taken_of[part] = taken.taken(_WORD.findall(part))
-        if word in taken_of[part] and (
-            _above(landed, roots) or _above(_really(landed, really), roots)
-        ):
+        if word in taken_of[part] and (named(landed) or named(_really(landed, really))):
             found.append(spelt.translate(_UNMARKS))
     return list(dict.fromkeys(found))
+
+
+def root_in_code(line: str, runtime: Path | None = None) -> bool:
+    """Whether a runtime root itself - no path below it - is spelt in code a line hands an
+    interpreter (`shutil.rmtree(r'<root>')`)."""
+    code = _slashed(_unread_code(line))
+    roots = _roots(_configured(runtime))
+    return any(re.search(re.escape(top) + r"/?(?![\w./-])", code) for top in roots)
 
 
 def _really(path: str, known: dict[str, str] | None = None) -> str:
@@ -433,11 +465,10 @@ def _really(path: str, known: dict[str, str] | None = None) -> str:
     return real
 
 
-# The rest of KOLONİ's own (the owner, 1 of the Full access fix round): its code folder - its
-# checkout, `.env` and venv with it - and its runtime root beyond the held folders (the skills
-# store, logs, attachments, settings), at every level. Not `copies/` there: agents work in their
-# working copies.
-_WORKS_IN = frozenset({"copies"})
+# KOLONİ's own code (the owner, 31 Dec 2026: no command changes it, at any level): its checkout,
+# venv with it. A line KOLONİ reads as only a read is none (`_only_looks`: judged at Full auto as
+# any outside read) - of a file that holds secrets (`.env`) it is. The runtime root in it is none
+# but its held folders (`held`; the owner, 24 Dec).
 
 
 @functools.cache
@@ -458,58 +489,123 @@ def _interpreters() -> frozenset[str]:
     return frozenset({*plain, *(one.removesuffix(".exe") for one in plain)})  # (as typed, too)
 
 
-def _first(landed: str, top: str) -> str | None:
-    """The first part of a path below `top` ("" for `top` itself), None where it is not in it."""
-    if landed == top:
-        return ""
-    return landed[len(top) + 1 :].split("/")[0] if landed.startswith(top + "/") else None
-
-
-def kept(
-    path: str, runtime: Path | None = None, root: Path | None = None, itself: bool = False
-) -> bool:
-    """Whether an absolute path is KOLONİ's own beyond its data (`held`): in its code folder or
-    one of its runtime roots - the folder itself only where `itself` (named by its full path:
-    `git -C <checkout>`, never a word that is its name) - or in its agents' browser profile, in any
-    project's `.koloni` (`browser_own`: cookies and saved logins). Not a working copy there
-    (`_WORKS_IN`), nor, where the line works in such a folder (`root`: KOLONİ's e2e project in
-    its runtime root, a copy), a path in the same folder of it as the line. By its words; a link is
-    the caller's (`command_facts._lands_in_data`)."""
+def code_at(path: str, runtime: Path | None = None) -> str | None:
+    """Where in KOLONİ's code folder an absolute path is: its path from the folder's top ("" the
+    top itself), None out of it, in a runtime root there, or for the Python KOLONİ runs on. By its
+    words; a link is the caller's."""
     landed = _plain(path)
     if landed in _interpreters():
-        return False
-    if browser_own(landed.split("/")):
-        return True
-    here = _plain(os.path.abspath(root)) if root is not None else None
-    roots = _roots(_configured(runtime))
-    for top in (*_code(), *roots):
-        first = _first(landed, top)
-        if first is None or first == "" and not itself:
+        return None
+    for top in _code():
+        if landed != top and not landed.startswith(top + "/"):
             continue
-        if top in roots and first in _WORKS_IN:
+        inner = (one for one in _roots(_configured(runtime)) if one.startswith(top + "/"))
+        if not any(landed == one or landed.startswith(one + "/") for one in inner):
+            return landed[len(top) + 1 :]
+    return None
+
+
+def _code_in(code: str, runtime: Path | None) -> bool:
+    """Whether KOLONİ's code folder is spelt out in code a line hands an interpreter
+    (`_unread_code`): what that does there KOLONİ cannot read as only a read."""
+    text = _slashed(code)
+    return any(
+        code_at(found[0], runtime) is not None
+        for top in _code()
+        for found in re.finditer(re.escape(top) + r"(?:/[^\s'\"`,;)]*)?" + r"(?![\w.-])", text)
+    )
+
+
+# What a path in KOLONİ's code folder is written as where a part is read again (`_only_looks`), and
+# git told to work in it: as in the folder it runs in.
+_AS_FOLDER = "koloni-folder"
+_GIT_IN = re.compile(rf'(?i)^(\s*git(?:\.exe)?)\s+-C\s+"{_AS_FOLDER}[^"]*"')
+
+
+# A move, rename, copy or extract, which a folder's bare name may be the target of.
+_REPLACES = re.compile(
+    r"(?i)\s*(?:mv|move|move-item|mi|ren|rename|rename-item|rni|cp|copy|copy-item|cpi|xcopy"
+    r"|robocopy|rsync|tar)(?:\.exe)?\s"
+)
+
+
+def _hands_on(line: str) -> bool:
+    """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
+    into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
+    (`; rm $_`; not `$?`, a number)."""
+    chains = (one.split("|") for one in _CHAIN.split(as_shell_splits(line, keep=True)))
+    stages = [stage for _first, *rest in chains for stage in rest]
+    return bool(re.search(r"\$(?!\?)", line)) or not all(map(_filters, stages))
+
+
+def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
+    """Whether a part of a line only reads KOLONİ's code folder. `words`: each word of it that
+    lands there, as written and as spelt, with where (`code_at`). Read again with each full or
+    climbing path written as a plain folder's (as `command_facts._changes_koloni` reads
+    `.koloni`): a plain read (`only_reads`: no secret file, nothing taken whole), or a search of a
+    folder below the top (its `.env`). Never a wildcard (PowerShell's `*` takes `.env` too)."""
+    below = True
+    for word, spelt, rel in words:
+        if glob.has_magic(word) or glob.has_magic(rel):
+            return False
+        path = spelt.translate(_UNMARKS)
+        if not (os.path.isabs(path) or ".." in re.split(r"[\\/]", path)):
+            below = False  # (a word of a line at work there: as it stands)
             continue
-        if here is not None and first and _first(here, top) == first:
-            continue  # (the line's own folder of it: its e2e project's, its copy's)
-        return True
-    return False
+        if re.search(r"[=@,{]", word):
+            return False  # (an option's value, a list: `--output=<checkout>/x` is no plain path)
+        part = part.replace(word, f'"{_AS_FOLDER}/{rel}"' if rel else f'"{_AS_FOLDER}"', 1)
+        below = below and rel.split("/")[0] not in ("", ".git")  # (its config may hold a token)
+    plain = _GIT_IN.sub(r"\1", part.translate(_UNMARKS)).strip()
+    # (`harms`: a search of a secret file, or of `.git`)
+    return only_reads(plain) or below and only_searches(plain) and not harms(plain)
 
 
 def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
-    """Whether a line (`with_cwd`'s) reaches KOLONİ's own code or the rest of its runtime root
-    (`kept`): a word that, as the shell may open it and joined to where its part works
-    (`_places`), lands there - the folder itself where the word is a full path; a `cd` to it
-    where it really lands too; KOLONİ's own variable reaches its root. As `reaches` reads the
-    data folder, by the same machinery."""
+    """Whether a line (`with_cwd`'s) may change KOLONİ's own code (`code_at`), reads a secret file
+    there, or reaches its agents' browser profile in a project's `.koloni` (`browser_own`: cookies
+    and saved logins): a word that, as the shell may open it and joined to where its part works
+    (`_places`), lands there, in a part that does more than look (`_only_looks`); or the code
+    folder spelt in code the line hands an interpreter, as the data folder is read there. The
+    folder itself: by a path (`git -C <checkout>`) or in a part that harms or moves (`rm -rf
+    Koloni`, `_REPLACES`), never a word that is its name (`git commit -m Koloni`)."""
+    if _code_in(_unread_code(line), runtime):
+        return True
     configured = _configured(runtime)
     really: dict[str, str] = {}
-    for part, _word, spelt, landed in _places(
+    parts: dict[str, list[tuple[str, str, str]]] = {}
+    for part, word, spelt, landed in _places(
         line, root, configured or str(REPO_ROOT / "runtime"), really
     ):
-        if landed is None or spelt == "\\":  # (sh's escape of a `;`, never cmd's drive top)
+        if landed is None or spelt in ("", "\\"):  # (a `cd` alone; sh's escape of a `;`)
             continue
-        whole = bool(spelt) and os.path.isabs(spelt.translate(_UNMARKS))
-        if _plain(landed).endswith("/.koloni/browser") and _WHOLE.search(part):
-            return True  # (the profiles' own folder taken whole: `grep -r x .koloni/browser`)
-        if kept(landed if spelt else _really(landed, really), runtime, root, whole):
+        plain = _plain(landed)
+        if browser_own(plain.split("/")):
             return True
-    return False
+        if plain.endswith("/.koloni/browser") and _WHOLE.search(part):
+            return True  # (the profiles' own folder taken whole: `grep -r x .koloni/browser`)
+        rel = code_at(landed, runtime)
+        if rel is None and word.startswith(("-", "/")) and _code_in(word, runtime):
+            return True  # (an option that holds the path: PowerShell's `-Path:<checkout>\\x`)
+        if rel is None or _CD.match(part):
+            continue
+        named = not rel and spelt != "." and not re.search(r"[\\/]", spelt)
+        if named and not (_REPLACES.match(part) or harms(part, False)):
+            continue
+        parts.setdefault(part, []).append((word, spelt, rel))
+    return bool(parts) and (
+        _hands_on(line) or any(not _only_looks(part, words) for part, words in parts.items())
+    )
+
+
+def link_changes(line: str, piece: str) -> bool:
+    """Whether a line may do more than look at what a link's name `piece` leads to in KOLONİ's code
+    (`command_facts._lands_in_data`): a part that names it - each after a `cd` into it, every one
+    where none does (the line's own folder) - is no plain read, or the line hands it on."""
+    parts = [part for part in _PARTS.split(line) if part.strip()]
+    first = re.split(r"[\\/]", piece)[0]
+    named = [at for at, part in enumerate(parts) if first in part]
+    entered = next((at for at in named if _CD.match(parts[at])), None if named else 0)
+    looked = parts[entered:] if entered is not None else [parts[at] for at in named]
+    reads = all(_CD.match(part) or only_reads(part.strip()) for part in looked)
+    return not reads or _hands_on(line)

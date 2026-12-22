@@ -328,9 +328,10 @@ messages.
     - The data limit does not fold every spelling of KOLONİ's runtime folder: a trailing dot, a WSL
       path (`/mnt/c/…`), an administrative share (`\\localhost\c$\…`), a `subst` drive, a name the
       line builds as it runs, or a path read from a file.
-    - A folder that holds the runtime folder taken whole, or that folder by its bare name - `cp -r ~ backup`, `find / -name
-      x`, `grep -r foo .` in a project that holds the runtime folder - is no limit: the judge is told so (at Full access
-      nothing looks). A search or a walk with no path (`rg foo`) is not told.
+    - The runtime folder itself, or a folder that holds it, taken whole - `cp -r ~ backup`, `find / -name x`,
+      `grep -r foo .` in a project that holds the runtime folder - is no limit at Full auto: the judge is told so. At
+      Full access, where nothing looks, the runtime folder itself taken whole is refused, a folder that holds it is not;
+      nor is a mirror onto it (`robocopy x <runtime> /MIR`), or code that reads its place from `KOLONI_RUNTIME_ROOT`. A search or a walk with no path (`rg foo`) is not told.
     - A delete of the whole folder or of git's ignored files (`rm -rf *`, `git clean -fdx`) is no
       limit: the judge is told it takes `.koloni` with it.
     - A line longer than KOLONİ's limits read (past 16,000 characters, past a command longer than

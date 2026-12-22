@@ -71,10 +71,15 @@ before they do it. **Full access holds for an answer you start; an answer that w
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
 
-- `.koloni/` is never changed by an agent - by a command, a file tool or a CLI's own write - and KOLONİ's own code
-  and runtime folder (its database, CLI homes, skills store, logs) are never reached, by a file tool or a command; nor
-  a place KOLONİ keeps for another project (its `.koloni/`, its agents' browser) or its working copies in your data
-  folder, by a file tool. A command that reaches KOLONİ's own address (`127.0.0.1:<its port>`, `localhost`, this
+- `.koloni/` is never changed by an agent - by a command, a file tool or a CLI's own write.
+- KOLONİ's file tools open nothing of KOLONİ's own code folder or runtime folder, nor a place KOLONİ keeps for another
+  project (its `.koloni/`, its agents' browser) or its working copies in your data folder.
+- A command never reaches KOLONİ's own data (its database and backups, CLI homes, skills store), a read neither, and
+  never changes KOLONİ's own code; it may read that code, and the rest of the runtime folder (logs, attachments) is
+  free to it ([What never runs](#what-never-runs)). At Full access, where no judge is told of it, a command that takes
+  the runtime folder itself whole (`rm -rf`, `mv`, `cp -r`, `tar`, `grep -r` on it, or code handed to an interpreter
+  that names it) never runs either.
+- A command that reaches KOLONİ's own address (`127.0.0.1:<its port>`, `localhost`, this
   machine's name) never runs, so no agent can use the page's key: that key is in your browser's storage, which a Full
   access agent can read, and the address is what keeps it from raising a chat's level or changing a setting. A
   command that stops KOLONİ or shuts the machine down never runs. A model cannot be the witness of its own record.
@@ -91,8 +96,8 @@ before they do it. **Full access holds for an answer you start; an answer that w
 
 **Nothing here is a sandbox.** At either level a command runs on this machine as you. At Full auto a second model
 reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a
-wall: a command that takes a folder around KOLONİ's whole (`cp -r ~ backup`) takes its data with it, and at Full access
-nothing stops it ([known limits](../reference/known-limits.md#commands)).
+wall: a command that takes a folder that holds KOLONİ's runtime folder whole (`cp -r ~ backup`) takes its data
+with it, and at Full access nothing stops it ([known limits](../reference/known-limits.md#commands)).
 
 **Picking it.** The first time in a browser, choosing Full access asks once: "This chat's agents can do what your
 account can - change any file, use the network, push - with no second look. Only KOLONİ's own data and records are
@@ -193,8 +198,9 @@ why:
 
 | What | The row says |
 |---|---|
-| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, or `local-server.json` (the program the Server tab starts); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: a word or a commit message that merely holds its name, a `grep` that merely names `koloni.db` (each goes as any line) | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
-| A line that reaches the rest of KOLONİ's own (0.2.1): its code folder (its checkout, its `.env`, its venv) or its runtime folder - the skills store, logs, attachments, settings - by a path that lands inside either (a link too, a `cd` into it, `KOLONI_RUNTIME_ROOT`), or either folder named by its full path (`git -C <KOLONİ's folder> reset --hard`); and its agents' browser profile in a project's `.koloni/browser/` (cookies, saved logins - its `shots/` are free). Not refused: a skill's script run by the agent's own skill tool, a working copy in it (`copies/`), a project that sits inside it working in its own folder there (KOLONİ's e2e), a folder beside KOLONİ's, a word that merely holds its name | "Not run: it reaches KOLONİ's own code, runtime folder or browser profile, which no agent changes or opens" |
+| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, `local-server.json` (the program the Server tab starts), or the skills store (`skills`); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: a word or a commit message that merely holds its name, a `grep` that merely names `koloni.db`, the rest of the runtime folder - logs, attachments, a working copy in `copies/` - (each goes as any line); a skill's script run by the agent's own skill tool | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| At [Full access](#full-access) only (0.2.1): a line that takes KOLONİ's runtime folder itself whole - a recursive copy, search, archive, delete or move of it (through a link, by `KOLONI_RUNTIME_ROOT` or from inside it too) -, or code handed to an interpreter that names that folder. At Full auto the judge is told instead. Not refused: a folder that holds it (`cp -r ~ backup`), `ls` of it, a file written into it | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| A line that may change KOLONİ's own code folder (0.2.1; its checkout, its venv with it), by a path that lands there (a link too, a `cd` into it): anything KOLONİ cannot read as only a read of it - a write, a delete, a copy, a program run there, `git -C <KOLONİ's folder> reset --hard`, what it read handed on (`ls … \| xargs rm`) -, and code handed to an interpreter that names the folder (`python -c`, a here-document), if only to read it. A read of a secret there: its `.env`, its git config, a search of the whole folder. And its agents' browser profile in a project's `.koloni/browser/` (cookies, saved logins - its `shots/` are free). Not refused: a plain read of the code (`cat`, `ls`, `git log`, a search of a folder in it) - at Full auto it goes as any read outside the project -, a folder beside KOLONİ's, a word that merely holds its name | "Not run: it may change KOLONİ's own code, or opens a secret of it or its browser profile, which no agent does" |
 | A line that reaches KOLONİ's own address (0.2.1): its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0` or this machine's name, in any spelling of the address (`127.1`, `0x7f000001`) - after `:` or as a word apart (`nc 127.0.0.1 8790`). Any other port is an agent's own server | "Not run: it reaches KOLONİ's own address (…), where its page and API answer" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
 | More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands anywhere in it ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |

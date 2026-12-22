@@ -616,7 +616,7 @@ class ApprovalsMixin:
         # own check decides (`own_check`; on its own push too), or Full auto's judge (where it runs:
         # its copy, else the project).
         seen = copy.root if copy is not None else root
-        judged = await self._limited(command, at, urls, seen)
+        judged = await self._limited(ctx, command, at, urls, seen)
         if judged is None and ctx.own_check:
             why = levels.NOT_JUDGED if self._full_access(ctx) else LEFT_TO_ITS_CHECK
             judged = {"kind": "risk", "verdict": "off", "why": why, "model": "", "looked": False}
