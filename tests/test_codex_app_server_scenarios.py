@@ -7,7 +7,6 @@ import json
 import time
 from functools import partial
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -575,20 +574,6 @@ def test_a_patch_command_with_anything_more_stays_a_command(
 )
 def test_only_a_whole_quoted_apply_patch_heredoc_is_a_patch(command):
     assert _heredoc_patch(command, "C:/p") is None
-
-
-@pytest.mark.anyio
-async def test_a_role_that_runs_no_commands_has_no_patch_command():
-    # (Started natively it has no shell at all - B-301 - so this is the rule, not a run.)
-    from app.agent.approvals_mixin import ApprovalsMixin
-
-    ctx = SimpleNamespace(tools=("read_file", "write_file"), run_id="r")
-    assert (
-        await ApprovalsMixin._runs_as_patch(  # type: ignore[arg-type]
-            None, ctx, None, json.dumps({"command": heredoc(ADD_B)})
-        )
-        is False
-    )
 
 
 def test_an_apply_patch_heredoc_reads_as_codexs_own_patch():

@@ -124,7 +124,7 @@ What waits:
 
 - **Chat cards** from every chat of the open project; under **All projects**, or in a plain chat, from
   every chat, including chats in other folders. Since 0.2.1 those are: the Orchestrator's own question, Plan first's
-  plan, the own cards of Copilot run **Native** (a file change it wants, a path outside the project, a secret file), a secret
+  plan, a secret
   KOLONİ asks you for, and finished work to **Merge** or **Take in**. A command, KOLONİ's own file tools, a web
   request, an MCP tool, a site's page and a skill an agent adds wait on no card (Full auto's judge decides them), and
   an agent opens at once.
@@ -145,9 +145,7 @@ What waits:
 
 | Card | Buttons | When |
 |---|---|---|
-| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | A CLI run **Native** wants to write a file that asks: one that steers agents, or with a reason of its own. Also a file you attached with **Save these to the project too** whose name steers agents (`AGENTS.md`). KOLONİ's own file tools and a command wait on no card since 0.2.1: Full auto's judge looks at them ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). |
-| **Read outside the project?** (or **Change …**) | **Allow once**, **Allow reading this folder**, **Allow changes in this folder**, **Reject** | A CLI run **Native** reaches a path outside the project with its own tools. KOLONİ's own file tools never ask: Full auto's judge decides ([which](permissions.md#a-read-outside-the-project)). |
-| **Read a secret file?** | **Allow once**, **Reject** | A CLI run **Native** reads a `.env` file, a key or a similar file with its own tools. |
+| A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | A file you attached with **Save these to the project too** whose name steers agents (`AGENTS.md`). KOLONİ's own file tools and a command wait on no card since 0.2.1 (Full auto's judge looks at them), nor a CLI's own tools (its own check does) ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of the commands of the work on that message; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |
 | **Merge koloni/… into main?** | **Merge**, **Open pull request** (where origin is on GitHub), **Discard** | An agent's finished work waits on its git branch. The Orchestrator may take it in with `take_in`. See [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card). |

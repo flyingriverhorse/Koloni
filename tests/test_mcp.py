@@ -1045,8 +1045,8 @@ def test_copilot_is_let_use_a_servers_tool_by_its_bridge_name(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert calls(snap)["fake__echo"][0] == "succeeded"
     seen = copilot_native.record()
-    assert "koloni-fake__echo" in seen["create"]["availableTools"]
-    assert list(seen["create"]["mcpServers"]) == ["koloni"] and SECRET not in json.dumps(seen)
+    assert "koloni-fake__echo" in seen["create"]["tools"]["availableTools"]
+    assert list(seen["create"]["mcp"]["servers"]) == ["koloni"] and SECRET not in json.dumps(seen)
 
 
 def test_a_cli_whose_role_has_no_server_is_offered_none_of_its_tools(

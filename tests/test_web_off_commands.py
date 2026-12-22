@@ -242,9 +242,9 @@ def test_in_a_working_copy_web_off_is_the_reason_it_is_not_run(make_client, wait
 def test_copilots_own_possible_url_while_web_is_off_is_the_reason(
     copilot_native, wait_run, project_dir
 ):  # noqa: F811
-    client, provider = copilot_native(
-        [{"shell": "python fetch.py", "urls": ["https://x.test/data"]}, {"say": "ok"}]
-    )
+    # (its own request after its hook's names the address: asked again, though its command was let by)
+    step = {"shell": "python fetch.py", "urls": ["https://x.test/data"], "then_native": True}
+    client, provider = copilot_native([{**step, "touches": {"ran.txt": "x"}}, {"say": "ok"}])
     client.headers.update(OWN)
     switch(client, "web_search", False).raise_for_status()
     cid, run_id = copilot_start(client, project_dir, provider)
@@ -255,6 +255,7 @@ def test_copilots_own_possible_url_while_web_is_off_is_the_reason(
         "web access is off on the Tools page (web_search is off)",
         "https://x.test/data",
     )
+    assert not (project_dir / "ran.txt").exists()
 
 
 def test_migration_0105_and_back(tmp_path):

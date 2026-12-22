@@ -26,12 +26,8 @@ the measurement): they are asked as its parent agent's are, by the forms its par
 measured in.
 shortcut: a role is given no model of its own (the role's `model` is not measured in a definition:
 one refused would stop the turn); it runs on its parent agent's.
-shortcut: at protocol 3 no role is offered, and nothing says so (Claude Code's `inside_not_given`).
 shortcut: a kept session goes on (session.resume) given this turn's roles anew, as session.create is
 - not measured that it takes them so; the gate holds it to this turn's alone all the same.
-shortcut: a patch a sub-agent sends as a command (`app.llm.model_native._heredoc_patch`,
-`AgentRunner._runs_as_patch`) is read against the project's root, though where its command runs is
-not known (measured); read it as a command alone if a sub-agent is seen to send one.
 """
 
 import json
@@ -126,7 +122,7 @@ def with_own_calls(result: SessionResult) -> SessionResult:
 
 class OwnAgents:
     """One Copilot turn's own sub-agents, and what is kept of them.
-    `offered`: the roles given it, by name, with their Copilot tools (none at protocol 3, nor where
+    `offered`: the roles given it, by name, with their Copilot tools (none where
     none is given); `tasks`: its parent agent's task calls KOLONİ let through, by call id - the
     role, what it was given, the sub-agent's agentId once it started, how it ended; `agents`: each
     sub-agent that started, by agentId, the task call it is on record under; `words`: each one's
@@ -386,7 +382,7 @@ class OwnAgents:
         A sub-agent's hangs what it announces under its task call, and tells `approve` its role
         (`_approve` holds it to its tools); its parent agent's are as they are. A sub-agent's
         command never runs where KOLONİ put it: its hook's modifiedArgs is not applied (measured),
-        so its folder is not known (no `new_shell`, whatever was read) - judged so. A file it
+        so its folder is not known (`_permit`'s `at_root` never says it is). A file it
         deletes is no edit: only a role that runs commands may (as Claude Code's Edit deletes none)
         - else asked as a `Delete` its role does not give."""
         parent = self.agents.get(self._agent(data))
@@ -402,8 +398,6 @@ class OwnAgents:
             if name == "approve":
                 said = _dict(json.loads(arguments))
                 given, tool = _dict(said.get("input")), said.get("tool_name")
-                if "new_shell" in given:
-                    given = {**given, "new_shell": False}
                 if tool == "Edit" and given.get("kind") == "delete" and not runs:
                     tool = "Delete"
                 said = {**said, "tool_name": tool, "input": given, "agent_type": role}

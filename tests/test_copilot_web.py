@@ -25,7 +25,6 @@ from tests.kept_helpers import patch_role, spawn
 from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
-from tests.test_copilot_headless_scenarios import P4
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, reads_only, step
 from tests.test_web_tool_scenarios import Net, results
@@ -204,12 +203,19 @@ def test_copilot_reads_last_and_never_searches(client):
     client.headers.update(ORIGIN)
     for body in (
         # First in the user's order, on a token of its own...
-        {"name": "My Copilot", "kind": "copilot_cli", "default_model": "fusion", "api_key": TOKEN},
+        {
+            "name": "My Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "default_model": "fusion",
+            "api_key": TOKEN,
+        },
         {"name": "My Claude", "kind": "claude_cli", "default_model": "m"},
         # ...and one on a model server of the user's: it reads nothing.
         {
             "name": "Copilot here",
             "kind": "copilot_cli",
+            "mode": "session",
             "base_url": "http://127.0.0.1:9/v1",
             "default_model": "qwen",
         },
@@ -292,7 +298,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_and_none_of_its_own(
     client, provider = copilot_native([{"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    given = copilot_native.record()["create"]["availableTools"]
+    given = copilot_native.record()["create"]["tools"]["availableTools"]
     assert set(given) >= BRIDGED  # (the Orchestrator's role has them all)
     assert {"web_search", "read_page", "http_request"} <= set(copilot_native.record()["tools"])
     assert "web_fetch" not in given and "web_search" not in given  # (its own: not yet)
@@ -309,7 +315,7 @@ def test_a_web_tool_switched_off_is_not_given_to_a_native_copilot(
         assert off.status_code == 200, off.text
     cid, run_id = start(client, project_dir, provider)
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert not BRIDGED & set(copilot_native.record()["create"]["availableTools"])
+    assert not BRIDGED & set(copilot_native.record()["create"]["tools"]["availableTools"])
 
 
 @pytest.mark.parametrize("role, web", [("Reviewer", False), ("Researcher", True)])
@@ -329,7 +335,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     cid, run_id = begin(client, project_dir, mode="full_auto")
     agents = wait_run(client, cid, run_id, timeout=40)["agents"]  # (two agents, a CLI started)
     assert [a["status"] for a in agents] == ["completed", "completed"], agents
-    given = set(copilot_native.record()["create"]["availableTools"])
+    given = set(copilot_native.record()["create"]["tools"]["availableTools"])
     assert (BRIDGED & given) == (BRIDGED if web else set())
 
 
@@ -348,7 +354,6 @@ def test_a_bridged_http_request_with_a_body_is_judged_as_any_agents(
             {"koloni": "http_request", "args": {"method": "POST", "url": url, "body": "x"}},
             {"say": "ok"},
         ],
-        **P4,
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
@@ -408,10 +413,14 @@ def test_a_native_copilot_not_given_http_request_cannot_call_it_by_name(
         cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=40)
     seen = copilot_native.record()
-    assert "koloni-http_request" not in seen["create"]["availableTools"]
+    assert "koloni-http_request" not in seen["create"]["tools"]["availableTools"]
     assert "http_request" not in seen["tools"]
     assert net.asked == [] and snap["web_requests"] == []
     assert not [t for t in snap["tool_calls"] if t["name"] == "http_request"]
+    if not unasked:  # (not one it was offered: refused as it asks, so it is never called)
+        assert [(a["kind"], a["result"]["kind"]) for a in seen["answers"]] == [("hook", "reject")]
+        assert seen["results"] == []
+        return
     # Refused at KOLONİ's own tool server, whatever Copilot's leave said.
     ((refused,),) = [r["content"] for r in seen["results"] if r.get("isError")]
     assert "http_request is not one of the tools offered here" in refused["text"]

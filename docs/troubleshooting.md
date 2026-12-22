@@ -23,6 +23,11 @@ KOLONİ.
 : KOLONİ stopped because `KOLONI_HOST` names an address other than this machine. Use `127.0.0.1`
   (the default), `::1` or `localhost`, or run the Docker image.
 
+**"KOLONİ can take no more connections (its listening socket broke): it closes. Start it again."**
+: In KOLONİ's window and its log (`koloni.log`), on Windows. The system took away the socket KOLONİ
+  listens on, so no page could reach it any more. It ends its agents' work in order, as with Ctrl+C,
+  and exits with code 1. Start it again.
+
 **The port is already in use**
 : KOLONİ has no message of its own for this; the error comes from the system. Another KOLONİ (or
   another program) uses port 8790. Start KOLONİ on another port with `KOLONI_PORT`, and give it its
@@ -275,7 +280,7 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
 names it, or searches the whole folder, goes to Full auto's judge, told it names a secret - and the judge's fine runs
 it, where your words ask for that file. When it runs **Native**, Codex
-reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked; Claude Code and agy run **Native** read it on [their own](use/permissions.md#claude-codes-own-check) [checks](use/permissions.md#agys-own-check), and agy reading with its own tools reads it without asking at any level. Only Copilot's sandbox hides secret files from commands. See
+reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked; Claude Code, Copilot and agy, run **Native**, where [their](use/permissions.md#claude-codes-own-check) [own](use/permissions.md#copilots-own-check) [checks](use/permissions.md#agys-own-check) let them; and agy reading with its own tools reads it without asking at any level. Only the sandbox Copilot run **Native** has at Full auto hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**
@@ -283,8 +288,8 @@ Since 0.2.1 KOLONİ's own file tools never ask on a card: Full auto's judge deci
 change outside the project, told what kind of place it is - it lets it through, or it is not done and the agent is
 told why; you [ask again](use/permissions.md#not-done-this-turn) in your own words, naming the file's full path, or
 add the folder to the chat's folders. Where the judge cannot look, or is switched off, the step runs and its row
-says so. A card that still asks for a path outside comes from a CLI run **Native** with its own tools: its own Read
-or Write asks KOLONİ first. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
+says so. A CLI run **Native** asks on no card for its own tools either: its own check decides. A card you still see is
+from before 0.2.1. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
 
 **The tests failed and nothing fixed them: why?**
 Since 0.2.0 no answer sends failing work back by itself: the Orchestrator runs the tests itself, says what

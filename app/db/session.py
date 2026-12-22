@@ -49,12 +49,18 @@ def json_loads(text: str) -> object:
 
 def make_engine(db_path: Path) -> Engine:
     """A SQLite engine for the file at `db_path` (its folder is made): usable from any thread,
-    WAL journal, foreign keys on, JSON columns loaded through `json_loads`."""
+    WAL journal, foreign keys on, JSON columns loaded through `json_loads`. Nobody waits for a
+    connection: past the 5 kept open one more is opened, and closed after its use."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         f"sqlite:///{db_path.as_posix()}",
         connect_args={"check_same_thread": False},
         json_deserializer=json_loads,
+        # A route on the event loop that waits for one stops the loop - and only the loop can give
+        # one back: at 16 requests at once the default ceiling (15) froze the server, 30 s for each
+        # that waited. (`NullPool` has no ceiling either, but opens a connection each time:
+        # a small read 1.5 ms, not 0.06.)
+        max_overflow=-1,
     )
 
     @event.listens_for(engine, "connect")

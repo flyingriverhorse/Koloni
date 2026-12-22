@@ -271,7 +271,7 @@ export function ProviderCard({
           {paid}
           {isDefault && ' · default'}
           {/* agy, and Copilot run Native. */}
-          {isExperimental(provider.kind, provider.mode) && <span className="tag">Experimental</span>}
+          {isExperimental(provider.kind) && <span className="tag">Experimental</span>}
         </span>
         <span className={look === 'bad' && !off ? 'provider-card-state' : 'provider-card-status'}>
           {statusOf(provider, said)}

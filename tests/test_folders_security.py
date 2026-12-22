@@ -668,7 +668,6 @@ def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(
     monkeypatch,
 ):
     looked = far_looks(monkeypatch, "koloni-far-dev")
-    # (its protocol 3: its own read and write requests, as its stand-in sends them)
     client, provider = copilot_native(
         [
             {"read": FAR_HERE, "result": "x"},
@@ -681,7 +680,7 @@ def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(
     snap = wait_run(client, cid, run_id)
     assert looked == [], looked
     answered = [(a["kind"], a["result"]["kind"]) for a in copilot_native.record()["answers"]]
-    assert answered == [("read", "reject"), ("write", "reject"), ("write", "reject")], answered
+    assert answered == [("hook", "reject")] * 3, answered
     assert snap["file_changes"] == []
 
 

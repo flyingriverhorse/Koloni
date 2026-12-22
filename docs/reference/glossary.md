@@ -68,8 +68,8 @@ KOLONİ's own words, as they appear on screen.
   chat](../use/candidates.md).
 
 **Card**
-: A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
-  are cards for a CLI's file changes and secret files, plans and more - never for a command, opening a sub-agent, a
+: A box in the chat that waits for your answer, for example a plan with **Approve** and **Reject**. There
+  are cards for plans, secrets, finished work and more - never for a command, a CLI's own tools, opening a sub-agent, a
   web request, an MCP tool, a site's page or a skill an agent adds since 0.2.1
   ([Permission levels](../use/permissions.md#the-cards)).
 
@@ -362,5 +362,5 @@ A CLI provider has a setting **How it runs**:
 |---|---|
 | One session per agent, with KOLONİ's tools | One CLI session per agent, using KOLONİ's tools. |
 | One run per model step, with KOLONİ's tools | Claude Code only: the CLI runs once for each model step, slower, and the answer arrives all at once. |
-| Native: its own tools, in the project | The CLI uses its own tools in your folder: Claude Code and Codex on their own check (where a new provider starts), agy on its own check too, Copilot asking KOLONİ first. Copilot's and agy's are experimental. |
+| Native: its own tools, in the project | The CLI uses its own tools in your folder, on its own check: Claude Code, Codex and Copilot (where a new provider starts), and agy, which is experimental. |
 | Reads with its own tools; started without leave to write or run | agy only, saved so before 0.2.1: it reads with its own tools and cannot change anything. |

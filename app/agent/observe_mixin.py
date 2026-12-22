@@ -604,12 +604,13 @@ class ObserveMixin:
         )
         # (One the CLI never said the end of is not put down as done: `NEVER_ENDED`.)
         ended = item.get("status") == "interrupted"
+        looked = f"{item['looked']}\n" if item.get("looked") else ""  # (`copilot_own`)
         self._set_call(
             ctx.cid,
             call_id,
             ended_at=now(),
             status="interrupted" if ended else "failed" if failed else "succeeded",
-            result=NEVER_ENDED if ended else said[:OBSERVED_RESULT_CHARS],
+            result=NEVER_ENDED if ended else looked + said[:OBSERVED_RESULT_CHARS],
         )
         if not (ended or failed) and name in IMAGE_LOOKS and watch.transcript is not None:
             given, under = _as_dict(item.get("arguments")), watch.under(use_id)

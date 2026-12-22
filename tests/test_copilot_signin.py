@@ -122,7 +122,12 @@ def test_the_providers_check_says_whether_copilot_is_signed_in_and_never_as_whom
         made = client.post(
             "/api/providers",
             headers=ORIGIN,
-            json={"name": "Copilot", "kind": "copilot_cli", "executable": sys.executable},
+            json={
+                "name": "Copilot",
+                "kind": "copilot_cli",
+                "mode": "session",
+                "executable": sys.executable,
+            },
         ).json()
         seen = client.get(f"/api/providers/{made['id']}/availability", headers=ORIGIN)
         assert seen.json()["signed_in"] is True

@@ -205,7 +205,7 @@ may see are on the [Project page](use/project-page.md#commands).
 | Setting | What it does |
 |---|---|
 | **Longest command (minutes)** | No limit by default (the box empty, since 0.1.11; it was 10 minutes, at most 60). Set one to stop any command - an agent's or KOLONİ's own test run - that runs longer: 1 to 1440 minutes. With a limit set, it is also what an agent's command gets where it asks for none, and the most it may ask for; an agent may always give its own command a shorter one. Empty the box to take a limit away. A command that keeps running (a dev server) has no limit. A CLI working with its own tools (**Native**) runs its own commands under its own limits; Codex run Native ends its current answer when one of its own commands runs a minute past the limit you set (with none set, never for that). With no limit, a command that hangs is stopped by you, or, in a background agent's work, by **A background agent runs at most (hours)**: see [Known limits](reference/known-limits.md#a-command-that-hangs). |
-| **Hide secret files from commands** | On by default. Covers commands in Copilot's sandbox; KOLONİ's own commands run on this machine, as you, and are not covered. |
+| **Hide secret files from commands** | On by default. Covers commands in the sandbox Copilot run **Native** has at Full auto; KOLONİ's own commands run on this machine, as you, and are not covered. |
 | **Planted test key (canary)** | On by default. Each message's commands get a made-up key that no agent is told of. A command, web request, browser or MCP call that would send it out is refused and the work stops: something the agent read may have told it to. |
 
 ## When the work is done (gone in 0.2.0) { #when-the-work-is-done }

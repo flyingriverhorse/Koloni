@@ -43,7 +43,7 @@ export type SignIn = 'own' | 'koloni'
 /** The way a new provider starts where it is not its kind's first (`app.llm.providers.NEW_MODES`). On a model server
  *  of your own it starts at the first: the CLI's own check may not be there. */
 export const newWay = (kind: ProviderKind, server: boolean): Mode | null =>
-  !server && (kind === 'claude_cli' || kind === 'codex_cli') ? 'native' : null
+  !server && (kind === 'claude_cli' || kind === 'codex_cli' || kind === 'copilot_cli') ? 'native' : null
 
 /** Whose sign-in a provider runs on (K-claude-hesap): a folder of its own for KOLONİ, or the user's own. */
 export const signInOf = (provider: Provider | null | undefined): SignIn =>

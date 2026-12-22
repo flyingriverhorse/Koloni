@@ -38,15 +38,16 @@ Models page is left as it is.
 |---|---|
 | Claude Code | **Native** · One session per agent · One run per model step |
 | Codex | **Native** · One session per agent. As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
-| Copilot | **One session per agent** · Native ([experimental](#experimental-clis)) |
+| Copilot | **Native** · One session per agent |
 | agy ([experimental](#experimental-clis)) | **One session per agent** · Native. As a session its own tools cannot be taken off its list: KOLONİ's hook refuses each one, and it works with KOLONİ's (agy 1.4.9 or newer). **Reads with its own tools**, where every agy started before 0.2.1, is kept by a provider saved so and not offered to another. |
 
-A new **Claude Code** or **Codex** provider starts at **Native** (0.2.1): one you add, and one KOLONİ adds at
-the first start. One already on the Models page keeps the way it runs. On a model server of your own a new one
-starts at **One session per agent**, as Claude Code's auto mode and Codex's review may not be there. Change it in
-the provider's **How it runs**, then **Save**. Know what Native gives up: the CLI's own check looks at its own
-tools, not KOLONİ's judge. Codex's above all: at Full auto KOLONİ's own limits are told to it, not enforced, and
-KOLONİ sees a step only after it ran ([Codex's own check](../use/permissions.md#codexs-own-check)).
+A new **Claude Code**, **Codex** or **GitHub Copilot CLI** provider starts at **Native** (0.2.1): one you add, and a
+Claude Code or Codex KOLONİ adds at the first start. One already on the Models page keeps the way it runs. On a model
+server of your own a new one starts at **One session per agent**, as Claude Code's auto mode, Codex's review and
+Copilot's check may not be there. Change it in the provider's **How it runs**, then **Save**. Know what Native gives
+up: the CLI's own check looks at its own tools, not KOLONİ's judge. Codex's above all: at Full auto KOLONİ's own
+limits are told to it, not enforced, and KOLONİ sees a step only after it ran ([Codex's own
+check](../use/permissions.md#codexs-own-check)).
 
 Under **How it runs** the Models page says both ways side by side:
 
@@ -54,8 +55,8 @@ Under **How it runs** the Models page says both ways side by side:
 |---|---|---|---|
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
-| Codex, Native | Its own | Codex's own sandbox (no wall) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
-| Copilot, Native | Its own | KOLONİ's judge: Copilot asks KOLONİ before its commands, writes and reads | No judge; KOLONİ's own limits still hold |
+| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
+| Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall), in its own sandbox where this machine has one. KOLONİ sees each step first and refuses only its own limits | No check and no sandbox; those limits still hold |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
 A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts
@@ -66,10 +67,10 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
   one such a session has on, answers that it gives none, and up to three such listings go on. Any other
   tool of Codex's own still ends the session.
-- **Native** uses the CLI's own tools in your folder; a new Claude Code or Codex provider starts so, and the CLI
-  works as it does on its own. What their own checks do was measured on Claude Code 2.1.353 and Codex 0.179.0, not
-  on other versions; where the check is not there, the turn stops and says so. Copilot's and agy's are
-  [experimental](#experimental-clis).
+- **Native** uses the CLI's own tools in your folder; a new Claude Code, Codex or Copilot provider starts so, and the
+  CLI works as it does on its own. What their own checks do was measured on Claude Code 2.1.353, Codex 0.179.0 and
+  Copilot 1.0.129 (Copilot's on Windows only), not on other versions; where the check is not there, the turn stops and
+  says so. agy's is [experimental](#experimental-clis).
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
   chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
   refuses only KOLONİ's own limits and what the role may not do; where its auto mode is not there, the turn stops and says so
@@ -77,14 +78,12 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   **Codex** is checked by its own sandbox and its own review since 0.2.1: at Full auto KOLONİ sees its steps only after
   they ran, at Full access it asks KOLONİ before its steps (a plain read may run unasked), which refuses only its own limits; where its review is not there,
   the turn stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
+  **Copilot** is checked by its own check since 0.2.1: its `assisted` mode in a Full auto chat, no check in a Full access
+  chat (`allow-all`). KOLONİ sees each of its tools before it runs and refuses only its own limits; where that mode is not
+  there, the turn stops and says so ([its own check](../use/permissions.md#copilots-own-check)).
   **agy** is checked by its own check since 0.2.1: its auto mode in a Full auto chat, no check in a Full access chat.
   KOLONİ records each tool before it runs and refuses only its own limits; where that mode is not there, the turn stops
-  and says so ([its own check](../use/permissions.md#agys-own-check)). Copilot asks KOLONİ first, before every tool it uses (on its newer protocol, 1.0.114 on, through
-  KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
-  its own without asking - see Versions below). What such a CLI asks KOLONİ about a command goes as any
-  agent's command does: no card waits - Full auto's judge looks at it, and where the CLI asks to run it outside
-  its own sandbox, the judge is told so with the CLI's reason as the agent's words
-  ([Permission levels](../use/permissions.md#what-the-judge-decides-in-place-of-the-list)).
+  and says so ([its own check](../use/permissions.md#agys-own-check)).
   KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
@@ -92,11 +91,10 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
 
 ## Experimental CLIs
 
-agy (since 0.1.8) and GitHub Copilot CLI run **Native** (since 0.1.10) are less measured and tested than the
-rest. The Models page lists them under **Experimental**: **agy (CLI)** in **Add a provider**'s **Kind**, and
-**Native** in Copilot's **How it runs**. Nothing has to be switched on first, and a card of one is tagged
-**Experimental**. Picking agy there says Google's terms before you add it. Claude Code's and Codex's
-**Native** are usual choices since 0.2.1. **Let agy search too** (Settings › Memory and web) shows where you have an agy
+agy (since 0.1.8) is less measured and tested than the rest. The Models page lists **agy (CLI)** under
+**Experimental** in **Add a provider**'s **Kind**. Nothing has to be switched on first, and its card is tagged
+**Experimental**. Picking agy there says Google's terms before you add it. **Native** is a usual choice for Claude Code,
+Codex and GitHub Copilot CLI since 0.2.1. **Let agy search too** (Settings › Memory and web) shows where you have an agy
 provider, or where it is already ticked.
 
 [![How CLIs are driven: one run per model step, one session per agent, native, and agy's reads; KOLONİ's tool bridge (MCP); how each native CLI asks before its tools act; sign-in folders, going on from the last answer, and compaction](../diagrams/cli-modes.svg)](../diagrams/cli-modes.svg)
@@ -110,7 +108,7 @@ Claude Code and Codex, run **Native** with **Sign-in: Its own for KOLONİ**, and
 that session itself (Codex's: see [Codex](#codex)). They go on only from the same topic's previous answer, run with the same model, folder, permission level
 and setup: **New topic** starts a new session ([Topics](../memory.md#topics)). Copilot's session is kept in a
 folder of its own under KOLONİ's runtime ([Data and privacy](../security/privacy.md#where-your-data-is));
-where Copilot cannot go on in it (the session is gone, or Copilot is older than 1.0.114's protocol), it starts
+where Copilot cannot go on in it (the session is gone), it starts
 a new one sent the whole chat, and the agent's record says so once. When Copilot compacts its session, its
 record says so too, with the size before and after: from then on what it knows of the earlier messages is its
 own summary, so a brief should say again what matters. Its tokens and AI credits are counted per request, not as
@@ -256,18 +254,15 @@ the whole chat.
 - **Your account's models**: KOLONİ asks Copilot which models your account offers, and switches off the
   ones it does not list - see [Copilot on your GitHub account](copilot.md).
 - **Versions**: KOLONİ asks Copilot its version and protocol as it starts it, the way a run starts it.
-  Copilot updates itself when you run it yourself, and KOLONİ then runs that version too. On the newer
-  protocol (1.0.114 on) it runs **Native** through KOLONİ's hook, and each PowerShell command starts in the
-  agent's folder - its branch's worktree, or the project. On the older protocol only a version measured with KOLONİ (1.0.91, 1.0.103, 1.0.105) runs
-  **Native**, and only at **Full auto** for a role that may write files and run commands, or for a role that
-  only reads - it runs some tools of its own without asking, so any other agent on it works as **One session
-  per agent**; its run asks its version
-  again, in case Copilot changed since; any other version, a Copilot that does not
-  say its version, or a protocol KOLONİ does not know runs as **One session per agent**, and the provider's
+  Copilot updates itself when you run it yourself, and KOLONİ then runs that version too. Run **Native**, each PowerShell command starts in the
+  agent's folder - its branch's worktree, or the project. A Copilot on the older protocol (before 1.0.114), or one
+  without [the mode its level asks for](../use/permissions.md#copilots-own-check), does not run **Native**: its turn stops before it
+  acts and says to run it as a session, or to update it. A Copilot that does not
+  say its version, or speaks a protocol KOLONİ does not know, runs as **One session per agent**. The provider's
   card on the Models page says why.
 - **Changes on models other than Claude**: Copilot gives such models (gpt-6-luna, mai-code-2-flash) its
-  `apply_patch` tool instead of `create` and `edit`. Run **Native**, each file of a patch is held as a write of its own - a card only where it steers agents or Copilot
-  gives a reason ([the cards](../use/permissions.md#the-cards)); refusing one refuses the whole patch.
+  `apply_patch` tool instead of `create` and `edit`. Run **Native**, each file of a patch is held to KOLONİ's limits as a write of its own, and has a row of its own; one
+  file refused, the whole patch is.
 - **Usage**: Copilot's tokens and AI credits (or premium requests) are counted from its usage checkpoint,
   run as a session as in **Native**. As a session that was measured with `copilot -p` (CLI 1.0.103), not yet
   seen in a live session. See [Usage and budgets](../money/usage.md#the-usage-page).

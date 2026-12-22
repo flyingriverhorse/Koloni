@@ -165,7 +165,12 @@ def test_copilot_on_a_model_server_of_ones_own_is_offered_that_servers_models_no
     made = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "base_url": "http://127.0.0.1:8080/v1"},
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "base_url": "http://127.0.0.1:8080/v1",
+        },
     ).json()
     offer = client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN).json()
     assert [m["name"] for m in offer["models"]] == ["my-local-model"]

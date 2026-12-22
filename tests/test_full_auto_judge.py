@@ -34,11 +34,9 @@ from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     begin,
     command_statuses,
-    judged_by_local,
     judging,
 )
 from tests.test_spawn import call, step
@@ -237,28 +235,6 @@ def test_the_refusals_are_counted_by_all_the_turns_agents(judging, wait_run, pro
     assert model.calls_of["Coder"][2][-1]["content"] == REFUSED and executor.started == []
 
 
-def cli_refused(client, cli, project_dir, wait_run):
-    """The CLI's command, judged risky by the default provider's model: refused, the turn over."""
-    judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli, risky="refuse")
-    snap = wait_run(client, cid, run_id, 30)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (refused,) = snap["commands"]
-    assert (refused["status"], refused["origin"]) == ("refused", "cli")
-    assert (refused["judged"]["kind"], refused["judged"]["verdict"]) == ("risk", "refuse")
-    assert refused["judged"]["why"] == "It mails the logs."
-
-
-def test_copilots_risky_shell_is_refused(copilot_native, wait_run, project_dir):  # noqa: F811
-    client, cli = copilot_native(
-        [{"shell": "python gen.py", "output": ""}, {"say": "ok"}],
-        default_steps=RISKY,
-        version="1.0.105",
-    )
-    cli_refused(client, cli, project_dir, wait_run)
-    assert "mails" not in json.dumps(copilot_native.record())
-
-
 @pytest.mark.parametrize(
     "line",
     [
@@ -412,9 +388,6 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
 
 
 # --- a CLI's own commands go through the same gate ---------------------------------------------
-
-
-RISKY = [said("risky", "It mails the logs.")]
 
 
 @pytest.mark.parametrize("line", ["npm test", "npm.cmd run build"])

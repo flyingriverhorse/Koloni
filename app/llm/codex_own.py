@@ -79,6 +79,8 @@ def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread)
         return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {asked.sandbox}"
     if asked is NO_CAGE:
         return None
+    # What it says is not what holds: on Windows its sandbox reaches the internet while it says
+    # networkAccess false (`codex sandbox`, http and https; 0.179.0, 22 Dec 2026).
     if sandbox.get("networkAccess"):
         return "its sandbox would let its commands use the network"
     given = {Path(one).resolve() for one in (root, *also)}

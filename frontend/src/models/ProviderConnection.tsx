@@ -19,7 +19,6 @@ import type {
 import { newWay } from './ModelsPage'
 import { NativeLevel } from './ProviderLevel'
 import { WaysCompared } from './WaysCompared'
-import { Choices, isExperimental } from './experimental'
 import { LogIn, RunIt } from './RunIt'
 
 const MAX_NOTE = 300
@@ -109,7 +108,7 @@ interface CliProps extends CopilotProps {
 
 /** A server of one's own may lack the CLI's own check: said where its address is, nothing switched. */
 function OwnCheckMayLack({ kind, runs, address }: { kind: ProviderKind; runs: Mode | null; address: string }) {
-  if (runs !== 'native' || !address.trim() || (kind !== 'claude_cli' && kind !== 'codex_cli')) return null
+  if (runs !== 'native' || !address.trim() || kind === 'agy_cli') return null
   return (
     <p className="provider-note">
       Native’s own check may not exist on your own server: pick “One session per agent, with KOLONİ’s tools” in How it
@@ -160,14 +159,11 @@ export function CliFields(props: CliProps) {
             aria-describedby="provider-ways"
             onChange={e => setMode(e.target.value as Mode)}
           >
-            <Choices
-              options={modes.map((mode): [Mode, string] => [
-                mode,
-                modeLabel(kind, mode, ownServer && !!address.trim()),
-              ])}
-              // (agy's ways are its own: its kind says it.)
-              apart={mode => kind !== 'agy_cli' && isExperimental(kind, mode)}
-            />
+            {modes.map(mode => (
+              <option key={mode} value={mode}>
+                {modeLabel(kind, mode, !!address.trim())}
+              </option>
+            ))}
           </select>
           <WaysCompared id="provider-ways" kind={kind} runs={runs} />
           <NativeLevel provider={provider} runs={runs} onSave={onSave} />
@@ -221,7 +217,12 @@ export function CliFields(props: CliProps) {
           </div>
         </details>
       )}
-      {copilot && <CopilotFields {...props} />}
+      {copilot && (
+        <>
+          <CopilotFields {...props} />
+          <OwnCheckMayLack kind={kind} runs={runs} address={address} />
+        </>
+      )}
       <CliNotes {...props} />
     </>
   )
@@ -440,16 +441,13 @@ function CliNotes(props: CliProps) {
       {runs === 'native' && kind === 'copilot_cli' && (
         <p role="note" className="composer-warning provider-note">
           Native: Copilot works in the project folder with its own file and shell tools. It starts with a home of its
-          own, so your Copilot plugins and MCP servers stay out. It asks KOLONİ before each command it runs, each file
-          it writes and each file it reads, at any permission level, by KOLONİ&apos;s own rules: a command is held as
-          any agent’s is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about
-          a secret file, a path outside the project and a change to a file that steers agents (no card in a Full access
-          chat). Anything else it asks for, such as a web page, is refused. What it does unasked is marked so on the
-          record. Where this machine can, its commands run in Copilot’s sandbox, denied the project’s secret files
-          (Settings › When you’re asked, under More); where it cannot, the run says so. It can open sub-agents and ask
-          you questions through KOLONİ. Copilot (native) runs its sub-agents one at a time here; session mode runs them
-          at once. Copilot’s own sandbox cannot start Python here (measured): tests run only through a sub-agent or in
-          session mode.
+          own, so your Copilot plugins and MCP servers stay out. {NATIVE_COPY} No card asks you. Each step’s row says
+          who looked, and why Copilot’s check refused one: ask again in your own words. Its git push is its own. At Full
+          auto, where this machine can, its commands run in Copilot’s sandbox, denied the project’s secret files
+          (Settings › When you’re asked, under More) and any write outside the project, even one you asked for: use Full
+          access for that. Where it cannot, the run says so. That sandbox could not start Python here (measured): run
+          tests with a sub-agent, in a Full access chat or as a session. It can open sub-agents and ask you questions
+          through KOLONİ. Its check was measured on Windows only, with Copilot 1.0.129.
         </p>
       )}
     </>

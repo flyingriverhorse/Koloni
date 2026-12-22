@@ -7,7 +7,8 @@ const SESSION = [
   'Full access: no judge; KOLONİ’s own limits still hold.',
 ]
 
-// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `app.llm.agy_own`, `AgentRunner._approve`.
+// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `app.llm.copilot_own`, `app.llm.agy_own`,
+// `AgentRunner._approve`.
 const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   claude_cli: [
     'Works with its own tools.',
@@ -16,13 +17,13 @@ const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   ],
   codex_cli: [
     'Works with its own tools.',
-    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows). KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it, web you switched off) are told to Codex, not enforced.',
+    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows, and there its commands reach the internet unreviewed). KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it, web you switched off) are told to Codex, not enforced.',
     'Full access: no sandbox and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run unasked), and KOLONİ refuses only its own limits, or what the role may not do.',
   ],
   copilot_cli: [
     'Works with its own tools.',
-    'Full auto: KOLONİ’s judge still looks: Copilot asks KOLONİ before its commands, writes and reads. What it does unasked is marked on the record.',
-    'Full access: no judge; KOLONİ’s own limits still hold.',
+    'Full auto: Copilot’s own check decides (its assisted mode: a check of each step by a model, no wall), in its own sandbox where this machine has one, not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
+    'Full access: no check and no sandbox; those limits still hold.',
   ],
   agy_cli: [
     'Works with its own tools.',

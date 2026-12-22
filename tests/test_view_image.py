@@ -355,10 +355,9 @@ def test_a_secret_image_copilot_asked_to_view_is_not_copied_and_not_flagged(
     )
     cid, run_id = copilot_start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    assert [a["kind"] for a in copilot_native.record()["answers"]] == ["read"]
-    assert [(t["name"], t["result"]) for t in snap["tool_calls"]] == [
-        ("copilot__view", "Viewed image")
-    ]
+    assert [a["kind"] for a in copilot_native.record()["answers"]] == ["hook"]
+    (view,) = snap["tool_calls"]
+    assert view["name"] == "copilot__view" and view["result"].endswith("\nViewed image")
     assert client.get(f"/api/conversations/{cid}/views").json() == []
 
 

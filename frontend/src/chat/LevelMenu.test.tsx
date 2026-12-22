@@ -122,12 +122,13 @@ test.each([
   ['claude_cli', /^Who looks here: Claude Code’s own check/],
   ['codex_cli', /^Who looks here: Codex’s own sandbox and review.*only after it ran/],
   ['agy_cli', /^Who looks here: agy’s own check/],
+  ['copilot_cli', /^Who looks here: Copilot’s own check/],
 ] as const)(
   'a chat on %s run Native says who looks at Full auto - not at Full access, nor on another model',
   async (kind, said) => {
     const native = { kind, mode: 'native' } as Provider
     expect(whoLooks({ ...native, mode: 'session' })).toBeUndefined()
-    expect(whoLooks({ ...native, kind: 'copilot_cli' })).toBeUndefined()
+    expect(whoLooks({ ...native, kind: 'openai_compat' })).toBeUndefined()
     expect(whoLooks()).toBeUndefined()
     const own = whoLooks(native)
     const { rerender } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} ownCheck={own} />)

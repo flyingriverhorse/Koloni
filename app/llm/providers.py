@@ -86,7 +86,12 @@ MODES = {
 }
 # The way a new provider starts where it is not the kind's default (0.2.1): that default stays
 # what a saved row naming none, or one its kind no longer has, runs as (`mode_of`).
-NEW_MODES = {"claude_cli": "native", "codex_cli": "native", "agy_cli": "session"}
+NEW_MODES = {
+    "claude_cli": "native",
+    "codex_cli": "native",
+    "copilot_cli": "native",
+    "agy_cli": "session",
+}
 # What each kind may be told about its model server, with the value when nothing is said.
 COPILOT_TYPES = ("openai", "anthropic")
 MAX_TOKENS = 2_000_000
@@ -122,8 +127,8 @@ def mode_of(provider: Provider) -> str | None:
 
 def new_mode(kind: str, has_server: bool) -> str | None:
     """How a provider added now runs where none is named. On a model server of the user's own
-    Native is not the way: Claude Code's auto mode and Codex's review may not be there, and the
-    turn would stop. None for a kind that is not a CLI."""
+    Native is not the way: Claude Code's auto mode, Codex's review and Copilot's check may not be
+    there, and the turn would stop. None for a kind that is not a CLI."""
     modes = MODES.get(kind)
     if modes is None:
         return None
@@ -153,7 +158,8 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
         # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
-        "at Full auto, every step of its own: Codex's own sandbox and review look at it, KOLONİ "
+        "at Full auto, every step of its own: left to Codex's own sandbox and review (on Windows "
+        "its commands reach the internet unreviewed), KOLONİ "
         "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
         "told to Codex, not enforced, and the planted key is not looked for",
         "at Full access and where it only reads, commands its own allow rules cover, and plain "

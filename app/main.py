@@ -756,12 +756,17 @@ def serve(app: FastAPI, **options) -> None:
     """Run `app` with uvicorn (`options` are its `Config`'s), until the server exits.
     The server is one whose exit signal also ends the page's open streams (`closing_server`).
     After its shutdown the server raises that signal again, and a Ctrl+C (SIGINT) comes out as
-    `KeyboardInterrupt`: it ends here quietly, as uvicorn's own `run` ends it."""
+    `KeyboardInterrupt`: it ends here quietly, as uvicorn's own `run` ends it. A server that
+    ended because it could take no more connections exits with 1, once its shutdown ran."""
     import uvicorn
 
+    if sys.platform == "win32":  # (one broken connection ended the listening: `app.listening`)
+        options["loop"] = "app.listening:serving_loop"
     server = closing_server(uvicorn.Config(app, **options))
     with contextlib.suppress(KeyboardInterrupt):
         server.run()
+        if server.deaf:
+            sys.exit(1)
 
 
 def closing_server(config):
@@ -769,18 +774,38 @@ def closing_server(config):
     service) also sets the app's `closing`, where the page's /events stream ends
     (`app.api.events`): uvicorn waits for the open connections before the lifespan's shutdown,
     and that stream never ended by itself - every close took its whole graceful time, 5 s, and
-    said "Cancel N running task(s)"."""
+    said "Cancel N running task(s)". It ends the same way, `deaf`, once a socket it listens on
+    is closed under it (Windows' loop closes one whose accept fails): it says so, rather than
+    live on where nobody can reach it."""
     import uvicorn
 
     class ClosingServer(uvicorn.Server):
+        deaf = False
+
+        async def on_tick(self, counter: int) -> bool:
+            if sys.platform == "win32" and any(
+                sock.fileno() == -1 for server in self.servers for sock in server.sockets
+            ):
+                logging.getLogger(__name__).error(
+                    "KOLONİ can take no more connections (its listening socket broke): it closes. "
+                    "Start it again."
+                )
+                self.deaf = True
+                self._end_streams()
+                return True
+            return await super().on_tick(counter)
+
         def handle_exit(self, sig, frame) -> None:
+            self._end_streams()
+            super().handle_exit(sig, frame)
+
+        def _end_streams(self) -> None:
             closing = getattr(getattr(self.config.app, "state", None), "closing", None)
             if closing is not None:
                 try:  # (a signal's handler: the loop wakes for it)
                     asyncio.get_running_loop().call_soon_threadsafe(closing.set)
                 except RuntimeError:
                     closing.set()
-            super().handle_exit(sig, frame)
 
     return ClosingServer(config)
 

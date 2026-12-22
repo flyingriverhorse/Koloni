@@ -183,12 +183,12 @@ def test_a_kept_thread_is_asked_all_again_and_not_gone_on_in_as_another(codex, t
         run(codex(handshake="reviewer"), tmp_path, SECOND, session=kept)
 
 
-def test_only_codex_and_claude_code_run_native_are_on_a_check_of_their_own(tmp_path):
+def test_a_cli_run_native_is_on_a_check_of_its_own_but_agy(tmp_path):
     kinds = {
         ClaudeNativeClient: True,
         CodexNativeClient: True,
         CodexSessionClient: False,
-        CopilotNativeClient: False,
+        CopilotNativeClient: True,
         AgyClient: False,
     }
     assert {kind: kind(launcher=["x"]).own_check for kind in kinds} == kinds

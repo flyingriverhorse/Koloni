@@ -78,7 +78,7 @@ test.describe('a role run inside Claude Code', () => {
     // CLI); its card says what it costs.
     const label = panel.locator('#role-part-inside')
     await expect(label).toContainText(
-      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native (GitHub Copilot CLI’s is experimental).',
+      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native.',
     )
     await expect(label).toContainText('cheaper')
     await label.scrollIntoViewIfNeeded()
