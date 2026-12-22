@@ -765,12 +765,15 @@ for number, action in enumerate(flat(plan.get("script", []))):
         )
         after = None if "delete" in action else {"path": str(target), "content": content}
 
-        def write(target=target, content=content, gone="delete" in action) -> None:
+        # ("on_disk": it ends its lines its own way, say)
+        text = action.get("on_disk", content)
+
+        def write(target=target, text=text, gone="delete" in action) -> None:
             if gone:
                 target.unlink()
                 return
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content.encode("utf-8"))
+            target.write_bytes(text.encode("utf-8"))
 
         # (The keys 1.0.91 sends, measured 24 Oct 2026: no fileEdits.)
         request = {

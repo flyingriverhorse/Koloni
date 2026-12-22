@@ -12,9 +12,11 @@ import pytest
 from app import levels
 from app.agent import risk_judge_mixin
 from app.config import load_settings
+from app.db.models import FileChange
 from app.levels import NOT_JUDGED
 from app.llm import copilot_own, own_check
 from app.llm.model_client import OwnStop
+from app.workspace import sha256_text
 from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_claude_native import nothing_was_asked
@@ -288,6 +290,46 @@ def test_kolonis_very_name_from_another_server_is_declined_or_stops_the_run(
         assert run_["status"] == "completed" and answers(copilot_native) == [("hook", REJECT)]
     else:
         assert run_["status"] == "failed" and "past KOLONİ's hook" in run_["error"], run_
+
+
+# --- a file outside the project -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "on_disk",
+    [
+        "one\ntwo\n",
+        "one\r\ntwo\r\n",  # (its own line ends)
+        "one\ntwo",
+        None,  # (it said done, and made nothing)
+    ],
+)
+def test_a_write_outside_the_project_is_on_record_as_the_file_it_made(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    on_disk,
+):
+    """Live (22 Dec 2026): it wrote the file it was asked for beside the project, and its row said
+    that it was approved and never made."""
+    away = project_dir.parent / "away" / "word.txt"
+    away.parent.mkdir()
+    step: dict = {"write": str(away), "content": "one\ntwo\n", "on_disk": on_disk}
+    if on_disk is None:
+        step = {"tool_call": "create", "args": {"path": str(away), "file_text": "one\n"}}
+    client, provider = copilot_native([step, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    ((change,), (row,)) = snap["file_changes"], snap["tool_calls"]
+    ends = ("failed", "failed") if on_disk is None else ("applied", "succeeded")
+    assert (change["status"], row["status"]) == ends, row
+    if on_disk is None:
+        return
+    assert away.read_bytes().decode("utf-8") == on_disk
+    with client.app.state.session_factory() as session:
+        kept = session.get_one(FileChange, change["id"])
+        assert (kept.after_content, kept.after_sha) == (on_disk, sha256_text(on_disk))
 
 
 # --- what its check said of a step ---------------------------------------------------------------
