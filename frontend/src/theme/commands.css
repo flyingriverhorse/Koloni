@@ -3209,6 +3209,18 @@ fieldset.choice > label .choice-note {
   margin: 0;
 }
 
+.cli-setup-again {
+  margin-left: 20px;
+}
+
+.cli-setup-again summary {
+  cursor: pointer;
+}
+
+.cli-setup-again .cli-setup-do {
+  margin-left: 0;
+}
+
 .cli-setup-cmd {
   display: flex;
   flex-wrap: wrap;

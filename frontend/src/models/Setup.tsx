@@ -10,10 +10,11 @@ interface Step {
   done: boolean | null
   label: string
   detail?: string
-  /** What to do about it, and the command for it: only where it is not done. */
+  /** What to do about it, and the command for it; on a step that is done, how to do it again (`again` opens it). */
   todo?: string
   told?: RunCommand | null
   docs?: string
+  again?: string
 }
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   provider: Provider
   /** What was last read of the provider as saved: undefined while it is read, null where that failed. */
   avail?: Availability | null
+  /** `avail` is of the provider as it was before it was saved last: not said, the new one is being read. */
+  stale?: boolean
   onCheck?: () => Promise<void>
   /** What the form says now, saved or not. */
   executable: string
@@ -39,12 +42,21 @@ function installStep({ command, provider, avail, executable }: Props): Step {
   if (installed === null)
     return { done: null, label: 'Not known if installed', detail: unsaved ? AFTER_SAVE : undefined }
   if (installed) return { done: true, label: 'Installed', detail: `the ${command} command` }
+  if (provider.executable)
+    return {
+      done: false,
+      label: 'Not installed',
+      detail: 'nothing found at the path above',
+      todo: `Correct the path above and save, or clear it to use the ${command} command on PATH.`,
+    }
   return {
     done: false,
     label: 'Not installed',
     detail: `no ${command} command found`,
-    todo: 'Run this in your own terminal. Just installed it? Restart KOLONİ, or give its full path above.',
-    told: avail?.install,
+    ...(avail?.install && {
+      told: avail.install,
+      todo: 'Run this in your own terminal. Just installed it? Restart KOLONİ, or give its full path above.',
+    }),
     docs: 'Install docs',
   }
 }
@@ -54,28 +66,49 @@ const signedInAs = (kind: ProviderKind, signIn: SignIn, plan?: string | null) =>
   (kind === 'copilot_cli' ? 'on GitHub' : signIn === 'koloni' ? 'in this provider’s own folder' : 'your own sign-in') +
   (plan ? ` · ${plan}` : '')
 
+/** Whether the form has another sign-in than the saved one: whose it is, or a model server, which needs none (its
+ *  address is saved without the last slash). */
+const signInUnsaved = ({ provider, address, signIn, savedSignIn }: Props) =>
+  signIn !== savedSignIn || address.trim().replace(/\/+$/, '') !== (provider.base_url ?? '')
+
 /** Why it is not known whether the CLI is signed in. */
-function unknownWhy({ kind, command, avail, signIn, savedSignIn }: Props, installed: boolean | null) {
+function unknownWhy(props: Props, installed: boolean | null) {
+  const { kind, command, avail } = props
   if (kind === 'agy_cli') return 'KOLONİ cannot tell: agy has its own sign-in'
-  if (signIn !== savedSignIn) return AFTER_SAVE
+  if (signInUnsaved(props)) return AFTER_SAVE
   if (installed === false) return 'looked at once it is installed'
   return avail?.installed ? `${command} did not say` : undefined
 }
 
 /** What was read of the sign-in the form has: not of one from before it was changed (only its own folder has a `login`). */
-const readingOf = ({ avail, signIn, savedSignIn }: Props) =>
-  signIn === savedSignIn && (signIn === 'koloni') === !!avail?.login ? avail : null
+const readingOf = (props: Props) =>
+  !signInUnsaved(props) && (props.signIn === 'koloni') === !!props.avail?.login ? props.avail : null
 
 /** How to sign in: in the provider's own folder (`login`), or as the CLI always does. */
-const signInWith = (told: RunCommand, own: boolean) =>
-  `Run this in your own ${told.cmd ? 'PowerShell or Command Prompt' : 'terminal'}: it opens your browser to sign in${own ? ', once for this provider' : ''}.`
+function signInWith({ command, cmd }: RunCommand, own: boolean) {
+  const shell = cmd ? 'PowerShell or Command Prompt' : 'terminal'
+  if (!own) return `Run this in your own ${shell}: it opens your browser to sign in.`
+  const run = 'it opens your browser to sign in, once for this provider.'
+  // (On Windows the folder is set for the whole window; elsewhere for this one command.)
+  if (!command.startsWith('$env:')) return `Run this in your own ${shell}: ${run}`
+  return `Run this in a new terminal window (${cmd ? shell : 'PowerShell'}): ${run} Close that window afterwards: it stays on this provider’s folder.`
+}
 
 function signInStep(props: Props, installed: boolean | null): Step {
   const avail = installed ? readingOf(props) : null
-  if (avail?.signed_in)
-    return { done: true, label: 'Signed in', detail: signedInAs(props.kind, props.signIn, avail.plan) }
   const told = avail?.login ?? avail?.sign_in
   const how = told && { told, todo: signInWith(told, !!avail?.login), docs: 'Sign-in docs' }
+  if (avail?.signed_in)
+    return {
+      done: true,
+      label: 'Signed in',
+      detail: signedInAs(props.kind, props.signIn, avail.plan),
+      ...(how && {
+        ...how,
+        todo: `Your browser may still be on another account: switch it there first. ${how.todo}`,
+        again: 'To sign in again, or with another account',
+      }),
+    }
   if (avail?.signed_in === false) return { done: false, label: 'Not signed in', ...how }
   return {
     done: null,
@@ -85,10 +118,11 @@ function signInStep(props: Props, installed: boolean | null): Step {
   }
 }
 
-/** What the CLI needs, step by step. On a model server of the user's own nothing is signed in to. */
+/** What the CLI needs, step by step. On a model server of the user's own, once saved, nothing is signed in to. */
 function stepsOf(props: Props): Step[] {
   const install = installStep(props)
-  return props.address.trim() && props.kind !== 'agy_cli' ? [install] : [install, signInStep(props, install.done)]
+  const served = props.address.trim() && props.kind !== 'agy_cli' && !signInUnsaved(props)
+  return served ? [install] : [install, signInStep(props, install.done)]
 }
 
 /** A command for the user's own terminal: PowerShell's and Command Prompt's (which takes no $env:), where they differ. */
@@ -110,6 +144,21 @@ function Commands({ told }: { told: RunCommand }) {
   ))
 }
 
+/** What to do for a step, with the command for it, where there is one. */
+const StepDo = ({ step }: { step: Step }) => (
+  <div className="cli-setup-do">
+    <p>{step.todo}</p>
+    {step.told && (
+      <>
+        <Commands told={step.told} />
+        <a href={step.told.docs} target="_blank" rel="noreferrer">
+          {step.docs}
+        </a>
+      </>
+    )}
+  </div>
+)
+
 function StepRow({ step }: { step: Step }) {
   const [mark, look] = step.done ? ['✓', 'ok'] : step.done === null ? ['?', 'unknown'] : ['!', 'missing']
   return (
@@ -121,14 +170,13 @@ function StepRow({ step }: { step: Step }) {
         <span>{step.label}</span>
         {step.detail && <span className="muted cli-setup-detail">{step.detail}</span>}
       </div>
-      {step.told && (
-        <div className="cli-setup-do">
-          <p>{step.todo}</p>
-          <Commands told={step.told} />
-          <a href={step.told.docs} target="_blank" rel="noreferrer">
-            {step.docs}
-          </a>
-        </div>
+      {step.again ? (
+        <details className="cli-setup-again">
+          <summary>{step.again}</summary>
+          <StepDo step={step} />
+        </details>
+      ) : (
+        step.todo && <StepDo step={step} />
       )}
     </li>
   )
@@ -176,10 +224,10 @@ function SetupHead({ said, ready, open, onOpen }: HeadProps) {
  * all is done. KOLONİ runs none of it.
  */
 function SavedSetup(props: Props) {
-  const { avail, onCheck } = props
+  const { avail, stale, onCheck } = props
   const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
-  const reading = avail === undefined
+  const reading = stale || avail === undefined
   const steps = stepsOf(props)
   const ready = !reading && steps.every(step => step.done)
   async function check() {
@@ -190,9 +238,11 @@ function SavedSetup(props: Props) {
     await onCheck() // (never rejects: the form says what failed)
     setChecking(false)
   }
+  // (Said while it checks too: the count said again after it is heard, also where nothing changed.)
+  const said = reading ? 'looking…' : checking ? 'checking…' : countOf(steps)
   return (
     <section className="cli-setup provider-note" aria-label="Setup" tabIndex={-1}>
-      <SetupHead said={reading ? 'looking…' : countOf(steps)} ready={ready} open={open} onOpen={setOpen} />
+      <SetupHead said={said} ready={ready} open={open} onOpen={setOpen} />
       {!reading && (!ready || open) && (
         <>
           <ul>

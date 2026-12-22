@@ -52,6 +52,8 @@ type Setter<T> = (value: T) => void
 interface CliProps extends CopilotProps {
   kind: ProviderKind
   avail?: Availability | null
+  /** `avail` is of the provider before its last save: the new one is being read. */
+  stale?: boolean
   onCheck?: () => Promise<void>
   executable: string
   setExecutable: Setter<string>

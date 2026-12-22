@@ -30,7 +30,8 @@ It is on a CLI provider's **Connection** tab, and shown at once when you add one
 
 - **✓** is done: one line.
 - **!** is missing: what to do, the command to copy into your own terminal (on Windows, one for PowerShell and one
-  for Command Prompt where they differ) and a link to the vendor's docs.
+  for Command Prompt where they differ) and a link to the vendor's docs. Where nothing is found at the **Path to the
+  command** you saved, it says so and gives no install command: correct the path, or clear it.
 - **?** is not known: a change is not saved yet, or the CLI did not say. KOLONİ cannot
   tell agy's sign-in, so agy always has this row. On a model server of your own there is no sign-in row: none is used.
 
@@ -38,7 +39,12 @@ Once you ran the command, press **Check again**: KOLONİ looks for the CLI and a
 KOLONİ never runs the commands itself. Just installed the CLI and it still says **Not installed**? Restart KOLONİ, or
 give the command's full path in **Path to the command**.
 
-When all is done the box is one line, **✓ Ready**; click it to see the steps.
+On **Sign-in: Its own for KOLONİ** on Windows, run the sign-in command in a new terminal window and close that window
+afterwards: it stays on this provider's folder.
+
+When all is done the box is one line, **✓ Ready**; click it to see the steps. On **Its own for KOLONİ** the signed-in
+step then has **To sign in again, or with another account**, with the same command. Your browser may still be on
+another account - with several, look which one it is on before you run the command.
 
 When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. (An error
 that says the command was not found has no such button yet: open the provider on the Models page.)
@@ -75,7 +81,7 @@ Under **How it runs** the Models page says both ways side by side:
 |---|---|---|---|
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
-| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed with its older sandbox, not in Windows' own) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
+| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed in its older sandbox, not in [Windows' own](#codex), which **Sign-in: Its own for KOLONİ** uses on an up-to-date Windows 11) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
 | Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall): a command can read any file and reach the internet unless that check refuses it. KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 

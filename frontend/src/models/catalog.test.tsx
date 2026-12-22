@@ -272,6 +272,9 @@ test('Setup: agy’s sign-in is one KOLONİ cannot tell; on a model server of yo
   await onConnection()
   await screen.findByRole('button', { name: 'Ready' })
   expect(within(setup()).getByRole('status')).toHaveTextContent('1 of 1 done')
+  // (An address is saved without its last slash: typed with one, it is still the saved one.)
+  await userEvent.type(screen.getByLabelText('Model server address'), '/')
+  expect(within(setup()).getByRole('status')).toHaveTextContent('1 of 1 done')
 })
 
 test('Setup: a path or a sign-in changed and not saved is not known, whatever the saved one is', async () => {
@@ -395,8 +398,9 @@ test('Setup: a provider with its own sign-in folder says how to log in there; Ch
   const h = open(told({ signed_in: false, sign_in: login, login }), vi.fn(), ownFolder)
   await onConnection()
   await waitFor(() => expect(setup()).toHaveTextContent('Not signed in'))
+  // (The folder stays set in that window.)
   expect(setup()).toHaveTextContent(
-    'Run this in your own PowerShell or Command Prompt: it opens your browser to sign in, once for this provider.',
+    'Run this in a new terminal window (PowerShell or Command Prompt): it opens your browser to sign in, once for this provider. Close that window afterwards',
   )
   expect(setup()).toHaveTextContent(`PowerShell${login.command}`)
   expect(setup()).toHaveTextContent('Command Promptset "CODEX_HOME=C:\\koloni\\runtime\\cli-homes\\c1" codex login')
@@ -413,15 +417,20 @@ test('Setup: a provider with its own sign-in folder says how to log in there; Ch
   const again = screen.getByRole('button', { name: 'Check again' })
   await userEvent.click(again)
   expect(again).toHaveTextContent('Checking…')
+  // (Said, so that the count said after it is heard also where it is the same.)
+  expect(within(setup()).getAllByRole('status')[0]).toHaveTextContent('checking…')
   expect(again).toBeEnabled() // (`disabled` would lose the focus in a browser)
   await userEvent.click(again)
   expect(h.onAvailability).toHaveBeenCalledTimes(2)
   await act(async () => answer(told({ login })))
   expect(await screen.findByRole('button', { name: 'Ready' })).toHaveAttribute('aria-expanded', 'true')
   expect(setup()).toHaveTextContent('Signed inin this provider’s own folder')
-  // (Done, its command is not shown any more.)
-  expect(setup()).not.toHaveTextContent('codex login')
   expect(screen.getByRole('button', { name: 'Check again' })).toHaveFocus()
+  // Done, its command is folded: for another account, or to sign in again.
+  expect(within(setup()).getByText(login.command)).not.toBeVisible()
+  await userEvent.click(within(setup()).getByText('To sign in again, or with another account'))
+  expect(within(setup()).getByText(login.command)).toBeVisible()
+  expect(setup()).toHaveTextContent('Your browser may still be on another account')
 })
 
 test('Setup: a sign-in in its own folder that is not known keeps its command, and is not said to be missing', async () => {
@@ -431,6 +440,79 @@ test('Setup: a sign-in in its own folder that is not known keeps its command, an
   await waitFor(() => expect(setup()).toHaveTextContent('?Not known if signed incodex did not say'))
   expect(setup()).toHaveTextContent('If it is not: Run this in your own terminal')
   expect(setup()).toHaveTextContent(login.command)
+})
+
+/** An answer that is given when the test says so. */
+function later() {
+  let answer = (_: Availability) => {}
+  const promise = new Promise<Availability>(done => (answer = done))
+  return { promise, answer: (value: Availability) => act(async () => answer(value)) }
+}
+
+/** The page at a provider's Setup, drawn again as the provider is after a save. */
+function atSetup(first: Provider, onAvailability: (id: string) => Promise<Availability>) {
+  const page = (provider: Provider) => (
+    <ModelsPage
+      providers={[provider]}
+      picked="setup:c1"
+      onCreate={vi.fn()}
+      onSave={vi.fn()}
+      onDelete={vi.fn()}
+      onTest={vi.fn()}
+      onAvailability={onAvailability}
+    />
+  )
+  const { rerender } = render(page(first))
+  return (saved: Partial<Provider>) => rerender(page({ ...first, updated_at: 'later', ...saved }))
+}
+const said = () => within(setup()).getAllByRole('status')[0].textContent
+
+test('Setup: once saved, the reading from before is not shown as the new one’s', async () => {
+  const second = later()
+  const save = atSetup(codex, vi.fn().mockResolvedValueOnce(told()).mockReturnValue(second.promise))
+  await screen.findByRole('button', { name: 'Ready' })
+  await userEvent.selectOptions(screen.getByLabelText('Sign-in'), 'koloni')
+  save({ options: ownFolder.options })
+  expect(said()).toBe('looking…')
+  expect(setup()).not.toHaveTextContent('did not say')
+  await second.answer(told({ signed_in: false }))
+  expect(said()).toBe('1 of 2 done · 1 not known') // (told of no folder of its own: not that sign-in's)
+})
+
+test('Setup: an older reading that answers last is dropped', async () => {
+  const [first, second] = [later(), later()]
+  const save = atSetup(codex, vi.fn().mockReturnValueOnce(first.promise).mockReturnValue(second.promise))
+  await userEvent.type(screen.getByLabelText('Path to the command'), 'C:/wrong.exe')
+  save({ executable: 'C:/wrong.exe' })
+  await first.answer(told())
+  expect(said()).toBe('looking…')
+  await second.answer(notInstalled())
+  expect(setup()).toHaveTextContent('Not installed')
+  cleanup()
+  const [third, fourth] = [later(), later()]
+  const again = atSetup(codex, vi.fn().mockReturnValueOnce(third.promise).mockReturnValue(fourth.promise))
+  await userEvent.type(screen.getByLabelText('Path to the command'), 'C:/wrong.exe')
+  again({ executable: 'C:/wrong.exe' })
+  await fourth.answer(notInstalled())
+  await third.answer(told())
+  expect(setup()).toHaveTextContent('Not installed')
+  expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull()
+})
+
+test('Setup: a model server typed and not saved does not make it Ready', async () => {
+  atSetup(codex, vi.fn().mockResolvedValue(told({ signed_in: false })))
+  await screen.findByText('Not signed in')
+  await userEvent.type(screen.getByLabelText('Model server address'), 'h')
+  expect(said()).toBe('1 of 2 done · 1 not known')
+  expect(setup()).toHaveTextContent('?Not known if signed inlooked at once you save')
+})
+
+test('Setup: a saved path with nothing at it says that, and offers no installer', async () => {
+  atSetup({ ...codex, executable: 'C:/wrong.exe' }, vi.fn().mockResolvedValue(notInstalled()))
+  await screen.findByText('Not installed')
+  expect(setup()).toHaveTextContent('nothing found at the path aboveCorrect the path above and save, or clear it')
+  expect(setup()).not.toHaveTextContent('npm install')
+  expect(within(setup()).queryByRole('link')).toBeNull()
 })
 
 test('Setup: a chat’s Open Setup opens the provider on its Connection, at the box', async () => {

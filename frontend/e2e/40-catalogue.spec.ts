@@ -52,11 +52,12 @@ test('Fill from catalogue proposes the known models, marks each, and they are ke
 }) => {
   await openFreshConversation(page)
   await openProvider(page, 'Catalogue Codex')
-  // Not installed: the vendor's command to run in your own terminal, and its docs (on Connection).
+  // Nothing at the path it was given: said so on Connection, and no installer offered for a wrong path.
   await page.getByRole('tab', { name: 'Connection' }).click()
   const card = page.getByRole('region', { name: 'Setup' })
   await expect(card).toContainText('Not installed')
-  await expect(card.getByRole('link', { name: 'Install docs' })).toHaveAttribute('href', /^https:\/\//)
+  await expect(card).toContainText('nothing found at the path above')
+  await expect(card.getByRole('link', { name: 'Install docs' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Models' }).click()
   await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
   await expect(page.locator('.provider-dialog .model-name-text').first()).toHaveText('gpt-6-astra')

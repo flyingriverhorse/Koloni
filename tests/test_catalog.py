@@ -106,7 +106,9 @@ def test_a_cli_that_is_not_signed_in_says_how_to_sign_in(client, tmp_path):
         json={"name": "Codex", "kind": "codex_cli", "executable": cli},
     ).json()
     told = client.get(f"/api/providers/{made['id']}/availability").json()
-    assert told["signed_in"] is False and told["sign_in"]["command"] == "codex login"
+    # (the program it was given, not the `codex` on PATH)
+    command = told["sign_in"]["command"]
+    assert told["signed_in"] is False and cli in command and command.endswith(" login"), command
     assert told["sign_in"]["docs"].startswith("https://")
     assert all(m["state"] == "unusable" and m["why"] == "not signed in" for m in told["models"])
 

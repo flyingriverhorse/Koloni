@@ -29,6 +29,8 @@ test('an answer that failed as its CLI is not signed in opens that CLI’s Setup
     ['other', {}],
     ['signed_out', { kind: 'anthropic' }],
     ['signed_out', { base_url: 'http://127.0.0.1:8080/v1' }],
+    // (One KOLONİ no longer runs: its window has no Setup.)
+    ['signed_out', { off_why: 'Qoder is no longer supported' }],
   ] as const) {
     cleanup()
     failed(failure, over)

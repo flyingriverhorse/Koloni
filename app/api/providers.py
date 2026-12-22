@@ -229,10 +229,10 @@ async def _copilot_signed_in(provider: Provider) -> bool | None:
     return told["isAuthenticated"]
 
 
-def _login(kind: str, executable: str | None, home: Path) -> dict:
+def _login(kind: str, executable: str | None, home: Path | None) -> dict:
     """The CLI's own sign-in command (catalog.json's) for the user's PowerShell and for
-    cmd.exe (for sh off Windows), with the provider's sign-in folder set first: its login lands
-    there, and KOLONİ never sees it."""
+    cmd.exe (for sh off Windows), with the provider's sign-in folder (`home`; None: the user's own
+    sign-in) set first: its login lands there, and KOLONİ never sees it."""
 
     def quoted(text: str) -> str:
         # PowerShell takes the curly single quotes for one too (U+2018-U+201B).
@@ -244,14 +244,16 @@ def _login(kind: str, executable: str | None, home: Path) -> dict:
     variable = HOMES[CLI_COMMANDS[kind]]
     if sys.platform != "win32":
         command = f"{shlex.quote(executable) if executable else first} {rest}"
-        return {"command": f"{variable}={shlex.quote(str(home))} {command}", "docs": told["docs"]}
+        there = f"{variable}={shlex.quote(str(home))} " if home else ""
+        return {"command": f"{there}{command}", "docs": told["docs"]}
     command = f"& {quoted(executable)} {rest}" if executable else f"{first} {rest}"
-    login = {"command": f"$env:{variable}={quoted(str(home))}; {command}", "docs": told["docs"]}
+    there = f"$env:{variable}={quoted(str(home))}; " if home else ""
+    login = {"command": f"{there}{command}", "docs": told["docs"]}
     # cmd.exe cannot quote a '"', expands a '%' even in quotes, and runs each pasted line: no
     # cmd form for such a path.
-    if not re.search(r'["%\r\n]', f"{executable or ''}{home}"):
+    if not re.search(r'["%\r\n]', f"{executable or ''}{home or ''}"):
         command = f'"{executable}" {rest}' if executable else f"{first} {rest}"
-        login["cmd"] = f'set "{variable}={home}"\n{command}'
+        login["cmd"] = f'set "{variable}={home}"\n{command}' if home else command
     return login
 
 
@@ -904,7 +906,12 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
             # Its own folder's login, in the user's own terminal.
             told["login"] = _login(kind, provider.executable, home)
         if told["signed_in"] is False:
-            told["sign_in"] = told.get("login") or catalog.sign_in(kind)
+            told["sign_in"] = told.get("login") or (
+                # A path of the user's own: that program's, not the one on PATH.
+                _login(kind, provider.executable, None)
+                if provider.executable and kind in catalog.STATUS
+                else catalog.sign_in(kind)
+            )
             why = "not signed in"
     return why
 

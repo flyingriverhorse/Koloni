@@ -67,6 +67,8 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   unkept?: string | null
   /** Whether each of its models can be used now, as the page read it: undefined while it is read, null where that failed. */
   avail?: Availability | null
+  /** `avail` is of the provider before its last save: the new one is being read. */
+  stale?: boolean
   /** Reads that again; runs no model. */
   onCheck?: () => Promise<void>
   /** What each model was used for in the last 30 days, every provider's; undefined while read, null where that failed. */
@@ -167,6 +169,7 @@ export function ProviderEditor({
   onFill,
   onFillNew,
   avail,
+  stale,
   onCheck,
   used,
   onFacts,
@@ -548,6 +551,7 @@ export function ProviderEditor({
           kind={kind}
           provider={provider}
           avail={avail}
+          stale={stale}
           onCheck={onCheck && (() => run(onCheck))}
           executable={executable}
           setExecutable={setExecutable}

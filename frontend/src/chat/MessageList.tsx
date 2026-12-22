@@ -164,7 +164,9 @@ function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSet
  * shortcut: a CLI that is not installed has no class of failure on record (`tiers_mixin._why`: an OwnStop keeps none); offer it there too once it has.
  */
 const setupOf = (failed: Pick<Agent, 'failure'>, provider?: Provider) =>
-  failed.failure === 'signed_out' && provider && isCli(provider.kind) && !provider.base_url ? provider.id : undefined
+  failed.failure === 'signed_out' && provider && isCli(provider.kind) && !provider.base_url && !provider.off_why
+    ? provider.id
+    : undefined
 
 /** What to say under a turn once its run has ended without completing: its title and why. */
 function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice | null {
