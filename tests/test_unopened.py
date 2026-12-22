@@ -44,8 +44,13 @@ def shut():
         else:
             path.chmod(0)
         closed.append(path)
-        with pytest.raises(PermissionError):
+        try:
             os.listdir(path) if path.is_dir() else path.read_bytes()
+        except PermissionError:
+            return
+        if sys.platform == "win32":  # (GitHub's runner: an admin with the backup privilege on)
+            pytest.skip("this account opens what it is denied")
+        pytest.fail(f"{path} still opens")
 
     def back():
         while closed:
