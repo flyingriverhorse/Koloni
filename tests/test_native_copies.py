@@ -16,8 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH, GIT_UNREAD
+from app.agent import ALONGSIDE, GIT_ON_BRANCH, GIT_UNREAD
 from app.agent.approvals_mixin import HELD_NOW
+from app.agent.ctx import ASKED_OUTSIDE
 from app.agent.words import linked_words
 from app.config import REPO_ROOT, load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
@@ -125,6 +126,7 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     assert seen["git_ceiling"] == str(tree.parent.parent)
     assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
     assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) + GIT_UNREAD in seen["stdin"]
+    assert ALONGSIDE + ASKED_OUTSIDE in seen["stdin"]
     argv = seen["argv"]
     # the folders the worktree shares with the project, by where they really are
     assert [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"] == [

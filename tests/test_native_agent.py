@@ -466,11 +466,10 @@ def test_migration_0007_and_back(tmp_path):
 def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
     native_app, wait_run, project_dir
 ):
-    # Codex does not wait to be watched: by the time its change is seen the file is
-    # already new. The old content comes from what KOLONİ read before it started, and
-    # a second change to the same file is diffed against the first.
-    # (Each change must be looked at before the next write to its file: if it is not, the
-    # two are one change. A busy machine took more than 0.4 s, so the pause there is long.)
+    # By the time Codex's change is seen the file is already new: the old content is what
+    # KOLONİ read before it started, and a second change is diffed against the first.
+    # (Each is looked at before the next write to its file, or the two are one change: a long
+    # pause there. One look that finds both files' changes puts them down by name: sorted.)
     client, provider, _ = native_app(
         [
             {"write": "hello.py", "content": "print('hello')\n"},
@@ -484,9 +483,7 @@ def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
     )
     cid, run_id = start(client, project_dir, provider)
     changes = wait_run(client, cid, run_id)["file_changes"]
-    # (By file: one look that finds both files' changes puts them down by name.)
-    first, second = [c for c in changes if c["path"] == "hello.py"]
-    created, edited = [c for c in changes if c["path"] == "brand_new.py"]
+    created, edited, first, second = sorted(changes, key=lambda c: c["path"])
     assert "-print('hi')" in first["diff"] and "+print('hello')" in first["diff"]
     assert "-print('hello')" in second["diff"] and "+print('hello, world')" in second["diff"]
     assert (created["kind"], edited["kind"]) == ("create", "modify")

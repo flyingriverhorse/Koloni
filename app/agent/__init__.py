@@ -99,6 +99,7 @@ from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
+    ASKED_OUTSIDE,
     GIT_JUDGED,
     GIT_ON_BRANCH,
     GIT_UNREAD,
@@ -528,8 +529,7 @@ ALONGSIDE = (
     "pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this "
     "machine. A server or test you start listens on a free port, never a fixed one."
 )
-# Its {git}: a copy has no `.git`. A branch's worktree has the user's repository - what an agent
-# runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`).
+# Its {git}: a copy has no `.git`. (A branch's worktree: `GIT_ON_BRANCH`.)
 NO_GIT = "git does not work in the copy."
 # Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
@@ -1827,7 +1827,7 @@ class AgentRunner(
                 )[bool(copy and copy.branch)][not mine],
                 taken=taken,
                 git=said_of_git,
-                alongside=ALONGSIDE,
+                alongside=ALONGSIDE + (ASKED_OUTSIDE if ctx.own_check else ""),
                 folders=linked_words(ctx.own_check, bool(copy and copy.links)),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
