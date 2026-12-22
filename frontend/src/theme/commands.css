@@ -1824,20 +1824,22 @@ fieldset.choice > label .choice-note {
   overflow-x: auto;
 }
 
-/* A narrow window: what is open lies over the cards, which stay where they are under it. */
-@media (max-width: 1100px) {
+/* A narrow window, no room for one column of cards beside it: what is open takes their place. They keep theirs, and
+   how far they were scrolled, unseen and out of the Tab order until it is closed. */
+@media (max-width: 860px) {
   .paged > .agents-page {
     position: relative;
   }
 
+  .paged > .agents-page:has(> .role-panel) > .agents-roles {
+    visibility: hidden;
+  }
+
   .paged > .agents-page > .role-panel {
     position: absolute;
-    z-index: 3;
-    top: 0;
-    right: 32px;
-    width: min(440px, calc(100% - 64px));
+    inset: 0 32px auto;
+    width: auto;
     margin-inline: 0;
-    box-shadow: var(--shadow-lg);
   }
 }
 

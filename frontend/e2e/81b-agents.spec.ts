@@ -145,14 +145,15 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await cutLines(page)).toEqual([])
     expect(await pageScrollsSideways(page)).toBe(false)
     await shot(page, `81b-kind-1280-${theme}`)
-    // Narrower: the role lies over the cards, whole in the window; closed, the focus is on its card again.
+    // Narrower: still beside the cards, then in their place; whole in the window. Closed, the focus is on its card again.
     for (const width of [1100, 700]) {
       await page.setViewportSize({ width, height: 800 })
       await expect(panel).toBeInViewport({ ratio: 1 })
       expect(await cutLines(page)).toEqual([])
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await page.locator('.agents-page').evaluate(p => p.scrollWidth <= p.clientWidth)).toBe(true)
-      await shot(page, `81b-over-${width}-${theme}`)
+      await expect(library).toBeVisible({ visible: width > 860 })
+      await shot(page, `81b-narrow-${width}-${theme}`)
     }
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()

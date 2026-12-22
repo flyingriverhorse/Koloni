@@ -1,7 +1,7 @@
 import { type CSSProperties, type DragEvent, useState } from 'react'
 import type { Category, Colour, Role } from '../api/types'
 import { fold } from '../shell/fold'
-import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf } from './chart'
+import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, openerId } from './chart'
 
 /** What changes the roles' categories (the store's methods, by their names). Each throws ApiError. */
 export interface CategoryActions {
@@ -100,9 +100,6 @@ interface Props {
   actions?: CategoryActions
   act: (work: Promise<void> | undefined) => void
 }
-
-/** What opens a role - its card's button, the Orchestrator's Open: the focus goes back to it as the role is closed. */
-export const openerId = (roleId: string) => `role-open-${roleId}`
 
 /** A role's card: all of it opens the role, but its grip and its switch (both beside the button, over its reach). */
 function RoleCard({

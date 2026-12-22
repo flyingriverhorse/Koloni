@@ -56,8 +56,8 @@ category** is under the last one.
 
 ## A role's panel
 
-Click a role's card to open its panel on the right, with the cards beside it; in a window of 1100 px or
-narrower the panel lies over the cards. **×** or Esc closes it (Esc not while you edit the role: **Cancel**
+Click a role's card to open its panel on the right, with the cards beside it; in a window of 860 px or
+narrower the panel takes their place until you close it. **×** or Esc closes it (Esc not while you edit the role: **Cancel**
 does). It has four tabs:
 
 - **Overview**: its category, what it may do, and its **Model** as four answers:

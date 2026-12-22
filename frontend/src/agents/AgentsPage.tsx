@@ -22,10 +22,10 @@ import {
   type Tier,
 } from '../api/types'
 import { ORCHESTRATOR } from './agentStatus'
-import { drawn, kindName, lastLine } from './chart'
+import { drawn, kindName, lastLine, openerId } from './chart'
 import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
 import { type Part, type RoleChange, RolePanel } from './RolePanel'
-import { Avatar, type CategoryActions, openerId, RoleLibrary } from './RoleLibrary'
+import { Avatar, type CategoryActions, RoleLibrary } from './RoleLibrary'
 import { EXPERT_TOOLS } from './roleTools'
 import { HistoryTab } from './HistoryTab'
 import { RecordTable } from './RecordTable'
