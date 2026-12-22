@@ -14,8 +14,6 @@ approval as any plan's does (`_take_plan`)."""
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from app.teams.team import reads_only
-
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
@@ -100,19 +98,15 @@ def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> list[dict
     return schemas if tools is None else [s for s in schemas if s["function"]["name"] in tools]
 
 
-def _unheld(runner: "AgentRunner", child: "Ctx", provider, tools: tuple[str, ...]) -> bool:
-    """Whether the candidate's CLI cannot be held to reading with `tools`. A CLI at work with tools
+def _unheld(runner: "AgentRunner", child: "Ctx", provider) -> bool:
+    """Whether the candidate's CLI cannot be held to reading. A CLI at work with tools
     of its own (`_cannot_be_held`) is held as a read-only role is on it: started read-only
     (`team.reads_only`: Codex's sandbox, Copilot's view tool, agy reading), or asking KOLONİ before
     each tool of its own (`asks`: Claude Code, native agy) - its writes and commands then refused
     by the role it has here (`_approve`), which writes nothing and runs nothing. Fails closed for a
-    client that is no such CLI (only its provider says so) or one that does neither."""
-    from app.agent.cards import _unasked  # (as `_native_refused` reads a CLI)
-
+    client that is no such CLI (only its provider says so)."""
     model = child.model
-    if not runner._cannot_be_held(model, provider):
-        return False
-    return not getattr(model, "native", False) or _unasked(model) and not reads_only(model, tools)
+    return runner._cannot_be_held(model, provider) and not getattr(model, "native", False)
 
 
 def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
@@ -133,7 +127,7 @@ def held(runner: "AgentRunner", child: "Ctx") -> tuple["Ctx", str | None]:
     with runner._factory() as session:
         provider = session.get(Provider, child.provider_id or "")
     tools = tuple(tool for tool in child.tools if tool in (*PLAN_TOOLS, *WEB_READS))
-    if _unheld(runner, child, provider, tools):
+    if _unheld(runner, child, provider):
         return child, CLI_CANNOT.format(provider=child.provider or "its CLI")
     child = runner._ctxs[child.agent_id] = replace(child, tools=tools, mcp=())
     runner._set_agent(child.cid, child.agent_id, mcp=[])

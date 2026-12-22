@@ -14,6 +14,7 @@ import pytest
 from app.agent import candidates_plans
 from app.agent.ctx import Ctx
 from app.db.models import Role
+from tests.fakes import ScriptedModel
 from tests.kept_helpers import clis, on  # noqa: F401  (a fixture)
 from tests.test_background_spawn import tool_result
 from tests.test_candidates_chat import chat, sent
@@ -124,11 +125,11 @@ def test_a_cli_koloni_cannot_hold_says_where_to_open_the_candidate(make_client):
     runner = client.app.state.runner
     runner.__dict__.setdefault("_plans_turns", set()).add("r")
     child = Ctx("r", "c", ".", "cand", "Coder", ("read_file",), 1, parent_id="lead")
-
-    class Unasked:  # (a CLI at work with tools of its own that neither asks nor starts read-only)
-        native, asks, reads, starts_read_only = True, False, False, False
-
-    child = replace(child, model=Unasked(), provider="Some CLI")
+    # (a CLI at work with tools of its own by its provider's word alone: its client says nothing)
+    said = client.post(
+        "/api/providers", json={"name": "Some CLI", "kind": "codex_cli", "mode": "native"}
+    ).json()
+    child = replace(child, model=ScriptedModel([]), provider="Some CLI", provider_id=said["id"])
     _child, why = candidates_plans.held(runner, child)
     assert why == (
         "Some CLI cannot be held to reading as a plan's candidate: its own tools neither ask "

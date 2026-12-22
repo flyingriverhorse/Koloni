@@ -120,7 +120,8 @@ def _reached(given: object, port: int | None, key: str = "") -> tuple[str, list[
     """What a CLI's tool that is no command, write or read of a file is handed that KOLONİ's limits
     read, at any depth: the command lines (`command`, `CommandLine`), and the addresses with
     KOLONİ's own `port` - None: every address, those inside a text too (its Monitor's).
-    shortcut: no prose (a sub-agent's prompt), no code, no path; docs/reference/known-limits.md
+    shortcut: no prose (a sub-agent's prompt), no code, no path, no `query` (a tool of the user's
+    own MCP servers may fetch the address it is given as one); docs/reference/known-limits.md
     says so. Read a tool's own argument once one is seen to pass a limit by it."""
     if isinstance(given, (dict, list)):
         pairs = given.items() if isinstance(given, dict) else ((key, one) for one in given)
