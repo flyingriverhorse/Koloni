@@ -552,6 +552,8 @@ def test_it_is_told_kolonis_limits(native_app, wait_run, project_dir, settings_e
     for one in (str(Path(settings.runtime_root).resolve()), str(REPO_ROOT), str(settings.port)):
         assert one in said
     assert ("switched web access off" in said) == (not web)
+    # (no git here, so no git tool: nothing of who commits)
+    assert codex_own.NO_COMMIT_IN_PROJECT not in said and codex_own.NO_COMMIT_ON_BRANCH not in said
     assert "KOLONİ's judge decides" not in said and "put to KOLONİ's judge" not in said
 
 
@@ -594,3 +596,28 @@ def test_a_command_that_ran_in_its_read_only_sandbox_is_not_let_out_and_keeps_it
     asks = {"tool_use_id": "i", "tool_name": "Bash", "input": {"command": "x", "reason": "retry"}}
     leave = codex_own.leave(codex_own.READS, asks, None, on_item, first=False)  # type: ignore[arg-type]
     assert asyncio.run(leave)["message"] == codex_own.KEPT_IN and seen == []
+
+
+@pytest.mark.parametrize("level", ["full_auto", FULL])
+@pytest.mark.parametrize("where", ["project", "copy"])
+def test_it_is_told_who_commits_where_its_sandbox_keeps_git_closed(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+    where,
+    level,
+):
+    git_project(project_dir, monkeypatch)
+    copy = where == "copy"
+    client, provider, _ = native_app([{"say": "done"}], default_steps=LEAD if copy else ())
+    if copy:
+        cid, run_id = in_a_copy(client, project_dir, provider, mode=level)
+    else:
+        cid, run_id = start(client, project_dir, provider, level)
+    wait_run(client, cid, run_id)
+    told = native_app.record()["stdin"]
+    said = json.loads(told[told.index('{"instructions"') :])["instructions"]
+    words = (codex_own.NO_COMMIT_IN_PROJECT, codex_own.NO_COMMIT_ON_BRANCH)
+    expected = [words[copy]] if level == "full_auto" else []
+    assert [one for one in words if one in said] == expected, said

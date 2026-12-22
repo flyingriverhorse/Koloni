@@ -14,7 +14,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
@@ -26,6 +26,7 @@ from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
 from app.db.models import Agent, Command, FileChange, now
 from app.judge import risk_judge
 from app.judge.masking import masked
+from app.llm import told_changes
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CLAUDE_WRITES
 from app.shapes.serialize import command_event, command_out, file_change_out
@@ -74,6 +75,18 @@ CHANGED_UNDER_YOU = (
 
 OBSERVED_RESULT_CHARS = 4000
 MAX_CHANGES_PER_LOOK = 200
+
+
+def _kept(said: str) -> str:
+    """What a CLI's own tool answered, as it is kept on record: its start and, where that is not
+    all, KOLONİ's word that it is not - a later answer's model, sent the record, would else take
+    the CLI's whole reading of a file for one cut off there."""
+    if len(said) <= OBSERVED_RESULT_CHARS:
+        return said
+    return (
+        f"{said[:OBSERVED_RESULT_CHARS]}\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} "
+        "characters here; the agent was given all of it then]"
+    )
 
 
 def _within(target: Path, root: Path) -> str | None:
@@ -582,7 +595,7 @@ class ObserveMixin:
                 watch.subs[use_id],
                 ended_at=now(),
                 status=ended.get(str(item.get("status")), "interrupted"),
-                result=str(item.get("text") or "")[:OBSERVED_RESULT_CHARS],
+                result=_kept(str(item.get("text") or "")),
             )
 
     def _observe_other_end(
@@ -608,7 +621,7 @@ class ObserveMixin:
             call_id,
             ended_at=now(),
             status="interrupted" if ended else "failed" if failed else "succeeded",
-            result=NEVER_ENDED if ended else looked + said[:OBSERVED_RESULT_CHARS],
+            result=NEVER_ENDED if ended else looked + _kept(said),
         )
         if not (ended or failed) and name in IMAGE_LOOKS and watch.transcript is not None:
             given, under = _as_dict(item.get("arguments")), watch.under(use_id)
@@ -629,6 +642,7 @@ class ObserveMixin:
             await self._observe_command(ctx, transcript, watch, phase, item)
         elif kind == "file_change" and phase == "completed":
             await self._observe_changes(ctx, transcript, watch, item)
+            await self._mark_told(ctx, watch, item)
         elif kind == "mcp_tool_call" and phase == "completed":
             self._observe_mcp(ctx, transcript, watch, item, under)
         elif kind == "web_search" and phase == "completed":
@@ -676,7 +690,7 @@ class ObserveMixin:
                 name[:64],
                 _as_dict(item.get("arguments")),
                 "denied",
-                why[:OBSERVED_RESULT_CHARS],
+                _kept(why),
                 parent=under,
             )
             return
@@ -711,9 +725,7 @@ class ObserveMixin:
         # its hook.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
         unasked += f"{item['looked']}\n" if item.get("looked") else ""
-        result = (
-            unasked + (f"error: {reason}" if failed and reason else said)[:OBSERVED_RESULT_CHARS]
-        )
+        result = unasked + _kept(f"error: {reason}" if failed and reason else said)
         call_id = self._note(
             ctx,
             transcript,
@@ -929,6 +941,49 @@ class ObserveMixin:
                 f"changed by the CLI{looked}: {relative} ({why})",
                 parent=under,
             )
+
+    async def _mark_told(self: "AgentRunner", ctx: Ctx, watch: "_Watch", item: dict) -> None:
+        """Of the changes the looks found in the files this step of the CLI's names, those that are
+        exactly what the CLI said it wrote (`told_changes`) are marked as its own to the last line
+        (`TOLD`): the git tool's stage with `own` takes them. Any other stays as it was seen - it
+        can hold the user's own save. Not in a copy: its branch is committed whole."""
+        if watch.copy is not None or item.get("status") == "failed":
+            return
+        root, use_id = watch.view.root.resolve(), str(item.get("id") or "")
+        for n, change in enumerate(item.get("changes") or []):
+            relative = _within(root / str(change.get("path")), root)
+            if relative is None or change.get("said") is None:
+                continue
+            # (each file of a patch is asked about under an id of its own: `_permit`)
+            asked = next((one for one in (use_id, f"{use_id}:{n}") if one in watch.over), None)
+            if asked is not None:
+                change = {**change, "on": watch.over.pop(asked)}
+            said = watch.told.setdefault(relative, [])
+            said.append(change)
+            del said[: -told_changes.MOST_SAID]
+            await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+
+    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> None:
+        """`_mark_told` of one file: its newest change alone, against what the CLI said
+        (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
+        give the same text. Blocking."""
+        with self._factory() as session:
+            row = session.scalar(
+                select(FileChange)
+                .where(
+                    FileChange.run_id == ctx.run_id,
+                    FileChange.agent_id == ctx.agent_id,
+                    FileChange.path == relative,
+                    FileChange.status == "applied",
+                )
+                .order_by(FileChange.created_at.desc(), literal_column("file_changes.rowid").desc())
+                .limit(1)
+            )
+            if row is None or row.origin != "cli" or row.kind == "delete":
+                return
+            if told_changes.is_told(row.before_content, row.after_content, said):
+                row.origin = told_changes.TOLD
+                session.commit()
 
     async def _changed_in_project(
         self: "AgentRunner",

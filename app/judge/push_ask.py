@@ -652,6 +652,98 @@ def _plain(name: str) -> bool:
     )
 
 
+# The branches a push goes to only where the user names them, by any case.
+PROTECTED = frozenset({"main", "master"})
+# Which branch or tag KOLONİ pushes by its name (`name_why`): letters of any language as `_plain`'s
+# Latin ones are, digits, "." "_" "-" "/" - one not all Latin is shown quoted (`shown_name`). The
+# scripts Unicode recommends for names (UAX #31, table 5), each by the word its letters' own names
+# start with; of the others some letters are drawn as a sign (a Lisu tone is a full stop).
+_SCRIPTS = re.compile(
+    "ARABIC|ARMENIAN|BENGALI|BOPOMOFO|CJK|CYRILLIC|DEVANAGARI|ETHIOPIC|GEORGIAN|GREEK|GUJARATI|"
+    "GURMUKHI|HANGUL|HEBREW|HIRAGANA|IDEOGRAPHIC|KANNADA|KATAKANA|KHMER|LAO|MALAYALAM|MYANMAR|"
+    "ORIYA|SINHALA|TAMIL|TELUGU|THAANA|THAI|TIBETAN"
+)
+# Those one word may mix, with Latin letters too (UTS #39, "highly restrictive"); any other mix may
+# be one letter in another's place (a Cyrillic "а" in main).
+# shortcut: look-alikes in ONE script (ı / i, ɡ / g; a word all of Cyrillic "сор") are let by - but
+# in main and master (`_AS_MAIN`); a fuller table if another name is ever taken for one so.
+_TOGETHER = frozenset(("LATIN", "BOPOMOFO", "CJK", "HANGUL", "HIRAGANA", "IDEOGRAPHIC", "KATAKANA"))
+# Letters with a plain spelling of their own that people do not write (Thai and Lao "am", two Lao
+# digraphs): any other such form (fullwidth, a ligature) is not taken.
+_AS_WRITTEN = frozenset("\u0e33\u0eb3\u0edc\u0edd")
+_WORD = re.compile(r"[^0-9._/-]+")
+NO_SUCH_NAME = "git takes no branch or tag of such a name"
+NOT_COMPOSED = (
+    "its letters are not in the usual composed form (NFC): an accent stands in it as a character "
+    "of its own, so it reads as another name"
+)
+ODD_CHARACTER = "it holds U+{code:04X} ({name}), {what}"
+NO_LETTER = "which is no letter, no digit 0-9 and none of . _ - /"
+UNSEEN_LETTER = "a letter that does not show"
+OTHER_FORM = "another form of a plain letter: that one is taken"
+OTHER_LETTER = (
+    "a letter not taken in such a name: of a script not read here, or one drawn as a sign"
+)
+MIXED_WORD = "a word in it mixes {scripts} letters, which can look alike"
+READS_AS_MAIN = "it reads as {name}, but is not that branch"
+# The Latin, Greek and Cyrillic letters drawn as main's and master's (`casefold`ed, accents that
+# stand as characters of their own taken off; ΜΑΙΝ, маѕтег).
+# shortcut: these three scripts alone (a Hangul or Chinese stroke for the i is let by: docs, known
+# limits); more where one is met.
+_AS_MAIN = str.maketrans("ıɩɪɑᴀɴᴍꜱᴛᴇʀμαινмаіпѕтег", "iiiaanmstermainmainster")
+# An accent on a letter, of the letter's own script (Yoruba "ẹ́", which has no composed form).
+_ACCENTS = re.compile("(?<=.)[\u0300-\u034e\u0350-\u0362]")
+
+
+def _script(char: str) -> str:
+    """The script of a letter, or of a mark of its own script on one, that may stand in a pushed
+    name; "" for any other character: a sign, one that does not show, another form of a letter."""
+    from app.extensions.mcp_client import visible  # (as `shown_name`)
+
+    first = re.split("[ -]", unicodedata.name(char, ""))[0]
+    if first == "LATIN" and not _latin(char) or first != "LATIN" and not _SCRIPTS.fullmatch(first):
+        return ""
+    written = unicodedata.is_normalized("NFKC", char) or char in _AS_WRITTEN
+    shows = unicodedata.category(char)[0] in "LM" and visible(char) == char
+    return first if written and shows else ""
+
+
+def _odd_why(char: str) -> str:
+    """Why a name that holds `char` (`_script`: "") is not pushed."""
+    from app.extensions.mcp_client import visible  # (as `shown_name`)
+
+    what = OTHER_LETTER
+    if unicodedata.category(char)[0] != "L":
+        what = NO_LETTER
+    elif visible(char) != char:
+        what = UNSEEN_LETTER
+    elif not unicodedata.is_normalized("NFKC", char):
+        what = OTHER_FORM
+    name = unicodedata.name(char, "no name")
+    return ODD_CHARACTER.format(code=ord(char), name=name, what=what)
+
+
+def name_why(name: str) -> str:
+    """Why KOLONİ does not push a branch or a tag named `name`, "" where it does: a name writes no
+    words into a question or a reason, and is not one drawn as another."""
+    if not name or name[0] in "-./" or name[-1] in "./" or ".." in name or name.endswith(".lock"):
+        return NO_SUCH_NAME
+    if not unicodedata.is_normalized("NFC", name):
+        return NOT_COMPOSED
+    for word in _WORD.findall(name):
+        scripts = {_script(char): char for char in reversed(_ACCENTS.sub("", word))}
+        # (a mark with no letter before it sits on the sign before it)
+        odd = scripts.get("") or (word[0] if unicodedata.category(word[0])[0] == "M" else "")
+        if odd:
+            return _odd_why(odd)
+        if len(scripts) > 1 and not _TOGETHER.issuperset(scripts):
+            return MIXED_WORD.format(scripts=" and ".join(sorted(one.title() for one in scripts)))
+    folded = _ACCENTS.sub("", name.casefold())
+    if name.casefold() not in PROTECTED and (reads := folded.translate(_AS_MAIN)) in PROTECTED:
+        return READS_AS_MAIN.format(name=reads)
+    return ""
+
+
 def shown_name(name: object) -> str:
     """A ref's or a remote's name as a refusal shows it: as it is where plain (`_plain`), else
     quoted as JSON data, every character that does not show written out."""
@@ -894,7 +986,7 @@ def dropped(push: dict, clean=None, said: str = DROPPED) -> str:
         count=AT_LEAST.format(count=count) if shallow else count,
         commits="commit" if count == 1 else "commits",
         remote=shown_as(str(push.get("remote") or "origin")),
-        name=shown_as(str(push.get("to") or push.get("branch") or "")),
+        name=shown_as(shown_name(push.get("to") or push.get("branch") or "")),
         never=NEVER_DROPPED.format(never=never) if never else "",
         shallow=SHALLOW_DROPPED if shallow else "",
         subjects=subjects + more,

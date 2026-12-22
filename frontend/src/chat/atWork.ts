@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { money } from '../usage/cost'
@@ -118,7 +119,7 @@ export function waitsFor(conv: ConvState, agent: Agent): string | null {
 /** `waitsFor`'s part with no record of its own calls: another agent, or a place. */
 function waitsOther(conv: ConvState, agent: Agent): string | null {
   if (agent.waiting_for?.agent_name)
-    return `${agent.waiting_for.agent_name}, which holds ${waitWords(agent.waiting_for.path)}`
+    return `${titleOf(agent.waiting_for.agent_name)}, which holds ${waitWords(agent.waiting_for.path)}`
   if (agent.status === 'queued')
     return agent.queued_on
       ? `a place at ${agent.queued_on.provider} (${agent.queued_on.at_work} of ${agent.queued_on.most} at work there)`

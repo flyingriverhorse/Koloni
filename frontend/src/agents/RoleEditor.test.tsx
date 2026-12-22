@@ -947,8 +947,8 @@ test('K-rol-model: the Lead, whom nobody opens, has no most; its Auto sends no l
   const h = handlers()
   const onRoleModels = vi.fn().mockResolvedValue([{ role: 'Lead', efforts: ['low', 'medium', 'high'] }])
   render(<AgentsPage roles={[role({ id: 'lead', name: 'Lead', kind: 'plan' })]} {...h} onRoleModels={onRoleModels} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
-  expect(screen.getByRole('complementary', { name: 'Role Lead' })).toHaveTextContent(
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
+  expect(screen.getByRole('complementary', { name: 'Role Orchestrator' })).toHaveTextContent(
     'How hard it thinksAutothe chat’s level, or the model’s own',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))

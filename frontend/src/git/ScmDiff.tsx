@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { X } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../api/client'
@@ -54,7 +55,7 @@ export function ScmDiff({ projectId }: { projectId: string }) {
           <span className="muted">
             {' '}
             ·{' '}
-            {[SIDE_WORDS[diff.side], branch, diff.by && `${diff.by.agent} · ${when(diff.by.at)}`]
+            {[SIDE_WORDS[diff.side], branch, diff.by && `${titleOf(diff.by.agent)} · ${when(diff.by.at)}`]
               .filter(Boolean)
               .join(' · ')}
           </span>

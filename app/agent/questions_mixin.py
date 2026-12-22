@@ -29,6 +29,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, plan_question
 
@@ -311,7 +312,7 @@ class QuestionsMixin:
         if outcome == NOT_SENT:
             self._put_back(ctx, note)
         said = WORD_MAYBE_UNREAD if outcome == UNKNOWN else WORD_NOT_SENT
-        name = ctx.name or ctx.role
+        name = title_of(ctx.name or ctx.role)
         self._koloni_line(ctx.cid, ctx.run_id, said.format(name=name, words=quoted(words)))
 
     def _change_heard(self: "AgentRunner", ctx: Ctx, change_id: str) -> Callable[[str, bool], None]:

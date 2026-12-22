@@ -98,6 +98,7 @@ class Asked(NamedTuple):
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
     secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
     said: dict | None = None  # (the judge's own fields of its no: `_said_of`, on its record)
+    count: int | None = None  # (how many commits it was shown as sent; None: no question)
     # (the facts of git's it was shown that its record keeps - `rewritten`, `brought`: k-push-4
     # review S1, said on its Decided for you row)
     facts: dict | None = None
@@ -164,6 +165,19 @@ def unshown_secrets(push: dict, shown: tuple[str, ...]) -> list[str]:
     seen = set(shown)
     new = [one for one in found if raw.hidden(one)[: push_ask.PATH_CHARS] not in seen]
     return found if new else []
+
+
+def unshown_of(push: dict, asked: Asked) -> dict:
+    """What the push question is asked again with, once the remote itself said what it holds: the
+    files named like secrets it was not shown (`unshown_secrets`), and - of a remote that holds no
+    branch (`push.empty`) - all the push sends where it was shown fewer commits (`count`), each
+    fact read anew (`_push_described`); {} where it was shown all. Blocking."""
+    more = unshown_secrets(push, asked.secrets)
+    if push.get("empty"):
+        sends = push.get("sends") or push["tip"]
+        if more or asked.count not in (None, count_here(Path(push["root"]), sends, None)):
+            return {"secrets": more or list(asked.secrets), "commits": None}
+    return {"secrets": more} if more else {}
 
 
 async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
@@ -367,7 +381,8 @@ class JudgeMixin:
         # (on the record whether or not the judge looked: nothing is refused for them in code)
         facts = {key: described[key] for key in KEPT_FACTS if described.get(key)}
         secrets = tuple(described.get("secrets") or ())
-        return asked_._replace(digest=digest, secrets=secrets, facts=facts or None)
+        count = described.get("count") or len(described["commits"])
+        return asked_._replace(digest=digest, secrets=secrets, facts=facts or None, count=count)
 
     @staticmethod
     def _own_message(session, turn: str) -> bool:
@@ -424,7 +439,8 @@ class JudgeMixin:
         push = await self._in_hand_facts(ctx, push, turn, start)
         root, tip, in_hand = Path(push["root"]), push["tip"], push["in_hand"]
         woken = turn is not None and turn != ctx.run_id
-        remote = push.get("remote") or "origin"
+        # (`empty`: the remote said it holds no branch - every fact below is of all it sends)
+        remote = None if push.get("empty") else push.get("remote") or "origin"
         # (a tag's commit, not HEAD's; a delete sends none)
         sends = "" if push.get("delete") else push.get("sends") or tip
         commits = push.get("commits")
@@ -472,7 +488,7 @@ class JudgeMixin:
         in_hand = push.get("in_hand")
         tips = (start.get("push") or {}).get("tips")
         known = tips if isinstance(tips, dict) else {}
-        remote = push.get("remote") or "origin"
+        remote = None if push.get("empty") else push.get("remote") or "origin"
         if in_hand is None and began:  # (by its name, whatever its tip is now)
             in_hand = True
             fact = await asyncio.to_thread(push_judge.rewritten, root, head, tip) if head else None
@@ -549,13 +565,7 @@ class JudgeMixin:
         # (a push of what the remote held already - "Everything up-to-date" - sent nothing; not
         # read so for a tag: its `at_remote` is the remote's BRANCH of the tag's name, never the
         # tag - a tag push the remote held already is listed all the same, on the refusing side)
-        sent = (push.get("sends") or push.get("tip")) if isinstance(push, dict) else None
-        if (
-            sent
-            and isinstance(push, dict)
-            and not push.get("tag")
-            and sent == push.get("at_remote")
-        ):
+        if isinstance(push, dict) and push_judge.held_already(push):
             return upstream
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")

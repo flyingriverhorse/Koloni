@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import LINKED_IN, RUN_LINKED
+from app.agent.words import RUN_LINKED, linked_words
 from app.shell import copy_venv
 from app.shell.command_facts import IN_COPY
 from app.shell.commands import NAMES_PROJECT, copy_reason, installs
@@ -408,4 +408,10 @@ def test_in_a_linked_copy_the_projects_venv_python_runs_in_the_copy_and_its_agen
     (ran,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
     assert agent(snap, "Coder")["id"] == ran["agent_id"] and not ran["why_asked"], ran
     # its agent was told to run it from its copy, with the first thing it did there
-    assert LINKED_IN + RUN_LINKED in ran["result"], ran["result"]
+    assert linked_words(False, True) in ran["result"], ran["result"]
+
+
+def test_a_cli_on_its_own_check_is_not_told_that_kolonis_judge_reads_its_commands():
+    said = linked_words(True, True)
+    assert "is judged" not in said and "goes to KOLONİ's judge" not in said
+    assert "KOLONİ's judge reads none of yours first" in said and RUN_LINKED in said

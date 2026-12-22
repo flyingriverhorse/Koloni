@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { ArrowCounterClockwise, ArrowsClockwise, GitBranch, Minus, Plus, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
@@ -829,9 +830,9 @@ function FileRow({
       {one.by && (
         <small
           className="muted scm-who"
-          title={`${one.by.agent} is the last agent KOLONİ has on record of changing it in the project - not who wrote what is in it now`}
+          title={`${titleOf(one.by.agent)} is the last agent KOLONİ has on record of changing it in the project - not who wrote what is in it now`}
         >
-          {one.by.agent} · {when(one.by.at)}
+          {titleOf(one.by.agent)} · {when(one.by.at)}
         </small>
       )}
       <span className="scm-fill" />

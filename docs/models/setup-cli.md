@@ -108,9 +108,8 @@ provider, or where it is already ticked.
 Claude Code, Codex and GitHub Copilot CLI, on any sign-in, go on in their own session from one answer to the next, run
 **Native** or as **One session per agent**: each is sent only what is new, and compacts that session itself. agy, a CLI
 run **One run per model step**, and Claude Code and Codex on a model server of your own start each answer anew, sent
-the whole chat. The others go on only from the same
-topic's previous answer, run the same way with the same model, folder, permission level and setup: **New topic**
-starts a new session ([Topics](../memory.md#topics)), and so does changing **How it runs**. KOLONİ keeps Copilot's
+the whole chat. The others go on only from the same topic's previous answer, run the same way with the same model,
+folder, permission level and setup: **New topic** starts a new session ([Topics](../memory.md#topics)), and so does changing **How it runs**. KOLONİ keeps Copilot's
 session in a folder of its own under its runtime. Claude Code's and Codex's are in their sign-in folder: the provider's
 own under the runtime, or with **Sign-in: My own** [your own `~/.claude` or `~/.codex`](#sessions-in-your-own-folder)
 ([Data and privacy](../security/privacy.md#where-your-data-is)). Where the CLI cannot go on in it (the session is gone),
@@ -119,8 +118,7 @@ are counted per answer, not as the session's growing total.
 
 Measured with the real CLIs on 22 Dec 2026: Claude Code (haiku), Codex and Copilot, run either way, went on in one
 session over several answers (Claude Code and Codex on **Its own for KOLONİ**; on **My own** tested with stand-ins
-only). Claude Code (run either way) and Codex (as **One session per
-agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
+only). Claude Code (run either way) and Codex (as **One session per agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
 details of files it had read earlier. Copilot past its own compaction is not measured.
 
 Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
@@ -135,25 +133,26 @@ much for input past 272,000 - and others do not (claude-sonnet-5.6 costs the sam
 How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
 works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window.
 
-Every other CLI lead starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
-**Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
-catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where only
-**Compact now** compacts it). Against a catalogued window this is seldom reached: what is measured is the chat
+Every other CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API
+model, past **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
+catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where it is summarised
+only against a window set on its role; **New topic** starts without it). Against a catalogued window this is seldom reached: what is measured is the chat
 KOLONİ sends, with its older tool outputs already left out past about 240,000 characters, so only a chat whose own
 words are very long gets there; what the CLI reads by itself during an answer is not counted. To have it summarised
 sooner, set a smaller window on its role. A CLI run **One run per model step** is never compacted: each step is
 sent a trimmed history.
 
-When the context of a lead on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
+When the context of an Orchestrator on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
 summarises its earlier work and starts the answer again from the summary by itself, once, with a line in the chat
-saying so - one that goes on in its own session starts again in a new one; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
-no tokens). If its context fills again, the answer fails and says so: use **Compact now** or set a smaller context
+saying so - one that goes on in its own session starts again in a new one; **Stop** stops that too, and what the summary
+costs counts in the answer (the CLI's refused start reports no tokens). If its context fills again, the answer fails and
+says so: start a **New topic** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
-message, or use a model with a larger context window. Where the lead had opened sub-agents, the answer is not started
+message, or use a model with a larger context window. Where the Orchestrator had opened sub-agents, the answer is not started
 again: KOLONİ summarises its earlier work after it and the failure says so - send your message again and it goes
 on from the summary. A plan's answer and a To-do task's are neither started again nor
-summarised this way. (A lead on an API model is summarised and asked once more inside its step, as before.)
+summarised this way. (An Orchestrator on an API model is summarised and asked once more inside its step, as before.)
 
 KOLONİ knows such a refusal only by the CLI's own error, never by words its model may have written. GitHub Copilot
 CLI's wordings are known: one seen in a live refusal ("Request exceeds the model's prompt budget …", CLI 1.0.107),
@@ -164,10 +163,10 @@ the default context tier as 272,000 tokens of prompt; KOLONİ's catalogue has a 
 the role's window to what your tier takes. Codex's wording ("Codex ran out of room in the model's context window") is
 taken from its program (0.179.0) and not yet seen live. Claude Code reports a
 failed request in a text that can be its model's words, so its is not recognised yet, and the other CLIs' own
-wordings are not known. Where the failure says nothing of a summary, use **Compact now** and send the message
+wordings are not known. Where the failure says nothing of a summary, start a **New topic** and send the message
 again.
 
-**Compact now** is in the top bar's **context** button (see
+For an Orchestrator on an API model, **Compact now** is in the top bar's **context** button (see
 [Chat and canvas](../use/chat-and-canvas.md#the-context-button)).
 
 ## Qoder is no longer supported

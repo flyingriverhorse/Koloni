@@ -66,6 +66,7 @@ from app.shapes.serialize import message_out, run_out
 from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
@@ -720,7 +721,7 @@ class AtWorkMixin:
         self._steered_ids.setdefault(lead.cid, set()).add(message_id)
         self._drop_heard(lead.run_id, [message_id])
         if outcome == UNKNOWN:
-            name = lead.name or lead.role
+            name = title_of(lead.name or lead.role)
             told = WORD_MAYBE_UNREAD.format(name=name, words=quoted(words))
             self._koloni_line(lead.cid, lead.run_id, told)
 
@@ -1250,7 +1251,7 @@ class AtWorkMixin:
         shortcut: what waits on it (`then`) is added once the door returns - one settled before
         that is told at once, after its door's own record; hand `then` to the door if a waiter
         must ever be told before the run's next line is read."""
-        name = ctx.name or ctx.role
+        name = title_of(ctx.name or ctx.role)
         if ctx.agent_id in self._changing:  # (one at a time while it is written: each is settled)
             return f"can't be sent now: another message to {name} is on its way"
         self._changing.add(ctx.agent_id)

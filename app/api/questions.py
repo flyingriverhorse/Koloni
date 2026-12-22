@@ -63,7 +63,7 @@ def _decided(session: Session, question_id: str) -> Question:
     """A question the Lead answered for the user that they have not looked at; 404 or 409 else."""
     question = session.get(Question, question_id)
     if question is None or question.lead_why is None:
-        raise HTTPException(404, "the Lead decided nothing by that id")
+        raise HTTPException(404, "the Orchestrator decided nothing by that id")
     if question.seen_at is not None:
         raise HTTPException(409, "you looked at this decision already")
     return question
