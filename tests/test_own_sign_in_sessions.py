@@ -79,9 +79,18 @@ def test_it_goes_on_in_its_session_and_nothing_is_ever_removed_from_the_users_fo
     bridge = [p for p in (*files(stand.home), *files(runtime)) if p.name.endswith("ge.json")]
     assert not bridge and not [p for p in files(stand.home) if p.name == "mcp.json"]
 
+    # KOLONİ's own working folder of the session (Claude Code as one session has one) stays for as
+    # long as the session is on record - KOLONİ started again too - and goes with the topic.
+    folders = lambda: set((runtime / "cli-homes" / CLAUDE_SESSIONS).glob("*"))  # noqa: E731
+    first = folders()
+    assert len(first) == (stand.kind == "claude" and not native)
+    sweep_session_folders(runtime, [one.cli_session for one in leads(chat)])
+    assert folders() == first
+
     second = ID[:-1] + "0"
     stand.plan(**{"thread_id" if stand.kind == "codex" else "session_id": second})
     chat("something else", new_topic=True)
+    assert len(folders()) == len(first) and not folders() & first
     assert stand.resumed() is None and RESUMED not in stand.record()["stdin"]
     seen |= files(stand.home)
     assert any(second in one.name for one in seen)
@@ -93,11 +102,11 @@ def test_it_goes_on_in_its_session_and_nothing_is_ever_removed_from_the_users_fo
     assert chat.client.patch(f"/api/conversations/{chat.cid}", **done).status_code == 200
     gone = chat.client.post("/api/conversations/delete", json={"ids": [chat.cid]}, headers=OWN)
     assert gone.json()["deleted"] == [chat.cid]
+    assert not folders()
     assert chat.client.delete(f"/api/providers/{chat.provider}", headers=OWN).status_code == 204
     sweep_session_folders(runtime, [])
     sweep_codex_threads(runtime, [], [chat.provider])
     assert files(stand.home) == seen
-    assert not list((runtime / "cli-homes" / CLAUDE_SESSIONS).glob("*"))  # (KOLONİ's own: gone)
 
 
 @WAYS
