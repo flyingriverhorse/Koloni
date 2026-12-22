@@ -13,8 +13,7 @@ Contract:
   files, scripts, scripts_run_unasked (default true)}; `GET /api/skills`.
 - `RolePatch.skills` / `RoleOut.skills`: the names of the role's skills.
 - Tools: `use_skill {name}`; `run_skill_script {skill, script}` (a path inside the skill);
-  `add_skill {folder, roles}` → a card in `SnapshotOut.pending_skills`, decided on
-  `/api/tool-calls/{id}/approve` like `create_role`.
+  `add_skill {folder, roles}`, on no card (0.2.1): at Full auto the judge looks first.
 """
 
 import json

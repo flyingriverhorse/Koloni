@@ -181,9 +181,9 @@ class NativeMixin:
     def _native_refused(self: "AgentRunner", ctx: Ctx) -> str | None:
         """Why this agent cannot work as a CLI with tools of its own here, before anything is made
         for it; None where it can. Refused: a chat with no folder; a role not allowed both to write
-        files and to run commands, for a CLI that neither asks first nor only reads, or that looks
-        at files only by running commands (unless it is started read-only for the role). A CLI that
-        asks over its own protocol has its requests answered one by one (`_approve`)."""
+        files and to run commands, for a CLI that looks at files only by running commands (unless it
+        is started read-only for the role). A CLI that asks over its own protocol has its requests
+        answered one by one (`_approve`)."""
         who = ctx.provider or "this CLI"
         if ctx.root is None:  # (a plain chat runs its talker: `_steps`; never in no folder)
             return NATIVE_NEEDS_A_FOLDER.format(provider=who)

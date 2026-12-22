@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select
 from app import git
 from app import memory as kept
 from app.agent import asks_open, chat_candidates, lead_questions
-from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _unasked
+from app.agent.cards import _in_its_chat, _needs_its_tools, _then
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
@@ -879,9 +879,7 @@ class SpawnMixin:
             return None
         model = _in_its_chat(ctx, self.providers.client(provider, model_name))
         tools = effective_tools(role.tools, self._caps(ctx))
-        if cannot_pick(
-            _unasked(model), provider.name, tools, role.name, _needs_its_tools(model, tools)
-        ):
+        if cannot_pick(_needs_its_tools(model, tools), provider.name, tools, role.name):
             return None
         return provider.id, model_name
 
@@ -934,7 +932,7 @@ class SpawnMixin:
         self._propose_within(ctx, role, tools, max_depth, opened, most, over, not_to_be_had)
         # (By the same rule as the table of who uses what says a pick cannot be had now.)
         cannot = chosen and cannot_pick(
-            _unasked(model), provider.name, tools, role.name, _needs_its_tools(model, tools)
+            _needs_its_tools(model, tools), provider.name, tools, role.name
         )
         if cannot:
             raise ToolError(cannot)

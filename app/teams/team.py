@@ -439,19 +439,11 @@ def not_listed(provider: Provider, model: str | None) -> NotListed | None:
     return None
 
 
-def cannot_pick(
-    unasked: bool,
-    provider: str,
-    tools: Iterable[str],
-    role: str,
-    looks_by_running: bool = False,
-) -> str | None:
+def cannot_pick(needs: bool, provider: str, tools: Iterable[str], role: str) -> str | None:
     """Why a provider cannot be picked for a sub-agent of a role, with the tools that agent
-    would have - or None. `unasked`: it is a CLI at work with its own tools that neither asks
-    KOLONİ first nor only reads; `looks_by_running`: one that asks, but looks at files only by
-    running commands, and is not started read-only for these tools (`reads_only`). Nothing stands
-    in the way of any other."""
-    if (unasked or looks_by_running) and not all(tool in tools for tool in NATIVE_NEEDS_TOOLS):
+    would have - or None. `needs`: it is a CLI whose agent must be allowed to write files and run
+    commands (`cards._needs_its_tools`). Nothing stands in the way of any other."""
+    if needs and not all(tool in tools for tool in NATIVE_NEEDS_TOOLS):
         return PICK_NEEDS_THE_TOOLS.format(role=role, provider=provider)
     return None
 
