@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
+from app.db.judge_models import JudgedRead
 from app.db.models import (
     Agent,
     Conversation,
@@ -73,11 +74,11 @@ class Script(NamedTuple):
 
 def _skill_given(skill: Skill, words: str) -> tuple[str, str]:
     """The judge's fact of a script of a skill an agent added on the user's `words` ("": in
-    another project's chat - this chat's words decide, as of any not let run unasked)."""
-    if not words:
-        return context_fact("skill", SKILL_GIVEN_ELSEWHERE, skill.name)
+    another project's chat, not quoted)."""
     cut = words if len(words) <= ADDED_CHARS else f"{words[:ADDED_CHARS]} ...(cut)"
     named = {"name": as_json(skill.name), "source": as_json(raw.hidden(skill.source))}
+    if not words:
+        return "skill_given", SKILL_GIVEN_ELSEWHERE.format(**named)
     return "skill_given", SKILL_GIVEN.format(**named, words=as_json(cut))
 
 
@@ -297,7 +298,7 @@ class SkillsMixin:
                 if words is None
                 else _skill_given(skill, words)
             )
-            shown = _script_shown(skill, script) if words else None
+            shown = _script_shown(skill, script) if words is not None else None
         whole = bool(given) or os.path.isabs(run[0])  # (a shell reads a quoted path as text)
         argv = skills.script_argv(skill.folder, script, run, given) if whole else None
         box = skill.name if same and not skill.scripts_run_unasked else None
@@ -305,12 +306,13 @@ class SkillsMixin:
 
     def _skill_words(self: "AgentRunner", ctx: Ctx, skill: Skill) -> str | None:
         """What the user typed (`typed_said`: nothing they pasted) in the message an agent added a
-        skill on (add_skill), as it is kept; "" where that was in another project's chat; None
-        where they typed none - the skill was added on the Tools page, or that chat is gone."""
+        skill on (add_skill), as it is kept; "" where that was in another project's chat and the
+        judge let the add go on those words; None where it did not look then, or they typed none -
+        the skill was added on the Tools page, or that chat is gone."""
         with self._factory() as session:
             # (the call that made it: the one under way as its row was written)
             found = session.execute(
-                select(ToolCall.run_id, Conversation.project_id)
+                select(ToolCall.id, ToolCall.run_id, Conversation.project_id)
                 .join(Run, Run.id == ToolCall.run_id)
                 .join(Conversation, Conversation.id == Run.conversation_id)
                 .where(
@@ -335,15 +337,26 @@ class SkillsMixin:
                 )
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             ).all()
+            # (its "fine", with the model that gave it: none on a row it could not look at)
+            fine = session.scalar(
+                select(JudgedRead.id).where(
+                    JudgedRead.tool_call_id == found.id,
+                    JudgedRead.unread.is_(None),
+                    JudgedRead.model != "",
+                )
+            )
         # (a message whose page marked nothing pasted or not: not known to be typed)
         known = [typed_said(*one) for one in said if None not in one]
         words = " ".join(known).strip()
         if not words:
             return None
-        return masking.masked(words) if found.project_id == here else ""
+        if found.project_id == here:
+            return masking.masked(words)
+        return "" if fine else None
 
     def _limits_read(self: "AgentRunner", tool: str, command: str) -> str:
-        """`command` as the code limits read it (`_limited`): a skill's script is KOLONİ's own line
+        """`command` as the code limits read it (`_limited`), and KOLONİ's look at its words for
+        the judge (`_risk_judged`'s `read`): a skill's script is KOLONİ's own line
         (`skills.script_line`: a runner, its path and the agent's arguments), so that its place in
         KOLONİ's store is no reach of the agent's; its arguments, and any other line, whole."""
         if tool != "run_skill_script":

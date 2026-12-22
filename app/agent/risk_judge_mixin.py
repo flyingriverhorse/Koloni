@@ -638,6 +638,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool = True,
         tool: bool = False,
         program: tuple[str, str, int] | None = None,
+        read: str | None = None,
     ) -> dict | None:
         """Full auto's judge of `command` (run in `cwd` of `root`, the project or the copy it works
         in; 0.2.1: no command card): the record its command runs or is refused by - None, not
@@ -660,7 +661,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         runs (`_git_pinned`). `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
         read, nothing is kept for its line. `program`: the one it runs, as the judge is shown it,
-        where the caller knows it (a skill's script, in KOLONİ's store)."""
+        where the caller knows it (a skill's script, in KOLONİ's store). `read`: the line as
+        KOLONİ's look at its words reads it, where that is not `command` (that script's own place
+        in the store is no path outside the project: `_limits_read`)."""
+        read = read or command
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
         if pushes and (held := self._push_held(ctx)):
             return self._push_refused(held)[1]
@@ -679,7 +683,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         facts = list(context)
         try:
             unread: list[tuple[str, str]] = [*command_facts.too_long(command)]
-            line = with_cwd(command_facts.read_cut(command), cwd)
+            line = with_cwd(command_facts.read_cut(read), cwd)
             runtime = self.settings.runtime_root
             found = await asyncio.to_thread(
                 _looked,
@@ -699,7 +703,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     unread,
                     [],
                     command_facts.holds_data,
-                    command,
+                    read,
                     cwd,
                     root,
                     runtime,

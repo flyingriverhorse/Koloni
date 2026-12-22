@@ -208,10 +208,14 @@ SKILL_GIVEN = (
     "wrote there: {words} - no file it was copied with has changed since, and this agent's role "
     "has it; the program shown is that script as the skill holds it, not this agent's"
 )
-# ...added in another project's chat: said so (a `skill` fact: this chat's words decide).
+# ...added in another project's chat, whose words are not quoted here (23 Dec 2026, live: "added in
+# another project, the user's request was only for a headline" - refused): a skill is a role's, not
+# a project's. Only where the judge called the add fine: it read those words then.
 SKILL_GIVEN_ELSEWHERE = (
-    "a script of a skill an agent added in a chat of another project (what the user wrote there "
-    "is not shown here): {said}"
+    "a script of the skill {name} (from {source}), which the user asked for in a chat of another "
+    "project: an agent added it there, and KOLONİ's judge let that go on the user's words then - "
+    "no file it was copied with has changed since, and this agent's role has it, in every project; "
+    "the program shown is that script as the skill holds it, not this agent's"
 )
 # ...and of one the user lets run unasked, handed arguments: the leave is for the script (0.2.1's
 # review: `.env`, a path into `.ssh` went to a ticked script with no look).

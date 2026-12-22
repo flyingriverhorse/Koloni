@@ -72,7 +72,8 @@ told so." No card waits for you: the judge is told "a script of a skill that cha
 where you left the box unticked, "a script of a skill whose user wants each of its runs looked at: …", and calls it
 risky unless your words ask for that skill's script now. A skill an agent added when you asked for it, none of
 its copied files changed since, is told apart: the judge is given what you typed in that message (nothing you pasted), that the agent's role has the skill, and the script
-itself, and judges what the script does - you need not name it again in another chat of the project. A refusal says where you can
+itself, and judges what the script does - you need not name it again in another chat, nor in another project: there the judge is told that you asked for the
+skill in another project's chat and that a judge let it be added on your words, which are not quoted. A refusal says where you can
 allow it for good: this box. With the judge off, or where it cannot look, it runs
 ([known limits](../reference/known-limits.md#commands)).
 

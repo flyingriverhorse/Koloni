@@ -3168,16 +3168,10 @@ class AgentRunner(
             ),
             *await self._searched(planned.command, place or ws.root, planned.cwd_rel),
         ]
-        judged = (
-            None
-            if unasked  # (never with arguments: those are the agent's, `_skill_script`)
-            else await self._limited(
-                ctx,
-                self._limits_read(request.name, planned.command),
-                planned.cwd_rel,
-                root=place or ws.root,
-            )
-        )
+        read = self._limits_read(request.name, planned.command)
+        judged = None
+        if not unasked:  # (never so with arguments: those are the agent's, `_skill_script`)
+            judged = await self._limited(ctx, read, planned.cwd_rel, root=place or ws.root)
         if judged is None:
             judged = await self._risk_judged(
                 ctx,
@@ -3187,6 +3181,7 @@ class AgentRunner(
                 context,
                 exempt=unasked,
                 program=script.program,
+                read=read,
             )
         judged = script.on(judged)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)

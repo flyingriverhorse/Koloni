@@ -188,33 +188,78 @@ def wrote(client, project_dir, content, pasted):
 
 
 @pytest.mark.judge
-@pytest.mark.parametrize("where", ["another project", "all pasted", "not marked"])
+@pytest.mark.parametrize(
+    "where", ["another project", "add not judged", "changed", "all pasted", "not marked"]
+)
 def test_words_of_another_project_or_not_typed_are_not_told_to_the_judge_as_theirs(
     make_client, wait_run, project_dir, skill_dir, tmp_path, monkeypatch, where
 ):
-    # (the review of 0.2.1: the whole message was quoted, of any project's chat)
+    # (the review of 0.2.1: the whole message was quoted, of any project's chat; live, 23 Dec: a
+    # skill asked for in another project was refused, "the user's request was only for a headline")
+    from app.agent.outside_mixin import OutsideMixin
     from tests.turn_helpers import judge_says
 
     asked = judge_says(monkeypatch, "refuse")
+    if where != "add not judged":
+
+        async def fine(*_args):  # (the judge of the add)
+            return {"verdict": "fine", "why": "Asked for.", "model": "Fast · quick"}, ""
+
+        monkeypatch.setattr(OutsideMixin, "_file_asked", fine)
     steps = [
         step(call("add_skill", {"folder": str(skill_dir), "roles": ["Lead"]}, "k1")),
         text("added"),
-        step(call("run_skill_script", TITLE, "s1")),
+        step(call("run_skill_script", {**TITLE, "args": [".env", str(tmp_path / "x")]}, "s1")),
         text("could not"),
     ]
     client, _model = make_client(steps, executor=ScriptedExecutor([]))
     other = tmp_path / "other"
     other.mkdir()
     words = "Add the tidy skill, for the secret customer."
-    pasted = {"another project": [], "all pasted": [[0, len(words)]], "not marked": None}[where]
-    added_in = other if where == "another project" else project_dir
+    pasted = {"all pasted": [[0, len(words)]], "not marked": None}.get(where, [])
+    added_in = project_dir if where in ("all pasted", "not marked") else other
     cid, run_id = wrote(client, added_in, words, pasted)
     assert wait_run(client, cid, run_id)["tool_calls"][0]["status"] == "succeeded"
+    if where == "changed":
+        (skill,) = client.get("/api/skills").json()
+        Path(skill["folder"], "SKILL.md").write_text("changed", encoding="utf-8")
     cid, run_id = wrote(client, project_dir, "Give me a headline.", [])
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    facts = asked.facts[asked[-1]]
+    kinds = [kind for kind, _fact in facts if kind.startswith("skill")]
+    assert "secret customer" not in str(facts), facts
+    assert ("a chat of another project" in str(facts)) is (where == "another project"), facts
+    if where == "another project":
+        assert kinds == ["skill_given"], facts
+    else:
+        assert set(kinds) == {"skill"}, facts
+    # (what its arguments reach is told and the judge's to call, its no a no; the script's own place
+    # in KOLONİ's store is no path outside the project)
+    assert ran["status"] == "refused", ran
+    (secret,) = [fact for kind, fact in facts if kind == "secret"]
+    (outside,) = [fact for kind, fact in facts if kind == "outside"]
+    assert ".env" in secret and json.dumps(str(tmp_path / "x"))[1:-1] in outside, facts
+    assert "check.py" not in secret + outside, facts
+
+
+@pytest.mark.judge
+def test_a_script_s_own_place_in_the_store_is_no_fact_for_the_judge(
+    make_client, wait_run, project_dir, skill_dir, monkeypatch
+):
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "fine")
+    client, _model = make_client(
+        [step(call("run_skill_script", TITLE, "c1")), text("ok")],
+        executor=ScriptedExecutor([Script(["ok\n"])]),
+    )
+    skill = add(client, skill_dir)
+    off = {"scripts_run_unasked": False}
+    assert client.patch(f"/api/skills/{skill['id']}", json=off, headers=ORIGIN).is_success
+    give(client, "Lead", "tidy")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
-    ((kind, fact),) = [one for one in asked.facts[asked[-1]] if one[0].startswith("skill")]
-    assert "secret customer" not in fact, fact
-    assert kind == "skill" and ("a chat of another project" in fact) is (added_in == other), fact
+    assert asked.kinds(asked[0]) == ["skill"], asked.facts
 
 
 @pytest.mark.judge
