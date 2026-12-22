@@ -178,9 +178,41 @@ def test_native_with_its_sandbox_not_set_up_is_stopped_and_says_what_to_do(
     cli = codex(handshake="read-only", **({} if own else {"home": None}))
     with pytest.raises(ModelUnavailable) as stopped:
         run(cli, tmp_path, FIRST)
-    said = codex_own.NOT_SET_UP if windows and own else codex_own.OWN_REVIEW.not_here
-    assert str(stopped.value).startswith(said) and codex_own.READ_ONLY in str(stopped.value)
-    assert "turn" not in codex.record()
+    told = str(stopped.value)
+    assert codex_own.READ_ONLY in told and "turn" not in codex.record()
+    if windows and own:
+        folder = f"$env:CODEX_HOME='{codex.home}'; codex sandbox setup --elevated --current-user"
+        assert "Update Windows 11" in told and folder in told, told
+    else:
+        assert told.startswith(codex_own.OWN_REVIEW.not_here), told
+
+
+@pytest.mark.parametrize(("windows", "own"), [(True, True), (True, False), (False, True)])
+@pytest.mark.parametrize("way", ["full_auto", FULL, "reads", "goes on", "session"])
+def test_on_its_own_sign_in_codex_is_started_on_windows_own_sandbox(
+    codex,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    windows,
+    own,
+    way,
+):
+    monkeypatch.setattr(codex_own, "WINDOWS", windows)
+    home = {} if own else {"home": None}
+    level = FULL if way == FULL else "full_auto"
+    withheld = ("read_only", "run") if way == "reads" else ()
+    cli = codex(**home)
+    if way == "session":
+        cli = CodexSessionClient(
+            None, None, timeout=30, launcher=cli._launcher, env=cli._env, home=cli.home
+        )
+    kept = run(cli, tmp_path, FIRST, level=level, withheld=withheld)[0].session
+    if way == "goes on":
+        run(codex(**home), tmp_path, SECOND, session=kept)
+    argv = codex.record()["argv"]
+    assert argv[-1] == "app-server"
+    assert (thread_of(codex.record()) == ASKED["read-only"]) == (way == "reads")
+    assert [one for one in argv if "mxc" in one] == ["features.prefer_mxc=true"] * (windows and own)
 
 
 def test_a_kept_thread_is_asked_all_again_and_not_gone_on_in_as_another(codex, tmp_path):  # noqa: F811

@@ -938,6 +938,8 @@ class CodexNativeClient(CliStepClient):
                 if _no_shell(withheld)
                 else ()
             ),
+            # (On the user's own sign-in its sandbox is as their config.toml has it.)
+            *(codex_own.MXC if codex_own.WINDOWS and self.home else ()),
             *self._server_settings(),
             # Before the subcommand: it takes the settings given to `codex` (`limits`).
             "app-server",
@@ -1853,7 +1855,7 @@ class CodexNativeClient(CliStepClient):
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
             marks["outran"] = marks["outran"] or server.outrun()
             if unasked is not None and asks.not_here and broke is None and not server.ended:
-                stop = codex_own.not_here(asks, unasked, self.home is not None)
+                stop = codex_own.not_here(asks, unasked, self.home)
                 raise OwnStop(f"{stop} (Codex {await self._version()}: {unasked})")
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:

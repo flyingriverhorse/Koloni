@@ -253,7 +253,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   Its commands and patches run in Codex's own sandbox (it writes in its folder; **on Windows it does not close the network**); what asks to leave it
   is decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got
   past the sandbox in 1 of 6 tries, and a command inside it reached the internet, over `http` and `https`, with no
-  review (Codex 0.179.0, one machine; not measured on Linux, macOS, other versions or Codex's other Windows sandbox).
+  review (Codex 0.179.0, one machine; not measured on Linux, macOS or other versions). In [Windows' own
+  sandbox](../models/setup-cli.md#codex), which a sign-in for KOLONİ alone uses, the internet was refused (one machine).
   Web access switched off on the Tools page is only told to Codex. Inside the sandbox nobody looks, and it **can read what your account can: your key
   folders, secret files and KOLONİ's own data folder** with its keys - Codex is told not to open KOLONİ's, and nothing
   holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before its commands and patches,

@@ -208,11 +208,30 @@ and run the command it gives in your own terminal (it sets `CODEX_HOME` to that 
 finish the login in your browser, then press **Check again**: the provider shows "signed in" once Codex's own
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
-**Codex's sandbox on Windows.** In a new KOLONİ folder Codex's own sandbox is not set up yet, and Codex answers
-**read-only** when asked for one it can write in (measured on 0.179.0). Run **Native** it needs that sandbox: the answer
-stops before Codex acts and says to set it up once in this account's folder, or to run the provider as **One session per
-agent**. Run so it needs none: Codex's own tools are off, and KOLONİ's tools write and run commands (in a folder where
-the sandbox is not set up, tested with a stand-in only).
+**Codex's sandbox.** Run **Native**, Codex writes and runs commands in a sandbox of its own. With **Sign-in: Its own
+for KOLONİ**:
+
+- **Windows 11, up to date** (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later): nothing to set up.
+  KOLONİ asks Codex for the sandbox Windows itself has (MXC, `features.prefer_mxc`). It needs no administrator, and
+  accounts do not share anything in it, so several work side by side. Your own sign-in (`~/.codex`) stays as you set
+  it up.
+- **An older Windows**: Codex stops before it acts and says so. Update Windows 11, or set up Codex's older sandbox
+  once for this account: the message holds the command with the account's folder filled in. Paste it in a PowerShell
+  opened as administrator:
+
+    ```powershell
+    $env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user
+    ```
+
+    It is for that one account's folder. A second account's setup, or your own Codex's, can make the first one need it
+    again: each setup gives new passwords to two Windows accounts all of them share (read in Codex's source, not
+    tried). The first command after it can take a minute or two, while Codex sets permissions on your temp folder
+    (86 seconds with 130,000 files in it).
+- **macOS**: built in, nothing to set up.
+- **Linux**: install `bubblewrap` with your package manager.
+
+Run as **One session per agent** Codex needs no sandbox: its own tools are off, and KOLONİ's tools write and run
+commands (where Codex has no sandbox, tested with a stand-in only).
 
 - A new topic, another model, folder, permission level or what the role may do (its sandbox's mode with it)
   starts a new thread. Where Codex cannot go on in the kept one (it is gone, or Codex refuses), it starts a new
