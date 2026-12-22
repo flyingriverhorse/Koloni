@@ -36,14 +36,14 @@ from app.db.models import (
     WebRequest,
 )
 from app.db.session import make_engine, make_session_factory, upgrade_db
-from app.llm.model_agy import AgyClient
 from app.llm.model_client import ModelInfo
 from app.main import create_app
 from tests.conftest import TERMINAL, Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN, TestClient
 from tests.test_agent_commands import cmd
-from tests.test_agy_hook_scenarios import hooked_app, write_file  # noqa: F401
+from tests.test_attachment_agents import send
+from tests.test_attachments import attach
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
@@ -51,6 +51,7 @@ from tests.test_claude_native import (  # noqa: F401  (`claude_app`: a fixture)
     STANDING_WRITE,
     claude_app,
 )
+from tests.test_codex_resume import link
 from tests.test_discussion import TWO, discuss
 from tests.test_max_agents import cancel, queued
 from tests.test_migration_0002 import _config
@@ -922,22 +923,19 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     return client, held, snap, (a, run_a), (b, run_b)
 
 
-def _a_full_project_on_a_cli(hooked_app, project_dir, monkeypatch):
-    """A's lead - a CLI that asks KOLONİ, agy stood in for it - asks on its change card for its own
-    write of a file that steers agents, and B's lead has the one place. (0.2.1's k-yol-kartsiz:
-    KOLONİ's own write of one waits on no card; that of a CLI with no check of its own still does -
-    `_change_heard`.)"""
-    monkeypatch.setattr(AgyClient, "own_check", False)
+def _a_full_project_saving(make_client, project_dir):
+    """A's lead waits on the one change card there is: a file the user attached, saved where later
+    turns obey it. B's lead has the one place."""
     held = Gate()
-    client, provider = hooked_app(
-        [write_file(".github/AGENTS.md", "print('hello')\n"), {"say": "A done"}],
-        default_steps=[held.step(text("B done")), text("B done")],
-    )
+    client, _model = make_client({"Lead": [held.step(text("B done")), text("A done")]})
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, provider_id=provider["id"])
-    b = talk(client, pid)
-    run_a = go(client, a)
+    a, b = talk(client, pid), talk(client, pid)
+    for folder in (".claude", "docs"):
+        (project_dir / folder).mkdir()
+    link(project_dir / "docs" / "attachments", project_dir / ".claude")
+    note = attach(client, a, "note.txt", b"hello\n").json()
+    run_a = send(client, a, "keep it", note["id"], save_to_project=True)
     snap = until(client, a, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
     run_b = go(client, b)
     held.wait_partial()
@@ -945,11 +943,9 @@ def _a_full_project_on_a_cli(hooked_app, project_dir, monkeypatch):
 
 
 def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
-    hooked_app, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(
-        hooked_app, project_dir, monkeypatch
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_saving(make_client, project_dir)
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
     # A second click, and a reload: decided, not to be decided again, and not made yet.
@@ -957,20 +953,19 @@ def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
     assert client.post(f"/api/file-changes/{change}/reject").status_code == 409
     snap = queued(client, a)
     assert [c["status"] for c in snap["file_changes"]] == ["approved"]
-    assert not (project_dir / ".github/AGENTS.md").exists()
+    assert not list((project_dir / ".claude").iterdir())
     held.release()
     wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    assert (project_dir / ".github/AGENTS.md").read_text() == "print('hello')\n"
+    (kept,) = (project_dir / ".claude").iterdir()
+    assert kept.read_bytes() == b"hello\n"
 
 
 def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
-    hooked_app, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(
-        hooked_app, project_dir, monkeypatch
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_saving(make_client, project_dir)
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
@@ -979,17 +974,15 @@ def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
     assert snap["runs"][0]["status"] == "completed"
-    assert not (project_dir / ".github/AGENTS.md").exists()
+    assert not list((project_dir / ".claude").iterdir())
 
 
 def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
-    hooked_app, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     """...nor called "rejected", which is the user's own no: it was never made, and when
     the yes was said stays on its record."""
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(
-        hooked_app, project_dir, monkeypatch
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_saving(make_client, project_dir)
     change = snap["file_changes"][0]["id"]
     said = _at_once(client, f"/api/file-changes/{change}/approve")
     assert said["status"] == "approved" and said["decided_at"]
@@ -1000,7 +993,7 @@ def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
     assert [(c["status"], c["decided_at"]) for c in snap["file_changes"]] == [
         ("discarded", said["decided_at"])
     ]
-    assert not (project_dir / ".github/AGENTS.md").exists()
+    assert not list((project_dir / ".claude").iterdir())
     held.release()
     wait_run(client, b, run_b)
 

@@ -503,14 +503,21 @@ class BrowserMixin:
         if "write_file" in self._off():
             return f"not saved at {path}: write_file is switched off on the Tools page; "
         rel = path.replace("\\", "/").removeprefix("./")
-        if (owner := self._works_in(ctx)) and (copy := await self._working_copy(ctx, owner)):
-            ws = copy.workspace()  # (as `_copy_ws`: never where a copy does not reach the project)
-            if copies.under(rel.split("/"), copies.NOT_COPIED | copies.LINKED):
-                return f"not saved at {path}: that folder is not taken in from a working copy; "
+        owner = self._works_in(ctx)
+        copy = await self._working_copy(ctx, owner) if owner else None
+        ws = copy.workspace() if copy else ws
+        if Path(path).is_absolute():  # (as a native CLI names its files)
+            with contextlib.suppress(ValueError):
+                rel = Path(path).relative_to(ws.root).as_posix()
+        # (As `_copy_ws`: never where a copy does not reach the project.)
+        if copy and copies.under(rel.split("/"), copies.NOT_COPIED | copies.LINKED):
+            return f"not saved at {path}: that folder is not taken in from a working copy; "
         try:
             out = diagram.write_into(ws, rel, data, new=True)
         except WorkspaceError as exc:
             return f"not saved at {path}: {exc}; "
+        # (KOLONİ's own write: not put down to a CLI at work beside it - `_write`.)
+        await self._seen_by_watchers(ctx, {out}, copy)
         with contextlib.suppress(ToolError):
             self._show(ctx, ws, {"path": out, "note": "a screenshot of the page"})
         return f"also saved at {out}; "
@@ -526,18 +533,18 @@ class BrowserMixin:
         """A screenshot: saved in `.koloni/browser/shots/` for the user (and where `asked` - the
         agent's workspace and arguments - names a path, there too: `_shot_saved`), put in the view
         beside the chat under the call's own id (`app.api.views` serves it there), and shown to the
-        model at its next step where it takes images (`_history`) - a CLI session's in this result
-        (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first in the
-        result. A model not known to see images is told where the screenshot is saved and to read
-        the page with browser_read; so is a CLI session's whose image is over the size it is
-        sent."""
+        model at its next step where it takes images (`_history`) - a CLI's, session or native, in
+        this result (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first
+        in the result. A model not known to see images is told where the screenshot is saved and to
+        read the page with browser_read; so is a CLI's whose image is over the size it is sent."""
         data, listed = await one.screenshot(marks)
         name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
         rel = f"{koloni.FOLDER}/browser/shots/{name}"
         target = one.profile.parent / "shots" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        in_result = bool(getattr(ctx.model, "session", False))
+        # (A native CLI keeps its own loop, as a session does.)
+        in_result = any(getattr(ctx.model, how, False) for how in ("session", "native"))
         with self._factory() as session:
             takes, _without, most = self._takes(session, ctx, in_result)
             session.add(

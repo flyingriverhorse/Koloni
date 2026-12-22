@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { AT_WORK } from '../agents/agentStatus'
 import type { Agent, FileChange, Merge } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
@@ -10,7 +11,7 @@ import type { ConvState } from '../state/applyEvent'
  * project itself.
  */
 
-const nameOf = (agent: Agent) => agent.name || agent.role_name
+const nameOf = (agent: Agent) => titleOf(agent.name || agent.role_name)
 /** A lead's copy is its turn's (a night's job, a branch's, Fix it's) - or, in a side of a comparison (slice 54), the side's own. */
 const turnsCopy = (state: Pick<ConvState, 'runs'>, lead: Agent) =>
   !state.runs.some(r => r.id === lead.run_id && r.compare_id)

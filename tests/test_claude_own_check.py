@@ -329,6 +329,8 @@ def test_an_address_or_a_command_its_other_tools_are_handed_meets_kolonis_limits
         ({"url": "https://example.com/", "n": 8790}, ("", [])),
         ({"url": "http://localhost:5173/"}, ("", [])),
         ({"prompt": f"open {page} and echo x > .koloni/rules.md"}, ("", [])),
+        ({"query": page}, ("", [])),  # (words to search for: they open nothing)
+        ({"query": {"url": page}}, ("", [page])),
     ):
         assert approvals_mixin._reached(given, 8790) == found, given
     # (its Monitor's: every address, those in a text too)
@@ -539,3 +541,30 @@ def test_it_is_told_who_decides_and_never_of_kolonis_judge(claude_app, wait_run,
     assert "You also work in these folders" in document
     assert "opened them for reading only: change nothing there" in document
     assert "KOLONİ's judge decides" not in document and "put to KOLONİ's judge" not in document
+
+
+@pytest.mark.parametrize(
+    ("holds", "ends"), [("one\r\n", ("applied", "succeeded")), ("old\n", ("failed", "failed"))]
+)
+def test_a_write_over_a_file_outside_the_project_is_on_record_as_what_the_file_holds(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    holds,
+    ends,
+):
+    outside = tmp_path / "x.txt"
+    outside.write_bytes(b"old\n")
+    named = outside.as_posix()
+    given = {"file_path": named, "content": "one\n"}  # (it writes something else, or nothing new)
+    client, provider, _ = claude_app(
+        [{"tool": "Write", "input": given, "write": [named, holds]}, {"say": "done"}]
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    ((change,), (row,)) = snap["file_changes"], snap["tool_calls"]
+    assert (change["status"], row["status"]) == ends, row["result"]
+    if ends[0] == "applied":  # (its record is the file as it stands: it can be taken back)
+        assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
+        assert outside.read_bytes() == b"old\n"

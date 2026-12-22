@@ -339,17 +339,22 @@ took is not always certain, so it looks before it commits. Where one of its chan
 and more than one reading of it fits - its `}` right after the `}` that ends your block, say -, where it went among
 them is KOLONİ's reading, not a fact, and the answer's last sentence says so: "One of your changes stands beside
 lines equal to it, so where it was put among them is KOLONİ's reading: look at git diff --cached -- lib/text.js
-before you commit." A line whose text only you wrote is never staged. Its line is `git add --patch -- lib/text.js`, ordinary
-local git: at Full auto it runs with no card. A file whose change is all its own is staged whole, as a plain
+before you commit." It says the same where only blank lines are in doubt - its function between git's last line and
+your note, two blank lines above each -: it stages the function with the blank lines above it, your note stays. A
+line whose text only you wrote is never staged. Its line is `git add --patch -- lib/text.js`, ordinary local git:
+at Full auto it runs with no card. A file whose change is all its own is staged whole, as a plain
 `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this chat").
 
 Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence:
 
 - the file is staged already (it unstages it first, then stages with `own` again);
+- the file was saved while git staged it: what git holds of it is put back as it was ("it changed while it was
+  staged: call stage again");
 - a change of its own touches a line you changed too, or stands inside your block (its line in your unfinished
   function, under a `}` like the `}` above it);
 - where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits, so
-  it could belong in more than one place;
+  it could belong in more than one place (places that differ in blank lines alone are one,
+  where the blank lines inside its own text stay as it wrote them);
 - which lines a change of its own took out cannot be told: read one way, it takes out lines that are not as git
   holds them - yours, or a run across a line you took out (such a stage once took out git's own `}` too);
 - what it would stage adds or takes out lines its writes did not (lines it moved past yours can read as your line
@@ -364,14 +369,19 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
   line repeats (a look at such a file took one and a half minutes before);
 - it wrote the file over 50 times since its last commit: too many writes to follow one by one;
 - KOLONİ keeps only digests of a write there, or a write of its deleted it;
-- a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked (what it saw change then can hold
-  your own save too: such lines are never staged as its own);
+- a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked, where it is not exactly what the
+  CLI said it wrote (a command of its changed the file, or you saved it at the same moment: what KOLONİ saw change
+  then can hold your own save too, and such lines are never staged as its own). An edit Claude Code, Codex or
+  Copilot reports with its text, and that alone makes the file what KOLONİ finds, is its own like any other;
 - its line ends in the folder and in git differ where git keeps them as they are (with `core.autocrlf` on, git
   turns them as it stages: that is done the same way - but a file with a CR that has no LF after it git keeps as it
   is, and it is not staged so).
 
-Then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which Full auto's
-judge looks at), or a question to you. Where one call stages one file and refuses another, its answer says which stay
+Then the answer says what is left to do: it looks at the file's diff (a new file it reads whole) and, where all of
+it is its own, stages the whole file without `own`; where it is not, it stages a patch of its lines with a command
+(`git apply --cached`, which Full auto's judge looks at), or asks you. A native Codex at Full auto is not told of
+the patch: its sandbox keeps `.git` closed to its own commands. A file that is staged already, with nothing more to
+stage, is said to be so, and the others of the call are staged. Where one call stages one file and refuses another, its answer says which stay
 staged and that a patch must hold only the refused file - one that also covers a file staged there does not
 apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
 
@@ -441,7 +451,8 @@ project by your **Take in**.
 
 A file named like a secret (`.env`, `credentials.py`) is staged and committed by it as asked, as in a
 Claude Code session: its answer names such files ("These are named like secrets: .env - add them to
-.gitignore, or commit them knowingly."), and a commit that holds one says so once. A commit stays on
+.gitignore, or commit them knowingly and name them to the user in your answer."), and a commit that
+holds one says so once. "Commit everything" is enough for it: the judge is told that a commit stays on
 this machine; what leaves it is the push's question below, whose judge is shown each file named like a
 secret the push sends.
 
@@ -461,7 +472,8 @@ What no level and no word of yours opens for the tool:
   publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
   Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before, none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
-  a branch or remote whose name is not a plain name is yours to push.
+  a branch whose name could be taken for another, or a remote whose name is not plain ASCII, is yours to push
+  ([which names](permissions.md#two-keys-for-a-push)).
 - In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its

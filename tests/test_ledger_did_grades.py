@@ -7,9 +7,10 @@ of it is kept."""
 import json
 
 import pytest
+from sqlalchemy import select
 
 from app.checked import did_grades, ledger
-from app.db.models import FileChange, ToolCall
+from app.db.models import Command, FileChange, ToolCall
 from tests.test_ledger_tests import factory, record  # noqa: F401  (a fixture)
 
 DID = "What it did, from KOLONİ's record: read 0 files, wrote 0, "
@@ -70,6 +71,14 @@ def test_a_failure_koloni_cannot_read_is_cleared_by_the_same_line_passing(factor
     assert did(factory, unread, ("coverage run -m pytest", 0, PASSED)) == (
         f"{DID}ran 2 commands (1 failed), last test run passed, 0 web."
     )
+
+
+def test_a_command_whose_end_its_cli_never_said_is_counted_and_is_no_failure(factory):  # noqa: F811
+    with factory() as s:
+        record(s, ("make", None, ""))
+        s.scalars(select(Command)).one().status = "unknown"
+        s.flush()
+        assert ledger.did(s, "t") == f"{DID}ran 1 command, 0 web."
 
 
 # --- the three grades of a pass ----------------------------------------------------------------

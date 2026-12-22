@@ -13,7 +13,7 @@ for (const theme of ['light', 'dark'] as const) {
     const settings = await appSettings(page, 'Your data')
 
     // The places never opened are shown with why.
-    await settings.getByText(/places no agent ever opens/).click()
+    await settings.getByText(/never open at Full auto: where your secrets are kept/).click()
     const never = settings.getByRole('list', { name: 'Always blocked' })
     await expect(never.getByRole('listitem').filter({ hasText: '.ssh' }).first()).toContainText(
       "it holds the user's settings and secrets",
@@ -31,7 +31,7 @@ test('the line of the places never opened wraps inside the page at 992px', async
   await page.setViewportSize({ width: 992, height: 800 })
   await openFreshConversation(page)
   const settings = await appSettings(page, 'Your data')
-  const line = settings.getByText(/places no agent ever opens/)
+  const line = settings.getByText(/never open at Full auto: where your secrets are kept/)
   const [said, editor] = [await line.boundingBox(), await settings.boundingBox()]
   expect(said!.x + said!.width).toBeLessThanOrEqual(editor!.x + editor!.width)
   expect(await settings.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)

@@ -45,8 +45,8 @@ MAX_TEXT = 300
 TIER_ID = re.compile(r"[a-z][a-z0-9_-]{0,39}")
 NOT_LISTED = "not on your Copilot plan now: Copilot's own list does not offer it"
 NO_PREMIUM = (
-    "your Copilot plan has no premium requests now: its named models are off until Copilot "
-    "lists them again"
+    "your Copilot plan has no premium requests or AI credits left: its named models are off "
+    "until Copilot lists them again"
 )
 # Said after why Copilot refused a model its account listed then (`AgentRunner._refused`): such a
 # row is the user's to switch on again, whatever the list says later.

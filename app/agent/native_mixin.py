@@ -20,10 +20,9 @@ from app.agent.cards import (
     _hands_back,
     _needs_its_tools,
     _sandboxed,
-    sandbox_denied,
 )
 from app.agent.chain import busy_runs
-from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
+from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts
 from app.agent.summary import compact_at
 from app.agent.words import (
@@ -33,7 +32,7 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.db.models import Agent, Provider, Run, ToolCall, Topic, now
+from app.db.models import Agent, Provider, Run, ToolCall, Topic
 from app.db.settings_models import app_settings
 from app.llm import codex_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
@@ -55,7 +54,18 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
-from app.teams.roles import LEARN, LOOKUP, WEB, can_change_things, closed, list_roles, shown_name
+from app.teams.roles import (
+    BROWSER,
+    DIAGRAM,
+    LEARN,
+    LOOKUP,
+    WEB,
+    can_change_things,
+    closed,
+    list_roles,
+    shown_name,
+    title_of,
+)
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
@@ -171,9 +181,9 @@ class NativeMixin:
     def _native_refused(self: "AgentRunner", ctx: Ctx) -> str | None:
         """Why this agent cannot work as a CLI with tools of its own here, before anything is made
         for it; None where it can. Refused: a chat with no folder; a role not allowed both to write
-        files and to run commands, for a CLI that neither asks first nor only reads, or that looks
-        at files only by running commands (unless it is started read-only for the role). A CLI that
-        asks over its own protocol has its requests answered one by one (`_approve`)."""
+        files and to run commands, for a CLI that looks at files only by running commands (unless it
+        is started read-only for the role). A CLI that asks over its own protocol has its requests
+        answered one by one (`_approve`)."""
         who = ctx.provider or "this CLI"
         if ctx.root is None:  # (a plain chat runs its talker: `_steps`; never in no folder)
             return NATIVE_NEEDS_A_FOLDER.format(provider=who)
@@ -287,6 +297,30 @@ class NativeMixin:
                 watch.roles[name] = (shown_name(role.name), held)
         return given
 
+    def _git_closed(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether its CLI's own sandbox keeps `.git` closed to its shell: a native Codex below
+        Full access (there it has no sandbox)."""
+        codex = ctx.own_check and getattr(ctx.model, "command", "") == "codex"
+        return codex and not self._full_access(ctx)
+
+    def _codex_limits(
+        self: "AgentRunner",
+        ctx: Ctx,
+        copy: "copies.Copy | None",
+        offered: list[dict],
+        off: frozenset[str],
+    ) -> str:
+        """What a Codex on its own check is told of KOLONİ's limits: at Full auto nothing of it is
+        asked of KOLONİ before it acts. There, too, who commits (`codex_own.NO_COMMIT_*`)."""
+        web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
+        said = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
+        if self._git_closed(ctx):
+            if copy is not None and copy.branch:
+                return f"{codex_own.NO_COMMIT_ON_BRANCH}\n\n{said}"
+            if copy is None and any(one["function"]["name"] == "git" for one in offered):
+                return f"{codex_own.NO_COMMIT_IN_PROJECT}\n\n{said}"
+        return said
+
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
@@ -312,8 +346,6 @@ class NativeMixin:
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             pass_env = project.pass_env if project else None
-            # (A chat with no folder hides them always: Off is for a folder.)
-            hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
         # The level its answer goes at, never the chat's own word (a woken answer's is Full auto).
         level = levels.FULL_ACCESS if self._full_access(ctx) else "full_auto"
@@ -329,13 +361,17 @@ class NativeMixin:
         )
         # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
         # held to KOLONİ's rules where they run (`_ws`: its line's copy). One with no
-        # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`).
+        # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`);
+        # every one KOLONİ's browser, its drawer of diagrams and `show`.
         bridged = (
             COLLABORATION_TOOLS
             + tuple(READ_TOOLS | WRITE_TOOLS if ro and collaborates else ())
+            + ((*BROWSER, *DIAGRAM) if collaborates else ())
             + (WEB if collaborates and not getattr(ctx.model, "own_web", True) else ())
         )
-        offered = self._offered(ctx, [tool for tool in told.tools if tool in bridged], always=True)
+        given = [tool for tool in told.tools if tool in bridged]
+        show = collaborates and not ctx.answering  # (as a session's: `_session_loop`)
+        offered = self._offered(ctx, given, always=True, show=show)
         off = self._off()
         withheld = tuple(
             what
@@ -370,10 +406,8 @@ class NativeMixin:
         # move with the cwd (another part's reads asked); start it there once measured.
         # shortcut: Codex - thread/start's cwd is its sandbox's writable root, and
         # `codex_own.not_as_asked` judges against it; move both once measured.
-        # shortcut: Copilot - its sandbox's paths are laid out from `root`; same.
         # shortcut: agy - its KOLONİ home and hooks are laid out from `root`; same.
         root = str(copy.root) if copy is not None else ctx.root
-        denied = await self._native_work_denied(ctx, root, hide)
         if copy is not None and owner:
             # Each run of it is a new process: told at its start, every time.
             self._told_copy.discard(ctx.agent_id)
@@ -382,17 +416,15 @@ class NativeMixin:
             told = replace(
                 told, instructions=told.instructions + self._told_of_copy(ctx, owner, reads)
             )
-        if ctx.own_check and getattr(ctx.model, "command", "") == "codex" and not ro:
-            # At Full auto nothing of it is asked of KOLONİ before it acts: its limits are told.
-            web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
-            limits = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
-            told = replace(told, instructions=f"{told.instructions}\n\n{limits}")
+        if getattr(ctx.model, "command", "") == "codex" and not ro:
+            said = self._codex_limits(ctx, copy, offered, off)
+            told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
-        view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
+        view, watch = await self._native_work_watch(ctx, root, copy, transcript)
         watch.koloni = frozenset(schema["function"]["name"] for schema in offered)
 
-        async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
+        async def call_tool(name: str, arguments: str) -> tuple:
             return await self._native_work_call(ctx, transcript, watch, view, hold, name, arguments)
 
         # Only an agent that cannot be asked counts as one nothing can be asked of - and
@@ -453,7 +485,6 @@ class NativeMixin:
                 also=() if copy or ro else self._add_dirs(ctx),
                 git_env=partial(copies.git_env, copy.root) if copy else None,
                 pass_env=pass_env,
-                denied=denied,
                 planted=self._planted(ctx.run_id),
                 skills={skill.name: skill.folder for skill in self._skills(ctx)},
                 skills_told=self._skills_told(told, False) if claude else "",
@@ -467,7 +498,7 @@ class NativeMixin:
                 keep=keeps,
                 level=level,
             )
-            usage = with_own_calls(usage)  # (Copilot's own sub-agents' spend, its turn's)
+            usage = with_own_calls(usage)  # (Copilot's own model calls' spend, its turn's)
             self._heard(ctx)  # (the words sent to it are heard)
             self._slow_off(ctx)  # (what follows may wait for the user)
             left = usage.session
@@ -510,6 +541,7 @@ class NativeMixin:
             written=getattr(usage, "cache_write", None),
             nano_aiu=getattr(usage, "nano_aiu", None),
             premium=getattr(usage, "premium_requests", None),
+            list_cost=getattr(usage, "list_cost", None),
         )
         self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         return "completed", None
@@ -613,26 +645,6 @@ class NativeMixin:
         for one in gone:
             forget_session(one, self.settings.runtime_root)
 
-    async def _native_work_denied(
-        self: "AgentRunner", ctx: Ctx, root: str, hide: bool
-    ) -> tuple[str, ...] | None:
-        """What Copilot's sandbox is to keep its commands from (`sandbox_denied`), where secret
-        files are hidden (`hide`); None for any other CLI or where they are not hidden."""
-        assert ctx.root is not None  # (as `_native_work` has it)
-        denied = None
-        if hide and getattr(ctx.model, "command", "") == "copilot":
-            # shortcut: a folder it also works in (`also`, its sandbox's readwritePaths) is
-            # not walked: its secret files are open to the commands; walk them too if needed.
-            denied = await asyncio.to_thread(
-                sandbox_denied,
-                Path(root),
-                Path(ctx.root),
-                self.settings.db_path.parent,
-                self.settings.runtime_root / "agy-home",  # (as `providers` names it for agy)
-                self.settings.runtime_root / CLI_HOMES,
-            )
-        return denied
-
     def _native_work_notes(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", who: str, collaborates: bool
     ) -> None:
@@ -680,7 +692,6 @@ class NativeMixin:
         root: str,
         copy: copies.Copy | None,
         transcript: "_Transcript",
-        hold: "_Hold",
     ) -> tuple[ProjectView, "_Watch"]:
         """The folder as it stands before the CLI starts (`ProjectView`) and the `_Watch` of its
         work: the project's standing files, and the git state at the start of the run (kept once).
@@ -691,7 +702,7 @@ class NativeMixin:
         # What the folder's files held before it started, so its changes can be seen.
         view = await asyncio.to_thread(ProjectView, root)
         watch = _Watch(view, copy)
-        watch.ctx, watch.transcript, watch.hold = ctx, transcript, hold
+        watch.ctx, watch.transcript = ctx, transcript
         if ctx.run_id not in self._git_at_start:
             standing = await asyncio.to_thread(standing_files, ctx.folder)
             self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
@@ -699,13 +710,11 @@ class NativeMixin:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
             # at while it works - after each command, one look over the project - for one whose
-            # commands can write there too: native agy, Claude Code, whose commands no sandbox
-            # holds (a file tool of its own is refused a write outside - `_approve`), Codex, whose
-            # sandbox holds none at Full access nor one its review let out of it, and
-            # Copilot until its session says it has a sandbox (`_Watch.unheld`).
+            # commands can write there too: native agy, Claude Code and Copilot, whose
+            # commands no sandbox holds (a file tool of its own is refused a write outside -
+            # `_approve`), and Codex, whose sandbox holds none at Full access nor one its review
+            # let out of it.
             watch.project = await asyncio.to_thread(ProjectView, ctx.root)
-            watch.unboxed = not _sandboxed(ctx.model)
-            watch.held = getattr(ctx.model, "commands_held", True)
         return view, watch
 
     async def _native_work_call(
@@ -717,8 +726,9 @@ class NativeMixin:
         hold: "_Hold",
         name: str,
         arguments: str,
-    ) -> tuple[bool, str]:
-        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text): which sub-agent
+    ) -> tuple:
+        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text) - of a tool of
+        KOLONİ's with the picture it took, if any (`_result_images`): which sub-agent
         of its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`,
         answered by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on
         the agent's record. While KOLONİ works for it the CLI does nothing of its own, so another
@@ -743,8 +753,8 @@ class NativeMixin:
                 )
             try:
                 said = await self._approve(ctx, transcript, watch, arguments)
-                if ctx.own_check:  # (whether it still goes at Full access: `_control`'s `checked`)
-                    said["full_access"] = self._full_access(ctx)
+                # (whether it still goes at Full access: `_control`'s `checked`)
+                said["full_access"] = self._full_access(ctx)
                 return True, json.dumps(said)
             except asyncio.CancelledError:
                 # The CLI no longer waits for this answer (Claude Code's
@@ -779,7 +789,7 @@ class NativeMixin:
             + self._no_longer_given(ctx)
             + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
         )
-        return status == "succeeded", "\n\n".join([output, *notes])
+        return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
 
     def _native_work_door(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", door: Steer | None
@@ -806,7 +816,7 @@ class NativeMixin:
         where its delivery came out unknown; nothing for any other outcome."""
         if outcome == UNKNOWN:
             words = text.removeprefix(f"{STEERED}\n\n")
-            said = STEER_UNKNOWN.format(name=ctx.name or ctx.role, words=words)
+            said = STEER_UNKNOWN.format(name=title_of(ctx.name or ctx.role), words=words)
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())
 
@@ -852,25 +862,14 @@ class NativeMixin:
         named: str,
         target: Path,
     ) -> str | None:
-        """A path a CLI working with its own tools names outside the project: None where
-        it may go there now - a folder the project or the conversation also works in, or
-        one the user allows on the card, as for KOLONİ's own tools - else why not, for
-        the CLI. What KOLONİ never opens is refused, nobody asked. A change in a folder
-        to read in only is asked about, as for KOLONİ's own tools. A CLI whose own check
-        decides (`own_check`) is refused KOLONİ's own places alone, as at Full access."""
+        """A path a CLI working with its own tools names outside the project: None where its own
+        check decides on it, or why not, for the CLI - KOLONİ's own places alone, as at Full
+        access."""
         also = self._also_in(ctx, write=name in WRITE_TOOLS)
-        wide = ctx.own_check or self._full_access(ctx)
-        try:  # (Full access: what Full auto never opens but KOLONİ's own - `never`'s `wide`)
-            real = Workspace(ctx.folder, also=also, wide=wide).resolve(
-                str(opened(str(target), wide=wide))
-            )
-            over = self._read_only_over(ctx, real) if name in WRITE_TOOLS else None
-            if over is None:
-                return None
-            folder = real.parent  # in a folder to read in only that a folder to write in holds
+        try:  # (what Full auto never opens but KOLONİ's own - `never`'s `wide`)
+            Workspace(ctx.folder, also=also, wide=True).resolve(str(opened(str(target), wide=True)))
         except Outside as exc:
-            folder = exc.folder
-            if wide and (why := self._kolonis_record(named, folder)):
+            if why := self._kolonis_record(named, exc.folder):
                 said = f"error: {why}"
                 self._note(ctx, transcript, name, {"path": named}, "failed", said, parent=under)
                 return why
@@ -879,21 +878,4 @@ class NativeMixin:
                 ctx, transcript, name, {"path": named}, "failed", f"error: {exc}", parent=under
             )
             return str(exc)
-        if ctx.own_check:
-            return None
-        call_id = self._note(ctx, transcript, name, {"path": named}, None, None, parent=under)
-        try:
-            await self._ask_outside(
-                ctx, call_id, named, folder, "write" if name in WRITE_TOOLS else "read"
-            )
-        except _NobodyToAsk as exc:
-            self._set_call(ctx.cid, call_id, status="denied", result=str(exc), ended_at=now())
-            return str(exc)
-        self._set_call(
-            ctx.cid,
-            call_id,
-            status="succeeded",
-            ended_at=now(),
-            result=f"allowed: {named}, outside the project",
-        )
         return None

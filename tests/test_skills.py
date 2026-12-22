@@ -346,7 +346,7 @@ def test_the_lead_s_skill_is_refused_before_its_judge_from_a_never_opened_place_
     snap = wait_run(client, cid, run_id)
     said = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert said["k1"]["status"] == "failed" and "never opened" in said["k1"]["result"]
-    assert said["k2"]["status"] == "failed" and "Agents page" in said["k2"]["result"]
+    assert said["k2"]["status"] == "failed" and "Tools page" in said["k2"]["result"]
     assert said["k3"]["status"] == "failed"
     assert not any(t["why_asked"] for t in snap["tool_calls"])  # (no judge was asked)
 
@@ -363,6 +363,10 @@ def test_a_skill_let_in_by_the_judge_asks_for_its_scripts(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert "could not look" in snap["tool_calls"][0]["why_asked"]
+    # (for no role: nobody uses it, and the agent is told so and who can change it)
+    told = snap["tool_calls"][0]["result"]
+    assert told.startswith('added the skill "tidy". No role has it yet, so no agent uses it'), told
+    assert 'on the Tools page, tab Skills ("Roles that may use it")' in told
     (kept,) = client.get("/api/skills").json()
     assert kept["scripts_run_unasked"] is False
 

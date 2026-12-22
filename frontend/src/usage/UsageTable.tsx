@@ -111,7 +111,7 @@ export function UsageTable({
               <td className="mono">{requests ? '—' : n.agents}</td>
               <td className="mono">{count(n.input_tokens)}</td>
               <td className="mono">{count(n.output_tokens)}</td>
-              {cost && <td className="mono">{costCell({ ...row, cost: paid })}</td>}
+              {cost && <td className="mono usage-cost">{costCell({ ...row, cost: paid })}</td>}
             </tr>
           ))}
         </tbody>

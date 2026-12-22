@@ -2083,7 +2083,7 @@ def test_agy_lists_its_own_models(agy_app):
     )
     listed = client.get(f"/api/providers/{provider['id']}/models").json()
     assert listed == {
-        "models": ["my-own", "claude-sonnet-4.6", *KNOWN, "gemini-3.8-flash-low"],
+        "models": ["my-own", "claude-sonnet-4.6", "gemini-3.8-flash-low"],
         "note": None,
     }
     seen = agy_app.record()
@@ -2094,11 +2094,11 @@ def test_the_list_is_had_also_when_only_listed_models_may_run(agy_app):
     client, provider, _ = agy_app(
         [],
         asked="gemini-other",
-        models=[["gemini-a", "Gemini A"]],
+        models=[["gemini-a", "Gemini A"], [KNOWN[0], "One of the catalogue's"]],
         provider={"models": [{"name": "mine"}], "only_listed": True},
     )
     listed = client.get(f"/api/providers/{provider['id']}/models").json()
-    assert listed == {"models": ["mine", *KNOWN, "gemini-a"], "note": None}
+    assert listed == {"models": ["mine", KNOWN[0], "gemini-a"], "note": None}
 
 
 def test_a_list_that_cannot_be_had_is_empty_and_says_why(agy_app):

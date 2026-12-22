@@ -35,6 +35,7 @@ from pathlib import Path
 from app import git
 from app.checked import failures
 from app.judge import injection
+from app.judge.push_ask import name_why
 from app.shell.commands import OutputMask
 
 POLL_SECONDS = 30.0  # between two reads of the checks
@@ -74,7 +75,9 @@ NO_PR = (
     "no open pull request of the branch {branch} on {repo}: give its number, or open one (the "
     "git tool's pull_request)"
 )
-ODD_BRANCH = "the project's branch has a name gh is not given: give the pull request's number"
+ODD_BRANCH = (
+    "the project's branch has a name gh is not given ({why}): give the pull request's number"
+)
 LOG = "The end of the failed steps' log of row {row} above:"
 NO_LOG = "The log of row {row} above could not be read ({why})."
 USER_WROTE = (
@@ -95,7 +98,6 @@ HEAD_DIFFERS = (
 _JOB = re.compile(
     r"https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/actions/runs/\d{1,20}/job/(\d{1,20})"
 )
-_BRANCH = re.compile(r"(?!.*\.\.)[A-Za-z0-9_][\w./-]*")  # (as the git tool's pull_request)
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _LOG_LINE = re.compile(r"[^\t\n]*\t[^\t\n]*\t\ufeff?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -347,8 +349,8 @@ async def _of_branch(project: Path, repo: str) -> int:
     """The number of the open pull request whose head is the branch the project is on (`--head`:
     a branch named by digits alone is never taken for a number). Refused, with why."""
     branch = (await asyncio.to_thread(git.target, project))["branch"]
-    if not _BRANCH.fullmatch(branch):
-        raise git.Refused(ODD_BRANCH)
+    if why := name_why(branch):
+        raise git.Refused(ODD_BRANCH.format(why=why))
     args = ("list", f"--head={branch}", "--state=open", f"--repo={repo}", "--json=number")
     code, out, _said = await _gh(project, "pr", *args)
     found = _json(code, out)
@@ -361,7 +363,7 @@ async def _of_branch(project: Path, repo: str) -> int:
 
 def _local(project: Path, branch: str) -> str | None:
     """The commit of the branch `branch` here; None where it is not here (nothing to compare)."""
-    if not _BRANCH.fullmatch(branch):
+    if name_why(branch):
         return None
     try:
         exe, _folder = git.repository(project)

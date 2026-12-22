@@ -442,12 +442,10 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Copilot works in the project folder with its own file and shell tools. It starts with a home of its
           own, so your Copilot plugins and MCP servers stay out. {NATIVE_COPY} No card asks you. Each step’s row says
-          who looked, and why Copilot’s check refused one: ask again in your own words. Its git push is its own. At Full
-          auto, where this machine can, its commands run in Copilot’s sandbox, denied the project’s secret files
-          (Settings › When you’re asked, under More) and any write outside the project, even one you asked for: use Full
-          access for that. Where it cannot, the run says so. That sandbox could not start Python here (measured): run
-          tests with a sub-agent, in a Full access chat or as a session. It can open sub-agents and ask you questions
-          through KOLONİ. Its check was measured on Windows only, with Copilot 1.0.129.
+          who looked, and why Copilot’s check refused one: ask again in your own words. Its git push is its own. No
+          sandbox holds its commands: one can read any file and reach the internet unless that check refuses it. It can
+          open sub-agents and ask you questions through KOLONİ. Its check was measured on Windows only, with Copilot
+          1.0.129.
         </p>
       )}
     </>

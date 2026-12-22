@@ -5,7 +5,7 @@ What is here, by module (what other code takes from them is importable from `app
 - `__init__` (this file): the constants, `AgentRunner`, and the helpers not moved out yet.
 - `ctx`: `Ctx`, a turn's transcript and watch state objects, `TERMINAL`, `announce`.
 - `words`: words and limits more than one module reads.
-- `cards`: card and permission helpers (`sandbox_denied`).
+- `cards`: card and permission helpers.
 - `merge`: a copy's files against the project's: merge, Take in, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
@@ -13,7 +13,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `browser_mixin`: the agent's own browser and view_image.
   - `claims_mixin`: who holds which file, and the release of claims.
   - `aside_mixin`: a finished agent's copy kept for the user.
-  - `skills_mixin`: skills, and the waiting yes on a skill, an outside folder or a role.
+  - `skills_mixin`: skills.
   - `questions_mixin`: questions for the user, the Orchestrator answering for them, words at work.
   - `tiers_mixin`: providers, tiers and tokens; why a model failed, one tier up.
   - `record_mixin`: record keeping - messages, calls, how a run finishes, the next turn.
@@ -23,7 +23,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `discussions_mixin`: discussions - rounds of speeches, posts, the user's word, the end.
   - `attachments_mixin`: files the user attached, files handed between agents, notes read.
   - `native_mixin`: a CLI working with its own tools, and the tests it must pass to finish.
-  - `approvals_mixin`: a CLI asking leave for a tool of its own (`_approve`), `_ask_leave`.
+  - `approvals_mixin`: a CLI run Native asking about a tool of its own (`_approve`).
   - `talk_mixin`: agents talking to each other, offers and hand-ons, the shared notebook.
   - `outside_mixin`: the web and MCP tools, folders outside the project.
   - `observe_mixin`: watching what changes, and putting it on record.
@@ -60,7 +60,6 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import candidates_plans, card_closed, lead_questions
-from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -76,7 +75,6 @@ from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
-from app.agent.cards import sandbox_denied as sandbox_denied
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
 from app.agent.claims_mixin import ClaimsMixin
@@ -104,7 +102,6 @@ from app.agent.ctx import (
     NO_FOLDER,
     Ctx,
     _GateRefused,
-    _Hold,
     _NobodyToAsk,
     _Slow,
     _Watch,
@@ -161,7 +158,6 @@ from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
-from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
@@ -215,6 +211,7 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
+    linked_words,
 )
 from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
@@ -542,17 +539,6 @@ MCP_IN_A_COPY = (
     " The copy's full path is {root}: give the tools of MCP servers full paths under it, "
     "not under the project folder."
 )
-LINKED_IN = (
-    "node_modules, .venv and venv are the project's own, shared with it and with every other "
-    "agent: your file tools read there and do not write there; do not install into them, "
-    "rebuild them or write in them - say in your report what to install. A command that "
-    "deletes or writes there reaches the project's: such a command is judged every time."
-)
-RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
-    " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
-    "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
-    "a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
-)
 # A copy of what git tracks (`copies.make`): what it ignores, by its top names (`Copy.left`) -
 # with how it is reached where the agent has KOLONİ's read tools (`_reads_left_out`), else not.
 GIT_IGNORED_OUT = (
@@ -807,7 +793,7 @@ class AgentRunner(
         # message id -> (conversation id, text so far) for messages still streaming
         self._live: dict[str, tuple[str, str]] = {}
         # Agent id -> (conversation id, what its CLI last said of its context and plan),
-        # while it works; kept nowhere else. And the agents whose latest is about to go out.
+        # while it works (`_keep_fill` after). And the agents whose latest is about to go out.
         self._cli_live: dict[str, tuple[str, dict]] = {}
         self._live_due: dict[str, asyncio.TimerHandle] = {}
         # file change id -> future resolved with "approve" or "reject"; and the id of a
@@ -819,9 +805,6 @@ class AgentRunner(
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
-        # tool call id -> future resolved with "once", "folder" or "reject": a path
-        # outside the project and the folders it also works in
-        self._outside_asks: dict[str, asyncio.Future[str]] = {}
         # tool call id -> (run id, variable's name, future resolved with "given" or "reject"):
         # an ask_secret card
         self._secret_asks: dict[str, tuple[str, str, asyncio.Future[str]]] = {}
@@ -1209,13 +1192,12 @@ class AgentRunner(
             self.bus.emit_transient(cid, "agent.live", dict(shown))
 
     def _end_live(self, ctx: "Ctx") -> None:
-        """Its CLI has ended: what it said live is shown no longer."""
-        # shortcut: on no record - a finished agent's last fill and plan are gone; keep them
-        # on its record if they are missed afterwards.
+        """Its CLI has ended: what it said live is shown no longer - its last fill is on record."""
         due = self._live_due.pop(ctx.agent_id, None)
         if due is not None:
             due.cancel()
-        if self._cli_live.pop(ctx.agent_id, None) is not None:
+        if (last := self._cli_live.pop(ctx.agent_id, None)) is not None:
+            self._keep_fill(ctx, last[1]["context"])
             self.bus.emit_transient(
                 ctx.cid,
                 "agent.live",
@@ -1846,7 +1828,7 @@ class AgentRunner(
                 taken=taken,
                 git=said_of_git,
                 alongside=ALONGSIDE,
-                folders=LINKED_IN + (RUN_LINKED if copy and copy.links else ""),
+                folders=linked_words(ctx.own_check, bool(copy and copy.links)),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
             + (
@@ -2881,8 +2863,7 @@ class AgentRunner(
         self,
         ctx: Ctx,
         path: str,
-        hold: "_Hold | None" = None,
-        began: Callable[[], None] | None = None,
+        held_now: str = "",
     ) -> str | None:
         """Take a file for an agent that is about to change it. It is the agent's own
         until its work is over, and nothing is waited for when it is free, the agent's
@@ -2897,8 +2878,7 @@ class AgentRunner(
         where the file passed from one to the next). ToolError when waiting would never end: the
         holder waits, by whatever way round, for this agent - or is a sub-agent below it (a CLI that
         went on beside it). A candidate holds files in its own copy, apart from the project's.
-        `hold`: the place of a CLI working with its own tools, given up for the wait. `began`:
-        called once, when the wait begins."""
+        `held_now`: raised as a ToolError (its {path} filled in) in place of the wait."""
         line = self._line(ctx)
         own = self._copy_owner(ctx) or ""
         folder = ctx.folder
@@ -2923,14 +2903,14 @@ class AgentRunner(
                     path=path, name=below.name, still="" if over else ", still at work"
                 )
             )
+        if held_now:
+            raise ToolError(held_now.format(path=path))
         woke = asyncio.Event()
         wait = self.claims.wait(folder, path, ctx.agent_id, line, woke.set, apart)
         waited_for = [holder]
         self._held_up[ctx.agent_id] = self._held_up.get(ctx.agent_id, 0) + 1
         try:
             # Inside, so that whatever fails here the agent is out of the line again.
-            if began is not None:
-                began()
             self._set_agent(
                 ctx.cid,
                 ctx.agent_id,
@@ -2942,19 +2922,18 @@ class AgentRunner(
             # Who waits for what is told too: two conversations that want one file are
             # shown it, and the holder's has nothing else to hear it from.
             self._claims_changed(ctx.root, ctx.cid)
-            async with hold.away() if hold is not None else contextlib.nullcontext():
-                while wait.state == "waiting":
-                    await woke.wait()
-                    woke.clear()
-                    if wait.state == "waiting" and wait.holder != waited_for[-1]:
-                        # The file went back to the agent its holder had it from, or
-                        # on to a sub-agent of its holder.
-                        waited_for.append(wait.holder)
-                        self._set_agent(
-                            ctx.cid,
-                            ctx.agent_id,
-                            waiting_for=self._waiting_for(wait.holder, wait.path),
-                        )
+            while wait.state == "waiting":
+                await woke.wait()
+                woke.clear()
+                if wait.state == "waiting" and wait.holder != waited_for[-1]:
+                    # The file went back to the agent its holder had it from, or
+                    # on to a sub-agent of its holder.
+                    waited_for.append(wait.holder)
+                    self._set_agent(
+                        ctx.cid,
+                        ctx.agent_id,
+                        waiting_for=self._waiting_for(wait.holder, wait.path),
+                    )
         except asyncio.CancelledError:
             # The turn is being stopped: nothing to go back to.
             with contextlib.suppress(Exception):
@@ -3964,14 +3943,11 @@ class AgentRunner(
         if command is None:
             raise ToolError(diagram.NO_BROWSER)
         try:
-            data = await diagram.draw(
-                command,
-                self._own_folder(ctx, "browser/diagram", "nothing is drawn there"),
-                call_id,
-                xml,
-                format,
-            )
+            folder = self._own_folder(ctx, "browser/diagram", "nothing is drawn there")
+            data = await diagram.draw(command, folder, call_id, xml, format)
             out = diagram.write_picture(ws, rel, format, data)
+            # (KOLONİ's own write: not put down to a CLI at work beside it - `_write`.)
+            await self._seen_by_watchers(ctx, {out}, self._copy_of(ctx))
         except browser.BrowserError as exc:
             raise ToolError(f"{rel} could not be drawn: {exc}") from None
         except WorkspaceError as exc:

@@ -97,8 +97,8 @@ and where the backup is.
 
 **"not on your Copilot plan now: Copilot's own list does not offer it"**
 : Beside a model switched off on the Copilot provider's **Models** tab: your plan no longer lists that
-  model. With your premium requests used up it says "your Copilot plan has no premium requests now: its
-  named models are off until Copilot lists them again". KOLONİ switches it back on once your account
+  model. With your premium requests or AI credits used up it says "your Copilot plan has no premium
+  requests or AI credits left: its named models are off until Copilot lists them again". KOLONİ switches it back on once your account
   lists it again; a model you switched off yourself stays off. See
   [Copilot on your GitHub account](models/copilot.md#models).
 
@@ -117,9 +117,9 @@ and where the backup is.
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the
-  agent's window "unknown". GitHub Copilot CLI reports its
-  tokens and AI credits (or premium requests) run **Native**, and run as a session too - measured
-  with `copilot -p`, not yet seen in a live session ([Set up a CLI](models/setup-cli.md)). A CLI on a plan never has a cost either. To see how much of your plan is
+  agent's window "unknown". [What each CLI says](money/usage.md#what-each-cli-says)
+  lists which numbers each gives. An answer from before 0.2.1 keeps its "–". A CLI on a plan never has a cost of
+  KOLONİ's counting either. To see how much of your plan is
   used, look at the provider's plan meter, which Copilot has on your GitHub account (not on a model
   server of your own). See [Usage and budgets](money/usage.md#plan-meters).
 
@@ -280,7 +280,7 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
 names it, or searches the whole folder, goes to Full auto's judge, told it names a secret - and the judge's fine runs
 it, where your words ask for that file. When it runs **Native**, Codex
-reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked; Claude Code, Copilot and agy, run **Native**, where [their](use/permissions.md#claude-codes-own-check) [own](use/permissions.md#copilots-own-check) [checks](use/permissions.md#agys-own-check) let them; and agy reading with its own tools reads it without asking at any level. Only the sandbox Copilot run **Native** has at Full auto hides secret files from commands. See
+reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked; Claude Code, Copilot and agy, run **Native**, where [their](use/permissions.md#claude-codes-own-check) [own](use/permissions.md#copilots-own-check) [checks](use/permissions.md#agys-own-check) let them; and agy reading with its own tools reads it without asking at any level. Nothing hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**

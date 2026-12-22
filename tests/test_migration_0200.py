@@ -597,7 +597,8 @@ def test_the_apps_answer_is_made_over_a_row_of_odd_values(tmp_path):
             out = AppSettingsOut.model_validate(app_settings(session)).model_dump(mode="json")
     finally:
         engine.dispose()
-    assert (out["full_auto_judge"], out["hide_secrets"], out["away_minutes"]) == (True, True, 1440)
+    # (hide_secrets went with 0242)
+    assert (out["full_auto_judge"], out["away_minutes"]) == (True, 1440)
     # (what 0200 recorded of them, as read: the column, for going back)
     assert merged["full_auto_judge"]["projects"] == {"a": 2.5, "b": False}
     assert merged["hide_secrets"]["projects"] == {"a": "yes", "b": False}

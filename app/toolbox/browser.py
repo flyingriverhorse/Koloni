@@ -175,6 +175,8 @@ def allowed(url: object, ws: Workspace, closed: set[int]) -> str:
     url = url.strip()
     if url == BLANK:
         return url
+    if sys.platform == "win32" and re.match(r"[A-Za-z]:[\\/]", url):
+        return _allowed_file(url, urlsplit(""), ws)  # (a whole path: its drive is no scheme)
     parts = urlsplit(url)
     if parts.scheme in ("http", "https"):
         return _allowed_preview(url, parts, closed)

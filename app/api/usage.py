@@ -36,6 +36,9 @@ class _Sum:
         # What Copilot said it spent in its own units: AI credits in billionths, premium requests.
         self.nano: int | None = None
         self.premium: float | None = None
+        # What Claude Code said it cost at list prices: shown, never in a `_cost` or a budget.
+        self.listed: float | None = None
+        self.unlisted = 0  # (agents and requests that said none, or were cut short)
         # Of who started it, a chat or a day: the same, by model - what its cost is made of.
         self.models: dict[tuple, _Sum] = {}
 
@@ -50,27 +53,29 @@ class _Sum:
         written: int | None,
         nano: int | None = None,
         premium: float | None = None,
+        listed: float | None = None,
     ) -> None:
-        """Add one agent's (or one request's) report: tokens, cache tokens and Copilot's own units,
-        and whether it was cut short or ran in a CLI."""
+        """Add one agent's (or one request's) report: tokens, cache tokens, Copilot's own units and
+        Claude Code's own amount, and whether it was cut short or ran in a CLI."""
         if run_id is not None:  # (KOLONİ's own request with no turn: in no message)
             self.runs.add(run_id)
         self.agents += 1
         # `cut`: a step or a CLI run of it ended before saying what it spent - what is
         # on record for it is only part, whatever its earlier steps reported.
         self.unknown += sent is None or made is None or cut
-        if sent is not None:
-            self.sent = (self.sent or 0) + sent
-        if made is not None:
-            self.made = (self.made or 0) + made
-        if read is not None:
-            self.read = (self.read or 0) + read
-        if written is not None:
-            self.written = (self.written or 0) + written
-        if nano is not None:
-            self.nano = (self.nano or 0) + nano
-        if premium is not None:
-            self.premium = (self.premium or 0) + premium
+        for name, more in (
+            ("sent", sent),
+            ("made", made),
+            ("read", read),
+            ("written", written),
+            ("nano", nano),
+            # (Copilot says one spend in both units: the older counts where it said no credits.)
+            ("premium", premium if nano is None else None),
+            ("listed", listed),
+        ):
+            if more is not None:
+                setattr(self, name, (getattr(self, name) or 0) + more)
+        self.unlisted += listed is None or cut
         self.cli = self.cli or cli
 
     def row(self) -> dict:
@@ -86,6 +91,7 @@ class _Sum:
             "unknown_agents": self.unknown,
             "nano_aiu": self.nano,
             "premium_requests": self.premium,
+            "list_cost": self.listed,
         }
 
 
@@ -143,6 +149,14 @@ def _catalogue_price(
     return SimpleNamespace(**told["price"], currency="USD", read_on=models_dev.read_on(copy))
 
 
+def _short(one: _Sum, provider: Provider | None) -> bool:
+    """Whether Claude Code's amount of a model is only the least: some of its agents said none - or
+    all, where it is Claude Code's by its provider now (on its own server it has no list price)."""
+    if one.listed is None:
+        return provider is not None and provider.kind == "claude_cli" and not provider.base_url
+    return one.unlisted > 0
+
+
 # Without what was not set: a cost that is whole has no `at_least` at all.
 @router.get("/usage", response_model=UsageOut, response_model_exclude_unset=True)
 def usage(
@@ -191,10 +205,16 @@ def usage(
     models, talks, starts, days = _sums(session, turns, own)
     cost = _coster(session)
     # Which provider a row is now (the record keeps the name, which follows a rename).
-    ids = {provider.name: provider.id for provider in session.scalars(select(Provider))}
+    now = {provider.name: provider for provider in session.scalars(select(Provider))}
+    ids = {name: provider.id for name, provider in now.items()}
     return {
         "by_model": [
-            {**one.row(), "provider_id": ids.get(one.named["provider_name"]), "cost": cost(one)}
+            {
+                **one.row(),
+                "provider_id": ids.get(one.named["provider_name"]),
+                "list_cost_at_least": _short(one, now.get(one.named["provider_name"])),
+                "cost": cost(one),
+            }
             for one in _most_first(models.values())
         ],
         "by_conversation": [
@@ -260,6 +280,7 @@ def _sums(
             Agent.cache_write_tokens,
             Agent.nano_aiu,
             Agent.premium_requests,
+            Agent.list_cost,
             *of_turn,
             Run.created_at,
         )
@@ -276,6 +297,7 @@ def _sums(
             OwnRequest.cut_short,
             OwnRequest.cache_read_tokens,
             OwnRequest.cache_write_tokens,
+            null(),
             null(),
             null(),
             *of_turn,
@@ -298,6 +320,7 @@ def _sums(
                     OwnRequest.cut_short,
                     OwnRequest.cache_read_tokens,
                     OwnRequest.cache_write_tokens,
+                    null(),
                     null(),
                     null(),
                     null(),
@@ -325,6 +348,7 @@ def _sums(
         written,
         nano,
         premium,
+        listed,
         unattended,
         cid,
         pid,
@@ -349,7 +373,7 @@ def _sums(
                         one_of.models.setdefault(key, _Sum(provider_name=provider, model_id=model)),
                     ]
         for one in sums:
-            one.add(rid, sent, made, mode is not None, cut, read, written, nano, premium)
+            one.add(rid, sent, made, mode is not None, cut, read, written, nano, premium, listed)
     return models, talks, starts, days
 
 

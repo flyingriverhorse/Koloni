@@ -23,7 +23,7 @@ from app import levels
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import unshown_secrets
+from app.agent.judge_mixin import unshown_of
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
 from app.db.judge_models import PICK, JudgedRead
@@ -79,10 +79,6 @@ UNLOOKED = no_room.UNLOOKED
 # A push refused (0.2.1: no card) - what its agent is told: `push_judge.PUSH_NO` (the push
 # question's no) or `PUSH_HELD` (a hold of KOLONİ's own). The holds (`_push_held`, `_push_takes`,
 # `_push_goes`):
-CLI_PUSH = (
-    "a CLI's own shell sends a push KOLONİ cannot hold to what was looked at - use KOLONİ's git "
-    "tool, action push"
-)
 # A push from an agent's working copy is asked as the Orchestrator's is (0.2.1, the owner): its pin,
 # its config's look and what it sends are read in its branch's worktree. Where there is none, git
 # has nothing of its work to push - mechanics, said as they are:
@@ -640,7 +636,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         *,
         exempt: bool,
         known: bool = True,
-        cli: bool = False,
         tool: bool = False,
     ) -> dict | None:
         """Full auto's judge of `command` (run in `cwd` of `root`, the project or the copy it works
@@ -659,15 +654,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         code limit is the caller's, before this (`_limited`). A push (`push_judge.pushes`) is not
         the judge's (0.2.1): in a chat with a project it goes on
         one key, the push question (`_push_goes`) - run, or refused and its agent told why
-        (`_push_refused`); a CLI's own push, and one from a working copy git holds no branch of,
-        are refused first (`_push_held`). `tool`: the git tool's line - its push looks again as it
-        runs (`_git_pinned`). `cli`: a CLI's own shell's line. `known`:
+        (`_push_refused`); one from a working copy git holds no branch of is refused first
+        (`_push_held`). `tool`: the git tool's line - its push looks again as it
+        runs (`_git_pinned`). `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
         read, nothing is kept for its line."""
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
-        # (a native CLI's own push is its own at Full access - the owner, 25 Dec: as any line)
-        pushes = pushes and not (cli and self._full_access(ctx))
-        if pushes and (held := self._push_held(ctx, cli)):
+        if pushes and (held := self._push_held(ctx)):
             return self._push_refused(held)[1]
         if exempt:
             return None
@@ -771,14 +764,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
             conversation = session.get(Conversation, ctx.cid)
             return conversation is not None and project_of(session, conversation) is not None
 
-    def _push_held(self: "AgentRunner", ctx: Ctx, cli: bool) -> str:
-        """Why a push is refused whatever else is said of it, "" for none: a CLI's own shell's
-        (`CLI_PUSH`: KOLONİ cannot hold what it sends to what was looked at); one from a working
+    def _push_held(self: "AgentRunner", ctx: Ctx) -> str:
+        """Why a push is refused whatever else is said of it, "" for none: one from a working
         copy not made yet (`COPY_NOT_MADE`) or made of files, no branch's worktree (`COPY_NO_GIT`)
         - mechanics: git there holds nothing of its work. A push from a branch's worktree is asked
         as any push is (`_push_takes` reads it there)."""
-        if cli:
-            return CLI_PUSH
         if (owner := self._works_in(ctx)) is None:
             return ""
         copy = self._copies.get(owner)
@@ -798,9 +788,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
         (`no`, `model` answered it; `said`: its own fields, kept as `judge_said`) or KOLONİ's hold,
         told as one that says how to send it where its why does (`push_judge.tells_a_way`, a line
-        not read, a CLI's own); `pr`: a pull request's; `push`: what was looked at, for the
+        not read); `pr`: a pull request's; `push`: what was looked at, for the
         answer's end line (`_not_pushed_said`)."""
-        again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
+        again = why in (NOT_READ_PUSH, WORDS_MOVED_PUSH)
         named = (said or {}).get("named") or ()
         record = push_judge.refusal(why, model, no, pr, again, push, named)
         return "", {**record, "judge_said": said} if said else record
@@ -840,7 +830,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             or found[1] is not None
             or os.path.normcase(os.path.realpath(root)) != os.path.normcase(os.path.realpath(top))
         ):
-            return NOT_READ_TOOL_PUSH if tool and read is None else NOT_READ_PUSH
+            other = tool and read is None and ":" in command  # (`<branch>:<its upstream's name>`)
+            return NOT_READ_TOOL_PUSH if other else NOT_READ_PUSH
         start = (
             copy.push_at if copy is not None else (self._git_at.get(ctx.run_id) or {}).get("push")
         )
@@ -930,15 +921,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops", "open")):
             return self._push_refused(MOVED_PUSH, push=pushed)
+        if again.get("empty"):  # (a force push drops nothing there, whatever the old address held)
+            again["drops"] = None
         # (the secrets it sends as origin itself says what it holds - this repository's refs of it
         # are files any script may write: one it was not shown is asked again, shown it; the s3a
-        # fix round, the sibling's finding (b))
-        if (
-            not asked.no
-            and asked.not_looked != levels.NOT_JUDGED  # (Full access: no question to ask again)
-            and (more := await asyncio.to_thread(unshown_secrets, again, asked.secrets))
+        # fix round, the sibling's finding (b)) - and so are commits it was not shown where the
+        # remote says it holds none (origin at a new, empty address, the old one's refs still here)
+        if asked.not_looked != levels.NOT_JUDGED and (  # (Full access: no question to ask again)
+            more := await asyncio.to_thread(unshown_of, again, asked)
         ):
-            asked = await self._push_leave(ctx, {**again, "secrets": more})
+            asked = await self._push_leave(ctx, {**again, **more})
             if asked.no:
                 no, seen = not asked.held, {**again, "secrets": asked.secrets}
                 return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
@@ -985,7 +977,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         in a chat with no project (`_push_judged_on`): the gate goes as before 0.2.1."""
         if not self._push_judged_on(ctx):
             return None
-        if held := self._push_held(ctx, False):
+        if held := self._push_held(ctx):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:

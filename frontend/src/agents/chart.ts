@@ -54,6 +54,9 @@ export const FROM_LIBRARY = 'library'
 /** Where a dragged role is from and its id: "<from> <role id>". */
 export const draggedRole = (event: DragEvent) => event.dataTransfer.getData('text/plain').split(' ')
 
+/** What opens a role - its card's button, the Orchestrator's Open: the focus goes back to it as the role is closed. */
+export const openerId = (roleId: string) => `role-open-${roleId}`
+
 const isBuiltin = (role: Role, name: string) => role.builtin && role.name === name
 /** The roles drawn under the Lead: all but the Lead itself. */
 export const drawn = (roles: Role[]) => roles.filter(role => !isBuiltin(role, 'Lead'))

@@ -46,7 +46,7 @@ from app.agent.take_in_texts import (
     STAGED_OWN_FIRST,
 )
 from app.db.models import Command, Conversation, Project, now
-from app.judge import injection, push_judge
+from app.judge import injection, push_ask, push_judge
 from app.llm import raw
 from app.memory import one_line
 from app.shell import git_looks
@@ -76,7 +76,7 @@ IN_A_COPY = (
     "git is not available in a turn that works in a copy of the project: the tool works on the "
     "project's own repository, and this turn's work reaches it by the user's Take in"
 )
-NOT_PLAIN = "a branch or a remote of that name is pushed by the user themselves, in Source Control"
+NOT_PLAIN = "a remote of that name is pushed to by the user themselves, in Source Control"
 MOVED = "the branch or where the push goes changed since it was asked about: nothing was sent"
 WENT_WRONG = "KOLONİ could not do it: an error of its own, on its log"
 # Why the tool's stash waits for an agent at work (the bar's own words say "wait for the turn to
@@ -104,8 +104,7 @@ ACTIONS = (
 )
 TITLE_MOST = 200
 BODY_MOST = 20_000
-# A branch's plain name, as `judge._BRANCH` reads one on a line.
-_BRANCH = re.compile(r"(?!.*\.\.)[A-Za-z0-9_][\w./-]*")
+INTO = "into: the branch the pull request asks to go into"
 NO_REPOSITORY = "git is not available: the project's folder is not a git repository's top folder"
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
@@ -116,11 +115,13 @@ _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 
 
 NAMED_LIKE_SECRETS = (
-    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly."
+    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly "
+    "and name them to the user in your answer."
 )
 COMMITTED_SECRETS = (
-    "\nIt holds files named like secrets: {files} - if one should not be in git, take this commit "
-    "back (undo or amend it) before a push, then add the file to .gitignore."
+    "\nIt holds files named like secrets: {files} - name them to the user in your answer; if one "
+    "should not be in git, take this commit back (undo or amend it) before a push, then add the "
+    "file to .gitignore."
 )
 
 
@@ -581,7 +582,8 @@ class GitToolMixin:
         (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository.
         `ctx`: the answer, by whose chat's own writes a stage and a commit tell files apart."""
         if action in ("stage", "unstage"):
-            return self._git_staging(root, action, args, ctx.cid if ctx else None)
+            closed = ctx is not None and self._git_closed(ctx)
+            return self._git_staging(root, action, args, ctx.cid if ctx else None, closed)
         if action == "commit":
             return _filters_asked(root, action, args, self._git_commit(root, args, ctx))
         if action == "revert":
@@ -600,7 +602,12 @@ class GitToolMixin:
         return self._git_push(root, args)
 
     def _git_staging(
-        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
+        self: "AgentRunner",
+        root: Path,
+        action: str,
+        args: dict,
+        cid: str | None = None,
+        closed: bool = False,
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
         leaves out each hard link (`git.sorted_to_stage`), and is refused where none is left; a
@@ -609,7 +616,8 @@ class GitToolMixin:
         filters changed by the time it runs. What it staged that is not wholly the chat
         Orchestrator's own writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of
         a file that holds its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With
-        `own` (G114): only the chat's own changes of each file (`own_stage.staged`)."""
+        `own` (G114): only the chat's own changes of each file (`own_stage.staged`; `closed`: its
+        shell cannot write `.git`, `_git_closed`)."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -629,6 +637,8 @@ class GitToolMixin:
         # What it will not take is sorted out before anyone is asked: the card names only the
         # files that are staged by it. (Never `secrets_too`: that is the user's own yes.)
         take, left = git.sorted_to_stage(root, paths, names_too=True)
+        on = sorted({git._rel(one) for one in paths} - {*take, *left})
+        already = f"\n{git.STAGED_ALREADY.capitalize()}: {', '.join(on)}" if on else ""
         if not take:
             raise ToolError(
                 f"nothing was staged: each has another name elsewhere (a hard link) - "
@@ -641,7 +651,7 @@ class GitToolMixin:
         # The add runs with those alone: every other driver off (`git.stage`'s `filters`).
         own = args.get("own") is True  # (G114: its own changes alone - `own_stage`)
         # (with own, a file staged by parts is refused under a filter: only one staged whole asks)
-        whole = own_stage.whole(self._factory, cid, root, take) if own else take
+        whole = list(own_stage.whole(self._factory, cid, root, take)) if own else take
         filters = git.staging_filters(root, whole)
         why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
         no_hooks = self.settings.runtime_root / "no-hooks"
@@ -651,15 +661,17 @@ class GitToolMixin:
                 # (the files staged whole as it runs: one that became wholly its own meanwhile
                 # may run a filter nobody was asked about)
                 now = own_stage.whole(self._factory, cid, root, take)
-                if git.staging_filters(root, now) != filters:
+                if git.staging_filters(root, list(now)) != filters:
                     raise git.Refused("a filter would run on staging now: call stage again")
                 said, later = own_stage.staged(
-                    self._factory, cid, root, take, filters, no_hooks, now
+                    self._factory, cid, root, take, filters, no_hooks, now, closed
                 )
                 named = _named_secrets(
                     [one for one in take if one not in later], NAMED_LIKE_SECRETS
                 )
-                return (said or "Nothing was staged.") + _left_out([*left, *later]) + named
+                return (
+                    (said or "Nothing was staged.") + _left_out([*left, *later]) + already + named
+                )
 
             # (its line as `git add` reads it: a stage of parts of the files, the index alone)
             return _line("git", "add", "--patch", "--", *take), why, own_parts
@@ -678,6 +690,7 @@ class GitToolMixin:
             return (
                 said
                 + _left_out([*left, *later])
+                + already
                 + _named_secrets(taken, NAMED_LIKE_SECRETS)
                 + (STAGED_NOT_YOURS.format(files=files) if others else "")
                 + (STAGED_OWN_FIRST.format(files=mixed) if mixed else "")
@@ -757,22 +770,34 @@ class GitToolMixin:
         Its line is `git switch [-c] <name>`: where it would move the project under another's
         work it is asked about at every level (`_branch_asks`)."""
         name, new = args.get("name"), args.get("new") is True
-        if not isinstance(name, str) or not _BRANCH.fullmatch(name):
-            raise ToolError("name: the branch's plain name (letters, digits, . _ / -)")
+        if not isinstance(name, str) or not name:
+            raise ToolError("name: the branch's name")
+        # (git's own rule alone: it stays here, and a click takes it back. A name one could take for
+        # another is held where it is pushed - `push_ask.name_why`. A NUL or half a character is no
+        # argument of a program's)
+        exe, _folder = git.repository(root)
+        shown, ref = push_ask.shown_name(name), f"refs/heads/{name}"
+        if (
+            name.startswith("-")
+            or re.search("[\0\ud800-\udfff]", name)
+            or git._in(root, exe, "check-ref-format", ref)[0] != 0
+        ):
+            raise ToolError(f"name: {shown}: {push_ask.NO_SUCH_NAME}")
         # (a local branch named as a remote's is - `origin/main` -, or as a full ref, would be
         # read for the other wherever a short name is read)
-        exe, _folder = git.repository(root)
         code, out, _said = git._in(root, exe, "remote")
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
         # ("origin/" also where no remote is named so yet: one may be added)
         if name.startswith("refs/") or any(
             name.startswith(f"{one}/") for one in {"origin", *remotes}
         ):
-            raise ToolError(f"name: {name} reads as a remote's branch or a full ref - another name")
+            raise ToolError(
+                f"name: {shown} reads as a remote's branch or a full ref - another name"
+            )
 
         def switch() -> str:
             git.switch(root, name, new, self.settings.runtime_root / "no-hooks")
-            return f"Made {name} and switched to it." if new else f"Switched to {name}."
+            return f"Made {shown} and switched to it." if new else f"Switched to {shown}."
 
         return _line("git", "switch", *(["-c"] if new else []), name), False, switch
 
@@ -840,14 +865,17 @@ class GitToolMixin:
         publish = args.get("publish") is True
         # (its line is read as words: a name that reads as an option - `--dry-run` - or as
         # anything but a name would make a card that says something else than is done)
-        named = (to["branch"], to["to"])
-        if not all(_BRANCH.fullmatch(one) for one in named) or not _REMOTE.fullmatch(to["remote"]):
+        for one in (to["branch"], to["to"]):
+            if why := push_ask.name_why(one):
+                name = push_ask.shown_name(one)
+                raise ToolError(push_judge.NAME_NOT_PUSHED.format(name=name, why=why))
+        if not _REMOTE.fullmatch(to["remote"]):
             raise ToolError(NOT_PLAIN)
         head = self._git_head(root)
         if to["publish"] and not publish:
             raise ToolError(
-                f"{to['branch']} is not on {to['remote']} yet: call again with publish true to "
-                "send it there for the first time"
+                f"{push_ask.shown_name(to['branch'])} is not on {to['remote']} yet: call again "
+                "with publish true to send it there for the first time"
             )
         spec = to["branch"] if to["to"] == to["branch"] else f"{to['branch']}:{to['to']}"
 
@@ -872,7 +900,7 @@ class GitToolMixin:
 
     def _git_remote_ref(self: "AgentRunner", root: Path, to: dict) -> str | None:
         """The commit this repository's ref of `to`'s branch on its remote is at (None: none)."""
-        if not _BRANCH.fullmatch(to["branch"]) or not _REMOTE.fullmatch(to["remote"]):
+        if push_ask.name_why(to["branch"]) or not _REMOTE.fullmatch(to["remote"]):
             return None
         exe, _folder = git.repository(root)
         ref = f"refs/remotes/{to['remote']}/{to['branch']}"
@@ -900,12 +928,15 @@ class GitToolMixin:
         there = to["publish"] and self._git_remote_ref(root, to) == self._git_head(root)
         if not there and (to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0):
             raise ToolError(
-                f"{to['branch']} is not on {to['remote']} as it stands here: push it first "
-                "(the push action), then open the pull request"
+                f"{push_ask.shown_name(to['branch'])} is not on {to['remote']} as it stands here: "
+                "push it first (the push action), then open the pull request"
             )
         into = into if isinstance(into, str) and into else git_looks.default_branch(root)
-        if not into or not _BRANCH.fullmatch(into) or not _BRANCH.fullmatch(to["branch"]):
-            raise ToolError("into: the branch the pull request asks to go into, by its plain name")
+        if not into:
+            raise ToolError(f"{INTO}, by its name")
+        for what, one in ((INTO, into), ("the branch it is of", to["branch"])):
+            if why := push_ask.name_why(one):
+                raise ToolError(f"{what}, {push_ask.shown_name(one)}: {why}")
         if into == to["branch"]:
             raise ToolError(f"a pull request of {into} into itself: switch to the branch it is of")
         # (what goes out to GitHub: each secret KOLONİ knows masked, as what an agent says is)

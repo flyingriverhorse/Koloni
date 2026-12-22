@@ -187,6 +187,19 @@ class TiersMixin:
         self._telling.add(task := asyncio.ensure_future(show()))
         task.add_done_callback(self._telling.discard)
 
+    def _keep_fill(self: "AgentRunner", ctx: Ctx, context: dict | None) -> None:
+        """How full its CLI last said its context is, and of what window, kept on its record as it
+        ends (`_end_live`). Apart from `context_window`, which KOLONİ compacts and gives a kept
+        session up against. Nothing where it said none."""
+        if context:
+            with contextlib.suppress(Exception):  # (told only: it never breaks an agent's end)
+                self._set_agent(
+                    ctx.cid,
+                    ctx.agent_id,
+                    cli_context_used=context["used"],
+                    cli_context_window=context["window"],
+                )
+
     def _count_tokens(
         self: "AgentRunner",
         ctx: Ctx,
@@ -197,30 +210,31 @@ class TiersMixin:
         written: int | None = None,
         nano_aiu: int | None = None,
         premium: float | None = None,
+        list_cost: float | None = None,
     ) -> None:
         """Add a model's reported usage to the agent, and to the run for the Orchestrator. Not a
         `step` of the agent's own (a web search the API made for it): what that sent is spent, but
         it is not the size of the agent's conversation. `read`, `written`: what of `sent` the
         provider says came from its cache and went into it. `nano_aiu`, `premium`: Copilot's own
-        units, added to the agent's. A speech in a discussion counts against that discussion's
-        budget too."""
+        units, and `list_cost`, what Claude Code says it cost at list prices (in no budget): added
+        to the agent's. A speech in a discussion counts against that discussion's budget too."""
         if ctx.discussion in self._spent_in:
             # A speech: what it reports is held against the discussion's budget too.
             self._spent_in[ctx.discussion] += (sent or 0) + (made or 0)
         with self._factory() as session:
             agent = session.get_one(Agent, ctx.agent_id)
             holders = [agent, session.get_one(Run, ctx.run_id)] if ctx.depth == 0 else [agent]
-            if sent is not None:
-                # What was spent: every step's, added up - a step is paid for whole.
-                agent.input_tokens_total = (agent.input_tokens_total or 0) + sent
-            if read is not None:
-                agent.cache_read_tokens = (agent.cache_read_tokens or 0) + read
-            if written is not None:
-                agent.cache_write_tokens = (agent.cache_write_tokens or 0) + written
-            if nano_aiu is not None:  # (Copilot's own units: each run a session of its own)
-                agent.nano_aiu = (agent.nano_aiu or 0) + nano_aiu
-            if premium is not None:
-                agent.premium_requests = (agent.premium_requests or 0) + premium
+            # What was spent: every step's, added up - a step is paid for whole.
+            for name, more in (
+                ("input_tokens_total", sent),
+                ("cache_read_tokens", read),
+                ("cache_write_tokens", written),
+                ("nano_aiu", nano_aiu),
+                ("premium_requests", premium),
+                ("list_cost", list_cost),
+            ):
+                if more is not None:
+                    setattr(agent, name, (getattr(agent, name) or 0) + more)
             for holder in holders:
                 if sent is not None and step:
                     # Each step resends the whole history, so the latest prompt size is

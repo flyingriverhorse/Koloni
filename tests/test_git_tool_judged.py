@@ -495,6 +495,8 @@ def test_a_file_named_like_a_secret_is_staged_and_committed_and_named(
         "Staged 2: .env, plain.txt\nThese are named like secrets: .env - add them to .gitignore"
     ), told(model, 1)
     assert "It holds files named like secrets: .env" in told(model, 2), told(model, 2)
+    for at in (1, 2):
+        assert "name them to the user in your answer" in told(model, at), told(model, at)
     assert run(repo, "show", "--name-only", "--format=", "HEAD").split() == [".env", "plain.txt"]
 
 

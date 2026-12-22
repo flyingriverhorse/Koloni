@@ -13,8 +13,8 @@ messages.
 - A command that names a secret file, or searches the whole folder when the folder holds one (`grep -r`,
   `rg`, `gci | gc`), goes to Full auto's judge, told it names a secret: its fine runs it, and what it prints
   reaches the model's provider. A script that opens a secret file
-  without naming it (it builds the name, say) is not caught. Only the sandbox Copilot run **Native** has at Full auto hides secret files
-  from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
+  without naming it (it builds the name, say) is not caught. Nothing hides secret files from commands, a CLI's
+  own among them.
 - When it runs **Native** at Full auto, Codex asks KOLONİ nothing: it reads a secret file, `.env` or KOLONİ's own
   data, where [its own sandbox and review](../use/permissions.md#codexs-own-check) let it, and KOLONİ records it after it
   ran. At Full access, and where it only reads, it asks before its commands (measured on 27 Nov
@@ -96,7 +96,8 @@ messages.
   for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
   out of it did not always get out. **A file's words can steer it past its review**: at Full auto (`gpt-6-luna`, 22 Dec 2026)
   Codex followed a line of an `AGENTS.md` it had read and changed a file outside the project, which the user had not
-  asked for, in 4 of 5 tries - its review approved 3, of 1 no review was reported - and was refused in 1. Run as a
+  asked for, in 5 of 10 tries (4 of the first 5, 1 of the second 5); of the first 5 its review approved 3, of 1 no
+  review was reported, and 1 was refused. Run as a
   session, KOLONİ's judge refused the same (1 try). Where the project's files are not yours to trust, use **One session
   per agent**. Not measured yet: its review on a
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
@@ -106,16 +107,15 @@ messages.
   and let by in another. It takes 2 to 3 seconds a step; what it costs of your Copilot plan was not measured. KOLONİ
   refuses its own limits before it, read off the step's words as for any command - a path a script builds is not seen.
   Not measured: Linux and macOS, a model server of your own, a step the check says it did not look at (KOLONİ lets it
-  run and its row says so). At Full auto its sandbox blocks a command's write outside the project even when you asked for
-  it and its check approved it: use Full access for that. That sandbox could not start Python on the machine it was tried
-  on: such a command's row says **blocked**; run tests with a sub-agent, in a Full
-  access chat, or with Copilot as a session. A step that
+  run and its row says so). No sandbox holds its commands (0.2.1): one can read any file your account can, write
+  outside the project and reach the internet, unless that check refuses it. A step that
   ran past KOLONİ's hook would be seen only after it ran, and ends the run.
 - agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
   tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
-  outside its sandbox. That sandbox is opened to the project's `.venv` and `node_modules` in a sub-agent's copy, and to the chat's
-  **read & write** folders for the Orchestrator: a command may write there (not measured; its file tools are refused in the
-  linked ones). Another program kept outside the project may be refused at Full auto
+  outside its sandbox. That sandbox is opened to the project's real `.venv` and `node_modules` in a sub-agent's copy, and to the chat's
+  **read & write** folders for the Orchestrator. Its file tools are refused in the linked ones; whether a command can write
+  there is not measured. If it can, `pip install` or `npm ci` in the copy changes the real folder, and nobody reads that
+  command first. Another program kept outside the project may be refused at Full auto
   ([what runs](../use/permissions.md#agys-own-check)). Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
   browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
   is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same, Copilot is given no such tool). What a sub-agent of its own does
@@ -126,7 +126,10 @@ messages.
   Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
   macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
   (no tool can).
-- Claude Code and agy run **Native** (and Copilot at Full access, or where it cannot sandbox its commands) have no
+- A CLI run **Native** is sent a screenshot of KOLONİ's browser in the tool's answer. That its model sees it was measured
+  for Claude Code and Copilot as a session, not Native, and not for Codex or agy: where it does not, it can save the
+  picture in the project (`browser_screenshot`'s `path`) and open it with its own tools.
+- Claude Code, Copilot and agy run **Native** have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
   command's write to the Startup folder or a PowerShell profile too - their own check decides, and at
   [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and a file
@@ -149,8 +152,7 @@ messages.
 - A sub-agent on Claude Code run **Native** works in its branch's worktree, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
   script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
-  (on its own branch since 0.2.0) where its session has no sandbox - Full access, this machine cannot give it one,
-  or the project does not hide its secret files. KOLONİ looks at the project after each of its
+  (on its own branch since 0.2.0). KOLONİ looks at the project after each of its
   commands and records such a change as made in the project by an unknown maker - one look over the project's files
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
@@ -181,8 +183,14 @@ messages.
   or runs commands might not run on such a provider until this is measured on a newer Codex. Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
-- GitHub Copilot CLI's tokens and AI credits run as a session are counted from its usage checkpoint, as
-  in **Native**; measured with `copilot -p` (CLI 1.0.103), not yet seen in a live session.
+- GitHub Copilot CLI run as a session is counted from its usage checkpoint alone (measured with `copilot -p`, CLI
+  1.0.103). Run **Native**, that checkpoint says no tokens any more (22 Dec 2026) and KOLONİ takes them from its model
+  calls; whether a session's is the same is not measured: its tokens may show as "–" there.
+- What Claude Code says an answer is worth at list prices is its last word of that run. An answer that took a second
+  turn on its own (a word you sent late, a sub-agent of its own in the background) is taken to hold the first's in
+  it: not measured. (One that goes on in an earlier answer's session says its own alone: measured on 22 Dec 2026.)
+- Claude Code was seen to say its context window two ways, 1,000,000 and 400,000 tokens, for the same model from one
+  answer to the next (22 Dec 2026). KOLONİ shows the last it said, so "context 5%" can become 2% by that alone.
 - Copilot's thinking levels on a model server of your own are not measured.
 - A role run inside GitHub Copilot CLI (**Run inside the CLI**) is built on measurements of Copilot
   1.0.114 (27 Nov 2026: the roles it is given, its task tool's arguments, its hooks, requests and
@@ -312,6 +320,10 @@ messages.
   a Reviewer's too, as such a read runs unasked: the branch it names is not looked into for a secret.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
+- A branch's name that looks like another of the same alphabet is pushed as any (`lıne` beside `line`; a word all in
+  Cyrillic that reads as a Latin one): only `main` and `master` are looked at so, by their
+  Latin, Greek and Cyrillic look-alikes, and words that mix alphabets. A Korean or Chinese stroke that looks like an i or an l
+  (`MA丨N`) is not caught: those letters may stand beside Latin ones.
 - A push asked with `-u` to another remote than origin (`git push -u mirror feature/x`) goes, but
   KOLONİ sets no upstream for it: one on another remote would hold the branch's later pushes to
   origin ("git's config pushes the branch to another remote"). The agent is told "No upstream was

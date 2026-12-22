@@ -169,10 +169,7 @@ function clicked(args: Args): string {
 const scrolled = (args: Args) =>
   typeof args.dy === 'number' ? `scrolled ${args.dy > 0 ? 'down' : 'up'} ${Math.abs(args.dy)}` : 'scrolled'
 
-/**
- * Whether a call waits for leave to go outside the project: started, then put back to
- * waiting (a call of a batch that has not started yet has no start).
- */
-export function asksOutside(call: ToolCall): boolean {
-  return call.status === 'pending' && call.started_at !== null
+/** Whether a call waits for you to type a secret (its card, `SecretWanted`): one not started yet, of a batch, does not. */
+export function asksSecret(call: ToolCall): boolean {
+  return call.name === 'ask_secret' && call.status === 'pending' && call.started_at !== null
 }

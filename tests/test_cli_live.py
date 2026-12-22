@@ -1,5 +1,6 @@
 """89j: what an agent's CLI says of its context and plan while it works, shown on its node -
-the latest of it, sent at most every LIVE_SECONDS, never on record."""
+the latest of it, sent at most every LIVE_SECONDS; its last fill alone goes on record as it ends
+(`test_cli_said`)."""
 
 import time
 
@@ -70,11 +71,11 @@ async def test_claude_code_is_asked_its_fill_once_a_step_cheaply_and_a_no_shows_
     script = [{"say": "one"}, {"sleep": 0.5}, {"say": "two"}, {"sleep": 0.5}]
     client = ClaudeNativeClient(launcher=FAKE_CLAUDE, **plan(tmp_path, script, context=told))
     items = await lived(client, tmp_path)
-    # (at most once a step: a step while the last ask is open is skipped)
+    # (at most once a step, a step while the last ask is open being skipped, and once as the turn ends)
     assert items[:1] == [{"type": "live", "context": {"used": 34000, "window": 200000}}]
     asked = record(tmp_path)["context_asked"]
     # "summary": from its last response's usage, with no token-count call of its own
-    assert 1 <= len(items) <= len(asked) <= 2
+    assert 1 <= len(items) <= len(asked) <= 3
     assert all(one == {"subtype": "get_context_usage", "detail": "summary"} for one in asked)
     client = ClaudeNativeClient(launcher=FAKE_CLAUDE, **plan(tmp_path, script))
     assert await lived(client, tmp_path) == []  # (it answers that it cannot)

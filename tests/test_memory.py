@@ -33,7 +33,7 @@ from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.teams import handoff
-from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
+from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN, WHO_SPLITS
 from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, SERVING_TOOLS
 from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     AT_WORK_TOOLS,
@@ -194,10 +194,7 @@ def without_memory(tools):
         "show",
         "open_room",
         "add_skill",
-        "read_backlog",
-        "add_task",
-        "change_task",
-        "assess_task",
+        *("read_backlog", "add_task", "change_task", "assess_task"),
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,
@@ -313,6 +310,9 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
         seen = record()
         out[kind] = plain(without_limits(client, seen["stdin"]), root)
         out[f"{kind}_tools"] = without_memory(seen["tools"])
+    # A native CLI's browser and drawer of diagrams, and their line (0.2.1).
+    out["native"] = re.sub(r";\n- the browser_\* tools[^\n]*", ".", out["native"])
+    out["native_tools"] = [t for t in out["native_tools"] if t not in (*BROWSER, *DIAGRAM)]
     return out
 
 

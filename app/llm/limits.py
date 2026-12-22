@@ -46,6 +46,7 @@ from app.llm.model_cli import (
     CodexCliClient,
     _brief,
     _dict,
+    _reason,
     codex_skills_off,
     when,
 )
@@ -118,6 +119,8 @@ CLI_HOMES = "cli-homes"
 PROVIDER_ID = re.compile(r"[0-9a-f]{32}")
 # Copilot's windows (`of_copilot`): its chat requests and its premium ones.
 CHAT, PREMIUM = "chat requests", "premium requests"
+# What its premium counter is of where the account is billed by tokens (`of_copilot`).
+CREDITS = "AI credits"
 AGY_MINUTES = {"weekly": 10080}  # the one window agy 1.4.7 was seen to name
 
 
@@ -440,7 +443,7 @@ async def _copilot_asked(
                     if told.get("id") == number and "method" not in told:
                         if "result" not in told:
                             error = told.get("error")
-                            why = _brief(client._hide(str(_dict(error).get("message") or error)))
+                            why = _reason(client._hide(str(_dict(error).get("message") or error)))
                             raise ModelUnavailable(f"Copilot would not say {saying}: {why}")
                         return told["result"]
                 raise ModelUnavailable(f"Copilot ended without saying {saying}")
@@ -602,11 +605,14 @@ def _copilot_window(name: str, snapshot: dict, read_at: datetime) -> dict | None
 
 def of_copilot(told: object, read_at: datetime) -> dict:
     """What Copilot's getQuota answered, as it is shown: its chat requests and its premium
-    ones, each a window. Its completions (the editor's) are not KOLONİ's: not shown."""
+    ones, each a window. Its completions (the editor's) are not KOLONİ's: not shown. The premium
+    counter counts AI credits where it says `tokenBasedBilling` (measured 22 Dec 2026: 102 of 1,500
+    used, `overage` 0), else premium requests, as before."""
     snapshots = _dict(_dict(told).get("quotaSnapshots"))
+    billed = _dict(snapshots.get("premium_interactions")).get("tokenBasedBilling") is True
     windows = [
         w
-        for name, key in ((CHAT, "chat"), (PREMIUM, "premium_interactions"))
+        for name, key in ((CHAT, "chat"), (CREDITS if billed else PREMIUM, "premium_interactions"))
         if (w := _copilot_window(name, _dict(snapshots.get(key)), read_at))
     ]
     if not windows:
@@ -868,7 +874,7 @@ def at_limit(reading: dict, model: str | None = None) -> bool:
     windows = reading.get("windows") or []
     full = [w for w in windows if (w["used_percent"] or 0) >= 100]
     if model in ("auto", "fusion") and full and any(w["name"] == CHAT for w in windows):
-        room = [w for w in windows if w["name"] in (CHAT, PREMIUM) and w not in full]
+        room = [w for w in windows if w["name"] in (CHAT, PREMIUM, CREDITS) and w not in full]
         full = [] if any(w["used_percent"] is not None for w in room) else full
     return bool(reading.get("reached")) or bool(full)
 
@@ -930,9 +936,9 @@ def plan_used(session: Session, provider: Provider) -> str | None:
         for w in reading.get("windows") or []
         if w["used_percent"] is not None
         # Only the whole account's: a model's own week (Claude Code's `seven_day_opus`, ...)
-        # holds back that model, not every pick on the plan. Copilot's premium requests are
-        # the whole account's too (else its step-down share was never reached).
-        and (w["name"] is None or w["name"] in CLAUDE_MINUTES or w["name"] == PREMIUM)
+        # holds back that model, not every pick on the plan. Copilot's premium requests or AI
+        # credits are the whole account's too (else its step-down share was never reached).
+        and (w["name"] is None or w["name"] in (*CLAUDE_MINUTES, PREMIUM, CREDITS))
         # One read longer ago than the window lasts (a day where that is not known) says
         # nothing of now, reset time or none: a step down does not go on for ever on it.
         and read_at is not None

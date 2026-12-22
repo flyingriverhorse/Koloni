@@ -34,7 +34,7 @@ for (const theme of ['light', 'dark'] as const) {
     await trigger.click()
     const panel = page.getByRole('dialog', { name: 'Each agent’s context' })
     await expect(panel).toBeFocused()
-    const row = panel.getByRole('listitem').filter({ hasText: 'Lead' })
+    const row = panel.getByRole('listitem').filter({ hasText: 'Orchestrator' })
     await expect(row).toContainText('12%')
     await expect(row).toContainText('120 / 1,000')
     // Inside the window, and clear of the floating chat's message box.

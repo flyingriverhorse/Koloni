@@ -62,7 +62,8 @@ IMAGE_SHOWN = "it is shown to you with your next step"
 # Claude Code hands an MCP image block to its model in the same step: measured 3 Nov
 # 2026, Claude Code 2.1.317 (a 2 KB PNG); and Copilot's session (gpt-6-luna saw
 # it). shortcut: one of 1-3 MB is not measured (a cap on a tool's output?); say "not shown to
-# you" there if one is seen not to pass it on.
+# you" there if one is seen not to pass it on. Nor is a CLI run Native, nor Codex or agy at all
+# (theirs is sent the same).
 IMAGE_HERE = "it is shown to you with this result"
 IMAGE_MIME = {ext: mime for mime, ext in IMAGE_EXT.items()}
 
@@ -336,3 +337,29 @@ WORD_NOT_SENT = (
     "{name} had finished before your word reached it: {words} - it is handed to {name} at "
     "its next step, if it takes one; say it once more if it still matters"
 )
+
+# What an agent in a working copy is told of the project's dependency folders, and, where they are
+# linked in (`Copy.links`), how to run them - each with who reads its commands there: KOLONİ's
+# judge, or, of a CLI on its own check, nobody of KOLONİ's.
+LINKED_IN = (
+    "node_modules, .venv and venv are the project's own, shared with it and with every other "
+    "agent: your file tools read there and do not write there; do not install into them, "
+    "rebuild them or write in them - say in your report what to install. A command that "
+    "deletes or writes there reaches the project's: "
+)
+JUDGED_THERE = "such a command is judged every time."
+UNREAD_THERE = "KOLONİ's judge reads none of yours first, so run no such command."
+RUN_LINKED = (
+    " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
+    "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path"
+)
+JUDGED_RUN = (
+    " - a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
+)
+
+
+def linked_words(own_check: bool, linked: bool) -> str:
+    """`LINKED_IN`, and `RUN_LINKED` where they are, for an agent whose commands are its CLI's own
+    check's (`Ctx.own_check`) or KOLONİ's judge's."""
+    told = LINKED_IN + (UNREAD_THERE if own_check else JUDGED_THERE)
+    return told + (RUN_LINKED + ("." if own_check else JUDGED_RUN) if linked else "")

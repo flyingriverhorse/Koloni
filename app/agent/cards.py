@@ -1,12 +1,10 @@
-"""Card and permission helpers: what an agent on a model may do where (`sandbox_denied`,
-`_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
+"""Card and permission helpers: what an agent on a model may do where
+(`_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
 cards (`_cant_card`).
 """
 
 import contextlib
-import fnmatch
 import re
-import tempfile
 from collections.abc import Collection
 from pathlib import Path
 from typing import Any
@@ -14,7 +12,7 @@ from typing import Any
 from app.agent.ctx import Ctx
 from app.db.models import Conversation, Project, Provider
 from app.llm.model_native import ClaudeNativeClient
-from app.shell.commands import holds_a_key, secret_files
+from app.shell.commands import holds_a_key
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
@@ -90,15 +88,6 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
     return False
 
 
-def _glob_could_take(glob: object, rel: str) -> bool:
-    """Whether a search held to `glob` (Claude Code's Grep takes ripgrep's) could open the
-    file at `rel`, by its name or its path: any file, without a glob or with one KOLONİ does
-    not read here (braces, `**`, a `!` that leaves files out)."""
-    if not isinstance(glob, str) or not glob or re.search(r"[{!]|\*\*", glob):
-        return True
-    return fnmatch.fnmatch(rel.rsplit("/", 1)[-1], glob) or fnmatch.fnmatch(rel, glob)
-
-
 def _places(root: str, paths: list[str]) -> list[str]:
     """Paths of a project as they are compared (`claims.place`); what is no path inside
     it is left out."""
@@ -123,14 +112,6 @@ def _unasked_note(ctx: Ctx) -> str:
     return UNASKED_BY_CLI.format(who=getattr(ctx.model, "label", "the CLI"))
 
 
-def _unasked(model: object) -> bool:
-    """Whether an agent on this model works with tools of its own that neither ask KOLONİ
-    first nor only read: what `team.cannot_pick` holds to the tools."""
-    return bool(getattr(model, "native", False)) and not (
-        getattr(model, "asks", False) or getattr(model, "reads", False)
-    )
-
-
 def _hands_back(ctx: Ctx) -> bool:
     """Whether an agent told the findings hands its report back in REPORT_SCHEMA.
     shortcut: Claude Code's only - agy's flag was measured with --output-format json, not the
@@ -141,39 +122,9 @@ def _hands_back(ctx: Ctx) -> bool:
 
 def _needs_its_tools(model: object, tools: Collection[str]) -> bool:
     """Whether an agent on this model must be allowed to write files and run commands: a
-    CLI at work with tools of its own that neither asks first nor only reads, or one that
-    asks but looks at files only by running commands (`looks_by_running`) - unless it is
+    CLI that looks at files only by running commands (`looks_by_running`) - unless it is
     started read-only for these tools (Codex then reads with KOLONİ's tools)."""
-    return _unasked(model) or (
-        getattr(model, "looks_by_running", False) and not reads_only(model, tools)
-    )
-
-
-def sandbox_denied(
-    where: Path, project: Path, records: Path, homes: Path, logins: Path
-) -> tuple[str, ...]:
-    """What Copilot's sandbox keeps its commands from: the secret files where it works and,
-    from a copy, the project's own too (a command there can name the project's path); KOLONİ's
-    own records; and the providers' own sign-in folders (`logins`). Blocking.
-    shortcut: the secrets in the user's home (~/.ssh, ~/.aws) are not denied on purpose: git
-    push over ssh needs ~/.ssh.
-    Also the keys to the other runs' tool servers: the CLI runs' bridge files (its own is
-    written after this) and agy's doors in `homes` (`model_agy.DOOR`).
-    shortcut: those there as it starts, by their path - its sandbox takes no wildcard (measured
-    on 1.0.103), nor can the whole temp folder be denied; one made later is not (a bridge file is
-    gone once its bridge is in: `ToolServer`); one gone before its session.create is still named
-    (whether the sandbox minds a path that is gone is not measured): measure both live."""
-    tops = dict.fromkeys((where, project))
-    keys = [
-        *Path(tempfile.gettempdir()).glob("koloni-cli-*/bridge.json"),
-        *homes.glob("agy-*/.gemini/config/koloni-door.json"),
-    ]
-    return (
-        *(str(top / rel) for top in tops for rel in secret_files(top)),
-        str(records),
-        str(logins),
-        *map(str, keys),
-    )
+    return getattr(model, "looks_by_running", False) and not reads_only(model, tools)
 
 
 def _goes_on(ctx: Ctx) -> bool:

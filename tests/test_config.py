@@ -1,7 +1,11 @@
+import subprocess
+import sys
+
 import pytest
 
 import app.main as main
 from app.config import load_settings
+from app.executors.host import command_env
 
 
 def test_defaults(tmp_path):
@@ -56,3 +60,31 @@ def test_run_refuses_an_open_address_before_it_starts(monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="no TLS"):
         main.run()
     assert not (tmp_path / "logs").exists()  # refused before anything was set up
+
+
+UVS = "UV_INTERNAL__PYTHONHOME"  # (beside PYTHONHOME, by uv's python.exe on Windows)
+
+
+def test_no_agents_process_gets_the_pythonhome_uvs_launcher_set(monkeypatch, tmp_path):
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(tmp_path))
+    monkeypatch.setenv("PYTHONHOME", str(tmp_path / "python"))
+    monkeypatch.setenv(UVS, str(tmp_path / "python"))
+    load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path)})
+    assert {"PYTHONHOME", UVS} <= set(command_env())  # an `env` given: the process's stays
+    load_settings()
+    env = command_env()
+    assert not {"PYTHONHOME", UVS} & set(env)
+    if sys.platform == "win32":  # KOLONİ's own Python starts without it (its launcher sets it)
+        code = "import re, sys; sys.exit(sys.prefix != sys.argv[1])"
+        subprocess.run([sys.executable, "-c", code, sys.prefix], env=env, check=True, timeout=60)
+
+
+@pytest.mark.parametrize("uvs", [None, "uvs-python"])
+def test_a_pythonhome_the_user_set_stays(monkeypatch, tmp_path, uvs):
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(tmp_path))
+    monkeypatch.setenv("PYTHONHOME", "my-python")
+    monkeypatch.delenv(UVS, raising=False)
+    if uvs:
+        monkeypatch.setenv(UVS, uvs)
+    load_settings()
+    assert command_env()["PYTHONHOME"] == "my-python"

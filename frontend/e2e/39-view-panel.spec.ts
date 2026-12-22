@@ -102,7 +102,7 @@ test('a picture an agent shows opens Workspace by itself, the focus left in the 
   await expect(panel.locator(':focus')).toHaveCount(0)
   expect(await picture.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(240)
   await expect(panel).toContainText('the chart, as a picture')
-  await expect(panel.locator('.view-where')).toContainText('chart39.png · Lead')
+  await expect(panel.locator('.view-where')).toContainText('chart39.png · Orchestrator')
   // (opened, it is seen)
   await expect(button).not.toHaveAccessibleName(/ new$/)
 

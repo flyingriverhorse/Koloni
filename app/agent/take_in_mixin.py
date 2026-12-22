@@ -33,6 +33,7 @@ from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
 from app.agent.take_in_texts import (
     AT_WORK,
+    COMMIT_FIRST,
     CONFIG_UNSAID,
     CONFLICTED,
     DISCARD_HOLDS,
@@ -79,7 +80,7 @@ from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
-from app.teams.roles import can_change_things
+from app.teams.roles import can_change_things, title_of
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
@@ -786,16 +787,14 @@ class TakeInMixin(TakeInWaysMixin):
             run_id, payload = merge.run_id, merge_out(merge)
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
 
-    def _bring_up(
-        self: "AgentRunner", owner: str, copy: copies.Copy, card: dict, at: str | None = None
-    ) -> None:
+    def _bring_up(self: "AgentRunner", owner: str, copy: copies.Copy, card: dict) -> None:
         """An agent told to go on whose waiting branch does not merge cleanly gets its branch up to
         date first (the owner, 12 Dec 2026: the branch goes back to its writer): KOLONİ merges the
         branch its card (`card`: `Merge.branch`) was made for into its worktree, as a resolve does
         (`git.merge_in`), and where files are left marked the agent is told which
-        (`RESOLVE_WORDS`, after its message `at`, else its last); its commit at its end concludes
-        the merge (`git.commit_branch`). Where git will not, nothing is done: the next card says
-        it still clashes.
+        (`RESOLVE_WORDS`, after its last message); its commit at its end concludes the merge
+        (`git.commit_branch`). Over changes not committed nothing is merged: it is told to do both
+        (`COMMIT_FIRST`). Where git will not, nothing is done: the next card says it still clashes.
         shortcut: git runs on the event loop, as a go-on's other steps do; a thread if felt."""
         from app.agent import RESOLVE_WORDS  # (it imports this)
 
@@ -806,16 +805,16 @@ class TakeInMixin(TakeInWaysMixin):
             _before, _sha, marked = git.merge_in(
                 copy.root, copy.branch, into, self.settings.runtime_root / "no-hooks"
             )
+            said = RESOLVE_WORDS if marked else ""
+        except git.NotCommitted:
+            said, marked = COMMIT_FIRST, []
         except git.Refused:
             return
-        if marked:
-            words = RESOLVE_WORDS.format(
-                into=into, branch=copy.branch, files=waiting.paths_said(marked)
-            )
-            if at is None and owner in self._ctxs:
-                self._nudge(self._ctxs[owner], words)
-            else:
-                self._nudges.setdefault(owner, []).append((at, words))
+        words = said.format(into=into, branch=copy.branch, files=waiting.paths_said(marked))
+        if words and owner in self._ctxs:
+            self._nudge(self._ctxs[owner], words)
+        elif words:
+            self._nudges.setdefault(owner, []).append((None, words))
 
     def _waiting_back(self: "AgentRunner", target: Ctx, earlier: str) -> bool:
         """An agent told to go on in a later turn (`_branch_again`: itself, or one going on from
@@ -852,7 +851,6 @@ class TakeInMixin(TakeInWaysMixin):
                     copy = _as_branch(
                         copies.kept(Path(root), runtime, name, tree, recorded, part), record
                     )
-                    copies.relink(copy)
                 except (OSError, ValueError):
                     self._waiting_gone(session, merge, Path(root), record)
                     continue
@@ -874,6 +872,7 @@ class TakeInMixin(TakeInWaysMixin):
         if target.agent_id != earlier:
             self._set_agent(target.cid, target.agent_id, copy={**where, "state": "own"})
         copy.secrets = lambda run_id=target.run_id: self.given_spellings(run_id)
+        copies.relink(copy)  # (last: a raise before this leaves a waiting card's folder without)
         self._copies[target.agent_id] = copy
         # (Its end, finished or stopped, keeps its work on a card again: `_waits_aside`.)
         self._given_back.add(target.agent_id)
@@ -1044,9 +1043,8 @@ class TakeInMixin(TakeInWaysMixin):
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked - any
-        other argument (an `although` of before 0.2.0) is not read. ToolError where it is not
-        offered, no `agent`, or a `way` that is none."""
+        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`); no
+        other argument is read. ToolError where not offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
@@ -1061,7 +1059,9 @@ class TakeInMixin(TakeInWaysMixin):
             merge_id, answer = self._card(ctx, " ".join(name.split()))
             if merge_id is None:
                 return answer
-            return await self._take_kept(ctx, merge_id, said, way, call_id, message)
+            said, told = self._said_theirs(ctx, said)
+            answer = await self._take_kept(ctx, merge_id, said, way, call_id, message)
+            return answer if answer.startswith("WAITS") else answer + told  # (WAITS: no record)
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
@@ -1373,7 +1373,7 @@ def _merge_line(ctx: Ctx, copy: copies.Copy, state: dict, message: str | None = 
         return pr_words.masked(message, copy.every_secret())
     line = state.get("line") or copy.branch or ""
     if any(form in line.encode("utf-8") for form in _secret_forms(copy)):
-        line = f"Take in {ctx.name}'s work"
+        line = f"Take in {title_of(ctx.name)}'s work"
     return f"Merge {copy.branch}: {line}"
 
 

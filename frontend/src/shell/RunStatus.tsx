@@ -1,9 +1,9 @@
 import { CompactNow } from '../agents/AgentDetails'
-import { WAITS } from '../agents/agentStatus'
-import type { Run } from '../api/types'
+import { AT_WORK, titleOf, WAITS } from '../agents/agentStatus'
+import type { Agent, Run } from '../api/types'
 import { pendingMerge } from '../changes/copies'
 import { TERMINAL, activeRun, type ConvState } from '../state/applyEvent'
-import { contextFull, partTokens, percentFull, tokens, turnTokens } from './tokens'
+import { contextFull, contextOf, partTokens, percentFull, tokens, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
 
 // The words the agents and the turn list say these in, in capitals. (A turn queued behind another is
@@ -46,21 +46,17 @@ function atWorkIn(conv: ConvState, run: Run) {
 }
 
 /**
- * How full its lead's context is, as its window shows it; where the window is not known, what its last step sent -
- * not for a CLI, whose count is not what it holds. "–" where nothing was measured: the button is there all the same,
- * for its panel (Compact now, each agent's context).
+ * How full its lead's context is, as its window shows it (`contextOf`); where the window is not known, what its last
+ * step sent. "–" where nothing was measured: the button is there all the same, for its panel (each agent's context,
+ * and Compact now).
  * shortcut: after a summary it still says what its last step sent, until a next step measures it again; say
  * "before its summary" there if that misleads.
  */
 function leadContext(conv: ConvState, run: Run) {
   const lead = conv.agents.find(a => a.run_id === run.id && a.depth === 0 && a.started_at)
-  return (
-    lead &&
-    (contextFull(lead.input_tokens, lead.context_window) ??
-      (lead.provider_mode || lead.input_tokens === null
-        ? 'context –'
-        : `context ${lead.input_tokens.toLocaleString('en-US')} tokens`))
-  )
+  if (!lead) return null
+  const { used, window } = contextOf(lead, conv.live[lead.id])
+  return contextFull(used, window) ?? (used === null ? 'context –' : `context ${used.toLocaleString('en-US')} tokens`)
 }
 
 /** The turn the bar reports on: its word (or, waiting, whom), its tokens, and its lead's context. */
@@ -77,9 +73,9 @@ function runTag(conv: ConvState, run: Run) {
         title={run.status === 'waiting_approval' ? WAITS : undefined}
       >
         <span className="dot" />
-        {run.status === 'waiting_approval' ? named && (named.name || named.role_name) : LABEL[run.status][0]}
+        {run.status === 'waiting_approval' ? named && titleOf(named.name || named.role_name) : LABEL[run.status][0]}
         {run.status !== 'waiting_approval' &&
-          (named ? ` · ${named.name || named.role_name}` : atWork > 1 && ` · ${atWork} agents`)}
+          (named ? ` · ${titleOf(named.name || named.role_name)}` : atWork > 1 && ` · ${atWork} agents`)}
         {/* (its word for a screen reader: the dot alone says nothing there - "Coder 2, waits for you", never a "2 waits"
             count read off the bar) */}
         {run.status === 'waiting_approval' && <span className="visually-hidden">, {WAITS}</span>}
@@ -103,11 +99,21 @@ export function RunStatus({ conv, connection }: { conv: ConvState | null; connec
 const count = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
 // A CLI run step by step: each step is a CLI started anew, sent a trimmed history (the API's 409 says the same).
 const STEP_TRIMMED = 'each step is sent a trimmed history; not compacted'
+// A CLI started anew each answer: summarised after one (`_idle_after`), on the history's size - not the CLI's own
+// figure in the row - and only where a window for it is known.
+const KOLONI_SUMMARISES = 'KOLONİ summarises a very long chat where its window is known'
+
+/** What a CLI's row says where an API model's has Compact now. */
+function cliNote(a: Agent): string | null {
+  if (a.compacts_itself) return a.provider_mode === 'step' ? STEP_TRIMMED : 'compacts itself'
+  // (At work its session is taken, to be kept again when it returns: which of the two it is cannot be told then.)
+  return a.provider_mode && !AT_WORK.has(a.status) ? KOLONI_SUMMARISES : null
+}
 
 /**
  * The lead's context, as a button: it opens what each agent of the turn holds - its last step's input, of its model's
- * window - with Compact now for a lead KOLONİ compacts (`CompactNow` keeps to those), a CLI's too where it starts each
- * turn anew. Only a CLI that keeps what it is sent itself (`compacts_itself`: its session goes on) compacts itself.
+ * window, or what its CLI says - with Compact now for an Orchestrator on an API model (`CompactNow` keeps to those) and,
+ * for a CLI, a note of who compacts it (`cliNote`).
  */
 function Contexts({ conv, run, label }: { conv: ConvState; run: Run; label: string }) {
   const { open, setOpen, close, button, panel } = usePanel()
@@ -126,26 +132,25 @@ function Contexts({ conv, run, label }: { conv: ConvState; run: Run; label: stri
         <div ref={panel} tabIndex={-1} className="allow-list-panel" role="dialog" aria-label="Each agent’s context">
           <div className="kicker">Each agent’s context</div>
           <p className="muted context-note">
-            Its last step’s input, of its model’s window: after Compact now, until its next step.
+            Its last step’s input, of its model’s window: after a summary, still that until its next step. A native
+            CLI’s is what the CLI last said itself.
           </p>
           <ul className="context-list">
             {/* (Not one that never started: proposed, rejected, or stopped before it began.) */}
             {conv.agents
               .filter(a => a.run_id === run.id && a.started_at)
-              .map(a => (
+              .map(a => ({ a, ...contextOf(a, conv.live[a.id]) }))
+              .map(({ a, used, window }) => (
                 <li key={a.id}>
                   <div className="context-row">
-                    <span className="context-name">{a.name || a.role_name}</span>
-                    <span className="mono">{percentFull(a.input_tokens, a.context_window) ?? '–'}</span>
+                    <span className="context-name">{titleOf(a.name || a.role_name)}</span>
+                    <span className="mono">{percentFull(used, window) ?? '–'}</span>
                     <span className="mono muted">
-                      {/* A CLI's count without a window is not what it holds (its cache counted in): not said, as in the bar. */}
-                      {count(a.provider_mode && !a.context_window ? null : a.input_tokens)} / {count(a.context_window)}
+                      {count(used)} / {count(window)}
                     </span>
                   </div>
-                  {a.compacts_itself ? (
-                    <span className="muted context-note">
-                      {a.provider_mode === 'step' ? STEP_TRIMMED : 'compacts itself'}
-                    </span>
+                  {cliNote(a) ? (
+                    <span className="muted context-note">{cliNote(a)}</span>
                   ) : (
                     // (The agent window's Edit is not locked meanwhile: the server refuses its Save while this compacts.)
                     <CompactNow agent={a} goesOn={conv.agents.some(b => b.continues_id === a.id)} onBusy={() => {}} />

@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import type { StoryNote } from '../api/types'
 import { ordersSaid } from '../memory/memoryText'
 import { stamp } from '../ready/decisionLog'
@@ -34,7 +35,7 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
           <li key={i}>
             <span className="note-kind">{KIND_WORD[note.kind] ?? note.kind}</span> <span>{note.text}</span>{' '}
             <span className="muted">
-              · {note.by} · <time dateTime={note.at}>{stamp(note.at)}</time>
+              · {titleOf(note.by)} · <time dateTime={note.at}>{stamp(note.at)}</time>
             </span>
             {/* (kept, not left out: models are handed it after KOLONİ's note to treat it as data - `stories._marked`) */}
             {note.injection && note.injection.length > 0 && (

@@ -59,7 +59,7 @@ export function useAsking(settings: AppSettings, more?: number) {
       {model.view}
       <h3>While you’re away</h3>
       {away.row}
-      <More count={3} set={askedMore(settings)} bad={!commands.valid} asked={more}>
+      <More count={2} set={askedMore(settings)} bad={!commands.valid} asked={more}>
         {commands.view}
       </More>
       <Legend />

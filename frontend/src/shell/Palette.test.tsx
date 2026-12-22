@@ -22,7 +22,6 @@ const project = {
   monthly_budget: null,
   also_in: [],
   read_in: [],
-  hide_secrets: true,
   pass_env: null,
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },

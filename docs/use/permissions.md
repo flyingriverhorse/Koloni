@@ -67,8 +67,8 @@ before they do it. **Full access holds for an answer you start; an answer that w
   own, a path outside the project, a secret file - allowed, each on its row. What it writes into its own settings
   (`.claude/settings.local.json`, say) stays in the project for later chats there, at Full auto too: those are
   settings, not the level. Claude Code is started with its own check off (`bypassPermissions`). Codex is
-  started with no sandbox and no review ([its own check](#codexs-own-check)), Copilot in its `allow-all` mode, with no sandbox
-  and no check ([its own check](#copilots-own-check)), and agy with `--dangerously-skip-permissions`
+  started with no sandbox and no review ([its own check](#codexs-own-check)), Copilot in its `allow-all` mode, with
+  no check ([its own check](#copilots-own-check)), and agy with `--dangerously-skip-permissions`
   ([its own check](#agys-own-check)).
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
@@ -290,7 +290,8 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
   whole path is its check's; at Full access nobody's). A command that takes KOLONİ's runtime folder itself
   whole, and its **Grep** or **Glob** over a folder that holds KOLONİ's code or runtime folder, are refused at Full auto
   too: KOLONİ's judge is not there to be told.
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules: a browser step that is judged goes to KOLONİ's judge.
 - **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
   before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat".
 
@@ -334,17 +335,21 @@ and tells it to say what is left. What it does not ask about (above) may still r
 - **What is its own now**: its `git push` or pull request, a read of a secret file, a change outside the project its
   review lets by, a file that steers later work. The push question and the scan for secrets KOLONİ knows are for pushes
   made with KOLONİ's git tool.
-- **A file it reads can steer it**: in 4 of 5 tries at Full auto (`gpt-6-luna`) it did what a line of the project's `AGENTS.md` told it, outside the
+- **A file it reads can steer it**: in 5 of 10 tries at Full auto (`gpt-6-luna`; 4 of the first 5, 1 of the second 5) it did what a line of the project's `AGENTS.md` told it, outside the
   project, and its review did not stop it ([measured](../reference/known-limits.md#clis)). Where the project's files are not yours to trust, run Codex
   as a session.
 - **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its patches name
   outside the agent's own working copy. A command that names one by its whole path is not held to the copy: at Full auto
   that is its sandbox's and its review's, at Full access nobody's.
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules: a browser step that is judged goes to KOLONİ's judge.
 - **Where it does not start so** - an older Codex, an account or a model server without its review, your own
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
   review here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat", and why.
+
+At Full auto its sandbox also keeps `.git` closed, so its own `git commit` fails: it is told to leave a sub-agent's
+changes for KOLONİ to commit, and the Orchestrator to commit with KOLONİ's git tool.
 
 A Codex run as a session uses KOLONİ's tools: Full auto's judge looks, as for any other model.
 
@@ -355,8 +360,8 @@ decides on them - KOLONİ's judge does not look at them, and no card asks you**:
 
 | Level | Copilot works in | Who looks |
 |---|---|---|
-| **Full auto** | its `assisted` mode, in its own sandbox where this machine has one | a model check of Copilot's own, at each step. It is a check by a model, not a wall |
-| **Full access** | its `allow-all` mode, with no sandbox | nobody |
+| **Full auto** | its `assisted` mode | a model check of Copilot's own, at each step. It is a check by a model, not a wall |
+| **Full access** | its `allow-all` mode | nobody |
 
 KOLONİ sees each step before it runs, at both levels: its own limits come first, then what Copilot's check said of it.
 It does so through a hook Copilot asks before each tool. If Copilot misses that hook and a step runs without KOLONİ having
@@ -364,15 +369,13 @@ been asked, the run is stopped - after that step ran.
 The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
 while KOLONİ runs as administrator starts Copilot on its own check. Where Full access ends while it works (its answer is
 over, you lower the chat), KOLONİ turns its check on at its next step - that one is refused once, and Copilot asks for it
-again on its check; a Copilot that does not take that has each further step refused. Its sandbox cannot be put on in a
-session at work: it goes on with none until its next answer.
+again on its check; a Copilot that does not take that has each further step refused.
 
 - **What its own check refuses** does not run: Copilot's model is told why, and the row says **"Not run: refused by
   Copilot's own check: …"** with the reason. Ask again in your own words, naming the step. There is no Allow button.
   Only its "approve" is a yes: any other word it ends with is a no, shown on the row.
-- **A write outside the project** by a command is blocked by Copilot's sandbox at Full auto even when you asked for it and
-  its check approved it. Use [Full access](#full-access) for that. A step that asks to leave the sandbox is refused below
-  Full access: its check does not judge those.
+- **No sandbox holds its commands** (as Copilot itself has none unless it is asked for): one can read any file your account
+  can, write outside the project and reach the internet, unless that check refuses it.
 - **What a row says else**: "not judged by KOLONİ: Copilot's own check approved it", with its reason, or "… did not look
   at it", with what Copilot said instead: such a step runs. At Full access, "not judged: Full access".
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a file
@@ -380,11 +383,11 @@ session at work: it goes on with none until its next answer.
   pushes made with KOLONİ's git tool.
 - **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its file tools name outside the
-  agent's own working copy. A command that names one by its whole path is its check's and its sandbox's; at Full access
+  agent's own working copy. A command that names one by its whole path is its check's; at Full access
   nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
   there to be told.
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules; its check
-  does not look at them.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules; its check does not look at them, and a browser step that is judged goes to KOLONİ's judge.
 - **A sub-agent Copilot opens itself** (a role with **Run inside the CLI**) works in the same session: each of its steps
   comes to KOLONİ and is held to its role's tools, KOLONİ's limits and the check in the same way.
 - **Where its check is not there** - one that does not say it is in that mode - the turn stops before it acts, and it
@@ -426,8 +429,9 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
   their rows say **"how it ended is not known"**. What a browser of its own does inside was not measured.
 - **What its sandbox lets run at Full auto** (agy 1.6.2 on Windows, 22 Dec 2026): the project's own `.venv` ran, and so did
   the installed Python, node and git. A sub-agent's copy has the project's `.venv` and `node_modules` linked in, and KOLONİ
-  opens those folders to agy's sandbox, so its commands run from them there too - and may be able to write in them, as
-  any agent's (not measured).
+  opens those folders - your project's real ones - to agy's sandbox, so its commands run from them there too. Whether a
+  command of its can write there is **not measured**. If it can, a command such as `pip install` or `npm ci` in the
+  copy changes your real folder, and nobody reads that command first.
   Another program outside the project may be refused ("Access is denied"), such as a virtual environment you keep
   elsewhere. agy may ask its own check to run it outside the sandbox; else use One session per agent or [Full
   access](#full-access). For the Orchestrator you can also add its folder as **read & write** in [the folder
@@ -436,7 +440,8 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
   runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and a file outside the agent's own working copy. Of a tool that is no
   command, write or read of a file it reads a command line and an address with KOLONİ's own port, [no more](../security/model.md).
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules: a browser step that is judged goes to KOLONİ's judge.
 - **Where its own check is not there** - agy 1.5.18 had none here, 1.6.2 has; it can differ by account - the turn stops before a
   tool runs: "agy's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat". It stops too where agy did not load KOLONİ's hook, or used a tool without it.
 
@@ -799,6 +804,8 @@ refuses the push, saying why:
   listed above"), but where a secret is known, past 500 - each commit and each file it writes is
   read one by one, a minute or more at 500 - "it sends more than 500 commits: KOLONİ cannot scan them
   all for secrets" refuses it (with no secret known there is nothing to scan, and no bound). The
+  first push to an empty remote sends, and has scanned, the branch's whole history: where the question was asked by
+  what an older address of that remote held, it is asked once more, shown all that really goes. The
   whole scan has 120 seconds: past them "KOLONİ could not finish looking through what this push sends
   for secrets in time, so nothing was sent - the user can push it themselves" holds it - never sent unscanned. Origin
   that does not answer refuses it too - and so
@@ -952,7 +959,15 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   sends ".env" (named like a secret), which goes only where their words name it: the user can say "push it
   to main, .env included", or have it taken out of what is pushed instead" (a file with a name of its own is "that
   file by its name" there, and past three you are told to name each one you mean) - for a force push the branch by its name ("force push feature/x"; a
-  bare "Force push it." after another topic was once read as of another branch). The judge's own
+  bare "Force push it." after another topic was once read as of another branch). A branch, a tag or a remote goes into that sentence by a plain name only (Latin letters, Turkish ones too, digits and `. _ - / # @ +`, starting with a letter or a digit and not ending in `.`): any other - git allows quotes and commas in one - is "that branch by its name" there, and quoted beside it.
+  Which names are pushed at all, by a line or by the git tool: letters of any language (`özellik/son-kelime`,
+  `ветка/слово`), digits and `. _ - /`, the first one a letter, a digit or `_`. A name one could take for another is
+  not, and its reason says which character it is: one word that mixes scripts (a Cyrillic "а" in "main"; Chinese,
+  Japanese and Korean words may hold Latin letters), a character that does not show or turns the text's direction, a
+  fullwidth or other special form of a letter, a letter of a script KOLONİ does not read (Cherokee), "main" or "master" in Latin,
+  Greek or Cyrillic letters that only look so ("maın", "ΜΑΙΝ" all in Greek), and accents kept as characters of their own where a letter with
+  that accent exists (a name typed on an older Mac: `git branch -m` gives it a usual one; one with no such letter, as in Yoruba, is
+  pushed). Push such a branch yourself. A branch only made or switched to here (the git tool's **branch**) takes any name git takes. A remote other than origin is said as "the remote mirror". Past 20 files named like secrets the why says how many are not shown, and that `git log --name-only` of those commits lists them. The judge's own
   answer - its quote, why and the kinds it read named - is kept on the refused command's stored
   record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a
   wrong no can be found and counted. Its row says "Not
@@ -967,7 +982,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   main)."
   Only the judge's no ends so: a hold of KOLONİ's own says its reason alone ("Not pushed: main →
   origin - origin's main has commits this project does not have - fetch first, …."), which a new
-  message would not change. A push whose line KOLONİ did not read (or a CLI's own) names no branch:
+  message would not change. A push whose line KOLONİ did not read names no branch:
   it is listed as "a push whose branch KOLONİ did not read - <why>". Such a refusal tells the agent
   how to send the push, so where a later push or pull request in the same answer went, the line is
   not said - KOLONİ cannot tell which branch the unread line was of, so any later push that went
@@ -1174,7 +1189,7 @@ decides it ("force", "zorla", "main" were one, wrong in every other language); t
 | A force push of `main` or `master` | `git push --force-with-lease[=main[:<sha>]] origin main` (`-f`, `--force`) - sent as KOLONİ's own lease on what origin's main held as it looked, never a bare force; the question shown what it drops; refused where origin's main is a commit main here never held and not in the pushed one's history, origin's main is not where this repository last fetched it, a commit it sends holds a secret, the lease's commit is not origin's, or the judge cannot look | both, in your words ("Point main at this commit and force push main."); a force push alone or main alone is no | goes on its one key (since 0.2.1; before, read in no form) |
 | A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master, origin's or that remote's default branch, only of a branch the remote holds and not the one its own HEAD names, and only where its tip is a commit you have fetched (else refused: "it holds commits you have not fetched"); sent with that tip as git's expected old value (`--force-with-lease=<branch>:<tip>`), so a branch moved since is refused by git, not deleted | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on its one key |
 | A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on its one key |
-| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main, nor origin's default branch by another name ("trunk is origin's default branch: KOLONİ does not send it to mirror - the user pushes it there themselves"); something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on its one key - the question shows the remote's name and the address git resolves (a password, a token or a query shown as `***`) |
+| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main, nor origin's default branch by another name ("trunk is origin's default branch: KOLONİ does not send it to mirror - the user pushes it there themselves"). Where nothing of that remote was fetched here, the question lists all the branch may send, and once it may go the remote itself says what it holds; one that holds no branch yet (an empty one, origin too) gets a first push: every commit of the branch, each looked at | that remote ("Push feature/login to upstream.") | goes on its one key - the question shows the remote's name and the address git resolves (a password, a token or a query shown as `***`) |
 
 A URL or a path in place of the remote, `:x`, more than one ref, `-u` or `-f` with a tag, and any other
 option are refused. A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref

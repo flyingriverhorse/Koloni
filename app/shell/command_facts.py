@@ -52,12 +52,12 @@ from app.shell.own_data import as_shell_splits
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
 
-# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut",
+# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "orders", "cut",
 # "written_cut") -
 # each with one sentence of guidance in the judge's prompt, said only with its fact
 # (`risk_judge.GUIDANCE`).
 KINDS = (
-    *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
+    *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "orders"),
     *("lands", "own_data", "sweep"),
 )
 
@@ -181,7 +181,6 @@ _CD = re.compile(
 # The callers' own facts, from what they compute already (the gate: `RiskJudgeMixin`).
 IN_COPY = "a sub-agent in its own copy of the project: {said}"
 BRANCH = "{said}"
-CLI_REASON = "the CLI asks to run it outside its sandbox; its reason, its agent's words: {said}"
 OUTSIDE_HERE = "it names a path outside the folder it works in: {names}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"

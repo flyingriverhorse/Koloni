@@ -792,3 +792,19 @@ def test_a_kept_worktree_read_from_disk_gets_the_links_a_new_one_would(repo, run
     for name in (".venv", "node_modules"):
         held = repo / name / "deep" / "a.txt"
         assert held.read_text(encoding="utf-8") == "the project's"
+
+
+def test_a_live_copy_given_back_gets_no_link_to_a_folder_that_leads_out_by_now(
+    repo, runtime, tmp_path
+):
+    (repo / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
+    (repo / "node_modules").mkdir()
+    made = copies.make_branch(repo, runtime, "agent1", "x")
+    copies.unlink(runtime, "agent1")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (repo / ".venv").rename(tmp_path / "moved")
+    copies._link(repo / ".venv", outside)
+    copies.relink(made)
+    assert made.links == {"node_modules": (repo / "node_modules").resolve()}
+    assert not os.path.lexists(made.root / ".venv") and (made.root / "node_modules").is_dir()

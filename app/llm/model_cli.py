@@ -36,7 +36,7 @@ from app.llm.model_client import (
     files_of,
     safe_url,
 )
-from app.llm.raw import feed, feed_lines, of
+from app.llm.raw import feed, feed_lines, hide, known, of
 from app.shell.commands import held_back
 
 STEP_SCHEMA = {
@@ -233,9 +233,19 @@ def _json_object(text: str) -> object:
 
 
 def _brief(text: str) -> str:
-    """The end of a CLI's complaint, short enough to show."""
+    """The end of a CLI's complaint (what it wrote to stderr: its last words say why it ended),
+    short enough to show. An error it gives as a message is read from its start (`_reason`)."""
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
     return " ".join(lines[-3:])[-ERROR_CHARS:]
+
+
+def _reason(message: str) -> str:
+    """The start of an error a CLI gives as a message of its own, short enough to show: what went
+    wrong stands first, a list or a stack after it (agy's "invalid model selection ... Available
+    models: ..." showed only the models), each secret KOLONİ knows masked before the cut."""
+    message = hide(message, known())
+    said = " ".join(line.strip() for line in message.splitlines() if line.strip())
+    return said if len(said) <= ERROR_CHARS else said[: ERROR_CHARS - 1].rstrip() + "…"
 
 
 def _first_line_room(label: str, code: int, stderr: str) -> tuple | None:
@@ -479,10 +489,6 @@ class CliStepClient:
     effort_words: dict[str, str] = {}
     # A CLI keeps its own context in its own session: KOLONİ does not summarise its history.
     compacts_itself = True
-    # Whether something keeps its commands' writes to the folder it works in (Codex's sandbox;
-    # Copilot's only once its own session says it has one, to its watch alone): where not, from a
-    # working copy its watch looks at the project after each of its commands (`_Watch.unheld`).
-    commands_held = True
     # The secret variables of its own sign-in it is given (`_inherited`); None: it is given
     # every one - it runs no command of its own (KOLONİ's tools only). (An MCP server gets
     # less: `mcp_client._Starter`.)
@@ -1108,7 +1114,7 @@ class ClaudeCliClient(CliStepClient):
         if result is None:
             raise ModelUnavailable(f"{self.label} ended without an answer")
         if result.get("is_error"):
-            reason = _brief(str(result.get("result")))
+            reason = _reason(str(result.get("result")))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
             failed.failure = RESULT_TEXT
             raise failed
@@ -1260,7 +1266,7 @@ class CodexCliClient(CliStepClient):
             item = _dict(event.get("item"))
             if kind in ("error", "turn.failed"):
                 error = _dict(event.get("error")) or event
-                failure = _brief(str(error.get("message")))
+                failure = _reason(str(error.get("message")))
             # (An `error` item, as its startup's code-mode one, is no failure: `REFUSED`.)
             if kind == "item.completed" and item.get("type") == "agent_message":
                 answer = item.get("text")  # the last message is the answer

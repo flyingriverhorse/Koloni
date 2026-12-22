@@ -153,7 +153,7 @@ FULL_AGAIN = (
     " Its context filled again after KOLONİ summarised its earlier work and started its answer "
     "again."
 )
-FULL_AGAIN_DO = " Use Compact now or set a smaller context window on its role."
+FULL_AGAIN_DO = " Start a New topic or set a smaller context window on its role."
 # Refused for its size with nothing a summary could stand for (the live refusal: a message of
 # the user's larger than its model takes) - no number of the CLI's is read into a claim: its
 # own line, before this, has them.
@@ -898,6 +898,14 @@ class LoopMixin:
             if one in said
         ]
 
+    def _result_images(self: "AgentRunner", call_id: str) -> list[dict]:
+        """The picture a CLI's call of KOLONİ's tool took, as its MCP result carries it; [] for
+        none."""
+        if (picture := self._in_result.pop(call_id, None)) is None:
+            return []
+        data = base64.b64encode(picture[1]).decode()
+        return [{"type": "image", "mimeType": picture[0], "data": data}]
+
     async def _session_loop(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo
     ) -> tuple[str, str | None]:
@@ -911,18 +919,7 @@ class LoopMixin:
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])
             status, output = await self._run_from_cli(ctx, call_id, request)
-            picture = self._in_result.pop(call_id, None)
-            images = (
-                []
-                if picture is None
-                else [
-                    {
-                        "type": "image",
-                        "mimeType": picture[0],
-                        "data": base64.b64encode(picture[1]).decode(),
-                    }
-                ]
-            )
+            images = self._result_images(call_id)
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
@@ -980,6 +977,7 @@ class LoopMixin:
                 # (Copilot's: also when it speaks with `-p`, its talker)
                 nano_aiu=getattr(usage, "nano_aiu", None),
                 premium=getattr(usage, "premium_requests", None),
+                list_cost=getattr(usage, "list_cost", None),
             )
             self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         except (SessionStop, ModelUnavailable) as exc:
@@ -1356,12 +1354,14 @@ class LoopMixin:
     def _sent_before(self: "AgentRunner", ctx: Ctx) -> int | None:
         """What was last measured of an agent's context: its own last step (a turn on a
         message), else the last step of the agent it goes on from (a later turn's Orchestrator),
-        which was sent what it is sent again now, and less."""
+        which was sent what it is sent again now, and less. Never the tokens in of one that ran in
+        a CLI with a loop of its own: its calls' added up, not what it held (`contextOf`)."""
         with self._factory() as session:
             sent = session.get_one(Agent, ctx.agent_id).input_tokens
             if sent is None and ctx.continues_id:
                 earlier = session.get(Agent, ctx.continues_id)
-                sent = earlier.input_tokens if earlier else None
+                if earlier and earlier.provider_mode not in ("native", "session"):
+                    sent = earlier.input_tokens
         return sent
 
     async def _run_tools(

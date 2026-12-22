@@ -21,13 +21,14 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.model_cli import (
@@ -42,6 +43,7 @@ from app.llm.model_cli import (
     _dict,
     _events,
     _input_tokens,
+    _reason,
     classed,
     claude_content,
     codex_model,
@@ -85,7 +87,8 @@ log = logging.getLogger(__name__)
 # drive when it could not enter the project folder it was given, without saying so.
 WHERE = (
     'The project folder is "{root}". Your shell should start there; if it starts anywhere '
-    "else, go there first, and keep every path you read or write inside it."
+    "else, go there first. Relative paths are read from it, and the project's files are the ones "
+    "in it: read and write those there, also where another path to the project is named."
 )
 
 NATIVE_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
@@ -99,7 +102,8 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
-- create_role adds a role agents can be opened in.
+- create_role adds a role agents can be opened in;
+- the browser_* tools, where you have them, show you a page you built: look before you say it works.
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
 
@@ -566,7 +570,7 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
                     "id": item_id,
                     "status": status,
                     "declined": declined,
-                    "changes": [{"path": path, "kind": how} for path, how, _diff in files],
+                    "changes": [{"path": p, "kind": how, "said": d} for p, how, d in files],
                     "parts": [ids[path] for path, _how, _diff in files if path in ids],
                     "unasked": []
                     if declined
@@ -586,14 +590,6 @@ NO_SHELL_RAN = (
     "Codex ran a command of its own though it was started without its shell (its "
     "role may not run commands), so the run is stopped"
 )
-
-
-def _filled(used: object, window: object) -> dict | None:
-    """How full its context is, as its own CLI counts it; None where either is no count."""
-    used, window = count_of(used), count_of(window)
-    if used is None or not window:
-        return None
-    return {"type": "live", "context": {"used": used, "window": window}}
 
 
 # shortcut: a plan's first 30 steps, 200 characters each; show more if a longer one is seen.
@@ -689,8 +685,6 @@ class CodexNativeClient(CliStepClient):
     # Whether the CLI asks KOLONİ for leave before a tool of its own acts, or can be held to its
     # role's tools another way: Codex is, by how its thread is started (`_converse`).
     asks = True
-    # Nothing holds its commands' writes to a copy at Full access, nor once its review lets one out.
-    commands_held = False
     # Whether it looks at files only by running commands (Codex: measured on Windows, 24 Oct
     # 2026): asking first or not, it is of no use to a role that may not run them.
     looks_by_running = True
@@ -712,16 +706,15 @@ class CodexNativeClient(CliStepClient):
     rules = NATIVE_RULES
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = NO_SHELL_RAN
-    # The most its kept session may hold before KOLONİ goes on in it no more (Copilot's: its
-    # price step; Codex's: before it compacts by itself); None: no bound but its window's
-    # (`AgentRunner._kept_mark`).
+    # The most its kept session may hold before KOLONİ goes on in it no more (Copilot's: its price
+    # step; Codex's: before it compacts by itself); None: no bound but its window's (`_kept_mark`).
     session_cap: int | None = CODEX_SESSION_CAP
 
     @property
     def own_check(self) -> bool:
         """Whether its own check decides on its tools: no judge and no card of KOLONİ's
-        (`AgentRunner._approve`). Codex's here, not that of the CLIs built on this class."""
-        return self.command == "codex" and self.native
+        (`AgentRunner._approve`). Each CLI's run Native; not as a session, nor agy reading only."""
+        return self.native and not self.reads
 
     @property
     def resumes(self) -> bool:
@@ -781,12 +774,12 @@ class CodexNativeClient(CliStepClient):
         if resume and told:
             try:
                 spent = (kept or {}).get("spent") or {}
-                return self._kept(await conversed(told, None, resume, None, True), under, spent)
+                return self._kept(await conversed(told, None, resume, True), under, spent)
             except NotResumed as exc:
                 said = SESSION_ANEW.format(label=self.label, why=exc)
                 await on_item("completed", _copilot_line("session", said, server="codex"))
                 await anew()
-        return self._kept(await conversed(given, None, None, None, True), under, None)
+        return self._kept(await conversed(given, None, None, True), under, None)
 
     def _kept(self, result: SessionResult, under: str, spent: dict | None) -> SessionResult:
         """A kept thread's turn: its own counts - the thread's total less what it had spent
@@ -821,7 +814,6 @@ class CodexNativeClient(CliStepClient):
     logins: frozenset[str] | None = frozenset(
         {"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
     )
-    _offered: list[str] = []
 
     def _translator(self) -> Callable[[dict], list[dict]]:
         """Turns one line of this CLI's stream into the events read below (Codex's own).
@@ -961,7 +953,6 @@ class CodexNativeClient(CliStepClient):
         also: tuple[str, ...] = (),
         effort: str | None = None,
         pass_env: str | None = None,
-        denied: tuple[str, ...] | None = None,
         planted: dict[str, str] | None = None,
         skills: dict[str, str] | None = None,
         skills_told: str = "",
@@ -996,14 +987,11 @@ class CodexNativeClient(CliStepClient):
         `git_env`: there too, what git is given, from the CLI's environment: how far up it may look
         for a repository, and no hook of the one it finds (`app.workspace.copy_git.git_env`).
         `also`: outside a copy, the folders outside the project it also works in. `pass_env`: the
-        secret variables its commands are given all the same (`Project.pass_env`).
-        `denied`: what its commands may not open, for a CLI with a sandbox that can be told
-        (Copilot's); None: nothing is hidden from them."""
+        secret variables its commands are given all the same (`Project.pass_env`)."""
         codex = self.command == "codex"
         # Codex and Copilot ask over a protocol of their own (`_converse`), Claude Code over
         # its control protocol (`_control`). (No approve tool is offered to any.)
         conversing = self.command in ("codex", "copilot")
-        self._offered = [tool["function"]["name"] for tool in tools or []]
         # Claude Code goes on in the session its
         # last turn left only where started under all the same now (`_under`): resuming carries
         # the conversation, never the rights - those are this run's own line, hook and
@@ -1051,6 +1039,9 @@ class CodexNativeClient(CliStepClient):
                 self._native_arguments, Path(root), bridge_config, withheld, linked, also
             )
             if isinstance(self, ClaudeNativeClient):
+                # KOLONİ's own tools need no leave.
+                if ours := ",".join(PREFIX + tool["name"] for tool in server.describe()):
+                    arguments += ["--allowedTools", ours]
                 arguments += ["--permission-mode", own_check.mode_of(level)]
             thread = codex_own.thread_of(self.own_check, level, "read_only" in withheld)
             if codex and thread is codex_own.OWN_REVIEW:
@@ -1121,9 +1112,8 @@ class CodexNativeClient(CliStepClient):
             prompt = f"{rules}\n\n{WHERE.format(root=root)}\n\n" + json.dumps(
                 document, ensure_ascii=False
             )
-            # Where it goes on in its session: only what came since its last answer there, with
-            # its rules and instructions as they stand now (they say this run's leave) - the rest
-            # is in its session.
+            # Going on in its session (it holds the rest): only what came since its last answer
+            # there, with its rules and instructions as they stand now (they say this run's leave).
             new = since_its_last_word(messages) if resume else []
             told = (
                 f"{rules}\n\n{RESUMED}\n\n{WHERE.format(root=root)}\n\n"
@@ -1163,7 +1153,6 @@ class CodexNativeClient(CliStepClient):
                     sent: object,
                     home: Path | None = None,
                     resumed: str | None = None,
-                    heard_by: OnItem | None = None,
                     kept: bool = False,
                 ) -> Awaitable[SessionResult]:
                     return self._converse(
@@ -1173,14 +1162,13 @@ class CodexNativeClient(CliStepClient):
                         Path(root),
                         server,
                         on_text,
-                        heard_by or on_item,
+                        on_item,
                         {**env, "COPILOT_HOME": str(home)} if home else env,
                         call_tool,
                         also,
                         effort,
                         bridge_config,
-                        denied,
-                        on_live,
+                        on_live=on_live,
                         read_only="read_only" in withheld,
                         no_shell=_no_shell(withheld),
                         resume=resumed,
@@ -1379,7 +1367,7 @@ class CodexNativeClient(CliStepClient):
                         continue
                     if kind in ("error", "turn.failed"):
                         error = _dict(event.get("error")) or event
-                        failure = _brief(self._hide(str(error.get("message"))))
+                        failure = _reason(self._hide(str(error.get("message"))))
                         if event.get("result_text"):
                             limited = limited or RESULT_TEXT
                         stdin.close()
@@ -1489,7 +1477,6 @@ class CodexNativeClient(CliStepClient):
         also: tuple[str, ...],
         effort: str | None,
         bridge_config: Path | None = None,
-        denied: tuple[str, ...] | None = None,
         on_live: OnLive | None = None,
         read_only: bool = False,
         no_shell: bool = False,
@@ -1502,8 +1489,7 @@ class CodexNativeClient(CliStepClient):
         (its turn's input: `run_native`) as its one turn, has each request of its own answered by
         KOLONİ (`_decide`), and hands on what it does as `_work` hands on exec's events. A Codex
         that cannot be started so - its start or its thread's refused or never answered - is
-        stopped, never run with less of a check. (`denied` is Copilot's: Codex's sandbox is not
-        told it.)
+        stopped, never run with less of a check.
         `keep`: its thread is kept on disk (not `ephemeral`) for the topic's next turn, and its
         result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window and
         size it said.
@@ -1574,7 +1560,7 @@ class CodexNativeClient(CliStepClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         async def steer(text: str) -> Delivery:
             """Send `text` into its turn, as measured 25 Oct (`turn/steer`, mid-command): taken
@@ -1665,7 +1651,7 @@ class CodexNativeClient(CliStepClient):
                                 await on_item("live", _plan(params.get("plan")))
                         elif method == "error" and not params.get("willRetry"):
                             error = _dict(params.get("error"))
-                            failure = _brief(self._hide(str(error.get("message"))))
+                            failure = _reason(self._hide(str(error.get("message"))))
                         elif method == "item/autoApprovalReview/completed":
                             asked.reviews.heard(params)
                         elif method == "turn/started" and params.get("threadId") == thread_id:
@@ -1682,9 +1668,8 @@ class CodexNativeClient(CliStepClient):
                                 usage = {} if usage is None else usage
                             else:
                                 error = _dict(turn.get("error")).get("message")
-                                failure = failure or _brief(
-                                    self._hide(str(error or f"its turn ended {turn.get('status')}"))
-                                )
+                                error = error or f"its turn ended {turn.get('status')}"
+                                failure = failure or _reason(self._hide(str(error)))
                                 usage = None
                             return  # it has finished; whatever lingers is ended below
                         else:
@@ -1932,7 +1917,7 @@ class CodexNativeClient(CliStepClient):
         if unasked is not None:
             raise OwnStop(
                 f"{self.label} {await self._version()} could not be asked before it "
-                f"acts ({unasked}); run it as a step instead"
+                f"acts ({unasked}); run it as a session instead"
             )
         if usage is None:
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))
@@ -2357,11 +2342,8 @@ corrected since - recall it again before you rely on it."""
 # gives it): anything else, a planted `-...` say, is no session.
 SESSION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
 # Where a kept Copilot session's home is (`CopilotNativeClient._sessions`): in `cli-homes`, so that
-# its transcript is a secret by name (`commands.SECRET_NAMES`) and kept from Copilot's sandbox
-# (`cards.sandbox_denied`); one folder per session, named so (`_new_home`).
-# shortcut: that Copilot itself still writes its session there while its sandbox denies `cli-homes`
-# to its commands is read off its SDK (the sandbox is its commands'), not measured; check it on a
-# live Native turn with the sandbox on.
+# its transcript is a secret by name (`commands.SECRET_NAMES`); one folder per session, named so
+# (`_new_home`).
 COPILOT_SESSIONS = "copilot-sessions"
 COPILOT_HOME = re.compile(r"[0-9a-f]{32}")
 # Where Codex keeps a thread that is not `ephemeral`, in its CODEX_HOME: measured on 0.164.0
@@ -2621,11 +2603,6 @@ class ClaudeNativeClient(CodexNativeClient):
     command = "claude"
     label = "Claude Code"
     asks = True
-    # Its own check decides on its tools: no judge and no card of KOLONİ's (`AgentRunner._approve`).
-    own_check = True
-    # No sandbox holds its Bash's writes to the copy it works in - a
-    # command can write into the project by a path it does not name (`_native_work_watch`).
-    commands_held = False
     # Measured on 14 Nov 2026 (Claude Code 2.1.325, Windows, `-p
     # --output-format stream-json`, 4 short runs): a `cd sub` in one Bash call does not carry to
     # the next - each result ends "Shell cwd was reset to <project>", the next `pwd` is the
@@ -2818,10 +2795,6 @@ class ClaudeNativeClient(CodexNativeClient):
         if not self._own_setup:
             arguments.append("--strict-mcp-config")  # only the server of --mcp-config
         arguments += ["--disallowedTools", ",".join(claude_without(withheld))]
-        # KOLONİ's own tools need no leave.
-        offered = [PREFIX + name for name in self._offered]
-        if offered:
-            arguments += ["--allowedTools", ",".join(offered)]
         if self._model:
             arguments += ["--model", self._model]
         return arguments  # the prompt comes on stdin
@@ -2871,7 +2844,7 @@ class ClaudeNativeClient(CodexNativeClient):
         replies: dict[str, asyncio.Future] = {}  # the ids of KOLONİ's requests -> answers
         answering: dict[object, asyncio.Future] = {}  # its requests' ids -> their answering
         writing = asyncio.Lock()
-        # KOLONİ's tools this run gave it: its tool server's, never the client's shared `_offered`.
+        # KOLONİ's tools this run gave it: its tool server's (the client is every run's).
         ours = frozenset(PREFIX + tool["name"] for tool in server.describe())
         asked: set[str] = set()  # the tool uses KOLONİ was asked about
         roles_of: dict[str, str] = {}  # tool uses inside a sub-agent of its -> its kind
@@ -2900,6 +2873,10 @@ class ClaudeNativeClient(CodexNativeClient):
         asked_again = False  # its report was asked for once more
         settled = False  # what it handed back was said
         session_id: str | None = None  # its session, as it says it (kept nowhere else)
+        # What it last said it cost: a resumed session's turn says its own alone (22 Dec 2026).
+        # shortcut: that a second result of one run (a late steer's, a background sub-agent's)
+        # holds the first's is not measured: never added up here.
+        cost: float | None = None
 
         def end_now() -> None:
             if job:
@@ -3042,7 +3019,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 late, \
                 measured, \
                 handed, \
-                session_id
+                session_id, \
+                cost
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -3085,7 +3063,7 @@ class ClaudeNativeClient(CodexNativeClient):
                         ):
                             measured = _dict(line.get("message")).get("id")  # once a step
                             task = asyncio.ensure_future(
-                                self._measure(send, replies, loop, measuring, on_item)
+                                ask_fill(send, replies, f"context_{next(measuring)}", on_item)
                             )
                             measures.add(task)
                             task.add_done_callback(measures.discard)
@@ -3107,10 +3085,11 @@ class ClaudeNativeClient(CodexNativeClient):
                                         {"id": str(event["id"]), "parent": event.get("parent")},
                                     )
                             elif kind == "error":
-                                failure = _brief(self._hide(str(event.get("message"))))
+                                failure = _reason(self._hide(str(event.get("message"))))
                                 if event.get("result_text"):
                                     limited = limited or RESULT_TEXT
                             elif kind == "turn.completed":
+                                cost = event["list_cost"] or cost
                                 # Each result's usage is per turn, measured on 2.1.311 (27 Oct).
                                 told = _dict(event.get("usage"))
                                 told = {
@@ -3207,6 +3186,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 if on_live:
                     on_live(steer)
                 await reading
+                if usage is not None:
+                    await last_fill(stdout, send, replies, "context_last", on_item)
             except (BrokenPipeError, ConnectionResetError):
                 return  # it is gone: how it ended is said below
             finally:
@@ -3317,6 +3298,7 @@ class ClaudeNativeClient(CodexNativeClient):
             count_of(usage.get("cached_input_tokens")),
             count_of(usage.get("cache_creation_input_tokens")),
             {"id": session_id} if session_id else None,
+            list_cost=None if self.server else cost,  # (a local model has no list price)
         )
 
     async def _control_reply(
@@ -3387,41 +3369,6 @@ class ClaudeNativeClient(CodexNativeClient):
             await on_item("completed", own_check.refused(use_id, tool, request.get("input"), why))
             return {"behavior": "deny", "message": own_check.ASKED_NOBODY}
         return None
-
-    async def _measure(
-        self,
-        send: Callable[[dict], Awaitable[None]],
-        replies: dict[str, asyncio.Future],
-        loop: asyncio.AbstractEventLoop,
-        measuring: Iterator[int],
-        on_item: OnItem,
-    ) -> None:
-        """How full its context is, by its own count (`get_context_usage`).
-        "summary" answers from its last response's usage, with no token-count call; never awaited
-        where its lines are read, and nothing is said where it does not answer."""
-        number = f"context_{next(measuring)}"
-        replies[number] = loop.create_future()
-        try:
-            await send(
-                {
-                    "type": "control_request",
-                    "request_id": number,
-                    "request": {"subtype": "get_context_usage", "detail": "summary"},
-                }
-            )
-            told = _dict((await asyncio.wait_for(replies[number], 10)).get("response"))
-        except Exception:
-            return
-        finally:
-            replies.pop(number, None)
-        # (`maxTokens`: what its own `percentage` is of.)
-        # shortcut: `detail` and these fields are read off 2.1.x's schema, not sent to a
-        # live CLI: one that refuses `detail` shows nothing - measure live. And a step
-        # asked about while the last ask is open is skipped, "summary" counting its last
-        # finished response: the fill can be a step behind.
-        filled = _filled(told.get("totalTokens"), told.get("maxTokens"))
-        if filled:
-            await on_item("live", filled)
 
     async def _control_item(
         self,
@@ -3611,8 +3558,8 @@ def _tool_done(
             "status": "failed" if failed else "completed",
         }
     elif name in CLAUDE_WRITES and not failed:
-        path = given.get("file_path") or given.get("notebook_path")
-        item = {"type": "file_change", "id": use_id, "changes": [{"path": path, "kind": "update"}]}
+        change = {"path": given.get("file_path") or given.get("notebook_path"), "kind": "update"}
+        item = {"type": "file_change", "id": use_id, "changes": [{**change, "said": given}]}
     else:
         item = {
             "type": "mcp_tool_call",
@@ -3750,6 +3697,7 @@ def _turn_result(event: dict, subs: dict[str, dict]) -> list[dict]:
             },
             "more": any(sub["background"] is True for sub in subs.values()),
             "structured": event.get("structured_output"),
+            "list_cost": list_cost(event),
         }
     ]
 
@@ -3764,10 +3712,9 @@ COPILOT_FOLLOWS = ("read_powershell", "stop_powershell", "list_powershell")
 # project whatever Copilot's own shell does. Measured on 1.0.105: modifiedArgs is what runs, and
 # the permission request after it shows the modified command; on 1.0.129 it runs too, but the
 # request shows the arguments as Copilot's model wrote them (22 Dec 2026).
-# Where it cannot go there, nothing after it runs: 1.0.114 tells its model that its
-# sandboxed PowerShell may fail Set-Location on some Windows versions, and the command was read
-# as run in the project. `exit 1`, not a stopping error: a `trap` in the command would pass that
-# one; the module-qualified name, not an alias or function of that name.
+# Where it cannot go there, nothing after it runs: the command was read as run in the project.
+# `exit 1`, not a stopping error: a `trap` in the command would pass that one; the
+# module-qualified name, not an alias or function of that name.
 ROOT_PREFIX = (
     "if (-not (Microsoft.PowerShell.Management\\Set-Location -LiteralPath '{}' "
     "-PassThru -ErrorAction Ignore)) {{ exit 1 }}; "
@@ -3780,16 +3727,6 @@ COPILOT_QUIET = ("report_intent",)
 EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
 STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)")
-# Seen live: its sandbox kept a uv-made venv's python.exe from starting the real one
-# (under AppData\Roaming\uv), and Copilot gave no exit code: the tests never ran. Blocked, as
-# a refused write is (`WRITE_REFUSED`), test runs too - here the failure is the test run's.
-# shortcut: this one message, measured once on Windows (Copilot as Orchestrator); a
-# command that only prints it is blocked too, and other sandboxes' words are not known.
-NO_PYTHON = re.compile(r"uv trampoline failed to spawn Python child process")
-NO_PYTHON_BLOCKED = (
-    "blocked: Copilot's sandbox could not start Python: run tests with a "
-    "sub-agent, in a Full access chat or in session mode"
-)
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
@@ -3801,10 +3738,6 @@ VERSION_SECONDS = 10.0
 # How long, its turn over, what it did may still take to be put on record (`keep`) before the run
 # fails saying so - a look over a large project takes seconds, never minutes.
 RECORD_SECONDS = 300.0
-# The run's first word where its commands cannot be kept from the secret files.
-NO_SANDBOX = (
-    "Copilot cannot sandbox commands on this machine: secret files are not hidden from them"
-)
 # The most a kept Copilot session may hold before it is not gone on in (`session_cap`): the
 # price step of its models (models.list's maxPromptTokens, 100,000 for claude-haiku-5.5 whose
 # session window is 872,000) - one 553,000-token message cost 34.6 AI credits (23 Nov 2026).
@@ -3838,8 +3771,8 @@ class NotResumed(OwnStop):
 
 
 def _copilot_line(tool: str, text: str, failed: bool = False, server: str = "copilot") -> dict:
-    """A line on the agent's record of what Copilot or its session did, in KOLONİ's words (its
-    sandbox, a session started anew, one it compacted) - or Codex's (`server`)."""
+    """A line on the agent's record of what Copilot or its session did, in KOLONİ's words (a
+    session started anew, one it compacted) - or Codex's (`server`)."""
     return {
         "type": "mcp_tool_call",
         "server": server,
@@ -3885,16 +3818,6 @@ def _sized(data: dict, kind: object, size: dict[str, int | None]) -> int | None:
     # (inputTokens holds its cache read and write: 7,129 = 2,757 + 4,369 + 3, live 24 Nov 2026)
     size["call"] = count_of(data.get("inputTokens"))
     return None
-
-
-def _without(on_item: OnItem, line: dict) -> OnItem:
-    """`on_item` that leaves out one line said already (`_kept_turn`: its sandbox's, once)."""
-
-    async def told(phase: str, item: dict) -> None:
-        if item != line:
-            await on_item(phase, item)
-
-    return told
 
 
 HEADLESS = ["--headless", "--no-auto-update", "--log-level", "error", "--stdio"]
@@ -4076,13 +3999,13 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     tool or its create or edit failed. For its own apply_patch: each file its patch's text names,
     by the ids its files were asked under (`_permit`); declined, those approved are closed."""
     if name in COPILOT_WRITES and not failed:
-        path = _dict(given).get("path")
+        path, how = _dict(given).get("path"), "add" if name == "create" else "update"
         return {
             "type": "item.completed",
             "item": {
                 "type": "file_change",
                 "id": call_id,
-                "changes": [{"path": path, "kind": "add" if name == "create" else "update"}],
+                "changes": [{"path": path, "kind": how, "said": given}],
                 "unasked": [str(path)] if unasked and path else [],
             },
         }
@@ -4092,10 +4015,10 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     # read so was asked by its fileEdits, and is named by its headers' lines.
     changes = _tool_patch(given, ".")
     named = (
-        [(path, how) for path, how, _diff in _files(changes)]
+        _files(changes)
         if changes
         else [
-            (header[2].strip(), header[1].lower())
+            (header[2].strip(), header[1].lower(), None)
             for header in (PATCH_FILE.fullmatch(line) for line in given.split("\n"))
             if header
         ]
@@ -4107,9 +4030,9 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
             "id": call_id,
             "declined": failed,
             "status": "failed" if failed else "completed",
-            "changes": [{"path": path, "kind": how} for path, how in named],
+            "changes": [{"path": path, "kind": how, "said": said} for path, how, said in named],
             "parts": [f"{call_id}:{n}" for n in range(len(named))],
-            "unasked": [path for path, _how in named] if unasked else [],
+            "unasked": [path for path, _how, _said in named] if unasked else [],
         },
     }
 
@@ -4149,11 +4072,9 @@ class CopilotNativeClient(CodexNativeClient):
     command = "copilot"
     label = "GitHub Copilot CLI"
     asks = True
-    own_check = True  # (`app.llm.copilot_own`)
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
-    commands_held = False  # (until its own session says it has a sandbox, `talk`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
     read_only_commands = False
@@ -4243,7 +4164,9 @@ class CopilotNativeClient(CodexNativeClient):
         return hashlib.sha256(
             json.dumps(
                 [
-                    "copilot",
+                    # (0.2.1: one made before was given a sandbox, which session.resume keeps -
+                    # measured on 1.0.129: never gone on in, a new one is made once)
+                    "copilot, no sandbox",
                     self._provider,
                     session._base_url,
                     self._model,
@@ -4261,9 +4184,7 @@ class CopilotNativeClient(CodexNativeClient):
 
     async def _kept_turn(
         self,
-        conversed: Callable[
-            [object, Path | None, str | None, OnItem | None], Awaitable[SessionResult]
-        ],
+        conversed: Callable[[object, Path | None, str | None], Awaitable[SessionResult]],
         anew: Callable[[], Awaitable[None]],
         given: object,
         told: str,
@@ -4280,14 +4201,12 @@ class CopilotNativeClient(CodexNativeClient):
         by: another would not be told from it (`AgentRunner._forget_unkept`), and its own session
         forgotten."""
         valid = copilot_home(kept or {}, self._sessions) if self._sessions and told else None
-        heard_by = None  # (the run's own; once its sandbox's line is said, all but that)
         if kept and resume and valid:
             home = Path(str(kept["home"]))
             try:
                 if not valid.is_dir():  # (removed by hand, or not in a backup restored)
                     raise NotResumed("its home is gone")
-                heard_by = _without(on_item, _copilot_line("sandbox", NO_SANDBOX))
-                result = await conversed(told, home, resume, None)
+                result = await conversed(told, home, resume)
                 return self._keep(result, under, home, kept.get("spent") or {})
             except NotResumed as exc:
                 anew_said = SESSION_ANEW.format(label=self.label, why=exc)
@@ -4295,7 +4214,7 @@ class CopilotNativeClient(CodexNativeClient):
                 await anew()
         home = self._new_home()
         try:
-            return self._keep(await conversed(given, home, None, heard_by), under, home, None)
+            return self._keep(await conversed(given, home, None), under, home, None)
         except BaseException:
             shutil.rmtree(home, ignore_errors=True)
             raise
@@ -4446,11 +4365,6 @@ class CopilotNativeClient(CodexNativeClient):
                 done = [{"type": "busy", "id": call_id, "on": False}]
                 if name in COPILOT_RUNS:
                     code = _exit_code(said, data)
-                    # shortcut: toolTelemetry's sandboxApplied was seen live on 1.0.103; the MIT
-                    # SDK names a `sandboxed` - either counts, until one is seen live.
-                    boxed = data.get("sandboxed") is True or _dict(data.get("toolTelemetry")).get(
-                        "sandboxApplied"
-                    ) in (True, "true")
                     # Its shell ends what it ran with the code (EXIT_CODE): one it ran
                     # to its end with none did not end as it should, and is no success on
                     # record. One still running - started async, or past its first wait, its
@@ -4476,10 +4390,6 @@ class CopilotNativeClient(CodexNativeClient):
                                 if failed or (code is None and not running)
                                 else "completed",
                                 "unasked": unasked,
-                                "sandboxed": boxed,
-                                **(
-                                    {"blocked": NO_PYTHON_BLOCKED} if NO_PYTHON.search(said) else {}
-                                ),
                             },
                         },
                     ]
@@ -4527,7 +4437,6 @@ class CopilotNativeClient(CodexNativeClient):
         also: tuple[str, ...],
         effort: str | None,
         bridge_config: Path | None = None,
-        denied: tuple[str, ...] | None = None,
         on_live: OnLive | None = None,  # (its door while its turn runs: `steer`)
         read_only: bool = False,
         no_shell: bool = False,  # (read-only its shell is not among availableTools at all)
@@ -4543,8 +4452,7 @@ class CopilotNativeClient(CodexNativeClient):
         answered by KOLONİ's limits (`_permit`), then by its own check (`copilot_own.Step`), and its
         events read as `-p`'s were. One that cannot be started asking first - its start, ping or
         session refused, another protocol, or no answer -, or that is not in the `mode` asked
-        (`copilot_own.Running.start`), is stopped before its prompt is sent. `denied`: its commands
-        run in its sandbox, kept from these, where this machine has one - never at Full access.
+        (`copilot_own.Running.start`), is stopped before its prompt is sent.
         `resume`: the kept session it goes on in (`_kept_turn`), given all session.create would be;
         NotResumed where it does not. Its result names its session, to be gone on in, and the window
         it says it is held to."""
@@ -4611,18 +4519,19 @@ class CopilotNativeClient(CodexNativeClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         running = copilot_own.Running(mode, ask)
+        # KOLONİ's tools this run gave it: its tool server's, never kept on the client, which every
+        # run shares (live: a sub-agent started, and the Orchestrator's own were then refused).
+        offered = [COPILOT_PREFIX + tool["name"] for tool in server.describe()]
 
         def kolonis(call: str, name: object) -> bool:
             """Whether a call is of a KOLONİ tool given to this run: by its exact name, and by its
             start where that was read (its hook may come before it: 1.0.129). Never a sub-agent's of
             its own."""
             return (
-                isinstance(name, str)
-                and name.startswith(COPILOT_PREFIX)
-                and name[len(COPILOT_PREFIX) :] in self._offered
+                name in offered
                 and bool(call)
                 and call not in own.hooks
                 and (call not in names or _kolonis(ours, call, name))
@@ -4718,7 +4627,7 @@ class CopilotNativeClient(CodexNativeClient):
                         ):
                             # It did not take KOLONİ's answer: what it does next is not known.
                             error = _dict(message.get("error")).get("message") or "success false"
-                            failure = failure or _brief(
+                            failure = failure or _reason(
                                 self._hide(f"it did not take KOLONİ's answer: {error}")
                             )
                             end_now()
@@ -4848,7 +4757,7 @@ class CopilotNativeClient(CodexNativeClient):
                             picked_why = why_picked(told, reported, picked_why)
                             reported = str(told.get("model") or "") or reported
                         elif told["type"] == "error":
-                            failure = _brief(str(told["message"]))
+                            failure = _reason(str(told["message"]))
                         elif told["type"] == "busy":
                             (busy.add if told["on"] else busy.discard)(str(told["id"]))
                         else:
@@ -4895,8 +4804,7 @@ class CopilotNativeClient(CodexNativeClient):
             Measured on 1.0.114: it takes all session.create does, this turn's own tools, leave and
             KOLONİ's MCP server among them. And live through this client (24
             Nov 2026): the same id and home went on, it remembered, and no event of earlier turns
-            came again. shortcut: that its sandbox is applied anew is the SDK's, not measured; any
-            refusal starts anew (`_kept_turn`)."""
+            came again. Any refusal starts anew (`_kept_turn`)."""
             made, no = await ask("session.resume", {**given, "sessionId": resume})
             said = made.get("sessionId")
             if no is None and isinstance(said, str) and said != resume:
@@ -4926,12 +4834,8 @@ class CopilotNativeClient(CodexNativeClient):
                     no = f"it speaks protocol {str(protocol)[:20]}, not one KOLONİ knows"
                 if no is None:
                     running.speaks(protocol)
-                sandbox: dict = {}
-                if no is None and denied is not None and mode != copilot_own.ALLOW_ALL:
-                    sandbox = await self._sandbox(ask, denied, also, on_item)
-                await on_item("completed", {"type": "commands_held", "held": bool(sandbox)})
                 if no is None:
-                    flat = {**sandbox, **self._session_fields(root, bridge_config, read_only)}
+                    flat = self._session_fields(root, bridge_config, read_only, offered)
                     given = own.given(copilot_own.grouped(flat), inside)
                     if resume is None:
                         made, no = await ask("session.create", given)
@@ -5024,9 +4928,11 @@ class CopilotNativeClient(CodexNativeClient):
             context_used=size["info"] if size["info"] is not None else size["call"],
         )
 
-    def _session_fields(self, root: Path, bridge_config: Path | None, read_only: bool) -> dict:
+    def _session_fields(
+        self, root: Path, bridge_config: Path | None, read_only: bool, offered: list[str]
+    ) -> dict:
         """What its session is made with, or goes on in, flat (`copilot_own.grouped`): its folder,
-        its model, its tools and KOLONİ's, and nothing of the repository's own."""
+        its model, its tools and KOLONİ's (`offered`), and nothing of the repository's own."""
         return {
             "workingDirectory": str(root),
             "requestPermission": True,  # every tool of its own is asked about
@@ -5044,7 +4950,7 @@ class CopilotNativeClient(CodexNativeClient):
             # of its own only view - no shell, no edit (`_approve` refuses them too).
             "availableTools": [
                 *(COPILOT_READS if read_only else COPILOT_TOOLS),
-                *(COPILOT_PREFIX + name for name in self._offered),
+                *offered,
             ],
             # None of a repository's own hooks (they act unasked), config or
             # skills. No additionalDirectories: it would give it those folders,
@@ -5058,53 +4964,6 @@ class CopilotNativeClient(CodexNativeClient):
             "enableHostGitOperations": False,
             "hooks": True,  # KOLONİ's preToolUse hook asks of every tool of its own
         }
-
-    async def _sandbox(
-        self,
-        ask: Callable[[str, dict], Awaitable[tuple[dict, str | None]]],
-        denied: tuple[str, ...],
-        also: tuple[str, ...],
-        on_item: OnItem,
-    ) -> dict:
-        # The sandbox `_converse` asks for its session, where this Copilot has one.
-        sandbox: dict = {}
-        # Where it cannot (a Copilot older than 1.0.101 has no such method) it
-        # runs all the same, and says so: the search card and the rule on secret files still hold.
-        # shortcut: the answer's shape is the MIT SDK's (SandboxHostSupport), not
-        # seen here; denied_paths was seen live as supported on 1.0.103.
-        host, refused = await ask("sandbox.getHostSupport", {})
-        able = host.get("capabilities")
-        if (
-            refused is None
-            and host.get("supported") is True
-            and any(
-                one.get("name") == "denied_paths" and one.get("supported") is True
-                for one in (able if isinstance(able, list) else [])
-                if isinstance(one, dict)
-            )
-        ):
-            sandbox = {
-                "sandboxConfig": {
-                    "enabled": True,
-                    "allowBypass": False,
-                    # KOLONİ's bridge reaches 127.0.0.1: it is not sandboxed. No network policy:
-                    # Copilot's default stays (a closed one breaks npm install).
-                    "sandboxMcpServers": False,
-                    "addCurrentWorkingDirectory": True,
-                    # Measured on 1.0.103 (24 Oct 2026): a write outside the folder
-                    # or to the home folder is denied unless in readwritePaths, TEMP
-                    # is writable, the network is as without a sandbox.
-                    "userPolicy": {
-                        "filesystem": {
-                            "deniedPaths": list(denied),
-                            **({"readwritePaths": list(also)} if also else {}),
-                        }
-                    },
-                }
-            }
-        else:
-            await on_item("completed", _copilot_line("sandbox", NO_SANDBOX))
-        return sandbox
 
     async def _session_result(
         self,

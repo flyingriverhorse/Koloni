@@ -13,8 +13,7 @@ Contract:
   files, scripts, scripts_run_unasked (default true)}; `GET /api/skills`.
 - `RolePatch.skills` / `RoleOut.skills`: the names of the role's skills.
 - Tools: `use_skill {name}`; `run_skill_script {skill, script}` (a path inside the skill);
-  `add_skill {folder, roles}` → a card in `SnapshotOut.pending_skills`, decided on
-  `/api/tool-calls/{id}/approve` like `create_role`.
+  `add_skill {folder, roles}`, on no card (0.2.1): at Full auto the judge looks first.
 """
 
 import json
@@ -187,6 +186,7 @@ def test_the_lead_adds_a_skill_on_full_autos_judges_word(
     assert [s["name"] for s in client.get("/api/skills").json()] == ["tidy"]
     coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
     assert coder["skills"] == ["tidy"]
+    assert snap["tool_calls"][0]["result"] == 'added the skill "tidy" and given to Coder.'
 
 
 def test_the_stored_copy_is_no_place_an_agent_writes(make_client, wait_run, project_dir, skill_dir):

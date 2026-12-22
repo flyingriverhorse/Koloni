@@ -1,6 +1,5 @@
 """Skills (`app.extensions.skills`) in `AgentRunner`: which an agent is given and told of.
-`SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill, and the user's
-waiting word on an outside folder a CLI's own tool asked for (`asks_outside`, `decide_role`).
+`SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill.
 """
 
 import asyncio
@@ -31,6 +30,16 @@ SKILL_ADD = (
     "and its scripts run as commands"
 )
 SKILL_ORDERS = "the skill's SKILL.md holds words that read like orders to a model"
+
+# How a skill gets a role once it is there: no tool of an agent's does it.
+GIVEN_BY_USER = (
+    'the user gives it to a role on the Tools page, tab Skills ("Roles that may use it")'
+)
+# Told to the agent that added one for no role (`_add_skill`).
+FOR_NO_ROLE = (
+    " No role has it yet, so no agent uses it, you included, in this chat or a later one: "
+    f"{GIVEN_BY_USER} - say so in your answer."
+)
 
 # Told to an agent whose role has skills, with each one's name and line.
 SKILLS_PROMPT = (
@@ -241,10 +250,7 @@ class SkillsMixin:
             raise ToolError(str(exc)) from None
         with self._factory() as session:
             if skills.named(session, found.name) is not None:
-                raise ToolError(
-                    f"there is already a skill named {found.name}: the user gives it to a role "
-                    "on the Agents page"
-                )
+                raise ToolError(f"there is already a skill named {found.name}: {GIVEN_BY_USER}")
         source = (
             f"the GitHub repository {as_json(github)}"
             if github
@@ -278,8 +284,8 @@ class SkillsMixin:
             session.commit()
             payload = {"id": skill.id, "name": skill.name, "roles": roles}
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)
-        given = f" and given to {', '.join(roles)}" if roles else ""
-        return "succeeded", f'added the skill "{found.name}"{given}.'
+        given = f" and given to {', '.join(roles)}." if roles else f".{FOR_NO_ROLE}"
+        return "succeeded", f'added the skill "{found.name}"{given}'
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
         """`_add_skill`'s roles as they are named on record: each there is.
@@ -292,23 +298,3 @@ class SkillsMixin:
                     raise ToolError(f"there is no role named {name}")
                 roles.append(role.name)
         return roles
-
-    def asks_outside(self: "AgentRunner", call_id: str) -> bool:
-        """Whether this call waits for the user's word on a path outside the project."""
-        return call_id in self._outside_asks
-
-    def role_waits(self: "AgentRunner", call_id: str) -> bool:
-        """Whether a path outside the project still waits for the user's word."""
-        return call_id in self._outside_asks
-
-    def decide_role(self: "AgentRunner", call_id: str, decision: str) -> bool:
-        """Deliver the user's word on a path outside the project a CLI's own tool asked for:
-        "reject", "folder", or "once" (a plain "approve" too). False where nothing waits on
-        `call_id` or it is already answered."""
-        future = self._outside_asks.get(call_id)
-        if decision == "approve":
-            decision = "once"  # a yes with no scope is for this call alone
-        if future is None or future.done():
-            return False
-        future.set_result(decision)
-        return True

@@ -834,7 +834,7 @@ test('a middle value of zero is a zero, never "–"', async () => {
 test('a long role name is whole in the library: never cut', () => {
   const name = 'A reviewer of everything the other agents wrote in the last turn and the one before'
   render(<AgentsPage roles={[role({ name })]} {...handlers()} />)
-  expect(card(name).querySelector('.lib-row-name')).toHaveTextContent(name)
+  expect(card(name).querySelector('.lib-card-name')).toHaveTextContent(name)
 })
 
 test("a role's record is folded, closed: its line says the gist, and opening it shows the table and its note; with no record there is none", async () => {
@@ -947,8 +947,8 @@ test('K-rol-model: the Lead, whom nobody opens, has no most; its Auto sends no l
   const h = handlers()
   const onRoleModels = vi.fn().mockResolvedValue([{ role: 'Lead', efforts: ['low', 'medium', 'high'] }])
   render(<AgentsPage roles={[role({ id: 'lead', name: 'Lead', kind: 'plan' })]} {...h} onRoleModels={onRoleModels} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
-  expect(screen.getByRole('complementary', { name: 'Role Lead' })).toHaveTextContent(
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
+  expect(screen.getByRole('complementary', { name: 'Role Orchestrator' })).toHaveTextContent(
     'How hard it thinksAutothe chat’s level, or the model’s own',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))

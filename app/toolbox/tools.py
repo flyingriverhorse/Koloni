@@ -325,7 +325,7 @@ ADD_SKILL_SCHEMA = _fn(
         "roles": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "The names of the roles to give it to; may be none.",
+            "description": "Roles to give it to (Lead: the Orchestrator); none: no agent uses it.",
         },
     },
     [],

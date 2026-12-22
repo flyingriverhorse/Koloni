@@ -295,6 +295,7 @@ def test_a_native_pick_that_could_not_open_is_refused_before_anyone_is_asked(
     team, wait_run, project_dir, mode, role, why
 ):
     client, default, _fast = team([step(pick(role, "Codex")), text("did it myself")])
+    team.stubs["Codex"].looks_by_running = True
     cid, run_id = begin(client, project_dir, mode=mode)
     snap = wait_run(client, cid, run_id)  # it never waited for an approval
     ((status, said),) = results(snap)

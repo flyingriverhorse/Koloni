@@ -807,6 +807,7 @@ for number, given in enumerate(answers):
             "usage": {"input_tokens": 400, "cache_read_input_tokens": 100, "output_tokens": 30},
             # its own price, filled in even against a local model (measured on 2.1.311, 27 Oct)
             "total_cost_usd": 0.027,
+            **plan.get("more_result", {}),  # (its modelUsage, say)
             **handed,
         }
     )

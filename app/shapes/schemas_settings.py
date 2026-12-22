@@ -43,8 +43,7 @@ class AppSettingsOut(Out):
     away_minutes: int
     # The longest a command may take, in minutes; 0: no limit.
     longest_command: int
-    # Whether commands see secret files as denied or empty; whether a test key is planted.
-    hide_secrets: bool
+    # Whether a test key is planted.
     canary: bool
     # (Fix rounds, After a change and Save each sub-agent's work as a git commit, gone in 0.2.0,
     # and Check by kind of work, gone in 0.2.1, stay in the database, read by nothing.)
@@ -118,7 +117,6 @@ class AppSettingsPatch(BaseModel):
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
     # Minutes, 1 to a day; 0: no limit (whoever needs a limit sets one).
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
-    hide_secrets: bool | None = None
     canary: bool | None = None
     # A number as such: not `true`, not "5".
     monthly_budget: float | None = Field(

@@ -315,11 +315,8 @@ test('Copilot natively works on its own check, and the page says what that means
   expect(note).toHaveTextContent('No card asks you')
   expect(note).toHaveTextContent('why Copilot’s check refused one: ask again in your own words')
   expect(note).toHaveTextContent('Its git push is its own')
-  // Slice 105: its commands are sandboxed away from the secret files, where the machine can.
-  expect(note).toHaveTextContent('any write outside the project, even one you asked for: use Full access for that')
-  expect(note).toHaveTextContent('Where it cannot, the run says so')
-  // R175, B-377: measured live - its sandbox never starts Python.
-  expect(note).toHaveTextContent('That sandbox could not start Python here (measured)')
+  // (0.2.1: KOLONİ gives it no sandbox any more)
+  expect(note).toHaveTextContent('No sandbox holds its commands: one can read any file and reach the internet')
   expect(note).toHaveTextContent('measured on Windows only, with Copilot 1.0.129')
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
   expect(screen.getByLabelText('New chats start at')).toHaveValue('')

@@ -56,7 +56,7 @@ Under **How it runs** the Models page says both ways side by side:
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
-| Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall), in its own sandbox where this machine has one. KOLONİ sees each step first and refuses only its own limits | No check and no sandbox; those limits still hold |
+| Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall): a command can read any file and reach the internet unless that check refuses it. KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
 A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts
@@ -87,6 +87,8 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
+  So do KOLONİ's **browser**, **Diagram pictures** and `show` (a file put beside the chat), which no CLI has here of its
+  own: the first two where the role has them and the Tools page has them on ([more](../tools/built-in.md)).
 - **Reads with its own tools** (an agy provider saved so before 0.2.1): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs
@@ -117,27 +119,28 @@ one 553,000-token message cost 34.6 AI credits in a measurement), so KOLONİ doe
 it holds **Summarise a long context at (%)** of 100,000 tokens - or of the window set on its role, or with none
 set there of Copilot's own window, where that is smaller: a larger window on the role does not lift the bound - or
 did not say its size, the next answer starts a new
-session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. While it works, the agent's details show how full Copilot says its session is; once a
-Native CLI has finished no fill is shown, since its tokens in are its model calls of that answer added up. Every other
-CLI lead starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
+session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
+works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window,
+not of the 100,000 tokens above. Every other
+CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
 **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
-catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where only
-**Compact now** compacts it). Against a catalogued window this is seldom reached: what is measured is the chat
+catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where it is summarised
+only against a window set on its role; **New topic** starts without it). Against a catalogued window this is seldom reached: what is measured is the chat
 KOLONİ sends, with its older tool outputs already left out past about 240,000 characters, so only a chat whose own
 words are very long gets there; what the CLI reads by itself during an answer is not counted. To have it summarised
 sooner, set a smaller window on its role. A CLI run **One run per model step** is never compacted: each step is
 sent a trimmed history.
 
-When the context of a lead on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
+When the context of an Orchestrator on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
 summarises its earlier work and starts the answer again from the summary by itself, once, with a line in the chat
 saying so; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
-no tokens). If its context fills again, the answer fails and says so: use **Compact now** or set a smaller context
+no tokens). If its context fills again, the answer fails and says so: start a **New topic** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
-message, or use a model with a larger context window. Where the lead had opened sub-agents, the answer is not started
+message, or use a model with a larger context window. Where the Orchestrator had opened sub-agents, the answer is not started
 again: KOLONİ summarises its earlier work after it and the failure says so - send your message again and it goes
 on from the summary. A plan's answer and a To-do task's are neither started again nor
-summarised this way. (A lead on an API model is summarised and asked once more inside its step, as before.)
+summarised this way. (An Orchestrator on an API model is summarised and asked once more inside its step, as before.)
 
 KOLONİ knows such a refusal only by the CLI's own error, never by words its model may have written. GitHub Copilot
 CLI's wordings are known: one seen in a live refusal ("Request exceeds the model's prompt budget …", CLI 1.0.107),
@@ -148,10 +151,10 @@ the default context tier as 272,000 tokens of prompt; KOLONİ's catalogue has a 
 start, where its role sets none, and it is what the agent's context is measured against; a kept session is
 held to 100,000 whatever the role's window. Run as a session, set the role's window to what your tier takes. Claude Code reports a
 failed request in a text that can be its model's words, so its is not recognised yet, and the other CLIs' own
-wordings are not known. Where the failure says nothing of a summary, use **Compact now** and send the message
+wordings are not known. Where the failure says nothing of a summary, start a **New topic** and send the message
 again.
 
-**Compact now** is in the top bar's **context** button (see
+For an Orchestrator on an API model, **Compact now** is in the top bar's **context** button (see
 [Chat and canvas](../use/chat-and-canvas.md#the-context-button)).
 
 ## Qoder is no longer supported
@@ -263,9 +266,9 @@ the whole chat.
 - **Changes on models other than Claude**: Copilot gives such models (gpt-6-luna, mai-code-2-flash) its
   `apply_patch` tool instead of `create` and `edit`. Run **Native**, each file of a patch is held to KOLONİ's limits as a write of its own, and has a row of its own; one
   file refused, the whole patch is.
-- **Usage**: Copilot's tokens and AI credits (or premium requests) are counted from its usage checkpoint,
-  run as a session as in **Native**. As a session that was measured with `copilot -p` (CLI 1.0.103), not yet
-  seen in a live session. See [Usage and budgets](../money/usage.md#the-usage-page).
+- **Usage**: Copilot's AI credits (or premium requests) are counted from its usage checkpoint, and its tokens from
+  there or, run **Native**, from its model calls where the checkpoint says none. See
+  [What each CLI says](../money/usage.md#what-each-cli-says).
 - **Web**: Copilot has no web search of its own (measured 13 Dec 2026), so it never searches for KOLONİ. It
   reads a page for **Read pages** - after Claude Code and Codex, as each read is one premium request
   ([Reading a page](../tools/built-in.md#reading-a-page)). Run **Native**, it is given KOLONİ's **Search the

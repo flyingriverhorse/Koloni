@@ -21,9 +21,9 @@ export const nearOf = (limits: Limits): Window[] =>
   limits.windows.filter(w => !w.stale && w.used_percent !== null && w.used_percent >= NEAR_AT)
 
 /** A window a plan's step down reads (llm/limits.py `plan_used`): the whole account's - Codex's unnamed ones, Claude
- *  Code's 5 hours and week, Copilot's premium requests - not one model's week, agy's groups or Copilot's chat. */
+ *  Code's 5 hours and week, Copilot's premium requests or AI credits - not one model's week, agy's groups or Copilot's chat. */
 export const stepsDown = (w: Window) =>
-  w.name === null || ['five_hour', 'seven_day', 'premium requests'].includes(w.name)
+  w.name === null || ['five_hour', 'seven_day', 'premium requests', 'AI credits'].includes(w.name)
 
 /** Where a subscription's picks go a tier lower, as its row on Usage says it: past `at`% of a window that counts. */
 export const stepWords = (used: number, at: number) =>
@@ -82,6 +82,9 @@ export const NO_PLAN = 'a model server does not say what is left of a plan'
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
+/** How many of a window, with thousands set apart: "1,398". */
+export const amount = (many: number) => many.toLocaleString('en-US')
+
 /** What a counter of none says: Copilot's premium requests on a plan with none (0 of 0, 24 Nov 2026). */
 export const NONE_ON_PLAN = 'none on your plan'
 
@@ -101,7 +104,9 @@ function planWindow(w: Window, again: string): string {
   if (w.used_percent === null)
     return `${windowName(w)}: ${w.resets_at ? `resets ${dayAndTime(w.resets_at)}; ` : ''}how much is used was not said`
   const counts =
-    typeof w.remaining === 'number' && typeof w.limit === 'number' ? ` (${w.remaining} of ${w.limit} left)` : ''
+    typeof w.remaining === 'number' && typeof w.limit === 'number'
+      ? ` (${amount(w.remaining)} of ${amount(w.limit)} left)`
+      : ''
   // (one the last reading did not name: when it was read itself, B-74)
   return `${w.used_percent}% of ${windowName(w)} used${counts}${resets}${w.read_at ? `, ${readAgo(w.read_at)}` : ''}`
 }

@@ -324,7 +324,7 @@ def test_a_sub_agents_push_of_another_branch_from_its_worktree_is_held(
         monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
     assert runner._branch_asks(ctx, line, True) == ""
     # (0.2.1: the judge's look returns its record alone - no card's reason beside it)
-    judged_ = partial(runner._risk_judged, exempt=False, cli=False)
+    judged_ = partial(runner._risk_judged, exempt=False)
     record = client.portal.call(judged_, ctx, line, ".", made.root)
     assert record["verdict"] == "refuse" and record["not_pushed"], record
     assert record["why"] == COPY_OWN_BRANCH and judged.calls == [], record
@@ -451,7 +451,7 @@ def test_a_copy_whose_head_was_moved_onto_the_projects_branch_cannot_push_it(
     made = copy_of(runner, pushed, monkeypatch)
     git(made.root, "switch", "-q", "--ignore-other-worktrees", BRANCH)
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
-    judged_ = partial(runner._risk_judged, exempt=False, cli=False)
+    judged_ = partial(runner._risk_judged, exempt=False)
     record = client.portal.call(judged_, ctx, line, ".", made.root)
     assert record["why"] == COPY_OWN_BRANCH and judged.calls == [], record
     assert not git(pushed.parent / ORIGIN, "branch", "--list", BRANCH)

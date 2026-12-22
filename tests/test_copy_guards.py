@@ -285,22 +285,6 @@ def test_one_look_over_a_mid_size_project_after_a_command_costs_little(tmp_path)
     assert took < (30 if os.environ.get("CI") else 5), took
 
 
-def test_a_watch_reads_whether_its_clis_commands_are_held_at_each_look(tmp_path):
-    """C2's twin: Copilot says whether its session has a sandbox only once that session starts -
-    after its watch was made - so the watch reads it at each look, never once at its start."""
-    from app.agent.ctx import _Watch
-    from app.workspace.project_view import ProjectView
-
-    watch = _Watch(ProjectView(tmp_path))
-    assert not watch.unheld  # (in the project: no look over it)
-    watch.project = ProjectView(tmp_path)  # (in a copy)
-    assert not watch.unheld
-    watch.held = False  # (its session started with no sandbox)
-    assert watch.unheld
-    watch.held, watch.unboxed = True, True  # (native agy: held to no folder)
-    assert watch.unheld
-
-
 def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_refused(
     native_app,
     wait_run,
@@ -422,6 +406,26 @@ def test_a_native_agys_copy_has_the_dependency_folders_and_its_sandbox_reaches_t
     given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
     assert given == ([str(deps.resolve())] if level == "full_auto" else [])  # (else no sandbox)
     assert argv[-1] == "-p="
+
+
+def test_agys_sandbox_is_not_opened_to_what_a_venv_that_is_a_link_leads_to(
+    agy_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+):
+    """The security review's `run1`: with the project's `.venv` a link to its `src`, that folder -
+    the project's own code - was opened to a sub-agent's commands."""
+    (project_dir / "src").mkdir()
+    copies._link(project_dir / ".venv", project_dir / "src")
+    (project_dir / "node_modules").mkdir()
+    client, provider, _ = agy_app([{"say": "Done."}], mode="native", default_steps=LEAD)
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
+    argv = agy_app.record()["argv"]
+    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
+    assert given == [str((project_dir / "node_modules").resolve())]
 
 
 def test_an_agent_called_back_to_settle_a_clash_has_the_dependency_folders_again(

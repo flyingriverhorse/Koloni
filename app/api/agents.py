@@ -32,7 +32,6 @@ from app.shapes.schemas import (
     RawOut,
     SecretIn,
     SummaryIn,
-    ToolCallDecision,
     ToolCallOut,
     Unattended,
     WorkingCopyOut,
@@ -350,52 +349,6 @@ async def compact_agent(agent_id: str, request: Request, session: Session = Depe
         raise HTTPException(409, f"not compacted: {exc}") from None
     session.refresh(agent)
     return agent_out(agent)
-
-
-async def _decide_role(call_id: str, decision: str, request: Request, session: Session) -> dict:
-    """A path outside the project a CLI's own tool asked for waits on its tool call."""
-    call = session.get(ToolCall, call_id)
-    if call is None:
-        raise HTTPException(404, "tool call not found")
-    runner = request.app.state.runner
-    if runner.asks_outside(call_id):
-        # Leave to go outside the project is the user's to give, from the app's own page:
-        # not a command's that an agent runs against the app's address.
-        require_own_origin(request)
-    if not runner.decide_role(call_id, decision):
-        raise HTTPException(409, "this tool call is not waiting for a decision")
-    # Answered once the agent has heard: its call may go on for a while after that -
-    # the agent may have to wait for a place among the agents at work first.
-    deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
-    while runner.role_waits(call_id) and asyncio.get_running_loop().time() < deadline:
-        await asyncio.sleep(0.01)
-    session.refresh(call)
-    return tool_call_out(call)
-
-
-@router.post(
-    "/tool-calls/{call_id}/approve",
-    response_model=ToolCallOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def approve_call(
-    call_id: str,
-    request: Request,
-    body: ToolCallDecision | None = None,
-    session: Session = Depends(get_session),
-):
-    """Approve a tool call that waits on the user (a CLI's own tool, outside the project)."""
-    return await _decide_role(call_id, body.scope if body else "approve", request, session)
-
-
-@router.post(
-    "/tool-calls/{call_id}/reject",
-    response_model=ToolCallOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def reject_call(call_id: str, request: Request, session: Session = Depends(get_session)):
-    """Reject a tool call that waits on the user."""
-    return await _decide_role(call_id, "reject", request, session)
 
 
 @router.post(

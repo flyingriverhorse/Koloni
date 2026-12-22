@@ -366,16 +366,16 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     await answerAsk(chat)
     await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
-    // 5. A role's row in the library (slice 63b): its name, not cut; its tier rule on its panel (slice 81b).
+    // 5. A role's card in the library (slice 63b): its name, not cut; its tier rule on its panel (slice 81b).
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    const library = page.getByRole('complementary', { name: 'Roles' })
+    const library = page.getByRole('region', { name: 'Roles', exact: true })
     await library.getByRole('button', { name: /^Reviewer/ }).click()
     await expect(page.getByRole('complementary', { name: 'Role Reviewer' })).toContainText(
       'Which modelAlways strongest',
     )
-    const rows = await library.locator('.lib-row-open').evaluateAll(all =>
+    const rows = await library.locator('.lib-card-open').evaluateAll(all =>
       all.map(row => {
-        const name = row.querySelector('.lib-row-name')!
+        const name = row.querySelector('.lib-card-name')!
         return { whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight }
       }),
     )

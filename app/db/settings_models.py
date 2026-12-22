@@ -25,8 +25,8 @@ class AppSettings(Base):
     away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     # The longest a command may take, 1 to 1440 minutes; 0 (the default): no limit.
     longest_command: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Commands see secret files as denied or empty; a planted test key.
-    hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # A planted test key. (`hide_secrets`, which only Copilot's sandbox read, went in 0.2.1 - its
+    # column in 0242.)
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
     # kept for old databases, never read - no migration; the field left the API.

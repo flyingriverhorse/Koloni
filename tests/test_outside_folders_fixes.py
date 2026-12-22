@@ -12,7 +12,6 @@ import pytest
 
 from app.workspace import Workspace, WorkspaceError, opened, outside_folder
 from tests.conftest import set_settings
-from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
@@ -83,15 +82,6 @@ def test_a_hard_link_outside_the_project_is_not_read_nor_searched(tmp_path, proj
     with pytest.raises(WorkspaceError, match="hard link"):
         ws.read_text(str(other / "h.txt"))
     assert ws.search("SECRETLINE", str(other)) == ([], False, 0, [])
-
-
-# --- I2: the outside card is decided from the app's own page --------------------------------
-
-
-def test_a_clis_outside_card_is_decided_only_from_the_apps_own_page(client):
-    # (0.2.1's k-yol-kartsiz: the card is a CLI's own tools' alone; its route keeps its own origin)
-    refused = client.post("/api/tool-calls/x/approve", json={"scope": "folder"}, headers=NO_ORIGIN)
-    assert refused.status_code == 403
 
 
 # --- I3: a project file named from a copy by its full path ---------------------------------

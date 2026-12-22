@@ -218,7 +218,7 @@ plan you approve); an answer that wakes by itself (an agent's report), an agent 
 an answer once its Orchestrator went on without you, Change and redo, and a To-do task's own work go at Full auto. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
 one is judged as Full auto. Codex run Native starts with no sandbox at Full access (`danger-full-access`) and asks KOLONİ
-before its commands and patches (a plain read may run unasked); Copilot run Native starts with no sandbox and no check there (`allow-all`), each step still coming to
+before its commands and patches (a plain read may run unasked); Copilot run Native starts with no check there (`allow-all`), each step still coming to
 KOLONİ for its own limits. A native
 CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ. What it writes into its own settings
 (`.claude/settings.local.json`) stays for later chats in the project.
@@ -264,11 +264,11 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   it as a session.
 - **GitHub Copilot CLI run Native is checked by Copilot, not by KOLONİ.** KOLONİ's judge does not look at its own
   tools and no card asks: at Full auto Copilot's `assisted` mode does, a check by a model, which is no wall - the same
-  push was refused in one run and let by in another; at Full access nothing does. It can read your key folders and
-  secret files (its sandbox at Full auto keeps the project's from its commands, not from its file tool), change files
-  outside the project and push, wherever its own check lets it. KOLONİ sees each of its steps before it runs, at both
+  push was refused in one run and let by in another; at Full access nothing does. No sandbox holds its commands: they
+  can read any file your account can (your key folders and secret files too), change files outside the project, reach the
+  internet and push, wherever its own check lets them. KOLONİ sees each of its steps before it runs, at both
   levels, and refuses what reaches KOLONİ's own data, a stop of KOLONİ, a tool its role does not have and a file its
-  file tools name outside its working copy (not a command that names one: that is its check's and its sandbox's),
+  file tools name outside its working copy (not a command that names one: that is its check's),
   before Copilot's check counts; a step that runs without KOLONİ having been asked, or comes in a mode with less of a
   check than its level's, stops the run ([its own check](../use/permissions.md#copilots-own-check)). For KOLONİ's
   judge, run it as a session.
@@ -284,6 +284,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   what meets one of its limits. It does **not** read a path, code or a sentence there: such a tool could open KOLONİ's data
   or change `.koloni` by a path it is handed, where the CLI's own check lets it. A sub-agent's task is not read, but its
   steps are, each as it comes.
+- **KOLONİ's browser in a CLI run Native is KOLONİ's to check.** It is given to all four (where the role has it): its
+  judged steps go to KOLONİ's judge at Full auto and to none at Full access, and KOLONİ's own address stays closed.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
@@ -439,8 +441,7 @@ What is not framed:
 - **Sub-agents** work on git branches of their own, not in your
   folder, until their work is taken in - by `take_in` or your click, never by itself; where git holds no
   branch they write in the project itself, held as the Orchestrator's own writes are. The commands of
-  Claude Code run **Native** there are not sandboxed, nor those of GitHub Copilot CLI run **Native** where its session
-  has no sandbox: at Full auto, one that reaches the project by a path it does not
+  Claude Code run **Native** there are not sandboxed, nor those of GitHub Copilot CLI run **Native**: at Full auto, one that reaches the project by a path it does not
   spell out changes it directly, and KOLONİ records that change after the command, by an unknown maker
   ([Known limits](../reference/known-limits.md#clis)).
 - **Agents beside each other**: a sub-agent's command that names another agent's copy, a worktree or a
@@ -579,8 +580,7 @@ What is not framed:
   **Native** are on their own checks (above); agy reading with its
   own tools reads without asking.
   A script
-  that opens a secret file without naming it is not caught. Only the sandbox Copilot run **Native** has at Full auto hides
-  secret files from commands.
+  that opens a secret file without naming it is not caught. Nothing hides secret files from commands.
 - A command that runs can still print, encode or send a secret it was given.
 - A branch deleted because it held a secret you gave still has its commits in git's reflog, in the
   project's `.git`, until git prunes them.

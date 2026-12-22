@@ -1004,7 +1004,7 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
   )
   expect(changeItems()).toEqual([
     'In the project · 1',
-    'T · Lead',
+    'T · Orchestrator',
     'a.py in src changed',
     'Not by an agent · 2',
     'gone.txt deleted',
@@ -1049,16 +1049,16 @@ test('K-degisenler, sample A: with no git, Changes is this chat’s own record a
   expect(screen.getByRole('status')).toHaveTextContent(
     "No git here, or it did not answer in time: this is what this chat's agents changed.",
   )
-  expect(changeItems()).toEqual(['Waits for you · 1', 'T · Lead', 'a.py in src changed', 'Closed · 1'])
+  expect(changeItems()).toEqual(['Waits for you · 1', 'T · Orchestrator', 'a.py in src changed', 'Closed · 1'])
   const closed = within(screen.getByRole('tree', { name: 'Changes' })).getByRole('treeitem', { name: 'Closed · 1' })
   expect(closed).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(closed)
   expect(changeItems()).toEqual([
     'Waits for you · 1',
-    'T · Lead',
+    'T · Orchestrator',
     'a.py in src changed',
     'Closed · 1',
-    'T · Lead',
+    'T · Orchestrator',
     'old.txt changed, you said no',
   ])
   expect(JSON.parse(localStorage.getItem('koloni-changes-open') ?? '')).toEqual({ '/Closed': true })
@@ -1272,9 +1272,9 @@ test('K-degisenler, sample A: the lines of a group go by when your message came 
   await waitFor(() =>
     expect(changeItems()).toEqual([
       'Waits for you · 2',
-      'T · Lead · “early”',
+      'T · Orchestrator · “early”',
       'e.py changed',
-      'T · Lead · “late”',
+      'T · Orchestrator · “late”',
       'l.py changed',
     ]),
   )
