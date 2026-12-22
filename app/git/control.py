@@ -50,6 +50,7 @@ A_MERGE = "the last commit is a merge: undo it with git itself"
 CHANGED_SINCE = "it changed since you discarded it: KOLONİ will not write over that"
 NO_ANSWER_HERE = "git does not answer in this folder"
 NOT_LISTED = "not a file the repository lists there"
+STAGED_ALREADY = "staged already, with nothing more of it to stage"
 NOT_KEPT = (
     "KOLONİ cannot bring these back once discarded (too big, a link, a secret, or more at once "
     "than it keeps)"
@@ -295,7 +296,10 @@ def _listed_in(project: Path, paths: list[str], *lists: str) -> tuple[list[str],
     entries = [one for name in lists for one in seen[name]]
     known = {one[key] for one in entries for key in ("path", "from")}
     if strange := [path for path in paths if path not in known]:
-        raise core.Refused(f"{core.NOT_LISTED}: {', '.join(strange)[:500]}")
+        on = {one["path"] for one in seen["staged"]}  # (none is strange to an unstage)
+        off = [path for path in strange if path not in on]
+        why = core.NOT_LISTED if off else core.STAGED_ALREADY
+        raise core.Refused(f"{why}: {', '.join(off or strange)[:500]}")
     return paths, {one["path"] for one in entries if one["secret"]}
 
 

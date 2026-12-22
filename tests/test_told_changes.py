@@ -162,6 +162,46 @@ def test_the_users_save_seen_with_its_edit_is_never_its_own(repo, answer, when):
 
 
 @needs_git
+def test_a_save_of_the_users_an_earlier_look_saw_is_not_its_own_by_the_same_words(repo, answer):  # noqa: F811
+    # (review: the CLI's words for `b()` fit `a()` as the user's save left it too: that row was
+    # marked as the CLI's own, and the user's line staged)
+    both = "def a():\n    return 1\n\n\ndef b():\n    return 1\n"
+    users = both.replace("return 1", "return 2", 1)
+    now = both.replace("return 1", "return 2")
+    held(repo, both)
+    save = {"tool": "Bash", "input": {"command": "ls"}, "write": ["words.py", users]}
+    given = {"old_string": "return 1", "new_string": "return 2"}
+    given["file_path"] = "PROJECT/words.py"
+    edit = {"tool": "Edit", "input": given, "write": ["words.py", now]}
+    (staged,), origins = answer("claude", [save, edit], OWN)
+    assert WATCHED in staged and origins == ["cli", TOLD], (staged, origins)
+    assert index(repo).strip() == both.strip()
+
+
+@needs_git
+def test_only_the_newest_change_is_held_against_the_clis_words(repo, answer):  # noqa: F811
+    # (its words stand in one place each time, and fit the user's save too)
+    texts = [f"def a():\n    return {n}\n" for n in (1, 10, 100)]
+    held(repo, texts[0])
+    save = {"tool": "Bash", "input": {"command": "ls"}, "write": ["words.py", texts[1]]}
+    given = {"old_string": "return 1", "new_string": "return 10"}
+    given["file_path"] = "PROJECT/words.py"
+    edit = {"tool": "Edit", "input": given, "write": ["words.py", texts[2]]}
+    (staged,), origins = answer("claude", [save, edit], OWN)
+    assert WATCHED in staged and origins == ["cli", TOLD], (staged, origins)
+    assert index(repo).strip() == texts[0].strip()
+
+
+@needs_git
+def test_a_file_staged_already_is_said_so_by_the_tool(repo, answer):  # noqa: F811
+    # (seen live, 22 Dec 2026: "not a file the repository lists there")
+    held(repo, HEAD)
+    (staged, again), _ = answer("codex", [codex(HEAD, ONE)], WHOLE, OWN)
+    assert staged == "Staged 1: words.py", staged
+    assert "staged already, with nothing more of it to stage: words.py" in again, again
+
+
+@needs_git
 def test_a_file_written_whole_over_a_save_no_look_saw_is_not_its_own(repo, answer):  # noqa: F811
     # (Claude Code read the user's line and wrote it back: its Write's text alone fits the file)
     held(repo, HEAD)
@@ -245,6 +285,25 @@ def test_a_patch_with_no_line_numbers_and_what_fits_nothing():
     )
     for said in (patch, "@@ -7 +7 @@\n-b\n+B\n", "Moved to: x", None, {"edits": []}, 3):
         assert after("a\nc\n", {"kind": "update", "said": said}) is None, said
+
+
+def test_words_that_fit_in_more_than_one_place_tell_nothing():
+    given = {"old_string": "a\n", "new_string": "b\n"}
+    assert after("a\nx\na\n", {"kind": "update", "said": given}) is None
+    every = {**given, "replace_all": True}
+    assert after("a\nx\na\n", {"kind": "update", "said": every}) == "b\nx\nb\n"
+    assert after("a\nx\na\n", {"kind": "update", "said": "@@\n-a\n+b\n"}) is None
+    assert after("a\nx\na\n", {"kind": "update", "said": "@@ -3 +3 @@\n-a\n+b\n"}) == "a\nx\nb\n"
+
+
+def test_two_edits_one_look_saw_as_one_are_both_its_own():
+    first, second = (
+        {"kind": "update", "said": {"old_string": old, "new_string": new}}
+        for old, new in (("a", "A"), ("b", "B"))
+    )
+    assert not is_told("a\nb\n", "A\nB\n", [first])  # (the first's end: both on disk already)
+    assert is_told("a\nb\n", "A\nB\n", [first, second])
+    assert not is_told("a\nb\n", "A\nB\nu\n", [first, second])
 
 
 def test_a_whole_text_is_its_own_only_over_the_text_it_was_put_over():

@@ -11,24 +11,26 @@ from app.workspace import sha256_text
 # `FileChange.origin` of a change a look found that is exactly what its CLI said; "cli" is one only
 # seen in the folder while it worked, which can hold the user's own save.
 TOLD = "cli_told"
-# shortcut: a file's last changes and reports alone are matched; raise them if a CLI is seen to make
-# more edits of one file between two looks.
-MOST_ROWS, MOST_SAID = 3, 20
+# shortcut: a file's last reports alone are matched; raise it if a CLI is seen to make more edits of
+# one file between two looks.
+MOST_SAID = 20
 
 NUMBERED = re.compile(r"@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
 
 
 def edited(text: str, given: dict) -> str | None:
-    """`text` after one replacement as Claude Code's Edit names it; None where it cannot be told."""
+    """`text` after one replacement as Claude Code's Edit names it; None where it cannot be told -
+    nor where what goes stands there more than once and not every one is meant."""
     old, new = given.get("old_string"), given.get("new_string")
     if not isinstance(old, str) or not isinstance(new, str) or not old:
         return None
     if old not in text and "\r\n" in text:
         # Claude Code matches as if the file had plain line ends, and keeps the file's.
         old, new = (s.replace("\r\n", "\n").replace("\n", "\r\n") for s in (old, new))
-    if old not in text:
+    at = text.find(old)
+    if at < 0 or not given.get("replace_all") and text.find(old, at + 1) >= 0:
         return None
-    return text.replace(old, new) if given.get("replace_all") else text.replace(old, new, 1)
+    return text.replace(old, new)
 
 
 def _hunks(diff: str) -> list[tuple[int | None, list[str], list[str]]] | None:
@@ -62,7 +64,8 @@ def _hunks(diff: str) -> list[tuple[int | None, list[str], list[str]]] | None:
 
 
 def patched(text: str, diff: str) -> str | None:
-    """`text` with a diff's hunks on it; None where one of them does not stand there."""
+    """`text` with a diff's hunks on it; None where one of them does not stand there, or, with no
+    line number, fits in more than one place."""
     hunks = _hunks(diff)
     if hunks is None:
         return None
@@ -71,7 +74,8 @@ def patched(text: str, diff: str) -> str | None:
         size = len(gone)
         if at is None:
             tries = range(done, len(lines) - size + 1)
-            at = next((n for n in tries if lines[n : n + size] == gone), -1)
+            fits = [n for n in tries if lines[n : n + size] == gone]
+            at = fits[0] if len(fits) == 1 else -1
         if at < done or lines[at : at + size] != gone:
             return None
         out += lines[done:at] + new
@@ -90,8 +94,9 @@ def after(text: str | None, change: dict) -> str | None:
     if isinstance(whole, str):
         # A whole text can hold a line of the user's its CLI read there and no look saw: it is the
         # CLI's own only on the very text it was put over - or where there was no file.
-        # shortcut: Codex at Full auto asks nothing, so a file the user made since the last look
-        # would count as its own; what it reads it reads by a command, and a look follows each.
+        # shortcut: Codex at Full auto asks nothing (nor does a step of Copilot's that ran past
+        # KOLONİ's hook), so a file the user made since the last look would count as its own; what
+        # Codex reads it reads by a command, and a look follows each.
         if "on" in change:
             return whole if change["on"] == sha256_text(text) else None
         return whole if how == "add" and text is None else None
@@ -100,8 +105,8 @@ def after(text: str | None, change: dict) -> str | None:
     if isinstance(said, dict):
         copilots = {"old_string": said.get("old_str"), "new_string": said.get("new_str", "")}
         return edited(text, copilots if "old_str" in said else said)
-    # shortcut: the shape of Codex's own diff of a file that was there is not measured (a unified
-    # diff, taken to be with no header); one read otherwise fits no text, and stays "cli".
+    # (Codex's own diff of a file that was there is a unified diff's hunks: seen live, luna, Native,
+    # Full auto, 22 Dec 2026. One read otherwise fits no text, and stays "cli".)
     if how != "update" or not isinstance(said, str):
         return None
     got = patched(text, said)

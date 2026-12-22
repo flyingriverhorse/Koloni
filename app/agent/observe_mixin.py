@@ -971,26 +971,26 @@ class ObserveMixin:
             await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
 
     def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> None:
-        """`_mark_told` of one file: its last changes only seen in this turn, each against what the
-        CLI said (`told_changes.is_told`). Blocking."""
+        """`_mark_told` of one file: its newest change alone, against what the CLI said
+        (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
+        give the same text. Blocking."""
         with self._factory() as session:
-            rows = session.scalars(
+            row = session.scalar(
                 select(FileChange)
                 .where(
                     FileChange.run_id == ctx.run_id,
                     FileChange.agent_id == ctx.agent_id,
                     FileChange.path == relative,
-                    FileChange.origin == "cli",
                     FileChange.status == "applied",
-                    FileChange.kind != "delete",
                 )
                 .order_by(FileChange.created_at.desc(), literal_column("file_changes.rowid").desc())
-                .limit(told_changes.MOST_ROWS)
+                .limit(1)
             )
-            for row in rows:
-                if told_changes.is_told(row.before_content, row.after_content, said):
-                    row.origin = told_changes.TOLD
-            session.commit()
+            if row is None or row.origin != "cli" or row.kind == "delete":
+                return
+            if told_changes.is_told(row.before_content, row.after_content, said):
+                row.origin = told_changes.TOLD
+                session.commit()
 
     async def _changed_in_project(
         self: "AgentRunner",
