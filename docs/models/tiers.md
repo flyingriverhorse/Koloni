@@ -8,7 +8,7 @@ A tier is how strong you say a model is: **fast**, **balanced** or **strongest**
 Tiers let KOLONİ pick a model for a job instead of one fixed name:
 
 - a role can ask for a tier instead of one model;
-- an agent can call a job easy or hard, to go one tier down or up.
+- an agent that opens another can name the tier for the job, within its role's range.
 
 **A model with no tier is only ever picked by name.**
 
