@@ -37,6 +37,7 @@ from app.agent.words import (
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
+    NAMED_FOLDERS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
@@ -1351,19 +1352,18 @@ class ContextMixin:
     def _history_folders(
         self: "AgentRunner", session: Session, ctx: Ctx, project: Project | None, system: str
     ) -> str:
-        """`system` with the conversation's other folders said: those it works in and those it
-        may only read. A CLI with tools of its own is not given a folder that holds a place KOLONİ
-        never opens (`never`), and one that changes files unasked is told its read-only folders
-        stay closed to it."""
+        """`system` with its other folders said: those it works in, may only read, and a message
+        named (not in a listed one to read: the list wins). A CLI with tools of its own is not given
+        one that holds a place never opened; one changing files unasked is told of none to read."""
         conversation = session.get_one(Conversation, ctx.cid)
         also = folders_of(project, conversation, "write")
         read = [f for f in folders_of(project, conversation, "read") if f not in also]
-        held = (
-            [f for f in [*also, *read] if never(Path(f))]
-            if getattr(ctx.model, "native", False)
-            else []
-        )
+        native = getattr(ctx.model, "native", False)
+        held = [f for f in [*also, *read] if native and never(Path(f))]
         also, read = [f for f in also if f not in held], [f for f in read if f not in held]
+        named = [f for f in read if f in conversation.named_in]
+        read = [f for f in read if f not in named]
+        named = [f for f in named if self._read_only_over(ctx, Path(f)) is None]
         may, look = own_check.FOLDERS if ctx.own_check else (ALSO_PROMPT, READ_PROMPT)
         if also:
             system += "\n\n" + may.format(folders=", ".join(also))
@@ -1372,7 +1372,7 @@ class ContextMixin:
         if read:
             said = READ_NOT_GIVEN if _unasked(ctx.model) else look
             system += "\n\n" + said.format(folders=", ".join(read))
-        return system
+        return system + (f"\n\n{NAMED_FOLDERS.format(folders=', '.join(named))}" if named else "")
 
     def _history_team(
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str

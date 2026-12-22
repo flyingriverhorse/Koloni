@@ -15,6 +15,7 @@ const conversation: Conversation = {
   lead_effort: null,
   also_in: [],
   read_in: [],
+  named_in: [],
   part: null,
   created_at: 't',
   updated_at: 't',

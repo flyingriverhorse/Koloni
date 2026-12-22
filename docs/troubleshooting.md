@@ -288,8 +288,7 @@ Since 0.2.1 KOLONİ's own file tools never ask on a card: Full auto's judge deci
 change outside the project, told what kind of place it is - it lets it through, or it is not done and the agent is
 told why; you [ask again](use/permissions.md#not-done-this-turn) in your own words, naming the file's full path, or
 add the folder to the chat's folders. Where the judge cannot look, or is switched off, the step runs and its row
-says so. A CLI run **Native** asks on no card for its own tools either: its own check decides. A card you still see is
-from before 0.2.1. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
+says so. A CLI run **Native** asks on no card for its own tools either: its own check decides. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
 
 **The tests failed and nothing fixed them: why?**
 Since 0.2.0 no answer sends failing work back by itself: the Orchestrator runs the tests itself, says what

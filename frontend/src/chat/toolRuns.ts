@@ -119,13 +119,7 @@ export function runHead(
     })
   const now = calls.find(call => call.status === 'running')
   const what = [done.join(', '), now && `now: ${toolSummary(now)}`].filter(Boolean).join(' · ')
-  // F411: a command its call was denied for - parked for the morning (☾ Away), or refused by a judge - is that, not rejected.
-  const endOf = (call: ToolCall): End => {
-    const ran = call.status === 'denied' ? commands.find(c => c.tool_call_id === call.id) : undefined
-    if (ran?.status === 'parked') return 'parked'
-    return ran?.status === 'refused' && ran.judged?.verdict === 'refuse' ? 'judged' : call.status
-  }
-  const count = (end: End) => calls.filter(call => endOf(call) === end).length
+  const count = (end: End) => calls.filter(call => endOf(call, commands) === end).length
   // Done if any was; else the worst there is.
   const status: End = calls.some(call => call.status === 'running' || call.status === 'pending')
     ? 'running'
@@ -136,9 +130,19 @@ export function runHead(
   return { what: what.charAt(0).toUpperCase() + what.slice(1), marks, status }
 }
 
-/** How a run's call ended, as its line counts it: the call's own status, parked or refused by a judge (`runHead`). */
-export type End = ToolCall['status'] | 'parked' | 'judged'
-const ENDS: End[] = ['succeeded', 'failed', 'denied', 'judged', 'parked', 'interrupted', 'unknown']
+/** How a run's call ended, as its line counts it: the call's own status, parked, or refused - by a judge, or by KOLONİ
+ *  itself (`runHead`). */
+export type End = ToolCall['status'] | 'parked' | 'judged' | 'refused'
+const ENDS: End[] = ['succeeded', 'failed', 'denied', 'judged', 'refused', 'parked', 'interrupted', 'unknown']
+
+/** F411: a command its call was denied for - parked for the morning (☾ Away), or refused - is that, not rejected. The
+ *  judge refused it where a model answered (`judged.model`); a code limit or a push KOLONİ holds names none (F708). */
+function endOf(call: ToolCall, commands: Command[]): End {
+  const ran = call.status === 'denied' ? commands.find(c => c.tool_call_id === call.id) : undefined
+  if (ran?.status === 'parked') return 'parked'
+  if (ran?.status !== 'refused' || ran.judged?.verdict !== 'refuse') return call.status
+  return ran.judged.model ? 'judged' : 'refused'
+}
 const MADE = new Set<FileChange['status']>(['applied', 'merged', 'in_copy'])
 
 /** Each kind's icon in the chat, by VS Code's meaning: a book reads, a pencil edits, a terminal runs. */

@@ -35,13 +35,17 @@ def _answer(said: str) -> str:
 
 def folders_of(project: Project | None, conversation: Conversation, access: str) -> list[str]:
     """The folders outside the project a conversation's agents may use with this access
-    ("write": read and write, "read": read only): its own, and its folder's are copied in as
-    it starts. None ([]) for a plain chat: no folder is open to it. Never the project or a
-    folder in it, whatever a list kept: from a working copy it would be offered to write in."""
+    ("write": read and write; "read": read unasked; "read_only": those of "read" the user listed
+    to read in only, not one a message only named, `Conversation.named_in`): its own, and its
+    folder's are copied in as it starts. None ([]) for a plain chat: no folder is open to it.
+    Never the project or a folder in it, whatever a list kept: from a working copy it would be
+    offered to write in."""
     if project is None:
         return []
     root, kept = Path(project.root_path), "also_in" if access == "write" else "read_in"
-    return [folder for folder in getattr(conversation, kept) if not within(Path(folder), root)]
+    named = conversation.named_in if access == "read_only" else ()
+    folders = [folder for folder in getattr(conversation, kept) if folder not in named]
+    return [folder for folder in folders if not within(Path(folder), root)]
 
 
 def _then(said: str, moved: str | None) -> str:

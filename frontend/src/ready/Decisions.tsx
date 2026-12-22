@@ -343,12 +343,21 @@ function Changes({ row, busy, act }: { row: Decision; busy: boolean; act: Act })
   )
 }
 
+/** How a row with no Change is undone: by the Revert of the change it made, or not at all, and why; null: nothing said. */
+function undoSaid(row: Decision): string | null {
+  if (row.undo === 'revert') return 'Revert on its change can take it back, unless the file changed since'
+  if (row.undo !== 'none' || !row.undo_reason) return null
+  // (a noted decision a later one replaced: no Change, and nothing to undo)
+  return row.kind === 'noted' ? row.undo_reason : `can't be undone: ${row.undo_reason}`
+}
+
 /** What can still be done about a row: where it is, your OK while it is not seen, and Change while it works - or why it
  *  can't be undone. */
 function RowActions({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: string) => void; onDone: Done }) {
   const { busy, error, ask } = useAsk()
   // (read again either way: refused, it may have moved on since the row was read - its row says so)
   const act: Act = (what, said) => void ask(what).then(fine => onDone(fine ? said : undefined))
+  const undone = undoSaid(row)
   return (
     <div className="decision-actions">
       <RowLink row={row} onOpenChat={onOpenChat} />
@@ -362,12 +371,7 @@ function RowActions({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (
       ) : (
         row.undo !== 'none' && <NotedChange row={row} busy={busy} act={act} />
       )}
-      {row.undo === 'none' && row.undo_reason && (
-        <span className="muted decided-note">
-          {/* (a noted decision a later one replaced: no Change, and nothing to undo) */}
-          {row.kind === 'noted' ? row.undo_reason : `can't be undone: ${row.undo_reason}`}
-        </span>
-      )}
+      {undone && <span className="muted decided-note">{undone}</span>}
       {error && (
         <div role="alert" className="alert">
           {error}

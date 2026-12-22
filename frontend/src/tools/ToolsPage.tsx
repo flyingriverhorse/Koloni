@@ -196,8 +196,8 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
             KOLONİ’s own tools, grouped as a role’s Tools tab has them: one “by role” is given there; one with a switch,
             switched off here, is given to no agent.{' '}
             <Hint doc={GUIDE.builtInTools}>
-              One you switch off is given to no agent, whatever its role lists. Claude Code’s and Codex’s own web tools,
-              and Codex’s apps, switch off with them. While Search the web or Web requests is off, a command that
+              One you switch off is given to no agent, whatever its role lists. Claude Code’s, Codex’s and agy’s own web
+              tools, and Codex’s apps, switch off with them. While Search the web or Web requests is off, a command that
               reaches the internet (curl, git clone, an https address) is not run, and its row says why. Codex run
               Native at Full auto is only told.
             </Hint>

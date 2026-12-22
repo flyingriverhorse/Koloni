@@ -116,7 +116,7 @@ const never: Folders = {
 }
 const withDocs = { ...agent, also_in: [], read_in: ['D:\\docs'] } as unknown as Project
 function inChat(
-  lists: { also_in: string[]; read_in: string[] },
+  lists: { also_in: string[]; read_in: string[]; named_in?: string[] },
   over: Partial<Parameters<typeof FolderButton>[0]> = {},
 ) {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => (url === '/folders' ? never : mapOf('./')))
@@ -167,6 +167,17 @@ test('its panel lists each other folder, shortened, with its access, which a cli
   expect(onFolders).toHaveBeenLastCalledWith({ also_in: ['C:\\api', 'C:\\Users\\me\\Desktop\\Skyulf'], read_in: [] })
   await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Remove C:\\api from this chat' }))
   expect(onFolders).toHaveBeenLastCalledWith({ also_in: [], read_in: ['C:\\Users\\me\\Desktop\\Skyulf'] })
+})
+
+test('a folder a message only named says so: open to read, not one you listed as read only (F708 G125)', async () => {
+  inChat({ also_in: [], read_in: ['C:\\api', 'D:\\docs'], named_in: ['C:\\api'] })
+  await userEvent.click(screen.getByRole('button', { name: /^Folder: Skyulf-Agent/ }))
+  const rowOf = (path: string) =>
+    within(alsoIn())
+      .getByRole('button', { name: `Access to ${path}: read; click for read & write` })
+      .closest('.folder-row')
+  expect(rowOf('C:\\api')).toHaveTextContent('named in a message')
+  expect(rowOf('D:\\docs')).not.toHaveTextContent('named in a message')
 })
 
 test('a chat not in this folder, or a plain chat, has no other folders in the panel', async () => {
