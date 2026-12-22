@@ -13,6 +13,7 @@ that question (k-push-2 G103: `_others`)."""
 
 import hashlib
 import json
+import re
 from collections.abc import Sequence
 
 from sqlalchemy import and_, literal_column, or_, select
@@ -39,8 +40,8 @@ TOLD = (
 )
 
 
-def _rows(session, cid: str) -> list:
-    """The user's own messages in chat `cid`, newest first, at most `judge.MOST_MESSAGES`: those
+def _rows(session, cid: str, most: int | None = judge.MOST_MESSAGES) -> list:
+    """The user's own messages in chat `cid`, newest first, at most `most` (None: all): those
     whose turn the app's own page started (`Run.by_user`; queued too), and those KOLONİ started
     with their words in (`Message.typed`: Fix it's reply by its own route, an approved plan's
     work's - the request the plan answers, its turn their click's: `Run.users_click` - which may
@@ -69,7 +70,7 @@ def _rows(session, cid: str) -> list:
             or_(Run.woken.is_(False), Message.typed.is_not(None)),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-        .limit(judge.MOST_MESSAGES)
+        .limit(most)
     ).all()
 
 
@@ -177,9 +178,15 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     return read(session, cid, "")[0]
 
 
-def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> list:
+def _others(
+    session,
+    cid: str,
+    run_id: str = "",
+    chain: Sequence[str] = (),
+    most: int | None = judge.MOST_MESSAGES,
+) -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
-    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, the parts
+    to an agent at work, newest first, at most `most` (None: all) of each: (at, id, the parts
     the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
     asked on its card (`_users_own`) is shown with that question, as their own word, which may
     ask (`push_ask.answered`, of `run_id`'s message or one answered earlier: `_when`); any other
@@ -202,7 +209,7 @@ def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> l
             Question.lead_why.is_(None),
         )
         .order_by(Question.answered_at.desc())
-        .limit(judge.MOST_MESSAGES)
+        .limit(most)
     ).all()
     told = session.execute(
         select(Message.created_at, Message.id, Message.content)
@@ -213,7 +220,7 @@ def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> l
             or_(*(Message.content.startswith(one) for one in TOLD)),
         )
         .order_by(Message.created_at.desc())
-        .limit(judge.MOST_MESSAGES)
+        .limit(most)
     ).all()
     return [
         *(
@@ -266,6 +273,23 @@ def heard(session, cid: str) -> list[str]:
         json.dumps({key: raw.hidden(one) for key, one in line.items()}, ensure_ascii=False)
         for _at, _id, line in sorted(found, key=lambda one: (one[0], one[1]))
     ]
+
+
+def wrote(session, cid: str, quote: str) -> bool:
+    """Whether `quote` stands in what the user ever wrote in chat `cid` - a message of theirs, an
+    answer or a word to an agent at work (`_rows`, `_others`: never a model's) - whole words of it,
+    case, spacing and the marks around it aside (`judge._plain`). As typed or as masked: the model
+    may have been shown either."""
+    wanted = judge._plain(quote.strip().strip("\"'“”‘’«»„")).strip()
+    if not wanted:
+        return False
+    texts = [row[4] if row[2] is None else row[2] for row in _rows(session, cid, None)]
+    for _at, _id, parts in _others(session, cid, most=None):
+        texts.append("\n".join(one.text for one in parts if not one.asked))
+    held = re.compile(rf"(?<!\w){re.escape(wanted)}(?!\w)")
+    return any(
+        held.search(judge._plain(form)) for one in texts if one for form in {one, raw.hidden(one)}
+    )
 
 
 def _users_own():

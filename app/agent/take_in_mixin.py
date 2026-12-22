@@ -1040,9 +1040,9 @@ class TakeInMixin(TakeInWaysMixin):
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked - any
-        other argument (an `although` of before 0.2.0) is not read. ToolError where it is not
-        offered, no `agent`, or a `way` that is none."""
+        ALREADY IN. `said`: the words it quotes, recorded where they are the user's
+        (`_said_theirs`) - any other argument (an `although` of before 0.2.0) is not read.
+        ToolError where it is not offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")
@@ -1057,7 +1057,9 @@ class TakeInMixin(TakeInWaysMixin):
             merge_id, answer = self._card(ctx, " ".join(name.split()))
             if merge_id is None:
                 return answer
-            return await self._take_kept(ctx, merge_id, said, way, call_id, message)
+            said, told = self._said_theirs(ctx, said)
+            answer = await self._take_kept(ctx, merge_id, said, way, call_id, message)
+            return answer if answer.startswith("WAITS") else answer + told  # (WAITS: no record)
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
