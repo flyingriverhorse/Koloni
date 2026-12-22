@@ -174,8 +174,7 @@ you add that story. A story or a task made any other way gets no notes, and with
 
 ![A chat working on a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
 
-*The strip over a chat a story is worked on in, and its notebook opened from it. The panel's line "Given to all work
-on the story, as data" and its ⓘ are older than 0.2.0: they hold only for the older chats below.*
+*The strip over a chat a story is worked on in, and its notebook opened from it.*
 
 **Chats To-do worked in before 0.2.0.** Until then To-do ran its tasks in chats itself, and a job's notebook -
 its story's, or that of a task of no story (since 0.1.10) - went with each answer. The notes from then stay: on the

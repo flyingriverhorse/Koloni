@@ -23,11 +23,10 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
   return (
     <>
       <p className="muted">
-        Given to all work on the {of}, as data.{' '}
+        For you to read: no new chat is given it.{' '}
         <Hint doc={GUIDE.todoNotebook}>
-          KOLONİ notes how each answer ended and the files it changed; the Orchestrator may add up to three lines an
-          answer, its agents up to three notes for the whole answer, you any you write on the chat’s Notes tab, and the
-          Hive keeper its notes as it drafts.
+          The Hive keeper writes its notes as it drafts a story. Only a chat To-do worked in before 0.2.0 is still given
+          its {of}’s notebook, and adds its notes for the whole answer, yours and its agents’.
         </Hint>
       </p>
       <ul className="notebook-notes">
