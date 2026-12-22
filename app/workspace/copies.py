@@ -1003,7 +1003,12 @@ def make(project: Path, runtime_root: Path, name: str, part: str | None = None) 
         if listed is None:
             raise
         files, links, _size = _scan(
-            project, avoid=held.resolve(), held=_held(project, part, listed), left=left, stop=True
+            project,
+            avoid=held.resolve(),
+            held=_held(project, part, listed),
+            left=left,
+            stop=True,
+            unread=unread,
         )
     from app import git  # (here: git's executors import commands, which imports this)
 
