@@ -6,10 +6,12 @@ not at work, only into the branch the card was made for. A Stop, an error, closi
 nothing."""
 
 import asyncio
+import subprocess
 import threading
 
 import pytest
 
+from app import git as kgit
 from app.agent import card_closed
 from app.agent.take_in_texts import (
     CONFLICTED,
@@ -1297,3 +1299,37 @@ def test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_cl
     third = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert third.status_code == 200, third.text
     assert third.json()["commit"]["state"] == "pull_request"
+
+
+def test_a_second_branch_goes_in_where_git_knows_no_identity(project_dir, monkeypatch):
+    """Two agents' branches from one commit, no `user.name` anywhere: the second merge is no
+    fast-forward, and git asks `merge --squash` for a committer - KOLONİ's own, as its commit's."""
+    empty = project_dir.parent / "gitconfig"
+    empty.write_text("[user]\n\tuseConfigOnly = true\n")  # (no guess from the host's name)
+    home = str(project_dir.parent)
+    for name, value in (("GIT_CONFIG_GLOBAL", str(empty)), ("GIT_CONFIG_NOSYSTEM", "1")):
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("XDG_CONFIG_HOME", home)
+    for name in ("AUTHOR_NAME", "AUTHOR_EMAIL", "COMMITTER_NAME", "COMMITTER_EMAIL"):
+        monkeypatch.delenv(f"GIT_{name}", raising=False)
+    monkeypatch.delenv("EMAIL", raising=False)
+    who = ("-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false")
+    git(project_dir, "init", "-q", "-b", "main")
+    git(project_dir, *who, "commit", "-q", "--allow-empty", "-m", "start")
+    tips = []
+    for one in ("one", "two"):
+        git(project_dir, "switch", "-q", "-c", f"koloni/{one}", "main")
+        (project_dir / f"{one}.txt").write_text(one)
+        git(project_dir, "add", f"{one}.txt")
+        git(project_dir, *who, "commit", "-q", "-m", one)
+        tips.append(git(project_dir, "rev-parse", "HEAD"))
+        git(project_dir, "switch", "-q", "main")
+    asked = subprocess.run(
+        ["git", "var", "GIT_COMMITTER_IDENT"], cwd=project_dir, capture_output=True
+    )
+    assert asked.returncode != 0, asked.stdout
+    for tip in tips:
+        kgit.merge_branch(project_dir, tip, "Merge", project_dir.parent / "nh", "main")
+    assert (project_dir / "two.txt").read_text() == "two"
+    assert git(project_dir, "log", "-2", "--format=%ae %ce").split() == ["koloni@localhost"] * 4
