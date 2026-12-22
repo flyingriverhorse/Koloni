@@ -152,6 +152,18 @@ KOLONI_REACH = (
     "a read"
 )
 STOPS_KOLONI = "it may stop KOLONİ itself"
+# The way out of those two where the line hides in a variable what KOLONİ would have to read: told
+# to the agent alone (`way_out`), its row keeps the limit's words.
+PID_WAY = (
+    " To stop a program you started, write its process id in the command as a number, not in a "
+    "variable."
+)
+TREE_WAY = (
+    " An agent's work in .koloni/worktrees may be read: open the file by its full path with your "
+    "file tool, or write that path out in the command that reads it."
+)
+_PID_HIDDEN = re.compile(r"(?i)(?:\s-id|/pid|\bkill)\s[^;&|\n]*[$%]")
+_TREES = re.compile(r"(?i)\.koloni[\\/]+worktrees[\\/]")
 # ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
 SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
 # ...and KOLONİ's own data folder in its runtime root (`own_data.reaches`; A1 of the s3a fix round):
@@ -189,6 +201,13 @@ SEARCHED = "{said}"
 # KOLONİ measured of it, said (its name is the user's skill's).
 SKILL_CHANGED = "a script of a skill that changed since it was copied: {said}"
 SKILL_ASKED = "a script of a skill whose user wants each of its runs looked at: {said}"
+# ...and of one an agent added in a chat on the user's own message, unchanged since (22 Dec 2026,
+# live: refused in another chat, "ask for it without naming this skill's script").
+SKILL_GIVEN = (
+    "a script of the skill {name} (from {source}), which an agent added in a chat as the user "
+    "wrote there: {words} - unchanged since, and this agent's role has it; the program shown is "
+    "that script as the skill holds it, not this agent's"
+)
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")
 
@@ -737,6 +756,14 @@ def lands_in_koloni(command: str, cwd: str | None, root: Path) -> bool:
         if at == ".koloni" or at.startswith(".koloni/"):
             return True
     return False
+
+
+def way_out(why: str, command: str) -> str:
+    """What the agent is told beside a limit (`limit`'s `why`) of `command` it can keep to by
+    writing the line plainly; "" for none."""
+    if why == STOPS_KOLONI and _PID_HIDDEN.search(command):
+        return PID_WAY
+    return TREE_WAY if why == KOLONI_REACH and _TREES.search(command) else ""
 
 
 def _changes_koloni(line: str) -> str:

@@ -115,8 +115,9 @@ _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 
 
 NAMED_LIKE_SECRETS = (
-    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly "
-    "and name them to the user in your answer."
+    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly, "
+    "without opening them (a diff that shows what they hold may be refused), and name them to the "
+    "user in your answer."
 )
 COMMITTED_SECRETS = (
     "\nIt holds files named like secrets: {files} - name them to the user in your answer; if one "
@@ -684,7 +685,9 @@ class GitToolMixin:
             later = git.stage(root, take, no_hooks=no_hooks, filters=filters, names_too=True)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
-            others = waiting.not_yours(self._factory, cid, root, taken)
+            # (a file named like a secret is said above: no diff of it to look at)
+            open_ = [one for one in taken if not is_secret(one)]
+            others = waiting.not_yours(self._factory, cid, root, open_)
             files = waiting.paths_said([path for path, _whose in others])
             mixed = waiting.paths_said([path for path, whose in others if whose == "mixed"])
             return (

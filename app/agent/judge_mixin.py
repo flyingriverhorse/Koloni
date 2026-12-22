@@ -4,9 +4,11 @@ outside the project - and a push's one key at Full auto (0.2.1), the push questi
 user's typed words ask for this very push (`_push_leave`)."""
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -21,6 +23,7 @@ from app.agent.push_words import NO_LEAVE
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
+from app.judge.push_here import held_at
 from app.judge.push_judge import count_here
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -196,6 +199,20 @@ async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
             if refused:
                 raise
     return [raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets or []]
+
+
+async def with_secrets(push: dict, secrets: Sequence[str]) -> dict:
+    """A refused push with the files named like secrets it sends (`secrets`, as the question was
+    shown them), and which of them the commit it sends no longer holds (`older`: an older commit of
+    those to push does) - deleting such a file takes nothing out. Where git does not say, none."""
+    sends = push.get("sends") or push.get("tip")
+    older: list[str] = []
+    if secrets and push.get("root") and sends:
+        with contextlib.suppress(git.Refused, OSError):
+            held = await asyncio.to_thread(held_at, Path(push["root"]), sends)
+            now = {raw.hidden(one)[: push_ask.PATH_CHARS] for one in held}
+            older = [one for one in secrets if one not in now]
+    return {**push, "secrets": secrets, "older": older}
 
 
 class JudgeMixin:

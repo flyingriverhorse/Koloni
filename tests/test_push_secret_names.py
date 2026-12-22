@@ -337,13 +337,35 @@ def test_a_push_stopped_for_its_secret_file_says_to_name_the_file(
     assert (
         'the user can say "push it to main, .env included", or have it taken out of what is pushed'
     ) in told_it, told_it
-    # (main is said to be missing only where the judge's own field does not hold it)
-    assert ("no sentence of theirs naming main" in told_it) is (not named), told_it
+    # (F725: main is never said to be missing beside the file - the user wrote it, and a judge that
+    # says no for the file names nothing it read; the sentence to say holds both)
+    assert "no sentence of theirs naming main" not in told_it, told_it
+    assert "older commit" not in told_it, told_it
     (line,) = koloni_lines(client, cid)
     assert "(for example: push it to main, .env included)" in line, line
     assert line.endswith(" Or have that file taken out of what is pushed."), line
-    assert '".env" (named like a secret)' in line and ("naming main" in line) is (not named), line
+    assert '".env" (named like a secret)' in line and "naming main" not in line, line
     assert executor.started == [] and not origin_holds_env(pushed)
+
+
+def test_a_push_stopped_for_a_secret_file_of_an_older_commit_says_so(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (F725, live: the agent looked for a `.env` to take out that its newest commit had no more)
+    env_commit(pushed)
+    git(pushed, "rm", "-q", "-f", ".env")
+    git(pushed, "commit", "-q", "-m", "no env")
+    client, lead, _judged, _executor = measured([cmd("git push"), text("done")], [day("no")], [])
+    _, cid, run_id = go(client, pushed, "Push it.")
+    refused_why(client, cid, run_id, wait_run)
+    told_it = lead.calls[1][-1]["content"]
+    assert "(it is only in an older commit of those to push: taking it out means" in told_it
+    from app.judge import push_ask
+
+    push = {"branch": "x", "to": "x", "secrets": [".env", "id_rsa"], "older": [".env"]}
+    assert "(1 of them is only in an older commit" in push_ask.not_named(push)
 
 
 def test_what_the_user_can_say_names_the_secret_files_a_push_sends():

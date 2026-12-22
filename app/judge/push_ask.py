@@ -791,6 +791,12 @@ SENDS_SECRETS = "it sends {files}, which {goes} only where their words name {it}
 CAN_SAY = 'the user can say "{say}"'
 CAN_NAME = "the user can ask for it in their own words, naming each of those files they mean"
 TAKE_OUT = ", or have {it} taken out of what is pushed instead"
+# ...where the newest commit it sends no longer holds it (`older`; F725: the agent deleted a file
+# that was not there any more).
+OLDER = (
+    " ({which} only in an older commit of those to push: taking {it} out means rewriting those "
+    "commits, not deleting a file now)"
+)
 UNSHOWN = (
     "{shown} and {more} more not shown here ({like}; git log --name-only of the commits to push "
     "lists them)"
@@ -884,14 +890,23 @@ def not_named(push: dict, named: Sequence[str] = ()) -> str:
         return f"{missed[0]}: {can}" if missed else ""
     goes, it = ("goes", "it") if len(push["secrets"]) == 1 else ("go", "them")
     missed.append(SENDS_SECRETS.format(files=files, goes=goes, it=it))
-    return f"{'; '.join(missed)}: {can}{TAKE_OUT.format(it=it)}"
+    out, older = TAKE_OUT.format(it=it), len(push.get("older") or ())
+    if older:
+        some = f"{older} of them {'is' if older == 1 else 'are'}"
+        whole = "it is" if it == "it" else "they are"
+        out += OLDER.format(which=whole if older == len(push["secrets"]) else some, it=it)
+    return f"{'; '.join(missed)}: {can}{out}"
 
 
 def _missed(push: dict, named: Sequence[str]) -> tuple[list[str], str]:
     """What a refused push's judge missed: the kinds its own `named` does not hold, and the files
     named like secrets the push sends (`_files`) - every kind where that leaves nothing (a no that
-    names them all)."""
+    names them all). With such files and a sentence to say (`_say`, which names its kinds too) the
+    files alone: a judge that says no for them names nothing it read, so "no sentence naming main"
+    was said to a user who had named it (F725)."""
     kinds, files = [] if push.get("pr") else classes(push), _files(push)
+    if files and _say(push):
+        return [], files
     return [one for one in kinds if one not in named] or ([] if files else kinds), files
 
 
