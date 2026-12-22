@@ -23,7 +23,6 @@ import {
 import {
   AtOnceField,
   CliFields,
-  CliHelp,
   DefaultModelField,
   ProviderActions,
   ProviderGuide,
@@ -527,7 +526,6 @@ export function ProviderEditor({
     <form className="role-editor" onSubmit={submit}>
       {/* Slice 64: the card of the server on this machine (Start / Stop / Restart, its model file and
           settings) goes here, above the rest. Nothing of it is built yet. */}
-      <CliHelp avail={avail} kind={kind} onCheck={onCheck && (() => void run(onCheck))} />
       <div className="field">
         <label htmlFor="provider-name">Name</label>
         <input id="provider-name" className="input" value={name} onChange={e => setName(e.target.value)} />
@@ -548,6 +546,8 @@ export function ProviderEditor({
         <CliFields
           kind={kind}
           provider={provider}
+          avail={avail}
+          onCheck={onCheck && (() => run(onCheck))}
           executable={executable}
           setExecutable={setExecutable}
           modes={modes}

@@ -71,12 +71,13 @@ and where the backup is.
 : This model can talk but cannot use KOLONİ's tools. Pick a model that supports tool calls. For
   llama.cpp, start `llama-server` with `--jinja`.
 
-**"The {command} command was not found on this machine. Install it in your own terminal (KOLONİ does not), then press Check on the Models tab"**
-: The CLI is not installed, or not on your `PATH`. Install it with the command shown, or set
-  **Path to the command** on the provider's **Connection** tab. The card says "not installed".
+**A CLI's Setup box says "Not installed"**
+: The CLI is not installed, or not on your `PATH`. Run the command shown in your own terminal, or set
+  **Path to the command** above it, then press **Check again**. Still not found right after you installed it? Restart
+  KOLONİ: a program that is running does not see a `PATH` changed after it started. The card says "not installed".
 
-**"{command} is not signed in. Sign in in your own terminal (KOLONİ does not), then press Check on the Models tab"**
-: Sign in to the CLI in your own terminal with the command shown, then press **Check**. The card
+**A CLI's Setup box says "Not signed in"**
+: Sign in to the CLI in your own terminal with the command shown, then press **Check again**. The card
   says "not signed in".
 
 **"The {command} command was found. It was not run, so sign-in is not checked."**
@@ -137,7 +138,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 |---|---|
 | limit reached, resets {time} | "Wait until it resets, or pick another model." |
 | out of credits | "Add credits to that account, or pick another model." |
-| not signed in, or its key was refused | "Sign in to it again, or pick another model." |
+| not signed in, or its key was refused | "Sign in to it again, or pick another model."; for a CLI on your plan, **Open Setup** opens its [Setup box](models/setup-cli.md#the-setup-box) |
 | the CLI stopped without finishing | "Send the message again." |
 | it ended without an answer | "Send the message again." |
 | model server unreachable | "Check that the model server is running, or pick another model." |

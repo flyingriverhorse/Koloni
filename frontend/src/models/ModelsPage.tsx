@@ -211,8 +211,10 @@ export function ModelsPage({
   ...handlers
 }: Props) {
   const unkept = limitUnkept(prices)
-  // The provider whose window is open (picked from Ctrl+K, or clicked); 'new' while one is added.
-  const [opened, setOpened] = useState<string | null>(picked ?? null)
+  // The provider whose window is open (picked from Ctrl+K, or clicked); 'new' while one is added. `setup:` before its
+  // id (a chat's Open Setup): on its Connection, at its Setup.
+  const atSetup = !!picked?.startsWith('setup:')
+  const [opened, setOpened] = useState<string | null>(picked?.replace(/^setup:/, '') ?? null)
   const current = providers.find(p => p.id === opened) ?? null
   const creating = opened === 'new'
   const shown = creating || current !== null
@@ -400,14 +402,16 @@ export function ModelsPage({
   // The window takes the keyboard when it opens and gives it back to what opened it when it closes.
   const back = useRef<HTMLElement | null>(null)
   const dialog = useRef<HTMLDivElement>(null)
-  const [tab, setTab] = useState<Tab>('models')
+  const [tab, setTab] = useState<Tab>(atSetup ? 'connection' : 'models')
   const open = (id: string) => {
     back.current = document.activeElement as HTMLElement | null
     setTab('models')
     setOpened(id)
   }
   useEffect(() => {
-    if (shown) dialog.current?.focus()
+    // (Opened on its Connection, a chat asked for its Setup: the focus brings it into view.)
+    const setup = dialog.current?.querySelector<HTMLElement>('.provider-panel:not([hidden]) .cli-setup')
+    if (shown) (setup ?? dialog.current)?.focus()
     else back.current?.focus()
   }, [shown])
   // Closed by its ✕ or Esc; what is typed and not saved is not thrown away without asking.

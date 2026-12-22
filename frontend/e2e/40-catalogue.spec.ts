@@ -54,8 +54,8 @@ test('Fill from catalogue proposes the known models, marks each, and they are ke
   await openProvider(page, 'Catalogue Codex')
   // Not installed: the vendor's command to run in your own terminal, and its docs (on Connection).
   await page.getByRole('tab', { name: 'Connection' }).click()
-  const card = page.getByRole('note', { name: 'How to install codex' })
-  await expect(card).toBeVisible()
+  const card = page.getByRole('region', { name: 'Setup' })
+  await expect(card).toContainText('Not installed')
   await expect(card.getByRole('link', { name: 'Install docs' })).toHaveAttribute('href', /^https:\/\//)
   await page.getByRole('tab', { name: 'Models' }).click()
   await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
@@ -77,7 +77,9 @@ test('Fill from catalogue proposes the known models, marks each, and they are ke
   await expect(page.locator('.provider-dialog .model-name-text').first()).toHaveText('fable')
   await expect(page.getByRole('img', { name: /^Not known if usable/ }).first()).toBeVisible()
   await expect(page.getByRole('img', { name: 'Usable now' })).toHaveCount(0)
-  await expect(page.getByRole('note', { name: /^How to/ })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Connection' }).click()
+  await page.getByRole('button', { name: 'Ready' }).click()
+  await expect(card).toContainText('Signed in')
 })
 
 // Slice 40b: a provider not added yet is filled from its kind's catalogue before Add.

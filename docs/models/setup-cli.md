@@ -6,14 +6,14 @@ never signs in for you. Read [Subscription rules](subscription-rules.md) first.
 
 ## Steps
 
-1. **Install the CLI** in your own terminal. If it is missing, the provider's window shows the install
-   command for your system, with a link to the vendor's install docs.
-2. **Sign in** in your own terminal (see the table). If it is not signed in, the window shows the sign-in
-   command.
+1. **Install the CLI** in your own terminal.
+2. **Sign in** in your own terminal (see the table).
 3. Models → **Add a provider**, and pick its **Kind**. Set **Path to the command** only if KOLONİ does
    not find it by its name.
 4. Choose **How it runs** (see below), and press **Add provider**.
-5. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
+5. Open its card, then **Connection**: the **Setup** box says what is still missing and gives the command
+   for it. Did you not do step 1 or 2 yet? Start at 3; the box shows you both.
+6. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
    on a one-word question, on your plan.
 
 At the first start, KOLONİ adds Claude Code and Codex by itself if they are installed. It never adds
@@ -22,6 +22,22 @@ Antigravity through another app: see [Subscription rules](subscription-rules.md)
 Models page, switched on or off, says "Google's terms forbid using Antigravity through another app; your
 Google account may be suspended." KOLONİ adds providers only at the first start, so an agy already on the
 Models page is left as it is.
+
+## The Setup box
+
+It has a row for each step, **Installed** and **Signed in**, and says how many are done ("1 of 2 done"):
+
+- **✓** is done: one line.
+- **!** is missing: what to do, the command to copy into your own terminal (on Windows, one for PowerShell and one
+  for Command Prompt where they differ) and a link to the vendor's docs.
+- **?** is not known: the provider is not added yet, a change is not saved yet, or the CLI did not say. KOLONİ cannot
+  tell agy's sign-in, so agy always has this row. On a model server of your own there is no sign-in row: none is used.
+
+Once you ran the command, press **Check again**: KOLONİ looks for the CLI and asks its sign-in again; no model is run.
+KOLONİ never runs the commands itself. When all is done the box is one line, **✓ Ready**; click it to see the steps.
+
+When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. (An error
+that says the command was not found has no such button yet: open the provider on the Models page.)
 
 ## The CLIs
 
@@ -182,8 +198,8 @@ chat runs on the default; and if it is your only provider, add another: the last
 
 **Sign-in** offers **My own** (the sign-in in your home folder) or **Its own for KOLONİ**: a sign-in
 folder for this provider alone, so that several accounts can run side by side. For its own, save the
-provider, then the window gives the command to log in to it in your own terminal. "KOLONİ never sees the
-token." Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
+provider, then the [Setup box](#the-setup-box) gives the command to log in to it in your own terminal. KOLONİ never
+sees the token. Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
 Code's) or thread (Codex's) from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
 answer an agent's report wakes follows the same rule ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
 on its own sign-in it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
@@ -203,9 +219,9 @@ thread with this answer's folder, permission level and sandbox given again, and 
 last answer. The thread is kept by Codex itself in the provider's sign-in folder,
 `runtime/cli-homes/<provider id>/sessions/…/rollout-…-<thread>.jsonl` - never in your own `~/.codex` ([Data and
 privacy](../security/privacy.md#where-your-data-is)). Choosing it means a login of its own: on the **Models**
-page set the provider's **Sign-in** to **Its own for KOLONİ**, save, press **Log in to Codex for this provider**
-and run the command it gives in your own terminal (it sets `CODEX_HOME` to that folder and runs `codex login`),
-finish the login in your browser, then press **Check again**: the provider shows "signed in" once Codex's own
+page set the provider's **Sign-in** to **Its own for KOLONİ**, save, and run
+the command the [Setup box](#the-setup-box) gives in your own terminal (it sets `CODEX_HOME` to that folder and runs
+`codex login`), finish the login in your browser, then press **Check again**: the box says **Signed in** once Codex's own
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
 **Codex's sandbox on Windows.** In a new KOLONİ folder Codex's own sandbox is not set up yet, and Codex answers

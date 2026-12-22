@@ -26,8 +26,8 @@ Give it a **Name** and a **Kind**, then:
   KOLONİ's local database on this machine."
 - For the Anthropic API: an **API key** and a **Default model**.
 - For a CLI: **Path to the command**, if it is not found by its name. KOLONİ never signs in for you.
-  If the CLI is missing or not signed in, the window shows the command to install it or to sign in,
-  with links to the vendor's docs.
+  Once it is added, the **Setup** box on its **Connection** tab says whether the CLI is installed and signed in, and
+  gives the command for what is missing ([docs](setup-cli.md#the-setup-box)).
 
 Press **Add provider** to save it.
 
@@ -57,8 +57,8 @@ has **Server**.
   again on Native. Not offered while KOLONİ runs as administrator (root). See
   [Full access](../use/permissions.md#full-access).
 - **Sign-in** (Claude Code and Codex): **My own** uses the sign-in in your home folder; **Its own for
-  KOLONİ** keeps a separate one, and the window shows the command to log in to it. "KOLONİ never sees
-  the token."
+  KOLONİ** keeps a separate one, and the [Setup box](setup-cli.md#the-setup-box) shows the command to log in to it.
+  KOLONİ never sees the token.
 
 The buttons at the bottom:
 
