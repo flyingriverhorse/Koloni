@@ -4045,6 +4045,8 @@ def _subjects(request: dict, root: Path) -> list[str]:
     kind = request.get("kind")
     if kind == "shell":
         command = request.get("fullCommandText")
+        # shortcut: 1.0.129 was seen to send its hook's request alone, which names no address: one
+        # its command does not say is not known; read it there once a Copilot names it.
         urls = [str(_dict(one).get("url")) for one in request.get("possibleUrls") or []]
         named = [f"shell {command}", *(f"url {url}" for url in urls)]
         return named if isinstance(command, str) and command else []
