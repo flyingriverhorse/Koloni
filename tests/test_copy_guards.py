@@ -363,41 +363,137 @@ def the_copy(client):
     return copy
 
 
-def test_a_native_agy_copy_links_no_folder_of_the_projects(
+@pytest.mark.parametrize("level", ["full_auto", "full_access"])
+def test_a_native_agys_copy_has_the_dependency_folders_and_its_sandbox_reaches_them(
     agy_app,
     wait_run,
     project_dir,
     settings_env,
     tmp_path,  # noqa: F811
+    level,
 ):
-    """Nothing asks before it writes: under a linked folder its write went into the
-    project's own node_modules, unrecorded. (And it is started there: with the links made
-    all the same, it was refused its own copy and every check below held.)"""
-    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
-    (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
+    """Measured (1.6.2): a program behind the copy's link to the project's .venv runs in agy's
+    sandbox only with --add-dir. Its file tools write nothing through a link, at either level; a
+    knowledge's kept code, linked in too, is `.koloni`'s and is not opened to its commands."""
+    deps, kept = project_dir / "node_modules", project_dir / ".koloni" / "knowledge" / "t" / "code"
+    for folder in (deps, kept):
+        folder.mkdir(parents=True)
+        (folder / "a.js").write_text("dep", encoding="utf-8")
     go = tmp_path / "go"
     client, provider, _ = agy_app(
         [
             {"tool": "view_file", "parameters": {"AbsolutePath": "hello.py"}, "wait_for": str(go)},
             {
                 "tool": "write_to_file",
-                "parameters": {"TargetFile": "node_modules/pkg/evil.js"},
-                "touches": {"node_modules/pkg/evil.js": "x"},
+                "parameters": {"TargetFile": "node_modules/evil.js"},
+                "touches": {"node_modules/evil.js": "x"},
             },
             {"say": "Done."},
         ],
         mode="native",
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider)
+    cid, run_id = begin(client, project_dir, provider, level)
     until(client, cid, lambda s: agy_app.ran(), timeout=20)
     copy = the_copy(client)
-    assert copy.links == {} and not (copy.root / "node_modules").exists()
+    assert set(copy.links) == {"node_modules", ".koloni/knowledge/t/code"}
+    assert (copy.root / "node_modules" / "a.js").is_file()
     go.touch()
     snap = wait_run(client, cid, run_id, timeout=20)
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
-    assert not (project_dir / "node_modules" / "pkg" / "evil.js").exists()
-    assert (project_dir / "node_modules" / "pkg" / "index.js").read_text(encoding="utf-8") == "dep"
+    assert not (deps / "evil.js").exists() and (deps / "a.js").read_text(encoding="utf-8") == "dep"
+    argv = agy_app.record()["argv"]
+    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
+    assert given == ([str(deps.resolve())] if level == "full_auto" else [])  # (else no sandbox)
+    assert argv[-1] == "-p="
+
+
+def test_agys_sandbox_is_not_opened_to_what_a_venv_that_is_a_link_leads_to(
+    agy_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+):
+    """The security review's `run1`: with the project's `.venv` a link to its `src`, that folder -
+    the project's own code - was opened to a sub-agent's commands."""
+    (project_dir / "src").mkdir()
+    copies._link(project_dir / ".venv", project_dir / "src")
+    (project_dir / "node_modules").mkdir()
+    client, provider, _ = agy_app([{"say": "Done."}], mode="native", default_steps=LEAD)
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
+    argv = agy_app.record()["argv"]
+    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
+    assert given == [str((project_dir / "node_modules").resolve())]
+
+
+def test_an_agent_called_back_to_settle_a_clash_has_the_dependency_folders_again(
+    agy_app,
+    wait_run,
+    project_dir,
+    settings_env,
+    tmp_path,  # noqa: F811
+):
+    """Seen live (22 Dec 2026, 4 chats): in its second run the copy had no .venv, so what the agent
+    settled went back untested - a waiting copy is read from disk, which knows none of its links.
+    Thrown away after, it reaches nothing through them."""
+    from tests.test_take_in_scenarios import git
+    from tests.test_take_in_tool import result_of, take
+
+    (project_dir / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
+    git(project_dir, "add", ".gitignore")
+    git(project_dir, "commit", "-q", "-m", "ignore")
+    deps = [project_dir / ".venv", project_dir / "web" / "node_modules"]
+    for folder in deps:
+        folder.mkdir(parents=True)
+        (folder / "a.js").write_text("dep", encoding="utf-8")
+    (project_dir / "web" / "x.txt").write_text("x", encoding="utf-8")
+    git(project_dir, "add", "web/x.txt")
+    git(project_dir, "commit", "-q", "-m", "web")
+    write_hello = {
+        "tool": "write_to_file",
+        "parameters": {"TargetFile": "hello.py"},
+        "touches": {"hello.py": "print('agent')\n"},
+    }
+    client, provider, model = agy_app(
+        [write_hello, {"say": "Done."}], mode="native", default_steps={"Lead": list(LEAD)}
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    wait_run(client, cid, run_id, timeout=20)
+    (project_dir / "hello.py").write_text("print('user')\n", encoding="utf-8")
+    git(project_dir, "commit", "-q", "-am", "mine")
+
+    go = tmp_path / "go"
+    (tmp_path / "record.json").unlink()  # (the first run's)
+    agy_app.rescript(
+        [
+            {"tool": "view_file", "parameters": {"AbsolutePath": "hello.py"}, "wait_for": str(go)},
+            {"say": "Settled."},
+        ]
+    )
+    call_back = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    model.by_agent["Lead"] = [take(id="t"), call_back, text("ok")]
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "take it in"})
+    until(client, cid, lambda s: agy_app.ran(), timeout=20)
+    copy = the_copy(client)  # (as it is while agy is at work in it)
+    held = {at: (copy.root / at / "a.js").is_file() for at in copy.links}
+    marked = "<<<<<<<" in (copy.root / "hello.py").read_text(encoding="utf-8")
+    go.touch()
+    snap = wait_run(client, cid, sent.json()["run"]["id"], timeout=20)
+    assert "not merge cleanly" in result_of(model, "t"), result_of(model, "t")
+    assert marked and held == {".venv": True, "web/node_modules": True}, held
+    argv = agy_app.record()["argv"]
+    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
+    assert sorted(given) == sorted(str(one.resolve()) for one in deps)
+
+    # Kept again: it leads nowhere. Discarded: gone, and the project's own folders are whole.
+    assert not any(os.path.lexists(copy.root / at) for at in held)
+    (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    gone = client.post(f"/api/merges/{card['id']}/reject")
+    assert gone.status_code == 200, gone.text
+    assert not copy.root.exists()
+    assert [(one / "a.js").read_text(encoding="utf-8") for one in deps] == ["dep", "dep"]
 
 
 def test_a_native_codex_copy_has_the_projects_dependency_folders_linked_in(
@@ -674,8 +770,7 @@ def test_a_reading_agy_below_an_agent_with_a_copy_reads_in_that_copy(
 ):
     # B-301: a reading agy for a role that only reads is no longer kept to the project (it was,
     # as a CLI not started in a copy - `only_in_project`): it reads its line's copy, as every
-    # agent that only reads does - the Coder's work so far - and, writing nothing, is not
-    # refused for the copy's linked dependency folders (`links_in_copy`).
+    # agent that only reads does - the Coder's work so far.
     (project_dir / "node_modules").mkdir()
     client, provider, _ = agy_app(
         [{"say": "It prints hi."}],
@@ -708,16 +803,6 @@ def test_a_reading_agy_below_an_agent_with_a_copy_reads_in_that_copy(
     assert "--dangerously-skip-permissions" not in seen["argv"]
 
 
-def test_a_copy_made_without_links_has_no_dependency_folders_at_all(tmp_path, project_dir):
-    """What needs them (a test run, a build) does not find them in such a copy."""
-    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
-    (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
-    made = copies.make(project_dir, tmp_path / "runtime", "a1", linked=False)
-    assert made.links == {} and not (made.root / "node_modules").exists()
-    assert (made.root / "hello.py").is_file()
-    assert copies.make(project_dir, tmp_path / "runtime", "a2").links  # as before otherwise
-
-
 def below_the_coder(client, project_dir):
     """A turn at full auto whose lead opens the scripted Coder, which opens the Helper."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -731,7 +816,7 @@ def below_the_coder(client, project_dir):
     return cid, run["id"]
 
 
-def test_native_agy_is_not_started_in_a_copy_with_linked_folders_that_another_agent_made(
+def test_native_agy_writes_nothing_through_the_links_of_a_copy_another_agent_made(
     agy_app,
     wait_run,
     project_dir,
@@ -768,10 +853,8 @@ def test_native_agy_is_not_started_in_a_copy_with_linked_folders_that_another_ag
     cid, run_id = below_the_coder(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=20)
     helper = agent(snap, "Helper")
-    assert helper["status"] == "failed" and "dependency folders" in helper["error"]
-    # true also where the copy is its own, made while it ran on another provider
-    assert "cannot work in this working copy" in helper["error"]
-    assert not agy_app.ran()
+    assert helper["status"] == "completed" and agy_app.ran(), helper["error"]
+    assert Path(agy_app.record()["cwd"]).name == copies.TREE  # (the Coder's)
     assert not (project_dir / "node_modules" / "pkg" / "evil.js").exists()
 
 

@@ -15,8 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN
+from app.agent import GIT_ON_BRANCH
 from app.agent.approvals_mixin import HELD_NOW
+from app.agent.words import linked_words
 from app.config import load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
@@ -134,7 +135,7 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     assert "the project's files are the ones in it: read and write those there" in seen["stdin"]
     assert "inside it" not in seen["stdin"].split("\n\n{")[0]
     assert "your own branch's worktree" in seen["stdin"]
-    assert LINKED_IN in seen["stdin"] and NOT_LINKED_IN not in seen["stdin"]
+    assert linked_words(True, True) in seen["stdin"]
     # the write in the worktree is no limit of KOLONİ's, nobody having been asked
     assert hooked(claude_app) == [None] and seen["asked"] == []
     # its work waits on its card: nothing of it in the project yet
@@ -813,8 +814,9 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
         f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["env"]["GIT_CONFIG_PARAMETERS"]
     )
     assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in told
-    # its worktree has none of the project's dependency folders, and it is not told it has
-    assert NOT_LINKED_IN in told and "shared with it" not in told
+    assert (
+        linked_words(True, False) in told and "--add-dir" not in seen["argv"]
+    )  # (the project has none here)
     # its work waits on its card: nothing of it in the project yet
     assert hello(project_dir) == "print('hi')\n"
     assert changes(snap) == [("hello.py", "in_copy", "cli")]

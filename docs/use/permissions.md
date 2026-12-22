@@ -427,9 +427,15 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
 - **What KOLONİ puts on record**: each tool before it runs, through a hook of KOLONİ's in the home it gives agy (a command's
   row says "not judged by KOLONİ: left to agy's own check"), and a change once agy reports it. The steps of a sub-agent of its own come the same way, but agy does not say how they ended:
   their rows say **"how it ended is not known"**. What a browser of its own does inside was not measured.
-- **Your tests may not run at Full auto**: on Windows a venv's `python.exe` did not start in agy's sandbox in 3 of 3 chats
-  ("Access is denied"; agy 1.6.2, 22 Dec 2026). agy may ask its own check to run one outside it. If your tests do not
-  run, use One session per agent or [Full access](#full-access).
+- **What its sandbox lets run at Full auto** (agy 1.6.2 on Windows, 22 Dec 2026): the project's own `.venv` ran, and so did
+  the installed Python, node and git. A sub-agent's copy has the project's `.venv` and `node_modules` linked in, and KOLONİ
+  opens those folders - your project's real ones - to agy's sandbox, so its commands run from them there too. Whether a
+  command of its can write there is **not measured**. If it can, a command such as `pip install` or `npm ci` in the
+  copy changes your real folder, and nobody reads that command first.
+  Another program outside the project may be refused ("Access is denied"), such as a virtual environment you keep
+  elsewhere. agy may ask its own check to run it outside the sandbox; else use One session per agent or [Full
+  access](#full-access). For the Orchestrator you can also add its folder as **read & write** in [the folder
+  button's panel](chat-and-canvas.md#the-folder-button) (not measured); a sub-agent in its copy is not given such folders.
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
   runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and a file outside the agent's own working copy. Of a tool that is no

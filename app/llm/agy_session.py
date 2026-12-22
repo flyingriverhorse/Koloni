@@ -49,7 +49,6 @@ class AgySessionClient(AgyClient):
     def __init__(self, executable=None, model=None, timeout: float = 900.0, **more):
         super().__init__(executable, model, timeout, reads=False, **more)
         self.asks = False
-        self.links_in_copy = True  # (KOLONİ's tools write there)
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
         """Always raises OwnStop: a session client runs a whole session, not one step."""

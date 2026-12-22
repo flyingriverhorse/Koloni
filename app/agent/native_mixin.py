@@ -18,7 +18,6 @@ from app.agent import asks_open
 from app.agent.cards import (
     _changes_nothing,
     _hands_back,
-    _links_in_copy,
     _needs_its_tools,
     _sandboxed,
 )
@@ -107,15 +106,6 @@ NATIVE_NEEDS_THE_TOOLS = (
     "The {role} role cannot work on {provider}: there the CLI uses its own tools, which "
     "write files and run commands, and this role is not allowed to do both. Give the role "
     "another model, or the write and command tools."
-)
-
-# A CLI that writes unasked, below an agent whose copy has the project's dependency folders
-# linked in (`_links_in_copy`).
-NO_LINKED_COPY = (
-    "{provider} cannot work in this working copy: it was made with the project's "
-    "dependency folders linked in, and what {provider} writes there would go into the "
-    "project's own unasked. Have the Orchestrator open a new agent for it, or switch it to reads "
-    "only on the Models page."
 )
 
 # The same report as Claude Code hands it back (`--json-schema`): only what a report is
@@ -329,8 +319,7 @@ class NativeMixin:
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
         """Run an agent that is a CLI working with its own tools for one turn: ("completed", None),
-        or ("failed", why) where it cannot start (a working copy made with the project's dependency
-        folders linked in, which this CLI may not work in). A CLI that asks KOLONİ for leave before
+        or ("failed", why) where it cannot start. A CLI that asks KOLONİ for leave before
         a tool of its own acts (`asks`) is answered request by request, held to its role's limits
         (`_approve`); what it does without asking (what its own settings allow) is recorded, not
         held. One that only reads runs for every role. KOLONİ writes down what the CLI does (a look
@@ -402,10 +391,6 @@ class NativeMixin:
         if owner and can_change_things(ctx.tools):
             await self._working_copy(ctx, owner)
         copy = self._copy_of(ctx)
-        if copy is not None and copy.links and not _links_in_copy(ctx.model):
-            # The copy of an agent above it, made with the project's dependency folders
-            # linked in: what it writes there would go into the project's own, unasked.
-            return "failed", NO_LINKED_COPY.format(provider=who)
         assert ctx.root is not None  # (`_native_refused` turned away one with no folder)
         # A CLI in a part (`ctx.part`) starts at the root all the same, told in
         # its instructions to work in the part (`project_map.told`); KOLONİ's run_command over

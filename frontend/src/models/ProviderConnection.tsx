@@ -472,8 +472,7 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
           push are its own. KOLONİ records each tool before it runs, through a hook in that home; a run without the hook
           is stopped, and so is Full auto on an agy that has no check of its own (1.5.18 had none here, 1.6.2 has). What
           its check refuses says so on its row, and agy is told to go on without it: ask again in your own words. A
-          read-only role stays read-only. {NATIVE_COPY} The project&apos;s dependency folders (node_modules, .venv) are
-          not in that copy. {AGY_TOOLS}
+          read-only role stays read-only. {NATIVE_COPY} {AGY_TOOLS}
         </p>
       )}
     </>

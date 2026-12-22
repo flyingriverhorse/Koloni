@@ -4,6 +4,7 @@ work still waiting (`waiting_line`), and why take_in leaves a piece on its card 
 Plain data in, text out: the records are read where they are kept (`take_in_mixin`) - but for what a
 take_in of a name nothing waits under is told (`nothing_in`)."""
 
+import contextlib
 import hashlib
 import itertools
 import os
@@ -764,6 +765,17 @@ def _unsaved_names(tree: Path) -> list[str]:
         return ["?"]
     found = out.decode("utf-8", "surrogateescape").split("\0")
     return sorted(entry[3:] for entry in found if len(entry) > 3)
+
+
+def clashes_now(copy: copies.Copy, card: dict) -> bool:
+    """Whether a waiting branch clashes with the one its card (`Merge.branch`) was made for, looked
+    at now as take_in does: the card may be from before another agent's work went in. Where the
+    project is on another branch, or git does not say, the card's word stands."""
+    with contextlib.suppress(git.Refused):
+        look = git.branch_look(copy.project, copy.branch or "", copy.start, copy.snapshot_sha)
+        if look["into"] == card.get("into"):
+            return bool(look["conflicts"])
+    return bool(card.get("conflicts"))
 
 
 def unsaved_work(copy: copies.Copy) -> str | None:

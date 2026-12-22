@@ -76,6 +76,7 @@ from app.llm.model_client import ModelUnavailable, OwnStop, StepResult
 from app.llm.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem
 from app.llm.model_session import SERVER, CallTool, SessionResult, ToolServer, bridge_file
 from app.teams.roles import BACKLOG
+from app.workspace import copies
 
 # The one tool its hook calls on its door (`agy_hook`): never one an agent is offered.
 DOOR_TOOL = {
@@ -347,9 +348,6 @@ class AgyClient(CodexNativeClient):
         # with KOLONİ's write tools over its bridge. Natively it writes, asked by its
         # hook, in its own copy: left as it is.
         self.starts_read_only = reads
-        # Nothing asks before it writes, and nothing is told of a write through a link:
-        # the project's dependency folders are not linked into its copy.
-        self.links_in_copy = reads
 
     def _inherited(self, pass_env: str | None = None) -> dict[str, str]:
         # Nothing of the user's own Gemini or Antigravity set-up reaches it (reading too),
@@ -462,9 +460,7 @@ class AgyClient(CodexNativeClient):
         """Run agy in the project; natively its hook tells KOLONİ of each tool before it runs,
         reading ones included, and its own mode at `level` decides (`agy_own`). Started reading only
         (`reads`), no hook: its reading tools (web too) run unasked."""
-        # shortcut: agy is not given `also` - no folder option of its is known (not tried against
-        # the real CLI); it starts in the project alone. Give them once one is. Nor `skills`
-        # as its own (nor `skills_told`): they are in its instructions.
+        # Nor `skills` as its own (nor `skills_told`): they are in its instructions.
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
         # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
         env = {**self._inherited(pass_env), **(planted or {})}
@@ -480,6 +476,16 @@ class AgyClient(CodexNativeClient):
         mode = agy_own.flags(level) if self.own_check else ()
         free = level == FULL_ACCESS  # (as it was started: the chat may be lowered while it works)
         own = agy_own.Refusals() if mode and not free else None
+        if own is not None:
+            # Its commands' sandbox reaches these beside `root` (1.6.2: a program in a copy's
+            # linked .venv runs only so; a write beside that folder is still refused). Of the links
+            # only those to a folder that is itself so named: a `.venv` that leads to `src` or to
+            # the project's root would open that; a knowledge's kept code is `.koloni`'s.
+            # shortcut: measured for a .venv alone - neither a write into a folder so given nor
+            # one of the chat's was; look at both on the real CLI if one is ever refused.
+            own_named = [one for one in linked if Path(one).name.casefold() in copies.LINKED]
+            for folder in (*own_named, *also):
+                mode += ("--add-dir", folder)
         hooked = None if self.reads else _Hooked(own)
 
         def answer(decision: str, reason: str = "") -> tuple[bool, str]:

@@ -232,7 +232,6 @@ class LivingMixin:
         ctx: Ctx,
         owner: str,
         name: str,
-        linked: bool,
         left: dict | None,
         why: str,
         short: str = "",
@@ -250,9 +249,7 @@ class LivingMixin:
         no, own = gone, own_branch(known.name or known.role, owner)
         if left or short not in ("", own):  # (once more, on a branch of its own)
             try:
-                made = copies.make_branch(
-                    Path(known.folder), self.settings.runtime_root, name, own, linked
-                )
+                made = copies.make_branch(Path(known.folder), self.settings.runtime_root, name, own)
             except (git.Refused, copies.TooBig) as exc:
                 no = str(exc).partition(": ")[0] or NO_PLACE_WHY["too_big"]
             else:

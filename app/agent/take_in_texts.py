@@ -242,6 +242,13 @@ NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call ta
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
+# Told an agent that goes on in a branch that clashes while it holds what is not committed:
+# KOLONİ merges nothing over that (`_bring_up`).
+COMMIT_FIRST = (
+    "Your branch {branch} does not merge cleanly into the project's {into}, and your working copy "
+    "holds changes not committed, so KOLONİ brought nothing in: commit them, then bring your "
+    "branch up to date (git merge {into})."
+)
 CONFLICTED = (
     "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
     "then take it in"
