@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError, api as client } from '../api/client'
@@ -383,6 +383,22 @@ test('each way of running says what it does: Copilot in a home of its own, a sig
   expect(screen.getByRole('note')).toHaveTextContent(/^Native: Codex works with its own shell and patch tool/)
 })
 
+test.each([
+  ['claude_cli', 'Claude Code’s own check decides', 'KOLONİ sees each step first'],
+  ['codex_cli', 'Codex’s own sandbox and review decide', 'KOLONİ sees a step only after it ran'],
+  ['copilot_cli', 'KOLONİ’s judge still looks', 'Copilot asks KOLONİ before'],
+] as const)('%s: both ways are said under How it runs, the chosen one marked', async (kind, decides, sees) => {
+  const cli = provider({ id: 'p5', name: 'One', kind, base_url: null, mode: 'session' })
+  render(<ModelsPage providers={[cli, provider({})]} {...handlers()} />)
+  await open('One', 'Connection')
+  const ways = screen.getByRole('group', { name: 'What each way does' })
+  expect(screen.getByLabelText('How it runs')).toHaveAttribute('aria-describedby', ways.id)
+  for (const said of ['Works with KOLONİ’s tools', decides, sees]) expect(ways).toHaveTextContent(said)
+  expect(within(ways).getByText(/\(chosen\)$/)).toHaveTextContent(/^One session per agent/)
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
+  expect(within(ways).getByText(/\(chosen\)$/)).toHaveTextContent('Native (chosen)')
+})
+
 test('a Qoder provider from before says why it stays off and can only be deleted; none is offered', async () => {
   const h = handlers()
   const why = 'Qoder is no longer supported (0.1.8): KOLONİ does not run it any more.'
@@ -458,11 +474,11 @@ test('Codex can run natively, on its own sandbox and review: the page says plain
   await open('Codex', 'Connection')
   expect(screen.getByLabelText('How it runs')).toHaveValue('session')
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
-  const warning = screen.getByRole('note')
+  const warning = screen.getByRole('group', { name: 'What each way does' })
   // (0.2.1; before, since slice 89a, it asked KOLONİ before each command and patch at any level.)
   expect(warning).toHaveTextContent('KOLONİ sees a step only after it ran')
   expect(warning).toHaveTextContent('no wall')
-  expect(warning).toHaveTextContent('there is no sandbox and no review, but Codex asks KOLONİ before its commands')
+  expect(warning).toHaveTextContent('no sandbox and no review, but Codex asks KOLONİ before its commands')
   expect(warning).toHaveTextContent('may run unasked')
   expect(warning).not.toHaveTextContent('at any permission level')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))

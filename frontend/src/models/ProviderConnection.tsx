@@ -9,6 +9,7 @@ import { factsText, levelsKnown, namedLevel, takesOf } from './levels'
 import type { GuideRow } from './ModelRow'
 import type { CopilotOptions, ListedModel, Mode, Props as PageProps, ProviderKind, SignIn } from './ModelsPage'
 import { newWay } from './ModelsPage'
+import { WaysCompared } from './WaysCompared'
 import { Choices, isExperimental } from './experimental'
 import { LogIn, RunIt } from './RunIt'
 
@@ -26,14 +27,6 @@ const MODE_LABEL: Record<Mode, string> = {
   native: 'Native: its own tools, in the project',
   reads: 'Reads with its own tools; started without leave to write or run',
 }
-// Who decides on each CLI's own tools, natively: its own check (Claude Code: `app.llm.own_check`; Codex:
-// `app.llm.codex_own`), or KOLONİ, asked first (89c Copilot; agy through its hook).
-const NATIVE_ASKS: Partial<Record<ProviderKind, string>> = {
-  claude_cli: 'checked by Claude Code’s own check, not KOLONİ’s judge',
-  agy_cli: 'asks before every tool it uses',
-  codex_cli: 'checked by Codex’s own sandbox and review, not KOLONİ’s judge',
-  copilot_cli: 'asks before each command, write and read',
-}
 // KOLONİ's tools in either way, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
 const AGY_TOOLS =
   'From agy 1.4.9 on, KOLONİ’s tools reach it through KOLONİ’s tool server in its home, so it can open sub-agents, ask you questions, write notes and use the project’s memory. An older agy runs the old way, without them: it takes a task, works and reports.'
@@ -43,8 +36,9 @@ const NATIVE_COPY =
   'A sub-agent works in a copy of the project of its own, and what it changed is taken into the project when it is done; the Orchestrator works in the project folder itself.'
 const modeLabel = (kind: ProviderKind, mode: Mode, server: boolean) => {
   const usual = mode === (newWay(kind, server) ?? 'session') ? ' (recommended)' : ''
-  const asks = mode === 'native' && NATIVE_ASKS[kind]
-  return `${MODE_LABEL[mode]}${usual}${asks ? `; ${asks}` : ''}`
+  // (agy has no comparison under the select: said here. The others': `WaysCompared`.)
+  const asks = mode === 'native' && kind === 'agy_cli' ? '; asks before every tool it uses' : ''
+  return `${MODE_LABEL[mode]}${usual}${asks}`
 }
 
 type Setter<T> = (value: T) => void
@@ -143,6 +137,7 @@ export function CliFields(props: CliProps) {
             id="provider-mode"
             className="input"
             value={runs ?? ''}
+            aria-describedby="provider-ways"
             onChange={e => setMode(e.target.value as Mode)}
           >
             <Choices
@@ -154,6 +149,7 @@ export function CliFields(props: CliProps) {
               apart={mode => kind !== 'agy_cli' && isExperimental(kind, mode)}
             />
           </select>
+          <WaysCompared id="provider-ways" kind={kind} runs={runs} />
         </div>
       )}
       {/* Said before it is added; its card says it after (`CardReading`). */}
@@ -403,27 +399,19 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Claude Code works with its own file and shell tools, its own sub-agents and the project's own .claude
           settings. Skills, commands, your personal plugins, hooks and MCP servers come in only with “Use my own Claude
-          Code setup” on. Claude Code’s own check decides on its own tools: its auto mode in a Full auto chat (a check
-          by a model of Claude’s, no wall), none in a Full access chat. KOLONİ’s judge does not look at them and no card
-          asks you: its reads of secret files, its work outside the project and its own git push are its own. KOLONİ
-          records each tool, and refuses only what reaches KOLONİ’s own data and records, or what the role may not do.
-          What its check refuses says so on its row: ask again in your own words. A read-only role stays read-only.{' '}
-          {NATIVE_COPY}
+          Code setup” on. No card asks you: its reads of secret files, its work outside the project and its own git push
+          are its own. KOLONİ records each tool. What its check refuses says so on its row: ask again in your own words.
+          A read-only role stays read-only. {NATIVE_COPY}
         </p>
       )}
       <AgyNotes agy={agy} runs={runs} />
       {runs === 'native' && kind === 'codex_cli' && (
         <p role="note" className="composer-warning provider-note">
           Native: Codex works with its own shell and patch tool; your own Codex skills and MCP servers are switched off.{' '}
-          {NATIVE_COPY} KOLONİ’s judge does not look at its own tools and no card asks you. In a Full auto chat Codex’s
-          own sandbox holds them (no wall: a write outside got past it once here, on Windows), and what asks to leave it
-          is decided by Codex’s own review, a check by a model. KOLONİ sees a step only after it ran: its own limits
-          (its data, its code, stopping it) are told to Codex, not enforced. In a Full access chat there is no sandbox
-          and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run
-          unasked), and KOLONİ refuses only what reaches its own data and code, or what the role may not do. A role that
-          only reads runs in Codex’s read-only sandbox. Each step’s row says who looked, and why Codex’s review refused
-          one: ask again in your own words. Its git push is its own. It reads files by running commands, so its role has
-          to be allowed to write and run them. It can open sub-agents and ask you questions through KOLONİ.
+          {NATIVE_COPY} No card asks you. A role that only reads runs in Codex’s read-only sandbox. Each step’s row says
+          who looked, and why Codex’s review refused one: ask again in your own words. Its git push is its own. It reads
+          files by running commands, so its role has to be allowed to write and run them. It can open sub-agents and ask
+          you questions through KOLONİ.
         </p>
       )}
       {runs === 'native' && kind === 'copilot_cli' && (

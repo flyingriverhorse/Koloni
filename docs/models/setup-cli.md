@@ -48,6 +48,18 @@ the provider's **How it runs**, then **Save**. Know what Native gives up: the CL
 tools, not KOLONİ's judge. Codex's above all: at Full auto KOLONİ's own limits are told to it, not enforced, and
 KOLONİ sees a step only after it ran ([Codex's own check](../use/permissions.md#codexs-own-check)).
 
+Under **How it runs** the Models page says both ways side by side:
+
+| Way | Whose tools | Who looks at Full auto | Who looks at Full access |
+|---|---|---|---|
+| One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
+| Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
+| Codex, Native | Its own | Codex's own sandbox (no wall) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
+| Copilot, Native | Its own | KOLONİ's judge: Copilot asks KOLONİ before its commands, writes and reads | No judge; KOLONİ's own limits still hold |
+
+A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts
+with** says.
+
 - **One session per agent** and **One run per model step** use KOLONİ's tools and cards, with the CLI's
   own tools off. Where KOLONİ asks Codex with no tools at all - a judge's question, a knowledge guide's
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only

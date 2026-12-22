@@ -273,35 +273,11 @@ test('a real run of a CLI that did not name its model says so instead of a made-
 test('each CLI says what running natively gives and takes', async () => {
   render(<ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />)
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-  expect(screen.getByText(/Claude Code’s own check decides on its own tools/)).toBeInTheDocument()
-  expect(screen.getByText(/KOLONİ’s judge does not look at them and no card\s+asks you/)).toBeInTheDocument()
+  expect(screen.getByText(/Claude Code’s own check decides.*not KOLONİ’s judge/)).toBeInTheDocument()
+  expect(screen.getByText(/No card asks you: its reads of secret files/)).toBeInTheDocument()
   expect(screen.queryByText(/only runs when the permission level is Full\s+auto/)).not.toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
-  expect(screen.queryByText(/own check decides/)).not.toBeInTheDocument()
-})
-
-test('the "How it runs" line itself says who checks each native CLI, or what it asks before', async () => {
-  const checked =
-    'Native: its own tools, in the project (recommended); checked by Claude Code’s own check, not KOLONİ’s judge'
-  const { unmount } = render(
-    <ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />,
-  )
-  const options = () => Array.from(screen.getByLabelText<HTMLSelectElement>('How it runs').options).map(o => o.text)
-  expect(options().at(-1)).toBe(checked)
-  expect(screen.getByLabelText('How it runs')).toHaveDisplayValue(checked)
-  unmount()
-  // (Codex is on its own check too, 0.2.1; Copilot asks KOLONİ, B-43)
-  const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
-  for (const [other, said] of [
-    [codex, '(recommended); checked by Codex’s own sandbox and review, not KOLONİ’s judge'],
-    [copilot, '; asks before each command, write and read'],
-  ] as const) {
-    const shown = render(
-      <ModelsPage providers={[provider({ ...other, mode: 'native' }), provider({})]} picked={other.id} {...handlers} />,
-    )
-    expect(options().at(-1)).toBe(`Native: its own tools, in the project${said.startsWith(';') ? '' : ' '}${said}`)
-    shown.unmount()
-  }
+  expect(screen.queryByText(/No card asks you/)).not.toBeInTheDocument()
 })
 
 test('a Copilot test on a GitHub account says its sign-in was asked, not that it was not checked', async () => {

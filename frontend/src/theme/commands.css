@@ -3144,6 +3144,29 @@ fieldset.choice > label .choice-note {
   line-height: 1.5;
 }
 
+/* How it runs: a session and Native side by side, one under the other where the window is narrow. */
+.ways-each {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.way {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.way[data-chosen] {
+  border-color: var(--accent);
+}
+
+.ways p {
+  margin: 4px 0 0;
+}
+
 /* A command of two lines (cmd.exe's) is shown as two. */
 .provider-note code {
   white-space: pre-wrap;

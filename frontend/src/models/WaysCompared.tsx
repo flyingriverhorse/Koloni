@@ -1,0 +1,56 @@
+import type { Mode, ProviderKind } from './ModelsPage'
+
+const SESSION = [
+  'Works with KOLONİ’s tools; the CLI’s own are off.',
+  'Full auto: KOLONİ’s judge, while it is on, looks at risky steps.',
+  'Full access: no judge; KOLONİ’s own limits still hold.',
+]
+
+// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `AgentRunner._approve`.
+const NATIVE: Partial<Record<ProviderKind, string[]>> = {
+  claude_cli: [
+    'Works with its own tools.',
+    'Full auto: Claude Code’s own check decides (its auto mode: a check by a model of Claude’s, no wall), not KOLONİ’s judge. KOLONİ sees each step first and refuses only what reaches its own data and records, or what the role may not do.',
+    'Full access: no check but those limits.',
+  ],
+  codex_cli: [
+    'Works with its own tools.',
+    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows). KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it) are told to Codex, not enforced.',
+    'Full access: no sandbox and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run unasked), and KOLONİ refuses only those limits, or what the role may not do.',
+  ],
+  copilot_cli: [
+    'Works with its own tools.',
+    'Full auto: KOLONİ’s judge still looks: Copilot asks KOLONİ before its commands, writes and reads. What it does unasked is marked on the record.',
+    'Full access: no judge; KOLONİ’s own limits still hold.',
+  ],
+}
+
+/** Under How it runs: a session and Native side by side, so they are compared before one is chosen. Nothing for a
+ *  kind that does not offer both. */
+export function WaysCompared({ id, kind, runs }: { id: string; kind: ProviderKind; runs: Mode | null }) {
+  const native = NATIVE[kind]
+  if (!native) return null
+  const ways: [string, string[], boolean][] = [
+    [
+      kind === 'claude_cli' ? 'One session per agent, or one run per model step' : 'One session per agent',
+      SESSION,
+      runs !== 'native',
+    ],
+    ['Native', native, runs === 'native'],
+  ]
+  return (
+    <div id={id} role="group" aria-label="What each way does" className="ways provider-note">
+      <div className="ways-each">
+        {ways.map(([name, lines, chosen]) => (
+          <div key={name} className="way" data-chosen={chosen || undefined}>
+            <b>{chosen ? `${name} (chosen)` : name}</b>
+            {lines.map(line => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p>A chat’s level is changed in its own menu; a new chat starts as Settings › How agents work › “A new chat starts with” says.</p>
+    </div>
+  )
+}

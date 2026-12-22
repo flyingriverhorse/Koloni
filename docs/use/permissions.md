@@ -255,6 +255,8 @@ still wait for you:
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
+Which way a CLI runs decides who looks at its steps: [the two ways side by side](../models/setup-cli.md#how-it-runs).
+
 ## Claude Code run Native: its own check { #claude-codes-own-check }
 
 An agent on Claude Code run **Native** works with Claude Code's own tools, and since 0.2.1 **Claude Code's own check
