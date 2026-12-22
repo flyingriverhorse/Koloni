@@ -77,8 +77,8 @@ Click a role to open its panel. It has four tabs:
   diagram pictures you switch off for everyone on the [Tools page](../tools/built-in.md); any other tile
   (**Run commands**, **Write files**) you untick on each role that should not have it. A role an agent makes
   (`create_role`) gets no tool its maker's role lacks - but an expert it makes gets **Ask questions**, **Look up**
-  and **Learn** all the same. Tools marked
-  "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
+  and **Learn** all the same. No tile waits for your yes: what leaves the
+  ordinary goes to Full auto's judge ([Permission levels](../use/permissions.md)). Below, the MCP servers and skills the
   role has; you change those on the Tools page.
   Two Memory tiles work only for a role that uses a knowledge here (its **Knowledge** tab): **Look up**
   ("in its knowledge's pages": a question looked up in the pages of the knowledge it uses) and **Learn**
@@ -169,13 +169,11 @@ Click a role to open its panel. It has four tabs:
   one of the answer's sub-agents nor toward a role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
   Not for the Orchestrator. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside
-  it. It has its role's own tools only, each asked about as its agent's are (a card where your level
-  says so): none of KOLONİ's tools, which are its agent's, and no sub-agent of its own. In Copilot it
+  it. It has its role's own tools only, each held as its agent's own tools are: none of KOLONİ's tools, which are its agent's, and no sub-agent of its own. In Copilot it
   runs on the agent's own model; Copilot is given only these roles, none of its built-in sub-agents, and
   opens one only while it waits for it - one it asks to open in the background, by another name, or
-  with a model, level or anything else of its own choosing, is refused. Where Settings › How agents
-  work › **Opening a sub-agent** is **Always ask**, Copilot is given none of these roles: each opens as an
-  agent of KOLONİ's, on its card.
+  with a model, level or anything else of its own choosing, is refused. Nothing asks you before one opens
+  (0.2.1), as for a sub-agent KOLONİ opens.
 - **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web** (search, requests, read
   pages), or
   **Pick tools one by one**.

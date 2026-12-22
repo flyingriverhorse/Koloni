@@ -32,26 +32,24 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
 /** Where a switchable tool no role's tile lists goes: with the tools it reads after. */
 const GROUP_OF: Record<string, string> = { read_attachment: 'Files', recall_output: 'Commands' }
 
-/** A row of the tab: a role's tile, or a switchable tool no tile lists (`RoleTool.asks`: neither asks). */
+/** A row of the tab: a role's tile, or a switchable tool no tile lists. */
 interface Row {
   name: string
   label: string
   line: string
-  asks: boolean
 }
 
 /** Each group's rows, as a role's Tools tab has them, the switchable ones no tile lists among them - or in "Other". */
 function groupsOf(tools: BuiltinTool[]): [string, Row[]][] {
   const extra = tools.filter(tool => !ROLE_TOOLS.some(one => one.name === tool.name))
   const rows = (group: string): Row[] => [
-    ...ROLE_TOOLS.filter(tool => tool.group === group).map(tool => ({ ...tool, asks: !!tool.asks })),
+    ...ROLE_TOOLS.filter(tool => tool.group === group),
     ...extra
       .filter(tool => (GROUP_OF[tool.name] ?? 'Other') === group)
       .map(tool => ({
         name: tool.name,
         label: BUILT_IN[tool.name]?.label ?? tool.name,
         line: BUILT_IN[tool.name]?.line ?? '',
-        asks: false,
       })),
   ]
   return [...TOOL_GROUPS, 'Other'].map(group => [group, rows(group)] as [string, Row[]]).filter(([, of]) => of.length)
@@ -94,7 +92,7 @@ export function BuiltIn({
               const line = (switched && BUILT_IN[row.name]?.line) || row.line
               return (
                 <div key={row.name} className="tools-tool">
-                  <Cell {...runsCell(builtinRuns(row.asks, switched?.on ?? true))} />
+                  <Cell {...runsCell(builtinRuns(switched?.on ?? true))} />
                   <span className="tools-tool-text">
                     {switched ? <label htmlFor={`builtin-${row.name}`}>{row.label}</label> : row.label}
                     <span id={`builtin-${row.name}-line`} className="choice-note">

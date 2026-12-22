@@ -88,7 +88,6 @@ const APP = new Set([
   'full_auto_judge',
   'when_away',
   'away_minutes',
-  'spawn_approval',
   'longest_command',
   'hide_secrets',
   'canary',
@@ -141,7 +140,6 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
 const APP_DEFAULTS = {
   longest_command: 0,
   canary: true,
-  spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
@@ -285,17 +283,16 @@ export async function say(page: Page, message: string, answer: string | RegExp) 
   await expect(page.getByRole('region', { name: 'Chat' }).getByText(answer).last()).toBeVisible({ timeout: 20_000 })
 }
 
-/** Each sub-agent asked about before it opens (Settings › When you're asked › Opening a sub-agent: Always ask), as
- *  the specs that wait on an agent's card rely on; the next `openFreshConversation` puts it back. */
-export const askBeforeOpening = (page: Page, root = PROJECT_DIR) => setProject(page, { spawn_approval: 'always' }, root)
-
 /** The chat's permission level, chosen in its menu by the comb's button under the message box (0.1.5). */
-export async function level(page: Page, mode: 'full_auto') {
+export async function level(page: Page, mode: 'full_auto' | 'full_access') {
   const chat = page.getByRole('region', { name: 'Chat' })
-  const name = { full_auto: 'Full auto' }[mode]
+  const name = { full_auto: 'Full auto', full_access: 'Full access' }[mode]
   await chat.getByRole('button', { name: /^Permission level:/ }).click()
   // (It is checked once the server has the level, as the button then says.)
   await chat.getByRole('dialog', { name: 'Permission level' }).getByRole('menuitemradio', { name }).click()
+  // (Full access the first time in this browser: its one-time confirm)
+  const confirm = chat.getByRole('alertdialog').getByRole('button', { name: 'Use Full access' })
+  if (mode === 'full_access') await confirm.click({ timeout: 3000 }).catch(() => {}) // (asked before: none)
   await page.keyboard.press('Escape')
   await expect(chat.getByRole('button', { name: `Permission level: ${name}` })).toBeVisible()
 }
@@ -608,3 +605,22 @@ export const underCards = (page: Page) =>
       },
     )
   })
+
+/** Answers the Orchestrator's own question in `scope` (its card in the chat, or Ready for you's row of it): the e2e
+ * fake's "flip the agents file" asks "Change .github/AGENTS.md?" before it writes, and its turn waits for the answer -
+ * how a spec holds a turn at work since 0.2.1's k-yol-kartsiz, where KOLONİ's own file tools wait on no card. */
+export async function answerAsk(scope: Locator, choice = 'Leave it') {
+  const card = scope.getByRole('form', { name: 'Orchestrator asks' })
+  await card.getByRole('radio', { name: choice }).check()
+  await card.getByRole('button', { name: 'Submit' }).click()
+}
+
+/** Opens Workspace at the change of the open chat's last answer, as a user does once it is over: the answer's
+ * "details ▸", then "View changes" - which opens Workspace at that file (never closes it, as its button would if it had
+ * just opened by itself). (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
+export async function viewChanges(page: Page) {
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 20_000 })
+  await chat.getByRole('button', { name: 'details ▸' }).last().click()
+  await chat.getByRole('button', { name: 'View changes' }).last().click()
+}

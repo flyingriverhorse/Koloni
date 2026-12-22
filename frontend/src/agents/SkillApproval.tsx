@@ -1,8 +1,5 @@
-import { useState } from 'react'
-import type { PendingSkill, SkillFound, SkillPreview } from '../api/types'
+import type { SkillFound, SkillPreview } from '../api/types'
 import { Seen } from '../tools/PackageLook'
-import { titleOf } from './agentStatus'
-import { DecisionCard, type SpawnDecision } from './SpawnApproval'
 
 /** A size in bytes the way a person reads it. */
 const sizeText = (bytes: number) =>
@@ -167,39 +164,5 @@ export function SkillShown({ skill }: { skill: SkillPreview }) {
       )}
       <SkillText skill={skill} />
     </>
-  )
-}
-
-interface Props {
-  skill: PendingSkill
-  /** Yes with `ask_scripts`: added, without leave for its scripts. */
-  onDecide: (decision: SpawnDecision, scope?: 'ask_scripts') => Promise<void>
-}
-
-/** Asks before a skill an agent proposed is added: its text, files, size, licence, scripts and the roles it goes to. */
-export function SkillApproval({ skill, onDecide }: Props) {
-  const [unasked, setUnasked] = useState(true)
-  return (
-    <DecisionCard
-      kicker="Add this skill?"
-      approve="Add skill"
-      onDecide={decision => onDecide(decision, decision === 'approve' && !unasked ? 'ask_scripts' : undefined)}
-    >
-      <SkillShown skill={skill} />
-      <ScriptsLeave
-        id={`skill-leave-${skill.tool_call_id}`}
-        skill={skill}
-        texts={skill.script_texts}
-        checked={unasked}
-        onChange={setUnasked}
-      />
-      <div className="muted cmd-approval-note">
-        {skill.roles.length > 0
-          ? `Given to: ${skill.roles.map(name => titleOf(name)).join(', ')}.`
-          : 'Given to no role yet.'}{' '}
-        Its text is what their agents are told: a skill from elsewhere can steer them. A copy is kept; nothing is
-        copied, nor downloaded beyond what is shown here, before you say yes.
-      </div>
-    </DecisionCard>
   )
 }

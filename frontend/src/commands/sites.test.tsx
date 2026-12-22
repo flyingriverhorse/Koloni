@@ -21,7 +21,7 @@ test('K-tarayici-disari A3: a site is added by hand in the chat’s rules, marke
     .fn()
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce({ detail: 'https://printer: printer is on this machine or its network' })
-  render(<AllowList rules={[]} web={[]} onRemove={vi.fn()} onAllowHost={vi.fn()} onAllowSite={onAllowSite} />)
+  render(<AllowList web={[]} onAllowSite={onAllowSite} />)
   const host = screen.getByLabelText('Allow a site')
   expect(screen.getByRole('button', { name: 'Allow site' })).toBeDisabled()
   await userEvent.type(host, ' docs.test ')

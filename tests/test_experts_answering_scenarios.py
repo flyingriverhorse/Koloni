@@ -65,7 +65,6 @@ def test_an_expert_searches_while_answering_only_where_the_user_switched_it_on(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder ask the Pay expert",
     )
     snap = wait_run(client, cid, run_id)
@@ -93,7 +92,6 @@ def test_an_expert_asked_by_message_may_learn_while_answering(
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder ask the Pay expert",
     )
     snap = wait_run(client, cid, run_id)
@@ -123,7 +121,6 @@ def test_at_full_auto_the_search_is_not_asked_and_add_this_to_the_guide_is_its_c
         client,
         project_dir,
         mode="full_auto",
-        spawn_approval="never",
         content="have the Coder ask the Pay expert",
     )
     snap = wait_run(client, cid, run_id, timeout=10)
@@ -165,9 +162,7 @@ def test_it_searches_where_search_is_on_whatever_its_opener_has(
         off = client.put("/api/builtin-tools/web_search", json={"on": False}, headers=OWN)
         assert off.status_code == 200
     expert(client, project_dir, SEARCHING)
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     wait_run(client, cid, run_id)
     offered = offered_to(model, "Pay expert")
     assert ("web_search" in offered) is not search_off, offered
@@ -206,9 +201,7 @@ def test_not_searching_an_expert_asks_to_allow_a_search_with_its_ask_user_tile(
         f"/api/roles/{role['id']}", json={"tools": [*role["tools"], "ask_user"]}, headers=OWN
     )
     assert ticked.status_code == 200, ticked.text
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="ask the Pay expert")
     snap = wait_run(client, cid, run_id)
     (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
     assert said == LEAD_ANSWER.format(answer='"No."') and snap["questions"] == []

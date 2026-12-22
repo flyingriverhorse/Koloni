@@ -5,7 +5,6 @@ import { QuestionCard } from '../agents/QuestionCard'
 import type { InjectionWarning as Found, Merge } from '../api/types'
 import { MergeCard } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
-import { WebApproval } from '../commands/WebApproval'
 import { OutsideApproval } from '../commands/OutsideApproval'
 import { ReadyPage } from '../ready/ReadyViews'
 import { useReady } from '../ready/useReady'
@@ -122,7 +121,7 @@ test('an agent’s own question that starts like KOLONİ’s Ready for you card 
   })
   // (not counted as a copy to take in, nor a decision: a question)
   expect(waitingOf(state).map(row => row.kind)).toEqual(['question'])
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
+  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Ready for you: take my work in?')).toHaveClass('cmd-approval-kicker')
   expect(screen.getByText('The agent asks')).toBeInTheDocument()
   expect(screen.queryByText(/Teams' work is ready/)).not.toBeInTheDocument()
@@ -156,9 +155,9 @@ test('a path outside the project asks with a question for a title, and its no is
   expect(screen.queryByRole('button', { name: 'Deny' })).not.toBeInTheDocument()
   // (how far a yes reaches stays in sight)
   expect(folded(/lets this conversation read there from now on/)).toBeNull()
-  // (0.1.12: at Full auto a plain read is the judge's; a change is asked, a secret outside never opened)
-  expect(screen.getByText(/at Full auto, while you watch, a plain read is the judge's/)).toHaveTextContent(
-    /a change outside is always asked, and a secret file there is never opened/,
+  // (0.2.1's k-yol-kartsiz: the card is a CLI's own tools'; KOLONİ's own ask Full auto's judge)
+  expect(screen.getByText(/KOLONİ’s own file tools ask Full auto’s judge/)).toHaveTextContent(
+    /A CLI’s own tools ask you here for a path outside the project/,
   )
 })
 
@@ -209,25 +208,21 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
         name="Coder"
       />
       <DecidedForYou state={decided} />
-      <WebApproval
-        request={{
-          ...{ id: 'w', run_id: 'r', agent_id: 'r', tool_call_id: 't', kind: 'search', method: null },
-          ...{ target: 'python docs', host: null, headers: [], body_chars: null, status: 'proposed' },
-          ...{ created_at: 't', decided_at: null },
-        }}
+      <OutsideApproval
+        call={toolCall('t', 'r', 'read_file', 'pending', '{"path":"C:/notes/a.md"}', { outside_folder: 'C:\\notes' })}
+        who="Coder"
         onDecide={vi.fn()}
       />
     </>,
   )
   for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
     expect(card(title)).toHaveClass('card-tell')
-  expect(card('Search the web?')).not.toHaveClass('card-tell')
+  expect(card('Read outside the project?')).not.toHaveClass('card-tell')
 })
 
 const on = {
   onOpenChange: vi.fn(),
   onDecide: vi.fn(),
-  onDecideWeb: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),
@@ -262,7 +257,7 @@ test('Ready for you in three parts: what needs your answer, what is ready to tak
   useApp.setState({
     board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 1 },
   })
-  render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} known={{ roles: [], providers: [] }} />)
+  render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} />)
   const needs = screen.getByRole('region', { name: 'Needs your answer' })
   expect(within(needs).getByText('Which greeting?')).toBeInTheDocument()
   // (0.2.1: an old chat's command still "proposed" is no card here)

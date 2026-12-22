@@ -370,7 +370,7 @@ def test_a_lead_that_skips_folder_for_a_task_naming_a_part_is_told_so(
                 "Coder": [text("did it")],
             }
         )
-        cid, rid = begin(client, root, mode="full_auto", spawn_approval="never")
+        cid, rid = begin(client, root, mode="full_auto")
         ((_status, result),) = calls(wait_run(client, cid, rid), "Lead", "spawn_agent")
         return result
 

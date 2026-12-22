@@ -12,7 +12,6 @@ from app.shell import commands
 from app.workspace import project_map
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import LineJudge, judge_on
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, git_project, setup
 from tests.test_copy_runner import tree_of
@@ -180,24 +179,19 @@ def test_the_chats_part_is_the_leads_and_its_sub_agents_unless_the_lead_says(
     assert client.patch(url, json={"part": "core"}).status_code == 403
     assert client.patch(url, json={"part": "docs"}, headers=OWN).status_code == 422
     assert client.patch(url, json={"part": "../x"}, headers=OWN).status_code == 422
-    settings = {"part": "core", "permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"part": "core", "permission_mode": "full_auto"}
     patched = client.patch(url, json=settings, headers=OWN)
     assert patched.status_code == 200 and patched.json()["part"] == "core/"
     run_id = client.post(f"{url}/messages", json={"content": "go"}, headers=OWN).json()["run"]["id"]
-    # A secret is asked about as before, in a part too.
-    (secret,) = [
-        t
-        for t in wait_status(client, cid, "waiting_approval")["tool_calls"]
-        if t["status"] == "pending"
-    ]
-    assert json.loads(secret["arguments"])["path"] == ".env"
-    client.post(f"/api/tool-calls/{secret['id']}/approve", headers=OWN)
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed"
     lead = agent(snap, "Lead")["id"]
     ran, read, env = [t for t in snap["tool_calls"] if t["agent_id"] == lead][:3]
     assert at(ran["result"]) == (root / "core").resolve()
     assert read["status"] == env["status"] == "succeeded" and "web notes" in read["result"]
+    # (a secret is judged as before, in a part too - 0.2.1's k-yol-kartsiz: no card; no judge
+    # model here, so it ran on the agent's own reading, said on its row)
+    assert env["why_asked"].startswith("KOLONİ saw: it names a file named like a secret")
     assert CORE_RULES in model.calls[0][0]["content"]
     assert CORE_RULES in system(model, "Coder") and CORE_RULES not in system(model, "Coder 2")
     assert "You work in the project's part" not in system(model, "Coder 2")

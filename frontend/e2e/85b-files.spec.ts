@@ -3,7 +3,7 @@
 // the code file to a Coder by its name, and the canvas puts both files beside the request, the
 // code file dashed to the Coder - a click opens what was attached. In both themes.
 import { expect, test, type Page } from './fixtures'
-import { clickCanvas, contrasts, OWN, openFreshConversation, settled, shot, setProject, putAppBack } from './helpers'
+import { clickCanvas, contrasts, OWN, openFreshConversation, settled, shot, putAppBack } from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -26,7 +26,6 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(theme => localStorage.setItem('koloni-theme', theme), theme)
     const id = await openFreshConversation(page)
     // (The Lead's sub-agent opens without a card: what is looked at here is the file it is handed.)
-    await setProject(page, { spawn_approval: 'never' })
 
     // The 📎 offers the three ways.
     await page.getByRole('button', { name: 'Attach' }).click()

@@ -530,18 +530,18 @@ def test_a_cli_that_was_stopped_before_its_end_is_on_record_as_cut(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    from tests.test_agent_writes import wait_status
+    from tests.turn_helpers import until
 
     client, provider, default = session_app(
         [
             {"say": "Working."},
-            # (a file that steers agents in .github/: its write waits on its card at Full auto)
+            # (its write made - 0.2.1's k-yol-kartsiz: no card -, then it hangs)
             {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    wait_status(client, cid, "waiting_approval")
+    until(lambda: (project_dir / ".github" / "AGENTS.md").exists(), "the write is made")
     client.post(f"/api/runs/{run_id}/cancel")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
     with client.app.state.session_factory() as session:

@@ -1,16 +1,7 @@
 import { Warning } from '@phosphor-icons/react'
 import { type KeyboardEvent, useLayoutEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type {
-  BuiltinTool,
-  McpRead,
-  McpServer,
-  McpServerChange,
-  NewMcpServer,
-  PendingSkill,
-  Role,
-  Skill,
-} from '../api/types'
+import type { BuiltinTool, McpRead, McpServer, McpServerChange, NewMcpServer, Role, Skill } from '../api/types'
 import { Cell } from '../shell/Cell'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -42,16 +33,13 @@ export interface Props {
   /** KOLONİ's store of skills (K-skill-uyum), its third part; `picked` "skills" or "skill:<name>" opens there. */
   skills?: Skill[]
   skillActions?: SkillActions
-  /** The skills agents proposed, waiting for your word on Ready for you; `onReady` goes there. */
-  proposals?: PendingSkill[]
-  onReady?: () => void
 }
 
 /** What a server is not held to, and where none of its tools is to be had (app/agent.py, `_mcp`). */
 const NOTES = [
   'It is not held to the project folder, to working copies or to the permission level: it can read and write anywhere and reach the network. A sub-agent that works in its copy can change the real project through a server’s tool.',
   'It is started in an empty folder of KOLONİ’s own, never in a project or a working copy, so that no file of a project decides what is started. Its tools are given full paths: an agent that has a server is told so, and the full path of the folder it works in - the project, or its working copy once it has one.',
-  'So every tool is asked about unless you say otherwise. “Runs without asking” is your word: KOLONİ cannot check that a tool only reads.',
+  'So Full auto’s judge looks first at every tool’s call unless you say otherwise. “Runs without asking” is your word: KOLONİ cannot check that a tool only reads.',
   'What a tool changes on disk is not put on record as a change, as what a command changes is not; what it changes inside a working copy is found as a difference when the copy is taken into the project.',
   'Other programs on this machine can see the arguments of the command: put a secret in a variable.',
   'Only the servers added here are started by KOLONİ: a project’s .mcp.json is not read.',
@@ -91,28 +79,18 @@ const openOf = (servers: McpServer[], selected: string | null) =>
   selected === 'new' || selected === '' ? null : (servers.find(s => s.id === selected) ?? servers[0] ?? null)
 
 /** KOLONİ's tools in three tabs (0.1.0-ui, layout A): its own, the MCP servers the user added, and its skills. */
-export function ToolsPage({
-  servers,
-  picked,
-  builtin = [],
-  onSwitchTool,
-  skills = [],
-  skillActions,
-  proposals = [],
-  onReady,
-  ...rest
-}: Props) {
+export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills = [], skillActions, ...rest }: Props) {
   const toSkills = picked?.startsWith('skill') ? picked : undefined
   // shortcut: the tab chosen is kept while the page is open, not in the address; a page opened anew is on Servers
   // (or where `picked` says). Keep it in the address if the user is seen coming back to another tab.
   const kinds = KINDS.filter(([id]) => (id !== 'builtin' || onSwitchTool) && (id !== 'skills' || skillActions))
   const [kind, setKind] = useState<Kind>(firstKind(toSkills, skillActions, picked, onSwitchTool))
-  // What waits on a tab, beside its name: the servers watched, the skills proposed.
+  // What waits on a tab, beside its name: the servers watched.
   const watched = servers.filter(server => !server.trusted).length
   const badges: Record<Kind, string> = {
     builtin: '',
     servers: watched ? `${watched} watching` : '',
-    skills: proposals.length ? `${proposals.length} proposed` : '',
+    skills: '',
   }
   // The server open under its row (picked, or else the first); '' none; 'new' while one is being added.
   const [selected, setSelected] = useState<string | null>(toSkills ? null : (picked ?? null))
@@ -220,7 +198,7 @@ export function ToolsPage({
             <Hint doc={GUIDE.builtInTools}>
               One you switch off is given to no agent, whatever its role lists. Claude Code’s and Codex’s own web tools,
               and Codex’s apps, switch off with them. While Search the web or Web requests is off, a command that
-              reaches the internet (curl, git clone, an https address) asks you on a card, Full auto too.
+              reaches the internet (curl, git clone, an https address) is not run, and its row says why.
             </Hint>
           </p>
           <BuiltIn tools={builtin} onSwitch={onSwitchTool} />
@@ -234,11 +212,12 @@ export function ToolsPage({
         hidden={kind !== 'servers'}
       >
         <p className="muted provider-note tools-lead">
-          Programs that give agents more tools. A new one asks before every call until you trust it.{' '}
+          Programs that give agents more tools. Full auto’s judge looks at every call of a new one until you trust it.{' '}
           <Hint doc={GUIDE.mcpTrust}>
             <span className="hint-para">
-              Programs that give agents more tools (MCP). Each tool asks you before it runs, unless you say otherwise. A
-              server you add is watched: every call asks, Full auto too, until you trust it.
+              Programs that give agents more tools (MCP). Full auto’s judge looks at each tool’s call before it runs,
+              unless you mark the tool Runs without asking. A server you add is watched: the judge looks at every call
+              until you trust it. A judge is a second model’s reading, not a wall.
             </span>
             <span className="hint-para">
               <Warning size={13} color="var(--warn)" aria-hidden="true" /> A server runs with your rights on this
@@ -310,8 +289,6 @@ export function ToolsPage({
             picked={toSkills}
             adding={addingSkill}
             onAdding={setAddingSkill}
-            proposals={proposals}
-            onReady={onReady}
             {...skillActions}
           />
         </div>

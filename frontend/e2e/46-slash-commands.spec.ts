@@ -2,7 +2,7 @@
 // the turn at work and is off while none is; /coder hands the task to the Lead for a Coder,
 // whose sub-agent is still asked for as before; the menu and the chip read at 4.5 in both themes.
 import { expect, test, type Locator } from './fixtures'
-import { contrasts, openFreshConversation, shot, saveSettings, appSettings, putAppBack } from './helpers'
+import { contrasts, openFreshConversation, shot, putAppBack } from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -41,11 +41,6 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByRole('form', { name: 'Model for this conversation' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(chat.getByRole('button', { name: 'More', exact: true })).toHaveAttribute('aria-expanded', 'false')
-
-    // A sub-agent waits to be let open: nothing it would write is left for the other specs.
-    const settings = await appSettings(page, 'When you’re asked')
-    await settings.getByLabel('Opening a sub-agent').selectOption('always')
-    await saveSettings(page, 'When you’re asked')
 
     // in the middle of a line `/` is only written
     await box.fill('a/b')
@@ -117,13 +112,11 @@ for (const theme of ['light', 'dark'] as const)
     expect((await sent).postDataJSON().content).toBe('Ask a sub-agent in the Coder role to do this: tidy the greeting')
     await expect(chip).toHaveCount(0)
     await expect(chat.getByText('Ask a sub-agent in the Coder role to do this: tidy the greeting')).toBeVisible()
-    // the Lead asks for a Coder, and that is still the user's to let open
-    await expect(chat.getByText('Open this sub-agent?')).toBeVisible({ timeout: 20_000 })
-    await expect(chat.locator('.cmd-approval-where strong')).toHaveText('Coder')
-    await expect(chat.getByText('tidy the greeting', { exact: true }).first()).toBeVisible()
-    await box.fill('/stop')
-    await page.keyboard.press('Enter')
-    await expect(chat.getByText('Open this sub-agent?')).toHaveCount(0)
+    // the Lead asks for a Coder: it opens at once (0.2.1: no card asks first) and is done in moments - it writes
+    // nothing (/stop is above)
+    await expect(chat.getByRole('button', { name: /Coder.*tidy the greeting/ })).toContainText('done', {
+      timeout: 20_000,
+    })
     // last: the level's menu it opens (0.1.5), with the focus in it
     await box.fill('/mode')
     await page.keyboard.press('Enter')

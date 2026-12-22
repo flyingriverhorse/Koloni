@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, func, literal_column, or_, select, true
+from sqlalchemy import func, literal_column, or_, select, true
 
 from app import git
 from app.agent import asks_open, waiting
@@ -34,7 +34,6 @@ from app.db.models import (
     Question,
     Run,
     ToolCall,
-    WebRequest,
     now,
 )
 from app.judge import whole
@@ -48,7 +47,6 @@ from app.shapes.serialize import (
     question_out,
     run_out,
     tool_call_out,
-    web_request_out,
 )
 from app.teams import board
 from app.teams.roles import shown_name
@@ -185,35 +183,6 @@ class RecordMixin:
             payloads = [file_change_out(change) for change in waiting]
         for payload in payloads:
             self.bus.emit(cid, run_id, "file_change.updated", payload)
-        # And a search or a request nobody decided on. One the user had said yes to
-        # whose call was cut short here - its agent never got its place, or its answer
-        # never came - is not left "approved", which is what one that went out is:
-        # "interrupted", as its call is. Nor one nobody decided on whose call its CLI let go of (a
-        # time limit of its own): nobody rejected it - "interrupted", undecided.
-        with self._factory() as session:
-            undecided = session.scalars(
-                select(WebRequest)
-                .where(
-                    WebRequest.run_id == run_id,
-                    or_(
-                        WebRequest.status == "proposed",
-                        and_(
-                            WebRequest.status == "approved", WebRequest.tool_call_id.in_(cut_short)
-                        ),
-                    ),
-                )
-                .where(of(WebRequest))
-            ).all()
-            for asked in undecided:
-                self._decided_closed(asked.id)
-                if asked.status == "approved" or calls is not None:
-                    asked.status = "interrupted"
-                else:
-                    asked.status, asked.decided_at = "rejected", now()
-            session.commit()
-            payloads = [web_request_out(asked) for asked in undecided]
-        for payload in payloads:
-            self.bus.emit(cid, run_id, "web_request.updated", payload)
         # So does a question nobody answered.
         with self._factory() as session:
             unanswered = session.scalars(

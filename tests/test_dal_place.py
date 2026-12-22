@@ -350,15 +350,16 @@ def test_an_agent_in_the_project_itself_is_asked_as_the_orchestrators_own_action
     assert seen["coder"] == seen["lead"], seen
 
 
-def test_an_agent_in_the_project_itself_writing_a_secrets_file_waits_at_every_level(
+def test_an_agent_in_the_project_itself_writing_a_secrets_file_is_judged_not_carded(
     make_client, project_dir
 ):
-    # (the Orchestrator writes no file itself: a write of a secret's file in the project waits on
-    # the user's word at Full auto too, as 0.1.13's project write did - never a copy's unasked one)
+    # (0.2.1's k-yol-kartsiz: no card - the write of a secret's file in the project goes to Full
+    # auto's judge, told it is a secret; with no judge model it runs on the agent's own reading, and
+    # its row says so - the owner's ends; never a copy's unasked one)
     request = call("write_file", {"path": ".env", "content": "K=v\n"}, "x")
     seen = asked_of(make_client, project_dir, "coder", "full_auto", request)
-    assert seen == ("pending", [], []), seen
-    assert (project_dir / ".env").read_text() == SECRET_VALUE
+    assert seen == ("succeeded", ["applied"], []), seen
+    assert (project_dir / ".env").read_text() == "K=v\n"
 
 
 def switched(make_client, wait_run, project_dir, who):

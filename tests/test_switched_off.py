@@ -136,7 +136,7 @@ def test_a_sub_agent_on_a_provider_switched_off_is_not_opened_and_the_user_is_to
         json={"provider_id": fast_id, "model_id": "deep"},
     )
     switch(client, fast_id, enabled=False)
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap)
     assert status == "failed" and "Fast is switched off by the user" in said

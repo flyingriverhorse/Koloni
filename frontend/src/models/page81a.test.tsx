@@ -843,7 +843,10 @@ test('a provider with no list says itself whether agents may use it, on Connecti
   render(<ModelsPage providers={[provider({ for_agents: false })]} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: /^Local/ }))
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-  await userEvent.click(screen.getByRole('switch', { name: 'Agents may use this provider' }))
+  const mayUse = screen.getByRole('switch', { name: 'Agents may use this provider' })
+  expect(mayUse.closest('label')).toHaveTextContent('default model without asking you first')
+  expect(mayUse.closest('label')).toHaveTextContent('pay per token')
+  await userEvent.click(mayUse)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(h.onSave).toHaveBeenLastCalledWith('p1', expect.objectContaining({ for_agents: true }))
   // with a list, each model says it in its row instead

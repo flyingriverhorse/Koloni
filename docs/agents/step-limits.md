@@ -47,8 +47,9 @@ Like every agent, it counts no steps. What stops it:
   at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
   such an answer waits for. They hold only an agent that works on after the answer
   ([below](#when-an-agent-moves-nothing));
-- money and tokens, where you set them: the token limit for a message, the Lead role's **At most this
-  many tokens**, KOLONİ's monthly budget;
+- tokens, where you set them: the token limit for a message, the Lead role's **At most this many
+  tokens** (KOLONİ's monthly budget is checked before a new message and before a woken answer, not
+  in the middle of one);
 - **Stop**.
 
 An answer has no clock that ends it, and no card asks you whether it should go on: **Stop** ends it.
@@ -110,9 +111,9 @@ tools, and the commands it runs itself, counted apart), and told only with the r
 KOLONİ's tools: between those KOLONİ cannot reach it, and one that calls none again hears it only
 when it is run again.
 
-A sub-agent that asks the same question again, with the same words and choices, is not asked a third
-time: it is told the answer stands, the same words each time - counted as any repeated failure (a
-chip at the third, a word at the fifth); it goes on
+A sub-agent that asks the same question again, with the same words and choices, after it was asked twice is
+told the answer stands, the same words each time. Those answers are counted as any repeated result: the
+chip comes at the third time it is told so, the word to it and its opener at the fifth. It goes on
 ([The same question again](../automation/answering-for-you.md#the-same-question-again)).
 
 #### What the Orchestrator sees at any time { #what-the-orchestrator-sees-before-that }

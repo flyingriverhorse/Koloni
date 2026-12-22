@@ -88,33 +88,8 @@ test('a running command says so when it has printed nothing yet', async () => {
   expect(screen.getByText('(no output yet)')).toBeInTheDocument()
 })
 
-test('the allow list shows the rules and removes one', async () => {
-  const onRemove = vi.fn()
-  const rules = [
-    { id: 'a', conversation_id: 'c', prefix: 'pytest', danger: '', created_at: 't' },
-    { id: 'b', conversation_id: 'c', prefix: 'git status', danger: '', created_at: 't' },
-  ]
-  render(<AllowList rules={rules} onRemove={onRemove} />)
-  expect(screen.getByText('pytest')).toBeInTheDocument()
-  expect(screen.queryByText(/covers nothing now/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Remove rule git status' }))
-  expect(onRemove).toHaveBeenCalledWith('b')
-})
-
-test('a rule kept for a command that deletes says it covers nothing now, and can be removed', async () => {
-  const onRemove = vi.fn()
-  const rules = [{ id: 'a', conversation_id: 'c', prefix: 'rm', danger: 'Deletes files or disks.', created_at: 't' }]
-  render(<AllowList rules={rules} onRemove={onRemove} />)
-  expect(screen.getByText('covers nothing now - it deletes or names a secret')).toHaveAttribute(
-    'title',
-    'Deletes files or disks.',
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Remove rule rm' }))
-  expect(onRemove).toHaveBeenCalledWith('a')
-})
-
 test('with no rules the allow list draws nothing', () => {
-  const { container } = render(<AllowList rules={[]} onRemove={vi.fn()} />)
+  const { container } = render(<AllowList />)
   expect(container).toBeEmptyDOMElement()
 })
 
@@ -260,7 +235,6 @@ const judgeCard = (over: Partial<Command> = {}) =>
   command('k', 'r', {
     status: 'proposed',
     command: 'python gen.py',
-    suggested_prefix: '',
     danger: "KOLONİ's judge: It sends .env away.",
     judged: judged({ kind: 'risk', verdict: 'risky', why: 'It sends .env away.', model: 'Local · quick' }),
     ...over,

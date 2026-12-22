@@ -1,6 +1,5 @@
 import type {
   Agent,
-  AllowedCommand,
   AllowedWeb,
   Attachment,
   BoardPost,
@@ -14,7 +13,6 @@ import type {
   InjectionWarning,
   Merge,
   Message,
-  PendingSkill,
   Question,
   Run,
   Snapshot,
@@ -33,7 +31,6 @@ export interface ConvState {
   toolCalls: ToolCall[]
   fileChanges: FileChange[]
   commands: Command[]
-  allowedCommands: AllowedCommand[]
   /** The web searches and HTTP requests you were asked about, decided or not. */
   webRequests: WebRequest[]
   /** What this conversation does on the web without asking: search, or GET from a host. */
@@ -41,7 +38,6 @@ export interface ConvState {
   agents: Agent[]
   channelMessages: ChannelMessage[]
   /** Skills an agent asked to add and you have not decided on yet. */
-  pendingSkills: PendingSkill[]
   /** Everything agents asked you, answered or not. */
   questions: Question[]
   /** Discussions between agents, and everything said in them (also by you). */
@@ -119,14 +115,12 @@ function workOf(s: Snapshot) {
     toolCalls: s.tool_calls,
     fileChanges: s.file_changes,
     commands: s.commands,
-    allowedCommands: s.allowed_commands,
     // (A server from before the web tools sends neither.)
     webRequests: s.web_requests ?? [],
     allowedWeb: s.allowed_web ?? [],
     agents: s.agents,
     channelMessages: s.channel_messages,
     // (A server from before skills sends none.)
-    pendingSkills: s.pending_skills ?? [],
   }
 }
 
@@ -177,7 +171,6 @@ export function applyEvent(state: ConvState, id: number | null, type: string, pa
     runEvent(state, type, payload) ??
     agentEvent(state, id, type, payload) ??
     sharedEvent(state, type, payload) ??
-    requestEvent(state, type, payload) ??
     messageEvent(state, type, payload) ??
     toolEvent(state, type, payload) ??
     commandEvent(state, type, payload) ??
@@ -288,23 +281,6 @@ function sharedEvent(state: ConvState, type: string, payload: unknown): ConvStat
   }
 }
 
-/** A skill an agent asked for, and your decision on it. */
-function requestEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
-  switch (type) {
-    case 'skill_request.created': {
-      const request = payload as PendingSkill
-      const others = state.pendingSkills.filter(r => r.tool_call_id !== request.tool_call_id)
-      return { ...state, pendingSkills: [...others, request] }
-    }
-    case 'skill_request.resolved': {
-      const { tool_call_id } = payload as { tool_call_id: string }
-      return { ...state, pendingSkills: state.pendingSkills.filter(r => r.tool_call_id !== tool_call_id) }
-    }
-    default:
-      return null
-  }
-}
-
 /** A message, and its text as it is written. */
 function messageEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
@@ -393,10 +369,6 @@ function commandEvent(state: ConvState, type: string, payload: unknown): ConvSta
 /** The chat itself: what it runs and asks the web for without asking you, its settings, its topics. */
 function chatEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
-    case 'allowed_commands.updated':
-      return { ...state, allowedCommands: (payload as { rules: AllowedCommand[] }).rules }
-    case 'web_request.updated':
-      return { ...state, webRequests: upsert(state.webRequests, payload as WebRequest) }
     case 'allowed_web.updated':
       return { ...state, allowedWeb: (payload as { rules: AllowedWeb[] }).rules }
     case 'conversation.updated':

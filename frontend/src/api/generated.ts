@@ -52,26 +52,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agent_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve Agent
-         * @description Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
-         */
-        post: operations["approve_agent_api_agents__agent_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/agents/{agent_id}/compact": {
         parameters: {
             query?: never;
@@ -181,26 +161,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agent_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject Agent
-         * @description Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
-         */
-        post: operations["reject_agent_api_agents__agent_id__reject_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/agents/{agent_id}/stop": {
         parameters: {
             query?: never;
@@ -269,26 +229,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/allowed-commands/{rule_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove Rule
-         * @description Take a rule off its conversation's allow list.
-         */
-        delete: operations["remove_rule_api_allowed_commands__rule_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/allowed-web/{rule_id}": {
         parameters: {
             query?: never;
@@ -309,8 +249,8 @@ export interface paths {
         head?: never;
         /**
          * Ask First
-         * @description Mark a site Ask first, or take the mark off: a marked site is asked about every time
-         *     an agent opens it, at every level.
+         * @description Mark a site Ask first, or take the mark off: a marked site is put to Full auto's judge
+         *     every time an agent opens it (0.2.1's k-ag-kartsiz: no card).
          */
         patch: operations["ask_first_api_allowed_web__rule_id__patch"];
         trace?: never;
@@ -976,29 +916,6 @@ export interface paths {
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
     };
-    "/api/conversations/{conversation_id}/allowed-commands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Rule
-         * @description Put a command on a conversation's allow list by hand, as "Always run" does when a
-         *     command is approved: the conversation's own turns then run it without asking. It says
-         *     what may run unasked, so it is taken only from the app's own page. A rule that is
-         *     already there is answered with (200), not made twice.
-         */
-        post: operations["add_rule_api_conversations__conversation_id__allowed_commands_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations/{conversation_id}/allowed-web": {
         parameters: {
             query?: never;
@@ -1010,11 +927,9 @@ export interface paths {
         put?: never;
         /**
          * Allow Host
-         * @description Let GET requests to a host go without asking in this conversation, as a yes to
-         *     "Always allow GET to …" does. The host is kept as a rule names it (`web.rule_of`);
-         *     one that is already allowed stays the one rule it was. `kind` "page": a site the agents'
-         *     browsers open, in every chat of the project - its bare name, whatever the scheme or port,
-         *     marked Ask first if `ask_first`.
+         * @description A site the agents' browsers open (`kind` "page"), in every chat of the project - its bare
+         *     name, whatever the scheme or port, marked Ask first if `ask_first`; one that is already there
+         *     stays the one rule it was. A host to GET from (`kind` "host") is no rule since 0.2.1: 410.
          */
         post: operations["allow_host_api_conversations__conversation_id__allowed_web_post"];
         delete?: never;
@@ -2489,10 +2404,9 @@ export interface paths {
         };
         /**
          * Project Allowed
-         * @description What runs without asking in each chat of the project (the Project page): its
-         *     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
-         *     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
-         *     The sites, the project's, are `/sites`.
+         * @description What runs without asking in each chat of the project (the Project page): its web rules,
+         *     by chat, newest chat first; chats with none left out. Read as a chat's rules are, from
+         *     anywhere; changed by their own endpoints. The sites, the project's, are `/sites`.
          */
         get: operations["project_allowed_api_projects__project_id__allowed_get"];
         put?: never;
@@ -4610,7 +4524,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Call
-         * @description Approve a tool call that waits on the user (outside path, skill).
+         * @description Approve a tool call that waits on the user (a CLI's own tool, outside the project).
          */
         post: operations["approve_call_api_tool_calls__call_id__approve_post"];
         delete?: never;
@@ -4783,48 +4697,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web-requests/{request_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve
-         * @description Let a search or a request go out. `remember`: also from now on without asking, in
-         *     this conversation - searching, or GET from that host (nothing is kept for a request
-         *     that is not a GET, or is one with a body or headers of the agent's own).
-         */
-        post: operations["approve_api_web_requests__request_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web-requests/{request_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject
-         * @description Say no to a search or request an agent asked leave for.
-         */
-        post: operations["reject_api_web_requests__request_id__reject_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4913,6 +4785,8 @@ export interface components {
             nano_aiu: number | null;
             /** Output Tokens */
             output_tokens: number | null;
+            /** Paid */
+            paid: string | null;
             /** Parent Agent Id */
             parent_agent_id: string | null;
             /** Premium Requests */
@@ -4973,22 +4847,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** AllowedCommandOut */
-        AllowedCommandOut: {
-            /** Conversation Id */
-            conversation_id: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Danger */
-            danger: string;
-            /** Id */
-            id: string;
-            /** Prefix */
-            prefix: string;
-        };
         /**
          * AllowedHostIn
          * @description GETs to a host without asking, or (`kind` "page") a site; `ask_first`: asked every time.
@@ -5042,7 +4900,7 @@ export interface components {
             /** Answer */
             answer: string;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
         };
         /**
          * AnswerLanguage
@@ -5068,6 +4926,11 @@ export interface components {
             candidates_most: number;
             /** Discussion Budget */
             discussion_budget: number | null;
+            /**
+             * Elevated
+             * @description KOLONİ runs as administrator (root): Full access is not offered (`levels.elevated`).
+             */
+            readonly elevated: boolean;
             /** Evolve Rounds */
             evolve_rounds: number;
             /** Full Auto Judge */
@@ -5082,9 +4945,9 @@ export interface components {
             monthly_budget: number | null;
             /**
              * New Chat Mode
-             * @constant
+             * @enum {string}
              */
-            new_chat_mode: "full_auto";
+            new_chat_mode: "full_auto" | "full_access";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
             /** New Chat Plan First */
@@ -5102,11 +4965,6 @@ export interface components {
             search_order: "builtin" | "cli";
             /** Search Url */
             search_url: string | null;
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
             /** Spawn Max Agents */
             spawn_max_agents: number;
             /** Spawn Max Depth */
@@ -5150,7 +5008,7 @@ export interface components {
             /** Monthly Budget */
             monthly_budget?: number | null;
             /** New Chat Mode */
-            new_chat_mode?: "full_auto" | null;
+            new_chat_mode?: ("full_auto" | "full_access") | null;
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
@@ -5165,8 +5023,6 @@ export interface components {
             search_order?: ("builtin" | "cli") | null;
             /** Search Url */
             search_url?: string | null;
-            /** Spawn Approval */
-            spawn_approval?: ("auto" | "always" | "never") | null;
             /** Spawn Max Agents */
             spawn_max_agents?: number | null;
             /** Spawn Max Depth */
@@ -5177,18 +5033,6 @@ export interface components {
             turn_token_limit?: number | null;
             /** When Away */
             when_away?: ("waits" | "lead") | null;
-        };
-        /**
-         * ApproveIn
-         * @description The user's yes on a web request's card: `remember` also adds its host or site to the
-         *     conversation's allow list.
-         */
-        ApproveIn: {
-            /**
-             * Remember
-             * @default false
-             */
-            remember: boolean;
         };
         /**
          * AskFirstIn
@@ -5210,6 +5054,8 @@ export interface components {
             kept_in?: ("project" | "all") | null;
             /** Model Id */
             model_id: string | null;
+            /** Not Own */
+            not_own?: string | null;
             /** Provider Name */
             provider_name: string;
             /** Quote */
@@ -5333,9 +5179,8 @@ export interface components {
         };
         /**
          * BacklogPoOut
-         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
-         *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
-         *     read like orders (`injection` alone).
+         * @description A Scout's follow-up kept before 0.2.0 (still the user's to add, OK or change), one add_task
+         *     proposed until k-sozler for words that read like orders, and add_task's / change_task's own.
          */
         BacklogPoOut: {
             /** Added By */
@@ -5833,8 +5678,6 @@ export interface components {
          * @description What runs without asking in one chat of a project (the Project page's).
          */
         ChatRulesOut: {
-            /** Commands */
-            commands: components["schemas"]["AllowedCommandOut"][];
             /** Conversation Id */
             conversation_id: string;
             /** Title */
@@ -5918,8 +5761,6 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked";
-            /** Suggested Prefix */
-            suggested_prefix: string;
             /** Timeout Seconds */
             timeout_seconds: number;
             /** Tool Call Id */
@@ -5997,7 +5838,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: "full_auto" | null;
+            permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -6034,9 +5875,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @constant
+             * @enum {string}
              */
-            permission_mode: "full_auto";
+            permission_mode: "full_auto" | "full_access";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -6083,9 +5924,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @constant
+             * @enum {string}
              */
-            permission_mode: "full_auto";
+            permission_mode: "full_auto" | "full_access";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -6122,7 +5963,7 @@ export interface components {
             /** Part */
             part?: string | null;
             /** Permission Mode */
-            permission_mode?: "full_auto" | null;
+            permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -6412,7 +6253,7 @@ export interface components {
              * Who
              * @enum {string}
              */
-            who: "orchestrator" | "judge" | "your_words";
+            who: "orchestrator" | "judge" | "your_words" | "agent";
             /** Why */
             why: string | null;
         };
@@ -7790,7 +7631,7 @@ export interface components {
             /** Project Id */
             project_id: string;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -8253,6 +8094,11 @@ export interface components {
             given_unasked: boolean;
             /** Id */
             id: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;
@@ -8574,7 +8420,7 @@ export interface components {
              */
             save_to_project: boolean;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -8787,7 +8633,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: "full_auto" | null;
+            permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Provider Id */
@@ -8987,75 +8833,6 @@ export interface components {
             path: string;
         };
         /**
-         * PendingSkillOut
-         * @description A skill an agent asked to add, and the roles to give it, not decided on yet.
-         */
-        PendingSkillOut: {
-            /** Agent Id */
-            agent_id: string;
-            /**
-             * Allowed Tools
-             * @default []
-             */
-            allowed_tools: string[];
-            /** Description */
-            description: string;
-            /** Files */
-            files: string[];
-            /**
-             * Injection Rules
-             * @default []
-             */
-            injection_rules: string[];
-            /** License */
-            license: string | null;
-            /** Name */
-            name: string;
-            /**
-             * Programs
-             * @default []
-             */
-            programs: string[];
-            /**
-             * Read Whole
-             * @default true
-             */
-            read_whole: boolean;
-            /** Roles */
-            roles: string[];
-            /** Run Id */
-            run_id: string;
-            /**
-             * Runs As It Loads
-             * @default []
-             */
-            runs_as_it_loads: string[];
-            /** Script Texts */
-            script_texts: {
-                [key: string]: string;
-            };
-            /** Scripts */
-            scripts: string[];
-            seen: components["schemas"]["SeenOut"];
-            /** Sha256 */
-            sha256: string;
-            /**
-             * Shell Blocks
-             * @default 0
-             */
-            shell_blocks: number;
-            /** Size */
-            size: number;
-            /** Skipped */
-            skipped: string[];
-            /** Source */
-            source: string;
-            /** Text */
-            text: string;
-            /** Tool Call Id */
-            tool_call_id: string;
-        };
-        /**
          * PlanApproveIn
          * @description The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed).
          */
@@ -9066,7 +8843,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
             /** Text */
             text?: string | null;
         };
@@ -9287,6 +9064,13 @@ export interface components {
              * @default []
              */
             unconfirmed: string[];
+            /**
+             * Unconfirmed Heard
+             * @default {}
+             */
+            unconfirmed_heard: {
+                [key: string]: string;
+            };
         };
         /** ProjectOut */
         ProjectOut: {
@@ -10058,14 +9842,6 @@ export interface components {
             /** Roles */
             roles: components["schemas"]["HistoryCount"][];
         };
-        /**
-         * RuleIn
-         * @description A command to put on an allow list; tidied to one space between its words.
-         */
-        RuleIn: {
-            /** Prefix */
-            prefix: string;
-        };
         /** RulesIn */
         RulesIn: {
             /** Rules */
@@ -10238,7 +10014,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: "full_auto" | null;
+            shown_level?: ("full_auto" | "full_access") | null;
         };
         /**
          * SharedPathIn
@@ -10464,8 +10240,6 @@ export interface components {
         SnapshotOut: {
             /** Agents */
             agents: components["schemas"]["AgentOut"][];
-            /** Allowed Commands */
-            allowed_commands: components["schemas"]["AllowedCommandOut"][];
             /** Allowed Web */
             allowed_web: components["schemas"]["AllowedWebOut"][];
             /**
@@ -10498,8 +10272,6 @@ export interface components {
             older?: number | null;
             /** Older From */
             older_from?: string | null;
-            /** Pending Skills */
-            pending_skills: components["schemas"]["PendingSkillOut"][];
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
             /** Runs */
@@ -10605,6 +10377,11 @@ export interface components {
             at: string;
             /** By */
             by: string;
+            /**
+             * Injection
+             * @default []
+             */
+            injection: string[];
             /** Kind */
             kind: string;
             /** Text */
@@ -10806,7 +10583,7 @@ export interface components {
              * @default once
              * @enum {string}
              */
-            scope: "once" | "folder" | "ask_scripts";
+            scope: "once" | "folder";
         };
         /**
          * ToolCallOut
@@ -11226,37 +11003,6 @@ export interface operations {
             };
         };
     };
-    approve_agent_api_agents__agent_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     compact_agent_api_agents__agent_id__compact_post: {
         parameters: {
             query?: never;
@@ -11412,37 +11158,6 @@ export interface operations {
             };
         };
     };
-    reject_agent_api_agents__agent_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     stop_agent_api_agents__agent_id__stop_post: {
         parameters: {
             query?: never;
@@ -11521,35 +11236,6 @@ export interface operations {
                 "application/json": components["schemas"]["TellIn"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_rule_api_allowed_commands__rule_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                rule_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
@@ -12699,50 +12385,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_rule_api_conversations__conversation_id__allowed_commands_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RuleIn"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllowedCommandOut"];
-                };
-            };
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllowedCommandOut"];
                 };
             };
             /** @description Validation Error */
@@ -19165,72 +18807,6 @@ export interface operations {
                 };
                 content: {
                     "audio/wav": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    approve_api_web_requests__request_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebRequestOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_api_web_requests__request_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebRequestOut"];
                 };
             };
             /** @description Validation Error */

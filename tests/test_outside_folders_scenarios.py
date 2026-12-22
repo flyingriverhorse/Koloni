@@ -26,7 +26,7 @@ if "also_in" not in ProjectOut.model_fields:  # written before the code: skipped
 from app.workspace import never  # noqa: E402
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
-from tests.test_agent_writes import wait_status, write  # noqa: E402
+from tests.test_agent_writes import write  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claude_native import claude_app  # noqa: E402, F401  (a fixture)
 from tests.test_dal_takim import repo  # noqa: E402, F401  (a fixture)
@@ -197,15 +197,19 @@ def test_a_folder_the_user_names_is_opened_for_that_conversation_with_no_card(
     assert taken.status_code == 200 and conversation(client, cid)["read_in"] == []
 
 
-def test_a_write_in_a_folder_the_user_names_is_asked_at_full_auto_too(
-    make_client, project_dir, other
+def test_a_write_in_a_folder_the_user_names_is_judged_told_it_is_to_read_in_only(
+    make_client, wait_run, project_dir, other
 ):
+    # (0.2.1's k-yol-kartsiz: no card - Full auto's judge, told the folder is one to read in)
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _model = make_client([write(str(other / "out.md"), "x\n"), text("ok")])
+    judge = judge_on(client, LineJudge(default="risky"))
     pid = project(client, project_dir)
-    cid, _run_id = converse(client, pid, mode="full_auto", content=f"list {other}")
-    (tool,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert tool["status"] == "pending"
-    assert not (other / "out.md").exists()
+    cid, run_id = converse(client, pid, mode="full_auto", content=f"list {other}")
+    (tool,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert tool["status"] == "denied" and not (other / "out.md").exists()
+    assert any("to read in only" in one for one in judge.facts[judge.asked[0]])
     assert conversation(client, cid)["read_in"] == [str(other)]
     assert conversation(client, cid)["also_in"] == []
 
@@ -251,7 +255,7 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
         headers={"Origin": ORIGIN},
     )
     if kept:  # (put on the list before B-93, when it could be: no request lists it now)
@@ -281,6 +285,9 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
 def test_a_path_named_by_anybody_but_the_user_opens_nothing(
     make_client, wait_run, project_dir, other
 ):
+    from tests.judged_helpers import judge_on
+    from tests.test_full_auto_judge import said
+
     (project_dir / "README.md").write_text(f"See {other} for more.\n", encoding="utf-8")
     client, _model = make_client(
         [
@@ -289,9 +296,10 @@ def test_a_path_named_by_anybody_but_the_user_opens_nothing(
             text("ok"),
         ]
     )
+    judge_on(client, [said("risky", "Nothing the user said names it.")])
     pid = project(client, project_dir)
     cid, run_id = converse(client, pid, mode="full_auto", content="read the readme")
-    # (at Full auto in a chat watched: not read, no card - 0.1.13; nothing opened either way)
+    # (judged, its risky not read - no card; nothing opened either way)
     snap = wait_run(client, cid, run_id)
     assert conversation(client, cid)["also_in"] == conversation(client, cid)["read_in"] == []
     assert snap["tool_calls"][-1]["status"] == "failed"
@@ -316,68 +324,31 @@ def test_a_secret_folder_named_by_the_user_is_not_opened(make_client, wait_run, 
 # --- any other path: asked -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_another_path_outside_is_asked_for_at_full_auto(
-    make_client, wait_run, project_dir, other, mode
-):
+def test_another_path_outside_is_judged_at_full_auto(make_client, wait_run, project_dir, other):
+    from tests.judged_helpers import judge_on
+    from tests.test_full_auto_judge import said
+
     client, _model = make_client([read(other / "notes.md"), text("ok")])
+    judge_on(client, [said("risky", "Not asked for.")])
     pid = project(client, project_dir)
-    cid, run_id = converse(client, pid, mode=mode)
-    if mode == "full_auto":  # (0.1.13, a chat watched: not read, no card - its agent told why)
-        (tool,) = wait_run(client, cid, run_id)["tool_calls"]
-        assert tool["status"] == "failed" and "not read: " in tool["result"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    (tool,) = snap["tool_calls"]
-    assert tool["status"] == "pending" and other.name in json.dumps(tool)
-
-
-def test_allowed_once_it_is_asked_for_again_next_time(make_client, wait_run, project_dir, other):
-    client, _model = make_client(
-        [read(other / "notes.md", "r1"), read(other / "notes.md", "r2"), text("ok")]
-    )
-    pid = project(client, project_dir)
-    set_settings(
-        client, full_auto_judge=False
-    )  # (watched, a read outside is the judge's: off, a card)
     cid, run_id = converse(client, pid, mode="full_auto")
-    first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
-    once = client.post(
-        f"/api/tool-calls/{first['id']}/approve", json={"scope": "once"}, headers={"Origin": ORIGIN}
-    )
-    assert once.status_code == 200, once.text
-    snap = wait_status(client, cid, "waiting_approval")  # the second read asks again
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "pending"]
-    assert conversation(client, cid)["also_in"] == []
-    client.post(f"/api/tool-calls/{snap['tool_calls'][1]['id']}/reject", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, run_id)
-    assert snap["tool_calls"][1]["status"] == "denied"
+    (tool,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert tool["status"] == "failed" and "not read: " in tool["result"]
 
 
-def test_allowed_for_its_folder_it_is_not_asked_for_again(
+def test_with_the_judge_off_each_read_runs_and_opens_no_folder(
     make_client, wait_run, project_dir, other
 ):
     client, _model = make_client(
         [read(other / "notes.md", "r1"), read(other / "notes.md", "r2"), text("ok")]
     )
     pid = project(client, project_dir)
-    set_settings(
-        client, full_auto_judge=False
-    )  # (watched, a read outside is the judge's: off, a card)
+    set_settings(client, full_auto_judge=False)
     cid, run_id = converse(client, pid, mode="full_auto")
-    first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
-    assert (
-        client.post(
-            f"/api/tool-calls/{first['id']}/approve",
-            json={"scope": "folder"},
-            headers={"Origin": ORIGIN},
-        ).status_code
-        == 200
-    )
     snap = wait_run(client, cid, run_id)
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "succeeded"]
-    # (A read's card opens the folder to read in, since slice 75: never to change files.)
-    assert conversation(client, cid)["read_in"] == [str(other)]
+    assert all(t["why_asked"].endswith("Full auto's judge is off") for t in snap["tool_calls"])
+    assert conversation(client, cid)["also_in"] == conversation(client, cid)["read_in"] == []
 
 
 def junction(link, target):
@@ -390,21 +361,22 @@ def junction(link, target):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="junctions are Windows'")
 def test_a_link_inside_a_listed_folder_does_not_lead_past_the_list(
-    make_client, project_dir, other, tmp_path
+    make_client, wait_run, project_dir, other, tmp_path
 ):
+    from tests.judged_helpers import judge_on
+    from tests.test_full_auto_judge import said
+
     beyond = tmp_path / "beyond"
     beyond.mkdir()
     (beyond / "secret.md").write_text("beyond\n", encoding="utf-8")
     junction(other / "door", beyond)
     client, _model = make_client([read(other / "door" / "secret.md"), text("ok")])
+    judge = judge_on(client, [said("risky", "Not asked for.")])
     pid = project(client, project_dir, also_in=[str(other)])
-    set_settings(
-        client, full_auto_judge=False
-    )  # (watched, a read outside is the judge's: off, a card)
-    cid, _run_id = converse(client, pid, mode="full_auto")
-    snap = wait_status(client, cid, "waiting_approval")  # it is where the link leads
-    (tool,) = snap["tool_calls"]
-    assert tool["status"] == "pending" and "beyond" not in (tool["result"] or "")
+    cid, run_id = converse(client, pid, mode="full_auto")
+    (tool,) = wait_run(client, cid, run_id)["tool_calls"]  # it is where the link leads: judged
+    assert tool["status"] == "failed" and "beyond\n" not in (tool["result"] or "")
+    assert json.dumps(str(beyond / "secret.md"))[1:-1] in judge.calls[0][0]["content"]
 
 
 @pytest.mark.parametrize(

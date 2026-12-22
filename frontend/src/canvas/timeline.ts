@@ -2,7 +2,7 @@ import { AGENT_STATUS, AT_WORK, titleOf } from '../agents/agentStatus'
 import { homeOf, isOwnSubAgent, ownSubAgentTask, subAgentIds } from '../agents/ownWork'
 import type { Agent, Run, ToolCall } from '../api/types'
 import { isKept } from '../changes/copies'
-import { TOOL_STATUS } from '../chat/ToolRow'
+import { SAW, TOOL_STATUS } from '../chat/ToolRow'
 import { turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 
@@ -332,9 +332,11 @@ function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
       true,
       w.id,
     )
-  // (A command's why_asked - run_command's, run_skill_script's - is its card's reason: its wait is its command's, above.)
+  // (A command's why_asked - run_command's, run_skill_script's - is its card's reason: its wait is its command's, above.
+  // A judged file step's - "KOLONİ saw: …", 0.2.1's k-yol-kartsiz - is no card: nothing waited for you.)
   const commanded = new Set(state.commands.map(c => c.tool_call_id))
-  for (const c of calls.filter(c => c.outside_folder || (c.why_asked && !commanded.has(c.id)))) {
+  const carded = (c: ToolCall) => !!c.why_asked && !c.why_asked.startsWith(SAW) && !commanded.has(c.id)
+  for (const c of calls.filter(c => c.outside_folder || carded(c))) {
     // shortcut: an approval to reach outside the folder has no record of its own; it is taken to start with the call's message, which may be a little earlier - upgrade if the call gets an asked_at.
     const asked = state.messages.find(m => m.id === c.message_id)
     wait(

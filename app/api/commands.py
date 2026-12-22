@@ -1,34 +1,23 @@
 """Routes for the commands agents run: Stop on a command's row, marking a judged command seen,
-whether a served page can be framed, and a conversation's allow list of rules. No command waits
-on a card (0.2.1): the old Run / Reject of one is a clear 410. Changing rules is taken only from
-the app's own page."""
+whether a served page can be framed. No command waits on a card (0.2.1): the old Run / Reject of
+one is a clear 410, and so is an old page's Remove of an "Always run" rule (gone in 0.2.1)."""
 
 import re
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.db.models import AllowedCommand, Command, Conversation, Run
-from app.shapes.schemas import AllowedCommandOut, CommandOut, FrameOut
-from app.shapes.serialize import allowed_command_out, command_event, command_out
-from app.shell.commands import MAX_RULE, rules_here, tidy_rule
+from app.db.models import Command, Run
+from app.shapes.schemas import CommandOut, FrameOut
+from app.shapes.serialize import command_event, command_out
 
 router = APIRouter(prefix="/api", tags=["commands"], dependencies=[Depends(require_origin)])
 
 # Where a server's page may send the frame check: this machine only, a few times at most.
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 MOST_REDIRECTS = 5
-
-
-class RuleIn(BaseModel):
-    # The command, as it is to be run; tidied to one space between its words.
-    """A command to put on an allow list; tidied to one space between its words."""
-
-    prefix: str = Field(max_length=4 * MAX_RULE)
 
 
 @router.post(
@@ -114,66 +103,22 @@ async def frame(command_id: str, session: Session = Depends(get_session)):
     return {"frameable": not refused}
 
 
-@router.post(
-    "/conversations/{conversation_id}/allowed-commands",
-    response_model=AllowedCommandOut,
-    status_code=201,
-    responses={200: {"model": AllowedCommandOut}},
-    dependencies=[Depends(require_own_origin)],
+# What a page from before 0.2.1 hears when it removes an "Always run" rule (all of them dropped).
+NO_RULES = (
+    'the "Always run" rules are gone (0.2.1): a command one covered is read like any other, '
+    "Full auto's judge looking at it unless it is ordinary; reload the page"
 )
-async def add_rule(
-    conversation_id: str,
-    body: RuleIn,
-    request: Request,
-    response: Response,
-    session: Session = Depends(get_session),
-):
-    """Put a command on a conversation's allow list by hand, as "Always run" does when a
-    command is approved: the conversation's own turns then run it without asking. It says
-    what may run unasked, so it is taken only from the app's own page. A rule that is
-    already there is answered with (200), not made twice."""
-    conversation = session.get(Conversation, conversation_id)
-    if conversation is None:
-        raise HTTPException(404, "conversation not found")
-    if conversation.project_id is None:
-        raise HTTPException(422, "a chat with no folder runs no command")
-    try:
-        prefix = tidy_rule(body.prefix)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from None
-    there = rules_here(conversation).where(AllowedCommand.prefix == prefix)
-    rule = session.scalar(there)
-    if rule is None:
-        rule = AllowedCommand(
-            conversation_id=conversation_id, project_id=conversation.project_id, prefix=prefix
-        )
-        session.add(rule)
-        try:
-            session.commit()
-        except IntegrityError:  # put there by somebody else just now
-            session.rollback()
-            rule = session.scalars(there).one()
-            response.status_code = 200
-        else:
-            request.app.state.runner.commands.emit_rules(conversation_id)
-    else:
-        response.status_code = 200
-    return allowed_command_out(rule)
 
 
 @router.delete(
-    "/allowed-commands/{rule_id}", status_code=204, dependencies=[Depends(require_own_origin)]
+    "/allowed-commands/{rule_id}",
+    dependencies=[Depends(require_own_origin)],
+    include_in_schema=False,
 )
-async def remove_rule(rule_id: str, request: Request, session: Session = Depends(get_session)):
-    """Take a rule off its conversation's allow list."""
-    rule = session.get(AllowedCommand, rule_id)
-    if rule is None:
-        raise HTTPException(404, "rule not found")
-    conversation_id = rule.conversation_id
-    session.delete(rule)
-    session.commit()
-    request.app.state.runner.commands.emit_rules(conversation_id)
-    return Response(status_code=204)
+async def rule_gone(rule_id: str):
+    """An old page's Remove of an "Always run" rule: 410, saying why."""
+    del rule_id
+    raise HTTPException(410, NO_RULES)
 
 
 # (last: its `{word}` would take every route of a command declared after it)

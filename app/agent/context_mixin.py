@@ -428,12 +428,12 @@ TAKEN_OVER = "The earlier turns of this conversation were with {before}; you are
 LEFT_OUT = " {count} older tool result{s} left out to fit."
 ALSO_PROMPT = (
     "You also work in these folders outside the project, as you do in it: {folders}. Give "
-    "a path there in full (absolute). Any other folder outside the project is asked about."
+    "a path there in full (absolute). Elsewhere outside the project KOLONİ's judge decides, if on."
 )
 READ_PROMPT = (
     "You may also read in these folders outside the project: {folders}. Give a path there "
-    "in full (absolute). A change there is asked about every time; a command that runs there "
-    "or names the folder by its full path goes to KOLONİ's judge."
+    "in full (absolute). A change there is put to KOLONİ's judge every time where it is switched "
+    "on, as a command that runs there or names the folder by its full path is."
 )
 # To a CLI that writes with its own tools without asking KOLONİ (agy, Copilot).
 READ_NOT_GIVEN = (

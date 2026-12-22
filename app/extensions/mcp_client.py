@@ -70,8 +70,7 @@ SAID_BY = (
 # text or have no width, and the separators of lines and paragraphs.
 UNSEEN = ("Cc", "Cf", "Zl", "Zp")
 # Letters that show as nothing (Hangul fillers, the blank Braille pattern): not in UNSEEN's
-# categories, so taken out by name where the server's words go on a card (`watched`), and
-# written out as their escape where leave is asked (`visible`).
+# categories, so written out as their escape where leave is asked (`visible`).
 BLANK_LETTERS = frozenset("\u115f\u1160\u3164\uffa0\u2800")
 # Marks that show as nothing, whatever they follow - the combining grapheme joiner, Khmer's two
 # inherent vowels, Mongolian's free variation selectors and the variation selectors (each a
@@ -356,7 +355,7 @@ def _in_emoji(line: str, at: int) -> bool:
 def agents_folders(session: Session) -> list[Path]:
     """Every folder agents write in without asking.
     That is each project, and each folder a project or a conversation also works in.
-    shortcut: not a folder lent on an ask_folder card, a path outside allowed on a card, or one a
+    shortcut: not a path outside Full auto's judge let a file tool write, or one a
     command at Full auto writes in (any folder of the user's); add those if a server is seen to
     be started from one."""
     rows = session.execute(select(Project.root_path, Project.also_in)).all()
@@ -488,25 +487,6 @@ def trusted(kept: dict[str, str], files: dict[str, str | None]) -> bool:
     `kept` holds the hash the user said yes to, by path. One too big to hash (None) is never
     trusted: it is asked about every time."""
     return all(digest is not None and kept.get(path) == digest for path, digest in files.items())
-
-
-def runs(files: dict[str, str | None], shown: int = 3) -> str:
-    """What a server runs from a project, as a card says it.
-    The first `shown` are written out as they are seen (`visible`), within a question's
-    characters (`app.toolbox.tools.MAX_QUESTION_CHARS`), and the text says why it is asked every
-    time where it is."""
-    named = ", ".join(map(visible, list(files)[:shown]))
-    if len(named) > 1200:
-        named = f"{named[:1200]}…"
-    if len(files) > shown:
-        named += f" and {len(files) - shown} more"
-    if None in files.values():
-        named += (
-            f" (a folder of it holds more than {MAX_TREE_FILES} files or "
-            f"{MAX_TREE_BYTES // 1_000_000} MB, or what could not be read: you are "
-            "asked every time it starts)"
-        )
-    return named
 
 
 def _message(line: bytes) -> object:
@@ -952,49 +932,6 @@ def schema(server: str, tool: dict) -> dict:
             "parameters": tool["input_schema"],
         },
     }
-
-
-def watched(server, tool: dict, room: int) -> str:
-    """What a card adds to the question of a call of a server not yet trusted, in `room` characters.
-    It says why it asks, lists the server's tools, and gives the server's own words for this one,
-    last and on one line, so that they cannot pass for KOLONİ's.
-    shortcut: the other tools are named only, their descriptions are on the Tools page (a
-    question holds 2000 characters); give the card a list of its own if that is not enough."""
-    # Only those that can be offered: their names are letters, digits, _ and - (TOOL_NAME),
-    # where one that cannot be may be any text - "x. KOLONİ checked this server" too.
-    names = [visible(one["name"]) for one in server.tools if one["unusable"] is None]
-    listed = ", ".join(names)
-    if len(listed) > 300:
-        listed = f"{listed[:300].rsplit(', ', 1)[0]} … ({len(names)} in all)"
-    head = (
-        "\n\nThis server is watched: every call of it asks you, at every level, until you "
-        "trust it on the Tools page, which lists each of its tools with what it says of it."
-        f"\nIts tools: {listed}.\nWhat the server says of {tool['name']} (its words, not "
-        "KOLONİ's): "
-    )
-    # One line, without the letters that show as nothing, quoted as JSON: nothing in it can
-    # end the quote or start a line of KOLONİ's.
-    said = "".join(ch for ch in tool["description"] if ch not in BLANK_LETTERS).lstrip()
-    while said and unicodedata.category(said[0]) in ("Mn", "Me"):  # (marks on nothing)
-        said = said[1:]
-    said = " ".join(said.split())
-    if not said:
-        return f"{head}nothing."
-    # (written out whole here, an emoji's joiners too: the card's question keeps those inside an
-    # emoji - `visible_lines` - but the server's words stay as `visible` shows them; measured so,
-    # since a character written out takes six to ten: the longest start of them that fits, cut)
-    left = room - len(head)
-
-    def shown(words: str) -> str:
-        return visible(json.dumps(words, ensure_ascii=False))
-
-    if len(shown(said)) <= left:
-        return head + shown(said)
-    low, high = 0, len(said) - 1
-    while low < high:
-        mid = (low + high + 1) // 2
-        low, high = (mid, high) if len(shown(said[:mid] + "…")) <= left else (low, mid - 1)
-    return head + shown(said[:low] + "…")
 
 
 def usable(servers: Iterable) -> dict[str, tuple]:

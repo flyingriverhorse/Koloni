@@ -48,7 +48,7 @@ def joined(content: str, text: str) -> str:
 
 NO_FOLDER = (
     "this chat has no folder: nothing in it changes files or runs commands, and a file is "
-    "read only by its full path, on the user's word. The user can pick a folder with the "
+    "read only by its full path, KOLONİ's judge looking first. The user can pick a folder with the "
     "folder button at the top of the chat."
 )
 
@@ -124,8 +124,9 @@ class _GateRefused(ToolError):
 
 
 class _NobodyToAsk(ToolError):
-    """Refused where nobody can be asked (a night's job; a To-do task's chat, for a site), or by
-    the user's no on a card (a path outside the project, a secret, a site, an action on a page);
+    """Refused where nobody can be asked (a night's job), or by
+    the user's no on a card (a CLI's own path outside the project, a secret), or Full auto's judge's
+    risky (a file step, a send, an MCP call, a site's page, a skill);
     on record as denied, not as failed."""
 
 

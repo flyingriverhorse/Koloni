@@ -1,4 +1,4 @@
-import type { Run } from '../api/types'
+import type { Message, Run } from '../api/types'
 import { isKept } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
@@ -38,14 +38,28 @@ export interface TurnRow {
   at: string
 }
 
+// Reuse formatters for this batch of renders. The system time zone or locale may change between updates.
+let formats: { clock: Intl.DateTimeFormat; day: Intl.DateTimeFormat } | undefined
+function localFormats() {
+  if (!formats) {
+    formats = {
+      clock: new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }),
+      day: new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }),
+    }
+    queueMicrotask(() => {
+      formats = undefined
+    })
+  }
+  return formats
+}
+
 /** The time of day, with the day before it when it was not today. */
 export function when(iso: string, now = new Date()): string {
   const at = new Date(iso)
   if (Number.isNaN(at.getTime())) return ''
-  const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  return at.toDateString() === now.toDateString()
-    ? time
-    : `${at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`
+  const { clock, day } = localFormats()
+  const time = clock.format(at)
+  return at.toDateString() === now.toDateString() ? time : `${day.format(at)} ${time}`
 }
 
 /** How much of the message a row shows. */
@@ -68,15 +82,19 @@ function waitsIn(state: ConvState, run: Run): boolean {
     run.plan?.status === 'proposed' ||
     here(state.fileChanges).some(f => f.status === 'proposed') ||
     here(state.commands).some(c => c.status === 'proposed') ||
-    here(state.questions).some(q => q.status === 'pending') ||
-    here(state.agents).some(a => a.status === 'proposed')
+    here(state.questions).some(q => q.status === 'pending')
   )
 }
 
 /** The turn a run is listed and drawn as: a comparison's sides (slice 54) are one turn, its first side's. */
 export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
-  const compare = state.runs.find(run => run.id === runId)?.compare_id
-  return (compare && state.runs.find(run => run.compare_id === compare)?.id) || runId
+  const run = state.runs.find(one => one.id === runId)
+  return run ? turnOfRun(state, run) : runId
+}
+
+/** Use the run already in hand when iterating over a whole conversation. */
+export function turnOfRun(state: Pick<ConvState, 'runs'>, run: Run): string {
+  return (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) || run.id
 }
 
 /** What these runs did that is work, not only words: the sub-agents opened, and the files changed in the project. */
@@ -104,13 +122,23 @@ export function workText({ agents, files }: { agents: number; files: number }, c
 const endedOf = (run: Run): TurnEnded =>
   run.status === 'failed' && (run.error ?? '').startsWith('budget:') ? 'over budget' : ENDED[run.status]
 
+/** The first user or trigger message starts a run. Later messages can arrive while it works. */
+export function requestsByRun(messages: Message[]) {
+  const requests = new Map<string, Message>()
+  for (const m of messages) {
+    if ((m.role === 'user' || m.role === 'trigger') && !requests.has(m.run_id)) requests.set(m.run_id, m)
+  }
+  return requests
+}
+
 /** The turns of a conversation, oldest first. A message taken out of the queue never became one. */
 export function turnRows(state: ConvState): TurnRow[] {
+  const requests = requestsByRun(state.messages)
   return state.runs
-    .filter(run => !(run.status === 'cancelled' && !run.started_at) && turnOf(state, run.id) === run.id)
+    .filter(run => !(run.status === 'cancelled' && !run.started_at) && turnOfRun(state, run) === run.id)
     .map(run => {
       const sides = run.compare_id ? state.runs.filter(one => one.compare_id === run.compare_id) : [run]
-      const asked = state.messages.find(m => m.run_id === run.id && (m.role === 'user' || m.role === 'trigger'))
+      const asked = requests.get(run.id)
       const line =
         (asked?.content ?? '')
           .split('\n')

@@ -1,5 +1,5 @@
 """A CLI asking leave for a tool of its own: the card that asks the user, or what answers instead -
-a refusal, the permission level, the chat's Always run rules, the check of the user's own words or
+a refusal, the permission level, the check of the user's own words or
 Full auto's judge (`_approve`) - and a question asked in words (`_ask_leave`) - `ApprovalsMixin`."""
 
 import asyncio
@@ -7,11 +7,12 @@ import json
 import os
 import re
 from collections.abc import Callable, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from app import levels
 from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.chain import branch_held
@@ -30,9 +31,7 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.judge import as_json, injection, push_judge, risk_judge
-from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
-    CLAUDE_AGENTS,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -44,6 +43,7 @@ from app.shapes.serialize import command_event, file_change_out
 from app.shell.command_facts import (
     CLI_REASON,
     CWD_ELSEWHERE,
+    KOLONI_WRITE,
     OUTSIDE_HERE,
     READ_ONLY,
     SECRET_NAMED,
@@ -79,6 +79,7 @@ from app.workspace import (
     secret_named,
     sha256_text,
     standing_asks,
+    standing_names,
     stands_over_later_turns,
 )
 from app.workspace.browser_profile import browser_own
@@ -328,8 +329,10 @@ class ApprovalsMixin:
         `_approve_read`, which refuses some and asks the user about a path outside the project or a
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
-        own, is allowed with no further question (not its own sub-agent where Opening a sub-agent is
-        Always ask); else the user is asked in words (`_ask_leave`)."""
+        own, is allowed with no further question (its own sub-agent too); else the user is asked
+        in words (`_ask_leave`). In a Full access chat no card at all (`_ask_leave`, `_ask_outside`,
+        the diff card allow, each on its row) - but what is kept in code: `.koloni`, KOLONİ's own
+        data and browser profile, the role's tiles, the canary, `_limited`."""
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:
@@ -505,14 +508,10 @@ class ApprovalsMixin:
         # as in a Claude Code session: "Use my own Claude Code setup" is the user's choice; the
         # owner, 19 Dec 2026.)
         # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
-        # (Copilot's, to go outside its sandbox). So does a sub-agent the CLI opens by itself
-        # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
-        # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
-        # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
-        # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
-        if not given.get("reason") and not (
-            tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks()
-        ):
+        # (Copilot's, to go outside its sandbox). A sub-agent the CLI opens by itself is no card
+        # (the owner, 22 Dec 2026: none when an agent is opened).
+        # shortcut: an input over the card's size (`CARD_CHARS`) is refused, not asked.
+        if not given.get("reason"):
             if tool.startswith("mcp__") or tool in CLAUDE_MCP_RESOURCES:
                 # What goes out to a server of the user's is on record from now: one whose end
                 # never comes (it died, a Stop) is closed "interrupted" (`_settle_watch`).
@@ -637,7 +636,7 @@ class ApprovalsMixin:
         # Web off on the Tools page, a change of `.koloni`, a stop of KOLONİ: never run; else Full
         # auto's judge (where it runs: its copy, else the project).
         seen = copy.root if copy is not None else root
-        judged = await self._limited(command, at, urls, seen) or await self._risk_judged(
+        judged = await self._limited(ctx, command, at, urls, seen) or await self._risk_judged(
             ctx,
             command,
             at,
@@ -787,7 +786,14 @@ class ApprovalsMixin:
         # As for KOLONİ's own write tools, at any depth and as Windows opens the name
         # (outside the project: wherever in that folder's path).
         standing = stands_over_later_turns(Workspace(root), relative)
-
+        full = self._full_access(ctx)  # (no card there - but `.koloni` stays KOLONİ's: refused)
+        # (by its path where the CLI works - a copy's own tree may stand in a `.koloni` of its own)
+        if full and ".koloni" in (standing, *standing_names(PurePath(relative).parts)):
+            why = risk_judge.NOT_RUN.format(why=KOLONI_WRITE)
+            self._note(
+                ctx, transcript, "edit_file", {"path": relative}, "denied", why, parent=under
+            )
+            return deny(why, fixed=True)
         if standing in (".claude", ".mcp.json", ".claude.json"):
             # What it is allowed to do next time is decided there: never without asking.
             whose = "its own" if who == "Claude Code" else "Claude Code's"
@@ -816,6 +822,7 @@ class ApprovalsMixin:
         ) is not None:
             return no
         asks = (standing_asks(standing) or bool(reason)) and (copy is None or bool(reason))
+        asks = asks and not full
         if not asks and not outside:
             # Written by the CLI; recorded when it reports it done. In a working copy
             # at every level: the user is asked once, when the copy is taken in.
@@ -1117,6 +1124,10 @@ class ApprovalsMixin:
                 self._note(ctx, transcript, "search", given, "denied", why, parent=under)
                 return deny(why)
         profiles = await asyncio.to_thread(_profiles_reached, tool, given, root, inside)
+        if profiles and self._full_access(ctx):  # (KOLONİ's own: no card to ask it on there)
+            why = KOLONI_IN_SEARCH.format(place=profiles[0])
+            self._note(ctx, transcript, "search", given, "denied", why, parent=under)
+            return deny(why)
         return await self._secret_reads(
             ctx,
             transcript,
@@ -1217,7 +1228,8 @@ class ApprovalsMixin:
         unseen."""
         cli = getattr(ctx.model, "command", "claude")
         name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]
-        if len(question) > CARD_CHARS:
+        full = self._full_access(ctx)  # (no card in a Full access chat: on its row, as it goes)
+        if len(question) > CARD_CHARS and not full:  # (none to show it on there: it runs)
             refused = (
                 f"too long to show on a card whole ({len(question)} characters): make "
                 "it in smaller parts"
@@ -1225,6 +1237,10 @@ class ApprovalsMixin:
             self._note(ctx, transcript, name, given, "denied", refused, parent=watch.under(use_id))
             return deny(refused)
         call_id = self._note(ctx, transcript, name, given, None, None, parent=watch.under(use_id))
+        if full:
+            self._set_call(ctx.cid, call_id, why_asked=levels.NOT_JUDGED)
+            watch.asked_other[use_id] = call_id
+            return allow
         # Headed as KOLONİ's own: what does not show in it (the CLI's words: a path, the
         # tool's inputs) is written out, as where a call of an MCP server's tool is asked about.
         _status, answer = await self._ask_user(

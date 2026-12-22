@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { type ComponentProps, type ProviderProps, createElement, useState } from 'react'
+import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
+import { type ComponentProps, type ProviderProps, StrictMode, createElement, useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
@@ -326,6 +327,35 @@ function laidOut() {
   return { measure, stage, view, moved }
 }
 
+test('closing the canvas stops an animated fit at the current position before the viewport is detached', async () => {
+  const { measure, stage } = laidOut()
+  let read!: ReturnType<typeof useStoreApi>['getState']
+  function WatchViewport() {
+    const store = useStoreApi()
+    useEffect(() => {
+      read = store.getState
+    }, [store])
+    return null
+  }
+  const { unmount } = render(
+    <StrictMode>
+      <ReactFlowProvider>
+        <WatchViewport />
+        <Selecting conv={topicOf(12)} />
+      </ReactFlowProvider>
+    </StrictMode>,
+  )
+  await waitFor(() => expect(read().panZoom).toBeTruthy())
+  const move = vi.spyOn(read().panZoom!, 'setViewport')
+  stage(800)
+  measure()
+  await waitFor(() => expect(move.mock.calls.some(([, options]) => (options?.duration ?? 0) > 0)).toBe(true))
+  const [x, y, zoom] = read().transform
+  move.mockClear()
+  unmount()
+  expect(move).toHaveBeenCalledWith({ x, y, zoom }, undefined)
+})
+
 test('the inspector opening beside a node selected on the canvas does not draw the turn smaller: the zoom stays, and the node is still in view', async () => {
   const { measure, stage, view, moved } = laidOut()
 
@@ -390,8 +420,8 @@ test('the legend: its button among the canvas’s opens what the states, lines a
     'failed',
     'Handed to a sub-agent',
     // (A night's jobs: the line to the Orchestrator's is the work's, one waiting for you dashed as a wait.)
-    'The work: from your message to the Orchestrator; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report',
-    'Waits for a file another agent holds; or, from a night’s job that waits for your word, to the night’s report',
+    'The work: from your message to the Orchestrator',
+    'Waits for a file another agent holds',
     // (Talk on a spawn line keeps that line's colour: only a line of its own has the pair's.)
     'Talk between two agents: on the line that already joins them, or else on a line of its own - “💬 2 messages”. A line of its own has its pair’s colour (talk on a line already there keeps that line’s), and a click shows what was said',
     'From your message down to its plan, and from an approved plan down to the Orchestrator that carries it out',

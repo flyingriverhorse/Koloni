@@ -64,14 +64,17 @@ def test_a_plan_that_waits_for_a_yes_is_said_so_until_it_is_answered(
     assert on_board(board(client, pid), cid)["turn"]["plan_waits"] is False
 
 
-def test_a_card_says_a_change_to_approve_apart_from_a_question(make_client, wait_run, project_dir):
-    """K-board-ayrim: what an agent asks is counted by kind, from what it put before the user."""
+def test_a_card_says_a_question_and_a_judged_write_waits_on_nothing(
+    make_client, wait_run, project_dir
+):
+    """K-board-ayrim: what an agent asks is counted by kind, from what it put before the user. (0.2.1's
+    k-yol-kartsiz: a standing file's write is the judge's - no change to approve is counted.)"""
     client, _model, pid = project(
         make_client,
         project_dir,
         [
             step(call("ask_user", {"question": "Which one?"}, "q1")),
-            step(write(".github/AGENTS.md", "A")),  # (a standing file: a card at Full auto)
+            step(write(".github/AGENTS.md", "A")),
             text("done"),
         ],
     )
@@ -89,17 +92,8 @@ def test_a_card_says_a_change_to_approve_apart_from_a_question(make_client, wait
         f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"}
     )
     assert answered.status_code == 200
-    snap = until(client, cid, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
-    (lead,) = on_board(board(client, pid), cid)["agents"]
-    assert (lead["status"], lead["questions"], lead["changes_to_approve"]) == (
-        "waiting_approval",
-        0,
-        1,
-    )
-    assert (
-        client.post(f"/api/file-changes/{snap['file_changes'][0]['id']}/approve").status_code == 200
-    )
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["file_changes"]] == ["applied"]
     assert on_board(board(client, pid), cid)["agents"] == []
 
 

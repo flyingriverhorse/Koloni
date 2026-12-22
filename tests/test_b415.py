@@ -103,7 +103,7 @@ def builder_and_docs(settings_env, project_dir, lead_steps):
             session = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
             assert session.status_code == 201, session.text
             builder_on(client, session.json()["id"])
-            cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+            cid, run_id = begin(client, project_dir, mode="full_auto")
             built.wait_partial()
             yield client, cid, run_id, built
     finally:
@@ -188,7 +188,7 @@ def lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch):
             client.headers["Origin"] = OWN["Origin"]
             session = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
             builder_on(client, session.json()["id"])
-            cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+            cid, run_id = begin(client, project_dir, mode="full_auto")
             built.wait_partial()
             stopped_lead(client, cid)
             yield client, cid, run_id, built

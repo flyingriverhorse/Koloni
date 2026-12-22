@@ -28,22 +28,18 @@ test('How agents work: the language agents write in once it is read (who changes
   expect(agentsSaid({ answer_in: 'Türkçe' })).toBe('Agents answer in Türkçe.')
 })
 
-test('When you’re asked: the judge as it is set, what the Orchestrator’s question does while you are away, and when a sub-agent asks', () => {
+test('When you’re asked: the judge as it is set, and what the Orchestrator’s question does while you are away', () => {
   const now = {
     full_auto_judge: true,
     when_away: 'lead',
     away_minutes: 5,
-    spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - its row says why, and you can ask again in your own words - and after 3 refusals in a row its agent is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command that is no read or ordinary work, told what KOLONİ found; one it finds risky is refused - its row says why, and you can ask again in your own words - and after 3 refusals in a row its agent is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you.',
   )
   // Off: no judge.
-  expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
-    'At Full auto no judge looks at commands: they run, as in a session with its checker off. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question waits for you. Sub-agents open without asking.',
-  )
-  expect(askedSaid({ ...now, when_away: 'waits' })).toContain(
-    'its own question waits for you; a sub-agent to open waits for you.',
+  expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits' })).toBe(
+    'At Full auto no judge looks at commands: they run, as in a session with its checker off. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question waits for you.',
   )
   // No model to ask: each such command runs on its agent's own reading (0.2.1: no card).
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
@@ -60,10 +56,8 @@ test('When you’re asked: the judge as it is set, what the Orchestrator’s que
   // (k-soru-2: the minutes are the Orchestrator's question's, said as they are set)
   expect(askedSaid({ ...now, away_minutes: 1 })).toContain('goes on after 1 minute with no answer')
   expect(askedSaid({ ...now, away_minutes: 0 })).toContain('goes on after 0 minutes with no answer')
-  // No sub-agent ever waits to open: only the questions are said.
-  expect(askedSaid({ ...now, spawn_approval: 'never' })).toContain(
-    'it decides what can be undone, records it and leaves the rest for you. Sub-agents open without asking.',
-  )
+  // (0.2.1: no sub-agent waits for you to open - nothing is said of it)
+  expect(askedSaid(now)).not.toContain('sub-agent')
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
@@ -79,7 +73,6 @@ test('When you’re asked › More: what of it is not its default, in words - sa
     full_auto_judge: true,
     when_away: 'waits',
     away_minutes: 5,
-    spawn_approval: 'auto',
   } as const
   expect(askedSaid({ ...now, folded: ['no planted test key', 'commands see NPM_TOKEN'] })).toMatch(
     / Under More: no planted test key; commands see NPM_TOKEN\.$/,

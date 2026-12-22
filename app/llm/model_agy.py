@@ -110,7 +110,7 @@ HOW_READS = (
 )
 HOW_NATIVE = (
     "You may change files and run commands here. KOLONİ is asked before each of your tools "
-    "runs, and the user may be asked: a refusal is their decision, not an error to work "
+    "runs, and may refuse it or ask the user: a refusal is a decision, not an error to work "
     "around another way."
 )
 

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, or_, select
 
-from app import git, judge
+from app import git, judge, levels
 from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.chain import chain_of
@@ -210,13 +210,13 @@ class JudgeMixin:
         return None if fast is None else self._on(session, ctx, *fast)
 
     def _words_read(
-        self: "AgentRunner", session, ctx: Ctx, project: Project
+        self: "AgentRunner", session, ctx: Ctx, project: Project | None
     ) -> tuple[dict[str, list[str]], str, list[str]]:
         """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
-        preferences, the project's rules as saved and their messages), their digest, and the
-        messages a run may rest on. The digest covers which turns give leave too, so a turn that
-        ended differently since changes it."""
-        texts, leave = self._users_said(session, ctx.cid, project.rules)
+        preferences, the project's rules as saved - none in a chat with no project - and their
+        messages), their digest, and the messages a run may rest on. The digest covers which
+        turns give leave too, so a turn that ended differently since changes it."""
+        texts, leave = self._users_said(session, ctx.cid, project.rules if project else None)
         digest = hashlib.sha256(json.dumps([texts, leave], sort_keys=True).encode()).hexdigest()
         return texts, digest, leave
 
@@ -224,12 +224,11 @@ class JudgeMixin:
         """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
         project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
         the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
-        `risk_judge.API_SECONDS`, `CLI_SECONDS`). False where they cannot be gathered (no
-        project)."""
+        `risk_judge.API_SECONDS`, `CLI_SECONDS`) - a chat with no project's too (a file tool's
+        read there, `OutsideMixin._file_asked`)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            read = self._words_read(session, ctx, project) if project else None
-            return read is not None and read[1] == digest
+            return self._words_read(session, ctx, project)[1] == digest
 
     @staticmethod
     def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
@@ -281,7 +280,17 @@ class JudgeMixin:
         branch than the one open (`NOT_LOOKED_OTHER`); an ordinary push of the branch open or a
         pull request goes on the Orchestrator's own reading. A no of the judge's is not kept
         for the rest of the answer: the refusal tells the Orchestrator not to try that push again
-        another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held."""
+        another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held. In a
+        Full access chat no question at all (`levels.NOT_JUDGED`, its record's `unjudged`): it goes,
+        what it sends looked at as at Full auto (`_push_takes`: a known secret, the pin)."""
+        if self._full_access(ctx):  # (its record as with no judge model: the names, git's facts)
+            asked = Asked(not_looked=levels.NOT_JUDGED)
+            asked = asked._replace(secrets=tuple(await _secrets_of(push, refused=False)))
+            try:
+                facts = None if push.get("pr") else await self._unjudged_facts(ctx, push)
+            except git.Refused:  # (a fact git does not say: none - nothing is held on it here)
+                facts = None
+            return asked._replace(facts=facts or None)
         asked = await self._push_look(ctx, push)
         if asked.not_looked == NO_JUDGE:  # (no question: the names for its record alone)
             asked = asked._replace(secrets=tuple(await _secrets_of(push, refused=False)))

@@ -18,7 +18,7 @@ export const RUNS_CELL: Record<Runs, { tone: CellTone; fill: CellFill }> = {
 /** Each one in words: the key's, and a cell's label where nothing more is said. */
 export const RUNS_WORD: Record<Runs, string> = {
   free: 'runs without asking',
-  ask: 'asks you first',
+  ask: 'judged first',
   off: 'off: given to no agent',
   taken: 'changed: trust taken back',
 }
@@ -26,20 +26,21 @@ export const RUNS_WORD: Record<Runs, string> = {
 /** A `Cell`'s props for how something runs and its label. */
 export const runsCell = ([runs, label]: [Runs, string]) => ({ ...RUNS_CELL[runs], label })
 
-/** One of KOLONİ's own tools: off where it is switched off, else as its role's tile says (`RoleTool.asks`). */
-export const builtinRuns = (asks: boolean, on: boolean): [Runs, string] =>
-  !on ? ['off', RUNS_WORD.off] : asks ? ['ask', 'asks you first, on a card'] : ['free', RUNS_WORD.free]
+/** One of KOLONİ's own tools: off where it is switched off, else it runs with no card (0.2.1: what leaves the ordinary
+ *  goes to Full auto's judge). */
+export const builtinRuns = (on: boolean): [Runs, string] => (on ? ['free', RUNS_WORD.free] : ['off', RUNS_WORD.off])
 
 /**
  * One tool of a server, as an agent's call of it goes (app/agent/outside_mixin.py): its server off, the tool not
- * offered or marked Off - none; a server not trusted yet asks at every level whatever the mark; trusted, its mark.
+ * offered or marked Off - none; a server not trusted yet goes to Full auto's judge whatever the mark (0.2.1: no card);
+ * trusted, its mark - Ask is the judge's look too.
  */
 export function toolRuns(server: McpServer, tool: McpTool): [Runs, string] {
   if (!server.enabled) return ['off', 'off: its server is off']
   if (tool.unusable) return ['off', 'not offered']
   if (tool.mark === 'off') return ['off', RUNS_WORD.off]
-  if (!server.trusted) return ['ask', 'asks you: the server is not trusted yet']
-  return tool.mark === 'free' ? ['free', RUNS_WORD.free] : ['ask', 'asks you first, Full auto too']
+  if (!server.trusted) return ['ask', "Full auto's judge looks first: the server is not trusted yet"]
+  return tool.mark === 'free' ? ['free', RUNS_WORD.free] : ['ask', "Full auto's judge looks at each call first"]
 }
 
 /**
@@ -53,10 +54,10 @@ export function serverRuns(server: McpServer, taken: boolean): [Runs, string] {
   if (server.tools.length === 0 && server.read_error) return unshownRuns(server)
   const runs = server.tools.map(tool => toolRuns(server, tool)[0])
   if (!runs.includes('ask') && !runs.includes('free')) return ['off', 'none of its tools is on']
-  if (!server.trusted) return ['ask', 'watching: every call asks you']
+  if (!server.trusted) return ['ask', "watching: Full auto's judge looks at every call"]
   return runs.includes('free')
     ? ['free', 'trusted: some of its tools run without asking']
-    : ['ask', 'trusted: each of its tools asks you first']
+    : ['ask', "trusted: Full auto's judge looks at each of its tools' calls first"]
 }
 
 /**
@@ -67,7 +68,7 @@ export function serverRuns(server: McpServer, taken: boolean): [Runs, string] {
 const unshownRuns = (server: McpServer): [Runs, string] =>
   server.trusted
     ? ['free', 'trusted: its tools cannot be shown - one may run without asking']
-    : ['ask', 'watching: every call asks you']
+    : ['ask', "watching: Full auto's judge looks at every call"]
 
 /**
  * A reading kept by the page (`useTrust`) took this server's trust back, and it is not trusted again since - nor
@@ -97,7 +98,7 @@ export function foundIn(read: McpRead): string {
   const parts = [
     read.new.length > 0 && `New: ${read.new.join(', ')}.`,
     read.changed.length > 0 &&
-      `Changed: ${read.changed.join(', ')} - one that ran without asking is asked about again.`,
+      `Changed: ${read.changed.join(', ')} - one that ran without asking is judged first again.`,
     read.gone.length > 0 && `Gone: ${read.gone.join(', ')}.`,
   ].filter(Boolean)
   return parts.length > 0 ? parts.join(' ') : 'Nothing is new, changed or gone since the reading before.'

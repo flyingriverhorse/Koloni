@@ -117,7 +117,9 @@ test('Settings is one list of sections, in their order - no levels (0.1.11); it 
     'Your data',
   ])
   expect(
-    screen.getByText('The same in every project and chat. A chat keeps only its own Plan first and model.'),
+    screen.getByText(
+      'The same in every project and chat. A chat keeps only its own permission level, Plan first and model.',
+    ),
   ).toBeVisible()
   unmount()
   render(<Settings {...base} project={null} />)
@@ -218,7 +220,9 @@ test('a chosen Judge model that cannot be asked now stays chosen and says so; wi
   render(<Settings {...base} project={null} picked={ASKING} />)
   await waitFor(() => expect(screen.getByLabelText('Judge model')).toHaveDisplayValue('Fast tier’s first (now: none)'))
   expect(
-    screen.getByText(/^No model can be asked: each command Full auto’s judge would look at waits for you on a card/),
+    screen.getByText(
+      /^No model can be asked: each command Full auto’s judge would look at runs on its agent’s own reading/,
+    ),
   ).toBeVisible()
   // (and the section's sentence says so, from the same read)
   expect(document.querySelector('.set-said')).toHaveTextContent(/^At Full auto no model can be asked for the judge now/)
@@ -348,23 +352,16 @@ test('Memory and web › More: what knowledge from a repository or a folder read
   expect(put).not.toHaveBeenCalledWith('/knowledge-limits', { max_files: expect.anything() })
 })
 
-test('When you’re asked and Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
+test('Limits and money: every chat’s sub-agent settings, one line each, sent only when changed; above 8 at once is said in sight', async () => {
   server()
   act(() => useSettings.setState({ settings: { ...appSettings, discussion_budget: 200000 } }))
   const patch = vi
     .spyOn(api, 'patch')
     .mockImplementation(async (_path, body) => ({ ...useSettings.getState().settings, ...(body as object) }) as never)
   render(<Settings {...base} project={project} />)
+  // (0.2.1: no card asks before a sub-agent opens - When you're asked has no row for it)
   await userEvent.click(levels().getByRole('button', { name: /^When you’re asked/ }))
-  expect(screen.getByLabelText('Opening a sub-agent')).toHaveValue('auto')
-  // Never asking is said in sight: it holds in every chat (0.1.11: the app's).
-  const own = 'Sub-agents open on their own, in every chat.'
-  expect(screen.queryByText(own)).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Never ask')
-  expect(screen.getByText(own).closest('.hint')).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'Always ask')
-  await userEvent.click(save())
-  expect(patch).toHaveBeenLastCalledWith('/settings', { spawn_approval: 'always' })
+  expect(screen.queryByLabelText('Opening a sub-agent')).toBeNull()
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
   await openMore()
   const depth = screen.getByLabelText('Sub-agent levels')
@@ -670,12 +667,11 @@ test('what is typed in Settings and in the Project page’s window stays as one 
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ measure_command: 'python measure.py' })
 })
 
-test('Project › Runs without asking: the project’s sites first, then each chat’s commands by its title, each removed here; the open chat is there even with none', async () => {
+test('Project › Runs without asking: the project’s sites first, then each chat’s requests by its title, each removed here; the open chat is there even with none', async () => {
   const rules: ChatRules[] = [
     {
       conversation_id: 'c1',
       title: 'Fix the login',
-      commands: [{ id: 'r1', conversation_id: 'c1', prefix: 'npm test', danger: '', created_at: 't' }],
       web: [
         {
           id: 'w1',
@@ -695,18 +691,18 @@ test('Project › Runs without asking: the project’s sites first, then each ch
   render(<Opened chat={{ id: 'c9', title: 'Open one' }} />)
   act(() => useApp.getState().askSettings('rules'))
   const sites = screen.getByRole('region', { name: 'Sites agents open' })
-  const chats = screen.getByRole('region', { name: 'Commands and requests by chat' })
+  const chats = screen.getByRole('region', { name: 'Requests by chat' })
   expect(sites.compareDocumentPosition(chats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const login = await within(chats).findByRole('group', { name: 'Fix the login' })
   // (counted with the project's sites - none here)
-  expect(login).toHaveTextContent('Fix the login · 2 run without asking')
+  expect(login).toHaveTextContent('Fix the login · 1 run without asking')
   expect(within(chats).getByRole('group', { name: 'Open one' })).toBeInTheDocument()
-  await userEvent.click(within(login).getByRole('button', { name: 'Remove rule npm test' }))
-  expect(remove).toHaveBeenCalledWith('/allowed-commands/r1')
-  await userEvent.click(within(login).getByRole('button', { name: 'Remove rule GET example.com' }))
-  expect(remove).toHaveBeenLastCalledWith('/allowed-web/w1')
-  await userEvent.type(screen.getByLabelText('Allow GET to a host in Open one'), 'api.example.com{Enter}')
-  expect(post).toHaveBeenCalledWith('/conversations/c9/allowed-web', { host: 'api.example.com' })
+  expect(within(login).queryByText('npm test')).toBeNull()
+  // (0.2.1's k-ag-kartsiz: a GET needs no rule - one from before covers nothing, is removed, and none is added here)
+  await userEvent.click(within(login).getByRole('button', { name: 'Remove rule GET example.com (covers nothing now)' }))
+  expect(remove).toHaveBeenCalledExactlyOnceWith('/allowed-web/w1')
+  expect(screen.queryByLabelText('Allow GET to a host in Open one')).toBeNull()
+  expect(post).not.toHaveBeenCalledWith('/conversations/c9/allowed-web', expect.anything())
   // (no Save in its window: each is saved as it is done - Settings' own sections have theirs)
   expect(
     within(screen.getByRole('dialog', { name: 'Project · demo' })).queryByRole('button', { name: 'Save' }),

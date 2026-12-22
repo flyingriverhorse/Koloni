@@ -357,7 +357,8 @@ NEVER_OPENED = [
     "AGENTS.md/.vscode/tasks.json",
     "AGENTS.md/.env",
     "AGENTS.md/id_rsa",
-    "AGENTS.md/.koloni/rules.md",
+    # (not `AGENTS.md/.koloni/rules.md`: a write into any .koloni never runs since 0.2.1's
+    # k-yol-kartsiz - nothing reaches a branch to take in)
 ]
 
 
@@ -644,7 +645,6 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "spawn_approval": "never",
         },
         headers=OWN,
     )

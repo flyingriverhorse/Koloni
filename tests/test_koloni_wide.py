@@ -38,7 +38,7 @@ def setup(make_client, tmp_path, steps, **app):
         )
     if app:
         assert client.patch("/api/settings", json=app, headers=OWN).status_code == 200
-    chats = [talk(client, pid, spawn_approval="never") for pid in pids]
+    chats = [talk(client, pid) for pid in pids]
     plain = client.post("/api/conversations", headers=OWN).json()["id"]
     level = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{plain}", json=level).status_code == 200
@@ -306,7 +306,7 @@ def test_a_plain_chat_is_held_by_the_message_token_limit(make_client, wait_run, 
 
 def test_a_plain_chats_sub_agents_follow_the_apps_limits(make_client, wait_run, tmp_path):
     client, _model, _pids, (_s, _d, plain) = setup(
-        make_client, tmp_path, TWO_CODERS, spawn_approval="never", spawn_max_agents=1
+        make_client, tmp_path, TWO_CODERS, spawn_max_agents=1
     )
     snap = wait_run(client, plain, go(client, plain))
     assert opened_one(snap) == [("failed", True), ("succeeded", False)], snap["tool_calls"]

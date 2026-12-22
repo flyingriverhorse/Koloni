@@ -30,9 +30,9 @@ A message, `POST /api/conversations/{id}/messages`, with no `Origin` is never ta
 (403). While such a message's work waits or runs, or a plan it
 wrote waits or its work runs, raising that chat's level is refused (409).
 
-The page sends a message with `shown_level`, the level its box showed as Send was pressed (`full_auto`, the one
-level since 0.2.1): a chat above it refuses the message (409, nothing written), and says both levels. `auto_edit`,
-gone in 0.2.1, is refused by name (422: "Auto-edit is gone in 0.2.1 - every chat is at Full auto now"), wherever a
+The page sends a message with `shown_level`, the level its box showed as Send was pressed (`full_auto` or
+`full_access`, 0.2.1): a chat above it refuses the message (409, nothing written), and says both levels. `auto_edit`,
+gone in 0.2.1, is refused by name (422: "Auto-edit is gone in 0.2.1 - a chat is at Full auto or Full access now"), wherever a
 level is sent - a chat's `permission_mode`, Settings' `new_chat_mode` too. A message may carry `candidates` (`{kind: "candidates" | "evolve", most: 2-5 | null}`, the
 app's own page only: [Candidates from the chat](../use/candidates.md)). A plan approved
 (`POST /api/runs/{id}/plan/approve`) and a message sent again (`POST /api/runs/{id}/send`) take it too. Left out, nothing is checked, as before.

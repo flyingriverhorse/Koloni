@@ -1,6 +1,6 @@
 # The Project page
 
-The **Project page** holds what truly belongs to one project: where its commands run and the secrets they may see,
+The **Project page** holds what truly belongs to one project: the secrets its commands may see,
 its project map, tests and git, what a new chat in it starts with, whose memory recall also looks in, what runs
 without asking, its folder's rules, and **Delete project**. Everything else is in [Settings](../settings.md).
 
@@ -66,7 +66,7 @@ the same on your click ([Source Control](source-control.md)).
 
 | Setting | What it does |
 |---|---|
-| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
+| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder with no judge (but where it runs a program an agent wrote, or KOLONİ finds a fact about it); saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
 | **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. KOLONİ scores each of `/candidates`' and `/evolve`'s candidates with it and tells the Orchestrator their order ([Candidates](candidates.md)). Empty: an Evolve runs one round ([Evolve](candidates.md#evolve)). |
 
 Your test commands here are what the Orchestrator is told to run the project's tests with - from the first step of
@@ -98,13 +98,14 @@ the list scrolls in a box of its own, with how many are chosen over it ("2 of 12
 One row, saying how many rules there are ("2 rules"), with **Show the rules**: each is removed there at once, not by
 Save.
 
-- **Sites agents open**: the agents' own browsers open these in every chat of this project without asking, unless
-  marked **Ask first**. Add one with **Allow site**.
-- **Commands and requests, by chat**: the rules made with **Always run** on a command's card before 0.2.1 (no new one is
-  made: the card is gone), grouped by chat. A narrow one still lets its very line by unjudged; remove one with its ✕.
-  You can also allow plain GET requests to a host for a chat.
+- **Sites agents open**: the agents' own browsers open these in every chat of this project without asking. Marked
+  **Ask first**, Full auto's judge looks at each opening first, in your place (no card since 0.2.1). Add one with
+  **Allow site**.
+- **Requests, by chat**: the web rules each chat kept from before 0.2.1, grouped by chat; remove one with its ✕. A GET
+  or search rule covers nothing now (a plain GET goes without asking, anything that sends is judged): it says so. (The
+  **Always run** commands that stood here went in 0.2.1.)
 
-See [Permission levels](permissions.md) for what a rule can and cannot cover.
+See [Permission levels](permissions.md) for what runs without asking and what is judged.
 
 ## This folder's rules
 

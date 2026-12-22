@@ -16,7 +16,6 @@ from app.shell.command_facts import SKILL_CHANGED
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD, add, give
 from tests.test_spawn import begin, call, role_id, step
@@ -327,7 +326,7 @@ def test_python_scripts_run_without_writing_bytecode_into_the_store(tmp_path):
 # --- the Lead's card ------------------------------------------------------------------------
 
 
-def test_the_lead_s_skill_is_refused_before_a_card_from_a_never_opened_place_or_a_taken_name(
+def test_the_lead_s_skill_is_refused_before_its_judge_from_a_never_opened_place_or_a_taken_name(
     make_client, wait_run, project_dir, tmp_path, home
 ):
     hidden = folder_of(home / ".claude" / "skills" / "x", {"SKILL.md": SKILL_MD})
@@ -349,26 +348,21 @@ def test_the_lead_s_skill_is_refused_before_a_card_from_a_never_opened_place_or_
     assert said["k1"]["status"] == "failed" and "never opened" in said["k1"]["result"]
     assert said["k2"]["status"] == "failed" and "Agents page" in said["k2"]["result"]
     assert said["k3"]["status"] == "failed"
-    assert snap["pending_skills"] == []
+    assert not any(t["why_asked"] for t in snap["tool_calls"])  # (no judge was asked)
 
 
-def test_yes_without_leave_for_its_scripts_adds_it_asking_for_them(
+def test_a_skill_let_in_by_the_judge_asks_for_its_scripts(
     make_client, wait_run, project_dir, tmp_path
 ):
+    """Its scripts run unasked only on the user's own word, on the Tools page: added by an agent
+    (here no judge could look - it runs, said so), each run of a script goes to the judge."""
     folder = folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "1"})
     client, _model = make_client(
         [step(call("add_skill", {"folder": str(folder)}, "k1")), text("added")]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    (card,) = wait_status(client, cid, "waiting_approval")["pending_skills"]
-    assert card["script_texts"] == {"check.py": "1"} and card["roles"] == []
-    approved = client.post(
-        f"/api/tool-calls/{card['tool_call_id']}/approve",
-        json={"scope": "ask_scripts"},
-        headers=ORIGIN,
-    )
-    assert approved.status_code == 200, approved.text
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert "could not look" in snap["tool_calls"][0]["why_asked"]
     (kept,) = client.get("/api/skills").json()
     assert kept["scripts_run_unasked"] is False
 

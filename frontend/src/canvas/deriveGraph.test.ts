@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Agent, Run, WebRequest } from '../api/types'
+import type { Agent, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import type { SharedData } from './sharedColumn'
 import {
@@ -12,11 +12,29 @@ import {
   run,
   toolCall,
   userMessage,
+  waitingChange,
 } from '../test-fixtures'
 import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
 
 test('an empty conversation has no nodes', () => {
   expect(deriveGraph(convState())).toEqual({ nodes: [], edges: [] })
+})
+
+test('interleaved turns keep their first request and their own agents in order', () => {
+  const trigger = { ...userMessage('b', 'first'), id: 'trigger', role: 'trigger' as const }
+  const graph = deriveGraph(
+    convState({
+      runs: [run('a', 'completed'), run('b')],
+      messages: [trigger, userMessage('a', 'other'), userMessage('b', 'later')],
+      agents: [
+        agent('b'),
+        agent('a', 'completed'),
+        agent('b', 'running', { id: 'child', parent_agent_id: 'b', depth: 1 }),
+      ],
+    }),
+  )
+  expect(graph.nodes.map(node => node.id)).toEqual(['request:a', 'agent:a', 'request:b', 'agent:b', 'agent:child'])
+  expect(graph.nodes[2].refId).toBe(trigger.id)
 })
 
 test('a run without tool calls yields request and agent only', () => {
@@ -300,14 +318,11 @@ test('a findings line flows only while the agent it was handed to is at work (sl
   expect([flows('running'), flows('queued'), flows('completed'), flows('failed')]).toEqual([true, false, false, false])
 })
 
-test('a waiting agent names who it waits for and a proposed one waits for you', () => {
+test('a waiting agent names who it waits for', () => {
   expect(activityOf(tree('running'), 'agent:lead')).toBe('Waiting for Reviewer')
   expect(activityOf(tree('running'), 'agent:kid')).toBe('Waiting for the model…')
-  const asked = tree('proposed')
-  expect(activityOf(asked, 'agent:kid')).toBe('Waits for your approval')
-  // (One you declined says so, as the chat, the Board and the legend do - not "Not started".)
+  // (One declined on the card of before 0.2.1 says so, as the chat, the Board and the legend do - not "Not started".)
   expect(activityOf(tree('rejected'), 'agent:kid')).toBe('Rejected')
-  expect((asked.nodes.find(n => n.id === 'agent:kid')!.data as AgentData).status).toBe('proposed')
 })
 
 test('a waiting agent calls the Lead the Orchestrator, and an old chat’s team lead by its name, as their nodes do', () => {
@@ -339,14 +354,15 @@ test('the agent that asked is the one that shows the approval', () => {
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
 })
 
-test('G40: an Orchestrator whose web card waits waits for you, not for a sub-agent', () => {
-  const asked = { id: 'w1', run_id: 'r', agent_id: 'lead', status: 'proposed', kind: 'http' } as WebRequest
+test('G40: an Orchestrator whose card waits waits for you, not for a sub-agent', () => {
+  // (0.2.1's k-ag-kartsiz: a web request no longer waits on a card - a CLI's change still does)
+  const asked = waitingChange('w1', 'r', { agent_id: 'lead' })
   const g = deriveGraph(
     convState({
       runs: [run('r', 'waiting_approval')],
       messages: [userMessage('r', 'x')],
       agents: [agent('r', 'waiting', { id: 'lead' })],
-      webRequests: [asked],
+      fileChanges: [asked],
     }),
   )
   expect(activityOf(g, 'agent:lead')).toBe('Waits for your approval')
@@ -354,7 +370,7 @@ test('G40: an Orchestrator whose web card waits waits for you, not for a sub-age
     runs: [run('r', 'running')],
     messages: [userMessage('r', 'x')],
     agents: [agent('r', 'waiting', { id: 'lead' })],
-    webRequests: [{ ...asked, status: 'rejected' }],
+    fileChanges: [{ ...asked, status: 'rejected' }],
   })
   expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waiting for a sub-agent')
 })
@@ -564,7 +580,7 @@ test('K-shared-bagli: what each agent was given from the memory, looked up and w
   expect(memoryOf(graph, 'shared:r:agent:kid3')).toEqual(['2 facts given · 1 written'])
   // On hover, what was written - a refused note ("always use tabs") is not.
   const titles = (id: string) =>
-    (graph.nodes.find(n => n.id === id)?.data as SharedData).rows
+    (graph.nodes.find(n => n.id === id)!.data as SharedData).rows
       .filter(row => row.kind === 'memory')
       .map(row => row.title)
   expect([...titles('shared:r:agent:kid2'), ...titles('shared:r:agent:kid3')]).toEqual([

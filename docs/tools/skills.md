@@ -10,9 +10,8 @@ Skills are on the Tools page, tab **Skills**: "KOLONİ's own store: a copy no ag
 
 Each skill is a card: its on / off switch, its name, where it came from ("from …") and how many files it
 has, its line, the roles it is given to (✗ before one that cannot run it there) and the last 30 days
-(see [How a skill did](#how-a-skill-did)). Click its name to unfold it across the page; skills that
-agents proposed are above the cards ([When an agent proposes a
-skill](#when-an-agent-proposes-a-skill)).
+(see [How a skill did](#how-a-skill-did)). Click its name to unfold it across the page. A skill an agent added is
+a card like any ([When an agent adds a skill](#when-an-agent-proposes-a-skill)).
 
 ## Adding a skill
 
@@ -84,14 +83,16 @@ needs, the card says so and offers to give it.
 A skill's text is what the agents that have it are told, so a skill from elsewhere can steer them. Read
 it before you give it to a role.
 
-## When an agent proposes a skill
+## When an agent adds a skill { #when-an-agent-proposes-a-skill }
 
-An agent can propose a skill. The **Add this skill?** card shows the same things as above, and which
-roles it would be given to. Press **Add skill** or **Reject**.
-
-While it waits, the **Skills** tab lists it too, under **Proposed by agents**, with a honey cell ("waits
-for your word"), its line and its roles; the tab says how many ("1 proposed"). Its yes is not given there:
-**Open on Ready for you** goes to its card, which shows its text and its scripts first.
+An agent can add a skill (`add_skill`). Since 0.2.1 no card waits for you: Full auto's judge looks first, told "it
+adds a skill from the GitHub repository "…" to KOLONİ for ["Coder"]: its instructions steer later answers and its
+scripts run as commands", and calls it risky unless you asked for this skill ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Before it looks only the
+skill's listing, its `SKILL.md`, its licence and its scripts are read; the rest is downloaded only on its fine. Its
+fine adds the skill and gives it to the roles named; with the judge off, or where it cannot look, it is added too,
+its row saying so. A skill added so has **Run the scripts of … without asking** unticked: each run of a script goes to
+the judge until you tick it here ([Scripts](#scripts)). A judge is a second model's reading, not a wall - read a
+skill an agent added, and delete it here if you do not want it.
 
 ## How a skill did
 

@@ -24,14 +24,13 @@ from app.agent.ctx import TERMINAL, Ctx
 from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
-from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE, SPAWN_REJECTED
+from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
 from app.agent.words import (
     AGENT_TERMINAL,
     COMMAND_ENDED,
     COMMAND_LATER,
     COMMAND_QUIET,
     COMMAND_STOPPED,
-    COMMANDS_FULL,
     NOT_HEARD,
     STEERED,
     STILL_AT_WORK,
@@ -59,7 +58,6 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
@@ -209,9 +207,8 @@ class AtWorkMixin:
         """Start a background command as its own call would run it - the same list, judge,
         cards, places kept out and copy (`_run_call` with it, in a task) - and answer at once
         (COMMAND_LATER); its record's result is what it printed once it ends, when a note of
-        KOLONİ's wakes the Orchestrator (`answers_out.woken`). Held to the app's
-        spawn_max_parallel at once in the turn: past it, ToolError COMMANDS_FULL, naming the
-        others. Stopped with stop_command, the turn's Stop, and the turn's end. With
+        KOLONİ's wakes the Orchestrator (`answers_out.woken`). No count of them: each says its
+        id, and stop_command, the turn's Stop and the turn's end stop it. With
         `quiet_minutes` (1 to QUIET_MOST; else ToolError), its silences are watched too
         (`_quiet_arm`)."""
         quiet = args.get(QUIET)
@@ -219,11 +216,6 @@ class AtWorkMixin:
             isinstance(quiet, bool) or not isinstance(quiet, int) or not 1 <= quiet <= QUIET_MOST
         ):
             raise ToolError(f"{QUIET} must be a whole number of minutes, 1 to {QUIET_MOST}")
-        mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
-        with self._factory() as session:
-            most = app_settings(session).spawn_max_parallel
-        if len(mine) >= most:
-            raise ToolError(COMMANDS_FULL.format(n=len(mine), ids=", ".join(mine)))
         alone = {key: value for key, value in args.items() if key not in ("background", QUIET)}
         later = replace(request, arguments=json.dumps(alone))
         task = asyncio.ensure_future(self._command_comes(ctx, call_id, later))
@@ -449,11 +441,11 @@ class AtWorkMixin:
         this turn), STOP_FINISHED (it ended, or a stop of it is under way: the first stop stands -
         the user's Stop and KOLONİ's at one moment), STOP_NOT_SPAWNED (with no `by`: KOLONİ's look,
         or one not opened with spawn_agent - gone on with by message: the turn's Stop stops it), or
-        STOP_ASKED (no work of its own under way, `_own_work`: its card waits for the user, or it
-        works on a message). `failed` (`_agent_due`, an idle agent that works on after its
-        answer): KOLONİ's own stop - it ends failed with that why, which only its opener hears (its
-        report), not cancelled; of an idle agent (no helper at work, no card: `_agent_busy`), so
-        not halted."""
+        STOP_ASKED (no work of its own under way, `_own_work`: opened, its place or its copy still
+        being made, or it works on a message). `failed` (`_agent_due`, an idle agent that works on
+        after its answer): KOLONİ's own stop - it ends failed with that why, which only its opener
+        hears (its report), not cancelled; of an idle agent (no helper at work, no card:
+        `_agent_busy`), so not halted."""
         with self._factory() as session:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
@@ -1048,13 +1040,13 @@ class AtWorkMixin:
     ) -> tuple[str, str]:
         """`_run_from_cli`'s call. Measured 27 Oct: Claude Code runs the
         MCP calls of one message one after another, so its two spawn_agent calls ran one after
-        the other. A spawn_agent is answered as soon as `_see_through` says so - "proposed"
-        while its card waits for the user, "started" once it may start - and the CLI goes on;
+        the other. A spawn_agent is answered as soon as `_see_through` says so - "started" once
+        it may start - and the CLI goes on;
         what came of it comes later as a note, as a request not waited for does
         (`answers_out`): with the CLI's next tool result (`_deliver`), or - its turn over -
         in one step more, which `answers_out.woken` holds the turn open for until every one
         is back. The call's own record still ends with the report. One refused before it is
-        proposed, or one its opener waits for (`_see_through`), is answered as it ends - so is,
+        opened, or one its opener waits for (`_see_through`), is answered as it ends - so is,
         `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
         if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
@@ -1112,7 +1104,8 @@ class AtWorkMixin:
             self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
-        said = lead_questions.told_now(self, ctx, child_id, name, told.result())  # (wait's end)
+        said = lead_questions.told_now(self, ctx, child_id, told.result())  # (wait's end)
+        self._heard_started.add(child_id)  # (with its paid fact, where it has one: `_paid_told`)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
             self._went_on_calls.add(call_id)
             self._set_call(ctx.cid, call_id, status="succeeded", result=said)
@@ -1152,7 +1145,7 @@ class AtWorkMixin:
         told: asyncio.Future,
     ) -> tuple[str, str]:
         """The API Orchestrator's background spawn, whose record stays what it was told at
-        once ("started", "proposed"): its steps read their history from the record, and the
+        once ("started"): its steps read their history from the record, and the
         report comes as a note (`_comes_later`) - not twice. (A CLI's call record ends with the
         report: its CLI reads the call's own answer, not the record.)"""
         try:
@@ -1175,9 +1168,8 @@ class AtWorkMixin:
 
         Whose word it is goes by where the text came from, never by what it says: KOLONİ's
         own only where the sub-agent never ran and the text is KOLONİ's fixed wording with
-        nothing attached (the user's no, an internal error). Anything else - a report, and a
-        no with other leads' reports after it (`_spawn`) - is the sub-agent's note, handed as
-        data (`_from`), under a short KOLONİ word where the sub-agent did not finish."""
+        nothing attached (an internal error). Anything else - a report - is the sub-agent's note,
+        handed as data (`_from`), under a short KOLONİ word where the sub-agent did not finish."""
         try:
             status, said = await work
         except Exception as exc:  # (a bug of the call's: its opener hears of it, not nothing)
@@ -1195,12 +1187,7 @@ class AtWorkMixin:
         with self._factory() as session:
             child = session.get(Agent, child_id)
             ran = child is None or child.started_at is not None
-            fixed = (
-                said == INTERNAL
-                or child is not None
-                and said == SPAWN_REJECTED.format(role=child.role_name)
-            )
-        if status != "succeeded" and not ran and fixed:
+        if status != "succeeded" and not ran and said == INTERNAL:
             said = SPAWN_ENDED.format(name=name, status=status, said=said)
             return name, said, self._send(ctx, opener, said, delivered=False, koloni=True)
         if status != "succeeded":

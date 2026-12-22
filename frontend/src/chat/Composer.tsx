@@ -304,9 +304,9 @@ export function Composer({
     if (!event.shiftKey) void send()
   }
 
-  // Full auto: commands run on this machine unasked - said on the permission level and, in the small box, which does
-  // not show the level, in a line of its own.
-  const unasked = permissionMode === 'full_auto'
+  // Full auto and Full access: commands run on this machine unasked - said on the permission level and, in the small box,
+  // which does not show the level, in a line of its own.
+  const unasked = permissionMode !== null
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes
@@ -688,7 +688,7 @@ function Attached({
           <input type="checkbox" checked={save.on} onChange={e => save.set(e.target.checked)} />
           Save these to the project too{' '}
           <span className="att-save-where">
-            (into <span className="mono">docs/attachments/</span>, without asking; undo takes them back)
+            (into <span className="mono">docs/attachments/</span>, without asking; Revert on its row takes one back)
           </span>
         </label>
       )}

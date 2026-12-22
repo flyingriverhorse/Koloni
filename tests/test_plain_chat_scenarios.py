@@ -34,7 +34,6 @@ from sqlalchemy import func, select
 
 from app.db.models import BacklogTask, Compare, Memory, Merge
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
@@ -73,7 +72,6 @@ NEEDS_A_FOLDER = {
     "show",
     "run_command",
     "run_skill_script",
-    "ask_folder",
     "remember",
     "recall",
     "read_backlog",
@@ -266,7 +264,7 @@ def test_a_sub_agent_in_a_plain_chat_has_no_file_or_command_tool(make_client, wa
             "Coder": [text("I have no files here.")],
         }
     )
-    cid = plain(client, spawn_approval="never")
+    cid = plain(client)
     snap = done(wait_run(client, cid, say(client, cid)))
     coder = next(agent for agent in snap["agents"] if agent["role_name"] == "Coder")
     assert coder["status"] == "completed" and not NEEDS_A_FOLDER & set(coder["tools"])
@@ -366,7 +364,7 @@ def test_a_sub_agent_picked_on_codex_in_a_plain_chat_runs_as_its_talker(
     client, _default, _fast = team([step(pick("Researcher", "Codex", why=WHY)), text("done")])
     talker = ScriptedModel([text("Reviewed with no files.")], model_id="codex-talk")
     team.stubs["Codex"].talker = lambda: talker
-    cid = plain(client, spawn_approval="never")  # (at Ask: a native Codex would need Full auto)
+    cid = plain(client)  # (at Ask: a native Codex would need Full auto)
     snap = done(wait_run(client, cid, say(client, cid)))
     reviewer = next(a for a in snap["agents"] if a["role_name"] == "Researcher")
     assert (reviewer["provider_name"], reviewer["status"]) == ("Codex", "completed")
@@ -558,18 +556,20 @@ def test_a_chat_that_changed_files_is_not_moved(make_client, wait_run, project_d
 def test_a_chat_whose_every_change_was_turned_down_moves(
     make_client, wait_run, project_dir, tmp_path
 ):
+    # (a file that steers agents in .github/: its write is Full auto's judge's - its risky turns it
+    # down, 0.2.1's k-yol-kartsiz: no card)
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _ = make_client(
-        # (a file that steers agents in .github/: its write waits on its card at Full auto)
         [step(call("write_file", {"path": ".github/AGENTS.md", "content": "x"}, "w")), text("done")]
     )
+    judge_on(client, LineJudge(default="risky"))
     here = folder(client, project_dir)
     other = tmp_path / "other"
     other.mkdir()
     there = folder(client, other)
     cid = client.post("/api/conversations", json={"project_id": here}, headers=OWN).json()["id"]
     run_id = say(client, cid)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
     done(wait_run(client, cid, run_id))
     assert not (project_dir / ".github/AGENTS.md").exists()
     moved = move(client, cid, there)
@@ -625,51 +625,3 @@ def test_a_chat_is_moved_only_from_the_apps_own_page_and_only_to_a_known_folder(
     assert move(client, cid, pid, headers={}).status_code == 403
     assert move(client, cid, "nope").status_code == 404
     assert client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"] is None
-
-
-@pytest.mark.judge
-def test_an_always_run_rule_holds_in_the_folder_it_was_made_in_only(
-    judging, wait_run, project_dir, tmp_path
-):
-    # (0.2.1, Full auto the one level: `python hello.py` runs the folder's code - Full auto's judge
-    # looks at it unless a narrow "Always run" rule of the chat's covers it, here "risky": refused)
-    from tests.test_full_auto_judge import said
-
-    line = {"command": "python hello.py"}
-    gone = [Script(["ran in proj\n"]), Script(["ran in proj again\n"])]
-    client, _lead, judge, ran = judging(
-        [
-            step(call("run_command", line, "c1")),
-            text("one"),
-            step(call("run_command", line, "c2")),
-            text("two"),
-            step(call("run_command", line, "c3")),
-            text("three"),
-        ],
-        [said("risky", "Not asked for.")],
-        gone,
-    )
-    (project_dir / "hello.py").write_text("print('here')\n", encoding="utf-8")
-    here = folder(client, project_dir)
-    other = tmp_path / "other"
-    other.mkdir()
-    (other / "hello.py").write_text("print('there')\n", encoding="utf-8")
-    there = folder(client, other)
-    cid = client.post("/api/conversations", json={"project_id": here}, headers=OWN).json()["id"]
-    assert (
-        client.post(
-            f"/api/conversations/{cid}/allowed-commands",
-            headers=OWN,
-            json={"prefix": "python hello.py"},
-        ).status_code
-        == 201
-    )
-    done(wait_run(client, cid, say(client, cid)))  # ran unasked
-    assert len(ran.started) == 1 and judge.calls == []
-    assert move(client, cid, there).status_code == 200
-    assert client.get(f"/api/conversations/{cid}").json()["allowed_commands"] == []
-    snap = wait_run(client, cid, say(client, cid))  # judged: the rule is proj's
-    assert [c["status"] for c in snap["commands"]][-1] == "refused" and len(judge.calls) == 1
-    assert move(client, cid, here).status_code == 200
-    done(wait_run(client, cid, say(client, cid)))  # unasked again
-    assert len(ran.started) == 2 and len(judge.calls) == 1

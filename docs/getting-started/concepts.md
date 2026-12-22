@@ -15,8 +15,8 @@ how they hang together.
   See [Quick start](quick-start.md#3-choose-a-folder).
 
 **Chat**
-: One conversation with the Orchestrator, in a project. Each chat keeps its own **Plan first** and model
-  (every chat is at **Full auto**, the one permission level since 0.2.1), and other folders can join it, read only
+: One conversation with the Orchestrator, in a project. Each chat keeps its own permission level, **Plan first** and model
+  (**Full auto** unless you pick **Full access** for the chat), and other folders can join it, read only
   or read & write. While the Orchestrator answers, **Send now** puts a
   new message into the answer at work, and **After this answer** keeps it in a queue for an answer of its
   own. See [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
@@ -45,7 +45,7 @@ how they hang together.
 : An agent that the Orchestrator, or another agent, opens for one part of the work. One the
   Orchestrator opens changes files on a git branch of its own (`koloni/coder-3f2a91`), not in your folder;
   where git can hold no branch it works in the project itself, and the Orchestrator waits for it. The Orchestrator's answer can end while
-  the agent works: you go on writing, and the agent's report wakes the Orchestrator's next answer. Opening one can ask you first (Settings › When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
+  the agent works: you go on writing, and the agent's report wakes the Orchestrator's next answer. Nothing asks you before one opens: its window's Details say its model, who picked it and why. See [Permission levels](../use/permissions.md#sub-agents).
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
@@ -92,11 +92,11 @@ how they hang together.
   its count) and in the **Ready for you** panel the chat opens. See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
-: What agents may do without asking: **Full auto**, the one level since 0.2.1.
-  A command waits on no card: Full auto's judge, a small model, looks at one that is no read nor ordinary work and
-  refuses what it finds risky; a few things never run. A file change that steers agents or writes over a secret
-  file still asks.
-  See [Permission levels](../use/permissions.md).
+: What agents may do without asking, per chat: **Full auto**, the default, or **Full access** (0.2.1) - no judge,
+  no card, no push question in that chat ([Full access](../use/permissions.md#full-access)).
+  At Full auto no command waits on a card: Full auto's judge, a small model, looks at one that is no read nor ordinary work and
+  refuses what it finds risky; a few things never run. A file step outside the
+  project, on a secret file or on one that steers agents, and a web request that sends data, go to the same judge. See [Permission levels](../use/permissions.md).
 
 ## What it remembers
 

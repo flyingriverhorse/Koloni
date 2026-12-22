@@ -10,7 +10,7 @@ import { kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
-import { turnOf } from './turns'
+import { requestsByRun, turnOfRun } from './turns'
 import { shown } from '../chat/attachments'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
@@ -233,11 +233,7 @@ function asks(agent: Agent, state: ConvState): boolean {
     // What it changed in its working copy waits to be taken into the project.
     pendingMerge(state, agent.id) !== null ||
     state.commands.some(c => c.agent_id === agent.id && c.status === 'proposed') ||
-    // A site, a search or a request it asked for (G40: the chat said "Waiting for a sub-agent").
-    state.webRequests.some(w => w.agent_id === agent.id && w.status === 'proposed') ||
-    state.pendingSkills.some(r => r.agent_id === agent.id) ||
-    wonders(agent, state) ||
-    state.agents.some(a => a.parent_agent_id === agent.id && a.status === 'proposed')
+    wonders(agent, state)
   )
 }
 
@@ -276,7 +272,7 @@ function toolNow(agent: Agent, state: ConvState): string | null {
 export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const status = statusOf(agent, run, state)
   if (status === 'waiting_approval' && wonders(agent, state)) return 'Waits for your answer'
-  if (status === 'waiting_approval' || status === 'proposed') return 'Waits for your approval'
+  if (status === 'waiting_approval') return 'Waits for your approval'
   // Its provider has as many at work as it lets work at once (the lead too): which, and how full.
   const full = agent.status === 'queued' ? agent.queued_on : null
   if (full) return `queued · ${full.provider} full (${full.at_work}/${full.most})`
@@ -360,6 +356,16 @@ function summaryOf(tools: number, commands: number, files: number, subAgents = 0
 /** How much of the last thing said a talk line shows. */
 const LAST_CHARS = 32
 
+function agentsByRun(agents: Agent[]) {
+  const groups = new Map<string, Agent[]>()
+  for (const agent of agents) {
+    const group = groups.get(agent.run_id)
+    if (group) group.push(agent)
+    else groups.set(agent.run_id, [agent])
+  }
+  return groups
+}
+
 export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const nodes: GraphNode[] = []
   const edges: GraphEdge[] = []
@@ -375,33 +381,42 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
   const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
-  for (const run of state.runs) {
+  const requests = requestsByRun(state.messages)
+  const groups = agentsByRun(state.agents)
+  for (const [index, run] of state.runs.entries()) {
     // A message removed from the queue never became work; it stays in the chat only.
     if (run.status === 'cancelled' && !run.started_at) continue
-    // What started the turn: the user's message, or - with nobody watching - a trigger's.
-    const request = state.messages.find(m => m.run_id === run.id && (m.role === 'user' || m.role === 'trigger'))
+    const start = nodes.length
+    const request = requests.get(run.id)
+    const agents = groups.get(run.id) ?? []
     // A comparison's later side hangs under its first side's message: one "You", two Leads.
-    const turn = turnOf(state, run.id)
+    const turn = turnOfRun(state, run)
     if (turn !== run.id) laterSides.set(run.id, turn)
     const requestId = `request:${turn}`
     const attached = requestNodes(state, run, request, turn, requestId, nodes, edges)
-    approvedPlan(state, run, nodes, edges)
+    approvedPlan(state.runs[index - 1], run, agents, nodes, edges)
 
     // A turn still queued has no agent yet: only its request is shown. (An old chat's teams and recipe steps are not
     // read: its agents are a tree under the Orchestrator, as any.)
-    for (const agent of state.agents.filter(a => a.run_id === run.id && !kolonis.has(`agent:${a.id}`)))
+    for (const agent of agents) {
+      if (kolonis.has(`agent:${agent.id}`)) continue
       agentNodes(state, run, agent, nodes, link, { opened, request, requestId })
+    }
 
     handedLines(attached, nodes, edges)
 
     // K-shared-bagli: what the turn's agents noted and remembered - one column right of them.
-    const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes)
+    const own = nodes.slice(start)
+    // The column only looks up this run's agents, including those without a node of their own.
+    const column = sharedColumn({ ...state, agents }, run, numbers.get(run.id) ?? null, own)
     nodes.push(...column.nodes)
     edges.push(...column.edges)
     // K-belge-ciktilari: what each agent made, a card by its box.
-    const made = outputCards(state, run, nodes, outputs)
-    nodes.push(...made.nodes)
-    edges.push(...made.edges)
+    if (outputs.length) {
+      const made = outputCards(state, run, own, outputs)
+      nodes.push(...made.nodes)
+      edges.push(...made.edges)
+    }
   }
   discussionPlaces(state, nodes, edges)
   agentLines(state, nodes, edges)
@@ -502,14 +517,13 @@ function planNode(
  * The work turn of an approved plan (the user's, 6 Nov): that plan, small, over its Lead. `approve_plan` starts it as the
  * run right after the plan's turn, which had to be the newest - so no later message is taken for it.
  */
-function approvedPlan(state: ConvState, run: Run, nodes: GraphNode[], edges: GraphEdge[]) {
-  const before = state.runs[state.runs.indexOf(run) - 1]
+function approvedPlan(before: Run | undefined, run: Run, agents: Agent[], nodes: GraphNode[], edges: GraphEdge[]) {
   if (!before?.plan_turn || before.plan?.status !== 'approved') return
   const data: PlanData = { status: 'approved', by: plannedBy(before.plan) }
   const id = `planned:${before.id}`
   nodes.push({ id, kind: 'plan', runId: run.id, refId: before.id, data })
   // (A turn not started yet has no Lead to draw it to.)
-  const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
+  const lead = agents.find(a => a.depth === 0)
   if (lead)
     edges.push({ id: `${id}>agent:${lead.id}`, source: id, target: `agent:${lead.id}`, active: false, plan: true })
 }

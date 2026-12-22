@@ -3,10 +3,10 @@ import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
 import { OWN, contrasts, openFreshConversation, rail } from './helpers'
 
-// tek-ev §1: Ready for you. Two chats wait for you - one on a question, one on a change of .github/AGENTS.md, a file
-// that steers agents (0.2.1: a command never waits on a card); the line under the box opens the panel - this chat's card
-// first, the other chat's under Elsewhere - and a Reject or an answer there is the chat's own decision: the card is
-// answered in its chat too. The page has the same list. Nothing leaves the machine: the fake model plays it.
+// tek-ev §1: Ready for you. Two chats wait for you, each on the Orchestrator's question - one which greeting, one
+// whether to change .github/AGENTS.md (0.2.1's k-yol-kartsiz: a file tool waits on no card, so the fake Orchestrator
+// asks first); the line under the box opens the panel - this chat's card first, the other chat's under Elsewhere - and
+// an answer there is the chat's own decision: the card is answered in its chat too. The page has the same list. Nothing leaves the machine: the fake model plays it.
 // (READY_SHOTS: a folder to keep the panel's and the page's pictures in.)
 const SHOTS = process.env.READY_SHOTS
 
@@ -31,7 +31,7 @@ const statusOf = async (page: Page, id: string, of: 'questions' | 'file_changes'
   ((await (await page.request.get(`/api/conversations/${id}`)).json())[of] as { status: string }[])[0]?.status
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`Ready for you (${theme}): the chat opens the panel, this chat first; a Reject there answers the other chat's card`, async ({
+  test(`Ready for you (${theme}): the chat opens the panel, this chat first; an answer there answers the other chat's card`, async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
       chat.getByRole('form', { name: 'Orchestrator asks' }).getByText(QUESTION),
     )
     const two = await asking(page, `flip the agents file, ${second}`, chat =>
-      chat.getByRole('button', { name: 'Reject' }),
+      chat.getByRole('form', { name: 'Orchestrator asks' }),
     )
     const chat = page.getByRole('region', { name: 'Chat' })
 
@@ -108,11 +108,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(panel.locator(`#waiting-${question}`)).toBeInViewport()
     await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible()
 
-    // Reject on the other chat's change, now under Elsewhere: it is that chat's decision.
+    // "Leave it" on the other chat's question, now under Elsewhere: it is that chat's decision.
     const other = panel.getByRole('group', { name: new RegExp(second) })
-    await other.getByRole('button', { name: 'Reject' }).click()
+    await other.getByRole('button', { name: 'Leave it' }).click()
     await expect(other).toHaveCount(0, { timeout: 15_000 })
-    await expect.poll(() => statusOf(page, two, 'file_changes')).toBe('rejected')
+    await expect.poll(() => statusOf(page, two, 'questions')).toBe('answered')
     // And this chat's, from the panel: gone from the chat as well.
     await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'hello' }).click()
     await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toHaveCount(0, { timeout: 15_000 })

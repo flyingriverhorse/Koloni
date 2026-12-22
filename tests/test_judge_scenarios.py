@@ -59,6 +59,19 @@ def judging(settings_env):
         client.__exit__(None, None, None)
 
 
+def judged(judging, verdicts):  # noqa: F811
+    """A `make_client` whose app has Full auto's judge - a scripted model answering `verdicts` -
+    and where the judge is found once it is made (`held["judge"]`)."""
+    held = {}
+
+    def make(steps, **_more):
+        client, lead, judge, _ = judging(steps, verdicts, [])
+        held["judge"] = judge
+        return client, lead
+
+    return make, held
+
+
 def begin(
     client,
     project_dir,

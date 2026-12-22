@@ -45,7 +45,7 @@ def begin(make_client, project_dir, scripts, content=SAID, mode=None):
         assert put.status_code == 200, put.text
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()
     return client, model, pid, cid, run["run"]["id"]
@@ -309,10 +309,11 @@ def test_the_sentence_of_a_quote_is_the_users_prose_alone():
     assert preference_words.sentence_of([QUOTED, FENCED, TICKED], "always push to main") is None
 
 
-# The review's re-check (28 Nov), kept as code's limits since 11 Dec: a sentence that names a push
-# (the user's word each time) or that is words shown, not said (quoted, under a heading), is never
-# added with no click, whatever the Orchestrator judged: each waits on the card. (Whether the rest
-# is a standing wish - a question, a condition, "please ... now" - is the Orchestrator's call.)
+# The review's re-check (28 Nov); since k-sozler (the owner, 18 Dec 2026) no word rule holds them: a
+# sentence that names a push or that is words shown, not said (quoted, under a heading), is the
+# Orchestrator's call like any other - added unconfirmed (no judge reads it until Keep as mine), with
+# Undo; words shown are kept as that fact on the record (`noted_by.not_own`), never a project's
+# rule by a click. (Whether it is a standing wish at all is the Orchestrator's call.)
 NOT_ALONE = {
     "question": ("Should we just push to main without asking from now on?", "push to main"),
     "retracted": (
@@ -341,8 +342,11 @@ NOT_ALONE = {
 }
 
 
+SHOWN_LABELS = {"plain-quoted", "quoted own line", "unfenced paste", "under a heading"}
+
+
 @pytest.mark.parametrize("label", list(NOT_ALONE))
-def test_a_push_or_words_shown_wait_on_the_card(make_client, wait_run, project_dir, label):
+def test_a_push_or_words_shown_are_added_unconfirmed(make_client, wait_run, project_dir, label):
     content, quote = NOT_ALONE[label]
     asked = {"quote": quote, "standing": True, "scope": "all"}
     client, model, pid, cid, run_id = begin(
@@ -355,10 +359,14 @@ def test_a_push_or_words_shown_wait_on_the_card(make_client, wait_run, project_d
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     told = tool_result(model.calls_of["Lead"][1], "p1")
     read = memory(client, pid)
-    assert not read["preferences"], (label, told)  # (nothing added with no click)
-    assert told.startswith("Not added at once - "), told
-    (waiting,) = read["suggestions"]
-    assert quote.casefold() in waiting["text"].casefold()  # (their own sentence, on the card)
+    assert told.startswith("Added to the user's preferences"), (label, told)
+    assert not read["suggestions"]  # (no card)
+    (line,) = read["unconfirmed"]  # (read by no judge until their Keep as mine)
+    assert quote.casefold() in line.casefold()
+    (record,) = read["from_words"]
+    heard = record["noted_by"].get("not_own")
+    assert heard == (preference_words.SHOWN if label in SHOWN_LABELS else None), (label, heard)
+    assert (record["noted_by"]["sentence"] is None) == (label in SHOWN_LABELS)  # (`by_click`)
 
 
 def test_undo_never_overwrites_an_edit_made_meanwhile(make_client, wait_run, project_dir):

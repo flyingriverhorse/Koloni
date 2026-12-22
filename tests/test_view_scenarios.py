@@ -22,7 +22,7 @@ import pytest
 if importlib.util.find_spec("app.workspace.views") is None:
     pytest.skip("slice 39 is not built yet", allow_module_level=True)  # written before the code
 
-from tests.test_agent_writes import wait_status, write  # noqa: E402
+from tests.test_agent_writes import write  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
@@ -31,8 +31,8 @@ PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
 )
-# A file that steers agents (`.github/`): its write waits on its card at Auto-edit, where any
-# other is written at once (0.2.0) - the change that still waits, of these tests.
+# A file that steers agents (`.github/`): its write is Full auto's judge's (0.2.1's k-yol-kartsiz: no
+# card) - with no judge model here it runs on the agent's own reading, as any other write.
 WAITS = ".github/"
 WAIT_PAGE = WAITS + "page.html"
 # Where a page's own script, style, picture and font may come from: itself, or beside it.
@@ -80,43 +80,42 @@ def link(outside, inside):
 # --- what is listed ----------------------------------------------------------------------------
 
 
-def test_a_page_an_agent_writes_is_listed_while_its_change_still_waits(make_client, project_dir):
+def test_a_page_an_agent_writes_is_listed(make_client, wait_run, project_dir):
     client, _model = make_client([write(WAIT_PAGE, PAGE), text("Here it is.")])
-    cid, _run_id = start(client, project_dir)  # (the change waits)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
+    cid, run_id = start(client, project_dir)
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
     (view,) = views(client, cid)
     assert view["path"] == WAIT_PAGE and view["kind"] == "html"
-    assert view["status"] == "proposed" and view["agent_id"] == change["agent_id"]
-    # What is shown is the page as it will be: it is not in the project yet.
-    assert not (project_dir / WAIT_PAGE).exists()
+    assert view["status"] == "applied" and view["agent_id"] == change["agent_id"]
     answer = content(client, view)
     assert answer.status_code == 200 and answer.text == PAGE
     assert answer.headers["content-type"].startswith("text/html")
 
 
 @pytest.mark.parametrize("path,kind", [("d.svg", "svg"), ("notes.md", "md"), ("p.htm", "html")])
-def test_drawings_and_notes_are_listed_too(make_client, project_dir, path, kind):
+def test_drawings_and_notes_are_listed_too(make_client, wait_run, project_dir, path, kind):
     client, _model = make_client(
         [write(WAITS + path, "<svg/>" if kind == "svg" else "# hi\n"), text("ok")]
     )
-    cid, _run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
     assert [(v["path"], v["kind"]) for v in views(client, cid)] == [(WAITS + path, kind)]
 
 
-def test_a_file_of_another_kind_is_not_listed(make_client, project_dir):
+def test_a_file_of_another_kind_is_not_listed(make_client, wait_run, project_dir):
     client, _model = make_client([write(WAITS + "tool.py", "print(1)\n"), text("ok")])
-    cid, _run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
     assert views(client, cid) == []
 
 
-def test_a_rejected_change_is_no_longer_listed(make_client, wait_run, project_dir):
+def test_a_change_the_judge_refused_is_not_listed(make_client, wait_run, project_dir):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
+    judge_on(client, LineJudge(default="risky"))
     cid, run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    assert client.post(f"/api/file-changes/{change['id']}/reject").json()["status"] == "rejected"
-    wait_run(client, cid, run_id)
+    assert wait_run(client, cid, run_id)["file_changes"] == []
     assert views(client, cid) == []
 
 
@@ -209,11 +208,11 @@ def test_a_shown_file_changed_on_disk_is_served_as_it_now_is(make_client, wait_r
 
 
 def test_a_page_runs_its_script_but_reaches_neither_the_app_nor_the_outside(
-    make_client, project_dir
+    make_client, wait_run, project_dir
 ):
     client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
-    cid, _run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
     said = directives(content(client, views(client, cid)[0]))
     # Its own sandbox, even opened alone: script, and nothing else - no origin of its own,
     # no navigating the app away, no windows, no forms.
@@ -228,10 +227,12 @@ def test_a_page_runs_its_script_but_reaches_neither_the_app_nor_the_outside(
         assert said.get(rule, set()) <= OWN, (rule, said)
 
 
-def test_a_page_is_framed_by_the_app_alone_and_the_rest_by_nobody(make_client, project_dir):
+def test_a_page_is_framed_by_the_app_alone_and_the_rest_by_nobody(
+    make_client, wait_run, project_dir
+):
     client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
-    cid, _run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
     page = content(client, views(client, cid)[0])
     assert directives(page).get("frame-ancestors") == {"'self'"}, policy(page)
     assert page.headers.get("x-frame-options", "SAMEORIGIN").upper() == "SAMEORIGIN"
@@ -288,10 +289,10 @@ def test_nothing_outside_the_project_is_served_beside_a_page_by_any_name(
     assert "secret" not in answer.text
 
 
-def test_views_of_one_conversation_are_not_served_under_another(make_client, project_dir):
+def test_views_of_one_conversation_are_not_served_under_another(make_client, wait_run, project_dir):
     client, _model = make_client([write(WAIT_PAGE, PAGE), text("ok")])
-    cid, _run_id = start(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
+    cid, run_id = start(client, project_dir)
+    wait_run(client, cid, run_id)
     (view,) = views(client, cid)
     pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
     other = client.post(f"/api/projects/{pid}/conversations").json()["id"]

@@ -150,10 +150,10 @@ class Conversation(Base):
     # The Lead's reasoning level in this conversation ("low" ... "max"); None: its role's.
     lead_effort: Mapped[str | None] = mapped_column(String(8), default=None)
     # Folders outside the project this conversation also works in: its folder's at its
-    # start, named in the user's own messages, allowed from a card ("Allow this folder") or
-    # added in "This chat's folders". Its agents use these lists only.
+    # start, named in the user's own messages, allowed from a CLI's card ("Allow this folder")
+    # or added in "This chat's folders". Its agents use these lists only.
     also_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # Folders it may read in only: as above, and allowed on an agent's ask_folder card.
+    # Folders it may read in only: as above (an agent's ask_folder card, gone in 0.2.1, too).
     read_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: Mapped[str | None] = mapped_column(String(500), default=None)
@@ -452,8 +452,8 @@ class Command(Base):
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
     # A server (`npm run dev`): no timeout, the tool answers while it runs on.
     keep_running: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Asked because a web tool was off and it reaches the internet: no rule
-    # covers it then, and its card offers none. Set by KOLONİ, never from a CLI's own words.
+    # Asked because a web tool was off and it reaches the internet. Set by KOLONİ, never from a
+    # CLI's own words.
     web_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The first address on this machine it printed, KOLONİ's and model servers' ports aside.
     preview_url: Mapped[str | None] = mapped_column(Text, default=None)
@@ -469,25 +469,6 @@ class Command(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
     started_at: Mapped[datetime | None] = mapped_column(default=None)
     ended_at: Mapped[datetime | None] = mapped_column(default=None)
-
-
-class AllowedCommand(Base):
-    """An "Always run" rule: a command prefix a chat runs unasked in one folder (`project_id`); one
-    per chat, folder and prefix."""
-
-    __tablename__ = "allowed_commands"
-    __table_args__ = (
-        UniqueConstraint(
-            "conversation_id", "project_id", "prefix", name="uq_allowed_commands_prefix"
-        ),
-    )
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
-    # The folder it was made in: a rule holds for its chat there only. Not a
-    # key, as on a memory record.
-    project_id: Mapped[str] = mapped_column(String(32))
-    prefix: Mapped[str] = mapped_column(String(200))
-    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class WebRequest(Base):
@@ -556,11 +537,11 @@ class Agent(Base):
     # How its provider ran when the agent was opened, copied then (a CLI's mode: "reads"
     # is a CLI that only reads with its own tools). None for an API, or if not on record.
     provider_mode: Mapped[str | None] = mapped_column(String(8), default=None)
-    # The agent that opened it picked this model from the team guide, not its role.
+    # Its opener picked its model (team guide); why, or the tier it gave, in its own words (None:
+    # no pick, or a go-on); KOLONİ's `PAID_SWITCH` fact where it runs on one paid per token.
     chosen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Why it picked that model, or the tier it gave, in the opener's own words:
-    # one sentence. None when nothing was picked (or the agent goes on where it ran before).
     chosen_why: Mapped[str | None] = mapped_column(String(300), default=None)
+    paid: Mapped[str | None] = mapped_column(String(200), default=None)
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)
@@ -1450,11 +1431,11 @@ class BacklogTask(Base):
     # (`backlog.set_flow`): a JSON field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Proposed by the Scout at a turn's end (before 0.2.0; add_task's words that read like orders
-    # write {"chat", "injection"}): {"chat": the conversation, "why": the words of the turn's
-    # record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
+    # wrote {"chat", "injection"} until k-sozler): {"chat": the conversation, "why": the words of
+    # the turn's record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
     # "lead_why", "seen": the user's OK of that word}. Still read: shown, OK'd, decided. Replaced
     # whole, as `flow` is. 0.2.0, an agent's add_task / change_task: "added_by", "done"
-    # ({"evidence", "by"}: dropped by the user's status change) and "log" (`backlog._logged`).
+    # ({"evidence", "by"}: dropped by the user's status change), "log" and "injection" (`_marked`).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.

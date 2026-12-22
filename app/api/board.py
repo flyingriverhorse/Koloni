@@ -113,9 +113,8 @@ def waiting_in(conversation: dict) -> int:
         for agent in conversation["agents"]
         if agent["status"] == "waiting_approval"
     )
-    proposed = any(agent["status"] == "proposed" for agent in conversation["agents"])
     plan = bool((conversation.get("turn") or {}).get("plan_waits"))
-    return conversation["merges_pending"] + max(asking, int(proposed)) + plan
+    return conversation["merges_pending"] + asking + plan
 
 
 def board_of(

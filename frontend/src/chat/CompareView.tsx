@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Compare, CompareSide, Merge, Provider } from '../api/types'
-import type { SpawnDecision } from '../agents/SpawnApproval'
+import type { CardDecision } from '../agents/DecisionCard'
 import { isKept } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
 import { MergeCard, type Shown } from '../changes/MergeCard'
@@ -18,7 +18,7 @@ interface Props {
   /** Take one side's work into the project (its turn), or throw both away (null). */
   onDecide: (compareId: string, runId: string | null) => Promise<Compare>
   /** The chosen side's card, where files of it clash with the project as it is now. */
-  onDecideMerge: (mergeId: string, decision: SpawnDecision, shown?: Shown) => Promise<void>
+  onDecideMerge: (mergeId: string, decision: CardDecision, shown?: Shown) => Promise<void>
 }
 
 const WAITING: Record<string, string> = {

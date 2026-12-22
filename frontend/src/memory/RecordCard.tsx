@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { MemoryRecord } from '../api/types'
-import { checkedHow, day, foundAt, moment, sourceOf, whereOf, whoWhen } from './memoryText'
+import { checkedHow, day, foundAt, moment, ordersSaid, sourceOf, whereOf, whoWhen } from './memoryText'
 
 /** Lines of a file as they are, under where they are. */
 function Lines({ label, text }: { label: string; text: string }) {
@@ -72,6 +72,12 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
       {change && record.source && (
         <div className="memory-meta mono muted">
           last recorded change to {record.source.path} by an agent: {change.agent_name} · {day(change.at)}
+        </div>
+      )}
+      {/* (kept, not refused - on its row and where it waits for Approve: `memory.orders`) */}
+      {!!record.injection?.length && (
+        <div role="note" className="memory-meta muted">
+          {ordersSaid(record.injection)}
         </div>
       )}
     </>

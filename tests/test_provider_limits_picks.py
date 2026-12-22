@@ -14,7 +14,6 @@ from app.llm.model_client import ModelUnavailable, OwnStop
 from app.llm.providers import looked_down
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import WHY, patch_role, spawn
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, reported, step
 from tests.test_team import NativeStub, pick, team  # noqa: F401  (a fixture)
@@ -59,13 +58,15 @@ def test_a_plan_past_its_share_gives_a_pick_one_tier_lower(team, wait_run, proje
         client.patch(f"/api/providers/{local['id']}", json={"step_down_at": 80}).status_code == 200
     )
     reading(client, local["id"], 84)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert ("Fast", "deep") in team.asked and ("Local", "big-model") not in team.asked[1:]
     assert coder["tier"] == "balanced"
     assert coder["chosen_why"] == (
         f"{WHY}. Local's weekly plan 84% used: balanced instead of strongest"
     )
+    # (KOLONİ's move onto a provider paid per token: a fact on its record, nobody asked)
+    assert coder["paid"] == "Fast is paid per token, Local is not"
 
 
 def test_the_users_own_rule_and_a_ranges_end_are_never_stepped_down(team):  # noqa: F811
@@ -92,7 +93,7 @@ def test_a_provider_past_its_limit_is_passed_over_for_the_next_of_its_tier(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, _default, _fast = team(
+    client, default, _fast = team(
         [text("a", 1_000_000, 500_000), step(spawn("Reviewer")), text("done")], [text("looked")]
     )
     local, _fast_id = both_strongest(team, client)  # strongest: Local big-model, then Fast deep
@@ -112,20 +113,17 @@ def test_a_provider_past_its_limit_is_passed_over_for_the_next_of_its_tier(
         json={"content": "check it", "over_budget": True},
     )
     assert went.status_code == 201, went.text
-    # Fast is an API key paid per token, Local is not: the move is the user's to say (R173).
-    kid = next(
-        a
-        for a in wait_status(client, cid, "waiting_approval")["agents"]
-        if a["status"] == "proposed"
-    )
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
+    # Fast is an API key paid per token, Local is not (R173): no card asks (0.2.1) - the move is a
+    # fact on its record and told to its opener.
     agents = wait_run(client, cid, went.json()["run"]["id"])["agents"]
     reviewer = next(agent for agent in agents if agent["role_name"] == "Reviewer")
     assert reviewer["provider_name"] == "Fast" and team.asked[-1] == ("Fast", "deep")
-    assert reviewer["chosen_why"] == (  # (the paid words first: MAX_WHY never cuts them)
-        "Fast is paid per token, Local is not: the user says whether it is used. Over Local's "
-        "limit of 5.00 USD a day (10.50 spent today): the next strongest model"
+    paid = "Fast is paid per token, Local is not"
+    assert reviewer["chosen_why"] == (
+        "over Local's limit of 5.00 USD a day (10.50 spent today): the next strongest model"
     )
+    assert reviewer["paid"] == paid
+    assert default.calls[-1][-1]["content"].endswith(f"On Reviewer's record: {paid}.")
 
 
 def test_an_old_reading_or_a_models_own_week_never_steps_a_plan_down(team):  # noqa: F811
@@ -163,9 +161,13 @@ def fails_first(team):  # noqa: F811
     )
 
 
-MOVED = (
+# (a move onto a provider paid per token from one that is not says so - told after the move, on
+# record first, where MAX_WHY never cuts it: nobody is asked - 0.2.1)
+MOVED_NOTE = (
     "Reviewer moved from Local to Fast, the next strongest model: model server returned 503: busy."
 )
+PAID = "Fast is paid per token, Local is not"
+MOVED = f"{MOVED_NOTE} {PAID}."
 
 
 @pytest.mark.no_po
@@ -177,7 +179,7 @@ def test_a_provider_that_fails_before_its_first_word_gives_the_sub_agent_to_the_
     client, default, fast = fails_first(team)
     both_strongest(team, client)  # strongest: Local big-model, then Fast deep
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (
         reviewer["provider_name"],
@@ -185,7 +187,11 @@ def test_a_provider_that_fails_before_its_first_word_gives_the_sub_agent_to_the_
         reviewer["status"],
         reviewer["report"],
     ) == ("Fast", "fast-model", "completed", "looked")
-    assert (reviewer["chosen"], reviewer["chosen_why"]) == (False, MOVED)
+    assert (reviewer["chosen"], reviewer["chosen_why"], reviewer["paid"]) == (
+        False,
+        MOVED_NOTE,
+        PAID,
+    )
     assert len(fast.calls) == 1 and "Reviewer sub-agent" in fast.calls[0][0]["content"]
     told = default.calls[-1][-1]["content"]
     assert told.startswith("Reviewer finished.\n\nlooked") and reported(told).endswith(MOVED)
@@ -241,7 +247,7 @@ def test_a_model_the_cli_refuses_is_switched_off_with_why_and_the_next_is_taken(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
     row = model_row(client, sol_on, "sol")
@@ -316,13 +322,14 @@ def test_a_native_copilot_sub_agent_refused_its_model_switches_it_off_and_moves_
         == 200
     )
     role_tier(client, "Coder", "strongest")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert refusing.started == 1
     assert (coder["provider_name"], coder["status"]) == ("Fast", "completed")
     assert coder["chosen_why"] == (
         f"Coder moved from Copilot to Fast, the next strongest model: {before}{LIVE}."
     )
+    assert coder["paid"] == "Fast is paid per token, Copilot is not"
     row = model_row(client, native, "gpt-6.1-sol")
     assert (row["enabled"], row["off_why"]) == (
         False,
@@ -330,7 +337,7 @@ def test_a_native_copilot_sub_agent_refused_its_model_switches_it_off_and_moves_
     )
 
 
-def test_a_move_after_a_refusal_onto_a_paid_provider_is_the_users_to_say(
+def test_a_move_after_a_refusal_onto_a_paid_provider_is_told_not_asked(
     team,
     wait_run,
     project_dir,  # noqa: F811
@@ -361,17 +368,11 @@ def test_a_move_after_a_refusal_onto_a_paid_provider_is_the_users_to_say(
     )
     role_tier(client, "Reviewer", "strongest")
     cid, run_id = begin(client, project_dir)
-    kid = next(
-        a
-        for a in wait_status(client, cid, "waiting_approval")["agents"]
-        if a["status"] == "proposed"
-    )
-    assert kid["provider_name"] == "Fast"  # (the card: not moved onto a paid one unasked)
-    runner = client.app.state.runner
-    assert runner._paid_asked[kid["id"]] == ((run_id, fast), False)  # (asked as the paid move)
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
+    # (no card - 0.2.1: the paid move is said on its record)
+    assert reviewer["chosen_why"].startswith("Reviewer moved")
+    assert reviewer["paid"] == "Fast is paid per token, Copilot is not"
 
 
 def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as_before(
@@ -382,7 +383,7 @@ def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as
     client, default, _fast = fails_first(team)
     tiered(team, client)  # strongest: Local big-model alone
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"], reviewer["chosen_why"]) == (
         "Local",
@@ -402,47 +403,10 @@ def test_with_nobody_after_it_on_the_ladder_or_a_provider_of_its_own_it_fails_as
         patch_role(client, "Reviewer", provider_id=local_id, model_id="big-model").status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Local", "failed")
     assert "moved" not in default.calls[-1][-1]["content"]
-
-
-def test_a_move_may_cost_money_and_is_asked_about_on_the_cards_as_a_pick_is(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, default, _fast = fails_first(team)
-    both_strongest(team, client)
-    role_tier(client, "Reviewer", "strongest")
-    # Full auto with "auto": the opening itself asks nothing; the move does.
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert (kid["status"], kid["provider_name"], kid["model_id"], kid["chosen_why"]) == (
-        "proposed",
-        "Fast",
-        "deep",
-        MOVED,
-    )  # (the card: the model asked for; run, its own name)
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
-    reviewer = wait_run(client, cid, run_id)["agents"][1]
-    assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
-    # A no leaves it as it failed, on the provider it failed on.
-    client, default, _fast = fails_first(team)
-    both_strongest(team, client)
-    role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    assert client.post(f"/api/agents/{kid['id']}/reject").status_code == 200
-    reviewer = wait_run(client, cid, run_id)["agents"][1]
-    assert (
-        reviewer["provider_name"],
-        reviewer["model_id"],
-        reviewer["status"],
-        reviewer["chosen_why"],
-    ) == ("Local", "big-model", "failed", None)
-    assert "Reviewer failed: model server returned 503: busy" in default.calls[-1][-1]["content"]
 
 
 def gold_too(team, client):  # noqa: F811
@@ -469,7 +433,7 @@ def test_a_next_that_was_not_answering_when_last_looked_at_is_passed_over_for_th
     role_tier(client, "Reviewer", "strongest")
     with client.app.state.session_factory() as session:
         looked_down(session)[fast_id] = ("not answering", None)
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"], reviewer["report"]) == (
         "Paid Api",
@@ -477,6 +441,7 @@ def test_a_next_that_was_not_answering_when_last_looked_at_is_passed_over_for_th
         "looked by gold",
     )
     assert reviewer["chosen_why"].startswith("Reviewer moved from Local to Paid Api, the next")
+    assert reviewer["paid"] == "Paid Api is paid per token, Local is not"
     assert fast.calls == []
 
 
@@ -502,7 +467,7 @@ def test_the_move_passes_over_what_another_account_rule_holds_back(
     both_strongest(team, client)
     gold_too(team, client)
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Paid Api", "completed")
     assert ("Local", "Fast", "other") in asked and fast.calls == []

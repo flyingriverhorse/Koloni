@@ -6,8 +6,10 @@ another agent's report or message - it is scanned for a short list of phrases; o
 is told to treat it as data and the user is warned, with the rule's name and where it came from -
 never the text that matched. Another agent's post or note only gets the note (`NOTE`) for its
 reader; a skill's SKILL.md, which is instructions, has its rules listed on the skill. What KOLONİ
-keeps to hand on at every turn is left out where it reads so: a To-do note, a story summary's task
-title or path, a suggested preference. KOLONİ's own words are not scanned as a source, nor the
+keeps to hand on is kept where it reads so, and marked where it is handed on and listed (k-sozler:
+nothing reversible is refused) - a To-do notebook's line, an agent's To-do task, a memory note -;
+a story summary's task title or path is left out; a suggested preference is refused, as one the
+user confirms is read by the judges. KOLONİ's own words are not scanned as a source, nor the
 user's as they reach the agent they wrote to; a brief that quotes their request to another agent
 only notes it, as an agent's text (`noted`, `AGENT_RULES` alone: nobody is warned). Nor is what
 the agent a reader works for tells it. CLI agents' own tools bypass this.

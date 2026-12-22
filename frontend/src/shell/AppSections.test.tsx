@@ -34,10 +34,10 @@ test('secret files are hidden from commands unless turned off, said where that i
   await choose(/^When you’re asked/)
   const hide = screen.getByLabelText(/^Hide secret files from commands/)
   expect(hide).toBeChecked()
-  // only where that is so: Docker and Copilot's sandbox; elsewhere the cards ask
+  // only where that is so: Docker and Copilot's sandbox; elsewhere the judge looks, a CLI's own tools ask
   expect(
     screen.getByText(
-      'In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
+      'In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, Full auto’s judge looks first at an agent’s read or search of one, and a CLI’s own tools ask you. Turn off only if a command must read one.',
     ),
   ).toBeVisible()
   // (0.1.11: the secret variables commands may see are the Project page's)
@@ -183,8 +183,8 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   )
   expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
-  await userEvent.selectOptions(screen.getByLabelText('Opening a sub-agent'), 'never')
-  expect(screen.getByText('Sub-agents open on their own, in every chat.')).toBeVisible()
+  // (0.2.1: no card asks before a sub-agent opens - its row is gone)
+  expect(screen.queryByLabelText('Opening a sub-agent')).toBeNull()
   unmount()
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
@@ -283,7 +283,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(said()).toMatch(
     /^At Full auto a small model .* one it finds risky is refused - its row says why, and you can ask again in your own words/,
   )
-  expect(said()).toContain('a sub-agent to open waits for you.')
+  expect(said()).toContain('its own question waits for you.')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   // The sentence changes with what is changed, before anything is saved.
   await userEvent.selectOptions(screen.getByLabelText('When you’re away'), 'lead')

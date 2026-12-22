@@ -54,7 +54,6 @@ test('a change told to the open chat (`settings.changed`, sent with no id) reach
     tool_calls: [],
     file_changes: [],
     commands: [],
-    allowed_commands: [],
     agents: [],
     channel_messages: [],
     questions: [],

@@ -17,7 +17,6 @@ const snapshot = {
   tool_calls: [],
   file_changes: [],
   commands: [],
-  allowed_commands: [],
   agents: [],
   channel_messages: [],
   questions: [],

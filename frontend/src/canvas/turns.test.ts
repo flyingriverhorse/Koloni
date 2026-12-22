@@ -2,7 +2,16 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { Message } from '../api/types'
 import { deriveGraph } from './deriveGraph'
-import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows, type TurnRow, workText } from './turns'
+import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows, type TurnRow, when, workText } from './turns'
+
+test('timestamps show the local day only after midnight, even within one batch', () => {
+  const at = new Date(2026, 9, 5, 23, 59)
+  const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const day = at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  expect(when(at.toISOString(), at)).toBe(time)
+  expect(when(at.toISOString(), new Date(2026, 9, 6))).toBe(`${day} ${time}`)
+  expect(when('invalid')).toBe('')
+})
 
 const byTrigger = (runId: string, content: string): Message => ({
   ...userMessage(runId, content),
@@ -91,8 +100,9 @@ test('a turn in which something waits for the user is marked', () => {
   expect(waits({ commands: [command('k1', 'a', { status: 'proposed' })] })).toBe(true)
   expect(waits({ fileChanges: [fileChange('f1', 'a', { status: 'proposed' })] })).toBe(true)
   expect(waits({ questions: [question('q1', 'a')] })).toBe(true)
-  expect(waits({ agents: [agent('a'), agent('a', 'proposed', { id: 'kid', parent_agent_id: 'a', depth: 1 })] })).toBe(
-    true,
+  // (0.2.1: an agent about to open waits for its place, not for you)
+  expect(waits({ agents: [agent('a'), agent('a', 'queued', { id: 'kid', parent_agent_id: 'a', depth: 1 })] })).toBe(
+    false,
   )
   expect(waits({ runs: [run('a', 'waiting_approval'), run('b', 'queued')] })).toBe(true)
   // what waits in another turn is that turn's

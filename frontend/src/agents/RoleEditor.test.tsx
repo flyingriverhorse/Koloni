@@ -90,7 +90,7 @@ test('a role names the MCP servers it may use; "on Tools →" goes there', async
   expect(h.onSave.mock.calls[0][1]).not.toHaveProperty('mcp')
   await userEvent.click(card('Documenter'))
   await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 2 of 37 tools · 0 MCP servers · 0 skills')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 2 of 36 tools · 0 MCP servers · 0 skills')
 })
 
 test('a built-in role keeps its name, can be reset and cannot be deleted', async () => {
@@ -937,7 +937,9 @@ test('89g: a role may also run inside a Claude Code Lead - off until ticked, and
       'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show experimental features in Settings › How agents work, under More.',
     ),
   ).toBeInTheDocument()
-  expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toBeInTheDocument()
+  expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toHaveTextContent(
+    'Not offered when Claude Code is installed as an npm .cmd',
+  )
   await userEvent.click(inside)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(h.onSave).toHaveBeenCalledWith('r1', expect.objectContaining({ inside_cli: true }))
@@ -1043,7 +1045,7 @@ test('a new role’s summary says where it runs, for each way to choose it; with
   expect(lines().slice(1)).toEqual([
     'run on the model the Orchestrator picks for each job, fast to strongest',
     'do nothing yet: give it at least one tool',
-    'never wait for your yes',
+    'use its tools with no card: Full auto’s judge looks at what leaves the ordinary',
   ])
   await userEvent.click(seg('As the chat'))
   expect(lines()[1]).toBe('run on the chat’s model')

@@ -19,9 +19,8 @@ from app.config import Settings
 if "search_seconds" not in {field.name for field in dataclasses.fields(Settings)}:
     pytest.skip("slice 36 is not built yet", allow_module_level=True)  # written before the code
 
-from app.shell.commands import matches, suggest_prefix  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
-from tests.test_agent_writes import edit, wait_status, write  # noqa: E402
+from tests.test_agent_writes import edit, write  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
 from tests.test_judge_scenarios import judging  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import begin, call, step  # noqa: E402
@@ -72,19 +71,26 @@ def relinked(project_dir, tmp_path, name="hello.py"):
     return outside, outside.read_bytes()
 
 
-def test_a_change_that_waited_is_not_applied_through_a_link_made_meanwhile(
-    make_client, project_dir, tmp_path
+def test_a_change_judged_is_not_applied_through_a_link_made_while_the_judge_looked(
+    make_client, wait_run, project_dir, tmp_path
 ):
-    # (a file that steers agents: its change waits on its card at Full auto - one under .github)
+    # (a file that steers agents: its change goes to Full auto's judge - one under .github; a link
+    # made while the judge looks is not written through - 0.2.1's k-yol-kartsiz, no card)
+    from tests.judged_helpers import LineJudge, judge_on
+
     (project_dir / ".github").mkdir()
     (project_dir / ".github/AGENTS.md").write_bytes(b"print('hi')\n")
+    box: dict = {}
+
+    def meanwhile(_line):
+        box["held"] = relinked(project_dir, tmp_path, ".github/AGENTS.md")
+
     client, _model = make_client([edit(".github/AGENTS.md", "hi", "hello"), text("done")])
-    cid, _run_id = start(client, project_dir)
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    outside, held = relinked(project_dir, tmp_path, ".github/AGENTS.md")
-    answer = client.post(f"/api/file-changes/{change['id']}/approve")
-    assert answer.status_code >= 400 or answer.json()["status"] != "applied"
-    assert outside.read_bytes() == held == b"print('hi')\n"
+    judge_on(client, LineJudge(default="fine", meanwhile=meanwhile))
+    cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    outside, held = box["held"]
+    assert outside.read_bytes() == held == b"print('hi')\n", snap["tool_calls"]
 
 
 def test_a_change_is_not_taken_back_through_a_link_made_meanwhile(
@@ -103,38 +109,13 @@ def test_a_change_is_not_taken_back_through_a_link_made_meanwhile(
 # --- "Always run" and the words that run what they are given ----------------------------------
 
 
-@pytest.mark.parametrize(
-    "command",
-    [
-        "iex 'Get-Location'",
-        "IEX 'Get-Location'",
-        "Invoke-Expression 'Get-Location'",
-        "icm 'Get-Location'",
-        "Invoke-Command 'Get-Location'",
-        "saps notepad",
-        "Start-Process notepad",
-        "sajb 'Get-Location'",
-        "Start-Job 'Get-Location'",
-        "ihy 3",
-        "Invoke-History 3",
-    ],
-)
-def test_no_rule_is_offered_or_honoured_for_a_word_that_runs_what_it_is_given(command):
-    word = command.split()[0]
-    assert suggest_prefix(command) == ""
-    # a rule for the word - written by hand, or kept from before - covers nothing
-    assert not matches(command, word) and not matches(command, word.lower())
-
-
 @pytest.mark.judge  # (Full auto's judge stands aside in tests unless marked: conftest)
-def test_a_rule_for_such_a_word_does_not_let_its_line_past_the_judge(
+def test_such_a_word_is_judged(
     judging,  # noqa: F811
     wait_run,
     project_dir,
 ):
-    # (A narrow rule lets its very line by the judge unjudged. Kept from before, for the word or
-    # for the very line, neither lets this one by: it is judged - here refused, 0.2.1: no card.)
-    from app.db.models import AllowedCommand
+    # (it is judged - here refused, 0.2.1: no card)
     from tests.judged_helpers import looked, said
     from tests.keyed import OWN
     from tests.test_judge_scenarios import begin as judged_begin
@@ -143,12 +124,8 @@ def test_a_rule_for_such_a_word_does_not_let_its_line_past_the_judge(
     client, _lead, judge, executor = judging(
         [text("ok"), cmd(line), text("left it")], [said("risky", "It runs what it is given.")], []
     )
-    pid, cid, first = judged_begin(client, project_dir, "go")
+    _pid, cid, first = judged_begin(client, project_dir, "go")
     wait_run(client, cid, first)
-    with client.app.state.session_factory() as session:  # (kept from a card, or written by hand)
-        for prefix in ("iex", line):
-            session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix=prefix))
-        session.commit()
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN)
     (asked,) = wait_run(client, cid, sent.json()["run"]["id"])["commands"]
     assert asked["status"] == "refused" and len(judge.calls) == 1

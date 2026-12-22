@@ -742,7 +742,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     cid_b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid_b}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
     )
     snap = again(client, cid_b, "go", wait_run)
     assert result_of(model, "tb").startswith("MERGED"), result_of(model, "tb")

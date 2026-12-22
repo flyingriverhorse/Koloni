@@ -8,8 +8,9 @@ import json
 import pytest
 
 from app.extensions import skill_github, skills
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD
 from tests.test_spawn import begin, call, step
 
@@ -165,18 +166,27 @@ def test_the_user_adds_one_from_github_after_seeing_its_listing(make_client, rep
     assert sorted(made.json()["files"]) == ["SKILL.md", "notes.md", "scripts/check.py"]
 
 
-def test_the_lead_proposes_one_from_github_and_it_is_downloaded_on_the_yes(
-    make_client, wait_run, project_dir, repo
+@pytest.mark.parametrize("verdict", ["fine", "risky"])
+def test_the_leads_skill_from_github_is_downloaded_only_on_its_judges_fine(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    repo,
+    verdict,
 ):
-    client, _model = make_client(
+    """0.2.1's k-ag-kartsiz: no card - only the listing, the SKILL.md, the licence and the scripts
+    are read before Full auto's judge looks; the rest only once it lets it in."""
+    make, held = judged(judging, [said(verdict, "The user named this repository.")])
+    client, _model = make(
         [step(call("add_skill", {"github": ADDRESS, "roles": ["Coder"]}, "k1")), text("added")]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    (card,) = wait_status(client, cid, "waiting_approval")["pending_skills"]
-    assert card["source"] == f"{ADDRESS}@{SHA}" and card["license"] == "MIT License"
-    assert "skills/tidy/notes.md" not in repo.raw()
-    client.post(f"/api/tool-calls/{card['tool_call_id']}/approve", headers=ORIGIN)
     wait_run(client, cid, run_id)
-    assert "skills/tidy/notes.md" in repo.raw()
-    (kept,) = client.get("/api/skills").json()
-    assert kept["name"] == "tidy"
+    (asked,) = held["judge"].calls
+    assert "the GitHub repository" in asked[0]["content"] and ADDRESS in asked[0]["content"]
+    kept = client.get("/api/skills").json()
+    if verdict == "fine":
+        assert "skills/tidy/notes.md" in repo.raw()
+        assert [(one["name"], one["scripts_run_unasked"]) for one in kept] == [("tidy", False)]
+    else:
+        assert "skills/tidy/notes.md" not in repo.raw() and kept == []

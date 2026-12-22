@@ -68,14 +68,20 @@ export function OpenChats({
   const about = (tab: string) => {
     const name = tab === 'none' ? 'No folder' : (projects.find(p => p.id === tab)?.name ?? 'A folder')
     const [said, color] = standingOfTab(tab, conversations, board)
-    return { name, waits: said === WAITS, color, label: [name, said].filter(Boolean).join(', ') }
+    // (0.2.1: a chat of it at Full access - no judge, no card there - marked on its tab as on its row)
+    const full = conversations.some(
+      c => tabOf(c.project_id) === tab && !c.archived_at && c.permission_mode === 'full_access',
+    )
+    const label = [name, said, full && 'a chat at Full access'].filter(Boolean).join(', ')
+    return { name, waits: said === WAITS, color, full, label }
   }
   const look = (tab: string) => {
-    const { name, color } = about(tab)
+    const { name, color, full } = about(tab)
     return (
       <>
         <span className="open-chat-dot" style={{ background: color }} aria-hidden />
         <span className="open-chat-title">{name}</span>
+        {full && <span className="tag level-full-access">Full access</span>}
       </>
     )
   }

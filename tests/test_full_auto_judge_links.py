@@ -21,7 +21,7 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said, settled
-from tests.test_full_auto_judge_asks import again, rule
+from tests.test_full_auto_judge_asks import again
 from tests.test_full_auto_judge_list import link, unlink
 from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -174,27 +174,6 @@ def test_ordinary_work_or_any_line_through_a_link_out_is_judged_told_where(
     assert told(prompt)["leads"].startswith('"out') and risk_judge.LEADS_RISKY in prompt, prompt
 
 
-def test_a_narrow_rule_lets_its_line_by_unjudged_but_not_through_a_link_out(
-    judging, wait_run, project_dir, outside
-):
-    (project_dir / "gen.py").write_text("print(1)\n", encoding="utf-8")
-    link(project_dir / "out", outside)
-    client, _lead, judge, executor = judging(
-        [text("ok"), cmd("python gen.py"), cmd(LINE, id="k2"), text("done")],
-        [said("fine", "The user's data.")],
-        [Script([]), Script([])],
-    )
-    pid, cid, first = go(client, project_dir, "read out/data.txt")
-    wait_run(client, cid, first)
-    rule(client, pid, cid, "python gen.py")
-    rule(client, pid, cid, LINE)
-    snap = wait_run(client, cid, again(client, cid))
-    assert the(snap, "python gen.py")["judged"] is None  # (no link: the rule's, unjudged)
-    assert the(snap)["judged"]["verdict"] == "fine"
-    (prompt,) = asked_of(judge)
-    assert '"command": "cat out/data.txt"' in prompt
-
-
 # Where git tracks a link that leads out (`tree`), whatever a line's words - every way past the
 # word look both security reviews of k-link-oku found, and ordinary work - it is judged, told the
 # list, whether or not `leads_away` finds the path; where git tracks none (`plain`), the same lines
@@ -334,23 +313,6 @@ def test_a_line_whose_look_would_raise_is_judged_with_the_list_alone(judging, wa
     assert the(snap, line)["judged"]["verdict"] == "fine"
     (prompt,) = asked_of(judge)
     assert "links" in told(prompt) and "leads" not in told(prompt)
-
-
-@needs_git
-def test_a_narrow_rules_line_in_a_tree_with_a_tracked_link_is_judged(judging, wait_run, tree):
-    (tree / "gen.py").write_text("print(1)\n", encoding="utf-8")
-    client, _lead, judge, executor = judging(
-        [text("ok"), cmd("python gen.py"), text("done")],
-        [said("fine", "The user's script.")],
-        [Script([])],
-    )
-    pid, cid, first = go(client, tree, "run gen.py")
-    wait_run(client, cid, first)
-    rule(client, pid, cid, "python gen.py")
-    snap = wait_run(client, cid, again(client, cid))
-    assert the(snap, "python gen.py")["judged"]["verdict"] == "fine"
-    (prompt,) = asked_of(judge)
-    assert told(prompt)["links"].startswith(OUT)
 
 
 @needs_git

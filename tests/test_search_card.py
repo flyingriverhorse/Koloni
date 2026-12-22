@@ -19,7 +19,7 @@ from app.shell import commands
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
-from tests.test_chat_flow import start, start_in_mode, text
+from tests.test_chat_flow import start_in_mode, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_claude
 from tests.turn_helpers import judge_says
@@ -153,29 +153,6 @@ def test_in_full_auto_a_search_is_told_no_secret_where_the_project_holds_none(
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
     assert asked == ["rg KEY"] and asked.kinds("rg KEY") == []
-
-
-def test_an_always_run_rule_does_not_cover_a_search_while_the_project_holds_a_secret(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    from app.db.models import AllowedCommand
-
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
-    asked = judge_says(monkeypatch, "fine")
-    executor = ScriptedExecutor([Script(["x\n"]), Script(["y\n"])])
-    client, _ = make_client(
-        [text("ok"), cmd("rg TODO", "k1"), cmd("rg KEY", "k2"), text("done")], executor=executor
-    )
-    cid, first = start(client, project_dir)
-    wait_run(client, cid, first)
-    with client.app.state.session_factory() as session:  # (a rule kept from before for `rg`)
-        pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
-        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="rg"))
-        session.commit()
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
-    snap = wait_run(client, cid, sent.json()["run"]["id"])
-    assert asked == ["rg TODO", "rg KEY"]  # (the rule `rg` is there, and each is judged)
-    assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
 
 
 def test_a_native_clis_search_is_judged_in_full_auto_where_the_project_holds_a_secret(

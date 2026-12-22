@@ -32,7 +32,7 @@ def began(make_client, project_dir, steps, **project):
     assert (
         client.patch(
             f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
+            json={"permission_mode": "full_auto"},
         ).status_code
         == 200
     )

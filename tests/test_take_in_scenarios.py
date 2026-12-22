@@ -111,7 +111,7 @@ def start(
         stored_way(client, pid, way)
     set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
+    settings = {"permission_mode": "full_auto", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()["run"]
     return client, pid, cid, run["id"]

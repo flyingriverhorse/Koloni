@@ -78,15 +78,17 @@ one line of KOLONİ's in the chat says so, in sight when the answer's steps fold
 Orchestrator's question in 5 minutes: "…" - it went on without your answer, deciding what can be undone itself; its
 answer says what it decided and what waits for you." What it decided is under **Decided for you** (below) as its own
 notes, with **OK** and **Change**. The card closes as the minutes end, also where the Orchestrator then waits for a
-place among the agents at work; an answer you send to the closed card is not taken: tell the Orchestrator in a
+place among the agents at work; in a [Full access](../use/permissions.md#full-access)
+chat the rest of that answer goes at Full auto; an answer you send to the closed card is not taken: tell the Orchestrator in a
 message - words you were typing on it as it closed move into the message box, after what is there. The same question
 asked again reads the same words at once, with no new card - until you write into that answer (a message sent into
 it): then it is a card again. A sub-agent's question it passed on to you comes back the
 same way: it then answers the agent itself.
 
-The minutes count only the Orchestrator's own question. KOLONİ's cards - a sub-agent to open, a folder, a secret, a
-file change that asks - wait for you at either choice; a command never waits on a card, and a push goes on [one
-key](../use/permissions.md#two-keys-for-a-push). The same holds in an answer your
+The minutes count only the Orchestrator's own question. KOLONİ's cards - a CLI's own file change, folder or secret file
+that asks, a secret KOLONİ asks you for - wait for you at either choice; a command, a web request, an MCP tool, a
+site's page and a skill never wait on a card (Full auto's judge decides them), an agent opens at once, and a push goes
+on [one key](../use/permissions.md#two-keys-for-a-push). The same holds in an answer your
 message did not start - a To-do task's, an answer a report woke: its question waits the minutes, then it goes on.
 
 You can also just say it: "I'm going to bed", "don't ask me, just decide". The Orchestrator reads that itself - no
@@ -95,14 +97,11 @@ be undone for you, and says so in its answer. Your later word that you are back 
 
 ## What always waits for you
 
-KOLONİ's own cards, at either choice of **When you're away**: a sub-agent to open where Settings ask for it, a file
-change that asks (a file that steers agents, a secret file), a secret file read with a file tool, a web request that
-sends data, an **Ask first** site and a form or sign-in in the agents' browser, a secret KOLONİ asks you for, another
-folder, a change outside the project, a new skill, a model paid per token, Plan first's plan, and your own **Merge**,
-**Take in** and **Discard** on a card (the Orchestrator's own `take_in` is apart:
-[Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. A command waits on no card since
-0.2.1 (Full auto's judge looks at it), a push goes on [one key](../use/permissions.md#two-keys-for-a-push), and a role
-an agent proposes is made at once.
+KOLONİ's own cards, at either choice of **When you're away**: those of a CLI run **Native** for its own tools (a change to
+a file that steers agents or one the CLI gives a reason for, a path outside the project, a secret file), a secret KOLONİ
+asks you for, Plan first's plan, and your own **Merge**, **Take in** and **Discard** on a card (the Orchestrator's own
+`take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. The list is in
+[What still waits on a card](../use/permissions.md#the-cards): since 0.2.1 nothing KOLONİ's own tools do is on it.
 An answer a report wakes, with nobody there, is told to decide itself what can be taken back, note it, and ask you
 nothing it can decide ([Leaving work running](overnight.md#questions-and-approvals)).
 

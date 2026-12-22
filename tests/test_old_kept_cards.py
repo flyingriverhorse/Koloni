@@ -361,7 +361,7 @@ def test_a_branch_in_the_way_of_an_old_cards_take_in_names_it_and_merges_after_i
         taken = client.post(f"/api/merges/{old['id']}/approve")
         assert taken.status_code == 200 and taken.json()["status"] == "applied", taken.text
         assert read(project_dir, "a.txt") == "ONE\n"  # (in the folder, not committed)
-        settings_of_chat = {"permission_mode": "full_auto", "spawn_approval": "never"}
+        settings_of_chat = {"permission_mode": "full_auto"}
         assert client.patch("/api/conversations/c", json=settings_of_chat).status_code == 200
         client.post("/api/conversations/c/messages", json={"content": "go"})
         from tests.test_parallel import until

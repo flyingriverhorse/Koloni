@@ -111,7 +111,7 @@ def test_unticked_the_leads_sub_agent_opens_a_coder_that_writes(make_client, wai
         }
     )
     lead_tiles(client, no_writes())
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
     assert {"write_file", "edit_file"} <= set(coder["tools"])
@@ -454,7 +454,7 @@ def opens_a_codex(client, project_dir, provider, role):
     assert (
         client.patch(
             f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "spawn_approval": "never"},
+            json={"permission_mode": "full_auto"},
             headers=OWN,
         ).status_code
         == 200

@@ -14,6 +14,10 @@ from tests.test_parallel import until
 from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import needs_git
 
+# (a card that waits for the user: since 0.2.1's k-yol-kartsiz KOLONİ's own write of a file that
+# steers agents is judged, no card - a secret asked for by its name still waits)
+ASKS = {"name": "API_KEY", "why": "to run the tests"}
+
 
 def queued(client, cid):
     return until(client, cid, lambda s: s["agents"] and agent(s, "Lead")["status"] == "queued")
@@ -87,12 +91,16 @@ def test_an_agent_whose_model_fails_gives_its_place_back(make_client, wait_run, 
     assert board(client, pid)["running"] == 0
 
 
+def _pending(snap):
+    (asked,) = [one for one in snap["tool_calls"] if one["status"] == "pending"]
+    return asked["id"]
+
+
 def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_run, project_dir):
     client, model, pid = project(
         make_client,
         project_dir,
-        # (a file that steers agents in .github/: its write waits on its card at Full auto)
-        [step(write(".github/AGENTS.md", "A")), text("B done"), text("A done")],
+        [step(call("ask_secret", ASKS, "k")), text("B done"), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
@@ -103,10 +111,11 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
     assert [x["status"] for x in on_board(told, a)["agents"]] == ["waiting_approval"]
     # The whole of B's turn fits in while A waits for the user.
     assert wait_run(client, b, go(client, b))["runs"][0]["status"] == "completed"
-    change = snap["file_changes"][0]["id"]
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 200
+    given = client.post(
+        f"/api/tool-calls/{_pending(snap)}/secret", json={"value": None}, headers={"Origin": ORIGIN}
+    )
+    assert given.status_code == 200, given.text
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
     assert board(client, pid)["running"] == 0
 
 
@@ -117,7 +126,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(write(".github/AGENTS.md", "A")), held.step(text("B done")), text("A done")],
+        [step(call("ask_secret", ASKS, "k")), held.step(text("B done")), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
@@ -125,15 +134,16 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     run_b = go(client, b)
     held.wait_partial()  # B's lead has the one place now
-    change = snap["file_changes"][0]["id"]
-    assert client.post(f"/api/file-changes/{change}/approve").status_code == 200
+    given = client.post(
+        f"/api/tool-calls/{_pending(snap)}/secret", json={"value": None}, headers={"Origin": ORIGIN}
+    )
+    assert given.status_code == 200, given.text
     snap = queued(client, a)
     assert snap["runs"][0]["status"] == "running"  # nothing is asked of the user
     assert board(client, pid)["running"] == 1 and len(model.calls) == 2
     held.release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
 
 
 @needs_git
@@ -156,7 +166,7 @@ def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200
-    a = talk(client, pid, permission_mode="full_auto", spawn_approval="never")
+    a = talk(client, pid, permission_mode="full_auto")
     b = talk(client, pid)
     run_a = go(client, a)
     until(client, a, lambda s: "write_file" in [t["name"] for t in s["tool_calls"]], LONG)
@@ -191,7 +201,7 @@ def test_a_sub_agent_counts_and_its_waiting_lead_does_not(make_client, wait_run,
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200
-    a, b = talk(client, pid, spawn_approval="never"), talk(client, pid)
+    a, b = talk(client, pid), talk(client, pid)
     run_a = go(client, a)
     held.wait_partial()
     told = board(client, pid)

@@ -9,7 +9,7 @@ import type { Scope } from './memoryText'
 import { Suggestion } from './records'
 
 const TOLD_MORE =
-  'Your preferences are yours in every project: every agent is told them as your instructions, before the project’s rules - language, tone, commit rules, whatever holds wherever you work. This project’s rules are like an AGENTS.md or CLAUDE.md file: every agent working in this project is given them each time it starts. Only you write either. At Full auto, Full auto’s judge reads them too when it looks at a command.'
+  'The Orchestrator can add a preference from your chat for every project. Agents see automatic additions separately until you confirm them with Keep as mine. Saving a suggested project rule always takes your approval. Full auto’s judge gets saved project rules and only the preferences you confirm.'
 
 /** One of your texts, on paper: apart from what agents wrote. */
 function Paper({ title, why, children }: { title: string; why?: string; children: ReactNode }) {
@@ -37,21 +37,15 @@ interface Props {
   onLinked?: () => void
 }
 
-/**
- * 0.1.10: your words, beside what agents wrote - your preferences with what is suggested for them, this project's rules
- * (and where the folder's rules.md says other), and the Project notes. Only you write them; each is said to agents as
- * the page's three ways say.
- */
+/** Preferences, project rules (including differences in the folder’s rules.md), and project notes. */
 export function YourWords({ memory, linked, onLinked, ...on }: Props) {
   // Whether .koloni/rules.md was there before the last save of the rules: the save that put it there says so, once.
   const [keptBefore, setKeptBefore] = useState(true)
   return (
     <section className="memory-area memory-words" aria-label="Your words">
-      <h3>
-        Your words <span className="muted memory-hint">only you write these</span>
-      </h3>
+      <h3>Your words</h3>
       <span className="muted memory-hint">
-        Said to every agent, always. <Hint doc={GUIDE.memoryKinds}>{TOLD_MORE}</Hint>
+        Agents see your preferences and this project’s rules. <Hint doc={GUIDE.memoryKinds}>{TOLD_MORE}</Hint>
       </span>
       <Paper title="Your preferences" why="Yours in every project.">
         {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
@@ -118,10 +112,9 @@ function Suggested({
         <span className="tag">suggested</span> Every project: told to every agent in every project as your instruction.
         This project: into this project’s rules.{' '}
         <Hint doc={GUIDE.memoryKinds}>
-          What the Orchestrator suggested from your own words. A suggestion is kept only when you choose where: Every
-          project puts it in your preferences; This project - offered for your own sentence only - puts it in this
-          project’s rules. At New preferences from your words: Add them, tell me, the Orchestrator adds a wish of yours
-          for every project itself, and its chat says so with Undo; one for this project always waits here.
+          A suggestion is kept only when you choose where to save it. Every project adds it to your preferences. This
+          project, when offered, adds it to this project’s rules. If the Orchestrator adds a preference automatically,
+          you can undo it in the chat.
         </Hint>
       </div>
       {records.map(record => (

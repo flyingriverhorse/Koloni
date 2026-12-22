@@ -2,33 +2,41 @@ import { act, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { AllowedCommand } from '../api/types'
+import type { AllowedWeb } from '../api/types'
 import { useApp } from '../state/store'
 import { conversation, convState } from '../test-fixtures'
 import { OpenedSettings } from '../test-settings'
 import { ChatRuns } from './ChatRuns'
 
-const rule = { id: 'r1', conversation_id: 'c', prefix: 'npm test', danger: '', created_at: 't' } as AllowedCommand
+const rule = {
+  id: 'r1',
+  conversation_id: 'c',
+  project_id: null,
+  kind: 'search',
+  host: null,
+  ask_first: false,
+  created_at: 't',
+} as AllowedWeb
 
 afterEach(() => useApp.setState({ conv: null, settingsAsked: null }))
 
 function open(over: Partial<typeof conversation> = {}) {
-  useApp.setState({ conv: convState({ conversation: { ...conversation, ...over }, allowedCommands: [rule] }) })
+  useApp.setState({ conv: convState({ conversation: { ...conversation, ...over }, allowedWeb: [rule] }) })
 }
 
 test('a chat with no folder: its window holds what runs without asking in it, each removed at once; ✕ and Esc close it (0.1.11)', async () => {
   open({ project_id: null })
-  const removeRule = vi.fn().mockResolvedValue(undefined)
-  useApp.setState({ removeRule })
+  const removeWebRule = vi.fn().mockResolvedValue(undefined)
+  useApp.setState({ removeWebRule })
   const onClose = vi.fn()
   render(<ChatRuns onClose={onClose} />)
   const window = screen.getByRole('dialog', { name: 'Runs without asking in this chat' })
   expect(window).toHaveAttribute('aria-modal', 'true')
   expect(window).toHaveFocus()
   const list = within(window).getByRole('region', { name: 'Runs without asking' })
-  expect(list).toHaveTextContent('npm test')
-  await userEvent.click(within(list).getByRole('button', { name: 'Remove rule npm test' }))
-  expect(removeRule).toHaveBeenCalledWith('r1')
+  expect(list).toHaveTextContent('search the web')
+  await userEvent.click(within(list).getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }))
+  expect(removeWebRule).toHaveBeenCalledWith('r1')
   // Nothing else of the chat's: no page scripts, no way to Settings - those are over a page's preview and on the rail.
   expect(screen.queryByLabelText('Page scripts')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
@@ -75,10 +83,8 @@ test('a chat with a folder has no such window: its rules are on its Project page
   expect(container).toBeEmptyDOMElement()
 })
 
-test.each([
-  ['a host to GET', 'Allow GET to a host'],
-  ['a site to open', 'Allow a site'],
-])(
+// (0.2.1's k-ag-kartsiz: no host to GET is added - a bare GET needs no rule)
+test.each([['a site to open', 'Allow a site']])(
   'typed and not added yet - %s - closing the window asks first: ✕, Esc, a click beside it; Keep editing keeps it',
   async (_, label) => {
     open({ project_id: null })
@@ -105,7 +111,7 @@ test.each([
 test('a rule removed takes the focus with it: Tab comes back into the window, and one Esc closes the window alone - not a panel behind it that hears Esc with the focus nowhere', async () => {
   open({ project_id: null })
   useApp.setState({
-    removeRule: vi.fn(async () => useApp.setState(s => ({ conv: { ...s.conv!, allowedCommands: [] } }))),
+    removeWebRule: vi.fn(async () => useApp.setState(s => ({ conv: { ...s.conv!, allowedWeb: [] } }))),
   })
   const behind = vi.fn((event: KeyboardEvent) => event.key === 'Escape' && document.activeElement === document.body)
   document.addEventListener('keydown', behind)
@@ -118,7 +124,9 @@ test('a rule removed takes the focus with it: Tab comes back into the window, an
       </>,
     )
     const window = screen.getByRole('dialog', { name: 'Runs without asking in this chat' })
-    await userEvent.click(within(window).getByRole('button', { name: 'Remove rule npm test' }))
+    await userEvent.click(
+      within(window).getByRole('button', { name: 'Remove rule search the web (covers nothing now)' }),
+    )
     expect(document.activeElement).toBe(document.body)
     await userEvent.tab()
     expect(window.contains(document.activeElement)).toBe(true)
@@ -135,16 +143,16 @@ test('a rule removed takes the focus with it: Tab comes back into the window, an
   }
 })
 
-test('another plain chat opened closes the window: a host typed for one is never added to the other', async () => {
+test('another plain chat opened closes the window: a site typed for one is never added to the other', async () => {
   open({ project_id: null })
   render(<OpenedSettings folder={null} />)
   act(() => useApp.getState().askSettings('project'))
-  await userEvent.type(screen.getByLabelText('Allow GET to a host'), 'one.test')
+  await userEvent.type(screen.getByLabelText('Allow a site'), 'one.test')
   act(() => useApp.setState(s => ({ conv: { ...s.conv!, conversation: { ...s.conv!.conversation, id: 'other' } } })))
   expect(screen.queryByRole('dialog', { name: 'Runs without asking in this chat' })).toBeNull()
   // (asked again there: its own, empty)
   act(() => useApp.getState().askSettings('project'))
-  expect(screen.getByLabelText('Allow GET to a host')).toHaveValue('')
+  expect(screen.getByLabelText('Allow a site')).toHaveValue('')
 })
 
 test('closed, the focus goes back to what opened it - where that is gone (its list regrouped), to ⚙ beside the folder button', async () => {

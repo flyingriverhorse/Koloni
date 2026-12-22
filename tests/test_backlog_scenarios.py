@@ -110,7 +110,7 @@ def owner_works(make_client, project_dir, wait_run, *calls, before=None):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
@@ -142,7 +142,7 @@ def test_a_role_of_the_users_given_add_task_is_offered_it_and_its_task_is_added(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
+        json={"permission_mode": "full_auto"},
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"

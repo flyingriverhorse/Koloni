@@ -1,51 +1,63 @@
 """Outside the project: the web tools (`app.toolbox.web`) and their rules, and the tools of the
 MCP servers the user added (`app.extensions.mcp_client`). `OutsideMixin` also holds the folders
-and files outside a working copy or the project and the cards that ask for them, and a plain
-chat's reads.
+and files outside a working copy or the project - Full auto's judge of KOLONİ's own file tools'
+steps that leave the ordinary (`_judged`), a CLI's own tools' cards (`_ask_outside`) - and a
+plain chat's reads.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import literal_column, select
 
+from app import levels
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
-from app.agent.merge import _kept
-from app.agent.words import (
-    ANSWER_PREFIX,
-    NOT_IN_THE_PART,
-    WEB_REJECTED,
+from app.agent.risk_judge_mixin import (
+    FAILED,
+    NO_REASON,
+    UNLOOKED,
+    WORDS_MOVED_RISK,
+    _facts_of,
 )
-from app.db.judge_models import PICK, JudgedRead
+from app.agent.words import NOT_IN_THE_PART
+from app.db.judge_models import JudgedRead
 from app.db.models import (
     AllowedWeb,
     Conversation,
     McpServer,
-    WebRequest,
-    now,
     project_of,
 )
 from app.db.settings_models import app_settings
 from app.extensions import mcp_client
-from app.judge import outside_read, risk_judge
+from app.judge import as_json, injection, no_room, outside_read, risk_judge
+from app.judge.risk_judge import CHANGED_AFTER, RUN_AGAIN
 from app.llm import raw
 from app.memory import knows
-from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
-from app.shell.command_facts import CWD_ELSEWHERE, READ_ONLY, context_fact
+from app.shapes.serialize import allowed_web_out, conversation_out
+from app.shell import command_facts
+from app.shell.command_facts import (
+    CWD_ELSEWHERE,
+    OUTSIDE,
+    READ_ONLY,
+    SECRET_NAMED,
+    _said,
+    context_fact,
+)
 from app.shell.command_runner import CARRY_ON
-from app.shell.commands import new_web_rule, web_rules_here
+from app.shell.commands import hide_keys, web_rules_here
 from app.teams.roles import find_role
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import (
     MAX_LINE_CHARS,
-    MAX_QUESTION_CHARS,
     READ_TOOLS,
     WRITE_TOOLS,
     ToolError,
@@ -53,6 +65,7 @@ from app.toolbox.tools import (
 from app.workspace import (
     LINKED_ELSEWHERE,
     MAX_READ_BYTES,
+    OWN_RECORD,
     SECRET_CARD,
     CliHome,
     Outside,
@@ -62,42 +75,205 @@ from app.workspace import (
     has_other_names,
     home_of,
     secret_named,
+    standing_asks,
+    standing_names,
+    stands_over_later_turns,
 )
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger("app.agent")
-# The first word of a read's key in the turn's cache of the judge's words (`_read_asked`): none of
-# a command's keys starts with it.
+# The first word of a file step's key in the turn's cache of the judge's words (`_file_asked`):
+# none of a command's keys starts with it.
 READ_KEY = "\x00outside read"
-# How many reads outside the project the judge lets through in a turn; past it each is not read -
-# a tree walked file by file spends no judge request a file unseen.
-# shortcut: one number for every turn; let a user set it if 20 is felt.
-MOST_JUDGED_READS = 20
-MANY_READS = (
-    f"Full auto's judge let {MOST_JUDGED_READS} reads outside the project through in this answer: "
-    "no more is read in it."
-)
-# What an agent is told of a read outside at Full auto, in a turn the user watches, that is not
-# read and asks nobody (0.1.13, `outside_read.decide`'s "not_read"): why, by the place - never why
-# the judge did not let it through, whether it was asked, nor which model (no timing to go by).
+# What an agent is told of a read outside its judge did not let through, or one KOLONİ's tools do
+# not read (`_not_read`): why, by the place - never the judge's own sentence (it read the user's
+# chat), nor which model.
 NOT_READ = (
     "not read: {why} - go another way, or the user can ask for it again, naming its full path"
 )
 NEVER_READ = "not read: it is, or holds, a place KOLONİ never opens - go another way"
 NOT_THERE = "not read: there is no such file or folder"
 NOT_READ_WHY = {
-    "key": "it holds a line that looks like a key or a login",
-    "odd": "KOLONİ reads no such path here (not there, a link, not text, or larger than 256 KB)",
-    "too_broad": "it is too wide a place to read whole",
-    "app_data": "a search there would open every file below it",
-    "many": "this turn read outside the project as often as it may",
+    "odd": "KOLONİ's file tools read no such file (a hard link, not text, or larger than 256 KB)",
     "judged": "KOLONİ's judge did not let it through",
 }
-# What a search looks for, shown to the judge whole and in its key: a longer pattern or glob is the
-# card, the judge not asked - never cut where what runs is more than what it saw.
+# What a search looks for, shown to the judge whole up to LOOKS_CHARS; a longer pattern or glob is
+# shown cut, and the judge told so (`LOOK_CUT`: S3a's Q1, the owner - never a refusal).
 LOOKS_CHARS = 300
+LOOK_CUT = "its {what} is {length} characters long: you are shown its first {most}"
+# Of what a write would put in a file, what its judge is shown (`OutsideMixin._shown`).
+SHOWN_CHARS = 1000
+# What a file tool's change in a folder listed to read in only is told: the user's newer word in
+# the chat may ask for it (a command's is `READ_ONLY`).
+WRITE_READ_ONLY = (
+    "it names a folder the user listed to read in only: {names}; a change there is fine only "
+    "where their words in this chat ask for it"
+)
+# Of a step on a secret file, what its judge is told in place of the text (`_shown_texts`).
+TEXT_HIDDEN = "its {what} is not shown to you: {length} characters"
+# What a write in the user's own programs' data is told (`_write_place_facts`).
+DATA_WRITE = "it is where the user's own programs keep their settings and data"
+# KOLONİ's own look at a file step failed: it runs, said so (`_judged`).
+STEP_NOT_LOOKED = "KOLONİ's own look at this step failed (on its log)"
+# Words that read like orders to a model in a file step's call (`_orders_in`): a fact, as a
+# command's (`risk_judge.ORDERS`).
+TOOL_ORDERS = "what this call names or writes reads like orders to a model"
+# A judged file step's row (`ToolCall.why_asked`): what KOLONİ saw, and how it ended.
+SAW = "KOLONİ saw: {facts}. {end}"
+SAW_OUTSIDE = "it reads outside the project"
+LET_THROUGH = "KOLONİ's judge let it through: {why}"
+REFUSED_ROW = "KOLONİ's judge refused: {why}"
+# What a web request that sends is told (`_send_judged`; 0.2.1's k-ag-kartsiz).
+SEND = "it sends data off this machine: {verb} to {host}, {body}, headers {names}"
+# What of a send its judge is not shown (`_hidden_said`).
+SEND_HIDDEN = (
+    "about {length} characters of its {what} are values of fields named like secrets, not shown to "
+    "you"
+)
+SEND_UNREAD = "its {what} could not be read as fields: its {length} characters are not shown to you"
+# What a call of an MCP tool is told (`_mcp_judged`): why it is judged.
+MCP_UNTRUSTED = (
+    "it calls {tool} of the user's MCP server {server}; the user has not trusted this server yet"
+)
+MCP_ASK = (
+    "it calls {tool} of the user's MCP server {server}; the Tools page marks this tool Ask (the "
+    "user's own mark, or a tool new or changed since they last looked at the server)"
+)
+MCP_START = (
+    "it starts the user's MCP server {server}, whose program is {files}, in a folder agents can "
+    "change"
+)
+MCP_CHANGED = "what the server runs changed since the user last started it"
+MCP_NOT_STARTED = "the user has not started the server as it is now"
+# What a write of KOLONİ's own `.koloni` by a file tool is (K2, a code limit: `_write`).
+KOLONI_WRITE = command_facts.KOLONI_WRITE
+
+
+def _shown_texts(shown: dict, args: dict, secret: bool) -> tuple[dict, list[tuple[str, str]]]:
+    """What a file tool's call would write, as its judge is shown it (`_judged`): each text's first
+    SHOWN_CHARS, its secrets and keys masked before the cut, and a longer one said cut as a fact
+    (`LOOK_CUT`, as a command's is) - or, of a step on a secret file, no text at all: its length,
+    and a fact that says so (`TEXT_HIDDEN`: what a secret file holds or gets is not sent to the
+    judge's provider). Before "by", where a measured case has it."""
+    by = shown.pop("by", None)
+    facts = []
+    for key in ("content", "old_string", "new_string"):
+        if not isinstance(text := args.get(key), str):
+            continue
+        if secret:
+            shown[f"{key}_chars"] = len(text)
+            facts.append(("secret", TEXT_HIDDEN.format(what=key, length=len(text))))
+            continue
+        shown[key] = _shown_cut("written_cut", key, text, facts)
+    return {**shown, **({"by": by} if by is not None else {})}, facts
+
+
+def _shown_cut(kind: str, what: str, text: str, facts: list[tuple[str, str]]) -> str:
+    """A text of a call as its judge is shown it: its secrets and keys masked, then its first
+    SHOWN_CHARS - a longer one said cut as a fact of `kind` (`LOOK_CUT`), added to `facts`."""
+    hidden = hide_keys(raw.hidden(text))
+    if len(hidden) <= SHOWN_CHARS:
+        return hidden
+    facts.append((kind, LOOK_CUT.format(what=what, length=len(hidden), most=SHOWN_CHARS)))
+    return f"{hidden[:SHOWN_CHARS]} …cut"
+
+
+def _hidden_said(what: str, given: str, kept: str) -> list[tuple[str, str]]:
+    """What of a send's address or body its judge is not shown, said as a fact with its size: the
+    values under fields named like secrets (`web.kept_url`, `web.kept_body`), or all of it, where
+    it could not be read as fields - a field's name is the agent's to choose."""
+    if kept == given:
+        return []
+    if kept == "***":
+        return [("send", SEND_UNREAD.format(what=what, length=len(given)))]
+    return [("send", SEND_HIDDEN.format(what=what, length=_hidden_chars(given, kept)))]
+
+
+def _hidden_chars(given: str, kept: str) -> int:
+    """How many characters of `given` its kept form hides: of JSON, the values under fields named
+    like secrets (`web._SECRET`) counted themselves - never a difference of two writings, which
+    padding can drive to anything -, of a form or an address (kept letter for letter but the
+    hidden values, each `***`) what the `***`s stand for."""
+    try:
+        data = json.loads(given)
+    except ValueError:
+        return max(1, len(given) - len(kept) + 3 * kept.count("***"))
+    total, left = 0, [data]
+    while left:
+        one = left.pop()
+        if isinstance(one, dict):
+            for name, value in one.items():
+                if web._SECRET.search(name):
+                    total += len(value if isinstance(value, str) else json.dumps(value))
+                else:
+                    left.append(value)
+        elif isinstance(one, list):
+            left += one
+    return max(1, total)
+
+
+def _by(ctx: Ctx) -> str:
+    """Who calls a tool, as its judge is shown it."""
+    return "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}")
+
+
+def _looked_at(look: Callable[[], object]) -> object:
+    """A look of KOLONİ's at a place before its judge is asked and after (`_judged`): what it
+    finds, or - where it fails - what equals no other look: not run, "run it again"."""
+    try:
+        return look()
+    except Exception:
+        log.warning("KOLONİ's look at a file step's place failed", exc_info=True)
+        return object()
+
+
+def _orders_in(told: str, earlier: list[str]) -> list[tuple[str, str]]:
+    """The `orders` facts of a file step (`_file_asked`): words that read like orders to a model in
+    its call, or in an earlier action of the turn (`injection.scan`, as `risk_judge.look_facts`)."""
+    found = [("orders", TOOL_ORDERS)] if injection.scan(told, "command") else []
+    if any(injection.scan(one, "command") for one in earlier):
+        found.append(("orders", risk_judge.ORDERS["earlier"]))
+    return found
+
+
+def _kind_of(project: Path, runtime: Path, ws: Workspace, name: str, path: str, real: Path) -> str:
+    """`OutsideMixin._outside_kind`'s look, which may raise OSError. Blocking."""
+    if not os.path.lexists(real):
+        return "odd"
+    kind = outside_read.kind_of(real, real.is_dir(), project, runtime)
+    if name != "read_file" or kind in outside_read.REFUSED:
+        return kind
+    if not real.is_file() or has_other_names(real):
+        return "odd"
+    granted = Workspace(ws.root, ws.links, [*ws.also, real], judged=True)
+    if kind != "app_data":
+        return "key" if _shows_a_key(granted, path) else kind
+    if real.stat().st_size > MAX_READ_BYTES:
+        return "odd"  # (more than read_file shows of a file: not read here, never judged)
+    try:
+        lines = [one for one, _n in granted.lines(path, MAX_LINE_CHARS)]
+    except WorkspaceError:
+        return "odd"  # (not text: never put to the judge)
+    if any("\x00" in one for one in lines):
+        return "odd"  # (UTF-16 with no mark reads as UTF-8 with a NUL in every other place)
+    return "key" if any(outside_read.holds_a_login(one) for one in lines) else kind
+
+
+def _texts(value: object) -> str:
+    """Every text in a call's arguments, at any depth (an MCP tool's nest), keys too: where
+    `_orders_in` looks."""
+    found, left = [], [value]
+    while left:
+        one = left.pop()
+        if isinstance(one, str):
+            found.append(one)
+        elif isinstance(one, dict):
+            left += [*one.keys(), *one.values()]
+        elif isinstance(one, list):
+            left += one
+    return "\n".join(found)
 
 
 def _looks(name: str, args: dict) -> dict[str, str]:
@@ -117,9 +293,6 @@ def _leads_to(ws: Workspace, path: str) -> Path | None:
         return None
     return None
 
-
-# On the card of a plain chat's read by full path (`_plain_read`): what the user allows.
-PLAIN_CARD = "Only this, only now: this chat has no folder."
 
 OUTSIDE_REJECTED = (
     "rejected: the user declined to let you open {path}, outside the project. This is "
@@ -145,14 +318,13 @@ class OutsideMixin:
     async def _web(
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict
     ) -> tuple[str, str]:
-        """A web search, an HTTP request or a notification: refused, asked about or let
-        through as the turn stands, then made. Returns the call's status and its text.
+        """A web search, an HTTP request or a notification: refused, judged or let through,
+        then made. Returns the call's status and its text.
 
-        What is never reachable is refused first, before anybody is asked. A request is asked
-        about unless it is a bare GET or HEAD (no body, no header of the agent's own), or a bare
-        GET to a host the conversation has a rule for: a body, a header or another verb is asked.
-        A search is not asked about. A notification is not asked about - it goes only where the
-        user said.
+        What is never reachable is refused first, in code, before any judge. A request with a
+        body, a header or another verb than GET or HEAD is put to Full auto's judge
+        (`_send_judged`); a bare GET or HEAD is not. A search is not judged. A notification goes
+        only where the user said.
         """
         cid = ctx.cid
         with self._factory() as session:
@@ -184,30 +356,15 @@ class OutsideMixin:
             verb, url, headers, body = web.planned(
                 args.get("method"), args.get("url"), args.get("headers"), args.get("body")
             )
-            # Before anything is put on record or asked: no leave covers an address that
+            # Before anything is put on record or judged: no judge covers an address that
             # is inside as it is written. A name is not looked up yet - that already
             # leaves this machine, and a name can carry data; it is looked up, and what
             # it stands for judged, once the request may go (`web.fetch`).
             web.host_of(url)
-            # What a rule names: the scheme, the host and the port, as one.
-            host = web.rule_of(url)
-            reads = verb in ("GET", "HEAD")
-            bare = body is None and not headers
-            # A rule is for a GET with nothing of the agent's own on it, here too.
-            plain = verb == "GET" and bare
-            # Only a bare GET or HEAD goes unasked: a body, a header or another verb carries
-            # anything out.
-            if not (reads and bare) and not (plain and host in self._web_rules(cid)[1]):
-                asked = WebRequest(
-                    kind="http",
-                    method=verb,
-                    target=url,
-                    host=host,
-                    headers=sorted(headers),
-                    body_chars=len(body) if body is not None else None,
-                )
-                if await self._ask_web(ctx, call_id, asked) == "reject":
-                    return "denied", WEB_REJECTED.format(what="request")
+            # Only a bare GET or HEAD goes unjudged: a body, a header or another verb carries
+            # anything out (0.2.1's k-ag-kartsiz: Full auto's judge, no card).
+            if not (verb in ("GET", "HEAD") and body is None and not headers):
+                await self._send_judged(ctx, call_id, verb, url, headers, args.get("body"))
 
             if name == "read_page":
                 return "succeeded", await web.read_page(url, args["question"], None)
@@ -256,71 +413,46 @@ class OutsideMixin:
             paid=not expert,
         )
 
-    def _web_rules(self: "AgentRunner", cid: str) -> tuple[bool, set[str]]:
-        """What the conversation does on the web without asking, as it stands right
-        now: whether it searches, and the hosts it makes GET requests to."""
-        with self._factory() as session:
-            rules = session.scalars(
-                select(AllowedWeb).where(AllowedWeb.conversation_id == cid)
-            ).all()
-            return (
-                any(rule.kind == "search" for rule in rules),
-                {rule.host for rule in rules if rule.kind == "host"},
+    async def _send_judged(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        verb: str,
+        url: str,
+        headers: dict[str, str],
+        body: object,
+    ) -> None:
+        """`_web`'s request that sends - a body, a header, another verb - put to Full auto's judge
+        (`_judged`), told where it goes (`SEND`): its headers by their names only, its address and
+        body masked (`web.kept_url`, `web.kept_body`: as its record keeps them) and cut. Kept by
+        the whole request, header values too."""
+        text = body if isinstance(body, str) and body else None
+        facts = [
+            (
+                "send",
+                SEND.format(
+                    verb=verb,
+                    host=as_json(web.rule_of(url)),
+                    body=f"a body of {len(text)} characters" if text else "no body",
+                    names=as_json(sorted(headers)) if headers else "none",
+                ),
             )
-
-    async def _ask_web(self: "AgentRunner", ctx: Ctx, call_id: str, asked: WebRequest) -> str:
-        """Put a search or a request before the user and wait: "once", "always" or
-        "reject". "always" keeps a rule for the conversation - searching, or GET from
-        that host; for a request that is not a GET, or is one with a body or headers of
-        the agent's own (no rule covers it), it is a yes for this once."""
-        run_id, cid = ctx.run_id, ctx.cid
-        with self._factory() as session:
-            asked.run_id, asked.agent_id, asked.tool_call_id = run_id, ctx.agent_id, call_id
-            session.add(asked)
-            session.commit()
-            asked_id, payload = asked.id, web_request_out(asked)
-        self.bus.emit(cid, run_id, "web_request.updated", payload)
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._decisions[asked_id] = future
-        self._update_run(run_id, cid, status="waiting_approval")
-
-        def heard(decision: str, _waits: bool) -> None:
-            # On record the moment the user has spoken: the agent may stand in line for
-            # a place before anything goes out, and the decision is not asked for twice.
-            with self._factory() as session:
-                row = session.get_one(WebRequest, asked_id)
-                row.status = "rejected" if decision == "reject" else "approved"
-                row.decided_at = now()
-                if row.kind in ("http", "page"):
-                    row.target = _kept(web.kept_url, row.target)  # decided: as `web.kept` has it
-                rule = None
-                if decision == "always" and (
-                    row.kind in ("search", "page")
-                    or (row.method == "GET" and not row.headers and row.body_chars is None)
-                ):
-                    rule = (
-                        ("search", "")
-                        if row.kind == "search"
-                        else ("page" if row.kind == "page" else "host", row.host or "")
-                    )
-                    # (A site is the project's: one rule for it in any of its chats.)
-                    conversation = session.get_one(Conversation, cid)
-                    known = web_rules_here(conversation).where(
-                        AllowedWeb.kind == rule[0], AllowedWeb.host == rule[1]
-                    )
-                    if session.scalar(known) is None:
-                        session.add(new_web_rule(conversation, *rule))
-                session.commit()
-                payload = web_request_out(row)
-            self.bus.emit(cid, run_id, "web_request.updated", payload)
-            if rule:
-                self.emit_web_rules(cid)
-
-        try:
-            return await self._users_word(ctx, future, heard)
-        finally:
-            self._decisions.pop(asked_id, None)
-            self._update_run(run_id, cid, status="running")
+        ]
+        # (what is named like a secret in the address and the body, as its record keeps them)
+        shown: dict = {"tool": "http_request", "method": verb}
+        kept_url = web.kept_url(url)
+        facts += _hidden_said("address", url, kept_url)
+        shown["url"] = _shown_cut("send", "url", kept_url, facts)
+        shown["headers"] = sorted(headers)
+        if text:
+            kept_body = web.kept_body(text)
+            facts += _hidden_said("body", text, kept_body)
+            shown["body"] = _shown_cut("send", "body", kept_body, facts)
+        shown["by"] = _by(ctx)
+        whole = {"method": verb, "url": url, "headers": headers, "body": text}
+        await self._judged(
+            ctx, call_id, "http_request", shown, facts, args=whole, where=web.rule_of(url)
+        )
 
     def emit_web_rules(self: "AgentRunner", cid: str | None, project_id: str | None = None) -> None:
         """The chat's web rules as they stand - and those of every other chat of its project
@@ -396,13 +528,14 @@ class OutsideMixin:
         arguments: str,
         args: dict,
     ) -> tuple[str, str]:
-        """A call of a tool of an MCP server. It is asked about at every level unless the user
-        marked the tool as running without asking, and always, with the server's own words for
-        it, while the user has not trusted the server. Then it is run by the agent's own process
-        of that server, started now, in an empty folder of its own, if it has none: never where
-        the agent works, since no file of a project decides what is started, and so no working
-        copy is made for it. Nothing is started before the yes. Returns the call's status and
-        its text: what the server said is data, framed and cut, its secrets hidden."""
+        """A call of a tool of an MCP server, run by the agent's own process of that server,
+        started now, in an empty folder of its own, if it has none: never where the agent works,
+        since no file of a project decides what is started, and so no working copy is made for it.
+        It is put to Full auto's judge first (`_mcp_judged`; 0.2.1's k-ag-kartsiz: no card) where
+        the user has not trusted the server, the tool is not marked to run without asking, or
+        the server would be started from files agents can change - nothing is started before.
+        Returns the call's status and its text: what the server said is data, framed and cut, its
+        secrets hidden."""
         shown = f"{server.name} · {tool['name']}"
         if len(arguments) > mcp_client.MAX_CALL_ARGUMENTS:
             raise ToolError(
@@ -415,41 +548,40 @@ class OutsideMixin:
             raise ToolError(
                 "the arguments hold a number that is not finite (NaN, Infinity)"
             ) from None
-        # A server not yet trusted is asked about at every level, whatever the mark;
-        # a tool marked "Ask" is the user's word too, over Full auto.
-        if not server.trusted or tool["mark"] != "free":
-            allowed = await self._mcp_asked(ctx, call_id, name, server, tool, args)
-            if allowed is None:
-                return "denied", WEB_REJECTED.format(what="tool call")
-            server, tool = allowed
         key = (ctx.agent_id, server.id)
         # Told the copy's path (`MCP_IN_A_COPY`), its git there is given what the agent's
         # commands' is: no hook of the repository's (`copies.git_env`).
         copy = self._copies.get(self._works_in(ctx) or "")
         git = copies.git_env(copy.root, server.env) if copy is not None else {}
+        client = self._servers.get(key)
+        # One started before the user changed the server is the program before: ended - and one
+        # started before its agent had a copy, or in another.
+        starts = (
+            client is None
+            or not client.alive
+            or client.started_as != (server.command, server.env)
+            or client.git != git
+        )
+        server, tool = await self._mcp_judged(ctx, call_id, name, (server, tool), args, starts)
+        # (as its process stands once its judge answered: another call may have started it - or a
+        # start nobody judged is due: not run, "run it again")
+        client = self._servers.get(key)
+        due = (
+            client is None
+            or not client.alive
+            or client.started_as != (server.command, server.env)
+            or client.git != git
+        )
+        if due and not starts:
+            raise _NobodyToAsk(RUN_AGAIN.format(why=CHANGED_AFTER))
+        starts = due
         try:
-            client = self._servers.get(key)
-            # One started before the user changed the server is the program before: ended -
-            # and one started before its agent had a copy, or in another.
-            if (
-                client is None
-                or not client.alive
-                or client.started_as != (server.command, server.env)
-                or client.git != git
-            ):
+            if starts or client is None:
                 if client is not None:
                     await self._servers.pop(key).end()
-                server, refused, yes = await self._mcp_may_start(ctx, call_id, name, server)
-                if refused:
-                    return "denied", refused
                 client = self._servers[key] = await mcp_client.Client.start(
                     server.command, server.env, self.settings.mcp_home, git
                 )
-                if yes:  # kept once it started
-                    with self._factory() as session:
-                        if (row := session.get(McpServer, server.id)) is not None:
-                            row.trusted_files = {p: d for p, d in yes.items() if d}
-                            session.commit()
             failed, text = await client.call(tool["name"], args)
         except mcp_client.McpError as exc:
             # It was ended where it failed: the next call starts another.
@@ -462,104 +594,65 @@ class OutsideMixin:
             [*told, web.framed(text[: mcp_client.MAX_RESULT], f"result of the MCP tool {shown}")]
         )
 
-    async def _mcp_asked(
+    async def _mcp_judged(
         self: "AgentRunner",
         ctx: Ctx,
         call_id: str,
         name: str,
-        server: McpServer,
-        tool: dict,
+        found: tuple[McpServer, dict],
         args: dict,
-    ) -> tuple[McpServer, dict] | None:
-        """Ask on a card whether a call of an MCP tool may run. Returns the server and the tool as
-        they stand once the user said yes (a ToolError where the tool is gone by then), or None
-        for their no."""
-        # As it is sent - and what does not show in it written out: the user's yes
-        # is to what they see.
-        given = mcp_client.visible(json.dumps(args, ensure_ascii=False))
-        if len(given) > 600:
-            given = f"{given[:600]}… ({len(given)} characters: the call has all of it)"
-        question = (
-            f"May the tool {quoted(tool['name'])} of the MCP server "
-            f"{quoted(server.name)} run? It would be given: {given}"
-        )
+        starts: bool,
+    ) -> tuple[McpServer, dict]:
+        """`_mcp_call`'s judge (`_judged`), with what KOLONİ knows (`MCP_UNTRUSTED`, `MCP_ASK`,
+        `MCP_START`) - asked once for the call and the start together: a server not trusted, a tool
+        not marked to run without asking, or a start of a server that runs files from a folder
+        agents write in (`mcp_client.in_project`) the user has not started as they are now
+        (`trusted_files`: the user's own start on the Tools page - a judge's "fine" does not keep
+        it). Returns the server and the tool as they stand once it answered; the server or the tool
+        changed meanwhile - not run, "run it again" (K4)."""
+        server, tool = found
+        named = {"tool": as_json(tool["name"]), "server": as_json(server.name)}
+        facts = []
         if not server.trusted:
-            question += mcp_client.watched(server, tool, MAX_QUESTION_CHARS - len(question))
-        _status, answer = await self._ask_user(
-            ctx,
-            call_id,
-            {
-                "question": question,
-                "options": ["Allow", "Deny"],
-            },
-            leave=True,
+            facts.append(("mcp", MCP_UNTRUSTED.format(**named)))
+        elif tool["mark"] != "free":
+            facts.append(("mcp", MCP_ASK.format(**named)))
+        files: dict[str, str | None] = {}
+        folders: list[Path] = []
+        if starts:
+            with self._factory() as session:
+                folders = mcp_client.agents_folders(session)
+                kept = dict(server.trusted_files or {})
+            files = await asyncio.to_thread(mcp_client.in_project, server.command, folders)
+            if not mcp_client.trusted(kept, files):
+                again = any(path in kept for path in files)
+                changed = MCP_CHANGED if again else MCP_NOT_STARTED
+                facts.append(
+                    ("mcp", MCP_START.format(server=named["server"], files=_said(list(files))))
+                )
+                facts.append(("mcp", changed))
+        if not facts:
+            return server, tool
+        before = (server.command, server.env, server.trusted, tool)
+        shown = {"tool": "mcp", "server": server.name, "name": tool["name"]}
+        given = json.dumps(args, ensure_ascii=False)
+        shown |= {"arguments": _shown_cut("mcp", "arguments' text", given, facts), "by": _by(ctx)}
+        look = (lambda: mcp_client.in_project(server.command, folders)) if files else None
+        where = f"{server.name} · {tool['name']}"
+        # (kept by what the look saw - each file's digest: a program changed again is asked again;
+        # never kept where one is too big to hash)
+        keep = None if None in files.values() else json.dumps(files, sort_keys=True)
+        await self._judged(
+            ctx, call_id, "mcp", shown, facts, look=look, args=args, where=where, keep=keep
         )
-        if answer.removeprefix(ANSWER_PREFIX).strip().casefold() != "allow":
-            return None
-        # As the server stands now: the user may have changed it while they were asked.
-        found = self._mcp(ctx).get(name)
-        if found is None:
+        # As the server stands now: the user may have changed it while its judge looked.
+        now_found = self._mcp(ctx).get(name)
+        if now_found is None:
             raise ToolError(f"{name} is no longer available")
-        return found
-
-    async def _mcp_may_start(
-        self: "AgentRunner",
-        ctx: Ctx,
-        call_id: str,
-        name: str,
-        server: McpServer,
-    ) -> tuple[McpServer, str | None, dict | None]:
-        """Whether an MCP server may be started now: one that runs code from a folder agents
-        write in (`mcp_client.in_project`) is started only once the user says so, at every
-        level, for a tool that runs without asking too: an agent could have changed what it
-        runs, and it runs as the user, outside every agent's card. The yes holds for that code
-        as it is now (`trusted_files`, kept by the caller once it started); changed, it is
-        asked about again. In one turn one such card of a server is up at a time, and its
-        answer stands for the rest of the turn: a no for that server, a yes for that code as it
-        was answered (not for code too big to hash: asked every time). Returns the server as it
-        stands, why it is not started (None: it is), and what a yes was given to."""
-        said = self._mcp_said.setdefault(ctx.run_id, {})
-        locks = self._mcp_asking.setdefault(ctx.run_id, {})
-        async with locks.setdefault(server.id, asyncio.Lock()):
-            while True:
-                with self._factory() as session:
-                    folders = mcp_client.agents_folders(session)
-                    row = session.get(McpServer, server.id)
-                    kept = row.trusted_files if row else {}
-                files = await asyncio.to_thread(mcp_client.in_project, server.command, folders)
-                if mcp_client.trusted(kept, files):
-                    return server, None, None
-                runs = mcp_client.runs(files)
-                no = (
-                    f"The user said not to start the MCP server {quoted(server.name)}: it runs "
-                    f"{runs} from a project agents can change."
-                )
-                if server.id in said and (
-                    not said[server.id][1]
-                    or (said[server.id][0] == files and None not in files.values())
-                ):
-                    return server, None if said[server.id][1] else no, files
-                _status, answer = await self._ask_user(
-                    ctx,
-                    call_id,
-                    {
-                        "question": f"The MCP server {quoted(server.name)} runs {runs} from your "
-                        "project, which agents can change. Start it anyway?",
-                        "options": ["Start it", "Don't start"],
-                    },
-                    leave=True,
-                )
-                if answer.removeprefix(ANSWER_PREFIX).strip().casefold() != "start it":
-                    said[server.id] = (files, False)
-                    return server, no, None
-                found = self._mcp(ctx).get(name)
-                if found is None:
-                    raise ToolError(f"{name} is no longer available")
-                server = found[0]
-                # Changed while the user was asked (the code, or the server): asked again.
-                if await asyncio.to_thread(mcp_client.in_project, server.command, folders) == files:
-                    said[server.id] = (files, True)
-                    return server, None, files
+        server, tool = now_found
+        if (server.command, server.env, server.trusted, tool) != before:
+            raise _NobodyToAsk(RUN_AGAIN.format(why=CHANGED_AFTER))
+        return server, tool
 
     def _also_in(self: "AgentRunner", ctx: Ctx, write: bool = True) -> list[str]:
         """The folders outside the project this agent also works in, as the record has them
@@ -568,24 +661,13 @@ class OutsideMixin:
         return listed if write else [*listed, *read]
 
     def _lists(self: "AgentRunner", ctx: Ctx) -> tuple[list[str], list[str]]:
-        """The folders to write in and those to read in only, as the record has them now -
-        with those lent to this agent alone on an ask_folder card."""
-        lent = self._lent.get(ctx.agent_id, {})
+        """The folders to write in and those to read in only, as the record has them now."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             conversation = session.get_one(Conversation, ctx.cid)
-
-            def joined(access: str) -> list[str]:
-                return list(
-                    dict.fromkeys(
-                        [
-                            *folders_of(project, conversation, access),
-                            *(f for f, given in lent.items() if given == access),
-                        ]
-                    )
-                )
-
-            return joined("write"), joined("read")
+            return folders_of(project, conversation, "write"), folders_of(
+                project, conversation, "read"
+            )
 
     def _read_only_over(self: "AgentRunner", ctx: Ctx, target: Path) -> Path | None:
         """The folder to read in only that holds `target` where no folder to write in inside
@@ -602,164 +684,146 @@ class OutsideMixin:
     async def _outside(
         self: "AgentRunner", ctx: Ctx, call_id: str, ws: Workspace, name: str, args: dict
     ) -> Workspace:
-        """Where a file tool or a command may go: the project, the folders the project
-        and the conversation also work in (read off the record each time) - and a path
-        outside all of them once the user says so, at every level: Full auto is leave
-        for the project. But at Full auto a read of a plain place outside is Full auto's
-        judge's: its "fine" reads with no card (`_outside_judged`). The call is `pending` while
-        it waits. What KOLONİ never opens
-        is refused by the tool itself, nobody asked. A write of an agent that works in a
-        copy (a sub-agent) is asked about every time: the copy has none
-        of these folders, and what is written there goes straight in."""
-        # A change - a command too - goes unasked only into a folder to write in.
+        """Where a file tool or a command may go: the project, the folders the project and the
+        conversation also work in (read off the record each time). Anything else a file tool names
+        is put to Full auto's judge, told what KOLONİ knows of it (`_judged`; 0.2.1's
+        `k-yol-kartsiz`: no card): a path outside (`_outside_judged`), a file of a CLI's settings
+        for the whole computer (`CliHome`), a change in a folder to read in only
+        (`_read_only_held`), a secret file in the project or one read_file would show a key in.
+        What KOLONİ never opens is refused by the tool itself, nobody asked - in a Full access
+        chat only KOLONİ's own places (`never`'s `wide`, `_kolonis_record`). A command's folder is
+        told to its own judge (`_noted_for`)."""
+        # A change - a command too - goes unjudged only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
         owned = self._copy_owner(ctx) and name in WRITE_TOOLS
         listed = [] if owned else self._also_in(ctx, write=changes)
-        ws = Workspace(ws.root, ws.links, listed)
+        # (a Full access chat's opens what Full auto never opens but KOLONİ's own: `never`'s `wide`)
+        wide = self._full_access(ctx)
+        ws = Workspace(ws.root, ws.links, listed, judged=name != "run_command", wide=wide)
         path = args.get("cwd" if name == "run_command" else "path") or "."
-        access = "write" if changes else "read"  # what "Allow this folder" gives
         try:
             target = ws.resolve(path)
         except Outside as exc:
             folder, real = exc.folder, exc.real
         except CliHome as exc:
-            # A CLI's settings for the whole computer: one file, read or written
-            # on the user's word each time, at every level - no "Allow this folder", no rule.
+            # A CLI's settings for the whole computer: one file, read or written on the judge's
+            # word each call - no folder opened by it.
             # shortcut: list_dir and search there are refused (a walk passes such a folder by,
             # and a search runs in a process of its own); open them the day a user needs them.
             # shortcut: a CLI with tools of its own reaching its home folder is refused
-            # (`_native_outside`), and a command that names such a file is not held to this
-            # card; the change's undo (`for_change`) is refused too - nothing grants it there.
+            # (`_native_outside`), and a command that names such a file is its own judge's.
             if name != "read_file" and name not in WRITE_TOOLS:
                 return ws  # the tool says what is wrong with it
-            await self._ask_outside(ctx, call_id, path, None, access, why=exc.card, shown=exc.real)
-            return Workspace(ws.root, ws.links, ws.also, granted=exc.real)
+            facts = [("steering", exc.write_fact if name in WRITE_TOOLS else exc.fact)]
+            if name in WRITE_TOOLS:  # (a change: the command judge's, a read: the read's)
+                facts.insert(0, context_fact("outside", OUTSIDE, names=[str(exc.real)]))
+                shown = self._tool_shown(ctx, name, path, args, exc.real)
+            else:
+                shown = self._read_shown(ctx, name, path, args, exc.real, "plain")[0]
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
+            return Workspace(ws.root, ws.links, ws.also, granted=exc.real, judged=True)
         except (WorkspaceError, OSError):
             return ws  # the tool says what is wrong with it
         else:
-            # An agent that works in a copy, at a path of the project itself - through a listed
-            # folder that holds the project, or by its full path before its copy is
-            # made: as from the copy (below), refused - the project is changed by Take in only.
-            owner = self._copy_owner(ctx)
-            # (Not one through the copy's links into the project's own: `_shared` holds those.)
-            linked = any(within(target, there) for there in ws.links.values())
-            if (
-                owner is not None
-                and self._copies.get(owner, True) is not None
-                and (Workspace(ctx.folder).is_own(target))
-                and not linked
-                and (
-                    not ws.is_own(target)
-                    or Path(path).is_absolute()
-                    and self._copies.get(owner) is None
-                )
-                and not (await self._reads_left_out(ctx, name, target))
-            ):  # (as below, `Outside`)
-                raise ToolError(OF_THE_PROJECT.format(path=path))
-            # Another part, by its path in a copy of one part: not there - said
-            # so, and where to read it, rather than "not found".
-            copy = self._copies.get(owner or "")
-            if (
-                copy is not None
-                and copy.part
-                and ws.is_own(target)
-                and not os.path.lexists(target)
-                and not copy.holds(ws.rel(target))
-            ):
-                raise ToolError(
-                    NOT_IN_THE_PART.format(path=path, part=copy.part, project=copy.project)
-                )
-            await self._read_only_held(ctx, call_id, ws, (name, path, access, args), target)
-            # A secret (.env, a key) is opened only on the user's word, each time and at every
-            # level: what it holds goes to the model's provider - by a write too, whose
-            # answer ("not found") tells what it holds. (Out of the project one is never
-            # opened at all: `Workspace.resolve`. One that is not there holds nothing.)
-            # shortcut: a command (`cat .env`) is not looked into for a secret: at Full auto
-            # it runs unasked - upgrade when commands are held by what they read.
-            # shortcut: a hard link in the project is read as any file, though its other
-            # name may be a secret's: an agent makes one only with a command, which can read
-            # the secret itself, and package managers (pnpm) fill projects with them; hold
-            # them with the commands.
-            # So is a file read_file would show a key in, whatever its name: asked, not
-            # masked - an agent writes back what it read, and `***` would replace the key.
-            # (A search hides such a key in its lines instead: `_read`.)
-            # shortcut: a write's answer and a CLI's own Read and Grep are not looked into by
-            # what a file holds; look there too if a key is seen to pass.
-            # shortcut: a fake key of a test's (sk-test-...) is a card at every read (the
-            # well-known samples are not: `holds_a_key`); let
-            # one be allowed for the chat if that tires.
-            if (
-                (name == "read_file" or name in WRITE_TOOLS)
-                and target.is_file()
-                and (
-                    secret_named(path, ws.rel(target))
-                    or name == "read_file"
-                    and await asyncio.to_thread(_shows_a_key, ws, path)
-                )
-            ):
-                await self._ask_outside(ctx, call_id, path, None)
+            await self._held_in_project(ctx, ws, name, path, target)
+            await self._read_only_held(ctx, call_id, ws, (name, path, args), target)
+            # A secret (.env, a key) in the project: what it holds goes to the model's provider - by
+            # a write too, whose answer ("not found") tells what it holds. So is a file read_file
+            # would show a key in, whatever its name - judged, not masked: an agent writes back
+            # what it read, and `***` would replace the key. (A search hides such a key in its
+            # lines instead: `_read`. Out of the project a secret's name is never opened at all:
+            # `Workspace.resolve`. One that is not there holds nothing.)
+            # shortcut: a hard link in the project is read as any file, though its other name may
+            # be a secret's: an agent makes one only with a command, which can read the secret
+            # itself, and package managers (pnpm) fill projects with them.
+            # shortcut: a write's answer and a CLI's own Read and Grep are not looked into by what
+            # a file holds; look there too if a key is seen to pass.
+            if (name == "read_file" or name in WRITE_TOOLS) and target.is_file():
+                rel = ws.rel(target)
+                if name in WRITE_TOOLS and self._steers_asked(ctx, ws, path):
+                    return ws  # (asked once, where it is written: `_write` - both facts told)
+                if secret_named(path, rel):
+                    fact = context_fact("secret", SECRET_NAMED, names=[rel])
+                elif name == "read_file" and await asyncio.to_thread(_shows_a_key, ws, path):
+                    fact = ("secret", outside_read.PLACE["key"])
+                else:
+                    return ws
+                shown = self._tool_shown(ctx, name, path, args)
+                await self._judged(ctx, call_id, name, shown, [fact], args=args)
             return ws
-        self._not_the_store(path, folder)
+        self._not_the_store(path, folder, wide=ws.wide)
         if Workspace(ctx.folder).is_own(folder):
             return await self._outside_own(ctx, call_id, ws, name, path)
-        return await self._outside_card(ctx, call_id, ws, (name, path, access, args), folder, real)
+        return await self._outside_judged(ctx, call_id, ws, (name, path, args), folder, real)
+
+    def _steers_asked(self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str) -> bool:
+        """Whether `_write` judges this write as a file that steers agents: there, not twice."""
+        steers = standing_asks(stands_over_later_turns(ws, path))
+        return steers and not self._works_in(ctx) and ws.granted is None
+
+    async def _held_in_project(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, name: str, path: str, target: Path
+    ) -> None:
+        """`_outside`'s refusals of a path in reach: an agent that works in a copy, at a path of the
+        project itself - through a listed folder that holds the project, or by its full path
+        before its copy is made: refused (`OF_THE_PROJECT`), the project is changed by Take in only
+        (K4: a tool's path is re-pointed into the copy at no cost); and another part, by its path
+        in a copy of one part: not there - said so, and where to read it."""
+        owner = self._copy_owner(ctx)
+        # (Not one through the copy's links into the project's own: `_shared` holds those.)
+        linked = any(within(target, there) for there in ws.links.values())
+        if (
+            owner is not None
+            and self._copies.get(owner, True) is not None
+            and (Workspace(ctx.folder).is_own(target))
+            and not linked
+            and (
+                not ws.is_own(target)
+                or Path(path).is_absolute()
+                and self._copies.get(owner) is None
+            )
+            and not (await self._reads_left_out(ctx, name, target))
+        ):  # (as below, `Outside`)
+            raise ToolError(OF_THE_PROJECT.format(path=path))
+        copy = self._copies.get(owner or "")
+        if (
+            copy is not None
+            and copy.part
+            and ws.is_own(target)
+            and not os.path.lexists(target)
+            and not copy.holds(ws.rel(target))
+        ):
+            raise ToolError(NOT_IN_THE_PART.format(path=path, part=copy.part, project=copy.project))
 
     async def _read_only_held(
         self: "AgentRunner",
         ctx: Ctx,
         call_id: str,
         ws: Workspace,
-        asked: tuple[str, str, str, dict],
+        asked: tuple[str, str, dict],
         target: Path,
     ) -> None:
-        """`_outside`'s folders to read in only (`asked`: the tool, the path as written, what
-        "Allow this folder" gives and the call's arguments): a change there is asked about at every
-        level; a command that names one is told to its judge (0.2.1)."""
-        name, path, access, args = asked
+        """`_outside`'s folders to read in only (`asked`: the tool, the path as written and the
+        call's arguments): a change there by a file tool is judged, told so (`READ_ONLY`); a
+        command that names one is told to its judge (0.2.1)."""
+        name, path, args = asked
         changes = name in WRITE_TOOLS or name == "run_command"
-        # A change in a folder to read in only that a folder to write in holds is
-        # asked about all the same, at every level.
-        # (A command is never a card at Full auto - 0.2.1: its judge is told, `_noted_for`.)
+        # A change in a folder to read in only that a folder to write in holds: the most specific
+        # list wins.
         over = self._read_only_over(ctx, target) if changes and not ws.is_own(target) else None
         if over is not None and name == "run_command":
             self._noted_for(call_id, READ_ONLY, over)
         elif over is not None:
-            await self._ask_outside(
-                ctx, call_id, path, target if target.is_dir() else target.parent, access
-            )
+            if ".koloni" in standing_names(target.parts):  # (K2, before any judge: `_write`'s too)
+                raise _NobodyToAsk(risk_judge.NOT_RUN.format(why=KOLONI_WRITE))
+            facts = [context_fact("outside", WRITE_READ_ONLY, names=[str(over)])]
+            shown = self._tool_shown(ctx, name, path, args, target)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
         # So is a command that names a folder to read in only by its full path. (What
         # it names another way, or a program does unnamed, is not seen.)
         named = self._read_named(ctx, args.get("command")) if name == "run_command" else None
         if over is None and named is not None:
             self._noted_for(call_id, READ_ONLY, named)
-
-    async def _outside_card(
-        self: "AgentRunner",
-        ctx: Ctx,
-        call_id: str,
-        ws: Workspace,
-        asked: tuple[str, str, str, dict],
-        folder: Path,
-        real: Path,
-    ) -> Workspace:
-        """`_outside`'s path outside everything listed (`asked`: the tool, the path as written,
-        what "Allow this folder" gives and the call's arguments): the outside card - or, at Full
-        auto, a read Full auto's judge lets through (`_outside_judged`), for that call and where
-        it really leads alone, and in a turn the user watches one it does not, not read: ToolError
-        with why (`NOT_READ`)."""
-        name, path, access, args = asked
-        if name == "run_command":  # (0.2.1: no command card - its judge is told where it runs)
-            self._noted_for(call_id, CWD_ELSEWHERE, real)
-            return Workspace(ws.root, ws.links, [*ws.also, folder])
-        said, why = await self._outside_judged(ctx, call_id, ws, (name, path, args), real)
-        if said == "through":
-            return Workspace(ws.root, ws.links, [*ws.also, real])
-        if said == "not_read":  # (off the event loop: a look at the disk)
-            raise ToolError(await asyncio.to_thread(self._not_read, real, why))
-        await self._ask_outside(ctx, call_id, path, folder, access)
-        # shortcut: "once" opens the path's whole folder for this one call - a search there
-        # goes through all of it; hold it to the path alone if that is ever too much.
-        return Workspace(ws.root, ws.links, [*ws.also, folder])
 
     async def _outside_judged(
         self: "AgentRunner",
@@ -767,197 +831,315 @@ class OutsideMixin:
         call_id: str,
         ws: Workspace,
         asked: tuple[str, str, dict],
+        folder: Path,
         real: Path,
-    ) -> tuple[str, str]:
-        """What of a path outside the project (`asked`: the tool, the path as written and the
-        call's arguments; `real`: where it really leads), by the one rule (`outside_read.decide`):
-        "through" - with no card: at Full auto in a turn the user watches, a read of a plain place
-        or of the user's own program data (`_outside_kind`) that Full auto's judge calls fine
-        (`_read_asked`) - at most MOST_JUDGED_READS a turn, each kept for Decided for you
-        (`JudgedRead`), never as a leave. Once it answered all is looked at again (its wait is up
-        to 20 s, 90 s for a CLI): the level and the judge's switch, the place, where the path
-        leads. "not_read" (0.1.13), with why (`NOT_READ_WHY`'s key, or "never") - no card either:
-        there, a read the judge did not let through (risky, no verdict, not asked, past
-        MOST_JUDGED_READS, moved while it looked), one of a kind it is not asked of
-        (`outside_read.UNREAD`). "card" - anything else: a change or a run, a place always asked
-        about, a turn nobody watches, the switch off, whatever fails here but a Stop.
+    ) -> Workspace:
+        """`_outside`'s path outside everything listed (`asked`: the tool, the path as written and
+        the call's arguments; `real`: where it really leads), on Full auto's judge's word
+        (`_judged`): a change told it writes outside the project (and, where so, in a folder to
+        read in only; a file that steers later work is judged again as such: `_write`); a read
+        told what kind of place it is (`outside_read.kind_of`, `place_facts`) - one of a kind no
+        judge is asked of
+        (`outside_read.REFUSED`) not read, its agent told why. Through, that call alone may go
+        there: a read where it really leads, a change in its folder. A command's folder is told to
+        its own judge.
         shortcut: between the tool's own resolve and its open nothing holds the file; a link
         swapped there is read as the tool finds it - hold a handle from the look to the read if a
         swap is ever seen."""
         name, path, args = asked
-        if name not in outside_read.READS:
-            return "card", ""
-        try:
-            level = self._outside_level(ctx)
-            # (the judge off, or nobody watching: the card whatever the file holds - nothing read)
-            if level != "full_auto":
-                return "card", ""
-            kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
-            said = outside_read.decide(level, name, kind)
-            if said != "judge":
-                return said, kind
-            if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
-                self._koloni_line(ctx.cid, ctx.run_id, MANY_READS)
-                return "not_read", "many"
-            record = await self._read_asked(ctx, (name, path, _looks(name, args)), real, kind)
-            again = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
-            moved = await asyncio.to_thread(_leads_to, ws, path) != real
-            level = self._outside_level(ctx)
-            word = record["verdict"] if record and not moved else "risky"
-            said = outside_read.decide(level, name, again, word)
-            if said != "through" or record is None:
-                return said, "judged" if again in outside_read.JUDGED else again
-            with self._factory() as session:
-                session.add(
-                    JudgedRead(
-                        run_id=ctx.run_id,
-                        agent_id=ctx.agent_id,
-                        tool_call_id=call_id,
-                        action=name,
-                        path=str(real),
-                        why=record["why"],
-                        model=record["model"],
-                    )
-                )
-                session.commit()
-            return "through", kind
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            log.warning("run %s: Full auto's judge failed on a read", ctx.run_id, exc_info=True)
-            return "card", ""
-
-    @staticmethod
-    def _not_read(real: Path, why: str) -> str:
-        """What the agent is told of a read not read (`NOT_READ`; a place never opened, one not
-        there). (Before 0.2.1 such a read was kept for the turn's "Not done" list: old rows hold
-        `JudgedRead.unread`.)"""
-        if why == "never":
-            return NEVER_READ
-        if not os.path.lexists(real):
-            return NOT_THERE
-        return NOT_READ.format(why=NOT_READ_WHY[why])
-
-    def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
-        """The turn's level for `outside_read.decide`: "off" where Full auto's judge is switched
-        off (read each time); "unwatched" where nobody watches (`_watched`, the command judge's
-        rule: a To-do task's turn); else "full_auto"."""
-        with self._factory() as session:
-            if not app_settings(session).full_auto_judge:
-                return "off"
-        return "full_auto" if self._watched(ctx) else "unwatched"
-
-    def _reads_judged(self: "AgentRunner", run_id: str) -> int:
-        """How many reads outside the project the judge let through in this turn."""
-        with self._factory() as session:
-            return (
-                session.scalar(
-                    select(func.count())
-                    .select_from(JudgedRead)
-                    .where(
-                        JudgedRead.run_id == run_id,
-                        JudgedRead.action != PICK,
-                        JudgedRead.unread.is_(None),
-                    )
-                )
-                or 0
-            )
-
-    def _outside_kind(
-        self: "AgentRunner", ctx: Ctx, ws: Workspace, name: str, path: str, real: Path
-    ) -> str:
-        """What kind of place a read outside goes to (`outside_read.kind_of`) - "odd" too where
-        the path as written still holds what no plain path does once `..` is read
-        (`outside_read.odd`) or it is not there; and, a file to read, "odd" for a hard link (the
-        tool refuses one), "key" where read_file would show a key in it (`_shows_a_key`: asked,
-        as in the project) - in programs' data also where a line holds a login
-        (`outside_read.holds_a_login`), and "odd" where it is not text, holds a NUL or is larger
-        than MAX_READ_BYTES (by its size: nothing of it read). Blocking."""
-        if outside_read.odd(os.path.normpath(path)) or not os.path.lexists(real):
-            return "odd"
-        kind = outside_read.kind_of(
-            real, real.is_dir(), Path(ctx.folder), self.settings.runtime_root
+        if name == "run_command":  # (0.2.1: no command card - its judge is told where it runs)
+            self._noted_for(call_id, CWD_ELSEWHERE, real)
+            return Workspace(ws.root, ws.links, [*ws.also, folder], wide=ws.wide)
+        project = Path(ctx.folder)
+        if name in WRITE_TOOLS:
+            if ".koloni" in standing_names(real.parts):  # (K2, before any judge: `_write`'s too)
+                raise _NobodyToAsk(risk_judge.NOT_RUN.format(why=KOLONI_WRITE))
+            facts = [context_fact("outside", OUTSIDE, names=[str(real)])]
+            if (over := self._read_only_over(ctx, real)) is not None:
+                facts.append(context_fact("outside", WRITE_READ_ONLY, names=[str(over)]))
+            facts += await asyncio.to_thread(self._write_place_facts, project, real)
+            shown = self._tool_shown(ctx, name, path, args, real)
+            await self._judged(ctx, call_id, name, shown, facts, args=args)
+            return Workspace(ws.root, ws.links, [*ws.also, folder], judged=True, wide=ws.wide)
+        # (Full access: no judge to tell the place's kind - what its tool cannot read, it says)
+        kind = "plain"
+        if not ws.wide:
+            kind = await asyncio.to_thread(self._outside_kind, project, ws, name, path, real)
+        if outside_read.decide(name, kind) != "judge":
+            raise ToolError(await asyncio.to_thread(self._not_read, real, kind))
+        read, facts = self._read_shown(ctx, name, path, args, real, kind)
+        await self._judged(
+            ctx,
+            call_id,
+            name,
+            read,
+            facts,
+            kind,
+            lambda: (self._outside_kind(project, ws, name, path, real), _leads_to(ws, path)),
+            args,
         )
-        if kind not in outside_read.JUDGED or name != "read_file":
-            return kind
-        if not real.is_file() or has_other_names(real):
-            return "odd"
-        granted = Workspace(ws.root, ws.links, [*ws.also, real])
-        if kind != "app_data":
-            return "key" if _shows_a_key(granted, path) else kind
-        if real.stat().st_size > MAX_READ_BYTES:
-            return "odd"  # (more than read_file shows of a file: not read here, never judged)
-        try:
-            lines = [one for one, _n in granted.lines(path, MAX_LINE_CHARS)]
-        except WorkspaceError:
-            return "odd"  # (not text: never put to the judge)
-        if any("\x00" in one for one in lines):
-            return "odd"  # (UTF-16 with no mark reads as UTF-8 with a NUL in every other place)
-        return "key" if any(outside_read.holds_a_login(one) for one in lines) else kind
+        return Workspace(ws.root, ws.links, [*ws.also, real], judged=True, wide=ws.wide)
 
-    async def _read_asked(
-        self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path, kind: str
-    ) -> dict | None:
-        """Full auto's judge asked of a read outside (`outside_read.prompt`; `asked`: the tool,
-        the path as written, a search's pattern and glob; `kind`: the place's), with what its gate
-        uses for a command: the judges it asks one by one (`_judges_now`, `_judge_chain`: always
-        asked, the next only where one was refused for want of room), the user's words, the
-        agent's earlier actions (masked), the turn's usage and its strict parser
-        (`risk_judge.verdict`). Its record ({"verdict", "why", "model"}), kept for the turn by the
-        tool, the path, the user's words, the pattern and glob and the agent; None - not let
-        through - where there is no project, no model can be asked or none gave a verdict (every
-        one refused for room too), a pattern or glob is longer than LOOKS_CHARS (it is shown
-        whole or not at all), the path, pattern or an earlier action reads like orders to a model
-        (`risk_judge.risky_unasked`, a second net), or the user's words changed while it looked."""
-        name, path, looks = asked
-        written = os.path.normpath(path)  # (never a part `..` takes away: it is not read)
-        if any(len(one) > LOOKS_CHARS for one in looks.values()):
-            return None
-        with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            project = project_of(session, conversation)
-            if project is None:
-                return None
-            said, digest, _leave = self._words_read(session, ctx, project)
-            earlier = self._risk_earlier(session, ctx)
-            told = "\n".join([written, str(real), *looks.values()])
-            if risk_judge.risky_unasked(told, None, earlier):
-                return None
-            key = (READ_KEY, name, str(real), digest, *looks.values(), ctx.agent_id)
-            cache = self._risk_cache.setdefault(ctx.run_id, {})
-            if isinstance(found := cache.get(key), dict):
-                return found
-            judges, why = self._judges_now(session, ctx, conversation)
-            if why:
-                return None
+    def _write_place_facts(self: "AgentRunner", project: Path, real: Path) -> list[tuple[str, str]]:
+        """What a write outside is told of its place, as a read there is (`place_facts`: the
+        system's, another user's, KOLONİ's, a store's name) - and the user's own programs' data.
+        Blocking."""
+        try:
+            kind = outside_read.kind_of(real, False, project, self.settings.runtime_root)
+        except OSError:
+            return []
+        if kind == "app_data":
+            return [("place", DATA_WRITE)]
+        return outside_read.place_facts("read_file", kind, real)
+
+    def _read_shown(
+        self: "AgentRunner", ctx: Ctx, name: str, path: str, args: dict, real: Path, kind: str
+    ) -> tuple[dict, list[tuple[str, str]]]:
+        """A read outside as its judge is shown it (`outside_read.prompt`: the read's JSON, masked)
+        and what KOLONİ tells it of the place (`place_facts`) - a search's pattern or glob longer
+        than LOOKS_CHARS shown cut, and said so (S3a's Q1, the owner: never a refusal)."""
+        facts = outside_read.place_facts(name, kind, real)
+        looks = {}
+        for one, value in _looks(name, args).items():
+            if len(value) > LOOKS_CHARS:
+                facts.append(
+                    ("cut", LOOK_CUT.format(what=one, length=len(value), most=LOOKS_CHARS))
+                )
+                value = f"{value[:LOOKS_CHARS]} …cut"
+            looks[one] = raw.hidden(value)
         read = {
             "action": outside_read.DOES[name],
             "path": raw.hidden(str(real)),
-            "as_written": raw.hidden(written),
-            "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
-            **{one: raw.hidden(value) for one, value in looks.items()},
+            # (never a part `..` takes away: it is not read)
+            "as_written": raw.hidden(os.path.normpath(path)),
+            "by": _by(ctx),
+            **looks,
         }
-        question = outside_read.prompt(said, read, earlier, kind)
-        got, _failed, answered, _refused = await self._judge_chain(ctx, judges, question)
-        if got is None or not self._words_still(ctx, digest):
-            return None
+        return read, facts
+
+    @staticmethod
+    def _tool_shown(ctx: Ctx, name: str, path: str, args: dict, real: Path | None = None) -> dict:
+        """A file tool's call as the command judge is shown it in a command's place (its "tool":
+        `risk_judge.TOOL_CALL`): the path as written - and where it really leads, outside the
+        project -, and who calls it; what it would write is `_shown_texts`' (by `_judged`)."""
+        shown: dict = {"tool": name, "path": raw.hidden(path)}
+        if real is not None and str(real) != path:
+            shown["leads_to"] = raw.hidden(str(real))
+        shown["by"] = _by(ctx)
+        return shown
+
+    async def _judged(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        name: str,
+        shown: dict,
+        facts: list[tuple[str, str]],
+        kind: str = "plain",
+        look: Callable[[], object] | None = None,
+        args: dict | None = None,
+        where: str | None = None,
+        keep: str | None = "",
+    ) -> None:
+        """A step of KOLONİ's own file tools that leaves the ordinary, put to Full auto's judge with
+        what KOLONİ knows of it (`facts`) - no card (0.2.1's `k-yol-kartsiz`): a read outside on its
+        own prompt (`shown` its read, with "action": `outside_read.prompt`, `kind` its place's),
+        any other step in a command's place on the command judge's (`shown` with "tool":
+        `_tool_shown`).
+        Five ends, the same for every model: its "fine" runs it, kept for Decided for you
+        (`JudgedRead`); its "risky" refuses it, its agent told so (`NOT_READ`,
+        `risk_judge.REFUSED`) - the user asks again in their own words; where it could not look
+        (no model, the turn past its token limit, a failed, late or unread answer, every judge out
+        of room, KOLONİ's own failure) it runs, kept as such (`UNLOOKED`); the judge switched off,
+        or the chat at Full access (`_not_judged`: then on Decided for you as such too), it runs;
+        the user's words, or the place (`look`, called before the judge and after), not what the
+        judge was shown once it answered - not run, "run it again" (K4). What KOLONİ saw
+        goes on the call's row (`ToolCall.why_asked`). A code limit is the caller's, before this.
+        A To-do task's turn is judged as any (S3a). `args`: the call's whole arguments - the
+        judge's answer is kept by them, never by what it was shown of them (cut), and its words
+        are looked at whole for orders. `where`: what its record names in place of a path - a
+        send's host, "<server> · <tool>" (0.2.1's k-ag-kartsiz: those are shown their own way).
+        `keep`: what KOLONİ's own look saw that the answer is kept by too (an MCP program's files
+        with their digests, a skill's content); None - never kept: asked each time."""
+        reads = "action" in shown
+        args = args or {}
+        if not reads and name in (*READ_TOOLS, *WRITE_TOOLS):
+            shown, more = _shown_texts(shown, args, any(one[0] == "secret" for one in facts))
+            facts = [*facts, *more]
+        if off := self._not_judged(ctx):  # (Settings' switch off, or the chat at Full access)
+            if off == levels.NOT_JUDGED:  # (on Decided for you as it ran: `decisions._reads`)
+                self._judged_row(ctx, call_id, name, where, shown, {"why": off, "model": ""})
+            self._said_on_row(ctx, call_id, facts, off)
+            return
+        row, total, capped = self._turn_refusals(ctx)
+        if capped:  # (the answer's limit of refusals, commands' and steps' alike: refused unasked)
+            self._judged_row(
+                ctx, call_id, name, where, shown, {"why": risk_judge.CAPPED_WHY, "model": ""}, True
+            )
+            self._said_on_row(ctx, call_id, facts, REFUSED_ROW.format(why=risk_judge.CAPPED_WHY))
+            if reads:
+                raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]))
+            raise _NobodyToAsk(risk_judge.REFUSED)
+        try:
+            seen = await asyncio.to_thread(_looked_at, look) if look else None
+            record, why = await self._file_asked(ctx, shown, facts, kind, (args, keep))
+            moved = look is not None and await asyncio.to_thread(_looked_at, look) != seen
+        except (asyncio.CancelledError, ToolError):
+            raise
+        except Exception:  # (KOLONİ's own failing - a bug: it runs, as a command's does)
+            log.warning(
+                "run %s: Full auto's judge failed on a file tool", ctx.run_id, exc_info=True
+            )
+            record, why, moved = None, STEP_NOT_LOOKED, False
+        if moved:
+            raise (ToolError if reads else _NobodyToAsk)(RUN_AGAIN.format(why=CHANGED_AFTER))
+        if record is None:
+            said = UNLOOKED.format(why=why)
+            self._judged_row(ctx, call_id, name, where, shown, {"why": said, "model": ""})
+            self._said_on_row(ctx, call_id, facts, said)
+            return
+        risky = record["verdict"] != "fine"
+        self._judged_row(ctx, call_id, name, where, shown, record, risky)
+        end = REFUSED_ROW if risky else LET_THROUGH
+        self._said_on_row(ctx, call_id, facts, end.format(why=record["why"] or NO_REASON))
+        # (once the answer reaches its limit of refusals, its agent is told to stop trying, once)
+        reached = row + 1 >= risk_judge.MOST_REFUSED_IN_A_ROW
+        reached = reached or total + 1 >= risk_judge.MOST_REFUSED_IN_A_TURN
+        stop = f" {risk_judge.STOP_TRYING}" if reached else ""
+        if risky and reads:
+            raise ToolError(NOT_READ.format(why=NOT_READ_WHY["judged"]) + stop)
+        if risky:
+            raise _NobodyToAsk(risk_judge.REFUSED + stop)
+
+    async def _file_asked(
+        self: "AgentRunner",
+        ctx: Ctx,
+        shown: dict,
+        facts: list[tuple[str, str]],
+        kind: str,
+        asked: tuple[dict, str | None],
+    ) -> tuple[dict | None, str]:
+        """`_judged`'s question, with what the command gate uses: the judges asked one by one
+        (`_judges_now`, `_judge_chain`), the user's words as the judge reads them (`_words_read`:
+        their messages, their answers to the Orchestrator's questions, their Tells - a chat with no
+        project too), the agent's earlier actions (masked) and its strict parser - and words that
+        read like orders to a model, in the call or an earlier action, told as a fact. Its record
+        ({"verdict", "why", "model"}), kept for the turn by what it was shown, the user's words and
+        the agent; or None and why it could not look. The user's words changed while it looked:
+        not run ("run it again"). `asked`: the call's whole arguments, and `_judged`'s `keep`."""
+        args, keep = asked
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            said, digest, _leave = self._words_read(session, ctx, project_of(session, conversation))
+            earlier = self._risk_earlier(session, ctx)
+            judges, why = self._judges_now(session, ctx, conversation)
+        told = json.dumps(shown, ensure_ascii=False)
+        whole = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
+        # (each text as written: JSON's `\n` would run a line's last letter into the next word)
+        facts = list(dict.fromkeys([*facts, *_orders_in(f"{told}\n{_texts(args)}", earlier)]))
+        # (by the whole arguments: two writes, sends or MCP calls alike in what the judge is shown
+        # are two questions; a read by what it is shown: its pages - `offset`, `limit` - are one)
+        acts = "tool" in shown and shown["tool"] not in READ_TOOLS
+        called = hashlib.sha256(whole.encode(errors="surrogatepass")).hexdigest() if acts else ""
+        key = (READ_KEY, told, called, json.dumps(facts), digest, ctx.agent_id, keep)
+        # (`keep` None: asked each time - a step on a site's page, whose form was typed before it;
+        # an MCP program too big to hash)
+        cache = {} if keep is None else self._risk_cache.setdefault(ctx.run_id, {})
+        if isinstance(found := cache.get(key), dict):
+            return found, ""
+        if why:
+            return None, why
+        hidden = [(one, raw.hidden(sentence)) for one, sentence in facts]
+        if "action" in shown:
+            question = outside_read.prompt(said, shown, earlier, kind, hidden)
+        else:
+            command = {**shown, **({"facts": [list(one) for one in hidden]} if hidden else {})}
+            question = risk_judge.prompt(said, command, earlier, None)
+        got, failed, answered, refused = await self._judge_chain(ctx, judges, question)
+        if got is None and refused and len(refused) == len(judges):
+            return None, no_room.NO_ROOM_WHY.format(names=", ".join(dict.fromkeys(refused)))
+        if got is None:
+            return None, failed or FAILED
+        if not self._words_still(ctx, digest):
+            again = RUN_AGAIN.format(why=WORDS_MOVED_RISK)
+            raise ToolError(again) if "action" in shown else _NobodyToAsk(again)
         record = {**got, "why": raw.hidden(got["why"]), **answered}
         cache[key] = record
-        return record
+        return record, ""
+
+    def _judged_row(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        name: str,
+        where: str | None,
+        shown: dict,
+        record: dict,
+        refused: bool = False,
+    ) -> None:
+        """A judged step of a file tool on record (`JudgedRead`): Decided for you lists the ones
+        that ran (`decisions._reads`) - the judge's "fine" and those it could not look at (no
+        model) -, a refusal is kept with `unread` "judged". Masked and cut to its columns."""
+        with self._factory() as session:
+            session.add(
+                JudgedRead(
+                    run_id=ctx.run_id,
+                    agent_id=ctx.agent_id,
+                    tool_call_id=call_id,
+                    action=name,
+                    path=where or shown.get("leads_to") or shown["path"],
+                    why=record["why"][: risk_judge.WHY_CHARS],
+                    model=record["model"][:200],
+                    unread="judged" if refused else None,
+                )
+            )
+            session.commit()
+
+    def _said_on_row(self: "AgentRunner", ctx: Ctx, call_id: str, facts, end: str) -> None:
+        """What KOLONİ saw of a judged file step, and how it ended, on its call's row
+        (`ToolCall.why_asked`; S3a's "KOLONİ saw", masked and cut as a command's record has it)."""
+        saw = _facts_of(facts).get("facts") or [SAW_OUTSIDE]
+        self._set_call(ctx.cid, call_id, why_asked=SAW.format(facts="; ".join(saw), end=end))
+
+    @staticmethod
+    def _not_read(real: Path, why: str) -> str:
+        """What the agent is told of a read KOLONİ does not read, the judge not asked
+        (`outside_read.REFUSED`: a place never opened, one not there, one its tools do not read)."""
+        if why in ("never", "network"):
+            return NEVER_READ
+        if not os.path.lexists(real):
+            return NOT_THERE
+        return NOT_READ.format(why=NOT_READ_WHY["odd"])
+
+    def _outside_kind(
+        self: "AgentRunner", project: Path, ws: Workspace, name: str, path: str, real: Path
+    ) -> str:
+        """What kind of place a read outside goes to (`outside_read.kind_of`; `project`: the folder
+        the agent works in) - "odd" too where it is not there, or KOLONİ's own look at it fails;
+        and, a file to read, "odd" for a hard link (the tool refuses one), "key" where read_file
+        would show a key in it (`_shows_a_key`) - in programs' data also where a line holds a login
+        (`outside_read.holds_a_login`), and "odd" where it is not text, holds a NUL or is larger
+        than MAX_READ_BYTES (by its size: nothing of it read). Blocking."""
+        try:
+            return _kind_of(project, self.settings.runtime_root, ws, name, path, real)
+        except OSError:
+            return "odd"
 
     async def _outside_own(
         self: "AgentRunner", ctx: Ctx, call_id: str, ws: Workspace, name: str, path: str
     ) -> Workspace:
         """A path of the project itself, named from an agent's copy: a read of what the copy left
-        out is let through for this call alone (a key in it still asked about); anything else is
-        refused."""
+        out is let through for this call alone (a key in it judged); anything else is refused."""
         real = Path(os.path.realpath(ws.root / path))
         if await self._reads_left_out(ctx, name, real):
             # Granted this path alone, for this call; a secret's name is still refused
-            # (`Workspace.resolve`), and a key in it still asked about.
+            # (`Workspace.resolve`), and a key in it judged.
             ws = Workspace(ws.root, ws.links, [*ws.also, real])
             if name == "read_file" and await asyncio.to_thread(_shows_a_key, ws, path):
-                await self._ask_outside(ctx, call_id, path, None)
+                fact = ("secret", outside_read.PLACE["key"])
+                await self._judged(
+                    ctx, call_id, name, self._tool_shown(ctx, name, path, {}), [fact]
+                )
             return ws
         # An agent in a working copy, naming a file of the project itself: what it
         # changes goes into its copy, and is taken in from there.
@@ -996,13 +1178,32 @@ class OutsideMixin:
                 return Path(folder)
         return None
 
-    def _not_the_store(self: "AgentRunner", path: str, folder: Path, holds: bool = True) -> None:
+    def _not_the_store(
+        self: "AgentRunner", path: str, folder: Path, holds: bool = True, wide: bool = False
+    ) -> None:
         """The skills' store is never opened, nobody asked: as `never` has it for the app's
         own runtime folder, here also where a test's settings put it. Not `holds`: a folder
-        for a list may hold it, as it may hold any place never opened (`listed_folder`)."""
+        for a list may hold it, as it may hold any place never opened (`listed_folder`) - nor at
+        Full access (`wide`), where a list or search of a folder above it passes KOLONİ's own
+        places by (`Workspace._walk`), and only a place KOLONİ keeps is refused."""
         store = (self.settings.runtime_root / "skills").resolve()
-        if folder.is_relative_to(store) or holds and store.is_relative_to(folder):
+        if folder.is_relative_to(store) or holds and not wide and store.is_relative_to(folder):
             raise ToolError(f"{path!r} is never opened: it holds KOLONİ's own store of skills")
+        if wide and (why := self._kolonis_record(path, folder)):  # (Full access: `never`'s `wide`)
+            raise ToolError(why)
+
+    def _kolonis_record(self: "AgentRunner", path: str, folder: Path) -> str:
+        """Why a place KOLONİ keeps is never opened, "" elsewhere - at Full access, where no judge
+        is told the place is KOLONİ's: its runtime as this app runs (`never` holds the one it finds
+        in the environment, not this app's - a test's), and `outside_read.kolonis` - another
+        project's `.koloni` (its agents' browser profiles), its working copies in the user's data
+        folder (S2 of the Full access review)."""
+        runtime = self.settings.runtime_root.resolve()
+        if folder == runtime or folder.is_relative_to(runtime):
+            return f"{path!r} is never opened: {OWN_RECORD}"
+        if outside_read.kolonis(folder, runtime):
+            return f"{path!r} is never opened at Full access: {outside_read.PLACE['koloni']}"
+        return ""
 
     async def _ask_outside(
         self: "AgentRunner",
@@ -1011,31 +1212,28 @@ class OutsideMixin:
         path: str,
         folder: Path | None,
         access: str = "write",
-        why: str | None = None,
-        shown: Path | None = None,
     ) -> str:
-        """Ask the user whether an agent may go to `path`, outside the project and the
-        folders it also works in: the call is `pending` until they say. "folder" puts
-        `folder` on the conversation's list for `access` - only one that is there (a new
-        folder is allowed once: what it would hold is not known yet). No `folder`: any yes
-        is for this one call - of `path`, a secret file in the project, or one named in a
-        chat with no folder, which the card says `why` and `shown` where it leads. Their
-        word ("once" or "folder"); _NobodyToAsk where the user says no."""
-        why = why or (SECRET_CARD if folder is None else None)
-        secret = why == SECRET_CARD
+        """Ask the user whether a CLI's own tool may go to `path`, outside the project and the
+        folders it also works in (`_native_outside`), or open a secret file (`_secret_reads`) -
+        since 0.2.1's `k-yol-kartsiz` KOLONİ's own file tools ask Full auto's judge (`_judged`):
+        the call is `pending` until they say. "folder" puts `folder` on the conversation's list for
+        `access` - only one that is there (a new folder is allowed once: what it would hold is not
+        known yet). No `folder`: any yes is for this one call, of a secret file. Their word ("once"
+        or "folder"); _NobodyToAsk where the user says no. In a Full access chat no card: "once",
+        its row saying so (`levels.NOT_JUDGED`)."""
+        if self._full_access(ctx):
+            self._set_call(ctx.cid, call_id, why_asked=levels.NOT_JUDGED)
+            return "once"
+        why = SECRET_CARD if folder is None else None
+        secret = folder is None
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._outside_asks[call_id] = future
-        # On the card: where the path really leads, which "Allow this folder" would open -
-        # or, `shown`, the one file or folder a yes reads (no folder is opened by it).
+        # On the card: where the path really leads, which "Allow this folder" would open.
         self._set_call(
             ctx.cid,
             call_id,
             status="pending",
-            outside_folder=str(shown)
-            if shown
-            else str(folder)
-            if folder and folder.is_dir()
-            else None,
+            outside_folder=str(folder) if folder and folder.is_dir() else None,
             why_asked=why,
         )
         self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
@@ -1075,35 +1273,43 @@ class OutsideMixin:
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict
     ) -> tuple[Workspace, dict]:
         """Where a chat with no folder reads a file, or lists a folder, the user names: by its
-        full path ("~" for the home folder), on the user's word each time, for that one call
-        (put on no list), and the call's arguments with where it really leads. Judged as any
-        path outside a project is: a secret, a place KOLONİ never opens or a hard link is
-        refused, nobody asked."""
+        full path ("~" for the home folder), for that one call (put on no list), and the call's
+        arguments with where it really leads. Judged as any read outside a project is
+        (`_judged`), told the chat has no folder (`outside_read.NO_FOLDER`) - the judge reads the
+        chat's own words; a place KOLONİ never opens or a hard link is refused, nobody asked."""
         path = args.get("path")
         path = home_of(path) if isinstance(path, str) else path
         if not isinstance(path, str) or not Path(path).is_absolute():
             raise ToolError(f"path: give the full path of the file or folder - {NO_FOLDER}")
         named = Path(os.path.abspath(path))
         # A root nothing named is in (it is never made): every path is judged as outside.
-        ws = Workspace(
-            self.settings.runtime_root / "no-folder",
-            also=[named if name == "list_dir" else named.parent],
-        )
-        why = PLAIN_CARD
+        root = self.settings.runtime_root / "no-folder"
+        also, wide = [named if name == "list_dir" else named.parent], self._full_access(ctx)
+        ws = Workspace(root, also=also, judged=True, wide=wide)
+        facts = [("place", outside_read.NO_FOLDER)]
         try:
             target = ws.resolve(path)
-        except CliHome as exc:  # (a file of a CLI's settings: its own card, for read_file only)
+        except CliHome as exc:  # (a file of a CLI's settings: told so, for read_file only)
             if name != "read_file":
                 raise ToolError(str(exc)) from None
-            target, why = exc.real, exc.card
-            ws = Workspace(ws.root, also=ws.also, granted=target)
+            target = exc.real
+            facts.append(("steering", exc.fact))
+            ws = Workspace(ws.root, also=ws.also, granted=target, judged=True)
         except WorkspaceError as exc:  # (a link that leads elsewhere too: named as it is)
             raise ToolError(str(exc)) from None
-        if ws.is_own(target):  # (in the root: only through a link somebody made there)
+        if ws.is_own(target) or wide and self._kolonis_record(path, target):  # (a link there too)
             raise ToolError(f"{path!r} is never opened: it is in KOLONİ's own runtime")
-        # (Before the card: the user is not asked for what would fail after their yes.)
         if target.is_file() and has_other_names(target):
             raise ToolError(f"{path!r} is not read: {LINKED_ELSEWHERE}")
-        # The card names where it really leads ("DOCUME~1", "a\..\.."), as the user knows it.
-        await self._ask_outside(ctx, call_id, str(target), None, "read", why=why, shown=target)
+        cli = ws.granted is not None  # (a CLI's settings: its own fact, no place's kind)
+
+        def look() -> tuple[str, Path]:
+            kind = "plain" if cli or wide else self._outside_kind(root, ws, name, path, target)
+            return kind, ws.resolve(path)
+
+        kind = (await asyncio.to_thread(look))[0]
+        if outside_read.decide(name, kind) != "judge":
+            raise ToolError(await asyncio.to_thread(self._not_read, target, kind))
+        read, more = self._read_shown(ctx, name, path, args, target, kind)
+        await self._judged(ctx, call_id, name, read, [*facts, *more], kind, look, args)
         return ws, {**args, "path": str(target)}

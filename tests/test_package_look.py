@@ -3,7 +3,6 @@ them, and osv.dev's known-malware records (A6). Nothing here reaches npm, PyPI o
 `package_look.fetch` is the one way out, and every test puts its own in its place. The
 packages are made here, small, and only read."""
 
-import asyncio
 import base64
 import gzip
 import hashlib
@@ -15,13 +14,10 @@ import zipfile
 
 import pytest
 
-from app.extensions import mcp_client, package_look, skills
+from app.extensions import mcp_client, package_look
 from app.extensions.package_look import fetch as real_fetch
-from tests.test_agent_writes import wait_status
-from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD, skill_dir  # noqa: F401 (a fixture)
 from tests.test_skills import folder_of, preview
-from tests.test_spawn import begin, call, step
 
 NAME = "@acme/srv"
 META = "https://registry.npmjs.org/@acme%2Fsrv/1.0.0"
@@ -486,31 +482,6 @@ def test_a_sparse_member_is_not_read_as_the_size_it_claims():
     files, _unread = package_look.members(gzip.compress(out.getvalue()), "x.tgz")
     assert set(files) == {f"package/f{at}.js" for at in range(3)}
     assert sum(map(len, files.values())) == 0
-
-
-def test_an_agent_s_skill_card_is_read_off_the_loop(
-    make_client,
-    project_dir,
-    skill_dir,  # noqa: F811
-    monkeypatch,
-):
-    shown, on_loop = skills.Found.shown, []
-
-    def watched(found):
-        try:
-            asyncio.get_running_loop()
-            on_loop.append(True)
-        except RuntimeError:
-            on_loop.append(False)
-        return shown(found)
-
-    monkeypatch.setattr(skills.Found, "shown", watched)
-    client, _model = make_client(
-        [step(call("add_skill", {"folder": str(skill_dir), "roles": []}, "k1")), text("added")]
-    )
-    cid, _run_id = begin(client, project_dir, mode="full_auto")
-    wait_status(client, cid, "waiting_approval")
-    assert on_loop == [False]
 
 
 def test_a_second_gzip_stream_is_not_left_unread():

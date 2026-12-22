@@ -50,9 +50,9 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 37 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 36 tools · 1 MCP server · 1 skill')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
-  expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 9')
+  expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 8')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
   expect(screen.getByRole('heading', { name: /^Web/ })).toHaveTextContent('Web0 of 3')
   expect(tile('Read files')).toHaveAttribute('aria-pressed', 'true')
@@ -65,24 +65,15 @@ test('the tiles show what the role may use, and the summary and each group count
   expect(screen.getByText('github')).toHaveClass('chip')
 })
 
-test('"asks" is on the tools that wait for your yes at the permission level, where they are on; the permission level is said once, behind the "?"', async () => {
-  expect(ROLE_TOOLS.filter(tool => tool.asks).map(tool => tool.name)).toEqual([
-    'write_file',
-    'edit_file',
-    'http_request',
-    'browser_open',
-    'add_skill',
-    'ask_folder',
-  ])
-  await open({ ...coder, tools: ['read_file', 'write_file', 'run_command'] })
-  expect(tile('Write files')).toHaveTextContent('asks')
-  // (0.2.1: a command waits on no card - Full auto's judge looks at it)
-  expect(tile('Run commands')).not.toHaveTextContent('asks')
-  expect(tile('Read files')).not.toHaveTextContent('asks')
-  // off, it asks nothing
-  expect(tile('Edit files')).not.toHaveTextContent('asks')
-  expect(screen.getByRole('button', { name: 'About this' })).toHaveAccessibleDescription(/permission level/)
-  expect(screen.getAllByText(/permission level/)).toHaveLength(1)
+test('no tile asks: Full auto’s judge looks at what leaves the ordinary; that is said once, behind the "?"', async () => {
+  // (0.2.1: a command, a write, a web send, a site's Ask first and add_skill wait on no card)
+  await open({ ...coder, tools: ['read_file', 'write_file', 'run_command', 'http_request'] })
+  for (const name of ['Web requests', 'Write files', 'Run commands', 'Read files'])
+    expect(tile(name)).not.toHaveTextContent('asks')
+  expect(screen.getByRole('button', { name: 'About this' })).toHaveAccessibleDescription(
+    /^No tool here waits for your yes: Full auto’s judge looks first/,
+  )
+  expect(screen.getAllByText(/waits for your yes/)).toHaveLength(1)
 })
 
 test('a click saves the role’s tools at once, with the one changed, and says so', async () => {
@@ -103,7 +94,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 37')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 36')
 })
 
 test('a tile is toggled from the keyboard', async () => {

@@ -3,6 +3,9 @@
 **Chats** on the left rail opens the list of the open project's chats: on top **Now**, what is at work and what
 waits for your word there, and under it each chat with how it stands. **All projects** lists every folder's.
 
+Reloading the page reopens the chat you were viewing. If it was archived or deleted, or you open the app
+in a new tab, you start on the newest chat outside the archive, if any.
+
 ![The Chats page: the heading Chats with one row of tools beside it - Search by name, All states, Last activity, New chat, From a GitHub issue…; under it the Now strip across the page with its cells, "Nothing at work; 1 thing waits for your word. Today 9 done. 1 chat ended where you have not looked since. What waits is on Ready for you.", Go to Ready for you, and what the cells mean; under it the project folder, with Project page beside its heading, and its chats, each with Project page and Archive at its right - "Change the agents file" with a honey-rimmed cell and "Waits for your word · File change", "Say hello" with a green cell and "Done · not seen · 1 agent · Local · fake-qwen · 138 tokens", "Review the greeting" with a green cell and "Done · 2 agents · Local · fake-qwen · 312 tokens", "Ideas for the logo" with an empty cell and "No answer yet"](../images/chats.png)
 
 *The Chats page (the picture is from before 0.2.1: **Now** shows the open project's chats by default, "Now this project", and a chat no longer waits on a **Command**).*
@@ -42,7 +45,7 @@ same meanings - and has one line under the chat's name:
 
 | Cell | The line says |
 |---|---|
-| Honey rim, lightly filled | **Waits for your word**, and what: a question, a file change, a web request, a plan… |
+| Honey rim, lightly filled | **Waits for your word**, and what: a question, a file change, a plan… |
 | Honey, full | who is at work and how ("Orchestrator working, Coder waiting for a file"), and the branch they work on |
 | Red-orange, full | **Stuck**: its last answer failed or was interrupted, or its To-do task is blocked |
 | Green, full | **Done**, and what its last answer ran with: its agents, model and tokens |

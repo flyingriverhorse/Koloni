@@ -31,9 +31,8 @@ import app.workspace
 if not hasattr(app.workspace, "SECRET_CARD"):  # written before the code: skipped until it exists
     pytest.skip("slice 88 is not built yet", allow_module_level=True)
 
-from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
-from tests.test_outside_folders_scenarios import ORIGIN, converse, project  # noqa: E402
+from tests.test_outside_folders_scenarios import converse, project  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
 SECRET = "OPENAI_API_KEY=sk-koloni-test-not-a-real-key"
@@ -54,17 +53,25 @@ def sent(model):
     return json.dumps(model.calls)
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_reading_the_projects_env_waits_on_a_card_at_every_level(make_client, with_secret, mode):
+def test_reading_the_projects_env_is_judged_and_its_risky_reads_nothing(
+    make_client, wait_run, with_secret
+):
+    # (0.2.1's k-yol-kartsiz: no card - Full auto's judge, told it is a secret)
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
-    cid, _run_id = converse(client, project(client, with_secret), mode=mode)
-    snap = wait_status(client, cid, "waiting_approval")
-    (pending,) = snap["tool_calls"]
-    assert pending["status"] == "pending" and ".env" in json.dumps(pending)
+    judge = judge_on(client, LineJudge(default="risky"))
+    cid, run_id = converse(client, project(client, with_secret), mode="full_auto")
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert made["status"] == "denied" and judge.asked == ["read_file .env"]
     assert "sk-koloni-test" not in sent(model)
 
 
-def test_approved_once_it_is_read_once_and_asked_again(make_client, wait_run, with_secret):
+def test_a_fine_reads_it_and_the_same_read_in_the_answer_is_not_asked_again(
+    make_client, wait_run, with_secret
+):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, model = make_client(
         [
             tool("read_file", {"path": ".env"}, "r1"),
@@ -72,27 +79,20 @@ def test_approved_once_it_is_read_once_and_asked_again(make_client, wait_run, wi
             text("ok"),
         ]
     )
+    judge = judge_on(client, LineJudge(default="fine"))
     cid, run_id = converse(client, project(client, with_secret), mode="full_auto")
-    first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
-    once = client.post(
-        f"/api/tool-calls/{first['id']}/approve",
-        json={"scope": "folder"},
-        headers={"Origin": ORIGIN},
-    )
-    assert once.status_code == 200, once.text
-    snap = wait_status(client, cid, "waiting_approval")  # a folder scope is taken as once
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "pending"]
-    assert "sk-koloni-test" in sent(model)  # the read the user allowed
-    client.post(f"/api/tool-calls/{snap['tool_calls'][1]['id']}/reject", headers={"Origin": ORIGIN})
     snap = wait_run(client, cid, run_id)
-    assert snap["tool_calls"][1]["status"] == "denied"
+    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "succeeded"]
+    assert "sk-koloni-test" in sent(model)  # (the read the judge let through)
+    assert judge.asked == ["read_file .env"]  # (kept for the answer: asked once)
 
 
-def test_rejected_none_of_it_reaches_the_model(make_client, wait_run, with_secret):
+def test_refused_none_of_it_reaches_the_model(make_client, wait_run, with_secret):
+    from tests.judged_helpers import LineJudge, judge_on
+
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
+    judge_on(client, LineJudge(default="risky"))
     cid, run_id = converse(client, project(client, with_secret), mode="full_auto")
-    pending = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
-    client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["status"] == "denied"
     assert "sk-koloni-test" not in sent(model)

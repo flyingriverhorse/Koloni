@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, rail, shot, answerAsk } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -44,8 +44,8 @@ for (const theme of ['light', 'dark'] as const) {
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    // (Ends in "slowly": the scripted model takes a moment over each step, and changes .github/AGENTS.md - a file that
-    // steers agents, so the change waits for you; 0.2.1: a command waits on no card.)
+    // (Ends in "slowly": the scripted model takes a moment over each step, and asks before it changes .github/AGENTS.md,
+    // so the turn waits for you - 0.2.1's k-yol-kartsiz: a file tool waits on no card.)
     const title = `seen ${theme} ${Date.now()} flip the agents file slowly`
     const chat = page.getByRole('region', { name: 'Chat' })
     const bell = page.locator('.topbar').getByRole('button', { name: /^Notifications/ })
@@ -70,22 +70,24 @@ for (const theme of ['light', 'dark'] as const) {
     // (The open list takes a note that comes after it was opened: another chat's may have made the count.)
     await bell.click()
     await expect(mine).toHaveCount(1, { timeout: 15_000 })
-    await expect(mine).toHaveText(new RegExp(`Orchestrator waits for you · ${title}`))
+    // (0.2.1's k-yol-kartsiz: the turn waits on the Orchestrator's own question, so its note says it asks)
+    await expect(mine).toHaveText(new RegExp(`Orchestrator asks you · ${title}`))
     await readable(list)
     await readable(page.locator('.rail-badge'))
     await shot(page, `38f2-bell-${theme}`)
 
     // Open goes there; the card is decided, and what waits goes down again.
     await mine.getByRole('button', { name: 'Open' }).click()
-    await chat.getByRole('button', { name: 'Reject' }).click()
+    await answerAsk(chat)
     await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
     await expect.poll(() => waiting(page)).toBe(before)
     // Its turn ended on screen: no note for it.
     await bell.click()
     await expect(mine).toHaveCount(1)
     await page.keyboard.press('Escape')
-    // A plain answer (slice 107): nothing changed, nobody opened, nothing known spent - nothing under it.
-    await expect(chat.getByRole('region', { name: 'What it did' })).toHaveCount(0)
+    // (0.2.1's k-yol-kartsiz: the turn asked you a question - nothing changed, nobody opened -, and What it did says
+    // that alone.)
+    await expect(chat.getByRole('region', { name: 'What it did' })).toHaveText(/^1 question/)
 
     // Archived, it leaves the list for its "Archived" part; nothing of it goes, and it comes back.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()

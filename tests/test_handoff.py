@@ -439,7 +439,7 @@ def test_the_next_agents_on_the_work_are_told_what_the_last_left(
         }
     )
     client.headers["Origin"] = "http://127.0.0.1:8790"
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=20)
     agents = {a["name"]: a for a in snap["agents"]}
     assert "Earlier on this" not in brief_of(model, "Coder")

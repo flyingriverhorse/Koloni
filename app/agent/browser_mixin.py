@@ -12,17 +12,14 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from app.agent.cards import _who
-from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
-from app.agent.words import (
-    IMAGE_EXT,
-    IMAGE_HERE,
-    IMAGE_MIME,
-    IMAGE_SHOWN,
-    WEB_REJECTED,
-)
-from app.db.models import AllowedWeb, Conversation, ShownFile, WebRequest
+from app.agent.ctx import Ctx, _Transcript, _Watch
+from app.agent.outside_mixin import TOOL_ORDERS, _by, _shown_cut
+from app.agent.words import IMAGE_EXT, IMAGE_HERE, IMAGE_MIME, IMAGE_SHOWN
+from app.db.models import AllowedWeb, Conversation, ShownFile
+from app.judge import as_json, injection
+from app.shell.command_facts import context_fact
 from app.shell.commands import web_rules_here
-from app.toolbox import browser, diagram
+from app.toolbox import browser, diagram, web
 from app.toolbox.tools import ToolError
 from app.workspace import (
     Workspace,
@@ -46,24 +43,44 @@ UNDER_STEP = " (the user sees it under the step: "  # (+ its copy's path and ")"
 # The arguments of a CLI's own image look that name the file (`_own_look`).
 LOOK_PATHS = ("path", "file_path", "AbsolutePath")
 
-SITE_UNWATCHED = (
-    "{host} is not opened: nobody is watching this turn (a job while the user is "
-    "away or a backlog task's), and sites out on the internet are opened only while the user "
-    "watches. "
-    "That is the user's standing decision, not a tool error: do not try it another way. Go on "
-    "with this machine's previews, and say in your report what you would have opened."
-)
-
 KEY_HELD = (
     "not pressed: on a site, a key goes into a password field (or a field KOLONİ cannot see, "
-    "in a frame) only through browser_type, which asks the user"
+    "in a frame) only through browser_type, which KOLONİ's judge looks at first"
 )
 
-PAGE_UNWATCHED = (
-    "not done: to {what} waits for the user's yes, and nobody is watching this turn. That is "
-    "the user's standing decision, not a tool error: do not try it another way. Go on with "
-    "what you may do, and say in your report what you would have done."
+# What Full auto's judge is told of a step on a site's page (`_page_stop`, `_site`; 0.2.1's
+# k-ag-kartsiz: no card) - the page's words in `said`, as JSON: they are the site's, not KOLONİ's.
+PAGE_ACT = "on the site {names} it would {said}"
+PAYS = (
+    "the page's words on it name a payment, a purchase, an order, a subscription or deleting an "
+    "account"
 )
+ASK_FIRST = "the user marked the site {host} Ask first"
+
+
+# A page step's arguments its judge is shown (`_page_shown`): its tools' own, in this order -
+# never another key a model adds (one named "action" or "tool" would pass for KOLONİ's own).
+PAGE_KEYS = ("selector", "text", "key", "x", "y", "mark")
+
+
+def _page_shown(
+    name: str, site: str | None, args: dict, kind: str, facts: list[tuple[str, str]]
+) -> dict:
+    """A step on a site's page as its judge is shown it: the tool, the site, then its own
+    arguments (`PAGE_KEYS`) - each text masked and cut (`_shown_cut`), and what was typed where
+    KOLONİ cannot see (`browser.stop`'s `kind`: a password field, a hidden one, a frame or a page it
+    could not read - "sign" of a browser_type) by its length only."""
+    hidden = name == "browser_type" and kind in ("password", "field", "sign")
+    shown: dict = {"tool": name, "site": site}
+    for key in PAGE_KEYS:
+        value = args.get(key)
+        if key == "text" and hidden and isinstance(value, str):
+            shown["text_chars"] = len(value)  # (a password, or what may be one)
+        elif isinstance(value, str):
+            shown[key] = _shown_cut("page", key, value, facts)
+        elif isinstance(value, int | float) and not isinstance(value, bool):
+            shown[key] = value
+    return shown
 
 
 def _number(args: dict, key: str) -> float | None:
@@ -84,7 +101,7 @@ class BrowserMixin:
         this machine's previews are opened (`browser.allowed`) - nor is anything a page loads
         by itself that is not (`Browser._judge`); what was refused ends the result. A preview
         opens unasked: it cannot reach out. A site out on the internet is opened too where the
-        user allows it (`_site`, which may ask on the web card), in a browser started for sites
+        user allows it (`_site`, which may ask Full auto's judge), in a browser started for sites
         alone (`Browser.away`) - a preview and a site never share one: opening the other kind
         starts the browser anew, empty. ToolError where no browser is installed (`browser.NONE`),
         or where the agent's browser has ended because its fence no longer held (any tool but
@@ -158,8 +175,8 @@ class BrowserMixin:
     ) -> str:
         """`_browser`'s tool itself, on the agent's browser as it stands: what it says.
         A name that is none of the others is browser_scroll. On a site's page a click or a
-        typed field may wait for the user (`_page_stop`). ToolError for a missing `text` or
-        `dy`."""
+        typed field may go to Full auto's judge first (`_page_stop`). ToolError for a missing
+        `text` or `dy`."""
         if name == "browser_open" and site is not None:
             url = args["url"].strip()
             browser.outside(url, one.sites, one.closed, main=True)
@@ -181,7 +198,8 @@ class BrowserMixin:
                 _number(args, "mark"),
             )
             if one.away:
-                await self._page_stop(ctx, call_id, one, "click", await one.what(at=at))
+                found = await one.what(at=at)
+                await self._page_stop(ctx, call_id, one, ("click", found), (name, args))
             said = await one.click_at(at, named)
         elif name == "browser_type":
             if not isinstance(args.get("text"), str):
@@ -189,7 +207,7 @@ class BrowserMixin:
             said = await one.type(
                 args.get("selector"),
                 args["text"],
-                (lambda found: self._page_stop(ctx, call_id, one, "type", found))
+                (lambda found: self._page_stop(ctx, call_id, one, ("type", found), (name, args)))
                 if one.away
                 else None,
             )
@@ -207,39 +225,37 @@ class BrowserMixin:
     ) -> str:
         """`_browser`'s browser_key: a key pressed, held on a site's page as a click is.
         On a site's page one character goes into a password field (or a field KOLONİ cannot
-        see) only through browser_type, which asks the user: a key there is refused
-        (`KEY_HELD`); Enter or a space waits for the user like a click (`_page_stop`)."""
+        see) only through browser_type, which its judge looks at: a key there is refused
+        (`KEY_HELD`, K4); Enter or a space is judged like a click (`_page_stop`)."""
         if not isinstance(args.get("key"), str):
             raise ToolError("missing required argument: key")
         key = args["key"]
         if one.away and (len(key) == 1 or key == "Enter"):
-            found = await one.what()
-            # (Else a password goes in a key at a time, past its card.)
+            found = await one.what(press=True)
+            # (Else a password goes in a key at a time, past its judge.)
             if len(key) == 1 and browser.keys_held(found):
                 raise ToolError(KEY_HELD)
             if key in ("Enter", " "):
-                await self._page_stop(ctx, call_id, one, "press", found)
+                await self._page_stop(ctx, call_id, one, ("press", found), ("browser_key", args))
         return await one.key(args["key"])
 
     async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, url: str, host: str) -> bool:
         """Whether the agent opens `host`, a site out on the internet (`browser.site_of`), as a
         web request is: unasked, and not put on the list - a site the project allows too (its mark
-        False) - but one marked Ask first goes on the web card.
-        True: it is held for this browser alone (`Browser.once`) - any yes for a marked site, or
-        an unmarked one. Never in a backlog task's turn: refused there, not asked. A no on the card
-        is refused as the user's decision."""
-        if self._site_unwatched(ctx):
-            raise _NobodyToAsk(SITE_UNWATCHED.format(host=host))
+        False) - but one the user marked Ask first is put to Full auto's judge (`_judged`, told
+        `ASK_FIRST`; 0.2.1's k-ag-kartsiz, the owner's Q3: the judge decides in the user's place).
+        True: it is held for this browser alone (`Browser.once`) - a marked one let through, or an
+        unmarked one. A To-do task's turn opens sites as any."""
         marked = self._page_rules(ctx.cid).get(host)
         if marked is False:
             return False
-        if marked is None:
-            return True
-        asked = WebRequest(kind="page", method="GET", target=url, host=host)
-        decision = await self._ask_web(ctx, call_id, asked)
-        if decision == "reject":
-            raise _NobodyToAsk(WEB_REJECTED.format(what="site"))
-        # (a marked site's yes is for this browser alone, whichever button)
+        if marked:
+            facts = [("site", ASK_FIRST.format(host=as_json(host)))]
+            shown = {"tool": "browser_open", "site": host}
+            shown |= {"url": _shown_cut("site", "url", web.kept_url(url), facts), "by": _by(ctx)}
+            await self._judged(
+                ctx, call_id, "browser_open", shown, facts, args={"url": url}, where=host, keep=None
+            )
         return True
 
     async def _page_stop(
@@ -247,30 +263,36 @@ class BrowserMixin:
         ctx: Ctx,
         call_id: str,
         one: "browser.Browser",
-        action: str,
-        found: object,
+        act: tuple[str, object],
+        asked: tuple[str, dict],
     ) -> None:
-        """On a site's page, an action that sends a form, types into a password field or a field
-        KOLONİ cannot see into, clicks words like Sign in or Pay, or acts inside a frame or on
-        what cannot be read (`browser.stop` fails closed) waits for the user's yes on the web
-        card - at every level, Full auto too; refused where nobody watches, and on a no. A yes
-        lets the form it sends go (`Browser.posting`)."""
-        stopped = browser.stop(found, action)
+        """On a site's page, an action (`act`: "click", "type" or "press", and what is there) that
+        sends a form, types into a password field or a field KOLONİ cannot see into, clicks words
+        like Sign in or Pay, or acts inside a frame or on what cannot be read (`browser.stop` fails
+        closed) is put to Full auto's judge first (`_judged`; 0.2.1's k-ag-kartsiz: no card), told
+        what it would do (`PAGE_ACT`) - and, where the page's words pay, buy or delete an account,
+        so (`PAYS`; the owner's Q4: fine only on the user's own words for it). `asked`: the tool and
+        its arguments - what was typed into a password field shown by its length only. Let through,
+        the form it sends may go (`Browser.posting`)."""
+        stopped = browser.stop(act[1], act[0])
         if stopped is None:
             return
         kind, said, host = stopped
-        if self._site_unwatched(ctx):
-            raise _NobodyToAsk(PAGE_UNWATCHED.format(what=said))
-        asked = WebRequest(kind=kind, target=said, host=host or None)
-        if await self._ask_web(ctx, call_id, asked) == "reject":
-            raise _NobodyToAsk(WEB_REJECTED.format(what="action on the page"))
+        name, args = asked
+        facts = [context_fact("page", PAGE_ACT, said, [host or "an unknown site"])]
+        words = str(act[1].get("words") or "") if isinstance(act[1], dict) else ""
+        if kind in ("form", "sign") and browser.PAY_WORDS.search(words):
+            facts.append(("pays", PAYS))
+        if injection.scan(said, "command"):  # (the page's words: a site's, never KOLONİ's)
+            facts.append(("orders", TOOL_ORDERS))
+        shown = _page_shown(name, host or None, args, kind, facts)
+        shown["by"] = _by(ctx)
+        # (asked each time - what a form sends was typed before it: `keep` None)
+        await self._judged(
+            ctx, call_id, name, shown, facts, args=args, where=host or "?", keep=None
+        )
         if kind in ("form", "sign"):
             one.posting = time.monotonic() + browser.LOAD_WAIT
-
-    def _site_unwatched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether nobody watches this turn as far as sites go: a backlog task's turn
-        (`_todo_turns`)."""
-        return ctx.run_id in self._todo_turns
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
         """The sites the project's agents open, each with its Ask first mark, as they stand

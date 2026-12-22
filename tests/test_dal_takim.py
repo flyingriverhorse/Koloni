@@ -378,7 +378,7 @@ def test_on_branch_names_the_branch_its_agent_and_the_helpers_it_opens_work_on(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
@@ -2476,32 +2476,6 @@ def test_gone_on_with_where_its_branch_is_gone_the_agent_is_told_before_its_firs
     # (Where it stopped, before the go-on - not moved to the end at each step.)
     said = [str(m.get("content")) for m in models[0].calls_of["Coder"][-1]]
     assert any(one.endswith("go on") for one in said[said.index(words) + 1 :]), said
-
-
-def test_a_go_on_turned_down_on_its_card_leaves_no_branch_waiting_for_it(
-    make_client, wait_run, repo
-):
-    """(Its worktree deleted by hand: the go-on opens its branch again at its tip.)"""
-    client, cid, first = on_branch(
-        make_client, repo, [*STOP_ON_BRANCH], then=[text("stopped"), GO_ON]
-    )
-    worktree_gone(client, repo, kept(client, cid, wait_run, first))
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"}).status_code
-        == 200
-    )
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
-        "run"
-    ]["id"]
-    snap = until(
-        client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]), timeout=LONG
-    )
-    (child,) = [a for a in snap["agents"] if a["status"] == "proposed"]
-    runner = client.app.state.runner
-    assert runner._on_branch[child["id"]] == "koloni/fix"
-    assert client.post(f"/api/agents/{child['id']}/reject").status_code == 200
-    wait_run(client, cid, second, timeout=LONG)
-    assert child["id"] not in runner._on_branch and child["id"] not in runner._left_on
 
 
 def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_new_branch_and_is_told_why(

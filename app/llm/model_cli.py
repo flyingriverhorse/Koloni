@@ -61,7 +61,7 @@ STEP_SCHEMA = {
 # Told only to one given a write tool (`build_step_prompt`).
 PATCH_NOTE = (
     "To change a file, use KOLONİ's write_file / edit_file tools. A patch command "
-    "(apply_patch, git apply) is asked about as a command, and may be refused."
+    "(apply_patch, git apply) is judged as a command, and may be refused."
 )
 STEP_RULES = """You are one step of an agent loop that another program runs. The input is a JSON
 document with three parts: "instructions" (who you are and how to work), "tools" (what you

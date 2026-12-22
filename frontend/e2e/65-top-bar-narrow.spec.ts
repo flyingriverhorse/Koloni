@@ -1,6 +1,6 @@
 // Slice 65: in a narrow window the top bar's "Recent" ("Turn 1 of 1" before slice 107) and the turn's state stand apart, not one over the other.
 import { expect, test, type Locator } from './fixtures'
-import { openFreshConversation, turnDown } from './helpers'
+import { openFreshConversation, turnDown, answerAsk } from './helpers'
 
 const box = async (target: Locator) => (await target.boundingBox())!
 
@@ -24,8 +24,8 @@ for (const [width, title] of [
     await page.setViewportSize({ width, height: 800 })
     sent = await openFreshConversation(page)
     // (The first message is the conversation's title.)
-    // (0.2.0: an ordinary file is written at once at Full auto - .github/AGENTS.md steers agents, so its change
-    // waits.)
+    // (0.2.1's k-yol-kartsiz: the fake Orchestrator asks before it changes .github/AGENTS.md; the turn waits for
+    // you.)
     await page
       .getByLabel('Message', { exact: true })
       .fill(title ? `${title} flip the agents file` : 'flip the agents file, 65')
@@ -48,6 +48,6 @@ for (const [width, title] of [
     for (const each of [a, b]) expect(each.x + each.width).toBeLessThanOrEqual(width)
 
     // (The file is left as it was.)
-    await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+    await answerAsk(page.getByRole('region', { name: 'Chat' }))
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })

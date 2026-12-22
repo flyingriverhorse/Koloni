@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.agent import announce
+from app.api.conversations import refuse_above_shown
 from app.api.deps import get_session, require_own_origin
-from app.db.models import Question, Run, now
+from app.db.models import Conversation, Question, Run, now
 from app.nights import redo as redo_
 from app.shapes.schemas import AnswerIn, QuestionOut
 from app.shapes.serialize import question_out
@@ -37,6 +38,10 @@ async def answer(
     text = body.answer.strip()
     if not text:
         raise HTTPException(422, "the answer is empty")
+    # (as a plan's approval: a chat above the level the box showed takes no answer - 409)
+    run = session.get(Run, question.run_id)
+    if body.shown_level and run is not None:
+        refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
     # A card of KOLONİ's own (`leave`) takes one of its options, as written there, and
     # nothing else - a step failed card asked again at once for any other word - but where it
     # offers Ask for changes, the user's own words are that (the page sends "Ask for

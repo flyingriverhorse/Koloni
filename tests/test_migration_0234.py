@@ -109,7 +109,8 @@ def test_what_a_role_was_given_with_no_tile_is_ticked_and_going_back_takes_it_of
     _roles(db)
     before = _tools(db)
 
-    command.upgrade(cfg, "head")
+    # (to 0234 itself: a later migration - 0237 takes ask_folder off every role - is its own test's)
+    command.upgrade(cfg, "0234")
 
     after = _tools(db)
     assert after["Plain"] == ["read_file"]
@@ -138,7 +139,7 @@ def test_what_a_role_was_given_with_no_tile_is_ticked_and_going_back_takes_it_of
     assert _described(db, "Pay expert") == WAS
 
     # Forward again: the same tiles, each once (ask_user kept in its place).
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0234")
     assert {name: sorted(tools) for name, tools in _tools(db).items()} == {
         name: sorted(tools) for name, tools in after.items()
     }

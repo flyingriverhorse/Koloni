@@ -283,7 +283,7 @@ export function TellAtWork({ agent }: { agent: Agent }) {
   const { busy, error, ask } = useAsk()
   const [words, setWords] = useState('')
   const [said, setSaid] = useState<string | null>(null)
-  if (!AT_WORK.has(agent.status) || agent.status === 'proposed') return null
+  if (!AT_WORK.has(agent.status)) return null
   // B-164 (the user's answer 2, 25 Nov): a CLI that hears nothing while it works - the word goes to the Orchestrator.
   const toLead = hearsNothing(agent.provider_mode, kind)
   if (toLead && !agent.parent_agent_id) return null

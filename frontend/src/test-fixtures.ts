@@ -28,7 +28,6 @@ export const appSettings: AppSettings = {
   full_auto_judge: true,
   when_away: 'lead',
   away_minutes: 5,
-  spawn_approval: 'auto',
   longest_command: 0,
   hide_secrets: true,
   canary: true,
@@ -49,6 +48,7 @@ export const appSettings: AppSettings = {
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
+  elevated: false,
 }
 
 export const conversation: Conversation = {
@@ -212,6 +212,11 @@ export function fileChange(id: string, runId: string, over: Partial<FileChange> 
   }
 }
 
+/** A CLI's change that waits for your word - a card that still waits since 0.2.1 (a web request, a skill and a
+ *  command no longer do: Full auto's judge decides those). */
+export const waitingChange = (id: string, runId: string, over: Partial<FileChange> = {}): FileChange =>
+  fileChange(id, runId, { origin: 'cli', status: 'proposed', ...over })
+
 export function command(id: string, runId: string, over: Partial<Command> = {}): Command {
   return {
     id,
@@ -228,7 +233,6 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
     output: '',
     output_truncated: false,
     timeout_seconds: 120,
-    suggested_prefix: 'pytest',
     web_off: false,
     danger: '',
     keep_running: false,
@@ -266,6 +270,7 @@ export function agent(runId: string, status: Agent['status'] = 'running', over: 
     compacts_itself: false,
     chosen: false,
     chosen_why: null,
+    paid: null,
     tier: null,
     role_name: 'Lead',
     name: over.role_name ?? 'Lead',
@@ -357,12 +362,10 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     toolCalls: [],
     fileChanges: [],
     commands: [],
-    allowedCommands: [],
     webRequests: [],
     allowedWeb: [],
     agents: [],
     channelMessages: [],
-    pendingSkills: [],
     questions: [],
     discussions: [],
     discussionPosts: [],
@@ -397,6 +400,7 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     origin: 'agent',
     agent_id: over.origin === 'user' ? null : 'r',
     agent_name: over.origin === 'user' ? null : 'Lead',
+    injection: [],
     run_id: 'r',
     conversation_id: 'c',
     observed_at: '2026-10-05T10:00:00Z',
@@ -430,6 +434,7 @@ export function projectMemory(over: Partial<ProjectMemory> = {}): ProjectMemory 
     suggestions: [],
     from_words: [],
     unconfirmed: [],
+    unconfirmed_heard: {},
     preferences: null,
     rules: null,
     rules_changed_at: null,

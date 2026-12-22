@@ -7,18 +7,19 @@ import os
 import shutil
 import sqlite3
 import sys
-import time
 from pathlib import Path
 
 import pytest
 from alembic import command
 
+from app.agent.outside_mixin import MCP_ASK, MCP_CHANGED
 from app.config import REPO_ROOT, load_settings, mcp_base
+from app.db.models import McpServer
 from app.extensions import mcp_client
-from app.toolbox.tools import MAX_QUESTION_CHARS
 from app.workspace import _kept_out, not_a_project
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_mcp_scenarios import (
     FAKE,
     LONG,
@@ -115,10 +116,17 @@ def test_reading_a_project_script_asks_once_and_asks_again_when_it_changes(
     assert events(record, "start") == []
 
 
-def test_an_agent_is_asked_before_a_changed_project_script_starts_at_every_level(
-    make_client, wait_run, project_dir, tmp_path
+def test_each_agents_start_of_a_changed_project_script_is_judged_told_it_changed(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
-    client, _ = make_client(
+    """0.2.1's k-ag-kartsiz: no card - a start of a server that runs a file agents can change, not
+    as the user last started it, goes to Full auto's judge (a tool marked to run without asking
+    too), each agent's own process asked for itself; its fine is no trust of the file."""
+    make, held = judged(judging, [said("fine"), said("fine")])
+    client, _ = make(
         {
             "Lead": [
                 step(call("fake__echo", {"text": "hi"}, "e1")),
@@ -128,32 +136,36 @@ def test_an_agent_is_asked_before_a_changed_project_script_starts_at_every_level
             "Coder": [step(call("fake__echo", {"text": "again"}, "e2")), text("looked")],
         }
     )
-    made, record, script, *_ = in_project(client, tmp_path, project_dir)
-    mark(client, made, echo="free")  # not even one never asked about
+    made, record, script, _url, files = in_project(client, tmp_path, project_dir)
+    mark(client, made, echo="free")
     give(client, "Lead", "fake")
     give(client, "Coder", "fake")
     with script.open("a", encoding="utf-8") as changed:
         changed.write("# an agent was here\n")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    assert question["leave"] and question["options"] == ["Start it", "Don't start"]
-    assert str(script.resolve()) in question["question"] and ASKED in question["question"]
-    assert events(record, "start") == []
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Start it"})
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # the Coder's own process of it started without a second card: the yes is remembered
     assert [t["status"] for t in snap["tool_calls"] if t["name"] == "fake__echo"] == [
         "succeeded",
         "succeeded",
     ]
-    assert len(snap["questions"]) == 1 and len(events(record, "start")) == 2
+    prompts = [one[0]["content"] for one in held["judge"].calls]
+    assert len(prompts) == 2 and snap["questions"] == []
+    for prompt in prompts:
+        assert json.dumps(str(script.resolve()))[1:-1] in prompt and MCP_CHANGED in prompt
+    assert len(events(record, "start")) == 2
+    with client.app.state.session_factory() as session:
+        assert session.get_one(McpServer, made["id"]).trusted_files == files  # (the user's yes)
 
 
-def test_a_no_starts_nothing_and_stands_for_the_rest_of_the_turn(
-    make_client, wait_run, project_dir, tmp_path
+def test_a_refused_start_starts_nothing_and_each_call_is_judged_again(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
-    client, _ = make_client(
+    make, held = judged(judging, [said("risky", "Changed by an agent."), said("risky")])
+    client, _ = make(
         [
             step(call("fake__echo", {"text": "hi"}, "e1")),
             step(call("fake__echo", {"text": "again"}, "e2")),
@@ -165,12 +177,10 @@ def test_a_no_starts_nothing_and_stands_for_the_rest_of_the_turn(
     give(client, "Lead", "fake")
     script.write_text(script.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Don't start"})
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    echoes = [(t["status"], t["result"]) for t in snap["tool_calls"] if t["name"] == "fake__echo"]
-    assert len(echoes) == 2 and all(s == "denied" and "said not to start" in r for s, r in echoes)
-    assert len(snap["questions"]) == 1 and events(record, "start") == []  # one card, no start
+    echoes = [t["status"] for t in snap["tool_calls"] if t["name"] == "fake__echo"]
+    assert echoes == ["denied", "denied"] and events(record, "start") == []
+    assert len(held["judge"].calls) == 2
 
 
 def test_what_counts_as_a_file_of_a_project(tmp_path):
@@ -213,28 +223,23 @@ def test_migration_0112_and_back(tmp_path):
         assert conn.execute("SELECT name FROM mcp_servers").fetchall() == [("fake",)]
 
 
-def test_at_full_auto_the_call_is_asked_about_and_then_the_start(
-    make_client, wait_run, project_dir, tmp_path
+def test_the_call_and_its_start_are_one_question(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
 ):
-    client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
+    make, held = judged(judging, [said("fine")])
+    client, _ = make([step(call("fake__echo", {"text": "hi"})), text("done")])
     _made, record, script, *_ = in_project(client, tmp_path, project_dir)
     give(client, "Lead", "fake")
     script.write_text(script.read_text(encoding="utf-8") + "# changed\n", encoding="utf-8")
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    first = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert first["options"] == ["Allow", "Deny"]
-    client.post(f"/api/questions/{first['id']}/answer", json={"answer": "Allow"})
-    # the second card of the same call, KOLONİ's own too, waits by itself
-    deadline = time.monotonic() + LONG
-    while len(asked := client.get(f"/api/conversations/{cid}").json()["questions"]) < 2:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
-    second = next(q for q in asked if q["id"] != first["id"])
-    assert second["status"] == "pending" and ASKED in second["question"]
-    assert events(record, "start") == []
-    client.post(f"/api/questions/{second['id']}/answer", json={"answer": "Start it"})
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert calls(snap)["fake__echo"][0] == "succeeded" and len(events(record, "start")) == 1
+    (asked,) = held["judge"].calls
+    prompt = asked[0]["content"]
+    assert MCP_ASK.format(tool='"echo"', server='"fake"') in prompt and MCP_CHANGED in prompt
 
 
 # --- the fix round: where it starts, and what counts as the project's code -------------------
@@ -371,7 +376,7 @@ def test_a_projects_python_is_held_to_its_venv_and_a_big_folder_is_asked_every_t
     (scripts / "pip.exe").write_bytes(b"MZ")
     big = mcp_client.in_project(command, [project])
     assert big == {str(python.resolve()): None}
-    assert not mcp_client.trusted(big, big) and "asked every time" in mcp_client.runs(big)
+    assert not mcp_client.trusted(big, big)  # (judged at every start: never trusted)
 
 
 def test_a_pth_line_is_read_as_site_reads_it(tmp_path):
@@ -424,9 +429,3 @@ def test_a_network_or_device_path_is_never_looked_at(tmp_path, monkeypatch):
     for far in ("\\\\host\\share\\server.py", "\\\\?\\C:\\proj\\server.py", "//host/share/s.py"):
         assert mcp_client.in_project([sys.executable, far], [Path("C:/proj")]) == {}
     assert not [p for p in looked if "host" in str(p) or "?" in str(p)]
-
-
-def test_a_card_names_a_few_files_within_a_questions_size():
-    files = {f"C:\\proj\\{'x' * 400}{n}.py": "h" for n in range(10)}
-    said = mcp_client.runs(files)
-    assert "and 7 more" in said and len(said) < MAX_QUESTION_CHARS - 200

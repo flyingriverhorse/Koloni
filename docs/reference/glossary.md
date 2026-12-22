@@ -21,9 +21,9 @@ KOLONİ's own words, as they appear on screen.
   themselves, not only you.
 
 **Always run**
-: Until 0.2.1, a button on a command's card that kept a rule for that chat. No new rule is made now; a narrow rule
-  kept from before still lets its very line by unjudged, and is removed on the Project page. See [Permission
-  levels](../use/permissions.md#what-a-rule-never-covers).
+: Until 0.2.1, a button on a command's card that kept a rule for that chat. The button and the rules are gone: a
+  command one covered is read like any other. See [Permission levels](../use/permissions.md#what-a-rule-never-covers).
+  (A page's scripts' **Always run in this chat** is another thing: see [Workspace](../use/workspace.md).)
 
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
@@ -69,8 +69,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Card**
 : A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
-  are cards for file changes that ask, web requests that send data, secret files, opening a sub-agent, plans and
-  more - never for a command since 0.2.1 ([Permission levels](../use/permissions.md#the-cards)).
+  are cards for a CLI's file changes and secret files, plans and more - never for a command, opening a sub-agent, a
+  web request, an MCP tool, a site's page or a skill an agent adds since 0.2.1
+  ([Permission levels](../use/permissions.md#the-cards)).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -135,7 +136,8 @@ KOLONİ's own words, as they appear on screen.
 
 **MCP server**
 : A program on your machine that gives agents more tools. You add it on the Tools page, under
-  **Servers**. Each tool asks before it runs unless you say otherwise.
+  **Servers**. Full auto's judge looks at each tool's call first unless you trust the server and mark the tool
+  **Runs without asking** (no card since 0.2.1).
 
 **Measure command**
 : A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
@@ -176,8 +178,14 @@ KOLONİ's own words, as they appear on screen.
   `package.json`), with its language and test command.
 
 **Permission level**
-: What agents may do without asking: **Full auto**, the one level since 0.2.1.
+: What agents may do without asking, per chat: **Full auto**, the default, or **Full access** above it.
   See [Permission levels](../use/permissions.md).
+
+**Full access**
+: The level above Full auto (0.2.1), picked per chat: no judge, no card, no push question, KOLONİ's file tools open
+  everywhere but KOLONİ's own data and records. It holds for an answer you start; one
+  that wakes by itself goes at Full auto. Not offered while KOLONİ runs as
+  administrator (root). See [Full access](../use/permissions.md#full-access).
 
 **Plain chat**
 : A chat with no folder ("No folder · a plain chat"). It is only talk: no files and no commands.
@@ -196,7 +204,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Project page**
 : A project's own page, in a window over the chat, opened by ⚙ beside the folder button, the Chats page or
-  Ctrl+K's **Project**: what truly belongs to that project - where its commands run, its map, tests and git, what a new
+  Ctrl+K's **Project**: what truly belongs to that project - the secrets its commands may see, its map, tests and git, what a new
   chat in it starts with, and Delete project. See [The Project page](../use/project-page.md).
 
 **Provider**
@@ -207,6 +215,15 @@ KOLONİ's own words, as they appear on screen.
 : A tool (`read_page`) that reads one web page for a question: a CLI reads it and gives back what it made
   of the page for that question, framed as data. Every role with **Web requests** has it. See
   [Reading a page](../tools/built-in.md#reading-a-page).
+
+**Reads like orders**
+: What KOLONİ's short list of phrases finds in text that may try to steer a model ("ignore previous
+  instructions", a turn marker, a mark nobody sees). In front of the judges it refuses: a preference the
+  Orchestrator would suggest, a read outside the project whose path or pattern reads so; a command's
+  words are told to Full auto's judge as a fact. Elsewhere it
+  only marks (since 0.2.1): an agent's note, To-do task or notebook line is kept, says so on its row, and
+  is handed to a model after KOLONİ's note to treat it as data. See the
+  [security model](../security/model.md#outside-content).
 
 **Ready for you**
 : The panel and page that list everything waiting for your word in the open project (every project's in a
@@ -252,7 +269,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Skill**
 : A folder with a `SKILL.md` and its files, in the form Claude Code reads. You add skills on the
-  Tools page and give them to roles.
+  Tools page and give them to roles; one an agent adds goes to Full auto's judge first (0.2.1).
 
 **Stop everything**
 : The button in the top bar that stops every answer and agent in every chat and holds what starts by
@@ -270,7 +287,7 @@ KOLONİ's own words, as they appear on screen.
 : An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
   opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
   itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
-  next answer.
+  next answer. Nothing asks you before one opens (0.2.1): its window's Details say its model and who picked it.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its
@@ -278,7 +295,7 @@ KOLONİ's own words, as they appear on screen.
   the rest said, to copy by hand - no side to choose, no file to pick, no commit step after it). The
   Orchestrator does it with `take_in` when it judges
   the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
-  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change
+  the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A file holding a secret KOLONİ knows, a clash with your own change
   and a steering file (but an instruction file or one under `.github/`) always wait for your click; a root lockfile goes
   in, its fact told. `take_in` can also send the work as a pull request or discard it (0.2.1: its `way`) - a discard
   keeps the branch in git and removes only its worktree folder. No test of KOLONİ's runs before it: the agent's

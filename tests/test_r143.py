@@ -12,7 +12,6 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import judge_on
 from tests.test_agent_commands import cmd
 from tests.test_agent_talk import message
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, write
 from tests.test_full_auto_judge import said
@@ -40,10 +39,7 @@ def test_a_command_judged_fine_in_a_continued_turn_runs(make_client, wait_run, p
         executor=executor,
     )
     judge = judge_on(client, [said("fine", "The user asked to clean the build.")])
-    cid, run_id = begin(client, project_dir, spawn_approval="always")
-    snap = wait_status(client, cid, "waiting_approval")
-    kid = snap["agents"][1]
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "exited" and len(judge.calls) == 1
     assert snap["runs"][0]["status"] == "completed"
@@ -203,7 +199,7 @@ def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, projec
             "Docs writer": [step(write("b.md", "b\n", id="w2")), text("written")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     gate.wait_partial()
     runner = client.app.state.runner
     lead = next(c for c in runner._ctxs.values() if c.name == "Lead")

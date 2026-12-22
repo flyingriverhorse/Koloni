@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api/client'
+import { useCallback, useState } from 'react'
 import type { Run, View } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { fileName, viewsStamp } from '../views/views'
+import { fileName, useViewList } from '../views/views'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 import type { SharedData, SharedRow } from './sharedColumn'
 
@@ -15,27 +14,26 @@ export const FOLDED = 3
 export const isOutput = (view: View) =>
   view.agent_id !== null && MADE.has(view.kind) && !view.path.startsWith('.koloni/browser/')
 
-/**
- * The conversation's outputs, read again as the Workspace's list is (`useViews`): when a change is made or decided, or a file shown.
- * shortcut: a second reader of the same list, beside the chat's; share one if the two GETs a change are felt.
- */
+/** Only agents' outputs, from the same live list the Workspace shows. */
 export function useOutputs(state: ConvState | null): View[] {
-  const cid = state?.conversation.id ?? null
-  const folder = Boolean(state?.conversation.project_id)
-  const stamp = state ? viewsStamp(state) : ''
-  const [read, setRead] = useState<{ cid: string; views: View[] } | null>(null)
-  useEffect(() => {
-    if (!cid || !folder) return // (a chat with no folder has no file to show)
-    let live = true
-    api
-      .get<View[]>(`/conversations/${cid}/views`)
-      .then(views => live && Array.isArray(views) && setRead({ cid, views: views.filter(isOutput) }))
-      .catch(() => {}) // (as it was; read again at the next change)
-    return () => {
-      live = false
-    }
-  }, [cid, folder, stamp])
-  return read?.cid === cid ? read.views : NONE
+  const cid = state?.conversation.id
+  const projectId = state?.conversation.project_id
+  const [read, setRead] = useState<{ cid: string; projectId: string; views: View[] } | null>(null)
+  const receive = useCallback(
+    (listed: View[]) => {
+      if (!cid || !projectId) return
+      const views = listed.filter(isOutput)
+      // An unchanged Workspace poll must not lay out the graph again.
+      setRead(was =>
+        was?.cid === cid && was.projectId === projectId && JSON.stringify(was.views) === JSON.stringify(views)
+          ? was
+          : { cid, projectId, views },
+      )
+    },
+    [cid, projectId],
+  )
+  useViewList(projectId ? state : null, 'canvas', receive)
+  return read && read.cid === cid && read.projectId === projectId ? read.views : NONE
 }
 
 // (One empty list: a new one each time would be a new graph each time.)

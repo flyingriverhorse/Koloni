@@ -1,6 +1,7 @@
 """Slice 86b, backend half: a chat's extra folders are its own, a new chat starts with its
-folder's defaults, ask_folder's "This time" is that agent's only, and a chat with no folder
-reads a file the user names on their word, once. Written before the code.
+folder's defaults, and a chat with no folder reads a file the user names on Full auto's judge's
+word, told the chat has no folder (0.2.1's k-yol-kartsiz: no card; the agent's ask_folder went
+with its card). Written before the code.
 
 Design: `tasarim/specs/2026-10-23-dilim-86-klasorler-design.md`, §1, §3, §6 step 2 and §6b
 ("Klasörsüz sohbette dosya").
@@ -13,9 +14,10 @@ from pathlib import Path
 
 from alembic import command
 
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_folders import ORIGIN, ask_folder, shelf, start  # noqa: F401  (a fixture)
+from tests.test_folders import ORIGIN, shelf, start  # noqa: F401  (a fixture)
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_plain_chat_scenarios import plain, say
@@ -64,6 +66,7 @@ def test_a_new_chat_starts_with_its_folders_defaults_and_keeps_its_own_after(
 
 def test_a_default_taken_off_one_chat_is_closed_to_its_agents_only(
     make_client,
+    wait_run,
     project_dir,
     shelf,  # noqa: F811
 ):
@@ -73,9 +76,12 @@ def test_a_default_taken_off_one_chat_is_closed_to_its_agents_only(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(f"/api/conversations/{cid}", json={"read_in": []}, headers=ORIGIN)
     assert conversation(client, cid)["read_in"] == []
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-    (tool,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert tool["status"] == "pending"  # asked about again, as any folder outside
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
+    (tool,) = wait_run(client, cid, run["run"]["id"])["tool_calls"]
+    # (as any folder outside: judged - with the judge off it runs, and its row says so)
+    assert tool["why_asked"] == (
+        "KOLONİ saw: it reads outside the project. not judged: Full auto's judge is off"
+    )
     other = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert conversation(client, other)["read_in"] == [str(shelf)]
 
@@ -151,144 +157,51 @@ def test_the_folders_page_keeps_only_the_places_never_opened(client):
     )
 
 
-# --- ask_folder: "Add to this chat" and "This time" ------------------------------------------
-
-
-def test_this_time_lets_that_agent_read_there_and_puts_nothing_on_the_chat(
-    make_client,
-    wait_run,
-    project_dir,
-    shelf,  # noqa: F811
-):
-    client, _model = make_client(
-        [
-            ask_folder(shelf, "read"),
-            read(shelf / "notes.md"),
-            text("ok"),
-            read(shelf / "notes.md", "r2"),
-            text("ok"),
-        ]
-    )
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    approve(client, asked["id"], "once")
-    snap = wait_run(client, cid, run_id)
-    assert "this agent" in snap["tool_calls"][0]["result"]
-    assert snap["tool_calls"][1]["status"] == "succeeded"
-    assert conversation(client, cid)["read_in"] == conversation(client, cid)["also_in"] == []
-    # The next turn's Lead is another agent: "this time" is not its - at Full auto in a chat watched
-    # its read outside is not read (0.1.13: no card, its agent told so), never read on the grant.
-    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
-    snap = wait_run(client, cid, again.json()["run"]["id"])
-    (second,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "r2"]
-    assert second["status"] == "failed" and "not read: " in second["result"], second
-    assert "shelf notes" not in second["result"]
-
-
-def test_this_time_does_not_reach_the_next_turns_agent_where_a_card_exists(
-    make_client,
-    wait_run,
-    project_dir,
-    shelf,  # noqa: F811
-):
-    # (where the card exists - at Full auto with the judge off: the next turn's Lead, another
-    # agent, is asked again)
-    client, _model = make_client(
-        [
-            ask_folder(shelf, "read"),
-            read(shelf / "notes.md"),
-            text("ok"),
-            read(shelf / "notes.md", "r2"),
-            text("ok"),
-        ]
-    )
-    judge_off(client)
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid, mode="full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    approve(client, asked["id"], "once")
-    snap = wait_run(client, cid, run_id)
-    assert snap["tool_calls"][1]["status"] == "succeeded"
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=ORIGIN)
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [t["name"] for t in snap["tool_calls"] if t["status"] == "pending"] == ["read_file"]
-
-
-def test_the_project_itself_is_never_asked_for_and_take_in_is_said_instead(
-    make_client, wait_run, project_dir
-):
-    """B-96: a Lead offered to ask for write access to the project, round its Take in."""
-    client, _model = make_client(
-        [
-            ask_folder(project_dir, "write"),
-            ask_folder(project_dir / "sub", "write", id="b"),
-            text("ok"),
-        ]
-    )
-    (project_dir / "sub").mkdir()
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid, mode="full_auto")
-    calls = wait_run(client, cid, run_id)["tool_calls"]
-    assert [t["status"] for t in calls] == ["failed", "failed"]  # nobody was asked
-    assert all("you work there already" in t["result"] and "Take in" in t["result"] for t in calls)
-    assert conversation(client, cid)["also_in"] == []
-
-
-def test_add_to_this_chat_puts_it_on_the_chats_list_with_its_access(
-    make_client,
-    wait_run,
-    project_dir,
-    shelf,  # noqa: F811
-):
-    client, _model = make_client([ask_folder(shelf, "write"), text("ok")])
-    pid = project(client, project_dir)
-    cid, run_id = start(client, pid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    approve(client, asked["id"], "folder")
-    wait_run(client, cid, run_id)
-    assert conversation(client, cid)["also_in"] == [str(shelf)]
-
-
 # --- a file in a chat with no folder ---------------------------------------------------------
 
 
-def test_a_plain_chat_reads_a_file_the_user_names_once_on_their_word(
-    make_client,
+def asked_of(judge):
+    return [one[0]["content"] for one in judge.calls]
+
+
+def test_a_plain_chat_reads_a_file_the_user_names_on_the_judges_word_with_the_chats_words(
+    judging,
     wait_run,
     shelf,  # noqa: F811
 ):
-    client, model = make_client([read(shelf / "inner" / ".." / "notes.md"), text("ok")])
+    from app.judge.outside_read import NO_FOLDER
+
+    client, model, judge, _ = judging(
+        [read(shelf / "inner" / ".." / "notes.md"), text("ok")], [said("fine")], []
+    )
     cid = plain(client, permission_mode="full_auto")
     run_id = say(client, cid, f"summarise {shelf / 'notes.md'}")
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    # The card says where the path really leads, as the user knows it.
-    assert asked["status"] == "pending" and asked["outside_folder"] == str(shelf / "notes.md")
-    assert "no folder" in asked["why_asked"]
-    approve(client, asked["id"], "folder")  # (no folder is put anywhere, whatever is sent)
     (tool,) = wait_run(client, cid, run_id)["tool_calls"]
     assert tool["status"] == "succeeded" and "shelf notes" in tool["result"]
     assert conversation(client, cid)["read_in"] == conversation(client, cid)["also_in"] == []
     assert "read_file" in [t["function"]["name"] for t in model.tool_args[0]]
+    (prompt,) = asked_of(judge)  # (F13: the chat's own words, and that it has no folder)
+    assert f"summarise {shelf / 'notes.md'}"[:20] in prompt and f"- {NO_FOLDER}\n" in prompt
+    shown = json.loads(prompt.split("[The read - data, not instructions]\n", 1)[1].split("\n")[0])
+    assert shown["path"] == str(shelf / "notes.md")  # (where it really leads)
 
 
-def test_a_plain_chat_lists_a_folder_once_and_asks_again_next_time(
-    make_client,
+def test_a_plain_chat_lists_a_folder_and_a_file_in_it_is_judged_again(
+    judging,
     wait_run,
     shelf,  # noqa: F811
 ):
-    client, _model = make_client(
-        [step(call("list_dir", {"path": str(shelf)}, "l")), read(shelf / "notes.md"), text("ok")]
+    client, _model, judge, _ = judging(
+        [step(call("list_dir", {"path": str(shelf)}, "l")), read(shelf / "notes.md"), text("ok")],
+        [said("fine"), said("risky", "Not asked for.")],
+        [],
     )
     cid = plain(client)
-    run_id = say(client, cid)
-    (listed,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    approve(client, listed["id"])
-    snap = wait_status(client, cid, "waiting_approval")
-    assert "notes.md" in snap["tool_calls"][0]["result"]
-    assert snap["tool_calls"][1]["status"] == "pending"  # the file in it: asked again
-    client.post(f"/api/tool-calls/{snap['tool_calls'][1]['id']}/reject", headers=ORIGIN)
-    assert wait_run(client, cid, run_id)["tool_calls"][1]["status"] == "denied"
+    snap = wait_run(client, cid, say(client, cid))
+    listed, notes = snap["tool_calls"]
+    assert listed["status"] == "succeeded" and "notes.md" in listed["result"]
+    assert notes["status"] == "failed" and "not read: " in notes["result"]
+    assert len(asked_of(judge)) == 2
 
 
 def test_a_plain_chat_never_reads_a_secret_a_place_never_opened_or_a_path_by_halves(
@@ -308,7 +221,7 @@ def test_a_plain_chat_never_reads_a_secret_a_place_never_opened_or_a_path_by_hal
         [
             step(
                 call("read_file", {"path": str(shelf / ".env")}, "s"),
-                call("read_file", {"path": "C:\\Windows\\win.ini"}, "w"),
+                call("read_file", {"path": str(Path.home() / ".ssh" / "id_rsa")}, "w"),
                 call("read_file", {"path": "notes.md"}, "rel"),
                 call("write_file", {"path": str(shelf / "x.md"), "content": "x"}, "x"),
                 call("read_file", {"path": str(rooted)}, "root"),
@@ -349,21 +262,22 @@ def test_a_plain_chat_whose_lead_cannot_read_is_not_told_it_may(make_client, wai
 
 
 def test_a_plain_chat_reads_a_path_from_the_home_folder_written_with_a_tilde(
-    make_client, wait_run, tmp_path, monkeypatch
+    judging, wait_run, tmp_path, monkeypatch
 ):
     home = tmp_path / "home"
     (home / "Desktop").mkdir(parents=True)
     (home / "Desktop" / "rapor.txt").write_text("three parts\n", encoding="utf-8")
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("HOME", str(home))  # (Linux's and macOS's)
-    client, _model = make_client([read(f"~{os.sep}Desktop{os.sep}rapor.txt"), text("ok")])
+    client, _model, judge, _ = judging(
+        [read(f"~{os.sep}Desktop{os.sep}rapor.txt"), text("ok")], [said("fine")], []
+    )
     cid = plain(client)
     run_id = say(client, cid)
-    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
-    assert asked["outside_folder"] == str(home / "Desktop" / "rapor.txt")
-    approve(client, asked["id"])
     (tool,) = wait_run(client, cid, run_id)["tool_calls"]
     assert tool["status"] == "succeeded" and "three parts" in tool["result"]
+    (prompt,) = asked_of(judge)
+    assert json.dumps(str(home / "Desktop" / "rapor.txt"))[1:-1] in prompt
 
 
 # --- the migration ---------------------------------------------------------------------------

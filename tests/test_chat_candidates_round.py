@@ -228,35 +228,6 @@ def test_the_users_stop_in_an_evolve_opens_no_next_round(make_client, wait_run, 
         gates[1].release()
 
 
-def test_a_candidate_declined_on_its_card_leaves_the_order_whole(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [opened(2), text("asked"), text("one back"), text("more")],
-            "Coder": [step(write("a.py", "x" * 7, id="w")), text("built")],
-            "Coder 2": [step(write("a.py", "x" * 9, id="w")), text("built")],
-        }
-    )
-    cid = chat(client, project_dir)
-    done = client.patch(f"/api/conversations/{cid}", json={"spawn_approval": "always"}, headers=OWN)
-    assert done.status_code == 200, done.text
-    send(client, cid, most=2)
-
-    def proposed():
-        snap = client.get(f"/api/conversations/{cid}").json()
-        return [a for a in snap["agents"] if a["depth"] and a["status"] == "proposed"]
-
-    until_true(lambda: len(proposed()) == 2, 30)
-    first, second = sorted(proposed(), key=lambda a: a["name"])
-    assert client.post(f"/api/agents/{first['id']}/reject", headers=OWN).status_code == 200
-    assert client.post(f"/api/agents/{second['id']}/approve", headers=OWN).status_code == 200
-    until_true(lambda: ORDER_OF_2 in lines(client, cid), 60)
-    said_ = lines(client, cid)
-    assert "Coder ended before its work was done: it is not measured." in said_, said_
-    assert "KOLONİ measured Coder 2's work on its branch: score 9" in said_, said_
-
-
 def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_dir):
     gates = [Gate(), Gate()]
     reader = call("spawn_agent", {"role": "reader", "task": "read a.py", "background": True}, "r")

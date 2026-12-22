@@ -66,22 +66,18 @@ word does, while it waits for its agents.
 
 A sub-agent's question goes to the Orchestrator; it reaches you only where the Orchestrator asks
 you itself ([Answering for you](../automation/answering-for-you.md#your-agents-questions)).
-A question that waits for you - the Orchestrator's question card, a folder an agent asks for, a secret, or the card
-of a file or folder it reads outside the project - waits however
-long you take, also where its CLI finishes or gives up on the call first (Codex did, minutes
+A question that waits for you - the Orchestrator's question card, or the card of a secret an agent asks for -
+stays, also where its CLI finishes or gives up on the call first (Codex did, minutes
 after asking). The work waits with it: until you answer, the agent that asked only reads - files,
 notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
 runs no command or check, opens no other agent, asks no model
 and asks nothing more - and is not started again; then it is started again with your answer and
-goes on. Only **Stop**, the agent's own work ending (it failed, say) or a restart of KOLONİ
+goes on. (A secret's card waits however long you take, the Orchestrator's question as long as Settings' [When you're
+away](../automation/answering-for-you.md#when-you-are-not-at-the-screen) says: then it goes on without your answer.) Else
+only **Stop**, the agent's own work ending (it failed, say) or a restart of KOLONİ
 closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
 was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
 question as your yes.
-
-The card of a page an agent reads or a search it makes waits for you the same way: where the agent's CLI
-gives up on the call meanwhile, the card stays, the agent is told to wait for your answer, and once you
-give it the read is made and its result reaches the agent
-([Reading a page](../tools/built-in.md#reading-a-page)).
 
 ### What came of a word sent to a CLI at work { #what-came-of-a-word-sent-into-a-clis-turn }
 
@@ -139,26 +135,21 @@ Claude Code session does:
   what can be undone: take the work in unless you said you want to look first (`take_in`, with the
   clause and test facts as for any answer), send the agent on, open the next agent, run the tests, write a note,
   and say plainly what came back. It is never your word: keeping a preference or raising the permission
-  level is yours alone. A push or a pull request goes in it only on the words of **your message that
-  started it**, read as in your own answer - at Full auto, with a judge model measured for it, a sentence
-  you typed asking for it ("…and push it when the tests pass": the project's own check must have passed),
-  and anything you said later in the chat against it ("Don't push yet.") stops it. "…and push it when you
-  are done" covers the branch that message's answer began on, as it then is, once; any other branch -
-  also one made since -, main, a force push, a tag, a delete or another remote only where that sentence
-  names it. A later message of yours that asks for a push is that message's own, never this chain's. The
+  level is yours alone, and in a [Full access](permissions.md#full-access) chat it goes at Full auto. A push or a pull request goes in it only on the words of **your message that
+  started it**, read as in your own answer, by the same [push question](permissions.md#two-keys-for-a-push): a
+  sentence you typed there asking for it ("…and push it when the tests pass" - the Orchestrator runs the tests
+  first), and anything you said later in the chat against it ("Don't push yet.") can take it back. Main, a force
+  push, a tag, a delete or another remote needs its name in that sentence. A later message of yours that asks for a push is that message's own, never this chain's. The
   decision log then says *Pushed … (in an answer nobody typed for) - on KOLONİ's judge's reading - it quoted: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
-- **A woken answer's card waits for you, as in any answer.** A tool of
-  an MCP server on the Tools page you did not mark "Runs without asking", a file change, a web request: each is a card (a
-  command never is: Full auto's judge looks at it), and the answer
-  waits on it as an answer you started does, however long. **Approve** runs it and the answer goes on;
-  **Reject** is the ordinary no. A push is never run unasked: only the words of
-  your message that started the chain (above), send it. A report that comes while the answer waits is not
+- **A woken answer's card waits for you, as in any answer.** What cards there are is the same - a CLI run **Native**'s own
+  tools, a secret asked for ([What still waits on a card](permissions.md#the-cards)); a command, a web request, an MCP tool
+  and KOLONİ's own file tools go to Full auto's judge - and the answer waits on such a card as an answer you started does,
+  however long. A report that comes while the answer waits is not
   lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into
-  the waiting answer as into any answer. Each push asked in a woken answer is still put to the judge model
-  - two small requests - and only the token limit bounds how often. An agent's own card holds that agent
-  alone.
+  the waiting answer as into any answer. Each push asked in a woken answer is put to the
+  judge model, one small request. An agent's own card holds that agent alone.
 - An answer at work reads a report at its next step; reports that come together wake one answer; your own
   message goes first and reads the report itself.
 - An agent that works on can write to the Orchestrator ("give me the diff") as it would to any agent.
@@ -178,8 +169,8 @@ Claude Code session does:
   said."). Where the account has credits that carry its turns on (Codex says so), the woken answer runs on
   them as your own messages do. After a restart
   nothing wakes by itself: the line over the message box says how many reports wait for your next message.
-  A command a woken answer was waiting on when KOLONİ closed reads "rejected" after the restart and its
-  **Approve** is refused - nothing of it runs by itself: ask for it again in your next message.
+  A card a woken answer was waiting on when KOLONİ closed is closed with it - nothing of it runs by itself: ask for it
+  again in your next message.
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
   session per agent, the default; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
@@ -211,9 +202,9 @@ Claude Code session does:
 - An agent that works in the project itself (git holds no branch for it: no repository, a detached HEAD,
   a path too long for a git worktree, …; or a Reviewer the Orchestrator opens, which looks at the work
   there with commands of its own) is waited for - that is known before the Orchestrator hears it
-  began, and "started" says it. One whose card waited for your yes until the answer was over, and that
-  then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
-  stopped before its first write, and its row says why.
+  began, and "started" says it. One whose
+  branch or copy could not be made once the answer was over never writes in the project while nobody waits for it:
+  it is stopped before its first write, and its row says why.
 - What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
   are waited for in it; the work of the plan you approve is not), an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
@@ -227,7 +218,8 @@ tokens count to its role's token limit.
 The Orchestrator can also run a command in the background (`run_command` with `background`): it goes
 on, reads the command's output with `command_output`, stops it with `stop_command`, and is told when it
 ends. Once a command has ended, `command_output` still reads what it printed, until the answer ends.
-At most as many run at once as the chat lets agents work at once. The answer's end stops them.
+There is no count of them: a command the gate reads as ordinary starts without a judge call, so several can run at
+once. The answer's end, Stop, `stop_command` and a **Longest command** you set end them.
 
 It is told to start a command it expects to run long - a whole test suite, a build - this way, and to stop one
 that prints nothing or waits for input. Since 0.1.11 it can ask to hear of a silence (`quiet_minutes`, 1 to 1440):
@@ -315,8 +307,7 @@ something that waits for you, one line sits over the chat, under its tabs:
 
 > 3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD
 
-- **agents at work**: those working, waiting for their own agents, for a place or for a file. One that
-  waits for your yes to start is a card, counted with what waits for you.
+- **agents at work**: those working, waiting for their own agents, for a place or for a file.
 - **step 3 of 6**: the step of the Orchestrator's plan after those done (see `update_plan` below), there
   only while it shows one.
 - **waits for you**: the cards of this chat that wait for your word, as the canvas counts them.
@@ -344,16 +335,14 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   earlier answer, "2 at work in this chat:", then a line each,
   "- Coder (Coder role): running since 14:02 (3 min), in the background; waits for: its command
   "pytest -q", running since 14:03; last said: "Reading the tests…"". An agent's last words are cut at
-  300 characters and marked where they read like orders; one that waits for your yes "waits for the
-  user's yes", one that waits for a place "waits for a place". A CLI Orchestrator has it too.
+  300 characters and marked where they read like orders; one that waits for a place "waits for a place". A CLI Orchestrator has it too.
   Only where it holds (0.1.11), a line ends with what KOLONİ counts the agent repeating
   ("; repeating: …", until its work changes something) and how long nothing of its work moved
   ("; nothing moved for 6 min"): see
   [What the Orchestrator sees at any time](../agents/step-limits.md#what-the-orchestrator-sees-before-that).
   **What it waits for** comes from KOLONİ's records alone, never guessed: a card for you (its change, named), an answer to its question or on one of KOLONİ's cards, its command running and
   since when, another agent (the one that holds a file it wants, or its own agents at work), a place
-  (at its provider, "1 of 1 at work there", or among the agents at work), your yes to open it - or
-  "unknown" where the records say nothing. **At work on this message**, over the chat, says it too:
+  (at its provider, "1 of 1 at work there", or among the agents at work) - or "unknown" where the records say nothing. **At work on this message**, over the chat, says it too:
   "Coder · working · since 14:02 · waits for its command "pytest -q", running since 14:03" (nothing
   where the records say nothing).
 - **update_plan** - the Orchestrator of an API model shows you its plan: its steps, each pending, in

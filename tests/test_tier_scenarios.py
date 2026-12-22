@@ -78,7 +78,7 @@ def test_a_role_with_a_tier_runs_on_the_model_of_that_tier(team, wait_run, proje
     client, default, fast = team([step(spawn("Reviewer")), text("done")], [text("looked")])
     tiered(team, client)
     role_tier(client, "Reviewer", "balanced")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     reviewer = snap["agents"][1]
     # the user's own setting, not a pick of the agent's: nothing to ask about, no reason
@@ -111,7 +111,7 @@ def test_a_roles_own_model_comes_before_its_tier(team, wait_run, project_dir):  
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["provider_name"] == "Fast"
     assert ("Fast", "quick") in team.asked and ("Fast", "deep") not in team.asked
@@ -121,7 +121,7 @@ def test_a_tier_nobody_gave_a_model_changes_nothing(team, wait_run, project_dir)
     client, default, fast = team([step(spawn("Reviewer")), text("r"), text("done")])
     client.headers["Origin"] = ORIGIN  # no model has a tier here
     role_tier(client, "Reviewer", "strongest")
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["provider_name"] == "Local" and fast.calls == []
 
@@ -135,7 +135,7 @@ def test_a_hard_job_goes_one_tier_up_with_its_reason(team, wait_run, project_dir
         [step(spawn("Coder", "strongest", WHY)), text("done")], [text("fixed")]
     )
     tiered(team, client)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     coder = snap["agents"][1]
     assert coder["provider_name"] == "Local" and ("Local", "big-model") in team.asked
@@ -152,7 +152,7 @@ def test_a_hard_job_without_a_reason_opens_and_its_row_says_none_was_given(
     agent opens on that tier and its row says no reason was given."""
     client, default, fast = team([step(spawn("Coder", "strongest")), text("done")], [text("ok")])
     tiered(team, client)
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     ((status, _said),) = results(snap)
     coder = snap["agents"][1]
@@ -164,7 +164,7 @@ def test_an_easy_job_at_the_lowest_tier_stays_where_it_is(team, wait_run, projec
     client, default, fast = team([step(spawn("Coder", "fast", WHY)), text("done")], [text("ok")])
     tiered(team, client)
     role_tier(client, "Coder", "fast")
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     coder = snap["agents"][1]
     assert (coder["provider_name"], coder["chosen"]) == ("Fast", False)
@@ -189,7 +189,7 @@ def test_the_opener_of_an_agent_that_could_not_finish_hears_what_is_one_tier_up(
         client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_tokens": 10}).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     ((status, said),) = results(snap)

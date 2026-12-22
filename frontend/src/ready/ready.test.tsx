@@ -12,7 +12,7 @@ import {
   projectMemory,
   question,
   run,
-  webRequest,
+  waitingChange,
 } from '../test-fixtures'
 import { greeting, readyItems } from './ready'
 import { ReadyPage, ReadyPanel } from './ReadyViews'
@@ -48,8 +48,8 @@ const here = convState({
 const other = convState({
   conversation: { ...conversation, id: 'x', title: 'Fix the login' },
   runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-  // (0.2.1: a command never waits on a card - the decision here is a web request's)
-  webRequests: [webRequest('cmd', 'rx', { target: LONG, created_at: '2026-10-05T09:00:00Z' })],
+  // (0.2.1: a command, a web request, a skill never wait on a card - the decision here is a CLI's change)
+  fileChanges: [waitingChange('cmd', 'rx', { path: LONG, created_at: '2026-10-05T09:00:00Z' })],
 })
 
 /** The panel or the page as App draws them, from the store. */
@@ -258,7 +258,6 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
                 tool_calls: [],
                 file_changes: [],
                 commands: [{ ...other.commands[0], status: 'approved' }],
-                allowed_commands: [],
                 agents: [],
                 channel_messages: [],
                 questions: [],
@@ -287,11 +286,11 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
   })
   render(<Shown page />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'chat: “Fix the login”' })).getByRole('button', { name: 'Search once' }),
+    within(screen.getByRole('group', { name: 'chat: “Fix the login”' })).getByRole('button', { name: 'Approve' }),
   )
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
     expect.arrayContaining([
-      expect.stringContaining('/api/web-requests/cmd/approve'),
+      expect.stringContaining('/api/file-changes/cmd/approve'),
       // (its newest turn, not the whole chat: every older turn that still waits comes with it)
       expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
@@ -325,16 +324,15 @@ test('Open chat: a card’s row opens its chat at that card; a To-do row has no 
 })
 
 test('a chat answered here that asks again with the same Board row is read again: the badge says 1, not 0', async () => {
-  let asking = webRequest('cmd', 'rx')
+  let asking = waitingChange('cmd', 'rx')
   const snapshot = () => ({
     conversation: other.conversation,
     messages: [],
     runs: other.runs,
     tool_calls: [],
-    file_changes: [],
+    file_changes: [asking],
     commands: [],
-    web_requests: [asking],
-    allowed_commands: [],
+    web_requests: [],
     agents: [],
     channel_messages: [],
     questions: [],
@@ -378,15 +376,15 @@ test('a chat answered here that asks again with the same Board row is read again
   )
   const ready = screen.getByRole('button', { name: 'Work' })
   expect(ready).toHaveAccessibleDescription('1 waiting')
-  await userEvent.click(screen.getByRole('button', { name: 'Search once' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
   await vi.waitFor(() => expect(ready).not.toHaveAccessibleDescription())
   // It asks again; the next reading of the Board finds the same row.
-  asking = webRequest('cmd2', 'rx')
+  asking = waitingChange('cmd2', 'rx')
   await act(() => useApp.getState().loadReadyChats())
   expect(ready).toHaveAccessibleDescription('1 waiting')
 })
 
-test('opening with 6 waiting chats asks no 40 turns of any but the one whose agent waits to be opened; the badge counts each card', async () => {
+test('opening with 6 waiting chats asks no 40 turns of any (0.2.1: no agent waits to be opened); the badge counts each card', async () => {
   const asked: string[] = []
   // (Each chat's newest turn alone: its older turn that still waits comes with it, as the server sends it.)
   const page = (id: string) => ({
@@ -397,11 +395,10 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
       run(`new-${id}`, 'completed', { conversation_id: id }),
     ],
     tool_calls: [],
-    file_changes: [],
+    file_changes: [waitingChange(`cmd-${id}`, `old-${id}`)],
     commands: [],
-    web_requests: [webRequest(`cmd-${id}`, `old-${id}`)],
-    allowed_commands: [],
-    agents: id === 'w5' ? [agent(`sp-${id}`, 'proposed', { run_id: `new-${id}` })] : [],
+    web_requests: [],
+    agents: [],
     channel_messages: [],
     questions: [],
     discussions: [],
@@ -420,10 +417,10 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
   const row = (id: string) => ({
     conversation_id: id,
     title: `chat ${id}`,
-    merges_pending: id === 'w5' ? 0 : 1,
+    merges_pending: 1,
     turn: null,
     project_id: 'p',
-    agents: id === 'w5' ? [{ id: `sp-${id}`, status: 'proposed', changes_to_approve: 0, questions: 0 }] : [],
+    agents: [],
   })
   const ids = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5']
   useApp.setState({
@@ -434,16 +431,16 @@ test('opening with 6 waiting chats asks no 40 turns of any but the one whose age
     everywhere: { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: ids.map(row) } as never,
   })
   await act(() => useApp.getState().loadReadyChats())
-  expect(asked.filter(url => url.includes('?turns=40'))).toEqual(['/api/conversations/w5?turns=40'])
+  expect(asked.filter(url => url.includes('?turns=40'))).toEqual([])
   expect(asked.filter(url => url.includes('?turns=1')).sort()).toEqual(
-    ids.slice(0, 5).map(id => `/api/conversations/${id}?turns=1`),
+    ids.map(id => `/api/conversations/${id}?turns=1`),
   )
   function Badge() {
     return <span data-testid="count">{useReady().length}</span>
   }
   render(<Badge />)
-  // (each chat's web request to answer, and w5's agent to open: what the 40 turns drew before)
-  expect(screen.getByTestId('count')).toHaveTextContent('7')
+  // (each chat's change to answer)
+  expect(screen.getByTestId('count')).toHaveTextContent('6')
 })
 
 test('Work, the panel and the rail show the open project’s; All projects picked on Chats, or no project open, every one’s', () => {

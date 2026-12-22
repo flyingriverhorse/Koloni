@@ -19,7 +19,7 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConvState } from '../state/applyEvent'
 import { ChipBoard } from './chipPlaces'
@@ -408,7 +408,15 @@ export function CanvasView({
   // is made once it is there (`later`).
   const fitting = useRef(0)
   const later = useRef(0)
-  useEffect(() => () => window.clearTimeout(later.current), [])
+  useLayoutEffect(() => {
+    return () => {
+      window.clearTimeout(later.current)
+      const instance = flow.current
+      flow.current = null
+      // Stop any animated fit before React Flow detaches its viewport and the animation retains the old canvas.
+      if (instance) void instance.setViewport(instance.getViewport())
+    }
+  }, [])
   /**
    * Take the whole turn into view, beside the chat. On the stage at its full width with the
    * chat out of the way that is React Flow's own fit; on one a panel has narrowed the turn is
@@ -427,6 +435,7 @@ export function CanvasView({
     }
     let tries = 0
     const narrowed = () => {
+      if (flow.current !== instance) return
       const [around, bounds] = [stageSize(), turnBounds()]
       if (!around?.width) return
       // Not laid out yet: it was drawn a moment ago.
@@ -954,6 +963,8 @@ export function CanvasView({
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               onInit={instance => {
+                // React Flow may deliver this after the canvas has already closed.
+                if (!container.current) return
                 flow.current = instance
                 // The first fit is the canvas's own, not React Flow's: it leaves out what the chat covers.
                 if (!userMoved.current && !centre.current) requestAnimationFrame(fit)

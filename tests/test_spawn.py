@@ -302,7 +302,6 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
         "spawn_agent",
         "create_role",
         "ask_user",
-        "ask_folder",
         "message_agent",
         "discuss",
         *NOTEBOOK,
@@ -315,15 +314,17 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
 
 
-def test_editing_a_role_does_not_change_an_agent_already_opened(make_client, wait_run, project_dir):
-    client, model = make_client([spawn("Reviewer"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
+def test_editing_a_role_does_not_change_an_agent_already_opened(
+    make_client, wait_run, project_dir, gate
+):
+    client, model = make_client([spawn("Reviewer"), gate.step(text("r")), text("l")])
+    cid, run_id = begin(client, project_dir)
+    gate.wait_partial()  # (the Reviewer is open, at its first step)
     edited = client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*READ, "ask_user"]}
     )
     assert edited.status_code == 200, edited.text
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 200
+    gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["tools"] == REVIEWER
     assert names(model.tool_args[1]) == OFFERED_REVIEWER
@@ -364,7 +365,7 @@ def test_an_agent_s_name_given_as_a_role_points_to_message_agent(
             text("ok"),
         ]
     )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     status, said = snap["tool_calls"][-1]["status"], snap["tool_calls"][-1]["result"]
     assert (
@@ -492,56 +493,20 @@ def test_a_role_with_no_usable_tools_cannot_be_spawned(make_client, wait_run, pr
 # --- approval -----------------------------------------------------------------
 
 
-def test_auto_asks_only_when_it_matters(make_client, wait_run, project_dir):
-    """Ask when it matters asks for a model other than the role's own
-    (test_model_choice_scenarios: the reason for a pick is on its card) and for a move onto a
-    provider paid per token not said yes to in the turn (test_provider_limits_picks,
-    test_tier_order_scenarios); an agent on its role's own model opens unasked, one that can
-    change things too (0.2.0). The card itself, here where every opening is asked (Always ask)."""
-    client, model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    snap = wait_status(client, cid, "waiting_approval")
-    kid = snap["agents"][1]
-    assert kid["status"] == "proposed" and kid["started_at"] is None
-    assert snap["channel_messages"][0]["kind"] == "task"
-    assert len(model.calls) == 1  # the child has not been given to the model
-    approved = client.post(f"/api/agents/{kid['id']}/approve")
-    assert approved.status_code == 200 and approved.json()["status"] != "proposed"
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 409
-    assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
-
+def test_no_card_asks_before_a_sub_agent_opens(make_client, wait_run, project_dir):
+    """The owner, 22 Dec 2026: no card when an agent is opened - on its role's own model or not
+    (test_model_choice_scenarios: a pick's reason is on its record), one that can change things
+    too. A page from before that still answers a card is told so (410)."""
     for role in ("Reviewer", "Coder"):
-        client, _ = make_client([spawn(role), text("r"), text("l")])
-        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
-        kid = wait_run(client, cid, run_id)["agents"][1]
+        client, model = make_client([spawn(role), text("r"), text("l")])
+        cid, run_id = begin(client, project_dir, mode="full_auto")
+        snap = wait_run(client, cid, run_id)
+        kid = snap["agents"][1]
         assert (kid["status"], kid["chosen"]) == ("completed", False), kid
-
-
-def test_always_and_never(make_client, wait_run, project_dir):
-    client, _ = make_client([spawn("Reviewer"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/agents/{kid['id']}/approve")
-    assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
-
-    client, _ = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    assert wait_run(client, cid, run_id)["agents"][1]["status"] == "completed"
-
-
-def test_reject_returns_the_users_decision(make_client, wait_run, project_dir):
-    client, model = make_client([spawn("Coder"), text("understood")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    rejected = client.post(f"/api/agents/{kid['id']}/reject")
-    assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
-    snap = wait_run(client, cid, run_id)
-    assert snap["agents"][1]["status"] == "rejected" and snap["agents"][1]["ended_at"]
-    assert snap["tool_calls"][0]["status"] == "denied"
-    assert "not a tool error" in snap["tool_calls"][0]["result"]
-    assert len(model.calls) == 2  # lead, lead: nothing was run for the child
-    assert [m["kind"] for m in snap["channel_messages"]] == ["task"]
-    assert client.post("/api/agents/nope/approve").status_code == 404
+        assert snap["questions"] == [] and len(model.calls) == 3
+    for word in ("approve", "reject"):
+        gone = client.post(f"/api/agents/{kid['id']}/{word}")
+        assert gone.status_code == 410 and "no card asks" in gone.text, gone.text
 
 
 # --- failure, waiting, stopping ----------------------------------------------
@@ -603,17 +568,12 @@ def test_stop_cancels_the_whole_tree(make_client, wait_run, project_dir, gate):
     assert {t["status"] for t in snap["tool_calls"]} == {"interrupted"}
 
 
-def test_stop_while_a_spawn_waits_for_approval(make_client, wait_run, project_dir):
-    client, _ = make_client([spawn("Coder")])
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["cancelled", "rejected"]
-    assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 409
+def test_child_file_requests_are_judged_as_the_leads(make_client, wait_run, project_dir):
+    # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
+    # .github/AGENTS.md, which steers agents, goes to Full auto's judge as the Lead's does - 0.2.1's
+    # k-yol-kartsiz, no card; on a branch it waits in its worktree for take_in)
+    from tests.judged_helpers import LineJudge, judge_on
 
-
-def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_dir):
     client, _ = make_client(
         [
             spawn("Coder"),
@@ -622,20 +582,15 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
             text("l"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
-    snap = wait_status(client, cid, "waiting_approval")
-    change = snap["file_changes"][0]
-    # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
-    # .github/AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
-    # on a branch it waits in its worktree for take_in: tests/test_copy_scenarios.py)
-    assert snap["agents"][1]["copy"] == {"state": "no_branch"}
-    assert change["status"] == "proposed" and change["agent_id"] == snap["agents"][1]["id"]
-    assert not (project_dir / ".github/AGENTS.md").exists() and snap["merges"] == []
-    client.headers["Origin"] = "http://127.0.0.1:8790"
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
+    judge = judge_on(client, LineJudge(default="fine"))
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
+    assert snap["agents"][1]["copy"] == {"state": "no_branch"}
+    assert judge.asked == ["write_file .github/AGENTS.md"]
+    (change,) = snap["file_changes"]
+    assert change["status"] == "applied" and change["agent_id"] == snap["agents"][1]["id"]
     assert (project_dir / ".github/AGENTS.md").read_bytes() == b"new\n"
-    assert snap["file_changes"][0]["status"] == "applied"
+    assert snap["merges"] == []
 
 
 def test_a_bug_inside_a_child_fails_only_the_child(make_client, wait_run, project_dir):
@@ -838,45 +793,28 @@ def test_a_failed_child_still_says_how_far_it_got(make_client, wait_run, project
     assert "What it said last:\nHalfway there." in model.calls[-1][-1]["content"]
 
 
-def test_a_rejected_sub_agent_does_not_use_up_the_limit(make_client, wait_run, project_dir):
-    client, _ = make_client([spawn("Reviewer"), spawn("Reviewer", id="s2"), text("r"), text("l")])
-    cid, run_id = begin(client, project_dir, spawn_approval="always", spawn_max_agents=1)
-    kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    client.post(f"/api/agents/{kid['id']}/reject")
-    for _ in range(250):
-        agents = client.get(f"/api/conversations/{cid}").json()["agents"]
-        if len(agents) == 3 and agents[2]["status"] == "proposed":
-            break
-        time.sleep(0.02)
-    client.post(f"/api/agents/{agents[2]['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["completed", "rejected", "completed"]
-
-
-def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):
-    # (0.2.0: no git here - the child works in the project itself and its write of .github/AGENTS.md
-    # waits on the change's own card; Stop closes that card and every call. A branch's half work
-    # kept at a Stop: tests/test_copy_scenarios.py)
+def test_stop_while_a_childs_card_waits_settles_everything(make_client, wait_run, project_dir):
+    # (0.2.0: no git here - the child works in the project itself; its card - a secret asked for by
+    # its name, since a file tool's write waits on none (0.2.1's k-yol-kartsiz) - closes at a Stop,
+    # and every call with it)
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("write_file", {"path": ".github/AGENTS.md", "content": "new\n"})),
-            text("written"),
+            step(call("ask_secret", {"name": "API_KEY", "why": "the tests"})),
+            text("given"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
-    assert snap["file_changes"][0]["status"] == "rejected"  # (its card closed by the Stop)
-    assert snap["merges"] == []
+    assert snap["merges"] == [] and snap["file_changes"] == []
     assert [a["status"] for a in snap["agents"]] == ["cancelled", "cancelled"]
     assert {t["name"]: t["status"] for t in snap["tool_calls"]} == {
         "spawn_agent": "interrupted",
-        "write_file": "interrupted",
+        "ask_secret": "interrupted",
     }
-    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_a_folder_in_a_task_is_made_relative_only_where_it_is_that_folder_whole():
@@ -1135,3 +1073,38 @@ def test_an_answer_with_no_call_of_koloni_s_is_no_try(make_client, wait_run, pro
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["error"] == FAILED  # (told, and with no call of KOLONİ's)
     assert model.calls_of["Coder"][1][-1]["content"] == "Reviewer replied:\n\nIt looked fine."
+
+
+def test_an_agent_given_nothing_has_an_empty_list_whatever_was_there(
+    make_client, wait_run, project_dir
+):
+    from app.db.models import Agent
+    from tests.conftest import Gate
+    from tests.test_parallel import until
+
+    # (Two opened at once under one place: the one in line is given something before it starts.)
+    gate = Gate()
+    both = step(
+        call("spawn_agent", {"role": "Coder", "task": "c"}, "s1"),
+        call("spawn_agent", {"role": "Reviewer", "task": "r"}, "s2"),
+    )
+    client, _model = make_client(
+        {
+            "Lead": [both, text("l")],
+            "Coder": [gate.step(text("c"))],
+            "Reviewer": [gate.step(text("r"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=1)
+    gate.wait_partial()
+    # (the other, in line for the turn's one place, has not started)
+    snap = until(
+        client, cid, lambda s: any(a["depth"] and a["status"] == "queued" for a in s["agents"])
+    )
+    (kid,) = [a for a in snap["agents"] if a["depth"] and a["status"] == "queued"]
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, kid["id"]).facts_given = ["left-over"]
+        session.commit()
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert [a["facts_given"] for a in snap["agents"]] == [[], [], []]

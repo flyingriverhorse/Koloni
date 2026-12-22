@@ -4,13 +4,13 @@ and chat (`app.db.settings_models.AppSettings`)."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
+from app import levels
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
     Out,
     PermissionMode,
-    SpawnApproval,
     WhenAway,
 )
 
@@ -38,10 +38,9 @@ class AppSettingsOut(Out):
 
     # When you're asked: Full auto's judge (0.2.1: its "risky" is refused, never a card).
     full_auto_judge: bool
-    # Who answers while the user is away, after how many minutes; when opening a sub-agent asks.
+    # Who answers while the user is away, after how many minutes.
     when_away: WhenAway
     away_minutes: int
-    spawn_approval: SpawnApproval
     # The longest a command may take, in minutes; 0: no limit.
     longest_command: int
     # Whether commands see secret files as denied or empty; whether a test key is planted.
@@ -78,6 +77,12 @@ class AppSettingsOut(Out):
     new_chat_provider_id: str | None
     new_chat_model_id: str | None
 
+    @computed_field
+    @property
+    def elevated(self) -> bool:
+        """KOLONİ runs as administrator (root): Full access is not offered (`levels.elevated`)."""
+        return levels.elevated()
+
 
 class AppSettingsPatch(BaseModel):
     """Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
@@ -111,7 +116,6 @@ class AppSettingsPatch(BaseModel):
     when_away: WhenAway | None = None
     # Minutes, 0 (at once) to a day: a whole number as such - not `true`, not "5".
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
-    spawn_approval: SpawnApproval | None = None
     # Minutes, 1 to a day; 0: no limit (whoever needs a limit sets one).
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
@@ -204,6 +208,14 @@ JUDGE_RISKY_GONE_SAID = (
     "gone in 0.2.1 - no command card: a command Full auto's judge calls risky is refused, and you "
     "can ask for it again in your own words (reload a page left open from before)"
 )
+# Opening a sub-agent (Auto / Always ask / Never ask), gone in 0.2.1: no card asks before an agent
+# opens (the owner, 22 Dec 2026).
+SPAWN_ASK_GONE = frozenset({"spawn_approval"})
+SPAWN_ASK_GONE_SAID = (
+    "gone in 0.2.1 - nothing asks you before a sub-agent opens: its window shows its model and who "
+    "picked it, and one on a provider paid per token is marked so; Limits and money's sub-agents "
+    "per request and token limit hold one answer (reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -213,4 +225,5 @@ GONES = (
     (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
     (TEAMS_GONE, TEAMS_GONE_SAID),
     (JUDGE_RISKY_GONE, JUDGE_RISKY_GONE_SAID),
+    (SPAWN_ASK_GONE, SPAWN_ASK_GONE_SAID),
 )

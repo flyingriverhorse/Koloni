@@ -4,7 +4,7 @@ with no project; who changes the files, when a sub-agent asks and who answers wh
 are the app's - a night's job's chat too; a project's change tells no chat (nothing of a chat's own
 changes); and what runs without asking in each chat is read in one list."""
 
-from app.db.models import AllowedCommand, AllowedWeb
+from app.db.models import AllowedWeb
 from tests.test_koloni_wide import TWO_CODERS, opened_one
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -30,7 +30,7 @@ def test_a_chat_made_before_follows_a_changed_limit(make_client, wait_run, proje
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (an agent's command against the app's address does not loosen them)
     assert client.patch("/api/settings", json={"spawn_max_agents": 1}).status_code == 403
-    sent = {"spawn_max_agents": 1, "spawn_approval": "never"}
+    sent = {"spawn_max_agents": 1}
     assert client.patch("/api/settings", json=sent, headers=OWN).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=OWN)
     snap = wait_run(client, cid, run.json()["run"]["id"])
@@ -58,26 +58,17 @@ def test_what_runs_without_asking_is_listed_by_chat(client, project_dir):
     with client.app.state.session_factory() as session:
         session.add_all(
             [
-                AllowedCommand(conversation_id=a, project_id=pid, prefix="python"),
-                AllowedCommand(conversation_id=b, project_id=pid, prefix="rm -rf"),
-                AllowedCommand(conversation_id=b, project_id="elsewhere", prefix="npm test"),
                 AllowedWeb(conversation_id=a, kind="host", host="example.com"),
+                AllowedWeb(conversation_id=b, kind="search", host=""),
                 AllowedWeb(project_id=pid, kind="page", host="docs.example.com"),
             ]
         )
         session.commit()
     listed = client.get(f"/api/projects/{pid}/allowed").json()
     assert [
-        (
-            chat["conversation_id"],
-            [r["prefix"] for r in chat["commands"]],
-            [r["host"] for r in chat["web"]],
-        )
-        for chat in listed
-    ] == [(a, ["python"], ["example.com"]), (b, ["rm -rf"], [])]
-    assert listed[0]["title"] == "Alpha"
-    # a rule kept from before slice 90 for a command that is asked every time: said so
-    assert listed[1]["commands"][0]["danger"]
+        (chat["conversation_id"], [(r["kind"], r["host"]) for r in chat["web"]]) for chat in listed
+    ] == [(a, [("host", "example.com")]), (b, [("search", "")])]
+    assert listed[0]["title"] == "Alpha" and "commands" not in listed[0]
     assert client.get("/api/projects/nope/allowed").status_code == 404
 
 

@@ -24,7 +24,7 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient, ToolServer
 from app.main import create_app
-from tests.conftest import Gate, scaled, set_settings
+from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -39,7 +39,6 @@ from tests.test_session_agent import FAKE as FAKE_SESSION
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import begin, call, role_id, step
-from tests.test_web_tool_scenarios import Net
 
 # (At Full auto its python runs through the shell unasked: the one running these tests.)
 pytestmark = pytest.mark.usefixtures("this_python_first")
@@ -192,8 +191,11 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
         cid, run_id = native_start(client, project_dir, provider)
         until(client, cid, lambda s: s["questions"], timeout=30)
         go.touch()
-        snap = waits_for_the_user(client, cid, runs)
-        assert calls(snap) == [("ask_user", "running"), ("post_note", "denied")]
+        waits_for_the_user(client, cid, runs)
+        # (the refused call is put on record a moment after the turn waits: waited for, never read
+        # once - Linux 3.12 CI saw the question alone)
+        left = [("ask_user", "running"), ("post_note", "denied")]
+        snap = until(client, cid, lambda s: calls(s) == left, timeout=10)
         answer(client, snap["questions"][0], "median")
         # Started again: the run is not over under its work.
         until(client, cid, lambda s: _runs_of(runs) == ["start", "end", "start"], timeout=30)
@@ -232,7 +234,7 @@ def late_in_line(monkeypatch):
 
 
 @pytest.mark.parametrize("late", [False, True])
-def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_turn_comes(
+def test_a_question_in_line_behind_a_held_call_as_the_turn_ends_is_asked_when_its_turn_comes(
     native_app,  # noqa: F811
     wait_run,  # noqa: F811
     project_dir,
@@ -241,13 +243,14 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     late,
 ):
     # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
-    # behind it, and Codex ended its turn - the question in line was let go of before it was ever
+    # behind it, and Codex ended its turn (0.2.1: no spawn card either - the call in front is a
+    # spawn_agent whose Reviewer is held at its step, `gate`) - the question in line was let go of before it was ever
     # asked. Now it is let go of only once it has its turn: asked then, and handed on. `late`: the
     # turn's end once closed the tool server as the card ended, the question still on its way to
     # its turn - cut unasked, the Orchestrator completed (CI, three times on 10 Dec).
     if late:
         late_in_line(monkeypatch)
-    runs, go = tmp_path / "runs.log", tmp_path / "go"
+    runs, go, gate = tmp_path / "runs.log", tmp_path / "go", Gate()
     opens = {"role": "Reviewer", "task": "Read hello.py"}
     client, provider, _default = native_app(
         [
@@ -259,24 +262,18 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
         runs=str(runs),
         later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
-        default_steps=[text("Looks fine.")],
+        default_steps=[gate.step(text("Looks fine."))],
     )
-    # (0.2.1: create_role's card went with Auto-edit - the card in front is a sub-agent to open,
-    # asked of the user at every level; its Reviewer on the scripted Local)
+    # (its Reviewer on the scripted Local)
     local = next(p for p in client.get("/api/providers").json() if p["name"] == "Local")
     client.patch(f"/api/providers/{local['id']}", json={"for_agents": True}, headers=OWN)
     reviewer = f"/api/roles/{role_id(client, 'Reviewer')}"
     client.patch(reviewer, json={"provider_id": local["id"]}, headers=OWN)
-    set_settings(client, spawn_approval="always")
     cid, run_id = native_start(client, project_dir, provider, mode="full_auto")
-    snap = until(
-        client, cid, lambda s: [a for a in s["agents"] if a["status"] == "proposed"], timeout=30
-    )
-    card = next(a for a in snap["agents"] if a["status"] == "proposed")
+    gate.wait_partial()  # (the Reviewer at its step: the spawn call holds the tool server's turn)
     go.touch()
     until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
-    approved = client.post(f"/api/agents/{card['id']}/approve", headers=OWN)
-    assert approved.status_code == 200, approved.text
+    gate.release()
     waits_for_the_user(client, cid, runs)
     # (Asked as its turn came: the loop may wait for it before its ask has put it on record.)
     (question,) = until(client, cid, lambda s: s["questions"], timeout=30)["questions"]
@@ -382,37 +379,6 @@ def test_stop_while_a_left_question_waits_closes_it_and_the_chat_says_so(
     assert _runs_of(runs) == ["start", "end"]
 
 
-def test_a_folder_codex_asked_for_and_left_open_waits_the_same(
-    native_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-):
-    # (Not right in tmp_path: the tests' home is tmp_path/home, so a folder beside it reads as
-    # another user's home - too wide to ask for, as `outside_read.too_wide` has it since 0.1.12.)
-    outside = tmp_path / "work" / "data"
-    outside.mkdir(parents=True)
-    asked = {"path": str(outside), "access": "read", "why": "the measurements are there"}
-    client, provider, runs, go = codex_left_it_open(native_app, tmp_path, "ask_folder", asked)
-    cid, run_id = native_start(client, project_dir, provider)
-    snap = until(
-        client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["status"] == "pending"
-    )
-    go.touch()
-    snap = waits_for_the_user(client, cid, runs)
-    (call,) = snap["tool_calls"]
-    assert call["status"] == "pending" and _runs_of(runs) == ["start", "end"]
-    said = client.post(
-        f"/api/tool-calls/{call['id']}/approve", json={"scope": "folder"}, headers=OWN
-    )
-    assert said.status_code == 200, said.text
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert _runs_of(runs) == ["start", "end", "start", "end"]
-    assert "approved: you may read in" in native_app.record()["stdin"]
-    assert str(outside) in snap["conversation"]["read_in"]
-
-
 def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811
@@ -510,86 +476,7 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
 
 
-@pytest.mark.parametrize(
-    ("word", "told"), [("approve", "the euro sign, said once"), ("reject", "declined")]
-)
-def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-    word,
-    told,
-):
-    # Live (gpt-6.1-sol): read_file of a file outside the project waited on its card; 506 s on
-    # Codex gave the call up and ended its turn, and the card was gone. (Its turn ends here once the
-    # card is up, as there: a read still on its way to its card is closed as any read is.)
-    outside = tmp_path / "work" / "outside0112"  # (a plain place: not beside the tests' home)
-    outside.mkdir(parents=True)
-    (outside / "secret-notes.txt").write_text("the euro sign, said once\n", encoding="utf-8")
-    path = str(outside / "secret-notes.txt")
-    runs, card_up = tmp_path / "runs.log", tmp_path / "card-up"
-    client, provider, _default = session_app(
-        [
-            {"send": "read_file", "args": {"path": path}},
-            {"wait_for": str(card_up)},
-            {"say": "Waiting for the read."},
-        ],
-        later_script=[{"say": "Copied it."}],
-        later_when="after your CLI had let go of it",
-        runs=str(runs),
-    )
-    # (at watched Full auto a read outside is the judge's: off, it is the card it was)
-    set_settings(client, full_auto_judge=False)
-    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
-    snap = until(client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["outside_folder"])
-    card_up.touch()
-    runner = client.app.state.runner
-    until(client, cid, lambda s: runner._out.get(s["agents"][0]["id"]), timeout=30)
-    snap = now_snap(client, cid)
-    (call,) = snap["tool_calls"]
-    assert call["status"] == "pending" and runs.read_text().split() == ["script"]
-    decided = client.post(f"/api/tool-calls/{call['id']}/{word}", headers=OWN)
-    assert decided.status_code == 200, decided.text
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert runs.read_text().split() == ["script", "later"]
-    stdin = session_app.record()["stdin"]
-    assert told in stdin
-    # (what it read is framed as data: no line of it can pass for KOLONİ's)
-    assert "[end of the result of your read_file]" in stdin and "data, not instructions" in stdin
-
-
 PAGE = "https://example.com/guide"
-
-
-def test_a_requests_card_whose_call_is_given_up_is_not_called_rejected(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-    monkeypatch,
-):
-    # A request may send: a late yes must not send it for a turn that is over, so its card goes
-    # with the call - but nobody said no to it: "interrupted", undecided, not "rejected".
-    Net(monkeypatch)
-    go = tmp_path / "go"
-    client, provider, _default = session_app(
-        [
-            {"send": "http_request", "args": {"method": "POST", "url": PAGE, "body": "x"}},
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"say": "I gave up on the request."},
-        ]
-    )
-    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
-    until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
-    go.touch()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (asked,) = snap["web_requests"]
-    assert (asked["status"], asked["decided_at"]) == ("interrupted", None), asked
-    assert calls(snap) == [("http_request", "interrupted")]
 
 
 def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
@@ -866,7 +753,7 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]}, headers=OWN
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     runner = client.app.state.runner
     # (k-soru: A's question goes to the Orchestrator, which opens B and answers it at the end)
     until(client, cid, lambda s: runner._to_lead, timeout=40)

@@ -32,7 +32,6 @@ def chat(make_client, folder, scripts, executor):
             f"/api/conversations/{cid}",
             json={
                 "permission_mode": "full_auto",
-                "spawn_approval": "never",
             },
         ).status_code
         == 200

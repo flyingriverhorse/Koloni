@@ -8,8 +8,6 @@ import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
-import { SpawnApproval } from './agents/SpawnApproval'
-import { staysOn } from './agents/staysOn'
 import { CanvasView } from './canvas/CanvasView'
 import { DiscussionWindow } from './discussion/DiscussionWindow'
 import { ChangeActions } from './changes/ChangeActions'
@@ -49,7 +47,6 @@ import { loadSettings } from './state/settings'
 import { scopeOf, useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
-import { continuesFrom } from './topics/topics'
 import { UsagePage } from './usage/UsagePage'
 import { BudgetPill } from './usage/Budget'
 import { TodayView } from './usage/TodayView'
@@ -325,7 +322,7 @@ export function App() {
   // What waits for you in every conversation of every folder (the rail's badge, the bell): read again.
   useEffect(() => {
     // (Not while the tab is out of sight: the first read after it comes back says what changed.)
-    const timer = setInterval(() => document.hidden || void useApp.getState().loadBoard(), BOARD_POLL_MS)
+    const timer = setInterval(() => document.hidden || void useApp.getState().loadBoard('background'), BOARD_POLL_MS)
     return () => clearInterval(timer)
   }, [])
 
@@ -482,17 +479,6 @@ export function App() {
   // What an agent waits on you for: shown with it in the inspector and in its window alike.
   const agentAsks: AgentAsks = conv
     ? {
-        renderSpawnApproval: agent => (
-          <SpawnApproval
-            key={agent.id}
-            agent={agent}
-            openedBy={conv.agents.find(a => a.id === agent.parent_agent_id)?.name}
-            continuesTurn={continuesFrom(conv, agent.id)}
-            stays={staysOn(conv, agent, roles, providers)}
-            onDecide={decision => useApp.getState().decideSpawn(agent.id, decision)}
-            onOpenSkill={name => go('tools', `skill:${name}`)}
-          />
-        ),
         renderMerge: (merge, agent) => (
           <MergeCard
             key={merge.id}
@@ -749,9 +735,6 @@ export function App() {
         onSkillRecord: useApp.getState().skillRecord,
         onPatchRole: useApp.getState().patchRole,
       }}
-      // (The skills agents proposed: Ready for you's rows of them; their yes is on their card there.)
-      proposals={waiting.flatMap(item => (item.what === 'card' && item.row.what === 'skill' ? [item.row.item] : []))}
-      onReady={openReady}
     />
   )
   const readyPage = () => (

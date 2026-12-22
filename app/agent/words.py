@@ -75,7 +75,7 @@ WEB_REJECTED = (
 # turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 
-# A model other than the role's own is asked about, and the user reads why on the card.
+# A model other than the role's own is the opener's choice, and the user reads why in its window.
 MAX_WHY = 300
 
 UNFINISHED = "interrupted: this tool call did not finish"
@@ -163,15 +163,12 @@ FROM = {
 # How KOLONİ's words open, sent into a CLI's turn while it works (its user line).
 STEERED = "KOLONİ passes this on while you work; it comes after everything above:"
 
-# Once KOLONİ moved a Coder past Fable's full plan onto a
-# pay-per-token API key, at Full auto with no card. Such a move - of KOLONİ's own, onto a
-# provider paid per request the role did not name, from one that is not - is the user's word,
-# on the spawn card at every level but "never" (`_paid_switch`); asked once a turn a provider.
-PAID_SWITCH = "{to} is paid per token, {from_} is not: the user says whether it is used"
-PAID_NO = (
-    "not opened on {to}: the user said no to its pay-per-token use in this turn - "
-    "do this part another way, or say why it cannot be done"
-)
+# Once KOLONİ moved a Coder past Fable's full plan onto a pay-per-token API key, unseen. Such a
+# move - KOLONİ's own, or its opener's pick, onto a provider paid per token the role did not name,
+# from one that is not (`_paid_switch`) - is on the agent's record and told to its opener as a
+# fact; nobody is asked (the owner, 22 Dec 2026: no card when an agent is opened).
+PAID_SWITCH = "{to} is paid per token, {from_} is not"
+PAID_TOLD = "\n\nOn {name}'s record: {said}."
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
@@ -207,7 +204,7 @@ REVIEW_TESTS_WHERE = (
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Have a big change, or one that touches security, read by a Reviewer of its own before you "
-    "call it done. It is told not to change files, and its commands are asked about as any "
+    "call it done. It is told not to change files, and its commands are judged as any "
     "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
@@ -272,7 +269,11 @@ STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = "{name} is KOLONİ's own, not one you opened"
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
-STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"
+# (Before 0.2.1 also: its opening card waited for the user - "Reject it there".)
+STOP_ASKED = (
+    "{name} cannot be stopped this moment (it is starting, or answering a message) - try again "
+    "when that is over"
+)
 STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
 # Copilot's and agy's own sessions hear nothing while they work - the user's word about one
 # goes to the Orchestrator instead.
@@ -294,8 +295,7 @@ STILL_AT_WORK = (
     "reports - you are woken again when it is back."
 )
 
-# run_command in the background - its answer at once, the note at its end, and
-# what is refused over the chat's ceiling (its spawn_max_parallel).
+# run_command in the background - its answer at once and the note at its end.
 COMMAND_LATER = (
     "Command {id} started in the background (KOLONİ's gate may refuse it first). Read it with "
     'command_output(id="{id}"); you are told when it ends.'
@@ -308,10 +308,6 @@ COMMAND_QUIET = (
     "KOLONİ: your background command {id} has printed nothing for {minutes} minute{s} and still "
     'runs. Read it with command_output(id="{id}"), stop it with stop_command if it hangs or waits '
     "for input, or let it run: you are told again only after it prints more."
-)
-COMMANDS_FULL = (
-    "{n} of your commands run in the background already ({ids}), as many as this chat lets "
-    "work at once: wait for one to end, or stop one with stop_command"
 )
 # Its call's result where stop_command stopped it (the turn's Stop's is `UNFINISHED`).
 COMMAND_STOPPED = "Stopped with stop_command."

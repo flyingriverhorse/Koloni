@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { askBeforeOpening, branchOf, openFreshConversation, repoProject, shot } from './helpers'
+import { branchOf, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -24,10 +24,8 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   const LINES = path.join(root, 'lines.txt')
   const cid = await openFreshConversation(page, { root })
   const chat = page.getByRole('region', { name: 'Chat' })
-  await askBeforeOpening(page, root)
   await page.getByLabel('Message', { exact: true }).fill('a clash in lines.txt')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await chat.getByRole('button', { name: 'Open agent' }).click()
 
   // The Coder has changed line two on its branch and is still at work. Meanwhile, by the user's own hand, the
   // project's file changes on another line - not committed.

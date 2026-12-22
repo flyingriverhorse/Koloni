@@ -51,8 +51,8 @@ const group = () => screen.getByRole('group', { name: 'A new chat starts with' }
 
 test('A new chat starts with: as a new KOLONİ has it - Full auto, no Plan first, the Models page’s first; nothing to save', () => {
   renderApp(vi.fn())
-  // (one level since 0.2.1: no level to pick - the row is back where there are two)
-  expect(within(group()).queryByLabelText('Permission level')).toBeNull()
+  // (0.2.1: Full auto and Full access - the level row is back)
+  expect(within(group()).getByLabelText('Permission level')).toHaveDisplayValue('Full auto')
   expect(within(group()).getByRole('checkbox', { name: /^Plan first/ })).not.toBeChecked()
   expect(within(group()).getByLabelText('Model')).toHaveDisplayValue('Models page’s first (now: Local · small)')
   expect(within(group()).queryByRole('checkbox', { name: /^Orchestrator model: automatic/ })).toBeNull()
@@ -61,7 +61,7 @@ test('A new chat starts with: as a new KOLONİ has it - Full auto, no Plan first
   // (unlike the rows over it, which every chat follows: only the chats started from now on)
   expect(
     screen.getByText(
-      'Only chats you start from now on. A chat made before keeps its own Plan first and model - change those under its message box.',
+      'Only chats you start from now on. A chat made before keeps its own level, Plan first and model - change those under its message box.',
     ),
   ).toBeVisible()
 })

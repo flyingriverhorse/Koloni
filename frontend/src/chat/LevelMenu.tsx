@@ -1,8 +1,19 @@
 import { Check, Warning } from '@phosphor-icons/react'
 import { type KeyboardEvent, useId } from 'react'
 import type { PermissionMode } from '../api/types'
+import { useConfirm } from '../shell/Confirm'
 import { usePanel } from '../shell/usePanel'
-import { LEVELS, levelOf, PLAN_FIRST, RUNS_UNASKED } from './levels'
+import { useSettings } from '../state/settings'
+import {
+  confirmFullAccess,
+  ELEVATED_SAID,
+  FULL_ACCESS_CONFIRM,
+  fullAccessConfirmed,
+  LEVELS,
+  levelOf,
+  PLAN_FIRST,
+  RUNS_UNASKED,
+} from './levels'
 
 const MODES = Object.keys(LEVELS) as PermissionMode[]
 
@@ -19,11 +30,11 @@ function moveBetween(event: KeyboardEvent<HTMLDivElement>) {
 /** A hexagon of the comb, its center at `x`. */
 const cell = (x: number) => `${x},1 ${x + 4.5},3.5 ${x + 4.5},10.5 ${x},13 ${x - 4.5},10.5 ${x - 4.5},3.5`
 
-/** How far the agents may go, as comb cells: two filled for Full auto. Drawn only. */
+/** How far the agents may go, as comb cells: two filled for Full auto, three for Full access. Drawn only. */
 function Comb({ cells }: { cells: number }) {
   return (
-    <svg className="comb" width="22" height="14" viewBox="0 0 22 14" aria-hidden>
-      {[5, 17].map((x, i) => (
+    <svg className="comb" width="34" height="14" viewBox="0 0 34 14" aria-hidden>
+      {[5, 17, 29].map((x, i) => (
         <polygon key={x} points={cell(x)} data-cell={i < cells ? 'on' : 'off'} />
       ))}
     </svg>
@@ -100,6 +111,43 @@ function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean
   )
 }
 
+/** One level of the menu: Full access is not offered where KOLONİ runs elevated (but to leave it). */
+function LevelRow(p: {
+  id: string
+  m: PermissionMode
+  mode: PermissionMode | null
+  elevated: boolean
+  onPick: (m: PermissionMode) => void
+}) {
+  const { id, m, mode } = p
+  const shut = p.elevated && m === 'full_access' && m !== mode
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      className="level-row"
+      data-level={m}
+      aria-checked={m === mode}
+      aria-disabled={shut || undefined}
+      aria-labelledby={`${id}-${m}`}
+      aria-describedby={`${id}-${m}-says`}
+      onClick={() => shut || p.onPick(m)}
+    >
+      <span className="level-mark" aria-hidden>
+        {m === mode && <Check size={12} />}
+      </span>
+      <span className="level-words">
+        <span id={`${id}-${m}`} className="level-name">
+          {LEVELS[m].name}
+        </span>
+        <span id={`${id}-${m}-says`} className="level-says">
+          {shut ? ELEVATED_SAID : LEVELS[m].says}
+        </span>
+      </span>
+    </button>
+  )
+}
+
 /** The control's name: its level, and what is on beside it. */
 const nameOf = (mode: PermissionMode | null, planFirst: boolean) =>
   `Permission level: ${levelOf(mode).name}${planFirst ? ', Plan first on' : ''}`
@@ -119,6 +167,21 @@ export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, 
   const { open, setOpen, close, button, panel } = usePanel()
   const id = useId()
   const level = levelOf(mode)
+  const elevated = useSettings(s => s.settings?.elevated ?? false)
+  const confirm = useConfirm()
+  // (Full access the first time in this browser: its one-time confirm, which promises no wall)
+  const pick = (m: PermissionMode) =>
+    m === 'full_access' && m !== mode && !fullAccessConfirmed()
+      ? confirm.ask(
+          FULL_ACCESS_CONFIRM,
+          'Use Full access',
+          () => {
+            confirmFullAccess()
+            onMode(m)
+          },
+          'Keep Full auto',
+        )
+      : onMode(m)
   const warnId = warn ? `${id}-warn` : undefined
   return (
     <div className="allow-list composer-level-menu">
@@ -163,32 +226,13 @@ export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, 
               wrapped round to Full auto). */}
           <div role="menu" aria-label="Permission level" className="level-list" onKeyDown={moveBetween}>
             {MODES.map(m => (
-              <button
-                key={m}
-                type="button"
-                role="menuitemradio"
-                className="level-row"
-                aria-checked={m === mode}
-                aria-labelledby={`${id}-${m}`}
-                aria-describedby={`${id}-${m}-says`}
-                onClick={() => onMode(m)}
-              >
-                <span className="level-mark" aria-hidden>
-                  {m === mode && <Check size={12} />}
-                </span>
-                <span className="level-words">
-                  <span id={`${id}-${m}`} className="level-name">
-                    {LEVELS[m].name}
-                  </span>
-                  <span id={`${id}-${m}-says`} className="level-says">
-                    {LEVELS[m].says}
-                  </span>
-                </span>
-              </button>
+              <LevelRow key={m} id={id} m={m} mode={mode} elevated={elevated} onPick={pick} />
             ))}
           </div>
+          {confirm.shown()}
           {warnId && <p className="level-says level-warn">{RUNS_UNASKED}</p>}
-          <ProjectSwitches id={id} judge={judge} onJudge={onJudge} />
+          {/* (who looks at Full auto: KOLONİ's judge - at Full access nobody does) */}
+          {mode !== 'full_access' && <ProjectSwitches id={id} judge={judge} onJudge={onJudge} />}
           {onPlanFirst && (
             <>
               <hr className="level-sep" />

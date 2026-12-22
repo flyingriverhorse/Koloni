@@ -241,7 +241,7 @@ SHELL_EXE = re.compile(r"[A-Za-z]:\\.*\\(?:powershell|pwsh)\.exe", re.S | re.I)
 
 def _unwrapped(command: str) -> str:
     """The command Codex runs, without the PowerShell line it runs it in: what the
-    allow list, the deleting and secret rules and the card judge."""
+    deleting and secret rules and the judge read."""
     if POSIX_JOINED.match(command):
         with contextlib.suppress(ValueError):  # (unbalanced quotes: the whole line)
             words = shlex.split(command)
@@ -4812,7 +4812,7 @@ class CopilotNativeClient(CodexNativeClient):
         permits: set[int] = set()  # the ids of KOLONİ's answers to its permission requests
         numbers = iter(range(1, 10**9))
         asked: set[str] = set()  # the tool calls it asked about
-        own = OwnAgents(asked, call_tool)  # (its own sub-agents, KOLONİ's roles)
+        own = OwnAgents(asked)  # (its own sub-agents, KOLONİ's roles)
         answered: set[tuple[str, str]] = set()  # (tool call, kind) already answered
         heredocs = _ShellPatches()  # (its commands that were patches)
         translate = own.translator(self._translator(asked, heredocs), heredocs.ours)

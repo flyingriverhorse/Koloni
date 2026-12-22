@@ -1,6 +1,6 @@
 import { DotsSixVertical } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { type SpawnDecision } from '../agents/SpawnApproval'
+import { type CardDecision } from '../agents/DecisionCard'
 import type {
   BacklogDrafter,
   BacklogDraft,
@@ -14,6 +14,7 @@ import type {
 } from '../api/types'
 import { count } from '../board/columns'
 import { type Range, usePastedBox } from '../chat/pastedMarks'
+import { ordersSaid } from '../memory/memoryText'
 import { useAsk } from '../memory/useAsk'
 import { paidOf, type Paid } from '../models/cards'
 import { GUIDE } from '../shell/guide'
@@ -75,7 +76,7 @@ interface Props {
   onPlan?: (message: string, typed: string, pasted: Range[]) => Promise<void>
   onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
-  onDecide: (taskId: string, decision: SpawnDecision) => Promise<void>
+  onDecide: (taskId: string, decision: CardDecision) => Promise<void>
   onOpen: (conversationId: string) => void
   /** 0.1.8: the project's stories (null until read), its chats' titles by id, and its id (☾ Away's chat is of it). */
   stories?: Story[] | null
@@ -431,7 +432,7 @@ const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.l
 /** What waits for your word, one row each, in the page's order: proposed tasks, then "done?", then changes. */
 function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Props['onChange']): Wait[] {
   const of = (kind: Wait['kind'], task: BacklogTask): Wait => {
-    const decide = (decision: SpawnDecision) => () => onDecide(task.id, decision)
+    const decide = (decision: CardDecision) => () => onDecide(task.id, decision)
     if (kind === 'new task')
       return {
         key: `${task.id}:new`,
@@ -444,8 +445,7 @@ function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Pr
             ? `Proposed by the Scout, from: “${task.po.why}”`
             : task.created_by === 'agent' && 'Proposed by an agent',
           // (As a text that read like orders is told everywhere: the rule, never the text - here the task is the text.)
-          task.po?.injection?.length &&
-            `Its words look like they try to give the agent orders (rules: ${task.po.injection.map(rule => rule.replaceAll('_', ' ')).join(', ')}); read them before you add it`,
+          task.po?.injection?.length && `${ordersSaid(task.po.injection)}; read them before you add it`,
           placeOf(task),
           task.detail,
           task.criteria && `Done when: ${task.criteria}`,
@@ -782,6 +782,8 @@ const subLine = (task: BacklogTask, state: ReturnType<typeof runState>, tag: str
   return [
     state !== tag && state,
     task.po?.added_by && `Added by ${task.po.added_by}`,
+    // (an agent's words that read like orders: added all the same, marked - `backlog.add_task`)
+    task.po?.injection?.length && ordersSaid(task.po.injection),
     done && `Done by ${done.by}: ${done.evidence}`,
     done && task.not_in && 'its work is not in the project yet',
     held.length > 0 && `${held.map(one => one.title).join(', ')} waits for your Done`,

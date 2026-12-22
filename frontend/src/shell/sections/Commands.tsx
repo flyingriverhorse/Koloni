@@ -119,8 +119,9 @@ function useSecrets(settings: AppSettings) {
             <span>
               Hide secret files from commands
               <span className="choice-note">
-                In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, an agent’s read or
-                search of one asks you first. Turn off only if a command must read one.
+                In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, Full auto’s judge
+                looks first at an agent’s read or search of one, and a CLI’s own tools ask you. Turn off only if a
+                command must read one.
               </span>
             </span>
           </label>

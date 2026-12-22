@@ -681,6 +681,10 @@
   color: color-mix(in srgb, var(--cat-green) 70%, var(--text));
 }
 
+.who-agent {
+  color: color-mix(in srgb, var(--cat-violet) 70%, var(--text));
+}
+
 .decision-unseen {
   margin-left: auto;
   color: var(--accent);

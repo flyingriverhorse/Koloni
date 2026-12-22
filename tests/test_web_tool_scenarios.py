@@ -19,7 +19,6 @@ pytest.importorskip("app.toolbox.web")  # written before the code: skipped until
 
 import app.toolbox.web  # noqa: E402, I001
 from tests.test_chat_flow import text  # noqa: E402
-from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
@@ -213,17 +212,10 @@ def test_a_secret_in_a_header_is_in_no_record(make_client, wait_run, project_dir
         ],
         permission_mode="full_auto",
     )
-    run_id = go(client, cid)["id"]
-    snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])
-    assert snap["web_requests"][0]["host"] == "example.com"
-    assert (
-        client.post(
-            f"/api/web-requests/{snap['web_requests'][0]['id']}/approve", json={"remember": False}
-        ).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    assert results(snap, "http_request")[0][0] == "succeeded"
+    # (0.2.1's k-ag-kartsiz: no card - Full auto's judge; none here, so it runs and says so)
+    snap = wait_run(client, cid, go(client, cid)["id"])
+    assert results(snap, "http_request")[0][0] == "succeeded" and snap["web_requests"] == []
+    assert '["Authorization"]' in snap["tool_calls"][0]["why_asked"]
     assert "TOP-SECRET-1" not in json.dumps(snap)
 
 

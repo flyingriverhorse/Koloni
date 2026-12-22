@@ -40,6 +40,11 @@ has **Server**.
 
 - **Default model**: the model used when nothing else names one.
 - **At most this many agents at once**: how many agents may run on this provider at the same time.
+- **A chat on its models starts at** (every saved provider, 0.2.1): **Full auto** or **Full access** -
+  the first time with a one-time confirm, saved at once. Read once: a chat you open from the page on this provider's
+  model starts at it, over Settings' **A new chat starts with**; after that the chat's own menu is the only switch.
+  A provider you picked no level for follows Settings, and shows the level Settings gives.
+  Not offered while KOLONİ runs as administrator (root). See [Full access](../use/permissions.md#full-access).
 - **How it runs** (CLIs only):
 
 | Option | What it means |

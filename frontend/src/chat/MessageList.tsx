@@ -1,17 +1,15 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { wokeBy } from './woken'
-import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
-import { SkillApproval } from '../agents/SkillApproval'
-import { SpawnApproval, type SpawnDecision } from '../agents/SpawnApproval'
+import type { CardDecision } from '../agents/DecisionCard'
 import { failureText, nextStep, planConsole } from '../agents/failure'
 import { SpawnRow } from '../agents/SpawnRow'
 import { isReadyCard } from '../agents/teamRun'
-import { staysOn } from '../agents/staysOn'
 import type {
   Agent,
   Attachment,
@@ -24,7 +22,6 @@ import type {
   Price,
   Provider,
   Question,
-  Role,
   Run,
   ToolCall,
   Usage,
@@ -42,12 +39,10 @@ import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
-import { WebApproval, type WebDecision } from '../commands/WebApproval'
 import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
-import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
 import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
@@ -75,32 +70,23 @@ import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
 import { when } from '../canvas/turns'
 
+const AnswerMarkdown = memo(Markdown)
+
 interface Props {
   state: ConvState
   onRemoveQueued: (runId: string) => void
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string, action: ChangeAction) => Promise<void>
-  /** Let a web search or an HTTP request go out once, always, or not at all. */
-  onDecideWeb?: (requestId: string, decision: WebDecision) => Promise<void>
   onSelectAgent?: (agentId: string) => void
-  onDecideSpawn?: (agentId: string, decision: SpawnDecision) => Promise<void>
-  /** A role an agent asked to create, or a path outside the project: once, or its whole folder. */
-  onDecideRole?: (
-    toolCallId: string,
-    decision: SpawnDecision,
-    scope?: 'once' | 'folder' | 'ask_scripts',
-  ) => Promise<void>
+  /** A path outside the project a CLI's own tool asked for: once, or its whole folder. */
+  onDecideRole?: (toolCallId: string, decision: CardDecision, scope?: 'once' | 'folder') => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
-  onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
+  onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
   /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
-  onDecideMerge?: (mergeId: string, decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
+  onDecideMerge?: (mergeId: string, decision: CardDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void
-  /**
-   * The roles and providers as they stand now: a card that asks before an agent goes on
-   * from an earlier turn says where its role would run today. Not known, it does not.
-   */
-  roles?: Role[]
+  /** The providers as they stand now: the one the Orchestrator runs on, what a notice says of it. Not known, it does not. */
   providers?: Provider[]
   /** What a turn's agents spent and its known cost, read when an answer's details are opened; without it the cost is a dash. */
   onUsage?: (runId: string) => Promise<Usage>
@@ -218,12 +204,12 @@ const commandFolds = (command: Command) =>
  */
 const ownLine = (call: ToolCall) => call.name === 'ask_user' && (call.status === 'denied' || call.status === 'failed')
 
-type CallParts = Record<'asked' | 'web' | 'skill' | 'waits', unknown>
+type CallParts = Record<'asked' | 'waits', unknown>
 
 /** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
-function waitsOnYou(call: ToolCall, change: FileChange | undefined, { web, skill, waits }: CallParts) {
+function waitsOnYou(call: ToolCall, change: FileChange | undefined, { waits }: CallParts) {
   const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(web || skill || waits || decides || asksOutside(call))
+  return Boolean(waits || decides || asksOutside(call))
 }
 
 /** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
@@ -255,7 +241,6 @@ type Handlers = Required<
     | 'onRemoveQueued'
     | 'onOpenDiscussion'
     | 'onDecidePlan'
-    | 'roles'
     | 'providers'
     | 'onUsage'
     | 'prices'
@@ -265,7 +250,6 @@ type Handlers = Required<
     | 'onShowGit'
   >
 >
-type Known = Required<Pick<Props, 'roles' | 'providers'>>
 /** A call as the chat shows it (`callView`). */
 type View = { node: ReactNode; stands: boolean; folds: boolean }
 /** What `SubtreeRequests` needs to put a card before you and take your word on it. */
@@ -279,17 +263,7 @@ const stood = new Set<string>()
  * conversation is not in the chat, so their questions are brought here, each one
  * saying who asks - a question's card says it itself.
  */
-export function SubtreeRequests({
-  root,
-  state,
-  on,
-  known,
-}: {
-  root: Agent
-  state: ConvState
-  on: Handlers
-  known: Known
-}) {
+export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvState; on: Handlers }) {
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
   for (const agent of state.agents) {
@@ -319,54 +293,6 @@ export function SubtreeRequests({
             <ChatQuestion question={q} onAnswer={answer => on.onAnswer(q.id, answer)} />
           </Fragment>
         ))}
-      {state.pendingSkills
-        .filter(skill => inside.has(skill.agent_id))
-        .map(skill => (
-          <Fragment key={skill.tool_call_id}>
-            {asks(skill.agent_id)}
-            <SkillApproval
-              skill={skill}
-              onDecide={(decision, scope) => on.onDecideRole(skill.tool_call_id, decision, scope)}
-            />
-          </Fragment>
-        ))}
-      {state.agents
-        .filter(a => a.status === 'proposed' && a.id !== root.id && a.parent_agent_id && inside.has(a.parent_agent_id))
-        .map(a => (
-          <Fragment key={a.id}>
-            {asks(a.parent_agent_id ?? '')}
-            <SpawnApproval
-              agent={a}
-              openedBy={state.agents.find(parent => parent.id === a.parent_agent_id)?.name}
-              continuesTurn={continuesFrom(state, a.id)}
-              stays={staysOn(state, a, known.roles, known.providers)}
-              onDecide={decision => on.onDecideSpawn(a.id, decision)}
-            />
-          </Fragment>
-        ))}
-      {state.webRequests
-        .filter(w => w.status === 'proposed' && inside.has(w.agent_id))
-        .map(w => (
-          <Fragment key={w.id}>
-            {asks(w.agent_id)}
-            <WebApproval
-              request={w}
-              call={state.toolCalls.find(call => call.id === w.tool_call_id)}
-              // B-134: an expert's search is asked every time - no rule of the conversation covers it.
-              // (As the server tells one: its role, found by name in any case, has knowledge.)
-              expert={known.roles.some(
-                role =>
-                  role.name.toLowerCase() === inside.get(w.agent_id)?.role_name.toLowerCase() &&
-                  (role.knows ?? []).some(
-                    one =>
-                      one.mode === 'full' &&
-                      (one.project_id === null || one.project_id === state.conversation.project_id),
-                  ),
-              )}
-              onDecide={decision => on.onDecideWeb(w.id, decision)}
-            />
-          </Fragment>
-        ))}
       {state.toolCalls
         .filter(t => asksOutside(t) && inside.has(t.agent_id))
         .map(t => (
@@ -376,7 +302,6 @@ export function SubtreeRequests({
               call={t}
               who={inside.get(t.agent_id)?.name || 'Agent'}
               onDecide={outsideWord(on.onDecideRole, t.id)}
-              plain={state.conversation.project_id === null}
             />
           </Fragment>
         ))}
@@ -458,7 +383,7 @@ function askedBy(row: Waiting, nameOf: (agentId: string) => string): ReactNode {
  * cards the chat draws - also what the chat could not draw where it stands (B-99, B-128). A question no longer asked is
  * shown grey, with nothing to answer.
  */
-export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
+export function WaitingList({ state, on, onDecidePlan }: WaitingProps) {
   const id = useId()
   // (What can be answered now: a question no longer asked waits for nothing - the panel counts these.)
   const rows = waitingOf(state).filter(row => row.current)
@@ -487,7 +412,7 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
                   {askedBy(row, nameOf)}
                   {/* (By its id the chat's ready line opens the list at it: K-hazir-satir.) */}
                   <div id={waitingId(row.key)} tabIndex={-1}>
-                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} known={known} />
+                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} />
                   </div>
                 </Fragment>
               ))}
@@ -502,10 +427,10 @@ export function WaitingList({ state, on, onDecidePlan, known }: WaitingProps) {
   )
 }
 
-type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan']; known: Known }
+type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan'] }
 
 /** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
-export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProps & { row: Waiting }): ReactNode {
+export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
@@ -518,38 +443,12 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
           onDecide={action => on.onDecide(row.item.id, action)}
         />
       )
-    case 'web':
-      return (
-        <WebApproval
-          request={row.item}
-          call={state.toolCalls.find(call => call.id === row.item.tool_call_id)}
-          onDecide={decision => on.onDecideWeb(row.item.id, decision)}
-        />
-      )
-    case 'spawn':
-      return (
-        <SpawnApproval
-          agent={row.item}
-          openedBy={nameOf(row.item.parent_agent_id)}
-          continuesTurn={continuesFrom(state, row.item.id)}
-          stays={staysOn(state, row.item, known.roles, known.providers)}
-          onDecide={decision => on.onDecideSpawn(row.item.id, decision)}
-        />
-      )
-    case 'skill':
-      return (
-        <SkillApproval
-          skill={row.item}
-          onDecide={(decision, scope) => on.onDecideRole(row.item.tool_call_id, decision, scope)}
-        />
-      )
     case 'outside':
       return (
         <OutsideApproval
           call={row.item}
           who={nameOf(row.item.agent_id)}
           onDecide={outsideWord(on.onDecideRole, row.item.id)}
-          plain={state.conversation.project_id === null}
         />
       )
     default:
@@ -782,15 +681,12 @@ export function MessageList({
   onRemoveQueued,
   onOpenChange,
   onDecide,
-  onDecideWeb = async () => {},
   onSelectAgent = () => {},
-  onDecideSpawn = async () => {},
   onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
   onAnswer = async () => {},
   onOpenDiscussion = () => {},
-  roles = NONE,
   providers = NONE,
   onUsage,
   prices,
@@ -803,9 +699,7 @@ export function MessageList({
   const on: Handlers = {
     onOpenChange,
     onDecide,
-    onDecideWeb,
     onSelectAgent,
-    onDecideSpawn,
     onDecideRole,
     onDecideMerge,
     onAnswer,
@@ -938,16 +832,7 @@ export function MessageList({
       <Fragment key={call.id}>
         <SpawnRow agent={child} onSelect={onSelectAgent} asks={pendingMerge(state, child.id) !== null} />
         {question}
-        {child.status === 'proposed' && (
-          <SpawnApproval
-            agent={child}
-            openedBy={state.agents.find(a => a.id === child.parent_agent_id)?.name}
-            continuesTurn={continuesFrom(state, child.id)}
-            stays={staysOn(state, child, roles, providers)}
-            onDecide={decision => onDecideSpawn(child.id, decision)}
-          />
-        )}
-        <SubtreeRequests root={child} state={state} on={on} known={{ roles, providers }} />
+        <SubtreeRequests root={child} state={state} on={on} />
       </Fragment>
     )
   }
@@ -991,10 +876,8 @@ export function MessageList({
       change,
     }: { question: ReactNode; asked: Question | undefined; pending: boolean; change: FileChange | undefined },
   ) => {
-    const skill = state.pendingSkills.find(r => r.tool_call_id === call.id)
-    const web = state.webRequests.find(w => w.tool_call_id === call.id && w.status === 'proposed')
     const waits = pending ? 'waits for your answer' : callWaits(state, call)
-    const parts = { asked, web, skill, waits }
+    const parts = { asked, waits }
     const Kind = stepIcon(call, state)
     return {
       stands: standsAlone(call, change, parts),
@@ -1004,17 +887,8 @@ export function MessageList({
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
-          {web && <WebApproval request={web} call={call} onDecide={decision => onDecideWeb(web.id, decision)} />}
-          {skill && (
-            <SkillApproval skill={skill} onDecide={(decision, scope) => onDecideRole(call.id, decision, scope)} />
-          )}
           {asksOutside(call) && (
-            <OutsideApproval
-              call={call}
-              who={nameOf(call.agent_id)}
-              onDecide={outsideWord(onDecideRole, call.id)}
-              plain={state.conversation.project_id === null}
-            />
+            <OutsideApproval call={call} who={nameOf(call.agent_id)} onDecide={outsideWord(onDecideRole, call.id)} />
           )}
           {change && (
             <ChangeLine
@@ -1242,7 +1116,7 @@ export function MessageList({
       node: (
         <>
           <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-            <Markdown written={message.status === 'complete'}>{message.content}</Markdown>
+            <AnswerMarkdown written={message.status === 'complete'}>{message.content}</AnswerMarkdown>
           </div>
           <SaidAloud message={message} />
         </>

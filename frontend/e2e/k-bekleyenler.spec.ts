@@ -2,7 +2,7 @@ import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, setProject, putAppBack } from './helpers'
+import { OWN, contrasts, openFreshConversation, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -21,7 +21,6 @@ for (const theme of ['light', 'dark'] as const) {
     const file = path.join(PROJECT_DIR, `bekleyen-${theme}.txt`)
     rmSync(file, { force: true })
     const id = await openFreshConversation(page, { leadWrites: false })
-    await setProject(page, { spawn_approval: 'never' })
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
       data: { permission_mode: 'full_auto' },

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { McpServer, McpTool, PendingSkill, Role, Skill } from '../api/types'
+import type { McpServer, McpTool, Role, Skill } from '../api/types'
 import { ToolsPage } from './ToolsPage'
 
 const tool = (name: string, over: Partial<McpTool> = {}): McpTool => ({
@@ -215,7 +215,7 @@ test('the Servers tab says in one line what a server is; that it runs with your 
   const panel = screen.getByRole('tabpanel', { name: /^Servers/ })
   const lead = panel.querySelector('.tools-lead')!
   expect(lead).toHaveTextContent(
-    /^Programs that give agents more tools\. A new one asks before every call until you trust it\./,
+    /^Programs that give agents more tools\. Full auto’s judge looks at every call of a new one until you trust it\./,
   )
   // the rest, all of it there, behind a button that can be focused and is described by it, closed
   const about = within(panel).getAllByRole('button', { name: 'About this' })[0]
@@ -226,7 +226,8 @@ test('the Servers tab says in one line what a server is; that it runs with your 
   expect(about).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(more).toBeVisible()
-  expect(more).toHaveTextContent('A server you add is watched: every call asks, Full auto too, until you trust it.')
+  expect(more).toHaveTextContent('A server you add is watched: the judge looks at every call until you trust it.')
+  expect(more).toHaveTextContent('A judge is a second model’s reading, not a wall.')
   expect(more).toHaveTextContent('It is not held to the project folder, to working copies or to the permission level')
   expect(more).toHaveTextContent('“Runs without asking” is your word: KOLONİ cannot check that a tool only reads.')
   expect(more).toHaveTextContent('is not put on record as a change')
@@ -266,7 +267,7 @@ test('one layout whatever is open: the heading with Add, the key of the cells, t
   ])
   // the key: each cell with its word, said once for the page
   expect(screen.getByRole('group', { name: 'What the cells say' })).toHaveTextContent(
-    'runs without asking asks you first off: given to no agent changed: trust taken back',
+    'runs without asking judged first off: given to no agent changed: trust taken back',
   )
   const panel = screen.getByRole('tabpanel', { name: /^Servers/ })
   expect(parts(panel)).toEqual(['muted provider-note tools-lead', 'tools-servers'])
@@ -324,7 +325,7 @@ test('a server’s switch turns it off for every agent and its row says so; its 
   // it - and its cell how far its tools go without you
   expect(row()).not.toContainElement(on)
   expect(row()).toHaveTextContent(
-    /^rea trustedrea-agents --stdio4 tools · 1 asks first · read \d+ (d|h|min) agoOrchestrator$/,
+    /^rea trustedrea-agents --stdio4 tools · 1 judged first · read \d+ (d|h|min) agoOrchestrator$/,
   )
   expect(screen.getByRole('img', { name: 'trusted: some of its tools run without asking' })).toHaveClass('cell-ok')
   await userEvent.click(on)
@@ -468,7 +469,7 @@ test('reading its tools says what that reading found', async () => {
   // (not a package of npm's or PyPI's: osv.dev is not asked)
   expect(h.onRead).toHaveBeenCalledWith('s1', false)
   expect(await screen.findByRole('status')).toHaveTextContent(
-    '4 tools read. New: scan. Changed: patch - one that ran without asking is asked about again. Gone: old.',
+    '4 tools read. New: scan. Changed: patch - one that ran without asking is judged first again. Gone: old.',
   )
 })
 
@@ -505,7 +506,7 @@ test('the start card names a few files and says when it is asked every time', as
   expect(card).toHaveTextContent(
     'runs C:\\p\\a, C:\\p\\b, C:\\p\\c and 2 more (a folder of it holds more than 2000 files',
   )
-  expect(card).toHaveTextContent('you are asked every time it starts')
+  expect(card).toHaveTextContent('you are asked each time you start it here')
 })
 
 test('a server that could not be read says why, and one never read says no agent is offered any', () => {
@@ -526,17 +527,20 @@ test('a server that could not be read says why, and one never read says no agent
   expect(screen.getByRole('button', { name: /^rea/ })).toHaveTextContent('not read yet')
 })
 
-test('slice 92: a server not yet trusted says on its card that every call asks, and is trusted by its button there', async () => {
+test('slice 92: a server not yet trusted says on its card that every call is judged, and is trusted by its button there', async () => {
   const h = handlers()
   const { unmount } = render(<ToolsPage servers={[server({ trusted: false })]} roles={[]} {...h} />)
   expect(screen.getByRole('button', { name: /^rea/ })).toHaveTextContent(
-    /^rea watchingrea-agents --stdio4 tools · every call asks until you trust it/,
+    /^rea watchingrea-agents --stdio4 tools · every call judged until you trust it/,
   )
-  expect(screen.getByRole('img', { name: 'watching: every call asks you' })).toHaveClass('cell-honey', 'cell-soft')
+  expect(screen.getByRole('img', { name: "watching: Full auto's judge looks at every call" })).toHaveClass(
+    'cell-honey',
+    'cell-soft',
+  )
   // the tab says how many are watched
   expect(screen.getByRole('tab', { name: 'Servers 1 watching' })).toBeInTheDocument()
-  // that every call asks is on its head; the rest behind the ⓘ beside its trust button
-  const why = screen.getByText(/of the tool, Full\s+auto too, and “Runs without asking” waits/)
+  // that every call is judged is on its head; the rest behind the ⓘ beside its trust button
+  const why = screen.getByText(/told that you have not trusted\s+the server, and “Runs without asking” waits/)
   expect(why).not.toBeVisible()
   expect(screen.getByRole('button', { name: 'Trust this server: rea' }).parentElement).toContainElement(why)
   // its tools are listed with the server's words, as for any server
@@ -577,7 +581,7 @@ test('a reading that takes a trusted server’s trust back: its cell red-orange,
   await userEvent.click(see)
   expect(see).toHaveAttribute('aria-expanded', 'true')
   expect(found).toBeVisible()
-  expect(found).toHaveTextContent('New: scan. Changed: patch - one that ran without asking is asked about again.')
+  expect(found).toHaveTextContent('New: scan. Changed: patch - one that ran without asking is judged first again.')
   // closed and opened again, the card still knows: the reading is kept by the page
   await userEvent.click(screen.getByRole('button', { name: /^rea/ }))
   await userEvent.click(screen.getByRole('button', { name: /^rea/ }))
@@ -590,7 +594,7 @@ test('a reading that takes a trusted server’s trust back: its cell red-orange,
   expect(screen.queryByRole('img', { name: /trust taken back/ })).toBeNull()
   // and that reading is spent: watched again later (another command, say), it is only watched - not that reading's
   rerender(<ToolsPage servers={[server({ trusted: false, command: ['rea-agents', '--other'] })]} roles={[]} {...h} />)
-  expect(screen.getByRole('img', { name: 'watching: every call asks you' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: "watching: Full auto's judge looks at every call" })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'See the difference: rea' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Trust this server: rea' })).toBeEnabled()
 })
@@ -656,7 +660,7 @@ test('trust taken back stays said through a later clean reading, which adds what
   expect(screen.getByRole('img', { name: /^trust taken back/ })).toHaveClass('cell-warn')
   await userEvent.click(see)
   expect(document.getElementById(see.getAttribute('aria-controls')!)).toHaveTextContent(
-    'New: x1, y2. Changed: patch - one that ran without asking is asked about again. Gone: old.',
+    'New: x1, y2. Changed: patch - one that ran without asking is judged first again. Gone: old.',
   )
 })
 
@@ -684,7 +688,7 @@ test('a server whose tools cannot be shown: its cell says what kept ones may do,
   ).toHaveClass('cell-ok')
   unmount()
   render(<ToolsPage servers={[server({ ...unshown, trusted: false })]} roles={[]} {...handlers()} />)
-  expect(screen.getByRole('img', { name: 'watching: every call asks you' })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: "watching: Full auto's judge looks at every call" })).toBeInTheDocument()
 })
 
 test('a server only watched - never trusted on this page - is honey, not red-orange', async () => {
@@ -1009,9 +1013,10 @@ test('KOLONİ’s tools: grouped as a role’s Tools tab, each with its cell; th
   expect(within(row('Search the web') as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
   expect(within(row('Web requests') as HTMLElement).getByRole('img')).toHaveAccessibleName('off: given to no agent')
   expect(within(row('Read files') as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
-  // a new skill and a folder outside the project always go to a card; an Ask-first site's page too
-  for (const name of ['New skills', 'Ask for a folder', 'Open a page'])
-    expect(within(row(name) as HTMLElement).getByRole('img')).toHaveAccessibleName('asks you first, on a card')
+  // (0.2.1: agents' Ask for a folder went; a new skill and an Ask-first site's page go to Full auto's judge - no card)
+  expect(group.queryByText('Ask for a folder')).toBeNull()
+  for (const name of ['New skills', 'Open a page'])
+    expect(within(row(name) as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
   expect(row('Read attached files').closest('.tools-group')).toHaveTextContent(/^FFiles/)
   // one given by a role, not switched here: no switch, said so
   expect(within(row('Run commands') as HTMLElement).queryByRole('switch')).toBeNull()
@@ -1022,7 +1027,7 @@ test('KOLONİ’s tools: grouped as a role’s Tools tab, each with its cell; th
   )
   expect(
     within(screen.getByRole('tabpanel', { name: /^KOLONİ’s tools/ })).getByText(
-      /While Search the web or Web requests is off, a command that reaches the internet \(curl,\s+git clone, an https address\) asks you on a card, Full auto too\./,
+      /While Search the web or Web requests is off, a command that reaches the internet \(curl,\s+git clone, an https address\) is not run, and its row says why\./,
     ),
   ).toBeInTheDocument()
   await userEvent.click(group.getByRole('switch', { name: 'Search the web' }))
@@ -1137,36 +1142,6 @@ test('K-skill-uyum: "A skill" in the Add menu opens Skills with its add form', a
       'No skill yet. A skill is a folder of instructions (a SKILL.md) that a role’s agents read when they need it: add one with Add › A skill, at the top.',
     ),
   ).toBeVisible()
-})
-
-test('a skill an agent proposed waits on Skills for your word: the tab says so, and its yes is on Ready for you', async () => {
-  const onReady = vi.fn()
-  const proposed = {
-    tool_call_id: 'c1',
-    name: 'pdf-forms',
-    description: 'Fills PDF forms.',
-    roles: ['Coder'],
-  } as PendingSkill
-  render(
-    <ToolsPage
-      servers={[server()]}
-      roles={[]}
-      skillActions={skillActions()}
-      {...handlers()}
-      proposals={[proposed]}
-      onReady={onReady}
-      picked="skills"
-    />,
-  )
-  expect(screen.getByRole('tab', { name: 'Skills 1 proposed' })).toHaveAttribute('aria-selected', 'true')
-  const box = within(screen.getByRole('region', { name: 'Proposed by agents' }))
-  expect(box.getByText('pdf-forms')).toBeInTheDocument()
-  expect(box.getByText('Fills PDF forms.')).toBeInTheDocument()
-  expect(box.getByText(/^For Coder\. It is added only once you say yes on its card/)).toBeInTheDocument()
-  // no yes or no of its own here: its card on Ready for you shows its text and its scripts' leave first
-  expect(box.queryByRole('button', { name: /Add|Reject|Approve/ })).toBeNull()
-  await userEvent.click(box.getByRole('button', { name: 'Open on Ready for you' }))
-  expect(onReady).toHaveBeenCalledOnce()
 })
 
 test('a skill’s card says nothing of the last 30 days while its record cannot be read', async () => {

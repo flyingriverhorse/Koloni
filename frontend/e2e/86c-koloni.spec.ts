@@ -1,6 +1,6 @@
 // Slice 86c in the browser: how KOLONİ searches is the app's (0.1.11) - saved in Settings, never into the folder's
-// .koloni/settings.json, and a folder's own search order asks nothing; an agent's write to .koloni/rules.md waits for the
-// user at Full auto too.
+// .koloni/settings.json, and a folder's own search order asks nothing; an agent's write to .koloni/rules.md never runs
+// (0.2.1's k-yol-kartsiz: .koloni is KOLONİ's own).
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from './fixtures'
@@ -44,7 +44,7 @@ test('the search order is the app’s: saved in Settings, never into .koloni/, a
   expect((await (await request.get('/api/settings')).json()).search_order).toBe('cli')
 })
 
-test('an agent’s write to .koloni/rules.md waits for the user at Full auto', async ({ page }) => {
+test('an agent’s write to .koloni/rules.md never runs at Full auto', async ({ page }) => {
   const id = await openFreshConversation(page)
   expect(
     (
@@ -54,11 +54,7 @@ test('an agent’s write to .koloni/rules.md waits for the user at Full auto', a
   await page.reload()
   await page.getByLabel('Message', { exact: true }).fill('write the folder rules, 86c')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible({ timeout: 20_000 })
-  const changes = page.getByRole('region', { name: 'Workspace' })
-  await expect(changes.getByText('Never ask.')).toBeVisible()
-  expect(existsSync(KOLONI)).toBe(false)
-  await changes.getByRole('button', { name: 'Reject' }).click()
+  // (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's own - no card, a code limit no word lifts)
   await expect(page.getByText('The rules were not written.')).toBeVisible({ timeout: 20_000 })
   expect(existsSync(KOLONI)).toBe(false)
 })

@@ -1,7 +1,7 @@
 """Slice 26's fix round: an agent holds a place among the agents at work only while it
 itself takes a model step or runs a tool - never while it waits for the user, for a
 sub-agent, for another agent or for a file - whatever order its calls and the user's
-decisions come in. Shown on the scenario the review found, on every order of approvals,
+decisions come in. Shown on the scenario the review found, on sub-agents opened at once,
 and on a few hundred small turns with random decisions and Stops, under a limit of one
 and of two: at the end nothing runs, nothing waits and nobody holds a place.
 
@@ -23,7 +23,6 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-import app.toolbox.web
 from app.agent import recover_interrupted, slots_mixin
 from app.config import load_settings
 from app.db.models import (
@@ -46,19 +45,23 @@ from tests.test_agent_commands import cmd
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, write
+from tests.test_claude_native import (  # noqa: F401  (`claude_app`: a fixture)
+    STANDING_WRITE,
+    claude_app,
+)
 from tests.test_discussion import TWO, discuss
 from tests.test_max_agents import cancel, queued
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_recovery import seed
 from tests.test_spawn import call, step
-from tests.test_web_tool_scenarios import Net, get
 from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
 
 TRACED = {"X-Trace": "1"}  # (a request with a header: its card waits at Full auto)
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
-# (.github/: a write that waits on its card at Full auto)
+# (0.2.1's k-yol-kartsiz: a write of KOLONİ's own waits on no card - `.github/` is the judge's, and
+# with no judge model here it runs; a change waiting while the project is full is a CLI's alone)
 FILES = ("a.txt", ".github/AGENTS.md", "docs/c.md")
 # (each a search of the whole folder while it holds a secret: a card at Full auto offering a rule)
 COMMANDS = ("rg TODO", "rg FIXME", "grep -rn TODO .", "rg -n XXX", "grep -r FIXME .")
@@ -197,10 +200,6 @@ def say(client, cid, content):
     ]["id"]
 
 
-def proposed(snap):
-    return [one["id"] for one in snap["agents"] if one["status"] == "proposed"]
-
-
 def nobody_holds_anything(client, pid):
     """Nothing of a turn is left in the runner: no place, no line, no wait, no agent."""
     runner = client.app.state.runner
@@ -210,54 +209,30 @@ def nobody_holds_anything(client, pid):
     assert not any((runner._asks, runner._out, runner._held_up))
 
 
-def see_through(client, cid, run_id, seconds=15.0):
-    """Say yes to every sub-agent that is proposed until the turn is over."""
-    deadline = time.monotonic() + seconds
-    while True:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if next(r for r in snap["runs"] if r["id"] == run_id)["status"] in TERMINAL:
-            return snap
-        assert time.monotonic() < deadline, "the turn never ended: " + str(
-            [(a["name"], a["status"]) for a in snap["agents"]]
-        )
-        for agent_id in proposed(snap):
-            assert client.post(f"/api/agents/{agent_id}/approve").status_code in (200, 409)
-        time.sleep(0.02)
-
-
 # --- the place is never kept over a wait -----------------------------------------------
 
 
-def test_two_sub_agents_approved_while_another_conversation_has_the_only_place(
+def test_two_sub_agents_in_line_under_a_limit_of_one_their_lead_holds_no_place(
     told, wait_run, project_dir
 ):
-    """What the review found: the lead of A asks for two sub-agents in one step, both
-    wait for the user, B's lead takes the one place, both are approved, B ends. The lead
-    of A must not be found holding the place its own sub-agents stand in line for."""
+    """What the review found: the lead of A must not be found holding the place its own
+    sub-agents stand in line for - here two opened at once (no card asks: 0.2.1), the first at
+    work, the second in line, B's lead in line behind them."""
     client, model = told()
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
+    a = talk(client, pid, spawn_max_parallel=3)
     b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 2 leaf]]")
-    first, second = proposed(until(client, a, lambda s: len(proposed(s)) == 2))
-    run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()  # B's lead has the one place
-    for agent_id in (first, second):
-        began = time.monotonic()
-        said = client.post(f"/api/agents/{agent_id}/approve")
-        # Answered at once, and with what is true: it is approved and waits for a place.
-        assert said.status_code == 200 and said.json()["status"] == "queued"
-        assert time.monotonic() - began < 2
-        assert client.post(f"/api/agents/{agent_id}/approve").status_code == 409
-    snap = client.get(f"/api/conversations/{a}").json()
-    assert {x["name"]: x["status"] for x in snap["agents"]} == {
-        "Lead": "waiting",
-        "Coder": "queued",
-        "Coder 2": "queued",
-    }
+    run_a = say(client, a, "[[spawn 2 hold c]]")
+    model.gate("c").wait_partial()  # one Coder of A has the one place
+    snap = until(
+        client, a, lambda s: sorted(x["status"] for x in s["agents"])[1:] == ["running", "waiting"]
+    )
+    assert sorted(x["status"] for x in snap["agents"]) == ["queued", "running", "waiting"]
     assert snap["runs"][0]["status"] == "running"  # nothing is asked of the user
+    run_b = say(client, b, "[[leaf]]")
+    queued(client, b)  # B's lead stands in line too
     assert board(client, pid)["running"] == 1
-    model.gate("b").release()
+    model.gate("c").release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     snap = wait_run(client, a, run_a)
     assert snap["runs"][0]["status"] == "completed"
@@ -270,81 +245,27 @@ def test_two_sub_agents_approved_while_another_conversation_has_the_only_place(
 
 
 @pytest.mark.parametrize("task", ["leaf", "nest"])
-@pytest.mark.parametrize(
-    "order", [order for n in (2, 3) for order in itertools.permutations(range(n))]
-)
-def test_sub_agents_opened_in_one_step_are_approved_in_any_order_under_a_limit_of_one(
-    told, wait_run, project_dir, order, task
+@pytest.mark.parametrize("count", [2, 3])
+def test_sub_agents_opened_in_one_step_all_get_a_place_under_a_limit_of_one(
+    told, wait_run, project_dir, count, task
 ):
-    """...and each of them may open one of its own ([[nest]]), which is asked about too."""
+    """...and each of them may open one of its own ([[nest]]), while another conversation's lead
+    held the one place as they were opened."""
     client, model = told()
     pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3, spawn_max_depth=2)
+    a = talk(client, pid, spawn_max_parallel=3, spawn_max_depth=2)
     b = talk(client, pid)
-    run_a = say(client, a, f"[[spawn {len(order)} {task}]]")
-    asked = proposed(until(client, a, lambda s: len(proposed(s)) == len(order)))
     run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()
-    for at in order:
-        said = client.post(f"/api/agents/{asked[at]}/approve")
-        assert (said.status_code, said.json()["status"]) == (200, "queued")
+    model.gate("b").wait_partial()  # B's lead has the one place
+    run_a = say(client, a, f"[[spawn {count} {task}]]")
+    queued(client, a)
     assert board(client, pid)["running"] == 1  # B's lead, and nobody of A
     model.gate("b").release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
-    snap = see_through(client, a, run_a)
-    assert snap["runs"][0]["status"] == "completed"
-    assert {x["status"] for x in snap["agents"]} == {"completed"}
-    assert len(snap["agents"]) == 1 + len(order) * (2 if task == "nest" else 1)
-    nobody_holds_anything(client, pid)
-
-
-@pytest.mark.parametrize("no", [0, 1, 2])
-def test_a_no_among_the_decisions_needs_no_place_and_the_lead_goes_on_when_it_has_one(
-    told, wait_run, project_dir, no
-):
-    client, model = told()
-    pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
-    b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 3 leaf]]")
-    asked = proposed(until(client, a, lambda s: len(proposed(s)) == 3))
-    run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()
-    said = client.post(f"/api/agents/{asked[no]}/reject")
-    assert (said.status_code, said.json()["status"]) == (200, "rejected")  # at once
-    for at in set(range(3)) - {no}:
-        assert client.post(f"/api/agents/{asked[at]}/approve").json()["status"] == "queued"
-    assert board(client, pid)["running"] == 1
-    model.gate("b").release()
-    wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert snap["runs"][0]["status"] == "completed"
-    assert sorted(x["status"] for x in snap["agents"]) == [
-        "completed",
-        "completed",
-        "completed",
-        "rejected",
-    ]
-    nobody_holds_anything(client, pid)
-
-
-def test_every_sub_agent_turned_down_while_the_project_is_full(told, wait_run, project_dir):
-    """The lead has nobody to wait for: it stands in line itself, and says so."""
-    client, model = told()
-    pid = limited(client, project_dir, 1)
-    a = talk(client, pid, spawn_approval="always", spawn_max_parallel=3)
-    b = talk(client, pid)
-    run_a = say(client, a, "[[spawn 2 leaf]]")
-    asked = proposed(until(client, a, lambda s: len(proposed(s)) == 2))
-    run_b = say(client, b, "[[hold b]]")
-    model.gate("b").wait_partial()
-    for agent_id in asked:
-        assert client.post(f"/api/agents/{agent_id}/reject").json()["status"] == "rejected"
-    snap = queued(client, a)
-    assert snap["runs"][0]["status"] == "running" and board(client, pid)["running"] == 1
-    model.gate("b").release()
-    wait_run(client, b, run_b)
-    assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
+    assert {x["status"] for x in snap["agents"]} == {"completed"}
+    assert len(snap["agents"]) == 1 + count * (2 if task == "nest" else 1)
     nobody_holds_anything(client, pid)
 
 
@@ -376,9 +297,8 @@ def _decide(client, runner, dice, first: dict[str, list], picks, met: list):
         return answer
 
     yes = lambda: "approve" if dice.random() < 0.7 else "reject"  # noqa: E731
-    # (0.2.1: no command waits on the user - a command runs or is refused as it is met)
-    sent = [told("agents", one, yes) for one in some(runner._spawn_decisions)]
-    sent += [told("file-changes", one, yes) for one in some(runner._decisions)]
+    # (0.2.1: no command and no sub-agent waits on the user - each runs or is refused as it is met)
+    sent = [told("file-changes", one, yes) for one in some(runner._decisions)]
     sent += [told("merges", one, yes) for one in some(runner._merge_decisions)]
 
     for one in some(runner._answers):
@@ -444,7 +364,6 @@ def _all_over(client, cids: list[str], each: int) -> dict[str, int]:
             for one in snap[kind]:
                 key = f"{kind} {one['status']}"
                 seen[key] = seen.get(key, 0) + 1
-        seen["rules"] = seen.get("rules", 0) + len(snap["allowed_commands"])
         seen["deep"] = seen.get("deep", 0) + sum(one["depth"] == 2 for one in snap["agents"])
     return seen
 
@@ -477,18 +396,9 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     moved = 0
     runner = client.app.state.runner
     cids = [
-        talk(
-            client,
-            pid,
-            permission_mode="full_auto",
-            spawn_approval="always",
-            spawn_max_parallel=3,
-            spawn_max_depth=2,
-        ),
-        talk(client, pid, spawn_approval="never", spawn_max_parallel=2, spawn_max_depth=2),
-        talk(
-            client, pid, permission_mode="full_auto", spawn_approval="always", spawn_max_parallel=1
-        ),
+        talk(client, pid, permission_mode="full_auto", spawn_max_parallel=3, spawn_max_depth=2),
+        talk(client, pid, spawn_max_parallel=2, spawn_max_depth=2),
+        talk(client, pid, permission_mode="full_auto", spawn_max_parallel=1),
     ]
     if narrow:
         other = client.post(
@@ -514,7 +424,6 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     stop_in = dict.fromkeys(cids, 0)  # (0: not stopped)
     picks, met = random.Random(seed + 7 * limit), []  # (a card's option, by dice of its own)
     first: dict[str, list] = {
-        "agents": ["reject"],
         "file-changes": ["approve", "reject"],
         "merges": [],
     }
@@ -566,9 +475,7 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     for happened in (
         "runs completed",
         "runs cancelled",
-        "agents rejected",
         "file_changes applied",
-        "file_changes rejected",
         "questions answered",
         "commands exited",
     ):
@@ -595,7 +502,7 @@ def test_the_server_going_down_with_agents_in_line_leaves_none_of_them_at_work(
 
     client, model = up()
     pid = limited(client, project_dir, 1)
-    a, b = talk(client, pid), talk(client, pid, spawn_approval="never")
+    a, b = talk(client, pid), talk(client, pid)
     say(client, a, "[[hold a]]")
     model.gate("a").wait_partial()
     say(client, b, "[[spawn 2 leaf]]")
@@ -1013,19 +920,30 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     return client, held, snap, (a, run_a), (b, run_b)
 
 
-def _at_once(client, path, **body):
-    began = time.monotonic()
-    said = client.post(path, **({"json": body} if body else {}))
-    assert said.status_code == 200 and time.monotonic() - began < 2, said.text
-    return said.json()
+def _a_full_project_on_a_cli(claude_app, project_dir):
+    """A's lead - Claude Code, a CLI - asks on its change card for its own write of a file that
+    steers agents, and B's lead has the one place. (0.2.1's k-yol-kartsiz: KOLONİ's own write of
+    one waits on no card; a CLI's own still does - `_change_heard`.)"""
+    held = Gate()
+    client, provider, _default = claude_app(
+        [STANDING_WRITE, {"say": "A done"}],
+        default_steps=[held.step(text("B done")), text("B done")],
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = limited(client, project_dir, 1)
+    a = talk(client, pid, provider_id=provider["id"])
+    b = talk(client, pid)
+    run_a = go(client, a)
+    snap = until(client, a, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+    run_b = go(client, b)
+    held.wait_partial()
+    return client, held, snap, (a, run_a), (b, run_b)
 
 
 def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
-    make_client, wait_run, project_dir
+    claude_app, wait_run, project_dir
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(claude_app, project_dir)
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
     # A second click, and a reload: decided, not to be decided again, and not made yet.
@@ -1033,44 +951,35 @@ def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
     assert client.post(f"/api/file-changes/{change}/reject").status_code == 409
     snap = queued(client, a)
     assert [c["status"] for c in snap["file_changes"]] == ["approved"]
-    assert (
-        snap["runs"][0]["status"] == "running" and not (project_dir / ".github/AGENTS.md").exists()
-    )
+    assert not (project_dir / ".github/AGENTS.md").exists()
     held.release()
     wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
-    assert [t["result"] for t in snap["tool_calls"]] == ["applied: .github/AGENTS.md (+1 -0)"]
+    assert (project_dir / ".github/AGENTS.md").read_text() == "print('hello')\n"
 
 
 def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
-    make_client, wait_run, project_dir
+    claude_app, wait_run, project_dir
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(claude_app, project_dir)
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    queued(client, a)  # its lead still needs a place to go on
     held.release()
+    wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert (
-        snap["runs"][0]["status"] == "completed"
-        and not (project_dir / ".github/AGENTS.md").exists()
-    )
+    assert snap["runs"][0]["status"] == "completed"
+    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
-    make_client, wait_run, project_dir
+    claude_app, wait_run, project_dir
 ):
     """...nor called "rejected", which is the user's own no: it was never made, and when
     the yes was said stays on its record."""
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
-    )
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(claude_app, project_dir)
     change = snap["file_changes"][0]["id"]
     said = _at_once(client, f"/api/file-changes/{change}/approve")
     assert said["status"] == "approved" and said["decided_at"]
@@ -1081,10 +990,16 @@ def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
     assert [(c["status"], c["decided_at"]) for c in snap["file_changes"]] == [
         ("discarded", said["decided_at"])
     ]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
     assert not (project_dir / ".github/AGENTS.md").exists()
     held.release()
     wait_run(client, b, run_b)
+
+
+def _at_once(client, path, **body):
+    began = time.monotonic()
+    said = client.post(path, **({"json": body} if body else {}))
+    assert said.status_code == 200 and time.monotonic() - began < 2, said.text
+    return said.json()
 
 
 def test_a_restart_does_not_call_what_the_user_approved_rejected(tmp_path):
@@ -1164,75 +1079,6 @@ def test_a_command_nobody_is_asked_about_is_not_shown_as_waiting_nor_left_reject
     snap = wait_run(client, cid, run_id)
     assert [(c["status"], c["started_at"]) for c in snap["commands"]] == [("interrupted", None)]
     nobody_holds_anything(client, pid)
-
-
-def test_a_request_approved_in_line_and_never_sent_is_not_left_approved(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """ "approved" is what a request that went out is. One whose agent never got its
-    place is "interrupted", as its call is - and when the yes was said stays."""
-    net = Net(monkeypatch)
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(get("https://example.com/x", headers=TRACED))
-    )
-    asked = snap["web_requests"][0]["id"]
-    said = _at_once(client, f"/api/web-requests/{asked}/approve", remember=False)
-    assert said["status"] == "approved" and said["decided_at"]
-    queued(client, a)
-    cancel(client, run_a)
-    snap = wait_run(client, a, run_a)
-    assert [(w["status"], w["decided_at"]) for w in snap["web_requests"]] == [
-        ("interrupted", said["decided_at"])
-    ]
-    assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"] and net.asked == []
-    held.release()
-    wait_run(client, b, run_b)
-
-
-def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays_approved(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    net = Net(monkeypatch, {"example.com/a": (200, "text/plain", "ok")})
-    answer, on_its_way = app.toolbox.web.raw, threading.Event()
-
-    async def raw(method, url, *more):
-        if url.endswith("/hangs"):
-            on_its_way.set()
-            await asyncio.Event().wait()
-        return await answer(method, url, *more)
-
-    monkeypatch.setattr(app.toolbox.web, "raw", raw)
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(get("https://example.com/a", "h1", headers=TRACED)),
-                step(get("https://example.com/hangs", "h2", headers=TRACED)),
-                text("never said"),
-            ]
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="full_auto")
-    run_id = go(client, cid)
-    for count in (1, 2):
-        snap = until(
-            client,
-            cid,
-            lambda s, count=count: (
-                len(s["web_requests"]) == count and s["web_requests"][-1]["status"] == "proposed"
-            ),
-        )
-        said = _at_once(
-            client, f"/api/web-requests/{snap['web_requests'][-1]['id']}/approve", remember=False
-        )
-        assert said["status"] == "approved"
-    assert on_its_way.wait(5)
-    cancel(client, run_id)
-    snap = wait_run(client, cid, run_id)
-    assert [w["status"] for w in snap["web_requests"]] == ["approved", "interrupted"]
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded", "interrupted"]
-    assert len(net.asked) == 1
 
 
 def test_a_restart_does_not_leave_a_request_that_never_went_out_approved(tmp_path):
@@ -1320,7 +1166,7 @@ def test_the_user_ends_a_discussion_whose_speaker_stands_in_line_for_a_place(
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a, b = talk(client, pid, spawn_approval="never"), talk(client, pid)
+    a, b = talk(client, pid), talk(client, pid)
     run_a = go(client, a)
     speaking.wait_partial()  # the Coder speaks: one agent at work
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200

@@ -1,7 +1,8 @@
 """A skill from a public GitHub repository.
 Its listing is read first: the files and their sizes, its SKILL.md, licence and scripts. The rest
-is read only on the user's yes, from the very commit that was listed, each file checked against
-the listing. No account, no token: GitHub answers 60 requests an hour to a machine without one."""
+is read only once it is let in (the user's add, or Full auto's judge's fine of an agent's), from
+the very commit that was listed, each file checked against the listing. No account, no token:
+GitHub answers 60 requests an hour to a machine without one."""
 
 import json
 import re
@@ -164,7 +165,7 @@ def _sorted_out(tree: dict, prefix: str) -> tuple[dict[str, tuple[str, int]], li
 def listing(address: str) -> Found:
     """A skill's listing on GitHub, from one commit.
     The commit is the one pinned by `@<commit>` at the end of the address; else the named
-    branch's, or the default branch's, as it is now. Before the user's yes it reads only the
+    branch's, or the default branch's, as it is now. Before it is let in it reads only the
     listing, the SKILL.md, the licence and the scripts. A skill in a sub-folder with no licence
     of its own gets the first line of the repository's top licence. SkillError for an address
     that is not GitHub's, a repository too large to list, or an answer that cannot be read."""

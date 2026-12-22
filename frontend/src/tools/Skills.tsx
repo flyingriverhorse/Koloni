@@ -1,12 +1,12 @@
 import { type ChangeEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
-import type { PendingSkill, Role, Skill, SkillPreview, SkillRecordRow, SkillSource, SkillUpload } from '../api/types'
+import type { Role, Skill, SkillPreview, SkillRecordRow, SkillSource, SkillUpload } from '../api/types'
 import { ScriptsLeave, SkillShown } from '../agents/SkillApproval'
 import type { RoleChange } from '../agents/RolePanel'
 import { useConfirm } from '../shell/Confirm'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import { Proposals, SkillCard } from './SkillCard'
+import { SkillCard } from './SkillCard'
 
 /** What a skill may hold (app.extensions.skills.MAX_BYTES): a larger pick is refused here, before it is sent. */
 const MAX_SKILL_BYTES = 5 * 1024 * 1024
@@ -256,12 +256,9 @@ interface Props extends SkillActions {
   picked?: string
   adding: boolean
   onAdding: (open: boolean) => void
-  /** The skills agents proposed, waiting for your word on Ready for you (`onReady` goes there). */
-  proposals?: PendingSkill[]
-  onReady?: () => void
 }
 
-/** K-skill-uyum: KOLONİ's own store of skills, a card each (0.1.10) - on or off for every role, unfolded: what it asks, the roles it is given to, its SKILL.md, its scripts' leave, how it did; and above them the ones agents proposed. */
+/** K-skill-uyum: KOLONİ's own store of skills, a card each (0.1.10) - on or off for every role, unfolded: what it asks, the roles it is given to, its SKILL.md, its scripts' leave, how it did; */
 export function SkillsSection({
   skills,
   roles,
@@ -271,8 +268,6 @@ export function SkillsSection({
   adding,
   onAdding,
   onPatchRole,
-  proposals = [],
-  onReady,
   ...actions
 }: Props) {
   const [open, setOpen] = useState<string | null>(picked?.startsWith('skill:') ? picked.slice(6) : null)
@@ -327,7 +322,6 @@ export function SkillsSection({
           {error}
         </div>
       )}
-      <Proposals proposals={proposals} onReady={onReady} />
       {skills.length === 0 ? (
         <p className="muted hive-empty">
           No skill yet. A skill is a folder of instructions (a SKILL.md) that a role’s agents read when they need it:

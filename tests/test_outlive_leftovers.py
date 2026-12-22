@@ -116,18 +116,19 @@ def test_c_what_agents_at_work_lists_can_be_messaged(make_client, wait_run, proj
 
 
 def test_d_a_file_change_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
-    from tests.test_agent_writes import STANDING, edit, read, standing, wait_status
+    # (0.2.1's k-yol-kartsiz: KOLONİ's own write of a file that steers agents waits on no card - one
+    # closed on record, as an old chat's or a CLI's may be, takes no later yes)
+    from tests.test_agent_writes import STANDING, edit, read, standing
     from tests.test_chat_flow import start
 
-    standing(project_dir)  # (a file that steers agents: its card at Auto-edit)
+    standing(project_dir)
     client, _model = make_client([edit(STANDING), text("done")])
     cid, run_id = start(client, project_dir, "say hello instead")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    with client.app.state.session_factory() as session:  # (closed on record, its waiter on)
-        session.get_one(FileChange, change["id"]).status = "rejected"
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
+    with client.app.state.session_factory() as session:  # (closed on record)
+        row = session.get_one(FileChange, change["id"])
+        row.status = "rejected"
         session.commit()
     late = client.post(f"/api/file-changes/{change['id']}/approve", headers=ORIGIN)
     assert late.status_code == 409, late.text
-    assert "'hi'" in read(project_dir, STANDING)  # (no later yes wrote it)
-    client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN)
-    wait_run(client, cid, run_id)
+    assert "'hello'" in read(project_dir, STANDING)  # (as written: nothing written again)

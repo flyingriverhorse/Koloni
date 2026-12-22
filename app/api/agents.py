@@ -58,17 +58,6 @@ async def _settled(session: Session, row, still_open: str) -> None:
             return
 
 
-async def _decide_spawn(agent_id: str, decision: str, request: Request, session: Session) -> dict:
-    """Pass the user's approve or reject of a proposed sub-agent on; 409 if it is not waiting."""
-    agent = session.get(Agent, agent_id)
-    if agent is None:
-        raise HTTPException(404, "agent not found")
-    if not request.app.state.runner.decide_spawn(agent_id, decision):
-        raise HTTPException(409, "this agent is no longer waiting for a decision")
-    await _settled(session, agent, "proposed")
-    return agent_out(agent)
-
-
 @router.get("/agents/{agent_id}/raw", response_model=RawOut)
 async def raw_stream(
     agent_id: str, after: int = Query(0, ge=0), session: Session = Depends(get_session)
@@ -165,22 +154,25 @@ def open_copy(agent_id: str, request: Request, session: Session = Depends(get_se
     open_folder(folder)
 
 
+# What a page from before 0.2.1 hears when it still opens or declines a sub-agent on its card.
+NO_SPAWN_CARD = (
+    "no card asks before a sub-agent opens (0.2.1): it opened at once - its window shows its model "
+    "and who picked it; reload the page"
+)
+
+
 @router.post(
     "/agents/{agent_id}/approve",
-    response_model=AgentOut,
     dependencies=[Depends(require_own_origin)],
+    include_in_schema=False,
 )
-async def approve_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
-    """Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting."""
-    return await _decide_spawn(agent_id, "approve", request, session)
-
-
 @router.post(
-    "/agents/{agent_id}/reject", response_model=AgentOut, dependencies=[Depends(require_own_origin)]
+    "/agents/{agent_id}/reject", dependencies=[Depends(require_own_origin)], include_in_schema=False
 )
-async def reject_agent(agent_id: str, request: Request, session: Session = Depends(get_session)):
-    """Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting."""
-    return await _decide_spawn(agent_id, "reject", request, session)
+async def spawn_card_gone(agent_id: str):
+    """An old page's Open agent / Reject of a sub-agent's card: 410, saying why."""
+    del agent_id
+    raise HTTPException(410, NO_SPAWN_CARD)
 
 
 @router.post("/agents/{agent_id}/tell", status_code=204, dependencies=[Depends(require_own_origin)])
@@ -384,15 +376,14 @@ async def compact_agent(agent_id: str, request: Request, session: Session = Depe
 
 
 async def _decide_role(call_id: str, decision: str, request: Request, session: Session) -> dict:
-    """A path outside the project, or a skill an agent asked to add, waits on its tool call."""
+    """A path outside the project a CLI's own tool asked for waits on its tool call."""
     call = session.get(ToolCall, call_id)
     if call is None:
         raise HTTPException(404, "tool call not found")
     runner = request.app.state.runner
-    if runner.asks_outside(call_id) or runner.asks_skill(call_id):
+    if runner.asks_outside(call_id):
         # Leave to go outside the project is the user's to give, from the app's own page:
-        # not a command's that an agent runs against the app's address. And a skill: what
-        # its agents are told, and scripts that may run unasked.
+        # not a command's that an agent runs against the app's address.
         require_own_origin(request)
     if not runner.decide_role(call_id, decision):
         raise HTTPException(409, "this tool call is not waiting for a decision")
@@ -416,7 +407,7 @@ async def approve_call(
     body: ToolCallDecision | None = None,
     session: Session = Depends(get_session),
 ):
-    """Approve a tool call that waits on the user (outside path, skill)."""
+    """Approve a tool call that waits on the user (a CLI's own tool, outside the project)."""
     return await _decide_role(call_id, body.scope if body else "approve", request, session)
 
 

@@ -76,8 +76,6 @@ def _other(session: Session, agent: Agent) -> str | None:
                 f"{on.get('most', '?')} at work there)"
             )
         return "a place among the turn's agents at work"
-    if agent.status == "proposed":
-        return "the user's yes to open it (a card)"
     if agent.status == "waiting":
         names = session.scalars(
             select(Agent.name)

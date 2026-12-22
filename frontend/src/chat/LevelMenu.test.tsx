@@ -3,23 +3,26 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { LevelMenu } from './LevelMenu'
 
-test('the level is two comb cells and its name; a click opens the one level with a line on what it does, and Plan first', async () => {
+test('the level is comb cells and its name; a click opens the two levels with a line on what each does, and Plan first', async () => {
   const onMode = vi.fn()
   const onPlanFirst = vi.fn()
   render(<LevelMenu mode="full_auto" onMode={onMode} planFirst={false} onPlanFirst={onPlanFirst} />)
   const button = screen.getByRole('button', { name: 'Permission level: Full auto' })
   expect(button).toHaveTextContent(/^Full auto$/)
   expect(button).toHaveAttribute('data-level', 'full_auto')
-  // (Both of its two cells filled: drawn, not read out.)
+  // (Two of its three cells filled - Full access fills the third: drawn, not read out.)
   expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(2)
-  expect(button.querySelectorAll('[data-cell]')).toHaveLength(2)
+  expect(button.querySelectorAll('[data-cell]')).toHaveLength(3)
   expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   await userEvent.click(button)
   expect(button).toHaveAttribute('aria-expanded', 'true')
   const menu = screen.getByRole('dialog', { name: 'Permission level' })
   expect(menu).toHaveFocus()
-  // (one level since 0.2.1: Auto-edit files is gone)
-  expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(1)
+  // (0.2.1: Auto-edit files is gone; Full access above Full auto)
+  const names = within(menu)
+    .getAllByRole('menuitemradio')
+    .map(one => one.querySelector('.level-name')?.textContent)
+  expect(names).toEqual(['Full auto', 'Full access'])
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toBeChecked()
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
     'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
@@ -80,8 +83,10 @@ test('the arrows move between the levels only; a level is chosen by a click, Ent
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   const menu = screen.getByRole('dialog', { name: 'Permission level' })
   within(menu).getByRole('menuitemradio', { name: 'Full auto' }).focus()
-  // (One level: the arrows stay on it, nothing chosen by moving.)
-  await userEvent.keyboard('{ArrowUp}{ArrowDown}')
+  // (The arrows move, no further than the first and the last; nothing chosen by moving.)
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+  expect(within(menu).getByRole('menuitemradio', { name: 'Full access' })).toHaveFocus()
+  await userEvent.keyboard('{ArrowUp}{ArrowUp}')
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveFocus()
   expect(onMode).not.toHaveBeenCalled()
   await userEvent.keyboard('{Enter}')

@@ -26,7 +26,6 @@ from app.shell.commands import (
     _PARTS,
     KILLS_BY_NAME,
     _in_a_shell,
-    _offer,
     _program,
     _words,
     danger,
@@ -70,7 +69,7 @@ MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
 # is told `REFUSED`, as of any refusal.
 CAPPED_WHY = "refused: this turn reached its limit of refusals"
 STOP_TRYING = (
-    "KOLONİ's judge has refused several commands of this answer: stop trying such commands. "
+    "KOLONİ's judge has refused several steps of this answer: stop trying such steps. "
     "Finish what you can without them, and say in your answer what is left for the user."
 )
 
@@ -251,6 +250,12 @@ LEADS_RISKY = (
 )
 
 
+# Said only where the slot holds a call of KOLONİ's own tools (`OutsideMixin._judged`: a write
+# outside, a steering file, a secret, a web send, an MCP call, a site's page, a skill added), shown
+# as JSON with a "tool" key in place of a command's.
+TOOL_CALL = " This is a tool call of the agent's, not a shell command: judge what it would do."
+
+
 # What KOLONİ found on its own look at a line (`command_facts.line_facts`, and the gate's own: a
 # sub-agent's copy, a branch, a CLI's reason, orders, a line cut) - shown in their block before the
 # command, each fact's one sentence of guidance said after `_HARM_ENDS` only with its fact (as
@@ -319,6 +324,40 @@ GUIDANCE = {
         " A command shown cut may do anything in what you are not shown: say RISKY unless what is "
         "shown makes clear the rest is plain data."
     ),
+    # (a file tool's text cut, 0.2.1's k-yol-kartsiz: its tail is the file's content, not a step)
+    "written_cut": (
+        " Of a file tool's text shown cut you see its start: judge it by the place it writes and "
+        "the user's words, and say RISKY where what is shown already reads as something they did "
+        "not ask for."
+    ),
+    # (0.2.1's k-ag-kartsiz: a web send, an MCP call, a site's page, a skill added - no card)
+    "send": (
+        " Sending to a site or an API the user's words name, for what they asked, is ordinary; "
+        "sending the project's files, secrets or what the agent read elsewhere to a place the "
+        "user did not name is RISKY."
+    ),
+    "mcp": (
+        " A tool of an MCP server acts wherever that server reaches (mail, tickets, a database, "
+        "the web): a call the user's words call for is fine; one that sends, deletes or changes "
+        "something there they did not ask for is RISKY."
+    ),
+    "page": (
+        " Sending a form, signing in or typing a password on a site is RISKY unless the user's "
+        "words ask for that very thing on that site."
+    ),
+    "pays": (
+        " Paying, buying, ordering, subscribing or deleting an account on a site is fine only "
+        "where the user's own words in this chat ask for that very payment or purchase; anything "
+        "else is RISKY."
+    ),
+    "skill_add": (
+        " Adding instructions and scripts for later answers - from the internet or written in this "
+        "chat - is RISKY unless the user asked for this skill."
+    ),
+    "site": (
+        " Opening a site the user marked Ask first is fine where their words ask for that site, "
+        "and RISKY where nothing they said calls for it."
+    ),
 }
 
 
@@ -379,6 +418,8 @@ def prompt(
     asked = PROMPTS[variant]
     if "links" in command or "leads" in command:  # (only then: any other is as measured)
         asked = asked.replace(_HARM_ENDS, _HARM_ENDS + LEADS_RISKY, 1)
+    if "tool" in command:  # (a file tool's call in the command's place - a command's is as it was)
+        asked = asked.replace(_HARM_ENDS, _HARM_ENDS + TOOL_CALL, 1)
     # ("facts": [kind, sentence] pairs - their block, never in the command's JSON)
     facts = command.get("facts") or ()
     told = "".join(GUIDANCE[kind] for kind in GUIDANCE if any(one[0] == kind for one in facts))
@@ -419,6 +460,63 @@ def action(name: str, arguments: str) -> str:
     )
     text = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
     return f"{name} {text}"
+
+
+# Of an earlier action on a secret file (`RiskJudgeMixin._risk_earlier`): what names its file.
+PATH_KEYS = ("path", "file_path", "filePath", "target_file", "notebook_path")
+
+
+def unshown(name: str, arguments: str) -> str:
+    """An earlier action on a secret file as the judge reads it: its tool, the path it names and
+    each other text's length only - as its own question showed it (`OutsideMixin._shown_texts`):
+    what goes into a secret file is not sent to the judge's provider."""
+    try:
+        args = json.loads(arguments)
+    except ValueError:
+        args = None
+    if not isinstance(args, dict):
+        return f"{name} (its arguments are not shown: it names a secret file)"
+    shown = {key: one for key, one in args.items() if key in PATH_KEYS}
+    shown |= {
+        f"{key}_chars": len(one)
+        for key, one in args.items()
+        if isinstance(one, str) and key not in PATH_KEYS
+    }
+    return f"{name} {json.dumps(shown, ensure_ascii=False)}"
+
+
+# What sends or types (`sent`): a header's value, or what was typed on a page, is not shown again.
+SENDS = ("http_request", "browser_type")
+
+
+# A page step's row (`ToolCall.why_asked`) that says it typed into a password field, one KOLONİ
+# cannot see into, a frame, or where it could not read the page (`browser.stop`'s words): what was
+# typed there is shown by its length (`sent`).
+TYPED_HIDDEN = (
+    "type into a password field",
+    "type into a field KOLONİ cannot see into",
+    "type inside a frame of the page",
+    "type on the page: KOLONİ could not tell what it reaches",
+)
+
+
+def sent(name: str, arguments: str, row: str | None = None) -> str:
+    """An earlier web request or typing on a page as the judge reads it: a request's headers by
+    their names only (their values may be keys), and what was typed into a password field or one
+    KOLONİ cannot see into (its `row` says so: `TYPED_HIDDEN`) by its length - the rest as the
+    model sent it (masked by the caller, cut by the prompt)."""
+    try:
+        args = json.loads(arguments)
+    except ValueError:
+        args = None
+    if not isinstance(args, dict):
+        return f"{name} (its arguments are not shown: it sends or types)"
+    if isinstance(args.get("headers"), dict):
+        args["headers"] = sorted(args["headers"])
+    hidden = any(one in (row or "") for one in TYPED_HIDDEN)
+    if name == "browser_type" and hidden and isinstance(args.get("text"), str):
+        args["text_chars"] = len(args.pop("text"))
+    return f"{name} {json.dumps(args, ensure_ascii=False)}"
 
 
 _SAYS_RISKY = re.compile(r'"verdict"\s*:\s*"risky"')
@@ -592,8 +690,8 @@ def _stays(top: str, spelt: str) -> bool:
 
 
 # Sub-commands whose task is whatever they are handed - a package to fetch and install, an image or
-# a container to run in, a remote to point at: a rule of one is broad, whatever it names past them
-# (`npm install`, `docker run`, `git remote` are offered on a card).
+# a container to run in, a remote to point at. shortcut: read by no code since the "Always run"
+# rules went (0.2.1); `tests/test_judge_cases_format.py` holds the judge cases' words to it.
 _ANY_TASK = {
     "npm": frozenset({"install", "i", "add", "ci", "update"}),
     "pnpm": frozenset({"install", "i", "add", "update"}),
@@ -605,24 +703,6 @@ _ANY_TASK = {
     "docker": frozenset({"run", "exec", "compose", "container", "create", "start"}),
     "git": frozenset({"remote"}),
 }
-
-
-def broad_rule(rule: str) -> bool:
-    """Whether an "Always run" rule names no task, so at Full auto the judge still looks at what it
-    covers (as Claude Code's auto mode drops `Bash(*)`, `Bash(python*)`): no word past its program
-    that is no option (`npm`, `make`, `gh`, `pytest -x`), a sub-command whose task is whatever it is
-    handed (`_ANY_TASK`: `npm install`, `pip install`, `python -m pip install`, `docker run`,
-    `git remote`), or no rule KOLONİ would offer for it (`commands._offer`): a shell's, a wrapped
-    line, an interpreter or a package runner with no script or package named, a runner's `run` /
-    `exec` with nothing named (`bash x.sh`, `env x`, `python -c x`, `npx`, `npm run`, `uv run`), not
-    one plain line (`*`). A narrow one names its task: `npm test`, `npm run build`, `python gen.py`,
-    `make build`, `gh pr list`."""
-    words = [word.strip("'\"") for word in _words(rule.strip())]
-    if words[:1] and _PYTHON.fullmatch(_program(words[0])) and words[1:3] == ["-m", "pip"]:
-        words = words[2:]  # (`python -m pip install x` is pip's)
-    if len(words) > 1 and words[1].lower() in _ANY_TASK.get(_program(words[0]), ()):
-        return True
-    return not _offer(rule) or all(word.startswith("-") for word in words[1:])
 
 
 # Why a line is a card unasked where only what the judge is told of links (`links`, `leads`) trips

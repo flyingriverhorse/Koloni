@@ -56,7 +56,6 @@ def setup(make_client, project_dir, scripts, **conversation):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {
         "permission_mode": "full_auto",
-        "spawn_approval": "never",
         "spawn_max_parallel": 2,
         **conversation,
     }

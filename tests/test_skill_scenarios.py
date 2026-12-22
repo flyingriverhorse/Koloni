@@ -28,8 +28,9 @@ if "skills" not in RoleOut.model_fields:
     pytest.skip("slice 45 is not built yet", allow_module_level=True)  # written before the code
 
 from tests.fakes import Script, ScriptedExecutor  # noqa: E402
-from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_spawn import begin, call, role_id, spawn, step  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -167,22 +168,22 @@ def test_without_that_leave_a_skill_s_script_is_judged(
     assert ("skill", SKILL_ASKED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
 
 
-def test_the_lead_adds_a_skill_only_through_a_card_the_user_approves(
-    make_client, wait_run, project_dir, skill_dir
+def test_the_lead_adds_a_skill_on_full_autos_judges_word(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    skill_dir,
 ):
-    client, _model = make_client(
+    make, held = judged(judging, [said("fine", "The user asked for it.")])
+    client, _model = make(
         [
             step(call("add_skill", {"folder": str(skill_dir), "roles": ["Coder"]}, "k1")),
             text("added"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto")  # even at full auto: a card
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = snap["pending_skills"]
-    assert client.get("/api/skills").json() == []
-    approved = client.post(f"/api/tool-calls/{card['tool_call_id']}/approve", headers=ORIGIN)
-    assert approved.status_code == 200, approved.text
-    wait_run(client, cid, run_id)
+    cid, run_id = begin(client, project_dir, mode="full_auto")  # no card: its judge
+    snap = wait_run(client, cid, run_id)
+    assert snap["questions"] == [] and len(held["judge"].calls) == 1
     assert [s["name"] for s in client.get("/api/skills").json()] == ["tidy"]
     coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
     assert coder["skills"] == ["tidy"]

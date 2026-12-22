@@ -26,7 +26,6 @@ export type FileChange = Schemas['FileChangeOut']
 export type Snapshot = Schemas['SnapshotOut']
 export type PermissionMode = Conversation['permission_mode']
 export type Command = Schemas['CommandOut']
-export type AllowedCommand = Schemas['AllowedCommandOut']
 /** A web search or an HTTP request the user is, or was, asked about before it went out. */
 export type WebRequest = Schemas['WebRequestOut']
 /** What a conversation's turns do on the web without asking: search, or GET from one host. */
@@ -149,8 +148,6 @@ export type SkillPreview = Schemas['SkillPreview']
 export type SkillUpload = Schemas['SkillUpload']
 /** Where a skill is taken from: a folder of this machine, a public GitHub repository, or an upload. */
 export type SkillSource = { folder: string } | { github: string } | { upload: SkillUpload }
-/** A skill an agent asked to add, with the roles to give it, not decided on yet. */
-export type PendingSkill = Schemas['PendingSkillOut']
 export type Question = Schemas['QuestionOut']
 export type Discussion = Schemas['DiscussionOut']
 export type DiscussionPost = Schemas['DiscussionPostOut']

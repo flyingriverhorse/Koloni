@@ -2988,7 +2988,7 @@ button.turn-name:hover {
   font-size: var(--text-meta);
 }
 
-/* The level: two comb cells and its name. Full auto is the warning; an empty cell is a faint outline. */
+/* The level: three comb cells and its name. Full auto and Full access are the warning; an empty cell is a faint outline. */
 .composer-level {
   display: inline-flex;
   align-items: center;
@@ -3027,9 +3027,23 @@ button.turn-name:hover {
   stroke-width: 1.2;
 }
 
-.composer-level[data-level='full_auto'] .comb [data-cell='on'] {
+.composer-level[data-level='full_auto'] .comb [data-cell='on'],
+.composer-level[data-level='full_access'] .comb [data-cell='on'] {
   fill: var(--warn);
   stroke: var(--warn);
+}
+
+/* Full access (0.2.1): no judge, no card - the whole button in the warning's colour, its name too. */
+.composer-level[data-level='full_access'] {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+
+/* The mark of a chat at Full access: on its row in Chats, and on its folder's tab. */
+.level-full-access {
+  color: var(--warn);
+  border-color: var(--warn);
 }
 
 /* Its menu: each level a row with a line on what it does, then Plan first. */

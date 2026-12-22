@@ -83,19 +83,19 @@ def test_a_question_that_waits_is_told_once_on_the_desktop(
     assert len(shown) == 1
 
 
-def test_a_change_card_says_who_waits_and_never_what_it_writes(
-    make_client, wait_run, project_dir, shown
-):
-    # (0.2.1: a command waits on no card - a file that steers later answers still does)
-    change = {"path": ".github/x.yml", "content": "env:\n  TOKEN: s3cret\n"}
-    client, _model = make_client([step(call("write_file", change, "w")), text("ok")])
+def test_a_card_says_who_waits_and_never_what_it_holds(make_client, wait_run, project_dir, shown):
+    # (0.2.1: a command and a file tool's write wait on no card - a secret asked for by its name
+    # still does)
+    asks = {"name": "API_KEY", "why": "to deploy with TOKEN s3cret"}
+    client, _model = make_client([step(call("ask_secret", asks, "w")), text("ok")])
     clock = held(client)
     _pid, cid = chat(client, project_dir)
     run_id = say(client, cid)
     snap = wait_status(client, cid, "waiting_approval")
     ((_title, said),) = tell(client, clock, shown)
     assert said == "Orchestrator waits for you" and "s3cret" not in said
-    client.post(f"/api/file-changes/{snap['file_changes'][0]['id']}/reject", headers=OWN)
+    (card,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
+    client.post(f"/api/tool-calls/{card['id']}/secret", json={"value": None}, headers=OWN)
     wait_run(client, cid, run_id)
 
 
@@ -161,35 +161,3 @@ def desktop_on(project_dir):
         assert patched.status_code == 200
 
     return on
-
-
-def test_a_spawn_card_in_a_to_do_tasks_turn_is_told_on_the_desktop(make_client, project_dir, shown):
-    # (k-soru: such a turn's spawn goes on beside its card - `went_on` -, which waits for the user
-    # all the same: nobody else answers it, so the desktop is told, as before the change)
-    from tests.test_backlog import setup, task_turn
-    from tests.test_todo_turn_rules import chat_of
-
-    client, _model = make_client(
-        {
-            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "t"}, "s1")), text("done")],
-            "Coder": [text("built")],
-        }
-    )
-    clock = held(client)
-    pid, (task,) = setup(client, project_dir, "a")
-    on = client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}, headers=OWN)
-    assert on.status_code == 200
-    asks = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=OWN)
-    assert asks.status_code == 200, asks.text
-    cid = chat_of(client, pid)
-    task_turn(client, cid, task)
-    name = client.get(f"/api/projects/{pid}").json()["name"]
-    assert tell(client, clock, shown) == [(f"KOLONİ — {name}", "Orchestrator waits for you")]
-    for run in client.get(f"/api/conversations/{cid}").json()["runs"]:
-        client.post(f"/api/runs/{run['id']}/cancel", headers=OWN)
-    until(
-        lambda: all(
-            r["status"] in ("completed", "failed", "cancelled")
-            for r in client.get(f"/api/conversations/{cid}").json()["runs"]
-        )
-    )

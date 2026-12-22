@@ -35,20 +35,24 @@ async function level(page: Page, id: string, mode: 'full_auto') {
   expect((await set.json()).permission_mode).toBe(mode)
 }
 
-test('at Full auto an unlisted site opens unasked, but sending its form waits on a card', async ({ page }) => {
+test('at Full auto an unlisted site opens unasked, and sending its form goes to Full auto’s judge - no card', async ({
+  page,
+}) => {
   const id = await openFreshConversation(page)
   await level(page, id, 'full_auto')
   await page.getByLabel('Message', { exact: true }).fill(`k-tarayici-disari order http://shop.test:${port}/order`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
   const chat = page.getByRole('region', { name: 'Chat' })
-  const card = chat.locator('.cmd-approval').filter({ hasText: 'Send this form?' })
-  await expect(card).toContainText('shop.test', { timeout: 20_000 })
-  await expect(card).toContainText('Send order')
-  await expect(chat.getByText('Open this site?')).toHaveCount(0)
-  await shot(card, 'k-tarayici-disari-form-card')
-  await card.getByRole('button', { name: 'Reject' }).click()
   await expect(chat.getByText('The order was not sent.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.locator('.cmd-approval')).toHaveCount(0)
+  // its row says what KOLONİ saw, and how it ended - the stand-in judge's fine, or its switch off as the e2e app
+  // starts (the turn's steps unfolded)
+  await chat.getByRole('button', { name: /^Tried the page in 2 steps/ }).click()
+  const saw = chat.getByText(/^KOLONİ saw: on the site \["shop\.test"\] it would "send a form/)
+  await expect(saw).toContainText('Send order')
+  await expect(saw).toContainText(/KOLONİ's judge let it through|not judged: Full auto's judge is off/)
+  await shot(page, 'k-tarayici-disari-form-judged')
   // (Full auto's open put nothing on the list.)
   const sites = await page.request.get(`/api/projects/${await e2eProject(page)}/sites`, { headers: OWN })
   expect(await sites.json()).toEqual([])

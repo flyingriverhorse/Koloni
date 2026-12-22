@@ -32,12 +32,9 @@ interface Props {
  */
 function lastAt(state: ConvState, run: Run, lead: Agent | undefined) {
   return (
-    state.messages
-      .filter(
-        m =>
-          m.run_id === run.id && m.role !== 'away' && m.role !== 'checked' && (!m.agent_id || m.agent_id === lead?.id),
-      )
-      .at(-1)?.created_at ?? run.created_at
+    state.messages.findLast(
+      m => m.run_id === run.id && m.role !== 'away' && m.role !== 'checked' && (!m.agent_id || m.agent_id === lead?.id),
+    )?.created_at ?? run.created_at
   )
 }
 
@@ -88,12 +85,13 @@ export function TurnCard({
   const name = titleOf(lead?.name || 'Agent')
   const { model, why } = modelOf(lead)
   const at = lastAt(state, run, lead)
+  const label = waits ? WAITS : when(at)
   const over = summary !== null
   return (
     <article
       className={['turn', latest && 'turn-latest', wordsEnd && 'turn-words-end'].filter(Boolean).join(' ')}
       data-run={run.id}
-      aria-label={`${name}, ${waits ? WAITS : when(at)}`}
+      aria-label={`${name}, ${label}`}
     >
       <div className="turn-head">
         <span className="turn-avatar" aria-hidden>
@@ -101,7 +99,7 @@ export function TurnCard({
         </span>
         <TurnName lead={lead} name={name} />
         {model && <span className="turn-model">{model}</span>}
-        {waits ? <span className="tag tag-warn">{WAITS}</span> : <time dateTime={at}>{when(at)}</time>}
+        {waits ? <span className="tag tag-warn">{WAITS}</span> : <time dateTime={at}>{label}</time>}
       </div>
       {why && (
         <div className="turn-why" title={why}>

@@ -997,7 +997,7 @@ class GitToolMixin:
             context.append(
                 context_fact("steering", "{said}", always.replace("your git", "the user's git"))
             )
-        judged = await self._limited(line, ".", root=root)
+        judged = await self._limited(ctx, line, ".", root=root)
         if judged is None and decided is not None:
             judged = decided[1]
         elif judged is None:

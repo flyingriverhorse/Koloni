@@ -67,8 +67,8 @@ SHOWN = {
 }
 COUNTED = ("failed", "cancelled", "running", "passed", "skipped")
 FIX = (
-    "You may fix what failed and push again - the push goes through the git tool and is asked "
-    "about as always - then call wait_for_ci again."
+    "You may fix what failed and push again - the push goes through the git tool and is "
+    "judged as any push - then call wait_for_ci again."
 )
 NO_PR = (
     "no open pull request of the branch {branch} on {repo}: give its number, or open one (the "

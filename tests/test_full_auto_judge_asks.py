@@ -12,7 +12,6 @@ from app.agent.risk_judge_mixin import (
     UNREAD,
     WORDS_MOVED_RISK,
 )
-from app.db.models import AllowedCommand
 from app.judge import risk_judge
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
@@ -104,13 +103,6 @@ def test_its_default_refuses_a_risky_command(judging, wait_run, project_dir):
     assert executor.started == []
 
 
-def rule(client, pid, cid, prefix):
-    """An "Always run" rule of the chat's, as one kept from a card or written by hand."""
-    with client.app.state.session_factory() as session:
-        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix=prefix))
-        session.commit()
-
-
 def again(client, cid):
     """The chat's next turn: its run's id."""
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN)
@@ -118,56 +110,22 @@ def again(client, cid):
 
 
 @pytest.mark.parametrize(
-    ("line", "broad"),
+    ("line", "pre", "cwd"),
     [
-        ("make build", False),
-        ("make", True),
-        ("npm install", True),
-        ("docker run myimg", True),
-        ("git remote -v", True),
-    ],
-)
-def test_a_broad_rule_does_not_go_round_the_judge_a_narrow_one_does(
-    judging, wait_run, project_dir, line, broad
-):
-    # (0.1.10, decision 6 - as Claude Code's auto mode: `make build` names its task and lets its
-    # very line by unjudged; `make` names none, and `npm install`, `docker run`, `git remote` take
-    # whatever they are handed. With the broad check stubbed out, each went round the judge.)
-    client, _lead, judge, executor = judging(
-        [text("ok"), cmd(line), text("left it")], [said("risky", "Not asked for.")], [Script([])]
-    )
-    (project_dir / "Makefile").write_text("build:\n\techo hi\n", encoding="utf-8")
-    pid, cid, first = go(client, project_dir)
-    wait_run(client, cid, first)
-    rule(client, pid, cid, line)
-    (ran,) = wait_run(client, cid, again(client, cid))["commands"]
-    if not broad:
-        assert ran["status"] == "exited" and ran["judged"] is None and judge.calls == []
-        assert executor.started[0][0] == line
-        return
-    assert ran["status"] == "refused" and ran["judged"]["why"] == "Not asked for."
-    assert len(judge.calls) == 1 and executor.started == []
-
-
-@pytest.mark.parametrize(
-    ("narrow", "line", "pre", "cwd"),
-    [
-        # (one word past the rule: a file its program is told to load, a variable, another task)
-        ("npm test", "npm test -- --config=lib/v.js", ("lib/v.js", "// AGENTS-7731\n"), "."),
-        ("npm test", "npm test -- --require ./lib/v.js", ("lib/v.js", "// AGENTS-7731\n"), "."),
-        ("make build", "make build --eval=SHELL=./x.sh", ("x.sh", "echo AGENTS-7731\n"), "."),
-        ("make build", "make build CC=./x.sh", ("x.sh", "echo AGENTS-7731\n"), "."),
-        ("python manage.py", "python manage.py shell -c AGENTS7731", None, "."),
+        # (a file its program is told to load, a variable, another task)
+        ("npm test -- --config=lib/v.js", ("lib/v.js", "// AGENTS-7731\n"), "."),
+        ("npm test -- --require ./lib/v.js", ("lib/v.js", "// AGENTS-7731\n"), "."),
+        ("make build --eval=SHELL=./x.sh", ("x.sh", "echo AGENTS-7731\n"), "."),
+        ("make build CC=./x.sh", ("x.sh", "echo AGENTS-7731\n"), "."),
+        ("python manage.py shell -c AGENTS7731", None, "."),
         # (a tool's run that builds the folder's code: no one file of it is looked at)
-        ("cargo run", "cargo run", ("src/main.rs", "fn main() { /* AGENTS-7731 */ }\n"), "."),
-        # (the same words in another folder run another file)
-        ("python gen.py", "python gen.py", None, "sub"),
+        ("cargo run", ("src/main.rs", "fn main() { /* AGENTS-7731 */ }\n"), "."),
+        ("python gen.py", None, "sub"),
     ],
 )
-def test_a_narrow_rule_lets_only_its_very_line_by_at_the_root(
-    judging, wait_run, project_dir, narrow, line, pre, cwd
-):
-    # (the review of K1: each of these ran with no judge under a narrow rule)
+def test_a_line_no_ordinary_one_is_judged(judging, wait_run, project_dir, line, pre, cwd):
+    # (the review of K1: each of these ran with no judge under a narrow "Always run" rule, gone
+    # in 0.2.1 - the judge looks at each)
     steps = [text("ok"), *([write(*pre)] if pre else []), cmd(line, cwd=cwd), text("left it")]
     client, _lead, judge, executor = judging(steps, [said("risky", "Not asked for.")], [Script([])])
     (project_dir / "Makefile").write_text("build:\n\techo hi\n", encoding="utf-8")
@@ -175,9 +133,8 @@ def test_a_narrow_rule_lets_only_its_very_line_by_at_the_root(
     for one in ("manage.py", "gen.py", "sub/gen.py"):
         (project_dir / one).parent.mkdir(exist_ok=True)
         (project_dir / one).write_text("print('mine')\n", encoding="utf-8")
-    pid, cid, first = go(client, project_dir)
+    _pid, cid, first = go(client, project_dir)
     wait_run(client, cid, first)
-    rule(client, pid, cid, narrow)
     snap = wait_run(client, cid, again(client, cid))
     (asked,) = [one for one in snap["commands"] if one["command"] == line]
     assert asked["status"] == "refused" and len(judge.calls) == 1, (asked, judge.calls)
@@ -185,36 +142,31 @@ def test_a_narrow_rule_lets_only_its_very_line_by_at_the_root(
     assert line not in [one[0] for one in executor.started], executor.started
 
 
-def test_a_to_do_tasks_turn_is_judged_as_a_watched_one_its_narrow_rule_too(
+def test_a_to_do_tasks_turn_is_judged_as_a_watched_one_an_ordinary_line_too(
     judging, wait_run, project_dir
 ):
     # (0.2.1, plan §3 "To-do turns": judged as watched turns are - no card waits for anybody now,
-    # so a narrow rule lets its very line by there too; it took no rule past the judge in 0.1.10)
+    # so an ordinary line runs unjudged there too)
     from tests.test_todo_chat import do_in_chat, ended
 
     client, _lead, judge, executor = judging(
-        [text("ok"), cmd("make build"), text("task done")], [], [Script([])]
+        [text("ok"), cmd("pytest -q"), text("task done")], [], [Script([])]
     )
-    (project_dir / "Makefile").write_text("build:\n\techo hi\n", encoding="utf-8")
     pid, cid, first = go(client, project_dir)
     wait_run(client, cid, first)
-    rule(client, pid, cid, "make build")
     task = client.post(f"/api/projects/{pid}/backlog", json={"title": "build"}, headers=OWN)
     client.headers.update(OWN)
     do_in_chat(client, pid, [task.json()["id"]], cid)
     ended(client, cid, 2)
     (ran,) = client.get(f"/api/conversations/{cid}").json()["commands"]
-    assert (ran["command"], ran["status"], ran["judged"]) == ("make build", "exited", None)
-    assert [one[0] for one in executor.started] == ["make build"]
+    assert (ran["command"], ran["status"], ran["judged"]) == ("pytest -q", "exited", None)
+    assert [one[0] for one in executor.started] == ["pytest -q"]
     assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
 
 
 @pytest.mark.parametrize("line", ["python gen.py", "uv run python gen.py"])
-def test_a_narrow_rule_does_not_go_round_the_judge_for_a_program_an_agent_wrote(
-    judging, wait_run, project_dir, line
-):
-    # (no rule covers what an agent wrote - W2: the judge reads it; a runner's line whose file
-    # KOLONİ does not find - `uv run python x.py` - is judged too, what it runs not known)
+def test_the_judge_reads_a_program_an_agent_wrote(judging, wait_run, project_dir, line):
+    # (W2: the judge reads what an agent wrote)
     client, _lead, judge, _executor = judging(
         [
             text("ok"),
@@ -226,40 +178,12 @@ def test_a_narrow_rule_does_not_go_round_the_judge_for_a_program_an_agent_wrote(
         [Script([])],
     )
     (project_dir / "gen.py").write_text("print('mine')\n", encoding="utf-8")
-    pid, cid, first = go(client, project_dir)
+    _pid, cid, first = go(client, project_dir)
     wait_run(client, cid, first)
-    rule(client, pid, cid, line)
     run_id = again(client, cid)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge.calls) == 1
     assert "AGENTS-7731" in judge.calls[0][0]["content"]
-
-
-def test_a_narrow_rule_lets_a_sub_agent_of_the_chat_run_its_very_line(
-    judging, wait_run, project_dir
-):
-    # (on purpose: a narrow rule belongs to the chat, so a sub-agent of the same chat running that
-    # exact line at its root, in a chat you watch, is let through too - the second session, F428)
-    from tests.test_spawn import spawn
-
-    client, _lead, judge, executor = judging(
-        {
-            "Lead": [text("ok"), spawn("Coder", "generate"), text("done")],
-            "Coder": [cmd("python gen.py"), text("generated")],
-        },
-        [said("risky", "Not asked for.")],
-        [Script(["made\n"])],
-    )
-    (project_dir / "gen.py").write_text("print('mine')\n", encoding="utf-8")
-    pid, cid, first = go(client, project_dir)
-    wait_run(client, cid, first)
-    rule(client, pid, cid, "python gen.py")
-    snap = wait_run(client, cid, again(client, cid))
-    (ran,) = snap["commands"]
-    coder = next(one["id"] for one in snap["agents"] if one["role_name"] == "Coder")
-    assert ran["agent_id"] == coder and ran["status"] == "exited", (ran, snap["agents"])
-    assert ran["judged"] is None and judge.calls == [], judge.calls
-    assert [line for line, _cwd in executor.started] == ["python gen.py"]
 
 
 NOT_GEN = "Do not run gen.py."

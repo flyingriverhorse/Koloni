@@ -11,8 +11,9 @@ import pytest
 from alembic import command as alembic
 
 from app.workspace import Outside, Workspace, WorkspaceError, named_folders, opened, outside_folder
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_spawn import call, spawn, step
 
@@ -131,19 +132,21 @@ def test_a_change_outside_the_project_is_reverted_where_it_is(
     assert (other / "notes.md").read_text(encoding="utf-8") == "other notes\n"
 
 
-def test_a_sub_agents_write_outside_is_asked_for_and_goes_where_it_is_not_in_its_copy(
-    make_client, wait_run, project_dir, other
+def test_a_sub_agents_write_outside_is_judged_and_goes_where_it_is_not_in_its_copy(
+    judging, wait_run, project_dir, other
 ):
-    """Its copy has none of the folders the project also works in: a write there is asked
-    about, at Full auto too, and once allowed made in the folder itself."""
-    client, _model = make_client(
+    """Its copy has none of the folders the project also works in: a write there is judged (0.2.1's
+    k-yol-kartsiz: no card) and, let through, made in the folder itself."""
+    client, _model, judge, _ = judging(
         {
             "Lead": [spawn("Coder", "write the notes"), text("done")],
             "Coder": [
                 step(call("write_file", {"path": str(other / "out.md"), "content": "x\n"}, "w")),
                 text("wrote it"),
             ],
-        }
+        },
+        [said("fine")],
+        [],
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     client.patch(f"/api/projects/{pid}", json={"also_in": [str(other)]}, headers={"Origin": ORIGIN})
@@ -156,18 +159,9 @@ def test_a_sub_agents_write_outside_is_asked_for_and_goes_where_it_is_not_in_its
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
-    snap = wait_status(client, cid, "waiting_approval")
-    (write,) = [t for t in snap["tool_calls"] if t["name"] == "write_file"]
-    assert write["status"] == "pending"
-    assert (
-        client.post(
-            f"/api/tool-calls/{write['id']}/approve",
-            json={"scope": "once"},
-            headers={"Origin": ORIGIN},
-        ).status_code
-        == 200
-    )
     snap = wait_run(client, cid, run_id)
+    (prompt,) = [one[0]["content"] for one in judge.calls]
+    assert "it names a path outside the project" in prompt and "sub-agent Coder" in prompt
     assert (other / "out.md").read_text(encoding="utf-8") == "x\n"
     (change,) = snap["file_changes"]
     assert Path(change["path"]) == other / "out.md" and change["status"] == "applied"

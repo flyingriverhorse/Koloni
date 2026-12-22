@@ -12,7 +12,7 @@ import pytest
 from app.agent.risk_judge_mixin import CLI_PUSH
 from app.judge.push_judge import NOT_READ_AT_START
 from app.judge.risk_judge import REFUSED
-from app.shell.commands import _parts, _sends, danger, harms, runs_another, suggest_prefix
+from app.shell.commands import _parts, _sends, danger, harms, runs_another
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import judge_on
 from tests.test_agent_commands import cmd
@@ -23,7 +23,6 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 from tests.test_spawn import call, step
 from tests.test_web_tool_scenarios import Net, get, go, results, setup
-from tests.test_web_tools import asked_of, decide
 
 ASKED = [
     "rm -rf build",
@@ -164,7 +163,7 @@ BEHIND_A_WRAPPER = [
 
 @pytest.mark.parametrize("command", BEHIND_A_WRAPPER)
 def test_a_delete_behind_a_wrappers_option_is_harm(command):
-    assert harms(command) != "" and suggest_prefix(command) == ""
+    assert harms(command) != ""
 
 
 @pytest.mark.parametrize(
@@ -282,7 +281,7 @@ def test_at_full_auto_what_deletes_or_sends_off_is_judged_and_its_risky_never_ru
     assert asked["status"] == "refused", asked
     assert len(judge.calls) == (not push), judge.calls
     # (R118: the record carries the harm, a push's too - not `danger`'s alone, which is none)
-    assert (asked["danger"], asked["suggested_prefix"]) == (harms(command), "")
+    assert asked["danger"] == harms(command)
     told = snap["tool_calls"][0]["result"]
     assert NOT_READ_AT_START in told if push else told == REFUSED
     assert executor.started == []
@@ -308,15 +307,17 @@ def test_at_full_auto_a_native_clis_push_is_refused_with_no_rule(native_app, wai
     cid, run_id = start_native(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     (asked,) = snap["commands"]
-    assert (asked["status"], asked["origin"], asked["suggested_prefix"]) == ("refused", "cli", "")
+    assert (asked["status"], asked["origin"]) == ("refused", "cli")
     assert asked["danger"] == harms("git push origin main") and judge.calls == []
     assert CLI_PUSH in snap["tool_calls"][0]["result"], snap["tool_calls"]
     assert answers(native_app) == [(RUN, DECLINE)]
 
 
-def test_at_full_auto_a_request_that_is_not_a_bare_get_is_asked(
+def test_at_full_auto_a_request_that_is_not_a_bare_get_is_judged(
     make_client, wait_run, project_dir, monkeypatch
 ):
+    """The bare GET goes unjudged; the POST goes to Full auto's judge (0.2.1's k-ag-kartsiz: no
+    card) - none here: it runs, and its row says so."""
     net = Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
     client, _model, _pid, cid = setup(
         make_client,
@@ -333,14 +334,11 @@ def test_at_full_auto_a_request_that_is_not_a_bare_get_is_asked(
             text("done"),
         ],
     )
-    run_id = go(client, cid)["id"]
-    _snap, asked = asked_of(client, cid)  # the bare GET went unasked; the POST waits
-    assert (asked["method"], asked["target"]) == ("POST", "https://example.com/b")
-    assert [method for method, _url, _ip in net.asked] == ["GET"]
-    assert decide(client, asked).status_code == 200
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, go(client, cid)["id"])
     assert [status for status, _ in results(snap, "http_request")] == ["succeeded"] * 2
     assert [method for method, _url, _ip in net.asked] == ["GET", "POST"]
+    told = {t["provider_call_id"]: t["why_asked"] for t in snap["tool_calls"]}
+    assert told["g"] is None and "it sends data off this machine: POST" in told["p"]
 
 
 @pytest.mark.parametrize(

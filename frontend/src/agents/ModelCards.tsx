@@ -258,8 +258,8 @@ function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: Ca
         </p>
         <p>
           If a provider fails before it says a word (down, or queued too long), the sub-agent moves once: to its next
-          preferred model, then the tier’s next model. You approve that on a card, unless the chat’s spawn approval is
-          “never”, and only in an answer to your own message.
+          preferred model, then the tier’s next model. No card asks you: whoever opened it is told, and one now on a
+          provider paid per token is marked so.
         </p>
       </LearnMore>
     </Card>
@@ -882,7 +882,7 @@ function PicksCard({ values, set, from, providers }: Pick<CardsProps, 'values' |
       now={choice === 'all' ? 'Any in the team guide' : picksNames(providers, picks)}
     >
       <span className="q">
-        An agent that opens it may move it to another provider. It says why, and the card shows the reason - or "no
+        An agent that opens it may move it to another provider. It says why, and its Details show the reason - or "no
         reason given".
       </span>
       <div role="radiogroup" aria-label="May be picked for this role" className="role-opts">
@@ -983,8 +983,8 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           agent’s model.
         </p>
         <p>
-          Not offered when the chat asks you before every sub-agent, or when Claude Code is installed as an npm .cmd and
-          the instructions hold any of % &amp; | &lt; &gt; !
+          Not offered when Claude Code is installed as an npm .cmd and the instructions hold any of % &amp; | &lt; &gt;
+          !
         </p>
       </LearnMore>
     </Card>

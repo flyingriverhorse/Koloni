@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path, PureWindowsPath
 
 from app.judge import as_json
-from app.shell import link_reads, own_data
+from app.shell import link_reads, own_data, own_port
 from app.shell.commands import (
     _BLOCKS,
     _CHAIN,
@@ -52,7 +52,8 @@ from app.shell.own_data import as_shell_splits
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
 
-# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut") -
+# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut",
+# "written_cut") -
 # each with one sentence of guidance in the judge's prompt, said only with its fact
 # (`risk_judge.GUIDANCE`).
 KINDS = (
@@ -156,6 +157,15 @@ SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
 # ...and KOLONİ's own data folder in its runtime root (`own_data.reaches`; A1 of the s3a fix round):
 # its database holds the judge's switch, the rules, the providers' keys and the whole record.
 KOLONI_DATA = "it reaches KOLONİ's own data folder, which no agent opens"
+# ...and what may change KOLONİ's own code, or opens a secret file there or its agents' browser
+# profile, in a project's `.koloni` (`own_data.reaches_own`; the owner, 31 Dec 2026, every level).
+KOLONI_OWN = (
+    "it may change KOLONİ's own code, or opens a secret of it or its browser profile, "
+    "which no agent does"
+)
+# ...and KOLONİ's own port, where its page and API answer (`own_port`): a request there with the
+# page's key could raise a chat's level or change a setting (2 of the Full access fix round).
+KOLONI_PORT = "it reaches KOLONİ's own address ({port}), where its page and API answer"
 WEB_OFF = (
     "web access is off on the Tools page ({tool} is off), and this reaches the internet: {what}"
 )
@@ -469,6 +479,7 @@ def limit(
     urls: Sequence[str] = (),
     root: Path | None = None,
     runtime: Path | None = None,
+    port: int | None = None,
 ) -> str:
     """Why KOLONİ does not run a line whatever is said of it, "" for none - the few limits kept in
     code (the owner, 21 Dec 2026): web access off on the Tools page (`off`: the web tools switched
@@ -478,9 +489,14 @@ def limit(
     its own record; a stop that may stop KOLONİ itself (`_stops_koloni`, of the line past the code
     an interpreter is handed - `child.kill()` there is the judge's to read); a reach of KOLONİ's
     own data folder, a read too, inline code too (`own_data.reaches`: `root`, where the line
-    works; `runtime`, this app's runtime root)."""
+    works; `runtime`, this app's runtime root) - a change of KOLONİ's
+    own code (`own_data.reaches_own`) and a reach of its own `port` (`own_port`)."""
     if own_data.reaches(line, root, runtime):
         return KOLONI_DATA
+    if own_data.reaches_own(line, root, runtime):
+        return KOLONI_OWN
+    if own_port.reaches_port(" ".join([line, *urls]), port):
+        return KOLONI_PORT.format(port=port)
     tool = next((name for name in ("http_request", "web_search") if name in off), None)
     # (`urls`: what the CLI says the command may reach - Copilot's possibleUrls - as in the line)
     if tool and (what := reaches_network(" ".join([line, *urls]))):
@@ -576,6 +592,7 @@ def limit_at(
     urls: Sequence[str] = (),
     root: Path | None = None,
     runtime: Path | None = None,
+    port: int | None = None,
 ) -> str:
     """`limit` of `command` run in `cwd` of `root` - as far as the limits read it (`_windows`: what
     they do not read is no limit of its length - such a line is longer than MOST_READ, told so and
@@ -584,13 +601,19 @@ def limit_at(
     long = len(command) > MOST_READ
     if long and own_data.reaches(with_cwd(_cut(command), cwd), root, runtime):
         return KOLONI_DATA  # (the data folder's look is no parser's: the line as far as it goes)
+    if long and own_data.reaches_own(with_cwd(_cut(command), cwd), root, runtime):
+        return KOLONI_OWN
+    if long and own_port.reaches_port(command, port):
+        return KOLONI_PORT.format(port=port)
     for window in _windows(command):
-        if why := limit(with_cwd(window, cwd), off, urls, root, runtime):
+        if why := limit(with_cwd(window, cwd), off, urls, root, runtime, port):
             return why
     if root is None:
         return ""
     if _lands_in_data(command, cwd, root, runtime):
         return KOLONI_DATA
+    if _lands_in_data(command, cwd, root, runtime, code=True):
+        return KOLONI_OWN
     return KOLONI_REACH if lands_in_koloni(command, cwd, root) else ""
 
 
@@ -616,6 +639,18 @@ def holds_data(
     ]
     told = [("own_data", HOLDS_DATA.format(names=_said(found)))] if found else []
     return [*told, look_cut("held")] if lost else told
+
+
+def takes_root(
+    command: str, cwd: str | None, root: Path | None, runtime: Path | None = None
+) -> bool:
+    """Whether a line takes KOLONİ's runtime root ITSELF whole (`own_data.holders`), or hands an
+    interpreter code that names it: its data and skills store go with it. A limit at Full access
+    alone, where no judge is told of it (`HOLDS_DATA`); a folder above it is none."""
+    return own_data.root_in_code(_cut(command), runtime) or any(
+        own_data.holders(with_cwd(window, cwd), root, runtime, itself=True)
+        for window in _windows(command)
+    )
 
 
 def _cut(command: str) -> str:
@@ -663,9 +698,12 @@ def _parts_of(text: str) -> list[str]:
     return [text[a:b] for a, b in zip([0, *ends], [*ends, len(text)], strict=True)]
 
 
-def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | None) -> bool:
+def _lands_in_data(
+    command: str, cwd: str | None, root: Path, runtime: Path | None, code: bool = False
+) -> bool:
     """Whether a path a line names lands, through a link, in KOLONİ's own data (`own_data.held`) - a
-    read too. A look that fails: not so (the judge reads the line). Blocking."""
+    read too; `code`: in KOLONİ's own code, where the line may change it (`own_data.link_changes`).
+    A look that fails: not so (the judge reads the line). Blocking."""
     try:
         landed = link_reads.landings(command, root, cwd or ".", root) or []
     except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
@@ -674,7 +712,11 @@ def _lands_in_data(command: str, cwd: str | None, root: Path, runtime: Path | No
     for piece, where in landed:
         # (with what follows the link's part, up to a wildcard: `r/*/k*` - r a link to the root)
         rest = list(itertools.dropwhile(lambda part: not glob.has_magic(part), Path(piece).parts))
-        if own_data.held(os.path.join(top, where, *rest), runtime):
+        landed = os.path.join(top, where, *rest)
+        if not code and own_data.held(landed, runtime):
+            return True
+        in_code = code and own_data.code_at(landed, runtime) is not None
+        if in_code and own_data.link_changes(command, piece):
             return True
     return False
 

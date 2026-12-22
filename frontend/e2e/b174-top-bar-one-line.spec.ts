@@ -2,7 +2,7 @@
 // 1000 px: the title gives way (cut short, never gone) and the lesser buttons show their icons alone. B-180: held too
 // (Stop everything says "Held" alone there). B-195: at 1283 and 1210 px it took two lines while the turn waited.
 import { expect, test } from './fixtures'
-import { OWN, e2eProject, openFreshConversation } from './helpers'
+import { OWN, e2eProject, openFreshConversation, answerAsk } from './helpers'
 
 for (const [width, held] of [
   [1283, false],
@@ -49,8 +49,8 @@ for (const [width, held] of [
         await route.fulfill({ json: { ...real, conversations: [...real.conversations, elsewhere] } })
       })
       await openFreshConversation(page)
-      // (The scripted Lead changes .github/AGENTS.md, a file that steers agents: its turn waits for the answer - 0.2.1:
-      // a command waits on no card.)
+      // (The scripted Lead asks before it changes .github/AGENTS.md: its turn waits for the answer - 0.2.1's
+      // k-yol-kartsiz, a file tool waits on no card.)
       const title = `Turn at work, bar ${width} px, flip the agents file slowly`
       await page.getByLabel('Message', { exact: true }).fill(title)
       await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -77,7 +77,7 @@ for (const [width, held] of [
       expect(await shown.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(60)
 
       // (The file is left as it was - and let go before the next spec: 38e's `reject`.)
-      await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+      await answerAsk(page.getByRole('region', { name: 'Chat' }))
       if (!held) await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
     } finally {
       // (A Board read still being answered as the test ends is let go, not a failure.)
@@ -153,7 +153,7 @@ test('at 1283 px, with two plans read and a turn that waits, the plans are in th
       expect(Math.abs(middle - (help.y + help.height / 2)), String(name)).toBeLessThan(6)
     // (the strip: under the line)
     expect((await bar.locator('.plan-use').boundingBox())!.y).toBeGreaterThan(help.y + help.height)
-    await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
+    await answerAsk(page.getByRole('region', { name: 'Chat' }))
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' })

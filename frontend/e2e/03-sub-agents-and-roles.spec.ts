@@ -1,8 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { openFreshConversation, openAgentFold, saveSettings, windowFromPanel, appSettings, putAppBack } from './helpers'
-
-// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
-test.afterAll(async ({ request }) => putAppBack(request))
+import { openFreshConversation, openAgentFold, windowFromPanel } from './helpers'
 
 async function ask(page: Page, text: string) {
   await page.getByLabel('Message', { exact: true }).fill(text)
@@ -45,42 +42,6 @@ test('the lead hands a review to a Reviewer and its report comes back', async ({
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(2)
   await page.getByRole('region', { name: 'Chat' }).getByRole('tab', { name: /Talk/ }).click()
   await expect(page.getByText('Reviewer → Orchestrator · report')).toBeVisible()
-})
-
-test('with "Always ask" a sub-agent waits for approval before it starts', async ({ page }) => {
-  await openFreshConversation(page)
-  const chat = page.getByRole('region', { name: 'Chat' })
-
-  // (Every chat follows it: Settings › When you’re asked - 0.1.11.)
-  const settings = await appSettings(page, 'When you’re asked')
-  await settings.getByLabel('Opening a sub-agent').selectOption('always')
-  await saveSettings(page, 'When you’re asked')
-
-  await ask(page, 'review the greeting')
-  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
-  await expect(chat.getByText('Open this sub-agent?')).toBeVisible()
-  await expect(chat.getByText('depth 1')).toBeVisible()
-  await expect(chat.getByText('Looks fine.')).toHaveCount(0)
-
-  await chat.getByRole('button', { name: 'Open agent' }).click()
-  await expect(chat.getByText('The reviewer found no problems.')).toBeVisible()
-  await expect(chat.getByText('Open this sub-agent?')).toHaveCount(0)
-})
-
-test('rejecting a sub-agent returns the decision to the lead', async ({ page }) => {
-  await openFreshConversation(page)
-  const chat = page.getByRole('region', { name: 'Chat' })
-
-  // (Every chat follows it: Settings › When you’re asked - 0.1.11.)
-  const settings = await appSettings(page, 'When you’re asked')
-  await settings.getByLabel('Opening a sub-agent').selectOption('always')
-  await saveSettings(page, 'When you’re asked')
-
-  await ask(page, 'review the greeting')
-  await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Okay, no review then.')).toBeVisible()
-  await expect(chat.getByRole('button', { name: /Reviewer.*Review hello\.py/ })).toContainText('rejected')
-  await expect(page.locator('.react-flow__node-agent')).toHaveCount(2)
 })
 
 test('a role a sub-agent asks for is made at once and lands on the Agents page', async ({ page }) => {
