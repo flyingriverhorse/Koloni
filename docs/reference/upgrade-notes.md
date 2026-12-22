@@ -153,9 +153,10 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   start chats on its models at it (Models page). It holds for an answer you start: one an agent's report wakes, or an
   agent that works on after its answer, goes at Full auto. It is not offered while KOLONİ runs as administrator (root), and
   a chat KOLONİ or a request from elsewhere opens starts at Full auto ([Full access](../use/permissions.md#full-access)).
-- **No command reaches KOLONİ's own code folder, runtime folder or address, at either level** (its port on `127.0.0.1`,
-  `localhost`, this machine's name): the row says "Not run: …". A working copy in the runtime folder is no such place. If
-  agents of yours read KOLONİ's log or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
+- **No command changes KOLONİ's own code or reaches its skills store or its address, at either level** (its port on
+  `127.0.0.1`, `localhost`, this machine's name): the row says "Not run: …". A plain read of the code and the rest of
+  the runtime folder (KOLONİ's log, attachments, working copies) are no such thing. If agents of yours change KOLONİ's
+  own checkout or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
 
 **Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
 nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
