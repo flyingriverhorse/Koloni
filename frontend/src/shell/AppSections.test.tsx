@@ -37,7 +37,7 @@ test('secret files are hidden from commands unless turned off, said where that i
   // only where that is so: Docker and Copilot's sandbox; elsewhere the judge looks, a CLI's own tools ask
   expect(
     screen.getByText(
-      'In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, Full auto’s judge looks first at an agent’s read or search of one, and a CLI’s own tools ask you (Claude Code and Codex run Native: their own checks decide). Turn off only if a command must read one.',
+      'In the sandbox Copilot run Native has at Full auto, commands see secret files (.env, keys) as blocked. Elsewhere, Full auto’s judge looks first at an agent’s read or search of one, and a CLI’s own tools ask you (Claude Code, Codex and Copilot run Native: their own checks decide). Turn off only if a command must read one.',
     ),
   ).toBeVisible()
   // (0.1.11: the secret variables commands may see are the Project page's)

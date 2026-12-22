@@ -873,10 +873,10 @@ def test_copilot_works_natively_and_what_it_did_is_on_record(copilot_native, wai
     # headless, asking first (slice 89c): never with leave for every tool of its own
     assert "--allow-all-tools" not in argv and "--available-tools" not in argv
     assert argv[-5:] == ["--headless", "--no-auto-update", "--log-level", "error", "--stdio"]
-    assert seen["create"]["requestPermission"] is True
+    assert seen["create"]["permissions"]["request"] is True
     assert seen["create"]["workingDirectory"] == str(project_dir)
     assert seen["create"]["model"] == "qwen-local"
-    assert seen["create"]["mcpServers"]["koloni"]["tools"] == ["*"]
+    assert seen["create"]["mcp"]["servers"]["koloni"]["tools"] == ["*"]
     assert "what does it print?" in seen["prompt"]  # the turn, as session.send's prompt
     # B-389: a change is made with its own file tool (apply_patch too), not a patch as a command
     assert (

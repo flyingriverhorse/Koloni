@@ -175,24 +175,22 @@ def test_the_catalogue_offers_fusion_at_the_tier_auto_had_and_no_auto():
 
 
 @pytest.mark.parametrize(
-    ("model", "routing", "protocol", "sent"),
+    ("model", "routing", "sent"),
     [
-        ("auto", "intelligence", 3, {"capi": {"autoTier": "intelligence"}}),
-        ("auto", "fast", 4, {"github": {"capi": {"autoTier": "fast"}}}),  # (not dropped)
-        ("fusion", "high", 4, {"github": {"capi": {"fusionTier": "high"}}}),
-        ("fusion", "fast", 4, {"github": {"capi": {"autoTier": "fast"}}}),  # (M1: sent as auto)
-        ("gpt-x", "high", 4, {}),
+        ("auto", "intelligence", {"github": {"capi": {"autoTier": "intelligence"}}}),
+        ("auto", "fast", {"github": {"capi": {"autoTier": "fast"}}}),  # (not dropped)
+        ("fusion", "high", {"github": {"capi": {"fusionTier": "high"}}}),
+        ("fusion", "fast", {"github": {"capi": {"autoTier": "fast"}}}),  # (M1: sent as auto)
+        ("gpt-x", "high", {}),
     ],
 )
 def test_natively_its_routing_goes_in_its_session(
-    settings_env, tmp_path, wait_run, project_dir, monkeypatch, model, routing, protocol, sent
+    settings_env, tmp_path, wait_run, project_dir, monkeypatch, model, routing, sent
 ):
     record = plan(
         tmp_path,
         monkeypatch,
         script=[{"say": "hello"}],
-        protocol=protocol,
-        version="1.0.105" if protocol == 3 else "1.0.114",
     )
     cli = CopilotNativeClient(
         None, model, timeout=30, launcher=HEADLESS, options={}, routing=routing

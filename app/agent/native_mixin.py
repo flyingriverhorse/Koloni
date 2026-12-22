@@ -43,7 +43,6 @@ from app.llm.limits import CLI_HOMES
 from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
 from app.llm.model_native import (
     COPILOT_SESSIONS,
-    PATCH_MAY_RUN,
     SESSION_FULL,
     SESSION_UNSIZED,
     USED_INSIDE,
@@ -732,18 +731,15 @@ class NativeMixin:
         name: str,
         arguments: str,
     ) -> tuple[bool, str]:
-        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text): whether a patch
-        Copilot runs as a command is asked about as that patch (`PATCH_MAY_RUN`); which sub-agent of
-        its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`, answered
-        by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on the
-        agent's record. While KOLONİ works for it the CLI does nothing of its own, so another agent
-        with tools of its own may work. Only with such a result do KOLONİ's notes for the agent
-        reach the CLI while it works (`_deliver`); the user's words may also be steered into its
-        turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
+        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text): which sub-agent
+        of its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`,
+        answered by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on
+        the agent's record. While KOLONİ works for it the CLI does nothing of its own, so another
+        agent with tools of its own may work. Only with such a result do KOLONİ's notes for the
+        agent reach the CLI while it works (`_deliver`); the user's words may also be steered into
+        its turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
         asks_open.claim()  # (first: a question or read its CLI lets go of is KOLONİ's to decide)
-        if name == PATCH_MAY_RUN:  # (nor this: Copilot's patch run as a command)
-            return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
-        if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)
+        if name == USED_INSIDE:  # (no tool: which sub-agent of its own calls KOLONİ next)
             said = json.loads(arguments)
             watch.koloni_inside.setdefault(inside_key(said["tool"], said["input"]), []).append(
                 said["id"]

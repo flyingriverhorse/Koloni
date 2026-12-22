@@ -26,7 +26,7 @@ from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
-from app.llm import codex_listing, codex_own, mcp_bridge, own_check
+from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
@@ -75,7 +75,7 @@ from app.llm.model_session import (
     why_picked,
 )
 from app.llm.raw import feed
-from app.shell.commands import _CLIMBS, only_looks
+from app.shell.commands import only_looks
 from app.workspace import far_or_device
 from app.workspace.views import DEVICES
 
@@ -281,9 +281,6 @@ def _files(changes: object) -> list[tuple[str, str, object]]:
 # heredoc, and it came as a command card. Only the whole command is one: the
 # delimiter quoted (nothing in it is expanded), no line of the patch ending the heredoc early,
 # nothing before or after it, and every path in the folder it runs in (none whole, none up).
-# Seen live: Copilot native in PowerShell sent its patch as a single-quoted here-string
-# piped to apply_patch (`HERE_STRING_PATCH`), held to the same rules: nothing in it expanded, no
-# line of the patch ending it early, nothing before or after it, every path in the folder.
 # shortcut: whether its shell runs it is not measured - PowerShell, Codex's shell on Windows, has
 # no heredoc: such a run fails, writes nothing, and is on record as a failed patch.
 # (No CR anywhere - Git Bash drops each one, so `EO\rF` would end the heredoc there and
@@ -293,28 +290,12 @@ HEREDOC_PATCH = re.compile(
     r"[ \t\n]*",
     re.S | re.A,
 )
-# (`@'`, not `@"`: a double-quoted one expands `$(...)`. It ends at `'@` starting a line.)
-# shortcut: only where its shell is said to be PowerShell (Copilot's shellType) - Codex says no
-# shell with a command, so one of its here-strings stays a command card; judge it so too where
-# `_unwrapped` took off a `powershell -Command`, once Codex is seen sending one.
-HERE_STRING_PATCH = re.compile(
-    r"@'\n(\*\*\* Begin Patch\n.*\n\*\*\* End Patch)\n'@[ \t]*\|[ \t]*apply_patch[ \t\n]*",
-    re.S | re.A,
-)
-# A line PowerShell might end the here-string at: it reads U+2018-U+201B as single quotes too;
-# any other non-ASCII mark before an @, after blanks or invisible marks, is held so too.
-HERE_STRING_END = re.compile(
-    r"[\s\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]*"
-    r"(?:'|[^\x00-\x7f])[@\ufe6b\uff20]"
-)
 PATCH_FILE = re.compile(r"\*\*\* (Add|Update|Delete) File: (.+)")
 # A control character a console would act on - Ctrl+C ending the line it is in, Esc -
 # never reaches a shell as a patch: CR, NUL and the rest of C0, and DEL.
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-# What `_decide` asks its runner (`call_tool`) of such a command: true where it may be a patch.
-PATCH_MAY_RUN = "patch_may_run"
-# Not a tool either - its hook saying one of KOLONİ's tools is used by a sub-agent of the
-# CLI's own (`agent_type`), before that call comes: the call is put under that sub-agent.
+# What a hook asks its runner (`call_tool`), and no tool either: one of KOLONİ's tools is used by a
+# sub-agent of the CLI's own (`agent_type`), before that call comes, which is put under it.
 USED_INSIDE = "used_inside"
 
 
@@ -342,33 +323,15 @@ def _odd_path(text: str) -> bool:
     )
 
 
-def _heredoc_patch(command: str, cwd: str, powershell: bool = False) -> list[dict] | None:
+def _heredoc_patch(command: str, cwd: str) -> list[dict] | None:
     """The changes of an `apply_patch` heredoc command, as Codex says a patch's (`_files`
-    reads them), its paths taken from `cwd`; None where the command is anything more.
-    `powershell`: its shell is PowerShell, and the form is its here-string (`HERE_STRING_PATCH`)
-    - in bash that form's quote would end at the patch's first `'`, and the rest run."""
-    if powershell:
-        # PowerShell reads CRLF as one line break, as LF, so the lines judged here are
-        # those it parses; a CR left, or a break only Python's splitlines knows, is refused.
-        command = command.replace("\r\n", "\n")
-        found = (
-            None if CONTROL.search(command) else HERE_STRING_PATCH.fullmatch(command.strip(" \t\n"))
-        )
-        body = found[1] if found else ""
-        lines = body.split("\n")[1:-1]
-        if (
-            found is None
-            or body.splitlines() != body.split("\n")
-            or any(HERE_STRING_END.match(line) for line in lines)
-        ):
-            return None  # (the here-string would end there, and what follows run as commands)
-    else:
-        found = None if CONTROL.search(command) else HEREDOC_PATCH.fullmatch(command.strip(" \t\n"))
-        if found is None:
-            return None
-        lines = found[3].split("\n")[1:-1]
-        if found[2] in lines:
-            return None  # (the heredoc would end there, and what follows run as commands)
+    reads them), its paths taken from `cwd`; None where the command is anything more."""
+    found = None if CONTROL.search(command) else HEREDOC_PATCH.fullmatch(command.strip(" \t\n"))
+    if found is None:
+        return None
+    lines = found[3].split("\n")[1:-1]
+    if found[2] in lines:
+        return None  # (the heredoc would end there, and what follows run as commands)
     return _patch_lines(lines, cwd)
 
 
@@ -428,7 +391,7 @@ def _patch_lines(lines: list[str], cwd: str, odd: Callable[[str], bool] = _odd_p
     return changes or None
 
 
-def _edits_patch(edits: list[dict], given: dict) -> list[tuple[str, dict]]:
+def _edits_patch(edits: list[dict]) -> list[tuple[str, dict]]:
     """Each file of a write that names several (Copilot's apply_patch) asked as its own, as
     Claude Code's prompts are: what it will hold as its Write, a file that goes as its Edit.
     [] where any one moves a file, is named twice or says no whole content: none of it is
@@ -448,9 +411,9 @@ def _edits_patch(edits: list[dict], given: dict) -> list[tuple[str, dict]]:
             return []
         seen.add(os.path.normcase(path))
         questions.append(
-            ("Write", {"file_path": path, "content": after["content"], **given})
+            ("Write", {"file_path": path, "content": after["content"]})
             if after
-            else ("Edit", {"file_path": path, "kind": "delete", **given})
+            else ("Edit", {"file_path": path, "kind": "delete"})
         )
     return questions
 
@@ -1224,6 +1187,11 @@ class CodexNativeClient(CliStepClient):
                         keep=kept,
                         asks=thread,
                         **({"inside": inside} if inside else {}),
+                        **(
+                            {"mode": copilot_own.mode_of(level)}
+                            if isinstance(self, CopilotNativeClient)
+                            else {}
+                        ),
                     )
 
                 if isinstance(self, CopilotNativeClient) and under:
@@ -2025,7 +1993,6 @@ class CodexNativeClient(CliStepClient):
             "it said it was making is answered"
         )
         questions: list[tuple[str, dict]] = []
-        # (These two alone: never a "new_shell", KOLONİ's own word for Copilot's - `_permit`.)
         given = {key: params[key] for key in ("reason", "cwd") if params.get(key)}
         again = (item_id, params.get("approvalId")) in asked.answered
         command = _unwrapped(str(params.get("command") or ""))
@@ -3791,14 +3758,14 @@ COPILOT_WRITES = ("edit", "create")
 # Its file tool on models other than Claude (measured on 1.0.105, 20 Nov 2026: mai-code-2-flash,
 # gpt-6-luna): its arguments are the patch's text, and it asks one write with a fileEdit a file.
 COPILOT_PATCH = "apply_patch"
-# Its tools that only read or end a shell it started: let through at its hook (protocol 4).
+# Its tools that only read or end a shell it started: KOLONİ's limits keep nothing of them.
 COPILOT_FOLLOWS = ("read_powershell", "stop_powershell", "list_powershell")
-# What KOLONİ puts before each PowerShell command at protocol 4 (`_hook_answer`): it starts in the
+# What KOLONİ puts before each PowerShell command (`_hook_answer`): it starts in the
 # project whatever Copilot's own shell does. Measured on 1.0.105: modifiedArgs is what runs, and
-# the permission request after it shows the modified command; on 1.0.114 that modifiedArgs is
-# applied, but whether its hook-kind request shows the modified arguments is not measured.
+# the permission request after it shows the modified command; on 1.0.129 it runs too, but the
+# request shows the arguments as Copilot's model wrote them (22 Dec 2026).
 # Where it cannot go there, nothing after it runs: 1.0.114 tells its model that its
-# sandboxed PowerShell may fail Set-Location on some Windows versions, and the command was judged
+# sandboxed PowerShell may fail Set-Location on some Windows versions, and the command was read
 # as run in the project. `exit 1`, not a stopping error: a `trap` in the command would pass that
 # one; the module-qualified name, not an alias or function of that name.
 ROOT_PREFIX = (
@@ -3825,7 +3792,7 @@ NO_PYTHON_BLOCKED = (
 )
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
-# runs the old way (`cli_surface.checked`).
+# runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
 PROTOCOLS = frozenset({3, 4})
 # session.create's flat fields as protocol 4 groups them (Copilot 1.0.114's SDK, index.js); the
 # rest (workingDirectory, model, enableConfigDiscovery) stay where they are.
@@ -3879,7 +3846,7 @@ CODEX_COMPACTED = (
 
 class NotResumed(OwnStop):
     """The CLI did not go on in the session it was asked to (`_converse`), before it was sent
-    anything. Copilot refused session.resume or speaks a protocol older than 4; Codex refused
+    anything. Copilot refused session.resume; Codex refused
     thread/resume, or its thread came back other than asked."""
 
 
@@ -3943,99 +3910,6 @@ def _without(on_item: OnItem, line: dict) -> OnItem:
     return told
 
 
-# A command that may change what a later one in Copilot's one shell session means: where
-# it is (`commands._CLIMBS`: cd, sl, Push-Location...), an environment or path, a function or an
-# alias, a module, an activate script, a line dot-sourced, any script run (it may define a
-# `function global:`), or anything run as a string. (1.0.67 starts each command anew,
-# `spawnChild`: SHELL_ARGUMENTS; kept for a version whose shell keeps them.)
-SHELL_STATE = re.compile(
-    _CLIMBS.pattern + r"|(?<![\w-])(?i:function|filter|set-alias|new-alias|sal|nal|"
-    r"import-module|ipmo|iex|invoke-expression|activate(?:\.ps1|\.bat)?|source|alias|export)"
-    r"(?![\w-])|(?i:env:|function:|alias:|variable:|\]::|\.psm?1\b|using\s+module)"
-    r"|(?:^|[\s;&|({])\.[ \t]+\S"
-)
-
-
-# Where a command of its shell runs when it says none. Read in Copilot 1.0.67's
-# app.js (its npm package, 20 Nov 2026; not run): `shellTool` runs a call in `shellId ??
-# (counter++)` - one that names no shell gets a new one, made at `currentLocation`: the session's
-# workingDirectory, KOLONİ's project (set at its start and by `updateLocation(workingDir)` at tool
-# init, its one caller; moved only by a client's call KOLONİ never makes - setWorkingDirectory,
-# an options update, a `/cd`). Its agent loop emits the tool.execution_start of every call of a
-# model message before it calls any of them, and the permission request comes from inside the
-# call: the start goes first to its one stdout. Each command is a new process in its shell's
-# first folder (`spawnChild`): not even a named shell keeps a `cd` there. Measured on 1.0.105
-# (20 Nov 2026, Windows, run as here: headless stdio, empty COPILOT_HOME; status.get "1.0.105"):
-# with no shellId each call got a new one (0, 1, 2) and printed the project after a call that did
-# `cd .koloni/tmp/w2; ...`; even shellId "k1" printed the project after its own `cd`; every start
-# came before its permission request; no resolvedWorkingDirectory; its arguments were command,
-# description and shellId. (`Set-Content ../rules.md x` came with possiblePaths []: Copilot does not
-# name that path - KOLONİ's own judgement is what asks.)
-# So only on a version in SHELL_READ, by its own word (`status.get`: its package's version, the
-# running app.js's own - 1.0.67's seam handlers `Vbo`); one that does not say: not known.
-# shortcut: 1.0.105's code is not read (measured only), nor its native shell schema (another
-# spelling of shellId is a key not here: not known) or JSON-RPC writer (a start out of order: a
-# card); bash on Linux and macOS not seen. Each Copilot update turns this off until its version is
-# read or measured. Add a version to SHELL_READ only once read or measured: the
-# one its own `status.get` answers when KOLONİ runs it natively - HEADLESS has --no-auto-update,
-# so copilot.exe runs its own built-in package, which may not be what a plain `copilot
-# --version` says - and the code read must be that version's.
-SHELL_ARGUMENTS = frozenset(
-    {
-        "command",
-        "description",
-        "mode",
-        "detach",
-        "initialwait",
-        "requestsandboxbypass",
-        "requestsandboxbypassreason",
-    }
-)
-SHELL_READ = frozenset({"1.0.67", "1.0.105"})
-
-
-class _ShellPatches(dict):
-    """The commands of a Copilot run that were patches, by tool call id (`_permit`).
-    `moved`: a command it was let run may have changed its shell session (`SHELL_STATE`) - from then
-    on, every patch it runs as a command is asked as the command it is. `started`: its shell calls
-    whose start it said; `unknown`: one of them may run in a shell not new (`start`); `version`: the
-    version it said it is (`status.get`; None: not said, or not yet). `ours`: its calls of KOLONİ's
-    own tools, by id, under the name its start said (protocol 4: let through at its hook,
-    `_from_hook`; `_kolonis`)."""
-
-    moved = False
-    unknown = False
-    version: str | None = None
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.started: set[str] = set()
-        self.ours: dict[str, str] = {}
-
-    def start(self, call_id: str, data: dict) -> None:
-        """A tool call it said it starts. Of its shell: one with SHELL_ARGUMENTS alone, not in a
-        sub-agent of its own, runs in a new shell; one more, and every call of the run, not
-        known (an id it makes itself may be one a call named)."""
-        if data.get("toolName") not in COPILOT_RUNS:
-            return
-        given = data.get("arguments")
-        self.unknown |= (
-            bool(data.get("parentToolCallId"))
-            or not isinstance(given, dict)
-            or not {re.sub(r"[\W_]", "", str(key)).casefold() for key in given} <= SHELL_ARGUMENTS
-        )
-        self.started.add(call_id)
-
-    def new_shell(self, call_id: str) -> bool:
-        """Whether this call, as read so far, runs in a new shell at the project."""
-        return (
-            bool(call_id)
-            and call_id in self.started
-            and not self.unknown
-            and self.version in SHELL_READ
-        )
-
-
 HEADLESS = ["--headless", "--no-auto-update", "--log-level", "error", "--stdio"]
 # Its own tools a session is given (`availableTools`): its shell and what goes with it, and
 # its file tools (apply_patch: non-Claude models' only one; a name a model does
@@ -4092,7 +3966,7 @@ async def _framed(stream: asyncio.StreamReader) -> dict | None:
 
 
 def _kolonis(ours: dict[str, str], call_id: str, name: object) -> bool:
-    """Whether a call is one of KOLONİ's own tools: its start said so (`_ShellPatches.ours`) under
+    """Whether a call is one of KOLONİ's own tools: its start said so (`ours`: by its server) under
     this very name, and no tool of Copilot's own has that name."""
     return (
         bool(call_id) and ours.get(call_id) == name and name not in (*COPILOT_TOOLS, *COPILOT_RUNS)
@@ -4121,18 +3995,19 @@ def _at_root(root: Path) -> str | None:
     return ROOT_PREFIX.format(text.replace("'", "''"))
 
 
-def _hook_answer(params: dict, root: Path) -> dict:
-    """KOLONİ's answer to a hook of Copilot's (`hooks.invoke`, protocol 4), at once - it never
-    waits on a card. Before each tool (preToolUse): "ask", never "allow" whatever it is sent, so
-    that every tool of its own comes as a permission request KOLONİ judges (`_from_hook`); a
-    PowerShell command put in the project first (`_at_root`). Any other hook: nothing.
-    shortcut: bash (Linux/macOS) gets no prefix - judged without the project-folder rule; add
-    `cd -- '<root>' &&` once measured there."""
+def _hook_answer(params: dict, root: Path, kolonis: bool) -> dict:
+    """KOLONİ's answer to a hook of Copilot's (`hooks.invoke`), at once - it waits for nothing.
+    Before each tool (preToolUse): "allow" for one of KOLONİ's (`kolonis`: no look of its check at
+    it, 2-3 s; it is held where it runs), else "ask", whatever its mode, so that every tool of its
+    own comes as a permission request (`_permit`) - in `assisted` and `allow-all` a step it does not
+    ask of may run with none. A PowerShell command is put in the project first (`_at_root`). Any
+    other hook: nothing.
+    shortcut: bash (Linux/macOS) gets no prefix; add `cd -- '<root>' &&` once measured there."""
     if params.get("hookType") != "preToolUse":
         return {}
     given = _dict(params.get("input"))
     args, prefix = given.get("toolArgs"), _at_root(root)
-    output: dict = {"permissionDecision": "ask"}
+    output: dict = {"permissionDecision": "allow" if kolonis else "ask"}
     if (
         given.get("toolName") == "powershell"
         and isinstance(args, dict)
@@ -4161,31 +4036,18 @@ def _tool_path(text: object, root: Path) -> str | None:
     return str(Path(root, text))
 
 
-def _bypass(given: dict) -> dict:
-    """A shell call's asking to go outside its sandbox (`requestSandboxBypass`, by any spelling
-    of it), as its permission request says it: a card at every level (`_permit`)."""
-    said = {re.sub(r"[\W_]", "", str(key)).casefold(): value for key, value in given.items()}
-    if not any(
-        value for key, value in said.items() if "sandbox" in key and not key.endswith("reason")
-    ):
-        return {}
-    return {
-        "requestSandboxBypass": True,
-        "requestSandboxBypassReason": str(
-            said.get("requestsandboxbypassreason") or "to go outside its sandbox"
-        ),
-    }
-
-
 def _subjects(request: dict, root: Path) -> list[str]:
     """What a permission request of Copilot's names, as `_permit` clears it once its hook's
-    request was answered yes (protocol 4): its command as sent, or each file it reads or writes,
-    whole (in one case, where its system's names are). [] where it names nothing of those, or a
-    share or a device (`far_or_device`: never resolved, a share would be dialled)."""
+    request was answered yes (protocol 4): its command as sent and each address it may reach (which
+    its hook's never names), or each file it reads or writes, whole (in one case, where its
+    system's names are). [] where it names nothing of those, or a share or a device
+    (`far_or_device`: never resolved, a share would be dialled)."""
     kind = request.get("kind")
     if kind == "shell":
         command = request.get("fullCommandText")
-        return [f"shell {command}"] if isinstance(command, str) and command else []
+        urls = [str(_dict(one).get("url")) for one in request.get("possibleUrls") or []]
+        named = [f"shell {command}", *(f"url {url}" for url in urls)]
+        return named if isinstance(command, str) and command else []
     if kind == "read":
         paths: list[object] = [request.get("path")]
     elif kind == "write":
@@ -4217,22 +4079,6 @@ def _subjects(request: dict, root: Path) -> list[str]:
         return []
 
 
-def _says_more(request: dict) -> bool:
-    """Whether a request of Copilot's says more than a hook's request showed (protocol 4): it
-    asks to leave its sandbox, or, of a command, what it may reach or write to - then it is judged
-    again, whatever was answered at the hook. (Its word that a part is not read-only is not more:
-    KOLONİ's own read of a command, `only_reads`, is stricter.)"""
-    return (
-        bool(request.get("requestSandboxBypass"))
-        or request.get("kind") == "shell"
-        and bool(
-            request.get("possibleUrls")
-            or request.get("possiblePaths")
-            or request.get("hasWriteFileRedirection")
-        )
-    )
-
-
 def _exit_code(said: str, data: dict) -> int | None:
     """A shell call's exit code: its output's trailer (EXIT_CODE), or else its completion's
     shellExecution (protocol 4 types it; its trailer may be gone)."""
@@ -4259,7 +4105,7 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     if name != COPILOT_PATCH or not isinstance(given, str):
         return {}
     # By the read its files were asked by (`_tool_patch`: a moved file's two ids too); one not
-    # read so was asked by its fileEdits (protocol 3), and is named by its headers' lines.
+    # read so was asked by its fileEdits, and is named by its headers' lines.
     changes = _tool_patch(given, ".")
     named = (
         [(path, how) for path, how, _diff in _files(changes)]
@@ -4312,12 +4158,14 @@ def _all_named(root: Path, named: str, paths: list[str]) -> bool:
 class CopilotNativeClient(CodexNativeClient):
     """GitHub Copilot CLI working natively, on the user's GitHub account or a model server of their
     own: its own file and shell tools in the project folder (a sub-agent: its worktree). It runs
-    headless and asks before each command, write and read; KOLONİ answers as it answers Codex's
-    requests (`AgentRunner._approve`) and writes down what its events say it did."""
+    headless in its own permission mode (`app.llm.copilot_own`): its own check decides on each step,
+    KOLONİ holds it to its code limits alone (`AgentRunner._approve`) and writes down what its
+    events say it did."""
 
     command = "copilot"
     label = "GitHub Copilot CLI"
     asks = True
+    own_check = True  # (`app.llm.copilot_own`)
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
@@ -4339,9 +4187,8 @@ class CopilotNativeClient(CodexNativeClient):
     # have no others; KOLONİ's write tools it has only read-only.
     rules = NATIVE_RULES + (
         "\n\nTo change a file, use your own file tool: create and edit, or apply_patch where that "
-        "is yours (KOLONİ's write_file / edit_file where you have them). A patch run as a shell "
-        "command (git apply, a patch piped into apply_patch in the shell) is judged as a "
-        "command, and may be refused."
+        "is yours (KOLONİ's write_file / edit_file where you have them), not a patch run as a "
+        "shell command (git apply, a patch piped into apply_patch in the shell)."
     )
 
     def __init__(
@@ -4484,8 +4331,7 @@ class CopilotNativeClient(CodexNativeClient):
     ) -> SessionResult:
         """A kept session's turn: its own counts (`copilot_since`: `spent` is what its session had
         spent before it, None for a new one), and its session - in `home`, with what it has spent
-        in all - for the topic's next turn. One that names no session (protocol 3) leaves its
-        home to go."""
+        in all - for the topic's next turn. One that names no session leaves its home to go."""
         if not (result.session and SESSION_ID.fullmatch(str(result.session.get("id")))):
             shutil.rmtree(home, ignore_errors=True)
             return replace(result, session=None)
@@ -4569,14 +4415,14 @@ class CopilotNativeClient(CodexNativeClient):
     def _translator(  # noqa: C901
         self,
         asked: set[str] | frozenset[str] = frozenset(),
-        heredocs: "_ShellPatches | None" = None,
+        ours: dict[str, str] | None = None,
     ) -> Callable[[dict], list[dict]]:
         """Its events as `-p` printed them, as the events read by `_heard`.
         `asked`: the tool calls it asked KOLONİ about; one of the rest that ran is `unasked`.
-        `heredocs`: the commands that were patches, asked file by file (`_permit`), by tool call id;
-        and whether a command that ran may have changed its shell's session (`moved`)."""
+        `ours`: its calls of KOLONİ's own tools, by id, under the name their start said
+        (`_kolonis`)."""
         using: dict[str, dict] = {}  # tool call id -> what was started
-        heredocs = _ShellPatches() if heredocs is None else heredocs
+        ours = {} if ours is None else ours
 
         def translate(event: dict) -> list[dict]:
             kind, data = event.get("type"), _dict(event.get("data"))
@@ -4592,14 +4438,13 @@ class CopilotNativeClient(CodexNativeClient):
             if kind == "tool.execution_start":
                 call_id = str(data.get("toolCallId") or "")
                 if data.get("mcpServerName") == SERVER:
-                    heredocs.ours[call_id] = str(data.get("toolName"))  # (`_kolonis`)
+                    ours[call_id] = str(data.get("toolName"))  # (`_kolonis`)
                     return [
                         {
                             "type": "item.completed",
                             "item": {"type": "mcp_tool_call", "server": SERVER},
                         }
                     ]
-                heredocs.start(call_id, data)
                 using[call_id] = data
                 # A command is on record from when it is asked about (`_approve`), as Codex's.
                 return [{"type": "busy", "id": call_id, "on": True}]
@@ -4615,36 +4460,7 @@ class CopilotNativeClient(CodexNativeClient):
                     said = str(_dict(data.get("error")).get("message") or "")
                 unasked = call_id not in asked and name not in COPILOT_QUIET
                 done = [{"type": "busy", "id": call_id, "on": False}]
-                patch = heredocs.pop(call_id, None) if name in COPILOT_RUNS else None
-                if patch is not None:
-                    # A patch it ran as a command, on record as the patch it was asked
-                    # as - each file by the id it was asked under (as Codex's: `_as_exec`).
-                    files = _files(patch)
-                    return [
-                        *done,
-                        {
-                            "type": "item.completed",
-                            "item": {
-                                "type": "file_change",
-                                "id": call_id,
-                                "declined": failed,
-                                "status": "failed"
-                                if failed or _exit_code(said, data) != 0
-                                else "completed",
-                                "changes": [
-                                    {"path": path, "kind": how} for path, how, _diff in files
-                                ],
-                                "parts": [f"{call_id}:{n}" for n in range(len(files))],
-                                "unasked": [],
-                            },
-                        },
-                    ]
                 if name in COPILOT_RUNS:
-                    # (Its shell is one session - after a command that may have moved
-                    # it or named commands anew, a patch's paths or apply_patch may mean else.
-                    # Refused or failed counts too: whether it ran is not sure. 1.0.67 starts
-                    # each command anew, `spawnChild`; kept for a version whose shell keeps it.)
-                    heredocs.moved |= bool(SHELL_STATE.search(str(given.get("command") or "")))
                     code = _exit_code(said, data)
                     # shortcut: toolTelemetry's sandboxApplied was seen live on 1.0.103; the MIT
                     # SDK names a `sandboxed` - either counts, until one is seen live.
@@ -4735,17 +4551,19 @@ class CopilotNativeClient(CodexNativeClient):
         keep: bool = False,  # (Codex's: a session of Copilot's is kept by its home, `_kept_turn`)
         asks: codex_own.Thread = codex_own.SESSION,  # (Codex's)
         inside: dict[str, dict] | None = None,  # (roles as agents of its own: `OwnAgents`)
+        mode: str = copilot_own.ASSISTED,  # (its own permission mode: its level's)
     ) -> SessionResult:
         """Copilot headless for one turn, started and ended as Codex's app-server is.
         See `CodexNativeClient._converse`. It is one session that asks before it acts
-        (requestPermission), the prompt as its one message, each permission request answered by
-        KOLONİ (`_permit`), and its events read as `-p`'s were. One that cannot be started asking
-        first - its start, ping or session refused, another protocol, or no answer - is stopped,
-        never run with leave for everything instead. `denied`: its commands run in its sandbox, kept
-        from these, where this machine has one. `resume`: the kept session it goes on in
-        (`_kept_turn`), given all session.create would be; NotResumed where it does not. Its result
-        names its session at protocol 4 (where it can be gone on in), and the window it says it is
-        held to."""
+        (requestPermission, KOLONİ's hook), the prompt as its one message, each permission request
+        answered by KOLONİ's limits (`_permit`), then by its own check (`copilot_own.Step`), and its
+        events read as `-p`'s were. One that cannot be started asking first - its start, ping or
+        session refused, another protocol, or no answer -, or that is not in the `mode` asked
+        (`copilot_own.Running.start`), is stopped before its prompt is sent. `denied`: its commands
+        run in its sandbox, kept from these, where this machine has one - never at Full access.
+        `resume`: the kept session it goes on in (`_kept_turn`), given all session.create would be;
+        NotResumed where it does not. Its result names its session, to be gone on in, and the window
+        it says it is held to."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -4760,10 +4578,10 @@ class CopilotNativeClient(CodexNativeClient):
         asked: set[str] = set()  # the tool calls it asked about
         own = OwnAgents(asked)  # (its own sub-agents, KOLONİ's roles)
         answered: set[tuple[str, str]] = set()  # (tool call, kind) already answered
-        heredocs = _ShellPatches()  # (its commands that were patches)
-        translate = own.translator(self._translator(asked, heredocs), heredocs.ours)
+        ours: dict[str, str] = {}  # its calls of KOLONİ's own tools, by id (`_kolonis`)
+        translate = own.translator(self._translator(asked, ours), ours)
         names: dict[str, str] = {}  # its tool calls' names, by id
-        hooked = False  # protocol 4: every tool of its own asked through KOLONİ's hook
+        rooted: set[str] = set()  # its commands KOLONİ's hook put in the project
         session: str | None = None
         answering: set[asyncio.Future] = set()
         writing = asyncio.Lock()
@@ -4811,7 +4629,22 @@ class CopilotNativeClient(CodexNativeClient):
             error = told.get("error")
             return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
 
-        async def answer(data: dict, new_shell: bool, kept: asyncio.Future) -> None:
+        running = copilot_own.Running(mode, ask)
+
+        def kolonis(call: str, name: object) -> bool:
+            """Whether a call is of a KOLONİ tool given to this run: by its exact name, and by its
+            start where that was read (its hook may come before it: 1.0.129). Never a sub-agent's of
+            its own."""
+            return (
+                isinstance(name, str)
+                and name.startswith(COPILOT_PREFIX)
+                and name[len(COPILOT_PREFIX) :] in self._offered
+                and bool(call)
+                and call not in own.hooks
+                and (call not in names or _kolonis(ours, call, name))
+            )
+
+        async def answer(data: dict, step: copilot_own.Step, kept: asyncio.Future) -> None:
             nonlocal heard, broke
             request_id = str(data.get("requestId") or "")
             request = _dict(data.get("permissionRequest"))
@@ -4822,10 +4655,21 @@ class CopilotNativeClient(CodexNativeClient):
             busy.add(key)
             try:
                 await kept  # (what it did before it asked is on record first, as it was heard)
-                told, asking = own.held(data, on_item, call_tool)  # (a sub-agent's: its task's)
-                result = await own.gate(data, request, use_id, on_item) or await self._permit(
-                    request, use_id, root, asked, answered, told, asking, heredocs, new_shell
-                )
+                told, asking = own.held(data, on_item, step.ask)  # (a sub-agent's: its task's)
+                result = await own.gate(data, request, use_id, on_item)
+                if result is None and (
+                    request.get("kind") == "mcp"
+                    and request.get("serverName") == SERVER
+                    or request.get("kind") == "hook"
+                    and kolonis(use_id, request.get("toolName"))
+                ):
+                    result = APPROVE_ONCE  # (held to KOLONİ's rules where it runs)
+                else:
+                    result = result or await self._permit(
+                        request, use_id, root, asked, answered, told, asking, use_id in rooted
+                    )
+                    if result == APPROVE_ONCE:
+                        result = await step.answer(told, own)
                 if result["kind"] == "reject":
                     busy.discard(use_id)  # it may never say a rejected tool is done
                 # (Its answer is not waited for: one that refuses KOLONİ's ends the run, `read`.)
@@ -4893,10 +4737,15 @@ class CopilotNativeClient(CodexNativeClient):
                             end_now()
                         continue
                     if "id" in message and method == "hooks.invoke":
-                        # Protocol 4: KOLONİ's hook, answered at once (any session's: never one
-                        # that lets a tool through, `_hook_answer`).
+                        # KOLONİ's hook, answered at once (any session's).
+                        given = _dict(params.get("input"))
+                        call = str(given.get("toolCallId") or "")
+                        said = _hook_answer(params, root, kolonis(call, given.get("toolName")))
+                        # (not applied to a sub-agent's: `OwnAgents`)
+                        if "modifiedArgs" in _dict(said.get("output")) and call not in own.hooks:
+                            rooted.add(call)
                         with contextlib.suppress(BrokenPipeError, ConnectionResetError):
-                            await send({"id": message["id"], "result": _hook_answer(params, root)})
+                            await send({"id": message["id"], "result": said})
                         continue
                     if "id" in message:  # a request of its own: declined, never left waiting
                         records.put_nowait(
@@ -4971,22 +4820,13 @@ class CopilotNativeClient(CodexNativeClient):
                             )
                             end_now()
                             return
-                        # (By what was read before this request, not after: `_ShellPatches`.
-                        # Protocol 4: only KOLONİ's own prefix says it, `_from_hook`.)
                         kept = loop.create_future()
                         records.put_nowait(kept)
-                        task = asyncio.ensure_future(
-                            answer(
-                                data,
-                                not hooked
-                                and heredocs.new_shell(
-                                    str(
-                                        _dict(data.get("permissionRequest")).get("toolCallId") or ""
-                                    )
-                                ),
-                                kept,
-                            )
-                        )
+                        # (its mode as this request was read: `Step`)
+                        request = _dict(data.get("permissionRequest"))
+                        use_id = str(request.get("toolCallId") or data.get("requestId") or "")
+                        step = copilot_own.Step(running, data, use_id, call_tool)
+                        task = asyncio.ensure_future(answer(data, step, kept))
                         answering.add(task)
                         task.add_done_callback(answering.discard)
                         continue
@@ -5001,15 +4841,14 @@ class CopilotNativeClient(CodexNativeClient):
                     call = str(data.get("toolCallId") or "")
                     if kind == "tool.execution_start":
                         names[call] = str(data.get("toolName"))
-                    # Protocol 4 fails closed: a tool of its own that ran, KOLONİ not asked past
+                    # It fails closed: a tool of its own that ran, KOLONİ not asked past
                     # its hook (a shell that said its exit code ran, whatever its success says),
                     # is on record so - and stops the turn.
                     past = (
-                        hooked
-                        and kind == "tool.execution_complete"
+                        kind == "tool.execution_complete"
                         and (
                             call not in asked
-                            and not _kolonis(heredocs.ours, call, names.get(call))
+                            and not _kolonis(ours, call, names.get(call))
                             and names.get(call) not in COPILOT_QUIET
                         )
                         and (
@@ -5017,7 +4856,7 @@ class CopilotNativeClient(CodexNativeClient):
                             or isinstance(data.get("shellExecution"), dict)
                         )
                     )
-                    for told in translate(event):
+                    for told in map(running.told, translate(event)):
                         if told["type"] == "model":
                             picked_why = why_picked(told, reported, picked_why)
                             reported = str(told.get("model") or "") or reported
@@ -5063,37 +4902,14 @@ class CopilotNativeClient(CodexNativeClient):
             except Exception as exc:  # (TimeoutError among them) keeping it never breaks the run
                 log.warning("Copilot's quota was not read: %s", type(exc).__name__)
 
-        async def said_version() -> str | None:
-            """Why a protocol-3 Copilot is not run natively (None: it may be): only a version
-            measured with KOLONİ is - its program may have been replaced since
-            `app.llm.cli_surface.checked` asked. The version it says is `_ShellPatches.version`.
-            (`status.get` asked of a live 1.0.105, 20 Nov 2026.)"""
-            from app.llm.cli_surface import measured  # (it imports this module)
-
-            try:
-                told, _no = await asyncio.wait_for(ask("status.get", {}), VERSION_SECONDS)
-            except TimeoutError:
-                return "it did not say its version"
-            said = told.get("version")
-            heredocs.version = said.strip()[:40] if isinstance(said, str) and said.strip() else None
-            if not heredocs.version:
-                return "it did not say its version"
-            return (
-                None
-                if measured("copilot", heredocs.version)
-                else (f"its version {heredocs.version} is not measured with KOLONİ")
-            )
-
-        async def going_on(given: dict, protocol: object) -> tuple[dict, str | None]:
+        async def going_on(given: dict) -> tuple[dict, str | None]:
             """session.resume of the session `resume` names, given all session.create would be;
             why it did not go on in that one (None: it did).
             Measured on 1.0.114: it takes all session.create does, this turn's own tools, leave and
-            KOLONİ's MCP server among them; at protocol 4 only. And live through this client (24
+            KOLONİ's MCP server among them. And live through this client (24
             Nov 2026): the same id and home went on, it remembered, and no event of earlier turns
             came again. shortcut: that its sandbox is applied anew is the SDK's, not measured; any
             refusal starts anew (`_kept_turn`)."""
-            if not hooked:
-                return {}, f"protocol {protocol} goes on in no session"
             made, no = await ask("session.resume", {**given, "sessionId": resume})
             said = made.get("sessionId")
             if no is None and isinstance(said, str) and said != resume:
@@ -5114,59 +4930,26 @@ class CopilotNativeClient(CodexNativeClient):
             return await steer_asked(deliveries, text, request, number, STEER_SECONDS, "messageId")
 
         async def talk() -> None:
-            nonlocal unasked, started, failure, session, sent, hooked, not_resumed
+            nonlocal unasked, started, failure, session, sent, not_resumed
             reading = asyncio.ensure_future(read())
             try:
                 pong, no = await ask("ping", {})
                 protocol = pong.get("protocolVersion")
                 if no is None and (type(protocol) is not int or protocol not in PROTOCOLS):
                     no = f"it speaks protocol {str(protocol)[:20]}, not one KOLONİ knows"
-                hooked = protocol == 4
-                if no is None and protocol == 3:
-                    no = await said_version()
+                if no is None:
+                    running.speaks(protocol)
                 sandbox: dict = {}
-                if no is None and denied is not None:
+                if no is None and denied is not None and mode != copilot_own.ALLOW_ALL:
                     sandbox = await self._sandbox(ask, denied, also, on_item)
                 await on_item("completed", {"type": "commands_held", "held": bool(sandbox)})
                 if no is None:
-                    flat = {
-                        **sandbox,
-                        "workingDirectory": str(root),
-                        "requestPermission": True,  # every tool of its own is asked about
-                        "mcpServers": {
-                            SERVER: {
-                                "type": "local",
-                                "command": sys.executable,
-                                "args": [mcp_bridge.__file__, str(bridge_config)],
-                                "tools": ["*"],
-                            }
-                        },
-                        **({"model": self._session.sent} if self._model else {}),
-                        # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
-                        # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
-                        # of its own only view - no shell, no edit (`_approve` refuses them too).
-                        "availableTools": [
-                            *(COPILOT_READS if read_only else COPILOT_TOOLS),
-                            *(COPILOT_PREFIX + name for name in self._offered),
-                        ],
-                        # None of a repository's own hooks (they act unasked), config or
-                        # skills. No additionalDirectories: it would give it those folders,
-                        # with their hooks; a path outside is asked about (`_approve`).
-                        "enableFileHooks": False,
-                        "enableConfigDiscovery": False,
-                        "enableSkills": False,
-                        **self._session.capi(),
-                        # Nor the project's git context put in its prompt by Copilot itself (its
-                        # SDK has it from 1.0.91 on, flat; grouped under `git` at protocol 4).
-                        "enableHostGitOperations": False,
-                        # Protocol 4: KOLONİ's preToolUse hook asks of every tool of its own.
-                        **({"hooks": True} if hooked else {}),
-                    }
-                    given = own.given(_grouped(flat), inside) if hooked else flat
+                    flat = {**sandbox, **self._session_fields(root, bridge_config, read_only)}
+                    given = own.given(_grouped(flat), inside)
                     if resume is None:
                         made, no = await ask("session.create", given)
                     else:
-                        made, not_resumed = await going_on(given, protocol)
+                        made, not_resumed = await going_on(given)
                         if not_resumed is not None:
                             return
                     said = made.get("sessionId")
@@ -5176,6 +4959,7 @@ class CopilotNativeClient(CodexNativeClient):
                     if not reading.done():  # (one that ended says so below)
                         unasked = no
                     return
+                await running.start(session)
                 started = sent = True
                 _, no = await ask("session.send", {"sessionId": session, "prompt": prompt})
                 if no is not None:
@@ -5248,10 +5032,45 @@ class CopilotNativeClient(CodexNativeClient):
         )
         return replace(
             own.with_calls(result),  # (its own sub-agents' spend: `OwnAgents.with_calls`)
-            session={"id": session} if hooked and session else None,
+            session={"id": session} if session else None,
             context_window=window,
             context_used=size["info"] if size["info"] is not None else size["call"],
         )
+
+    def _session_fields(self, root: Path, bridge_config: Path | None, read_only: bool) -> dict:
+        """What its session is made with, or goes on in, flat (`_grouped`): its folder, its model,
+        its tools and KOLONİ's, and nothing of the repository's own."""
+        return {
+            "workingDirectory": str(root),
+            "requestPermission": True,  # every tool of its own is asked about
+            "mcpServers": {
+                SERVER: {
+                    "type": "local",
+                    "command": sys.executable,
+                    "args": [mcp_bridge.__file__, str(bridge_config)],
+                    "tools": ["*"],
+                }
+            },
+            **({"model": self._session.sent} if self._model else {}),
+            # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
+            # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
+            # of its own only view - no shell, no edit (`_approve` refuses them too).
+            "availableTools": [
+                *(COPILOT_READS if read_only else COPILOT_TOOLS),
+                *(COPILOT_PREFIX + name for name in self._offered),
+            ],
+            # None of a repository's own hooks (they act unasked), config or
+            # skills. No additionalDirectories: it would give it those folders,
+            # with their hooks; a path outside is asked about (`_approve`).
+            "enableFileHooks": False,
+            "enableConfigDiscovery": False,
+            "enableSkills": False,
+            **self._session.capi(),
+            # Nor the project's git context put in its prompt by Copilot itself (its
+            # SDK has it from 1.0.91 on, flat; grouped under `git` at protocol 4).
+            "enableHostGitOperations": False,
+            "hooks": True,  # KOLONİ's preToolUse hook asks of every tool of its own
+        }
 
     async def _sandbox(
         self,
@@ -5361,68 +5180,36 @@ class CopilotNativeClient(CodexNativeClient):
         answered: set[tuple[str, str]],
         on_item: OnItem,
         call_tool: CallTool,
-        heredocs: "_ShellPatches",
-        new_shell: bool,
+        at_root: bool,
     ) -> dict:
-        """KOLONİ's answer to a permission request of Copilot's: what `AgentRunner._approve` says.
-        It is asked as Codex's requests are (`CodexNativeClient._decide`) - a command as its Bash; a
-        file it writes as its Write (the whole file it will hold, so the card is a diff) or, without
-        that, its Edit; a file it reads as its Read (a secret's is a card). A call of one of
-        KOLONİ's own tools is let through: those are held to KOLONİ's rules where they run. Anything
-        else is rejected, and that is on record. `heredocs`: where a command is a patch, its
-        changes, by `use_id`. `new_shell`: it was read to run in a new shell at the project
-        (`_ShellPatches.new_shell`). Protocol 4: a request of kind "hook" is judged as the one its
-        tool would have made (`_from_hook`); one card a call - what follows it for the same call
-        passes unasked only where all it names was answered yes there, and it asks no more of its
-        sandbox."""
+        """What KOLONİ's own limits (`AgentRunner._approve`) say to a permission request of
+        Copilot's, before its own check's word counts (`copilot_own.Step`). It is asked as Codex's
+        requests are (`CodexNativeClient._decide`) - a command as its Bash, a file it writes as its
+        Write or Edit (each file of a patch), a file it reads as its Read. Anything else is
+        rejected, and that is on record. One of kind "hook" (each of its own tools': KOLONİ's hook
+        said ask) is read as the request its tool would have made (`_from_hook`); one that follows
+        it for the same call passes where all it names was let by there. `at_root`: KOLONİ's hook
+        put its command in the project (`_at_root`)."""
         kind = str(request.get("kind"))
-        if kind == "mcp" and request.get("serverName") == SERVER:
-            return APPROVE_ONCE
         asked.add(use_id)  # (declined too: it was asked about, it did not run unasked)
+        if kind == "hook" and (use_id, kind) not in answered:
+            mapped = self._from_hook(request, root)
+            if mapped is None:  # (one that acts on nothing KOLONİ limits)
+                return APPROVE_ONCE
+            request = mapped
+        sent, prefix = request.get("fullCommandText"), _at_root(root)
+        if isinstance(sent, str) and prefix and sent.startswith(prefix):
+            request = {**request, "fullCommandText": sent[len(prefix) :]}  # (KOLONİ's own words)
+        subjects = _subjects(request, root)
         if (
             kind != "hook"
             and (use_id, kind) not in answered
-            and not _says_more(request)
-            and (subjects := _subjects(request, root))
+            and subjects
             and all((use_id, f"cleared {subject}") in answered for subject in subjects)
         ):
             answered.add((use_id, kind))
             return APPROVE_ONCE
-        clears: list[str] = []
-        if kind == "hook" and (use_id, kind) not in answered:
-            mapped, new_shell = self._from_hook(request, root, heredocs.ours)
-            if mapped is None:  # (one let through as it is: no card)
-                answered.add((use_id, kind))
-                return APPROVE_ONCE
-            request = mapped
-            # (what a request after it would name: its command as sent, KOLONİ's prefix on)
-            clears = _subjects(
-                {**mapped, "fullCommandText": f"{_at_root(root)}{mapped['fullCommandText']}"}
-                if new_shell
-                else mapped,
-                root,
-            )
-        sent = request.get("fullCommandText")
-        if (
-            kind == "shell"
-            and isinstance(sent, str)
-            and (prefix := _at_root(root))
-            and (sent.startswith(prefix))
-        ):
-            # Its own request after its hook's, judged again (`_says_more`): KOLONİ's prefix
-            # taken off, the one word that it runs at the project - as at the hook (`_from_hook`).
-            request, new_shell = {**request, "fullCommandText": sent[len(prefix) :]}, True
-        what = str(request.get("kind"))  # (a hook's: the kind of request it is judged as)
-        # Asking to go outside its sandbox is a reason: a card at every level, as Codex's.
-        given = (
-            {
-                "reason": str(
-                    request.get("requestSandboxBypassReason") or "to go outside its sandbox"
-                )
-            }
-            if request.get("requestSandboxBypass")
-            else {}
-        )
+        what = str(request.get("kind"))  # (a hook's: the kind of request it is read as)
         named = str(
             request.get(
                 {
@@ -5438,6 +5225,11 @@ class CopilotNativeClient(CodexNativeClient):
             f"KOLONİ declined this request of {self.label}'s: only a command, a file it "
             "writes or a file it reads is answered"
         )
+        if request.get("toolName") in (*COPILOT_WRITES, *COPILOT_READS):  # (still a hook's)
+            why = (
+                f"KOLONİ declined this request of {self.label}'s: it cannot read which file it "
+                "names, or what it does to it. Name the file by its whole path"
+            )
         question: tuple[str, dict] | None = None
         questions: list[tuple[str, dict]] = []  # (a patch's: one a file)
         if (use_id, kind) in answered:
@@ -5446,59 +5238,12 @@ class CopilotNativeClient(CodexNativeClient):
                 "was answered"
             )
         elif named and what == "shell":
-            # What it says the command touches, judged as a read or write of each (`_approve`);
-            # where it runs, if it says (1.0.91 does not, measured 24 Oct 2026): outside the
-            # folder, a card at every level.
-            where = request.get("resolvedWorkingDirectory")
+            where = request.get("resolvedWorkingDirectory") or ("." if at_root else None)
             urls = [str(_dict(one).get("url")) for one in request.get("possibleUrls") or []]
-            # A patch it runs as a command (`_heredoc_patch`) is asked file by file as
-            # the patch it is, as Codex's (`_decide`) - only where every rule of a command lets
-            # it run, and nothing it says of the command (a URL, a redirection) is more. Each
-            # form only in the shell it is said to run in; none once a command may have moved
-            # its session (`_ShellPatches.moved`).
-            shell = request.get("shellType")
-            patch = (
-                None
-                if urls
-                or request.get("hasWriteFileRedirection")
-                or heredocs.moved
-                or (shell not in ("powershell", "bash"))
-                else _heredoc_patch(named, str(where or root), shell == "powershell")
+            question = (
+                "Bash",
+                {"command": named, **({"cwd": str(where)} if where else {}), "urls": urls},
             )
-            if patch is None:  # (asked as a command: from here on, if it may move its session)
-                heredocs.moved |= bool(SHELL_STATE.search(named))
-            if patch is not None:
-                _ok, may = await call_tool(
-                    PATCH_MAY_RUN,
-                    json.dumps(
-                        {"command": named, **given, **({"cwd": str(where)} if where else {})}
-                    ),
-                )
-                patch = patch if may == "true" else None
-            if patch is not None:
-                heredocs[use_id] = patch
-                questions = _patch_questions(patch, given)
-            else:
-                question = (
-                    "Bash",
-                    {
-                        "command": named,
-                        **given,
-                        **({"cwd": str(where)} if where else {}),
-                        "paths": list(request.get("possiblePaths") or []),
-                        "writes": bool(request.get("hasWriteFileRedirection")),
-                        # Its own word that a part is not read-only can only
-                        # make it asked, never let one through unasked.
-                        "not_read_only": any(
-                            _dict(one).get("readOnly") is False
-                            for one in request.get("commands") or []
-                        ),
-                        "urls": urls,
-                        # (KOLONİ's own words, last: none it was sent. `_approve_command`)
-                        "new_shell": new_shell and not where,
-                        "at_root": kind == "hook" and new_shell and not where,
-                    },
-                )
         elif named and what == "write":
             # What it will write is its one fileEdit (newFileContents is no sure word: an
             # empty one is not a deletion); a write that names more files, or another one
@@ -5517,10 +5262,10 @@ class CopilotNativeClient(CodexNativeClient):
                 paths = [str(request["resolvedPath"])] if request.get("resolvedPath") else []
                 paths += _diff_paths(diff)
             if len(edits) > 1:
-                # Its apply_patch asks one write for a patch: each file its own card.
+                # Its apply_patch asks one write for a patch: each file on its own.
                 # shortcut: a patch of several files taken to come as one request with a
                 # fileEdit a file - one file's measured (1.0.105); measure a two-file one live.
-                questions = _edits_patch(edits, given)
+                questions = _edits_patch(edits)
                 why = (
                     f"KOLONİ declined this request of {self.label}'s: a file of it would "
                     "move, is named twice, or its content is not said"
@@ -5531,25 +5276,24 @@ class CopilotNativeClient(CodexNativeClient):
                     "another file than the one it names, or more than one"
                 )
             elif isinstance(after.get("content"), str):
-                question = ("Write", {"file_path": named, "content": after["content"], **given})
+                question = ("Write", {"file_path": named, "content": after["content"]})
             elif edits:  # (no after: the file goes)
-                question = ("Edit", {"file_path": named, "kind": "delete", "diff": diff, **given})
+                question = ("Edit", {"file_path": named, "kind": "delete", "diff": diff})
             else:
                 # As 1.0.91 asks (measured 24 Oct 2026: no fileEdits): in words, with its
                 # diff - newFileContents is not taken as what the file will hold.
-                # shortcut: not shown as a change; show it as one if a version sends fileEdits.
-                question = ("Edit", {"file_path": named, "diff": diff, **given})
+                question = ("Edit", {"file_path": named, "diff": diff})
         elif named and what == "read":
-            question = ("Read", {"file_path": named, **given})
+            question = ("Read", {"file_path": named})
         elif named and what == "patch":
             # Its own apply_patch at its hook: each file asked as its own, as a patch
             # sent as a command is (`_patch_questions`).
             changes = _tool_patch(named, str(root))
             why = (
                 f"KOLONİ declined this request of {self.label}'s: a patch KOLONİ cannot read "
-                "file by file"
+                "file by file. Name each file by its path in the project, or by its whole path"
             )
-            questions = _patch_questions(changes, given) if changes else []
+            questions = _patch_questions(changes, {}) if changes else []
         if question is not None:
             questions = [question]
         if not questions:
@@ -5568,7 +5312,7 @@ class CopilotNativeClient(CodexNativeClient):
         answered.add((use_id, kind))
         for number, (tool, input_) in enumerate(questions):
             # (A patch's files by the ids its record names as its `parts`: `_translator`.)
-            ask_id = f"{use_id}:{number}" if use_id in heredocs or len(questions) > 1 else use_id
+            ask_id = f"{use_id}:{number}" if len(questions) > 1 else use_id
             await on_item("announced", {"id": ask_id})
             _ok, verdict = await call_tool(
                 "approve", json.dumps({"tool_name": tool, "input": input_, "tool_use_id": ask_id})
@@ -5576,61 +5320,36 @@ class CopilotNativeClient(CodexNativeClient):
             verdict = _dict(json.loads(verdict))
             if verdict.get("behavior") != "allow":
                 return {"kind": "reject", "feedback": str(verdict.get("message") or "rejected")}
-        answered.update((use_id, f"cleared {subject}") for subject in clears)
+        answered.update((use_id, f"cleared {subject}") for subject in subjects)
         return APPROVE_ONCE
 
-    def _from_hook(
-        self,
-        request: dict,
-        root: Path,
-        ours: dict[str, str],
-    ) -> tuple[dict | None, bool]:
+    def _from_hook(self, request: dict, root: Path) -> dict | None:
         """A permission request of kind "hook" as the request its tool would have made, for
-        `_permit` to judge. A hook request is protocol 4's: KOLONİ's preToolUse hook said ask. It
-        also says whether its command runs in a new shell at the project - KOLONİ's own prefix on
-        it, taken off (`_at_root`), the one word for that. None: one let through once with no
-        card - a tool that only says what it is about to do, or reads or ends a shell it started,
-        or one of KOLONİ's own. Any other stays a hook's request: declined, on record."""
+        `_permit` to read. None: one of a tool that only says what it is about to do, or reads or
+        ends a shell it started. Any other stays a hook's request: declined, on record."""
         name, args = request.get("toolName"), request.get("toolArgs")
         call = str(request.get("toolCallId") or "")
-        if (
-            name in COPILOT_QUIET
-            or name in COPILOT_FOLLOWS
-            or _kolonis(ours, call, name)
-            or (
-                isinstance(name, str)
-                and name.startswith(COPILOT_PREFIX)
-                and name[len(COPILOT_PREFIX) :] in self._offered
-            )
-        ):
-            return None, False
+        if name in COPILOT_QUIET or name in COPILOT_FOLLOWS:
+            return None
         given = _dict(args)
         command = given.get("command")
         if name in ("powershell", "bash") and isinstance(command, str):
-            prefix = _at_root(root) if name == "powershell" else None
-            new_shell = bool(prefix) and command.startswith(prefix)
-            return {
-                "kind": "shell",
-                "toolCallId": call,
-                "shellType": name,
-                "fullCommandText": command[len(str(prefix)) :] if new_shell else command,  # pyrefly: ignore[unnecessary-type-conversion]  # (None without `new_shell`)
-                **_bypass(given),
-            }, new_shell
+            return {"kind": "shell", "toolCallId": call, "fullCommandText": command}
         if name == COPILOT_PATCH and isinstance(args, str):
-            return {"kind": "patch", "toolCallId": call, "patch": args}, False
+            return {"kind": "patch", "toolCallId": call, "patch": args}
         path = _tool_path(given.get("path"), root)
         text, old, new = given.get("file_text"), given.get("old_str"), given.get("new_str", "")
         if path is None:
-            return request, False
+            return request
         if name == "view":
-            return {"kind": "read", "toolCallId": call, "path": path}, False
+            return {"kind": "read", "toolCallId": call, "path": path}
         if name == "create" and isinstance(text, str):
             return {
                 "kind": "write",
                 "toolCallId": call,
                 "fileName": path,
                 "fileEdits": [{"after": {"path": path, "content": text}}],
-            }, False
+            }
         if name == "edit" and isinstance(old, str) and isinstance(new, str):
             # (each line marked "- " or "+ ": none a diff's header, `_diff_paths`)
             return {
@@ -5642,5 +5361,5 @@ class CopilotNativeClient(CodexNativeClient):
                     for mark, side in (("-", old), ("+", new))
                     for line in side.split("\n")
                 ),
-            }, False
-        return request, False
+            }
+        return request

@@ -50,9 +50,8 @@ RUNS = {
 RUNS_OWN_ASKS = "with its own tools, asks first"
 RUNS_OWN = "with its own tools, needs Full auto"
 # The CLIs that ask KOLONİ for leave before a tool of their own acts (Claude Code and agy
-# through their hook, Codex over its app-server, Copilot through its hook - protocol 4; one on
-# protocol 3, which runs some tools unasked, runs as its talker where it must ask first:
-# `cli_surface.checked`). Codex looks at files only by running commands: a role short of
+# through their hook, Codex over its app-server, Copilot through its hook). Codex looks at files
+# only by running commands: a role short of
 # the write and command tools would be refused it, so it is started read-only for such
 # a role, with KOLONİ's read tools over the bridge (`reads_only`).
 ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")

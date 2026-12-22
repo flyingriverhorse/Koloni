@@ -17,9 +17,9 @@ from app.db.models import Conversation
 from tests.fakes import Script
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.test_agent_commands import cmd
+from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
-from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_copilot_agent import start as copilot_start
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_full_auto_harm import why_asked
 from tests.test_full_auto_judge import go
@@ -336,18 +336,19 @@ def test_a_refused_push_s_note_is_of_the_branch_the_line_names(measured, wait_ru
     assert executor.started == [] and not origin_holds_env(pushed)
 
 
-def test_copilot_s_own_push_is_refused_and_nothing_is_sent(
-    copilot_native,  # noqa: F811
+def test_agy_s_own_push_is_refused_and_nothing_is_sent(
+    agy_app,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
 ):
     # (0.2.1: refused, told to use KOLONİ's git tool. It names no folder, so its row does not say
-    # what it would bring in. Claude Code's and Codex's, run Native, are their own checks')
+    # what it would bring in. Claude Code's, Codex's and Copilot's, run Native, are their own checks')
     from app.agent.risk_judge_mixin import CLI_PUSH
 
     env_commit(pushed)
-    client, provider = copilot_native([{"shell": "git push", "output": "ok\n"}, {"say": "x"}])
-    cid, run_id = copilot_start(client, pushed, provider)
+    push = {"tool": "run_command", "asks": True, "parameters": {"CommandLine": "git push"}}
+    client, provider, _ = agy_app([{**push, "output": "ok\n"}, {"say": "x"}], mode="native")
+    cid, run_id = agy_start(client, pushed, provider)
     snap = wait_run(client, cid, run_id)
     (asked,) = snap["commands"]
     assert (asked["status"], asked["judged"]["why"]) == ("refused", CLI_PUSH), asked

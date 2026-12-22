@@ -31,7 +31,7 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.judge import injection, push_judge, risk_judge
-from app.llm import own_check
+from app.llm import copilot_own, own_check
 from app.llm.codex_own import IN_READ_ONLY
 from app.llm.model_native import (
     CLAUDE_READS,
@@ -46,17 +46,13 @@ from app.shell.command_facts import (
     CLI_REASON,
     CWD_ELSEWHERE,
     KOLONI_WRITE,
-    OUTSIDE_HERE,
     READ_ONLY,
-    SECRET_NAMED,
-    STEERS,
     context_fact,
 )
 from app.shell.command_runner import CARRY_ON, refused_by_rule
 from app.shell.commands import (
     harms,
     reaches_shared_git,
-    search_reason,
     sends_canary,
     switches_branch,
     with_cwd,
@@ -131,6 +127,7 @@ HELD_NOW = (
 )
 # What the row of a command its CLI's own check decides on says (as `levels.NOT_JUDGED`).
 LEFT_TO_ITS_CHECK = "not judged by KOLONİ: left to Claude Code's own check"
+LEFT_TO = {"copilot": copilot_own.LEFT}  # (while it runs: its end says what its check said)
 
 OUTSIDE_THE_COPY = (
     "{path} is outside your working copy ({root}): you work on the copy of the project "
@@ -208,11 +205,9 @@ def _profiles_reached(
     ]
 
 
-def _cli_facts(
-    given: dict, root: Path, inside: Callable[[str], tuple[Path, str | None]]
-) -> list[tuple[str, str]]:
+def _cli_facts(given: dict) -> list[tuple[str, str]]:
     """What the judge is told of a CLI's own command beside its line (`_approve_command`): its
-    reason, the paths it says it touches."""
+    reason."""
     # Why it asks (Codex: to leave its sandbox, say) and where it says the command runs are
     # told to the judge (its reason as its agent's words, never read for anything else).
     asked = given.get("reason")
@@ -221,16 +216,6 @@ def _cli_facts(
         facts.append(context_fact("cli", CLI_REASON, asked[:REASON_CHARS]))
         if injection.scan(asked, "command"):  # (the only model text inside a fact)
             facts.append(("orders", risk_judge.ORDERS["reason"]))
-    # What it says the command touches (Copilot: possiblePaths): each path judged as a read or
-    # a write of it would be, each a fact.
-    for one in [p for p in given.get("paths") or [] if isinstance(p, str) and p]:
-        relative = inside(one)[1]
-        if relative is None:
-            facts.append(context_fact("outside", OUTSIDE_HERE, names=[one]))
-        elif secret_named(one, relative):
-            facts.append(context_fact("secret", SECRET_NAMED, names=[relative]))
-        elif given.get("writes") and stands_over_later_turns(Workspace(root), relative):
-            facts.append(context_fact("steering", STEERS, names=[relative]))
     return facts
 
 
@@ -282,47 +267,6 @@ class ApprovalsMixin:
         runs in `cwd` (run_command's), as `with_cwd` judges it."""
         return harms(with_cwd(plain, cwd), False)
 
-    async def _runs_as_patch(
-        self: "AgentRunner", ctx: Ctx, watch: "_Watch", arguments: str
-    ) -> bool:
-        """Whether a patch that Copilot runs as a command (`model_native._heredoc_patch`)
-        is asked about as that patch, file by file (True), or as the command it is (False). Its
-        shell still starts, so True only where no rule of a command that is not the user's word
-        makes it a card, as `_approve` judges one: its role runs commands, it carries no reason of
-        the CLI's own, the turn's planted test key (the canary) is not in it, it names no folder out
-        of the one it works in (nor a share), and no search, web, working-copy, branch,
-        shared-install or harm reason asks about it."""
-        try:
-            given = json.loads(arguments or "{}")
-        except ValueError:
-            return False
-        command = given.get("command") if isinstance(given, dict) else None
-        if not isinstance(command, str) or "run_command" not in ctx.tools or given.get("reason"):
-            return False
-        if (canary := self._canaries.get(ctx.run_id)) and sends_canary(
-            json.dumps(given), canary, True
-        ):
-            return False
-        root, copy, cwd = watch.view.root.resolve(), watch.copy, given.get("cwd")
-        judged_in(copy.root if copy is not None else None)  # (its own tree)
-        if isinstance(cwd, str) and far_or_device(cwd):
-            return False  # (a share would be dialled: never looked at, asked about as a command)
-        folder = root / cwd if isinstance(cwd, str) and cwd else root  # (a whole path stays one)
-        try:
-            where = folder.resolve().relative_to(root).as_posix()
-        except (ValueError, OSError):
-            return False
-        searched = await asyncio.to_thread(search_reason, command, root, str(folder))
-        return not (
-            web_off_reason(command, self._off())
-            or searched
-            or copy is not None
-            and (self._in_copy_asks(ctx, command, bool(copy.links), copy.root, where))
-            or self._branch_asks(ctx, command, copy is not None)
-            or self._shared_install(ctx, command, copy is not None and bool(copy.links))
-            or self._harm_asks(ctx, command, where)
-        )
-
     async def _approve(  # noqa: C901
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", arguments: str
     ) -> dict:
@@ -347,8 +291,9 @@ class ApprovalsMixin:
         in words (`_ask_leave`). In a Full access chat no card at all (`_ask_leave`, `_ask_outside`,
         the diff card allow, each on its row) - but what is kept in code: `.koloni`, KOLONİ's own
         data and browser profile, the role's tiles, the canary, `_limited`. Nor at either level for
-        a CLI whose own check decides on its tools (`own_check`: Claude Code and Codex run Native -
-        Codex asks at Full access and read-only alone, `codex_own`): those code limits alone, no
+        a CLI whose own check decides on its tools (`own_check`: Claude Code, Codex and Copilot run
+        Native - Codex asks at Full access and read-only alone, `codex_own`; Copilot's check has
+        its word after this, `copilot_own`): those code limits alone, no
         judge - and each tool is on record before it runs, but one that writes in
         the folder it works in (read off the disk as it reports it) or ends a command of its."""
         try:
@@ -530,18 +475,19 @@ class ApprovalsMixin:
         # too: as in the answer the user typed; the owner, 14 Dec 2026. Such a tool goes unasked,
         # as in a Claude Code session: "Use my own Claude Code setup" is the user's choice; the
         # owner, 19 Dec 2026.)
-        # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
-        # (Copilot's, to go outside its sandbox). A sub-agent the CLI opens by itself is no card
-        # (the owner, 22 Dec 2026: none when an agent is opened).
+        # Why it asks (native agy: a tool KOLONİ does not know) makes it a card. A
+        # sub-agent the CLI opens by itself is none (the owner, 22 Dec 2026).
         # shortcut: an input over the card's size (`CARD_CHARS`) is refused, not asked.
         if ctx.own_check or not given.get("reason"):
             if ctx.own_check or tool.startswith("mcp__"):
                 # What goes out to a server of the user's is on record from now: one whose end
                 # never comes (it died, a Stop) is closed "interrupted" (`_settle_watch`).
+                # (Copilot names its own Read `view`.)
+                own = "view" if (cli, tool) == ("copilot", "Read") else tool
                 watch.asked_other[use_id] = self._note(
                     ctx,
                     transcript,
-                    re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64],
+                    re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{own}")[:64],
                     given,
                     None,
                     None,
@@ -601,15 +547,11 @@ class ApprovalsMixin:
         cwd = given.get("cwd")
         # Where it runs when it names no cwd: the root (Claude Code's Bash tool alone, measured;
         # not its PowerShell or Monitor, nor a sub-agent of its own - `under` -, which may
-        # start elsewhere; and a Copilot command KOLONİ read to start a new shell in the project -
-        # `new_shell`, read only where the input is KOLONİ's own, "cli", never the model's:
-        # `model_native._ShellPatches` - or, in its worktree too, one KOLONİ's own prefix puts at
-        # the root at its hook, `at_root`) or not known (None: `with_cwd`). A cwd the
+        # start elsewhere; Copilot's names "." where KOLONİ's own prefix puts it at the root,
+        # `model_native._at_root`) or not known (None: `with_cwd`). A cwd the
         # model wrote (agy's) is judged as not known as well.
         kind = getattr(ctx.model, "cwd_from", "none")
-        new_shell = kind == "cli" and given.get("new_shell") is True
-        at_root = new_shell and (copy is None or given.get("at_root") is True)
-        unnamed = "." if under is None and (kind == "root" and tool == "Bash" or at_root) else None
+        unnamed = "." if under is None and kind == "root" and tool == "Bash" else None
         claimed = kind == "model" and isinstance(cwd, str) and bool(cwd)
         # (a share's or a device's folder is never looked at - a share would be dialled: the
         # judge is told where it runs by its words alone, `CWD_ELSEWHERE`)
@@ -648,11 +590,12 @@ class ApprovalsMixin:
         if judged is None and ctx.own_check:
             # (as it runs: one started before the chat was raised is on its own check still)
             full = self._full_access(ctx) and not checked
-            left = IN_READ_ONLY if reads_only(ctx.model, ctx.tools) else LEFT_TO_ITS_CHECK
+            left = LEFT_TO.get(getattr(ctx.model, "command", ""), LEFT_TO_ITS_CHECK)
+            left = IN_READ_ONLY if reads_only(ctx.model, ctx.tools) else left
             why = levels.NOT_JUDGED if full else left
             judged = {"kind": "risk", "verdict": "off", "why": why, "model": "", "looked": False}
         elif judged is None:
-            facts = _cli_facts(given, root, inside)
+            facts = _cli_facts(given)
             # (Its paths are read from where it says it runs: a part's folder, say.)
             named = isinstance(cwd, str) and cwd and not (claimed or far)
             here = str(inside(cwd)[0]) if named else "."
@@ -692,10 +635,9 @@ class ApprovalsMixin:
             web_off=bool(web_off),
             # (One out of the folder it works in: as the CLI gave it. Where it gave none:
             # `unnamed` - "." for Claude Code's Bash tool, whose every call starts in the project
-            # (`ClaudeNativeClient.cwd_from`, measured), and Copilot's in a new shell; None for
-            # one whose shell may stand anywhere: its PowerShell and Monitor, Codex or agy
-            # without one, and Copilot's other commands - its 1.0.91 sends no cwd
-            # (measured 24 Oct 2026). Its paths are then judged at the root all the same:
+            # (`ClaudeNativeClient.cwd_from`, measured); None for one whose shell may stand
+            # anywhere: its PowerShell and Monitor, Codex or agy without one, and a command of a
+            # sub-agent of Copilot's own. Its paths are then judged at the root all the same:
             # `with_cwd`.)
             cwd=(where if where is not None else cwd) if isinstance(cwd, str) and cwd else unnamed,
             judgement=judged,
@@ -712,7 +654,7 @@ class ApprovalsMixin:
 
     def _close_asked_again(self: "AgentRunner", ctx: Ctx, call_id: str, command_id: str) -> None:
         """Close the record of a command its CLI asked about a second time for the same call
-        (Copilot's own request after its hook's, saying more: `CopilotNativeClient._permit`): the
+        (Copilot's own request after its hook's, naming more: `CopilotNativeClient._permit`): the
         command runs under the record of the second ask, and the first is closed as interrupted - it
         may have been approved, and is never run under it."""
         with self._factory() as session:

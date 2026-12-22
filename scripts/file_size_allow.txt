@@ -10,7 +10,7 @@
 1517 app/db/models.py
 2827 app/memory/knowledge.py
 1810 app/memory/__init__.py
-5646 app/llm/model_native.py
+5365 app/llm/model_native.py
 3816 app/shapes/schemas.py
 1552 app/toolbox/tools.py
 2224 frontend/src/chat/MessageList.test.tsx

@@ -15,7 +15,7 @@ from app.teams.team import NATIVE_NEEDS_TOOLS, only_in_project
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_copilot_headless_scenarios import P4, REJECT, hello
+from tests.test_copilot_headless_scenarios import REJECT, hello
 from tests.test_native_copies import begin
 from tests.test_outlive_scenarios import until_true
 from tests.test_parallel import statuses, until
@@ -25,9 +25,8 @@ from tests.test_wake_scenarios import woken_one
 
 pytestmark = needs_git
 
-# (a Copilot asks first only on protocol 4 - `P4`)
 ASKS = "full_auto"
-# (its apply_patch at protocol 4's hook: its create and edit there write nothing in the stand-in)
+# (its apply_patch at its hook: its create and edit there write nothing in the stand-in)
 PATCH = {
     "patch": "*** Begin Patch\n*** Update File: hello.py\n@@\n-print('hi')\n+print('hello')\n*** End Patch"
 }
@@ -58,7 +57,6 @@ def test_copilot_works_in_its_worktree(copilot_native, wait_run, project_dir):  
     client, provider = copilot_native(
         [HELD, {"wait_for": str(go)}, PATCH, {"say": "Changed the greeting."}],
         default_steps=lead,
-        **P4,
     )
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
     # The answer ends while the Copilot Coder works (held there till the test lets it go on).
@@ -86,7 +84,6 @@ def test_where_git_holds_no_branch_copilot_works_in_the_project_and_is_waited_fo
     client, provider = copilot_native(
         [HELD, {"wait_for": str(go)}, PATCH, {"say": "Changed the greeting."}],
         default_steps=lead,
-        **P4,
     )
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
     snap = until(client, cid, looking, timeout=30)
@@ -112,37 +109,23 @@ def outside(project_dir, how):
             "patch": f"*** Begin Patch\n*** Update File: {path}\n@@\n-print('hi')\n"
             "+print('straight in')\n*** End Patch"
         }
-    if how == "hook":  # (protocol 4: its create, asked at KOLONİ's hook)
-        return {
-            "tool_call": "create",
-            "args": {"path": path, "file_text": "print('straight in')\n"},
-        }
-    return {"write": path, "content": "print('straight in')\n"}
+    return {
+        "tool_call": "create",
+        "args": {"path": path, "file_text": "print('straight in')\n"},
+    }
 
 
-@pytest.mark.parametrize(
-    ("how", "more"),
-    [
-        pytest.param("write", {}, id="its-write-request"),
-        pytest.param("hook", {"protocol": 4, "version": "1.0.114"}, id="its-create-at-its-hook"),
-        pytest.param("patch", {}, id="its-apply-patch"),
-        pytest.param(
-            "patch", {"protocol": 4, "version": "1.0.114"}, id="its-apply-patch-at-its-hook"
-        ),
-    ],
-)
+@pytest.mark.parametrize("how", ["create", "patch"])
 def test_copilots_own_write_outside_its_worktree_is_refused(
     copilot_native,  # noqa: F811
     wait_run,
     project_dir,
     how,
-    more,
 ):
     repository(project_dir)
     client, provider = copilot_native(
         [outside(project_dir, how), {"say": "I could not."}],
         default_steps=[step(bg("Coder", "Change the greeting", "s1")), text("asked")],
-        **more,
     )
     cid, run_id = begin(client, project_dir, provider)
     wait_run(client, cid, run_id, 30)
@@ -155,7 +138,7 @@ def test_copilots_own_write_outside_its_worktree_is_refused(
     assert not [f for f in snap["file_changes"] if f["status"] == "applied"], snap["file_changes"]
 
 
-INSIDE = {  # (its own file tools at protocol 4's hook, each naming a file by its whole path)
+INSIDE = {  # (its own file tools at its hook, each naming a file by its whole path)
     "create": {"tool_call": "create", "args": {"path": "{cwd}/new.py", "file_text": "x\n"}},
     "edit": {
         "tool_call": "edit",
@@ -177,7 +160,6 @@ def test_copilots_own_write_into_its_worktree_by_its_whole_path_is_a_write_in_it
     client, provider = copilot_native(
         [INSIDE[how], {"say": "Done."}],
         default_steps=[step(bg("Coder", "Change the greeting", "s1")), text("asked")],
-        **P4,
     )
     cid, run_id = begin(client, project_dir, provider)
     wait_run(client, cid, run_id, 30)
