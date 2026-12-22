@@ -1333,17 +1333,21 @@ def relink(copy: Copy) -> None:
     """Make the links `unlink` took away again, for a kept copy given back to its agent.
     A place something else holds now is left as it is. One read from disk (`load`) knows none of
     its links: a branch's gets those a new worktree would. One that cannot be made is left out:
-    it keeps no agent from its work."""
+    it keeps no agent from its work. shortcut: git and the look over the project's folders run on
+    the event loop, as a go-on's other steps do; a thread if felt."""
     links = dict(copy.links)
     if not links and copy.branch:
         with contextlib.suppress(OSError):
             held = copy.root.parent.parent
             links = {at: (copy.project / at).resolve() for at in _to_link(copy.project, held)}
     for path, target in links.items():
-        with contextlib.suppress(OSError):
-            if not os.path.lexists(copy.root / path):
-                _link(copy.root / path, target)
-                copy.links[path] = target
+        if os.path.lexists(copy.root / path):
+            continue
+        try:
+            _link(copy.root / path, target)
+            copy.links[path] = target
+        except OSError:
+            copy.links.pop(path, None)
 
 
 def _unlink_links(copy: Path) -> None:

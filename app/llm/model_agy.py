@@ -487,6 +487,8 @@ class AgyClient(CodexNativeClient):
             # Its commands' sandbox reaches these beside `root` (1.6.2: a program in a copy's
             # linked .venv runs only so; a write beside that folder is still refused). Not a
             # knowledge's kept code, linked in too: that is `.koloni`'s, and this would open it.
+            # shortcut: measured for a .venv alone - neither a write into a folder so given nor
+            # one of the chat's was; look at both on the real CLI if one is ever refused.
             for folder in (*linked, *also):
                 if not is_kept_code(Path(folder).parts[-4:]):
                     mode += ("--add-dir", folder)

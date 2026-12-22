@@ -435,7 +435,7 @@ def test_an_agent_called_back_to_settle_a_clash_has_the_dependency_folders_again
     settled went back untested - a waiting copy is read from disk, which knows none of its links.
     Thrown away after, it reaches nothing through them."""
     from tests.test_take_in_scenarios import git
-    from tests.test_take_in_tool import again, result_of, take
+    from tests.test_take_in_tool import result_of, take
 
     (project_dir / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
     git(project_dir, "add", ".gitignore")
@@ -460,45 +460,35 @@ def test_an_agent_called_back_to_settle_a_clash_has_the_dependency_folders_again
     (project_dir / "hello.py").write_text("print('user')\n", encoding="utf-8")
     git(project_dir, "commit", "-q", "-am", "mine")
 
-    go, seen = tmp_path / "go", {}
+    go = tmp_path / "go"
+    (tmp_path / "record.json").unlink()  # (the first run's)
     agy_app.rescript(
         [
             {"tool": "view_file", "parameters": {"AbsolutePath": "hello.py"}, "wait_for": str(go)},
             {"say": "Settled."},
         ]
     )
-    runner = client.app.state.runner
-    real = runner._waiting_back
-
-    def back(target, earlier):
-        went = real(target, earlier)
-        copy = the_copy(client)
-        seen.update(root=copy.root, links=dict(copy.links))
-        seen["read"] = [(copy.root / at / "a.js").is_file() for at in sorted(copy.links)]
-        seen["marked"] = "<<<<<<<" in (copy.root / "hello.py").read_text(encoding="utf-8")
-        go.touch()
-        return went
-
-    runner._waiting_back = back
     call_back = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
     model.by_agent["Lead"] = [take(id="t"), call_back, text("ok")]
-    snap = again(client, cid, "take it in", wait_run)
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "take it in"})
+    until(client, cid, lambda s: agy_app.ran(), timeout=20)
+    copy = the_copy(client)  # (as it is while agy is at work in it)
+    held = {at: (copy.root / at / "a.js").is_file() for at in copy.links}
+    marked = "<<<<<<<" in (copy.root / "hello.py").read_text(encoding="utf-8")
+    go.touch()
+    snap = wait_run(client, cid, sent.json()["run"]["id"], timeout=20)
     assert "not merge cleanly" in result_of(model, "t"), result_of(model, "t")
-    assert seen["marked"] and seen["read"] == [True, True], seen
-    assert seen["links"] == {
-        ".venv": deps[0].resolve(),
-        "web/node_modules": deps[1].resolve(),
-    }
+    assert marked and held == {".venv": True, "web/node_modules": True}, held
     argv = agy_app.record()["argv"]
     given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
     assert sorted(given) == sorted(str(one.resolve()) for one in deps)
 
     # Kept again: it leads nowhere. Discarded: gone, and the project's own folders are whole.
-    assert not any(os.path.lexists(seen["root"] / at) for at in seen["links"])
+    assert not any(os.path.lexists(copy.root / at) for at in held)
     (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
     gone = client.post(f"/api/merges/{card['id']}/reject")
     assert gone.status_code == 200, gone.text
-    assert not seen["root"].exists()
+    assert not copy.root.exists()
     assert [(one / "a.js").read_text(encoding="utf-8") for one in deps] == ["dep", "dep"]
 
 
