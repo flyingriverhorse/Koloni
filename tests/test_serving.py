@@ -148,6 +148,22 @@ def test_a_listening_socket_that_is_broken_is_said_and_ends_the_server(served, m
     assert "can take no more connections" in caplog.text
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows has a loop of KOLONİ's")
-def test_elsewhere_the_servers_loop_is_uvicorns_own_choice(served):
-    assert served.server.config.loop == "auto" and served.get("/") == 200
+@pytest.mark.parametrize(
+    ("platform", "loop"), [("win32", "app.listening:serving_loop"), ("linux", "auto")]
+)
+def test_only_windows_gets_a_loop_of_kolonis(platform, loop, monkeypatch):
+    asked = []
+
+    class Ended:
+        deaf = False
+
+        def __init__(self, config):
+            asked.append(config.loop)
+
+        def run(self):
+            pass
+
+    monkeypatch.setattr(app.main, "closing_server", Ended)
+    monkeypatch.setattr(sys, "platform", platform)
+    real_serve(FastAPI(), log_config=None)
+    assert asked == [loop]

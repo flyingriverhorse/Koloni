@@ -26,6 +26,9 @@ if sys.platform == "win32":
                 try:
                     return await asked
                 except OSError:
+                    # shortcut: any error, measured for two: 64 (the client reset) and 995 (the
+                    # listener's handle closed: the next one asked for raises); name them if
+                    # another is ever seen that takes nothing off the queue.
                     continue
 
     def serving_loop() -> asyncio.AbstractEventLoop:
