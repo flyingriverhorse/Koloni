@@ -96,7 +96,7 @@ OVERFLOW = re.compile(
     # shortcut: its wording as remembered, not confirmed in its docs nor a live refusal; check.
     # shortcut: none for Qwen / DashScope, whose wording is neither confirmed in its docs nor
     # seen: its refusal is not taken as one for size (nothing is summarised for a second try).
-    # shortcut: no other CLI's own wording is measured (Claude Code, Codex, agy; as a
+    # shortcut: no other CLI's own wording is measured (Claude Code, agy; as a
     # session, natively or step by step): one that passes its service's words on is read, any
     # other refusal for size is not. Add each CLI's line once a live refusal is seen.
     r"exceeds the available context size|maximum context length|context_length_exceeded"
@@ -118,7 +118,11 @@ OVERFLOW = re.compile(
     # (591842 tokens; limit 272000). Reduce context or compact before continuing." - its
     # `session.error`, classed "other" on its agent by its words (`limits.classify`), with no
     # class of its own on the failure (`CliSessionClient`: `result_is_its_error`).
-    r"|exceeds the model's prompt budget",
+    r"|exceeds the model's prompt budget"
+    # Codex's: "Codex ran out of room in the model's context window. Start a new thread or ...".
+    # shortcut: read in codex.exe 0.179.0, not seen live; its error's codexErrorInfo
+    # ("contextWindowExceeded", read there too) holds if the words change: read that then.
+    r"|ran out of room in the model's context window",
     re.IGNORECASE,
 )
 

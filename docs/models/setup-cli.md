@@ -107,22 +107,26 @@ provider, or where it is already ticked.
 
 Claude Code and Codex, run **Native** with **Sign-in: Its own for KOLONİ**, and GitHub Copilot CLI, run
 **Native**, go on in their own session from one answer to the next: each is sent only what is new, and compacts
-that session itself (Codex's: see [Codex](#codex)). They go on only from the same topic's previous answer, run with the same model, folder, permission level
+that session itself. They go on only from the same topic's previous answer, run with the same model, folder, permission level
 and setup: **New topic** starts a new session ([Topics](../memory.md#topics)). Copilot's session is kept in a
 folder of its own under KOLONİ's runtime ([Data and privacy](../security/privacy.md#where-your-data-is));
 where Copilot cannot go on in it (the session is gone), it starts
-a new one sent the whole chat, and the agent's record says so once. When Copilot compacts its session, its
-record says so too, with the size before and after: from then on what it knows of the earlier messages is its
-own summary, so a brief should say again what matters. Its tokens and AI credits are counted per request, not as
-the session's growing total. A Copilot session costs more past its models' price step (100,000 tokens of prompt;
-one 553,000-token message cost 34.6 AI credits in a measurement), so KOLONİ does not let one grow that far: once
-it holds **Summarise a long context at (%)** of 100,000 tokens - or of the window set on its role, or with none
-set there of Copilot's own window, where that is smaller: a larger window on the role does not lift the bound - or
-did not say its size, the next answer starts a new
-session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
-works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window,
-not of the 100,000 tokens above. Every other
-CLI lead starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
+a new one sent the whole chat, and the agent's record says so once. Its tokens and AI credits are counted per request, not as
+the session's growing total.
+
+Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
+**Summarise a long context at (%)** nor the window set on its role bounds it. Near its window the CLI compacts it
+itself (Copilot's and Codex's record says so when it does, Copilot's with the size before and after): from then on
+what it knows of the earlier messages is its own summary, and details of them can be lost. So put a rule that must
+last in the project's `AGENTS.md`, and press **New topic** for other work: it starts fresh, and cheaper. In a long
+Copilot chat **New topic** saves credits: by Copilot's own price list (22 Dec 2026) some models cost more per token
+once a request's prompt passes a size - claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as
+much for input past 272,000 - and others do not (claude-sonnet-5.6 costs the same throughout).
+
+How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
+works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window.
+
+Every other CLI lead starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
 **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
 catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where only
 **Compact now** compacts it). Against a catalogued window this is seldom reached: what is measured is the chat
@@ -133,7 +137,7 @@ sent a trimmed history.
 
 When the context of a lead on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
 summarises its earlier work and starts the answer again from the summary by itself, once, with a line in the chat
-saying so; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
+saying so - one that goes on in its own session starts again in a new one; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
 no tokens). If its context fills again, the answer fails and says so: use **Compact now** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
@@ -147,9 +151,9 @@ CLI's wordings are known: one seen in a live refusal ("Request exceeds the model
 the others taken from its package and not yet seen live. That refusal gave Copilot's own limit for gpt-6-luna on
 the default context tier as 272,000 tokens of prompt; KOLONİ's catalogue has a larger window for that model
 (1,050,000). Run **Native**, Copilot says its session's own window as it works (272,000 for gpt-6-luna,
-872,000 for claude-haiku-5.5, measured): the agent keeps that one, at most 100,000 (its price step), from its
-start, where its role sets none, and it is what the agent's context is measured against; a kept session is
-held to 100,000 whatever the role's window. Run as a session, set the role's window to what your tier takes. Claude Code reports a
+872,000 for claude-haiku-5.5, measured), and the agent keeps that one where its role sets none. Run as a session, set
+the role's window to what your tier takes. Codex's wording ("Codex ran out of room in the model's context window") is
+taken from its program (0.179.0) and not yet seen live. Claude Code reports a
 failed request in a text that can be its model's words, so its is not recognised yet, and the other CLIs' own
 wordings are not known. Where the failure says nothing of a summary, use **Compact now** and send the message
 again.
@@ -206,13 +210,9 @@ role that writes or runs commands might not run on such a provider until this is
   starts a new thread. Where Codex cannot go on in the kept one (it is gone, or Codex refuses), it starts a new
   thread sent the whole chat, and the agent's record says so once.
 - Its tokens are counted per request: Codex reports its thread's running total, and each request counts the difference.
-- KOLONİ does not let a thread grow until Codex compacts it by itself, since Codex's summary is not readable:
-  once it holds **Summarise a long context at (%)** of 166,000 tokens (about 124,500 by default), or of the
-  window set on its role where that is smaller, the next answer starts a new thread sent the chat as KOLONİ keeps
-  it, which KOLONİ summarises - and the agent's record says so. 166,000 is the largest size a Codex thread was
-  measured to reach without compacting itself (on a 258,400-token window); where Codex compacts by itself is not
-  measured yet. When Codex does compact its thread, the agent's record says so, and the next answer starts a new
-  thread the same way.
+- The thread goes on for the whole topic, and Codex compacts it itself near its window; the agent's record says so
+  when it does. Where Codex compacts by itself is not measured: a thread grew to 166,000 tokens of a 258,400-token
+  window without it.
 - The thread of another topic is removed when an answer to your message starts in another topic, with its chat or
   project, and at KOLONİ's start for one no agent goes on in; so is one whose answer failed or was stopped,
   and one that is not gone on in.

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
 from app.llm.model_client import OwnStop
@@ -19,7 +20,6 @@ from app.llm.model_native import (
     COPILOT_TOOLS,
     RESUMED,
     SESSION_ANEW,
-    SESSION_UNSIZED,
     CopilotNativeClient,
     forget_session,
     sweep_copilot_homes,
@@ -29,8 +29,8 @@ from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
+from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, PAGE, start
-from tests.test_spawn import role_id
 
 SID = "5f0c2a9e-7d41-4b8e-9c3a-1e2f3a4b5c6d"  # (a uuid, as Copilot names a session)
 SYSTEM = {"role": "system", "content": "You are the Lead."}
@@ -293,7 +293,7 @@ def test_its_window_and_its_compaction_are_what_its_session_says(copilot, tmp_pa
         tmp_path,
         FIRST,
     )
-    assert (result.context_window, result.context_used) == (272000, 9)  # (its last word)
+    assert result.context_window == 272000  # (its last word)
     # How full it is, shown while it works (89j).
     assert {"type": "live", "context": {"used": 9, "window": 272000}} in items
     (line,) = said(items, "compaction")
@@ -374,7 +374,7 @@ def chat(settings_env, tmp_path, project_dir, wait_run):
             return snap
 
         turn.client, turn.cid, turn.db = client, cid, app.state.session_factory
-        turn.record = lambda: read_record(record)
+        turn.record, turn.cli, turn.rescript = lambda: read_record(record), cli, rescript
         turn.runtime = settings.runtime_root
         turn.sessions = settings.runtime_root / "cli-homes" / COPILOT_SESSIONS
         yield turn
@@ -399,8 +399,7 @@ def test_it_goes_on_within_its_topic_counts_each_turn_and_its_home_goes_with_a_n
     home = Path(lead.cli_session["home"])
     assert home.is_dir() and homes_of(chat) == [home]  # (it survived its turn, in the runtime)
     assert str(home.resolve()).startswith(str(chat.runtime.resolve()))
-    # (KOLONİ holds it to its price step, past which its next turn would not go on in it)
-    assert (lead.input_tokens, lead.context_window) == (100, 100_000)
+    assert (lead.input_tokens, lead.context_window) == (100, 272_000)  # (as it said)
     snap = chat(
         "now the tests",
         usage=[checkpoint(250, 25, 2)],
@@ -487,44 +486,35 @@ def test_kolonis_start_sweeps_a_home_a_closed_turn_left(settings_env, tmp_path):
         assert not left.exists()
 
 
-def test_a_session_past_its_bound_is_not_gone_on_in_and_its_record_says_why(chat):
+def test_a_session_is_gone_on_in_whatever_its_size_and_where_it_says_none(chat):
     (lead,) = leads(chat)
     home = Path(lead.cli_session["home"])
-    # 75 % (Summarise a long context at) of 100,000 (its price step, under its 272,000).
-    snap = chat("now the tests", usage=[checkpoint(250, 25, 2)], usage_info=[info(80_000)])
+    snap = chat("now the tests", usage_info=[info(260_000)])  # (96 % of its 272,000)
+    assert leads(chat)[-1].cli_session["home"] == str(home)
+    chat("and the docs", usage_info=[], call_usage={})
     assert chat.record()["resume"]["sessionId"] == SID
-    assert leads(chat)[-1].cli_session is None and homes_of(chat) == []
-    assert not home.exists()
-    (line,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "copilot__session"]
-    assert "80,000 tokens, 75% or more of 100,000" in line
-    assert leads(chat)[-1].input_tokens == 150  # (still this turn's own)
-    chat("and the docs", usage=[checkpoint(30, 3, 1)], usage_info=[info(9000)])
-    assert "resume" not in chat.record() and "what does it print?" in chat.record()["prompt"]
-    assert leads(chat)[-1].cli_session is not None
+    chat("and the rest")
+    assert chat.record()["resume"]["sessionId"] == SID and homes_of(chat) == [home]
+    assert not [c for c in snap["tool_calls"] if c["name"] == "copilot__session"]
 
 
-def test_a_session_whose_size_was_not_said_is_not_gone_on_in(chat):
-    snap = chat("now the tests", usage_info=[], call_usage={})
-    assert leads(chat)[-1].cli_session is None and homes_of(chat) == []
-    unsized = SESSION_UNSIZED.format(label="GitHub Copilot CLI")
-    assert unsized in [c["result"] for c in snap["tool_calls"]]
+def test_refused_for_its_size_in_its_session_it_is_summarised_and_started_anew(chat, wait_run):
+    chat("now the tests")
+    summary = "SUMMARY: the greeting was fixed"
 
+    async def summarise(_on_delta):
+        chat.rescript()  # (its next start, the one after the summary, answers)
+        return text(summary)
 
-def test_where_it_says_no_size_its_last_calls_input_is_its_size_cache_and_all(copilot, tmp_path):
-    # (Measured live, 1.0.114: inputTokens 7,129 holds its cache read 2,757 and write 4,369.)
-    call = {"inputTokens": 7129, "cacheReadTokens": 2757, "cacheWriteTokens": 4369}
-    result, items = run(copilot(call_usage=call), tmp_path, FIRST)
-    assert result.context_used == 7129
-    # Its usage_info, where it came, stands over that.
-    result, _ = run(copilot(call_usage=call, usage_info=[info(9000)]), tmp_path, FIRST)
-    assert result.context_used == 9000
-
-
-def test_a_larger_window_on_its_role_does_not_lift_its_sessions_bound(chat):
-    lead_role = role_id(chat.client, "Lead")
-    patched = chat.client.patch(
-        f"/api/roles/{lead_role}", headers=OWN, json={"context_window": 272_000}
-    )
-    assert patched.status_code == 200, patched.text
-    chat("now the tests", usage_info=[info(80_000)])  # (75 % of 100,000, far below 272,000's)
-    assert leads(chat)[-1].cli_session is None and homes_of(chat) == []
+    chat.cli.talker = lambda: ScriptedModel([summarise])
+    chat.rescript(script=[{"error": "The context window is full", "error_type": "context_limit"}])
+    run_id = chat.client.post(
+        f"/api/conversations/{chat.cid}/messages", json={"content": "and the docs"}
+    ).json()["run"]["id"]
+    snap = wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [STARTED_AGAIN]
+    assert "resume" not in chat.record()
+    told = chat.record()["prompt"]
+    assert summary in told and "and the docs" in told
+    assert leads(chat)[-1].cli_session is not None  # (and the next answer goes on in the new one)

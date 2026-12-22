@@ -186,13 +186,6 @@ CALLS_OUTLIVED = (
     "KOLONİ: {label} ended its answer before a call of KOLONİ's tools had finished; KOLONİ waits "
     "for that call to end - what it comes to is on the record, not in this answer."
 )
-# The most a kept Codex thread may hold before KOLONİ goes on in it no more
-# (`session_cap`), so that KOLONİ's own summary comes before Codex's, which it cannot read:
-# the largest a thread was measured to grow without Codex
-# compacting it (166,176 tokens of gpt-6-luna's 258,400, 23 Nov 2026).
-# shortcut: where Codex compacts by itself (`model_auto_compact_token_limit`, its model's) is not
-# measured; set this from it once it is.
-CODEX_SESSION_CAP = 166_000
 # A report that did not keep to its schema is asked for once more, with what was
 # wrong - the schema itself is not written out again (it is on its command line).
 REPORT_AGAIN = (
@@ -705,9 +698,6 @@ class CodexNativeClient(CliStepClient):
     rules = NATIVE_RULES
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = NO_SHELL_RAN
-    # The most its kept session may hold before KOLONİ goes on in it no more (Copilot's: its price
-    # step; Codex's: before it compacts by itself); None: no bound but its window's (`_kept_mark`).
-    session_cap: int | None = CODEX_SESSION_CAP
 
     @property
     def own_check(self) -> bool:
@@ -1490,8 +1480,8 @@ class CodexNativeClient(CliStepClient):
         that cannot be started so - its start or its thread's refused or never answered - is
         stopped, never run with less of a check.
         `keep`: its thread is kept on disk (not `ephemeral`) for the topic's next turn, and its
-        result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window and
-        size it said.
+        result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window it
+        said.
         `resume`: the kept thread it goes on in - thread/resume given all thread/start would be
         (measured: the first in a new app-server takes them; a second in the same does not, so one
         app-server is never asked twice); NotResumed where it refused it or the thread came back
@@ -1531,8 +1521,8 @@ class CodexNativeClient(CliStepClient):
         turn_id: object = None  # its turn's, while it runs: what a steer is sent into
         deliveries = Deliveries()  # (what is steered into it, till each is settled)
         numbers = itertools.count(4)  # (1 to 3: its start and its turn's)
-        size: dict[str, object] = {"used": None, "window": None}  # (its last input; window)
-        marks = {"compacted": False, "outran": False}  # (its own summary, unread)
+        window: object = None  # the window its thread says it is held to
+        marks = {"outran": False}
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
         def outlived() -> bool:  # (a call of KOLONİ's at work - but a question or read: `LET_GO`)
@@ -1603,7 +1593,7 @@ class CodexNativeClient(CliStepClient):
                 heard = time.monotonic()
 
         async def read() -> None:  # noqa: C901
-            nonlocal heard, said, usage, failure, turn_id, spoke, commentary, broke
+            nonlocal heard, said, usage, failure, turn_id, spoke, commentary, broke, window
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -1641,8 +1631,7 @@ class CodexNativeClient(CliStepClient):
                             last = _dict(told.get("last")).get("inputTokens")
                             filled = _filled(last, told.get("modelContextWindow"))
                             if params.get("threadId") == thread_id:
-                                size["used"] = last
-                                size["window"] = told.get("modelContextWindow") or size["window"]
+                                window = told.get("modelContextWindow") or window
                                 if filled:
                                     await on_item("live", filled)
                         elif method == "turn/plan/updated":
@@ -1678,16 +1667,13 @@ class CodexNativeClient(CliStepClient):
                                 method == "item/completed"
                                 and item.get("type") == "contextCompaction"
                                 and params.get("threadId") == thread_id
+                                and not isinstance(self, CodexSessionClient)
                             ):
                                 # On the agent's record (measured on 0.164.0: the item, of
                                 # thread/compact/start; that its own compaction says the same is
                                 # not measured) - not a session's, which keeps none.
-                                marks["compacted"] = True
-                                if not isinstance(self, CodexSessionClient):
-                                    line = _copilot_line(
-                                        "compaction", CODEX_COMPACTED, server="codex"
-                                    )
-                                    await on_item("completed", line)
+                                line = _copilot_line("compaction", CODEX_COMPACTED, server="codex")
+                                await on_item("completed", line)
                             if (why := self._unwanted(item, no_shell)) is not None:
                                 broke = broke or OwnStop(why)  # (asked or not)
                                 end_now()
@@ -1881,11 +1867,10 @@ class CodexNativeClient(CliStepClient):
             # (A thread its turn outran a call in never saw that call's end: not gone on in.)
             return replace(
                 result,
-                session={"id": thread_id, "kept": not waited and not marks["compacted"]}
+                session={"id": thread_id, "kept": not waited}
                 if isinstance(thread_id, str)
                 else None,
-                context_window=count_of(size["window"]),
-                context_used=count_of(size["used"]),
+                context_window=count_of(window),
             )
         except BaseException:
             # (A thread kept on disk for a turn that failed or was stopped: its id never
@@ -2622,7 +2607,6 @@ class ClaudeNativeClient(CodexNativeClient):
     looks_by_running = False  # it has a Read of its own
     # Its own writes are asked as they come (measured with a Spec writer): left as it is.
     starts_read_only = False
-    session_cap = None  # (its kept session is bound by nothing but its window: it compacts)
     rules = CLAUDE_RULES
     efforts = levels_of("claude_cli")
     # Its own sign-in's secret variables, as its documentation names them (Settings,
@@ -3738,20 +3722,6 @@ VERSION_SECONDS = 10.0
 # How long, its turn over, what it did may still take to be put on record (`keep`) before the run
 # fails saying so - a look over a large project takes seconds, never minutes.
 RECORD_SECONDS = 300.0
-# The most a kept Copilot session may hold before it is not gone on in (`session_cap`): the
-# price step of its models (models.list's maxPromptTokens, 100,000 for claude-haiku-5.5 whose
-# session window is 872,000) - one 553,000-token message cost 34.6 AI credits (23 Nov 2026).
-COPILOT_SESSION_CAP = 100_000
-# Said on the agent's record where its session is kept no longer for its size (`AgentRunner`).
-SESSION_FULL = (
-    "{label}'s session holds {used:,} tokens, {at}% or more of {window:,}: it is not gone on in. "
-    "The topic's next answer starts a new session, sent the topic's history as KOLONİ keeps it - "
-    "summarised by KOLONİ past that share"
-)
-SESSION_UNSIZED = (
-    "{label} did not say how large its session is: it is not gone on in. The topic's next answer "
-    "starts a new session, sent the topic's history as KOLONİ keeps it"
-)
 # Said once on the agent's record where its kept session could not go on (`_kept_turn`).
 SESSION_ANEW = (
     "{label} could not go on in its session of earlier answers ({why}): it was started in a new "
@@ -3759,8 +3729,7 @@ SESSION_ANEW = (
 )
 # Said on the agent's record where Codex compacted its kept thread itself (`contextCompaction`).
 CODEX_COMPACTED = (
-    "Codex compacted its thread: what it knows of earlier answers is its own summary now, which "
-    "KOLONİ cannot read - the topic's next answer starts a new thread, sent KOLONİ's own history"
+    "Codex compacted its thread: what it knows of the earlier answers is its own summary now"
 )
 
 
@@ -4073,7 +4042,6 @@ class CopilotNativeClient(CodexNativeClient):
     label = "GitHub Copilot CLI"
     asks = True
     looks_by_running = False  # it has a view tool of its own
-    session_cap = COPILOT_SESSION_CAP
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
@@ -4925,7 +4893,6 @@ class CopilotNativeClient(CodexNativeClient):
             own.with_calls(result),  # (its own sub-agents' spend: `OwnAgents.with_calls`)
             session={"id": session} if session else None,
             context_window=window,
-            context_used=size["info"] if size["info"] is not None else size["call"],
         )
 
     def _session_fields(

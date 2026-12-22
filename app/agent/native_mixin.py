@@ -25,7 +25,6 @@ from app.agent.cards import (
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts
-from app.agent.summary import compact_at
 from app.agent.words import (
     FINDING_KINDS,
     IN_THE_PROJECT,
@@ -42,8 +41,6 @@ from app.llm.limits import CLI_HOMES
 from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
 from app.llm.model_native import (
     COPILOT_SESSIONS,
-    SESSION_FULL,
-    SESSION_UNSIZED,
     USED_INSIDE,
     ClaudeNativeClient,
     CodexNativeClient,
@@ -54,7 +51,6 @@ from app.llm.model_native import (
     forget_session,
     inside_name,
 )
-from app.llm.model_session import SessionResult
 from app.teams.roles import (
     BROWSER,
     DIAGRAM,
@@ -494,11 +490,10 @@ class NativeMixin:
             self._heard(ctx)  # (the words sent to it are heard)
             self._slow_off(ctx)  # (what follows may wait for the user)
             left = usage.session
-            self._window_said(ctx, model, usage.context_window)
-            mark = self._kept_mark(ctx, transcript, model, usage) if keeps else {}
+            self._window_said(ctx, usage.context_window)
             ended = True
-            if mark:  # (only a turn that ended so: one stopped before leaves none)
-                stored = {**cast(dict, usage.session), **mark}
+            if keeps and left:  # (only a turn that ended so: one stopped before leaves none)
+                stored = {**left, **self._session_mark(ctx)}
                 self._set_agent(ctx.cid, ctx.agent_id, cli_session=stored)
         except ModelUnavailable:
             self._settle_session(ctx)
@@ -538,49 +533,13 @@ class NativeMixin:
         self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         return "completed", None
 
-    def _window_said(
-        self: "AgentRunner", ctx: Ctx, model: CodexNativeClient, window: int | None
-    ) -> None:
+    def _window_said(self: "AgentRunner", ctx: Ctx, window: int | None) -> None:
         """Keep on the agent's record the context window its CLI's session says it is held to
         (Copilot's), where its role sets none - not the catalogue's, which may be far larger
-        (`_idle_after`) - at most the CLI's `session_cap`: KOLONİ compacts the history against it
-        once the session starts anew. Nothing where the CLI said no window."""
+        (`_idle_after`): KOLONİ compacts the history against it once the session starts anew.
+        Nothing where the CLI said no window."""
         if window:
-            held = min(window, model.session_cap or window)
-            self._set_agent(ctx.cid, ctx.agent_id, context_window=ctx.context_window or held)
-
-    def _kept_mark(
-        self: "AgentRunner",
-        ctx: Ctx,
-        transcript: "_Transcript",
-        model: CodexNativeClient,
-        usage: SessionResult,
-    ) -> dict:
-        """What the agent's session is kept with for the topic's next turn (`_session_mark`); {}
-        where none is kept: the run left no session, or its CLI has a `session_cap` (the most a kept
-        session may hold before KOLONİ goes on in it no more: Copilot's price step, past which a
-        request costs more; Codex's, the size a thread was measured to reach before Codex compacts
-        it itself with a summary KOLONİ cannot read) and the session reached the share of its window
-        set by Summarise a long context at (%) - the role's window, else the one the CLI said, at
-        most the cap - or did not say its size. Such a session is said on the agent's record, and
-        its next turn starts anew, sent the history KOLONİ keeps and compacts."""
-        if not usage.session:
-            return {}
-        if cap := model.session_cap:
-            used = usage.context_used
-            # (A role's window lowers the bound, never lifts it past the price step.)
-            window = min(ctx.context_window or usage.context_window or cap, cap)
-            with self._factory() as session:
-                share = compact_at(session)
-            if used is None or used >= window * share / 100:
-                said = (
-                    SESSION_FULL.format(label=model.label, used=used, at=share, window=window)
-                    if used is not None
-                    else SESSION_UNSIZED.format(label=model.label)
-                )
-                self._note(ctx, transcript, f"{model.command}__session", {}, "succeeded", said)
-                return {}
-        return self._session_mark(ctx)
+            self._set_agent(ctx.cid, ctx.agent_id, context_window=ctx.context_window or window)
 
     def _forget_unkept(
         self: "AgentRunner", kept: dict | None, left: dict | None, stored: dict | None
